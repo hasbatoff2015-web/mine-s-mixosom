@@ -1059,7 +1059,9 @@ function igniteCell(ctx: UseSimulationContext, x: number, y: number, z: number):
   }
   const definition = getBlockDefinition(block);
   if (block !== BlockId.Air && definition.replaceable !== true) return false;
-  return ctx.world.setBlock(x, y, z, BlockId.Fire);
+  const teal = ctx.world.kind === 'nether'
+    && (ctx.world.generator as { biomeAt?: (bx: number, bz: number) => string }).biomeAt?.(x, z) === 'corrupted';
+  return ctx.world.setBlock(x, y, z, teal ? BlockId.CorruptedFire : BlockId.Fire);
 }
 
 function insertTntCart(

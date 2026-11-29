@@ -575,14 +575,15 @@ export class ChunkMesher {
       : definition.id === BlockId.EnchantmentFlower && flowerMature === false
         ? 0.55
         : 0.9;
+    const plantBase = definition.id === BlockId.EnchantmentFlower ? y - 0.16 : y;
     const planes: readonly (readonly (readonly [number, number, number])[])[] = [
       [
-        [x + inset, y, z + inset], [x + 1 - inset, y, z + 1 - inset],
-        [x + 1 - inset, y + height, z + 1 - inset], [x + inset, y + height, z + inset],
+        [x + inset, plantBase, z + inset], [x + 1 - inset, plantBase, z + 1 - inset],
+        [x + 1 - inset, plantBase + height, z + 1 - inset], [x + inset, plantBase + height, z + inset],
       ],
       [
-        [x + 1 - inset, y, z + inset], [x + inset, y, z + 1 - inset],
-        [x + inset, y + height, z + 1 - inset], [x + 1 - inset, y + height, z + inset],
+        [x + 1 - inset, plantBase, z + inset], [x + inset, plantBase, z + 1 - inset],
+        [x + inset, plantBase + height, z + 1 - inset], [x + 1 - inset, plantBase + height, z + inset],
       ],
     ];
     for (const corners of planes) {

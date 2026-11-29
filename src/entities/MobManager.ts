@@ -1954,6 +1954,7 @@ export class MobManager {
     );
     const inWater = aabbOverlapsBlockType(this.world, box, BlockId.Water);
     mob.contactBurning = aabbOverlapsBlockType(this.world, box, BlockId.Fire)
+      || aabbOverlapsBlockType(this.world, box, BlockId.CorruptedFire)
       || aabbOverlapsBlockType(this.world, box, BlockId.SoulFire);
     if (inWater) {
       mob.fireTicks = 0;
@@ -2249,7 +2250,8 @@ export class MobManager {
       const sample = this.randomSpawnColumn(playerPosition);
       if (!sample) continue;
       const ground = this.world.getBlock(sample.x, sample.surfaceY, sample.z, false);
-      if (ground === BlockId.Lava || ground === BlockId.SoulFire || ground === BlockId.Fire) continue;
+      if (ground === BlockId.Lava || ground === BlockId.SoulFire || ground === BlockId.Fire
+        || ground === BlockId.CorruptedFire) continue;
       const position = new Vec3(sample.x + 0.5, sample.surfaceY + 1, sample.z + 0.5);
       const definition = getMobDefinition('nether_skeleton');
       if (!this.spawnPositionIsValid(position, definition, 'hostile', 'nether_skeleton')) continue;

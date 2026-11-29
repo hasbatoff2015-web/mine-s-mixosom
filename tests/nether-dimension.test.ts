@@ -23,7 +23,9 @@ function columnSolid(world: VoxelWorld, x: number, z: number): { bedrock: boolea
   for (let y = 255; y >= 0; y -= 1) {
     const block = world.getBlock(x, y, z);
     const decoration = block === BlockId.Air || block === BlockId.EnchantmentFlower || block === BlockId.SoulFire
-      || block === BlockId.NetherMushroomCap || block === BlockId.NetherMushroomStem;
+      || block === BlockId.Fire || block === BlockId.CorruptedFire || block === BlockId.RedstoneTorch
+      || block === BlockId.NetherMushroomCap || block === BlockId.NetherMushroomStem
+      || block === BlockId.CorruptedMushroomCap || block === BlockId.CorruptedMushroomStem;
     if (!seenSolid) {
       if (decoration) continue;
       surface = y;

@@ -206,32 +206,95 @@ def crop_bottom(w, h, pixels, fraction):
     return w, nh, out
 
 
+def find_asset(*names: str) -> Path | None:
+    roots = [
+        ASSETS,
+        Path("/home/ubuntu/.cursor/projects/workspace/assets"),
+        Path("/home/ubuntu/.cursor/projects/agent-repos-mine-s-mixosom/assets"),
+        ROOT / "assets" / "nether-src",
+    ]
+    for root in roots:
+        for name in names:
+            candidate = root / name
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def paint(size: int, pixel) -> bytearray:
+    out = bytearray(size * size * 4)
+    for y in range(size):
+        for x in range(size):
+            r, g, b, a = pixel(x, y)
+            i = (y * size + x) * 4
+            out[i:i + 4] = bytes((r, g, b, a))
+    return out
+
+
+def write_or_asset(dest: Path, names: tuple[str, ...], fallback) -> None:
+    src = find_asset(*names)
+    if src:
+        w, h, pixels = read_png(src)
+        write_png(dest, 32, 32, box_down(w, h, pixels, 32))
+        return
+    write_png(dest, 32, 32, fallback)
+
+
 def main() -> None:
     cobble = read_png(BLOCK / "cobblestone.png")
     sand = read_png(BLOCK / "sand.png")
     fire = read_png(BLOCK / "fire.png")
     skeleton = read_png(ENTITY / "skeleton.png")
     write_png(BLOCK / "netherrack.png", *recolor(*cobble, (48, 8, 12), (112, 24, 28), (168, 64, 58)))
-    write_png(BLOCK / "soul_sand.png", *recolor(*sand, (28, 24, 20), (62, 52, 42), (96, 84, 70)))
+    write_png(BLOCK / "corrupted_stone.png", *recolor(*cobble, (6, 28, 36), (14, 72, 84), (46, 132, 140)))
     write_png(BLOCK / "soul_fire.png", *recolor(*fire, (0, 40, 48), (0, 180, 190), (180, 255, 255)))
-    write_png(ENTITY / "nether_skeleton.png", *recolor(*skeleton, (18, 18, 20), (58, 58, 62), (110, 110, 116)))
+    write_png(BLOCK / "corrupted_fire.png", *recolor(*fire, (0, 32, 42), (0, 150, 162), (150, 255, 236)))
+    write_png(ENTITY / "nether_skeleton.png", *recolor(*skeleton, (6, 6, 7), (22, 22, 24), (48, 48, 52)))
+    write_or_asset(BLOCK / "soul_sand.png", ("72eb0d91-b009-493e-b6fa-dacc57e23f58.png",), paint(32, lambda x, y: (
+        28 + ((x * 13 + y * 7) % 18),
+        24 + ((x * 5 + y * 11) % 12),
+        26 + ((x + y) % 8),
+        255,
+    ) if (x * 3 + y * 5) % 11 else (92, 42, 48, 255)))
+    write_or_asset(BLOCK / "nether_brick.png", ("cf056839-c7c4-4c7a-863f-b30fdee0ae73.png",), paint(32, lambda x, y: (
+        (14, 6, 10, 255) if y % 8 in (0, 7) or (x + (8 if (y // 8) % 2 else 0)) % 16 in (0, 15)
+        else (78 + (x * y) % 18, 18 + (x + y) % 10, 32, 255)
+    )))
+    write_or_asset(BLOCK / "corrupted_obsidian.png", ("191f4b8f-3e99-4754-a42e-b77ceffbc766.png",), paint(32, lambda x, y: (
+        (255, 90, 16, 255) if (x + y * 2) % 17 == 0 or (x * 3 - y) % 19 == 0
+        else (28 + (x * y) % 12, 8, 36 + (x + y) % 16, 255)
+    )))
+    write_or_asset(BLOCK / "corrupted_mushroom_cap.png", ("6b233402-36eb-42ab-bbc9-bdc461458efe.png",), paint(32, lambda x, y: (
+        (214, 196, 176, 255) if (x % 11 < 3 and y % 13 < 3) else (12, 110 + (x + y) % 24, 118, 255)
+    )))
+    write_or_asset(BLOCK / "corrupted_mushroom_stem.png", ("e71adca3-82c3-4912-b013-a212b64fc1f4.png",), paint(32, lambda x, y: (
+        70 + ((x * 9 + y * 5) % 28),
+        42 + ((x * 3 + y * 7) % 18),
+        32 + ((x + y) % 10),
+        255,
+    )))
 
-    for src, dest in (
+    supplied = (
         (ORE, BLOCK / "mythril_ore.png"),
         (CAP, BLOCK / "nether_mushroom_cap.png"),
         (STEM, BLOCK / "nether_mushroom_stem.png"),
-    ):
+    )
+    for src, dest in supplied:
+        if not src.is_file():
+            continue
         w, h, pixels = read_png(src)
         write_png(dest, 32, 32, box_down(w, h, pixels, 32))
 
-    fw, fh, flower = read_png(FLOWER)
-    write_png(ITEM / "enchantment_flower.png", 32, 32, box_down(fw, fh, flower, 32))
-    write_png(BLOCK / "enchantment_flower.png", 32, 32, box_down(fw, fh, flower, 32))
-    rw, rh, root = crop_bottom(fw, fh, flower, 0.42)
-    write_png(BLOCK / "enchantment_flower_root.png", 32, 32, box_down(rw, rh, root, 32))
+    if FLOWER.is_file():
+        fw, fh, flower = read_png(FLOWER)
+        write_png(ITEM / "enchantment_flower.png", 32, 32, box_down(fw, fh, flower, 32))
+        write_png(BLOCK / "enchantment_flower.png", 32, 32, box_down(fw, fh, flower, 32))
+        rw, rh, root = crop_bottom(fw, fh, flower, 0.42)
+        write_png(BLOCK / "enchantment_flower_root.png", 32, 32, box_down(rw, rh, root, 32))
 
-    sw, sh, shard = read_png(SHARD)
-    write_png(ITEM / "enchantment_shard.png", 32, 32, box_down(sw, sh, shard, 32))
+    if SHARD.is_file():
+        sw, sh, shard = read_png(SHARD)
+        write_png(ITEM / "enchantment_shard.png", 32, 32, box_down(sw, sh, shard, 32))
 
     # Flat purple portal sheet. Alpha stays below opaque so the frame shows through.
     portal = bytearray(32 * 32 * 4)

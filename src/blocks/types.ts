@@ -333,4 +333,12 @@ export enum BlockId {
   NetherMushroomStem = 176,
   EnchantmentFlower = 177,
   NetherPortal = 178,
+  NetherBrick = 179,
+  CorruptedStone = 180,
+  CorruptedMushroomCap = 181,
+  CorruptedMushroomStem = 182,
+  /** Decorative. Portal frames and obsidian recipes ignore this id. */
+  CorruptedObsidian = 183,
+  /** Teal fire for the corrupted biome. Same rules as ordinary fire. */
+  CorruptedFire = 184,
 }

@@ -442,6 +442,7 @@ import { FireworkVisuals } from '../rendering/FireworkVisuals';
 import { DUEL_BURST_LIFE_SCALE, DUEL_BURST_PARTICLE_SIZE, DUEL_BURST_VELOCITY_SCALE } from '../../shared/duels';
 import { applyDuelStartLook } from '../net/duelStartLook';
 import { TotemParticles } from '../rendering/TotemParticles';
+import { NetherAshParticles } from '../rendering/NetherAshParticles';
 import { applyNetworkBlockChanges, URGENT_MUTATION_MESH_BUDGET_MS, URGENT_MUTATION_MESH_LIMIT } from '../world/networkBlockUpdates';
 import { shouldClearLocalFoodUseFromSnapshot } from '../net/onlineConsumableUse';
 import { noteHotbarSelect, resolveHotbarSelection, type PendingHotbarSelect } from '../net/hotbarSelection';
@@ -807,6 +808,7 @@ export class Game {
   private deathShown = false;
   private localPortalStartedAt?: number;
   private meshStallFrames = 0;
+  private netherAsh!: NetherAshParticles;
   private onlineRespawnPending = false;
   private readonly chat = new ChatLog();
   private holograms?: HologramRenderer;
@@ -889,6 +891,8 @@ export class Game {
     this.moon.renderOrder = CELESTIAL_RENDER_ORDER;
     this.scene.add(this.sky.object);
     this.scene.add(this.clouds.object);
+    this.netherAsh = new NetherAshParticles();
+    this.scene.add(this.netherAsh.group);
     this.sky.update(skySample(6_000), 0, sunDirection(6_000));
     this.scene.fog = new THREE.Fog(0x7fb6d5, 1, 2);
     applyDistanceFog(this.scene.fog, this.settings.renderDistance);
@@ -1044,6 +1048,7 @@ export class Game {
     this.arrowVisuals?.dispose();
     this.atlas?.dispose();
     this.renderer.dispose();
+    this.netherAsh?.dispose();
     this.worldStore.close();
     this.stopYandexAccount?.();
     this.stopYandexAccount = undefined;
@@ -7548,8 +7553,11 @@ export class Game {
     if (!session) return;
     if (session.dimension === 'nether') {
       this.applyNetherSky();
+      this.netherAsh.setActive(true);
+      this.netherAsh.update(this.renderDeltaSeconds, this.camera.position);
       return;
     }
+    this.netherAsh.setActive(false);
     this.clouds.object.visible = true;
     const phase = (time / 24_000) * Math.PI * 2;
     const sunHeight = Math.sin(phase);

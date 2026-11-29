@@ -567,6 +567,30 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
       stage1: 'block/enchantment_flower',
     },
   }),
+  block(BlockId.NetherBrick, 'nether_brick', {
+    category: 'terrain', hardness: 2, tool: 'pickaxe', tier: 'wood',
+    drop: { item: 'nether_brick', count: 1, requiresCorrectTool: true },
+  }),
+  block(BlockId.CorruptedStone, 'corrupted_stone', {
+    category: 'terrain', hardness: 2, tool: 'pickaxe', tier: 'wood',
+    drop: { item: 'corrupted_stone', count: 1, requiresCorrectTool: true },
+  }),
+  block(BlockId.CorruptedMushroomCap, 'corrupted_mushroom_cap', {
+    category: 'decoration', hardness: 0, tool: 'axe', tier: 'hand',
+  }),
+  block(BlockId.CorruptedMushroomStem, 'corrupted_mushroom_stem', {
+    category: 'decoration', hardness: 0, tool: 'axe', tier: 'hand',
+  }),
+  block(BlockId.CorruptedObsidian, 'corrupted_obsidian', {
+    category: 'building', hardness: 50, tool: 'pickaxe', tier: 'diamond',
+    drop: { item: 'corrupted_obsidian', count: 1, requiresCorrectTool: true },
+  }),
+  block(BlockId.CorruptedFire, 'corrupted_fire', {
+    category: 'decoration', hardness: 0, solid: false, opaque: false, occludesFaces: false,
+    renderLayer: 'cutout', renderShape: 'fire', lightingMode: 'standard',
+    replaceable: true, breakable: true, hasItem: false, drop: false, emission: 14,
+    textures: { all: 'block/corrupted_fire' },
+  }),
   block(BlockId.NetherPortal, 'nether_portal', {
     category: 'decoration', hardness: 0, solid: false, opaque: false, occludesFaces: false,
     renderLayer: 'translucent', renderShape: 'portal', hasItem: false, drop: false,
