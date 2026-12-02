@@ -181,20 +181,24 @@ describe('nether biomes', () => {
       let goldBlocks = 0;
       for (const spot of generator.goldBlocks(zone)) {
         ensure(spot.x, spot.z);
-        const height = generator.columnAt(spot.x, spot.z).height;
-        if (world.getBlock(spot.x, height, spot.z) === BlockId.GoldBlock) goldBlocks += 1;
+        let y = generator.columnAt(spot.x, spot.z).height;
+        while (y > 1 && world.getBlock(spot.x, y, spot.z) === BlockId.Air) y -= 1;
+        if (world.getBlock(spot.x, y, spot.z) === BlockId.GoldBlock) goldBlocks += 1;
+        expect(world.getBlock(spot.x, y + 1, spot.z)).not.toBe(BlockId.RedstoneTorch);
       }
-      let torches = 0;
-      for (const spot of generator.goldTorches(zone)) {
-        ensure(spot.x, spot.z);
-        const height = generator.columnAt(spot.x, spot.z).height;
-        if (world.getBlock(spot.x, height + 1, spot.z) !== BlockId.RedstoneTorch) continue;
-        const support = world.getBlock(spot.x, height, spot.z);
-        expect(support).toBe(BlockId.NetherBrick);
-        expect(support).not.toBe(BlockId.GoldBlock);
-        expect(support).not.toBe(BlockId.Lava);
-        torches += 1;
-      }
+      const border = generator.goldBlocks(zone)[0]!;
+      const borderChunkX = Math.floor(border.x / 16);
+      const borderChunkZ = Math.floor(border.z / 16);
+      const westFirst = new VoxelWorld(seed, 'nether');
+      westFirst.getChunk(borderChunkX - 1, borderChunkZ);
+      westFirst.getChunk(borderChunkX, borderChunkZ);
+      const eastFirst = new VoxelWorld(seed, 'nether');
+      eastFirst.getChunk(borderChunkX + 1, borderChunkZ);
+      eastFirst.getChunk(borderChunkX, borderChunkZ);
+      let borderY = generator.columnAt(border.x, border.z).height;
+      while (borderY > 1 && world.getBlock(border.x, borderY, border.z) === BlockId.Air) borderY -= 1;
+      expect(westFirst.getBlock(border.x, borderY, border.z)).toBe(BlockId.GoldBlock);
+      expect(eastFirst.getBlock(border.x, borderY, border.z)).toBe(BlockId.GoldBlock);
       const lavaSpots: { x: number; z: number }[] = [];
       for (let dz = -zone.radius; dz <= zone.radius; dz += 1) {
         for (let dx = -zone.radius; dx <= zone.radius; dx += 1) {
@@ -215,7 +219,9 @@ describe('nether biomes', () => {
       }
       const lava = placedLava.length;
       let brick = 0;
+      let gilded = 0;
       let bareStone = 0;
+      let torches = 0;
       for (let dz = 0; dz < 16; dz += 1) {
         for (let dx = 0; dx < 16; dx += 1) {
           const x = zoneChunkX * 16 + dx;
@@ -224,10 +230,13 @@ describe('nether biomes', () => {
           const height = generator.columnAt(x, z).height;
           const block = world.getBlock(x, height, z);
           if (block === BlockId.NetherBrick) brick += 1;
+          if (block === BlockId.GildedNetherBrick) gilded += 1;
           if (block === BlockId.Netherrack || block === BlockId.CorruptedStone) bareStone += 1;
+          if (world.getBlock(x, height + 1, z) === BlockId.RedstoneTorch) torches += 1;
           if (block !== BlockId.Air && block !== BlockId.Lava && height > 1) {
             const below = world.getBlock(x, height - 1, z);
             expect(below).not.toBe(BlockId.NetherBrick);
+            expect(below).not.toBe(BlockId.GildedNetherBrick);
           }
         }
       }
@@ -329,9 +338,8 @@ describe('nether biomes', () => {
               const columnX = gx * 16 + dx;
               const columnZ = gz * 16 + dz;
               if (!generator.goldZoneAt(columnX, columnZ)) continue;
-              if (world.getBlock(columnX, generator.columnAt(columnX, columnZ).height, columnZ) === BlockId.NetherBrick) {
-                biomeBrick += 1;
-              }
+              const surface = world.getBlock(columnX, generator.columnAt(columnX, columnZ).height, columnZ);
+              if (surface === BlockId.NetherBrick || surface === BlockId.GildedNetherBrick) biomeBrick += 1;
             }
           }
           expect(biomeBrick).toBeGreaterThan(10);
@@ -374,8 +382,13 @@ describe('nether biomes', () => {
         }
       }
       expect(goldBlocks).toBe(generator.goldBlocks(zone).length);
-      expect(torches).toBeGreaterThanOrEqual(5);
-      expect(brick).toBeGreaterThan(20);
+      expect(goldBlocks).toBeGreaterThanOrEqual(1);
+      expect(goldBlocks).toBeLessThanOrEqual(3);
+      expect(torches).toBe(0);
+      const brickMix = brick + gilded;
+      expect(brickMix).toBeGreaterThan(20);
+      expect(brick / brickMix).toBeGreaterThan(0.35);
+      expect(brick / brickMix).toBeLessThan(0.65);
       expect(bareStone).toBe(0);
       expect(lava).toBeGreaterThan(8);
       expect(Math.max(...componentSizes(placedLava))).toBeLessThanOrEqual(2);
@@ -387,7 +400,7 @@ describe('nether biomes', () => {
       expect(goldBiomes.corrupted).toBe(true);
       expect(soulPatches).toBeGreaterThan(0);
       expect(flowers).toBe(soul);
-      summary.push(`${seed} brick=${brick} bareStone=${bareStone} placedGold=${goldBlocks} torches=${torches} lava=${lava}/${lavaSpots.length} ${chunkNotes.join(' | ')} zoneSoul=${zoneSoul} zoneFlowers=${zoneFlowers} soulPatches=${soulPatches} flowers=${flowers}`);
+      summary.push(`${seed} placedGold=${goldBlocks} netherBrick=${brick} gilded=${gilded} torches=${torches} lava=${lava}/${lavaSpots.length} ${chunkNotes.join(' | ')}`);
     }
     console.info(summary.join('\n'));
   });
@@ -429,7 +442,7 @@ describe('nether biomes', () => {
     expect(edited.getBlock(spot.x, height, spot.z)).toBe(BlockId.GoldBlock);
   });
 
-  it('builds obsidian patches in both biomes and gold yards of sparks and torches', () => {
+  it('builds obsidian patches in both biomes and keeps gold lava in short pools', () => {
     const generator = new NetherGenerator('zone-sample');
     let hellObsidian = false;
     let corruptedObsidian = false;
@@ -450,11 +463,8 @@ describe('nether biomes', () => {
     expect(zone.radius).toBeGreaterThanOrEqual(26);
     expect(zone.radius).toBeLessThanOrEqual(34);
     const blocks = generator.goldBlocks(zone);
-    const torches = generator.goldTorches(zone);
     expect(blocks.length).toBeGreaterThanOrEqual(1);
     expect(blocks.length).toBeLessThanOrEqual(3);
-    expect(torches.length).toBeGreaterThanOrEqual(5);
-    expect(torches.length).toBeLessThanOrEqual(8);
     const lava: { x: number; z: number }[] = [];
     for (let dz = -zone.radius; dz <= zone.radius; dz += 1) {
       for (let dx = -zone.radius; dx <= zone.radius; dx += 1) {

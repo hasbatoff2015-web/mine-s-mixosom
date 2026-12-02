@@ -267,6 +267,7 @@ export class NetherGenerator {
         if (!enclosed) continue;
         for (const column of columns) {
           if (!this.inChunk(chunk, column.x, column.z)) continue;
+          if (this.columnReservedForGold(column.x, column.z)) continue;
           const localX = column.x - originX;
           const localZ = column.z - originZ;
           const index = localZ * CHUNK_SIZE + localX;
@@ -573,34 +574,51 @@ export class NetherGenerator {
         const zone = this.goldZoneAt(x, z);
         if (!zone) continue;
         seen.add(`${zone.cellX},${zone.cellZ}`);
+        if (this.columnReservedForGold(x, z)) continue;
         const surface = this.columnAt(x, z).height;
         const current = chunk.get(localX, surface, localZ);
         if (current === BlockId.Air || current === BlockId.Lava) continue;
-        if (this.goldBlocks(zone).some((spot) => spot.x === x && spot.z === z)) {
-          chunk.set(localX, surface, localZ, BlockId.GoldBlock);
-          continue;
-        }
         if (this.goldLava(zone, x, z) && this.lavaEnclosed(x, z, surface)) {
           chunk.set(localX, surface, localZ, BlockId.Lava);
           continue;
         }
-        chunk.set(localX, surface, localZ, BlockId.NetherBrick);
+        const brick = hashCoords(this.numericSeed + GOLD_SALT, x, 15, z) % 2 === 0
+          ? BlockId.NetherBrick
+          : BlockId.GildedNetherBrick;
+        chunk.set(localX, surface, localZ, brick);
       }
     }
     for (const key of seen) {
       const [cellX, cellZ] = key.split(',').map(Number) as [number, number];
       const zone = this.zoneAtCell(cellX!, cellZ!, GOLD_CELL, GOLD_SALT, GOLD_RADIUS_MIN, GOLD_RADIUS_SPAN);
       if (!zone) continue;
-      for (const spot of this.goldTorches(zone)) {
+      for (const spot of this.goldBlocks(zone)) {
         if (!this.inChunk(chunk, spot.x, spot.z)) continue;
-        const localX = spot.x - originX;
-        const localZ = spot.z - originZ;
-        const surface = this.columnAt(spot.x, spot.z).height;
-        if (chunk.get(localX, surface, localZ) !== BlockId.NetherBrick) continue;
-        if (surface + 1 >= 255 || chunk.get(localX, surface + 1, localZ) !== BlockId.Air) continue;
-        chunk.set(localX, surface + 1, localZ, BlockId.RedstoneTorch);
+        this.placeVisibleGold(chunk, spot.x, spot.z);
       }
     }
+  }
+
+  /** Gold columns stay solid so a lava depression cannot erase the block. */
+  private columnReservedForGold(x: number, z: number): boolean {
+    const zone = this.goldZoneAt(x, z);
+    if (!zone) return false;
+    return this.goldBlocks(zone).some((spot) => spot.x === x && spot.z === z);
+  }
+
+  /**
+   * Last step of the gold zone. Replaces the visible top, including a lava
+   * source that would otherwise hide the block at the bottom of a cut.
+   */
+  private placeVisibleGold(chunk: Chunk, x: number, z: number): void {
+    const originX = chunk.x * CHUNK_SIZE;
+    const originZ = chunk.z * CHUNK_SIZE;
+    const localX = x - originX;
+    const localZ = z - originZ;
+    let y = this.columnAt(x, z).height;
+    while (y > 1 && chunk.get(localX, y, localZ) === BlockId.Air) y -= 1;
+    if (y <= 1) return;
+    chunk.set(localX, y, localZ, BlockId.GoldBlock);
   }
 
   private lavaEnclosed(x: number, z: number, surface: number): boolean {

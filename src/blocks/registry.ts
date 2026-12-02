@@ -571,6 +571,10 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
     category: 'terrain', hardness: 2, tool: 'pickaxe', tier: 'wood',
     drop: { item: 'nether_brick', count: 1, requiresCorrectTool: true },
   }),
+  block(BlockId.GildedNetherBrick, 'gilded_nether_brick', {
+    category: 'terrain', hardness: 2, tool: 'pickaxe', tier: 'wood',
+    drop: { item: 'gilded_nether_brick', count: 1, requiresCorrectTool: true },
+  }),
   block(BlockId.CorruptedStone, 'corrupted_stone', {
     category: 'terrain', hardness: 2, tool: 'pickaxe', tier: 'wood',
     drop: { item: 'corrupted_stone', count: 1, requiresCorrectTool: true },

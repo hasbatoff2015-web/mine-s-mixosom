@@ -51,6 +51,7 @@ export const EN_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   painting_20_tiger_musya: 'Collectible Painting #20',
   netherrack: 'Netherrack',
   nether_brick: 'Nether Brick',
+  gilded_nether_brick: 'Gilded Nether Brick',
   corrupted_stone: 'Corrupted Stone',
   corrupted_mushroom_cap: 'Corrupted Mushroom Cap',
   corrupted_mushroom_stem: 'Corrupted Mushroom Stem',

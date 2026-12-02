@@ -341,4 +341,6 @@ export enum BlockId {
   CorruptedObsidian = 183,
   /** Teal fire for the corrupted biome. Same rules as ordinary fire. */
   CorruptedFire = 184,
+  /** Nether brick with gold veining. A full block, not a texture variant. */
+  GildedNetherBrick = 185,
 }

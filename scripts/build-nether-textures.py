@@ -27,6 +27,7 @@ SHARD = LEGACY / "e718f4ce-2436-42c0-aab6-1285409bf958.png"
 SUPPLIED_TILES = (
     ("soul_sand.png", "soul_sand.png"),
     ("nether_brick.png", "nether_brick.png"),
+    ("gilded_nether_brick.png", "gilded_nether_brick.png"),
     ("corrupted_obsidian.png", "corrupted_obsidian.png"),
     ("corrupted_mushroom_cap.png", "corrupted_mushroom_cap.png"),
     ("corrupted_mushroom_stem.png", "corrupted_mushroom_stem.png"),
