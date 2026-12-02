@@ -204,7 +204,10 @@ describe('server remote presentation publication', { timeout: 20_000 }, () => {
 
   it('publishes equipped armor item ids and clears them when the slot is emptied', async () => {
     const { player } = await boot();
-    expect(player.presentation().armor).toEqual({ head: null, chest: null, legs: null, feet: null });
+    expect(player.presentation().armor).toEqual({
+      head: null, chest: null, legs: null, feet: null,
+      enchanted: { head: false, chest: false, legs: false, feet: false },
+    });
     player.inventory.setSlot({ section: 'armor', slot: 'head' }, createItemStack('diamond_helmet'));
     player.inventory.setSlot({ section: 'armor', slot: 'chest' }, createItemStack('iron_chestplate'));
     player.inventory.setSlot({ section: 'armor', slot: 'feet' }, createItemStack('leather_boots'));
@@ -213,6 +216,7 @@ describe('server remote presentation publication', { timeout: 20_000 }, () => {
       chest: 'iron_chestplate',
       legs: null,
       feet: 'leather_boots',
+      enchanted: { head: false, chest: false, legs: false, feet: false },
     });
     expect(player.snapshot().presentation?.armor?.head).toBe('diamond_helmet');
     expect(player.remoteInfo().presentation?.armor?.chest).toBe('iron_chestplate');

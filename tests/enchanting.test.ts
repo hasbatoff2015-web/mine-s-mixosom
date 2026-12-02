@@ -16,7 +16,7 @@ import {
   protectionDamageMultiplier,
 } from '../src/enchanting';
 import { applyEnchantmentToInput, countStorageItem } from '../src/enchanting/transaction';
-import { Inventory, canStacksMerge, createItemStack, damageItem, parseSerializedItemStack, repairItemLostDurability } from '../src/inventory';
+import { Inventory, canStacksMerge, createItemStack, damageItem, parseSerializedItemStack, repairItemLostDurability, type ItemStack } from '../src/inventory';
 import { applyInventoryUiAction } from '../src/inventory/inventoryUiAction';
 import { slotDurabilityBarHtml } from '../src/ui/inventoryLayout';
 import { ItemId, getItemDefinition } from '../src/items';
@@ -343,6 +343,25 @@ describe('enchanting panel', () => {
       selectedIndex: 0,
       gamemode: 'survival',
     }).message).toBe('Этот предмет нельзя зачаровать');
+  });
+});
+
+describe('enchantment transaction atomicity', () => {
+  it('leaves the inventory unchanged when the enchanted stack cannot be built', () => {
+    const inventory = new Inventory();
+    pay(inventory, 10, 5);
+    const broken = { itemId: ItemId.WoodenSword, count: 1, durability: 99999 } as ItemStack;
+    const result = applyEnchantmentToInput({
+      inventory,
+      inputStack: broken,
+      enchantmentId: 'sharpness',
+      gamemode: 'survival',
+      windowKind: 'enchanting-table',
+    });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe('rejected');
+    expect(countStorageItem(inventory, ItemId.EnchantmentShard)).toBe(10);
+    expect(countStorageItem(inventory, ItemId.EnchantmentFlower)).toBe(5);
   });
 });
 

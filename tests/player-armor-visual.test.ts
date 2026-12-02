@@ -431,6 +431,53 @@ describe('PlayerArmorVisual slot visibility', () => {
   });
 });
 
+describe('enchanted armor glint', () => {
+  it('shows glint only on enchanted pieces and drops it when the piece is removed', () => {
+    const fixture = createVisual();
+    const visual = fixture.visual;
+    const glint = (slot: 'head' | 'chest' | 'legs' | 'feet') =>
+      visual.armor.meshes(slot).some((pair) => pair.glint?.visible === true);
+    visual.setArmor({
+      head: 'diamond_helmet',
+      chest: 'diamond_chestplate',
+      legs: 'diamond_leggings',
+      feet: 'diamond_boots',
+    });
+    expect(glint('head')).toBe(false);
+    expect(glint('chest')).toBe(false);
+    expect(glint('legs')).toBe(false);
+    expect(glint('feet')).toBe(false);
+    visual.setArmor({
+      head: 'diamond_helmet',
+      chest: 'diamond_chestplate',
+      legs: 'diamond_leggings',
+      feet: 'diamond_boots',
+      enchanted: { head: false, chest: true, legs: false, feet: false },
+    });
+    expect(glint('head')).toBe(false);
+    expect(glint('chest')).toBe(true);
+    expect(glint('legs')).toBe(false);
+    expect(glint('feet')).toBe(false);
+    visual.setArmor({
+      head: 'diamond_helmet',
+      chest: 'diamond_chestplate',
+      legs: 'diamond_leggings',
+      feet: 'diamond_boots',
+      enchanted: { head: true, chest: false, legs: true, feet: true },
+    });
+    expect(glint('head')).toBe(true);
+    expect(glint('chest')).toBe(false);
+    expect(glint('legs')).toBe(true);
+    expect(glint('feet')).toBe(true);
+    visual.setArmor({ head: null, chest: null, legs: null, feet: null });
+    expect(glint('head')).toBe(false);
+    expect(glint('chest')).toBe(false);
+    expect(glint('legs')).toBe(false);
+    expect(glint('feet')).toBe(false);
+    fixture.dispose();
+  });
+});
+
 describe('first-person armor presentation', () => {
   it('keeps a full armor set out of the first-person player arm scene', () => {
     const fixture = createVisual();

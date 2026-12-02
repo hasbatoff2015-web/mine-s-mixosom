@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { isEmoteId, type EmoteId } from '../../shared/emotes';
-import type { PlayerSnapshot, RemotePlayerInfo } from '../../shared/protocol';
+import type { PlayerEquipmentState, PlayerSnapshot, RemotePlayerInfo } from '../../shared/protocol';
 import {
   IDLE_PLAYER_PRESENTATION,
   REMOTE_ACTION_STALE_MS,
+  armorEnchantmentFlags,
   presentationHurtSeq,
   type PlayerPresentationState,
 } from '../../shared/playerPresentation';
@@ -51,6 +52,22 @@ export interface RemotePlayerViewOptions {
   readonly world: VoxelWorld;
   readonly onMining?: (id: string, mining: PlayerPresentationState['mining'], now: number) => void;
   readonly onRemove?: (id: string) => void;
+}
+
+function remoteArmorEquipment(snapshot: {
+  readonly equipment?: PlayerEquipmentState;
+  readonly presentation?: PlayerPresentationState;
+}): PlayerEquipmentState {
+  const presented = snapshot.presentation?.armor;
+  const equipment = snapshot.equipment ?? {
+    head: presented?.head ?? null,
+    chest: presented?.chest ?? null,
+    legs: presented?.legs ?? null,
+    feet: presented?.feet ?? null,
+  };
+  if (equipment.enchanted) return equipment;
+  if (!presented?.enchanted) return equipment;
+  return { ...equipment, enchanted: armorEnchantmentFlags(presented) };
 }
 
 export class RemotePlayerView {
@@ -124,7 +141,7 @@ export class RemotePlayerView {
     this.emoteElapsed = 0;
     this.visual.setHeldItem(this.presentation.heldItemId ?? undefined, this.presentation.heldEnchanted === true);
     this.visual.setOffhandItem(this.presentation.offhandItemId ?? undefined);
-    this.visual.setArmor(info.equipment ?? EMPTY_PLAYER_EQUIPMENT);
+    this.visual.setArmor(remoteArmorEquipment(info));
     this.seated = Boolean('ridingEntityId' in info && info.ridingEntityId);
     this.nameplate.setIdentity(info.name, info.health ?? this.nameplate.health, nameplateStyleFrom(info.nameStyle));
     this.chatBubble.clear();
@@ -199,7 +216,7 @@ export class RemotePlayerView {
       : next;
     this.visual.setHeldItem(this.presentation.heldItemId ?? undefined, this.presentation.heldEnchanted === true);
     this.visual.setOffhandItem(this.presentation.offhandItemId ?? undefined);
-    this.visual.setArmor(dead ? EMPTY_PLAYER_EQUIPMENT : snapshot.equipment ?? EMPTY_PLAYER_EQUIPMENT);
+    this.visual.setArmor(dead ? EMPTY_PLAYER_EQUIPMENT : remoteArmorEquipment(snapshot));
     this.seated = !dead && Boolean('ridingEntityId' in snapshot && snapshot.ridingEntityId);
     const plateStyle = nameplateStyleFrom('nameStyle' in snapshot ? snapshot.nameStyle : undefined);
     if ('health' in snapshot && typeof snapshot.health === 'number') {

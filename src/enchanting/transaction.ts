@@ -19,7 +19,8 @@ export type EnchantRejectReason =
   | 'category'
   | 'enchanted'
   | 'offer'
-  | 'resources';
+  | 'resources'
+  | 'rejected';
 
 export interface EnchantTransactionResult {
   readonly ok: boolean;
@@ -75,11 +76,22 @@ export function applyEnchantmentToInput(input: {
     || countStorageItem(input.inventory, ItemId.EnchantmentFlower) < cost.flowers) {
     return { ok: false, reason: 'resources', cost, enchantmentId: input.enchantmentId };
   }
-  consumeStorageItem(input.inventory, ItemId.EnchantmentShard, cost.shards);
-  consumeStorageItem(input.inventory, ItemId.EnchantmentFlower, cost.flowers);
-  const enchanted = createItemStack(stack.itemId, stack.count, {
-    ...(stack.durability === undefined ? {} : { durability: stack.durability }),
-    metadata: metadataWithEnchantment(stack.metadata, input.enchantmentId),
-  });
+  let enchanted: ItemStack;
+  try {
+    enchanted = createItemStack(stack.itemId, stack.count, {
+      ...(stack.durability === undefined ? {} : { durability: stack.durability }),
+      metadata: metadataWithEnchantment(stack.metadata, input.enchantmentId),
+    });
+  } catch {
+    return { ok: false, reason: 'rejected', cost, enchantmentId: input.enchantmentId };
+  }
+  const copy = input.inventory.clone();
+  try {
+    consumeStorageItem(copy, ItemId.EnchantmentShard, cost.shards);
+    consumeStorageItem(copy, ItemId.EnchantmentFlower, cost.flowers);
+  } catch {
+    return { ok: false, reason: 'resources', cost, enchantmentId: input.enchantmentId };
+  }
+  input.inventory.restore(copy.serialize());
   return { ok: true, stack: enchanted, cost, enchantmentId: input.enchantmentId };
 }

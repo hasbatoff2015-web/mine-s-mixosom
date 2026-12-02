@@ -4434,8 +4434,9 @@ export class WorldInstance {
     this.events.emit('playerQuit', { playerId: player.id, name: player.name });
     this.broadcast({ type: 'player_left', playerId: player.id }, playerId);
     this.notifyFriendsOfPresence(player, 'left');
+    this.settleEnchantingInput(player);
     if (persist) {
-      this.storedPlayers[player.id] = this.toStored(player);
+      this.storedPlayers[player.id] = this.durablePlayerRecord(player);
       this.dirty = true;
     }
   }
@@ -6959,7 +6960,8 @@ export class WorldInstance {
       if (player.connected) continue;
       if (now - player.disconnectedAt < 5 * 60_000) continue;
       this.tokens.delete(player.sessionToken);
-      this.storedPlayers[player.id] = this.toStored(player);
+      this.settleEnchantingInput(player);
+      this.storedPlayers[player.id] = this.durablePlayerRecord(player);
       this.playerRules.forget(player.id);
       this.players.delete(player.id);
     }
@@ -8142,13 +8144,42 @@ export class WorldInstance {
     return { ...withoutPending, inventory: copy.serialize() };
   }
 
-  /** Offer and buyer-window stacks that are not yet covered by a durable receipt. */
+  /**
+   * Moves the enchanting input into the live inventory, or into heldReturns
+   * when the inventory cannot take it, then clears the slot. One synchronous
+   * handoff, so a later `toStored` cannot drop the stack or save it twice.
+   */
+  private settleEnchantingInput(player: ServerPlayer): void {
+    if (player.window.kind !== 'enchanting-table') return;
+    const pending = player.craftSlots
+      .filter((stack): stack is ItemStack => stack !== null)
+      .map((stack) => cloneStack(stack)!);
+    if (pending.length === 0) {
+      player.craftSlots = player.craftSlots.map(() => null);
+      return;
+    }
+    const copy = player.inventory.clone();
+    const fits = pending.every((stack) => copy.add(cloneStack(stack)!) === null);
+    if (fits) player.inventory.restore(copy.serialize());
+    else {
+      for (const stack of pending) player.heldReturns.push(cloneStack(stack)!);
+    }
+    player.craftSlots = player.craftSlots.map(() => null);
+    player.window = { kind: 'inventory' };
+  }
+
+  /** Offer, buyer, and enchanting-table stacks that are not yet in the inventory save. */
   private unsavedWindowStacks(player: ServerPlayer): ItemStack[] {
     const stacks: ItemStack[] = [];
     const buyerSlot = this.buyer.unsavedTradeSlot(player.id);
     if (buyerSlot) stacks.push(cloneStack(buyerSlot)!);
     for (const stack of this.trade.unsavedOfferStacks(player.id, player.settlementReceipts)) {
       stacks.push(cloneStack(stack)!);
+    }
+    if (player.window.kind === 'enchanting-table') {
+      for (const stack of player.craftSlots) {
+        if (stack) stacks.push(cloneStack(stack)!);
+      }
     }
     return stacks;
   }
