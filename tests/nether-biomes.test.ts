@@ -9,7 +9,7 @@ import { enchantmentFlowerMature } from '../src/world/enchantmentFlower';
 import { stepAshSpeck } from '../src/rendering/NetherAshParticles';
 import { netherSkySample, skyLuminance } from '../src/rendering/skyPalette';
 import { NETHER_SMOKE_LAYERS, netherSmokeOffset } from '../src/rendering/NetherSmokeLayer';
-import { collectPortalAnchors, stepPortalMote } from '../src/rendering/NetherPortalParticles';
+import { collectPortalAnchors, stepPortalSpeck } from '../src/rendering/NetherPortalParticles';
 import { getMobDefinition } from '../src/entities/mobDefinitions';
 import { readFileSync } from 'node:fs';
 
@@ -244,11 +244,11 @@ describe('nether biomes', () => {
     expect(walked.y - parked.y).toBeCloseTo(12 / span, 5);
     expect(NETHER_SMOKE_LAYERS.map((sheet) => sheet.height)).toEqual([112, 146, 178]);
     const mote = {
-      anchor: 0, angle: 0, spin: 1, radius: 0.4, y: 0, vy: 0.2, size: 6, life: 1, maxLife: 4,
+      x: 0.2, y: 0, z: 0, vx: 0, vy: 0.2, vz: 0, spin: 0, life: 1, maxLife: 4,
     };
-    stepPortalMote(mote, 0.05);
+    stepPortalSpeck(mote, 0.05);
     expect(mote.life).toBeCloseTo(0.95);
-    expect(mote.angle).toBeCloseTo(0.05);
+    expect(mote.y).toBeCloseTo(0.01);
     const empty = new VoxelWorld('portal-motes', 'nether');
     expect(collectPortalAnchors(empty, { x: 0, y: 64, z: 0 })).toEqual([]);
     const skeleton = readFileSync('public/textures/entity/skeleton.png');

@@ -4,7 +4,8 @@ import { ItemId } from '../src/items';
 import { Chunk } from '../src/world/Chunk';
 import { VoxelWorld } from '../src/world/World';
 import { NetherGenerator } from '../src/world/NetherGenerator';
-import { bodyOverlapsPortal, findNetherPortalFrame, lightNetherPortal, sweepInvalidPortals } from '../src/world/netherPortal';
+import { bodyOverlapsPortal, findNetherPortalFrame, lightNetherPortal, portalSheetQuad, sweepInvalidPortals } from '../src/world/netherPortal';
+import { collectPortalAnchors } from '../src/rendering/NetherPortalParticles';
 import { enchantmentFlowerDrops, ENCHANTMENT_FLOWER_GROW_MS } from '../src/world/enchantmentFlower';
 import {
   dimensionFromStoredWorldId,
@@ -103,7 +104,13 @@ describe('nether dimension', () => {
     place(1, base + 4, 0);
     place(2, base + 4, 0);
     expect(findNetherPortalFrame(world, 1, base + 1, 0)?.axis).toBe('z');
-    expect(lightNetherPortal(world, 1, base + 2, 0)?.cells).toHaveLength(6);
+    const lit = lightNetherPortal(world, 1, base + 2, 0);
+    expect(lit?.cells).toHaveLength(6);
+    const sheet = portalSheetQuad(lit!);
+    expect(sheet.corners[1]![0] - sheet.corners[0]![0]).toBe(2);
+    expect(sheet.corners[2]![1] - sheet.corners[0]![1]).toBe(3);
+    expect(sheet.corners[0]![2]).toBe(sheet.corners[1]![2]);
+    expect(collectPortalAnchors(world, { x: 1.5, y: base + 2, z: 0.5 })).toHaveLength(1);
     expect(world.getBlock(1, base + 1, 0)).toBe(BlockId.NetherPortal);
     world.setBlock(0, base + 2, 0, BlockId.Air);
     expect(sweepInvalidPortals(world, 1, base + 2, 0)).toBeGreaterThan(0);
@@ -117,7 +124,11 @@ describe('nether dimension', () => {
     place(8, base, 2);
     place(8, base + 4, 1);
     place(8, base + 4, 2);
-    expect(findNetherPortalFrame(world, 8, base + 2, 1)?.axis).toBe('x');
+    const side = findNetherPortalFrame(world, 8, base + 2, 1);
+    expect(side?.axis).toBe('x');
+    const sideSheet = portalSheetQuad(side!);
+    expect(sideSheet.corners[2]![2] - sideSheet.corners[0]![2]).toBe(2);
+    expect(sideSheet.corners[0]![0]).toBe(sideSheet.corners[2]![0]);
     expect(bodyOverlapsPortal(world, {
       minX: 1.2, minY: base + 1.1, minZ: 0.2, maxX: 1.8, maxY: base + 2.2, maxZ: 0.8,
     })).toBe(false);

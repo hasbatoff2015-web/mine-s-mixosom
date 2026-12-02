@@ -14,7 +14,7 @@ import {
 import { CHUNK_SIZE, WORLD_HEIGHT } from '../core/constants';
 import type { Chunk } from '../world/Chunk';
 import { biomeCode } from '../world/Generator';
-import { portalAxisFromState } from '../world/netherPortal';
+import { findNetherPortalFrame, portalSheetQuad } from '../world/netherPortal';
 import type { VoxelWorld } from '../world/World';
 import type { TextureAtlas } from './TextureAtlas';
 import {
@@ -664,15 +664,13 @@ export class ChunkMesher {
     y: number,
     z: number,
   ): number {
+    const frame = findNetherPortalFrame(world, x, y, z);
+    if (!frame) return 0;
+    const sheet = portalSheetQuad(frame);
+    if (sheet.anchor.x !== x || sheet.anchor.y !== y || sheet.anchor.z !== z) return 0;
     const texture = definition.textures.all ?? 'block/nether_portal';
     const lighting = this.lightingFor(world, definition, texture, x, y, z, [0, 1, 0], 1);
-    const axis = portalAxisFromState(state);
-    const inset = 0.02;
-    const corners = axis === 'z'
-      ? [[x + inset, y, z + 0.5], [x + 1 - inset, y, z + 0.5], [x + 1 - inset, y + 1, z + 0.5], [x + inset, y + 1, z + 0.5]] as const
-      : [[x + 0.5, y, z + inset], [x + 0.5, y, z + 1 - inset], [x + 0.5, y + 1, z + 1 - inset], [x + 0.5, y + 1, z + inset]] as const;
-    const normal = axis === 'z' ? [0, 0, 1] as const : [1, 0, 0] as const;
-    this.addLocalUvQuad(buffers, corners, normal, lighting);
+    this.addLocalUvQuad(buffers, sheet.corners, sheet.normal, lighting);
     return 1;
   }
 

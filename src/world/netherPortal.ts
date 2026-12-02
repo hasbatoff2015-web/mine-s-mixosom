@@ -91,6 +91,50 @@ export function portalAxisFromState(state: BlockRenderState | undefined): Portal
   return state?.facing === 'east' || state?.facing === 'west' ? 'z' : 'x';
 }
 
+/**
+ * One sheet for the whole 2×3 opening. Only the lower-left interior cell draws it,
+ * with UVs running across the full rectangle rather than restarting per block.
+ */
+export function portalSheetQuad(frame: NetherPortalFrame): {
+  readonly anchor: { x: number; y: number; z: number };
+  readonly corners: readonly (readonly [number, number, number])[];
+  readonly normal: readonly [number, number, number];
+} {
+  let anchor = frame.cells[0]!;
+  for (const cell of frame.cells) {
+    const earlier = cell.y < anchor.y
+      || (cell.y === anchor.y && (frame.axis === 'z' ? cell.x < anchor.x : cell.z < anchor.z));
+    if (earlier) anchor = cell;
+  }
+  const minY = Math.min(...frame.cells.map((cell) => cell.y));
+  if (frame.axis === 'z') {
+    const minX = Math.min(...frame.cells.map((cell) => cell.x));
+    const z = frame.cells[0]!.z + 0.5;
+    return {
+      anchor,
+      normal: [0, 0, 1],
+      corners: [
+        [minX, minY, z],
+        [minX + 2, minY, z],
+        [minX + 2, minY + 3, z],
+        [minX, minY + 3, z],
+      ],
+    };
+  }
+  const minZ = Math.min(...frame.cells.map((cell) => cell.z));
+  const x = frame.cells[0]!.x + 0.5;
+  return {
+    anchor,
+    normal: [1, 0, 0],
+    corners: [
+      [x, minY, minZ],
+      [x, minY, minZ + 2],
+      [x, minY + 3, minZ + 2],
+      [x, minY + 3, minZ],
+    ],
+  };
+}
+
 export function lightNetherPortal(world: VoxelWorld, x: number, y: number, z: number): NetherPortalFrame | undefined {
   const frame = findNetherPortalFrame(world, x, y, z);
   if (!frame) return undefined;

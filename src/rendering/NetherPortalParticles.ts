@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { BlockId } from '../blocks';
+import { findNetherPortalFrame, portalSheetQuad } from '../world/netherPortal';
 import type { VoxelWorld } from '../world/World';
 
-const POOL = 36;
+/** Enough for three portals at about twenty specks each. The pool is not grown. */
+const POOL = 60;
+const PER_PORTAL = 20;
 
 export interface PortalAnchor {
   readonly x: number;
@@ -10,51 +13,33 @@ export interface PortalAnchor {
   readonly z: number;
 }
 
-interface Mote {
-  anchor: number;
-  angle: number;
-  spin: number;
-  radius: number;
+export interface PortalSpeck {
+  x: number;
   y: number;
+  z: number;
+  vx: number;
   vy: number;
-  size: number;
+  vz: number;
+  spin: number;
   life: number;
   maxLife: number;
 }
 
-const vertexShader = /* glsl */ `
-in float aSize;
-in float aGlow;
-out float vGlow;
-void main() {
-  vGlow = aGlow;
-  vec4 view = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = aSize * (140.0 / max(1.0, -view.z));
-  gl_Position = projectionMatrix * view;
-}
-`;
+const COLORS = [
+  [0.28, 0.05, 0.45],
+  [0.52, 0.12, 0.86],
+  [0.74, 0.52, 0.96],
+] as const;
 
-const fragmentShader = /* glsl */ `
-in float vGlow;
-out vec4 fragColor;
-void main() {
-  vec2 uv = gl_PointCoord - vec2(0.5);
-  float dist = length(uv);
-  if (dist > 0.5) discard;
-  float falloff = smoothstep(0.5, 0.05, dist);
-  vec3 color = mix(vec3(0.32, 0.08, 0.62), vec3(0.78, 0.45, 1.0), vGlow);
-  fragColor = vec4(color, falloff * (0.35 + vGlow * 0.45));
-}
-`;
-
-/** Nearby active portal cells. Bounded so a lit frame does not scan the world. */
+/** One center per lit frame, not one point per portal block. */
 export function collectPortalAnchors(
-  world: Pick<VoxelWorld, 'getBlock'>,
+  world: VoxelWorld,
   camera: { x: number; y: number; z: number },
   radius = 12,
-  limit = 18,
+  limit = 3,
 ): PortalAnchor[] {
   const anchors: PortalAnchor[] = [];
+  const seen = new Set<string>();
   const x0 = Math.floor(camera.x) - radius;
   const z0 = Math.floor(camera.z) - radius;
   const y0 = Math.max(1, Math.floor(camera.y) - 6);
@@ -62,53 +47,78 @@ export function collectPortalAnchors(
   for (let x = x0; x <= x0 + radius * 2 && anchors.length < limit; x += 1) {
     for (let z = z0; z <= z0 + radius * 2 && anchors.length < limit; z += 1) {
       for (let y = y0; y <= y1 && anchors.length < limit; y += 1) {
-        if (world.getBlock(x, y, z, false) === BlockId.NetherPortal) anchors.push({ x: x + 0.5, y: y + 0.5, z: z + 0.5 });
+        if (world.getBlock(x, y, z, false) !== BlockId.NetherPortal) continue;
+        const frame = findNetherPortalFrame(world, x, y, z);
+        if (!frame) continue;
+        const sheet = portalSheetQuad(frame);
+        const key = `${sheet.anchor.x},${sheet.anchor.y},${sheet.anchor.z}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const [minX, minY, minZ] = sheet.corners[0]!;
+        const [maxX, , maxZ] = sheet.corners[2]!;
+        anchors.push({
+          x: (minX + maxX) / 2,
+          y: (minY + (sheet.corners[2]?.[1] ?? minY)) / 2,
+          z: frame.axis === 'z' ? minZ : (minZ + maxZ) / 2,
+        });
       }
     }
   }
   return anchors;
 }
 
-export function stepPortalMote(mote: Mote, dt: number): void {
+export function stepPortalSpeck(speck: PortalSpeck, dt: number): void {
   const step = Math.max(0, Math.min(0.05, dt));
-  mote.life -= step;
-  mote.angle += mote.spin * step;
-  mote.y += mote.vy * step;
-  if (mote.y > 1.1 || mote.y < -0.2) mote.vy *= -1;
+  speck.life -= step;
+  const turn = speck.spin * step;
+  const cosine = Math.cos(turn);
+  const sine = Math.sin(turn);
+  const x = speck.x * cosine - speck.z * sine;
+  const z = speck.x * sine + speck.z * cosine;
+  speck.x = x + speck.vx * step;
+  speck.y += speck.vy * step;
+  speck.z = z + speck.vz * step;
+  if (Math.abs(speck.x) > 0.85) speck.vx *= -1;
+  if (speck.y > 1.35 || speck.y < -1.35) speck.vy *= -1;
+  if (Math.abs(speck.z) > 0.35) speck.vz *= -1;
 }
 
 /**
- * Pooled purple motes around active portals. One geometry. No motes when no portal is nearby.
+ * Small purple specks around lit portals. Same pooling idea as the ash, without a glow disc.
  */
 export class NetherPortalParticles {
   readonly group = new THREE.Group();
-  private readonly motes: Mote[] = [];
+  private readonly specks: PortalSpeck[] = [];
+  private readonly colors = new Float32Array(POOL * 3);
   private readonly positions = new Float32Array(POOL * 3);
-  private readonly sizes = new Float32Array(POOL);
-  private readonly glows = new Float32Array(POOL);
   private readonly geometry = new THREE.BufferGeometry();
-  private readonly material: THREE.ShaderMaterial;
+  private readonly material: THREE.PointsMaterial;
   private readonly random: () => number;
 
   constructor(random: () => number = Math.random) {
     this.random = random;
-    this.group.name = 'nether-portal-motes';
-    this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
-    this.geometry.setAttribute('aSize', new THREE.BufferAttribute(this.sizes, 1));
-    this.geometry.setAttribute('aGlow', new THREE.BufferAttribute(this.glows, 1));
-    this.material = new THREE.ShaderMaterial({
-      vertexShader,
-      fragmentShader,
-      glslVersion: THREE.GLSL3,
+    this.group.name = 'nether-portal-specks';
+    this.material = new THREE.PointsMaterial({
+      vertexColors: true,
+      size: 0.045,
       transparent: true,
+      opacity: 0.9,
       depthWrite: false,
-      depthTest: true,
+      sizeAttenuation: true,
     });
+    this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
+    this.geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
     const points = new THREE.Points(this.geometry, this.material);
     points.frustumCulled = false;
     points.renderOrder = 6;
     this.group.add(points);
-    for (let index = 0; index < POOL; index += 1) this.motes.push(this.fresh(0));
+    for (let index = 0; index < POOL; index += 1) {
+      this.specks.push(this.fresh());
+      const color = COLORS[index % COLORS.length]!;
+      this.colors[index * 3] = color[0];
+      this.colors[index * 3 + 1] = color[1];
+      this.colors[index * 3 + 2] = color[2];
+    }
   }
 
   update(dt: number, anchors: readonly PortalAnchor[]): void {
@@ -116,23 +126,20 @@ export class NetherPortalParticles {
       this.geometry.setDrawRange(0, 0);
       return;
     }
-    let write = 0;
-    for (const mote of this.motes) {
-      if (mote.life <= 0 || mote.anchor >= anchors.length) Object.assign(mote, this.fresh(anchors.length));
-      stepPortalMote(mote, dt);
-      const anchor = anchors[mote.anchor % anchors.length];
-      if (!anchor || mote.life <= 0 || write >= POOL) continue;
-      this.positions[write * 3] = anchor.x + Math.cos(mote.angle) * mote.radius;
-      this.positions[write * 3 + 1] = anchor.y + mote.y;
-      this.positions[write * 3 + 2] = anchor.z + Math.sin(mote.angle) * mote.radius;
-      this.sizes[write] = mote.size;
-      this.glows[write] = 0.35 + 0.65 * (mote.life / mote.maxLife);
-      write += 1;
+    const used = Math.min(POOL, anchors.length * PER_PORTAL);
+    for (let index = 0; index < used; index += 1) {
+      const speck = this.specks[index]!;
+      const portal = Math.floor(index / PER_PORTAL);
+      if (speck.life <= 0) Object.assign(speck, this.fresh());
+      stepPortalSpeck(speck, dt);
+      const anchor = anchors[portal];
+      if (!anchor) continue;
+      this.positions[index * 3] = anchor.x + speck.x;
+      this.positions[index * 3 + 1] = anchor.y + speck.y;
+      this.positions[index * 3 + 2] = anchor.z + speck.z;
     }
-    this.geometry.setDrawRange(0, write);
+    this.geometry.setDrawRange(0, used);
     this.geometry.attributes.position!.needsUpdate = true;
-    this.geometry.attributes.aSize!.needsUpdate = true;
-    this.geometry.attributes.aGlow!.needsUpdate = true;
   }
 
   dispose(): void {
@@ -141,17 +148,16 @@ export class NetherPortalParticles {
     this.group.clear();
   }
 
-  private fresh(anchorCount: number): Mote {
-    const spin = (this.random() < 0.5 ? -1 : 1) * (0.25 + this.random() * 0.7);
+  private fresh(): PortalSpeck {
     return {
-      anchor: anchorCount > 0 ? Math.floor(this.random() * anchorCount) : 0,
-      angle: this.random() * Math.PI * 2,
-      spin,
-      radius: 0.25 + this.random() * 0.55,
-      y: (this.random() - 0.5) * 1.2,
-      vy: (this.random() - 0.45) * 0.18,
-      size: 4 + this.random() * 10,
-      life: 2.2 + this.random() * 3.4,
+      x: (this.random() - 0.5) * 1.2,
+      y: (this.random() - 0.5) * 2.2,
+      z: (this.random() - 0.5) * 0.4,
+      vx: (this.random() - 0.5) * 0.12,
+      vy: (this.random() - 0.5) * 0.1,
+      vz: (this.random() - 0.5) * 0.05,
+      spin: (this.random() - 0.5) * 0.6,
+      life: 2.4 + this.random() * 3.2,
       maxLife: 5.6,
     };
   }
