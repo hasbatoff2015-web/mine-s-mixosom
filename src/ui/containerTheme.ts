@@ -16,6 +16,9 @@ export const MC_RECIPE_BOOK_GAP = 4;
 /** Book toggle lives inside the craft row, not as extra stage width. */
 export const MC_BOOK_BUTTON_IN_CRAFT_ROW = true;
 export const MC_PLAYER_INV_TOP = 84;
+export const MC_ENCHANTING_WIDTH = 256;
+export const MC_ENCHANTING_HEIGHT = 304;
+export const MC_ENCHANTING_PLAYER_INV_TOP = 201;
 export const MC_HOTBAR_GAP = 4;
 export const MC_MAX_UI_SCALE = 4;
 export const MC_MIN_UI_SCALE = 0.5;
@@ -142,11 +145,12 @@ export function menuUiScale(
 }
 
 export function containerStageSize(
-  kind: 'inventory' | 'crafting-table' | 'chest' | 'furnace' | 'portal-chest' | 'invsee' | 'invsee-op' | 'creative' | 'craft',
+  kind: 'inventory' | 'crafting-table' | 'chest' | 'furnace' | 'portal-chest' | 'invsee' | 'invsee-op' | 'enchanting-table' | 'creative' | 'craft',
   recipeBookOpen: boolean,
 ): { width: number; height: number } {
   if (kind === 'creative') return { width: MC_CREATIVE_WIDTH, height: MC_CREATIVE_HEIGHT };
   if (kind === 'craft') return { width: MC_CRAFT_MENU_WIDTH, height: MC_CRAFT_MENU_HEIGHT };
+  if (kind === 'enchanting-table') return { width: MC_ENCHANTING_WIDTH, height: MC_ENCHANTING_HEIGHT };
   const height = kind === 'invsee' || kind === 'invsee-op' ? MC_CHEST_HEIGHT + 72
     : kind === 'chest' || kind === 'portal-chest' ? MC_CHEST_HEIGHT
     : kind === 'furnace' || kind === 'crafting-table' ? MC_FURNACE_HEIGHT

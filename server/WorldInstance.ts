@@ -35,6 +35,7 @@ import { readInvseeSlots, writeInvseeSlots } from './services/invsee';
 import { isKnownItemId, ItemId, readBookContent, sanitizeBookDraft, tryGetItemDefinition, writeBookInSlot } from '../src/items';
 import { emoteDurationTicks, emoteMovementInterrupts } from '../shared/emotes';
 import type { EmoteId } from '../shared/emotes';
+import { getItemEnchantment } from '../src/enchanting/metadata';
 import { equippedArmorFromInventory, type PlayerPresentationState } from '../shared/playerPresentation';
 import { PlayerController } from '../src/player';
 import { manualJumpLevel } from '../src/player/creativeFlight';
@@ -146,7 +147,7 @@ import {
   inventoryIntentHash,
   isMutatingInventoryAction,
 } from './inventoryRequests';
-import { clearCarryState, loadCarryState } from './carryState';
+import { clearCarryState, loadCarryState, replaceCarryState } from './carryState';
 import { isSharedWorldChestBlock } from '../src/inventory/portalChest';
 import { AdminInspectionService, type AdminPlayerSnapshot } from './admin/inspection';
 import { AdminIdentityPolicy } from './admin/identity';
@@ -528,13 +529,15 @@ export class ServerPlayer implements GameplayPlayer {
 
   presentation(): PlayerPresentationState {
     const alive = this.connected && !this.survival.dead;
-    const heldItemId = this.inventory.getSlot(this.selectedSlot)?.itemId ?? null;
+    const heldStack = this.inventory.getSlot(this.selectedSlot);
+    const heldItemId = heldStack?.itemId ?? null;
     const target = this.miningTarget;
     return {
       mining: alive && target?.blockId !== undefined && this.miningProgress < 1
         ? { ...target, blockId: target.blockId, progress: Math.max(0, this.miningProgress) }
         : null,
       heldItemId,
+      heldEnchanted: getItemEnchantment(heldStack) !== undefined,
       offhandItemId: this.inventory.offhand?.itemId ?? null,
       bowCharge: alive && heldItemId === ItemId.Bow && this.bowUseTicks > 0
         ? this.combat.bowCharge(this.bowUseTicks).power : 0,
@@ -4841,6 +4844,15 @@ export class WorldInstance {
       this.flushPlayerInventory(player);
       return;
     }
+    if (action.action === 'open' && action.kind === 'enchanting-table'
+      && !this.enchantingOpenAllowed(player, action.x, action.y, action.z)) {
+      this.flushPlayerInventory(player);
+      return;
+    }
+    if (action.action === 'enchant' && !this.enchantingTableInReach(player)) {
+      this.flushPlayerInventory(player);
+      return;
+    }
     if (action.action === 'open' && (action.kind === 'invsee' || action.kind === 'invsee-op')) {
       this.flushPlayerInventory(player, true);
       return;
@@ -4899,8 +4911,48 @@ export class WorldInstance {
    * A chest or furnace window whose block is gone must not recreate container
    * state. The player returns to the inventory window and stays connected.
    */
+  private enchantingOpenAllowed(
+    player: ServerPlayer,
+    x: number | undefined,
+    y: number | undefined,
+    z: number | undefined,
+  ): boolean {
+    if (player.gamemode === 'spectator') return false;
+    if (x === undefined || y === undefined || z === undefined) return false;
+    if (this.world.getBlock(x, y, z) !== BlockId.EnchantingTable) return false;
+    return this.gp(player).blockWithinReach(player, x, y, z);
+  }
+
+  private enchantingTableInReach(player: ServerPlayer): boolean {
+    const window = player.window;
+    return window.kind === 'enchanting-table'
+      && this.enchantingOpenAllowed(player, window.x, window.y, window.z);
+  }
+
+  private returnEnchantingInput(player: ServerPlayer): void {
+    const gameplay = this.gp(player);
+    for (const stack of player.craftSlots) {
+      if (!stack) continue;
+      const remainder = player.inventory.add(stack);
+      if (remainder) gameplay.dropFromPlayer(player, remainder);
+    }
+    replaceCarryState(player, player.cursor, [null]);
+    player.inventoryDirty = true;
+  }
+
   private abandonDestroyedContainer(player: ServerPlayer): boolean {
     const window = player.window;
+    if (window.kind === 'enchanting-table') {
+      if (window.x === undefined || window.y === undefined || window.z === undefined) {
+        this.returnEnchantingInput(player);
+        player.window = { kind: 'inventory' };
+        return true;
+      }
+      if (this.world.getBlock(window.x, window.y, window.z) === BlockId.EnchantingTable) return false;
+      this.returnEnchantingInput(player);
+      player.window = { kind: 'inventory' };
+      return true;
+    }
     if (window.kind !== 'chest' && window.kind !== 'furnace') return false;
     if (window.x === undefined || window.y === undefined || window.z === undefined) return false;
     const block = this.world.getBlock(window.x, window.y, window.z);
@@ -6709,6 +6761,7 @@ export class WorldInstance {
         });
         this.flushHealthIfDeadThenRespawn(player);
       }
+      if (this.abandonDestroyedContainer(player)) this.flushPlayerInventory(player);
       if (shouldKeepMiningLock({
         mining: input.mining,
         appliedCommandSeq: player.appliedCommandSeq,

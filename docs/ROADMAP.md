@@ -1,5 +1,13 @@
 # Roadmap
 
+## 2026-12-02: Enchanting table
+
+- [x] One `metadata.enchantment` id per item. No levels, books, anvil, or bookshelves.
+- [x] Shapeless table recipe: 2 diamonds, 5 enchantment shards, 5 obsidian.
+- [x] Server transaction spends shards and flowers and writes the enchantment. Replay of the same request does not spend again.
+- [x] Durability, sharpness, fire aspect, efficiency, magnetism, protection, and fireproofing change the existing combat, mining, and damage paths.
+- [ ] Draft PR is based on the open Nether branch. Not merged. Production is unchanged.
+
 ## 2026-11-15: Referral menu UI
 
 - [x] Friends and `friends-invites` call the referral screen «Бонус за друга». Clan invitations keep «Приглашения».

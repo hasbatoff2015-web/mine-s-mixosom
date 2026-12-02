@@ -72,6 +72,7 @@ import { bedHeadCell } from '../world/bed';
 export type UseIntentKind =
   | 'pickup-bucket'
   | 'open-crafting-table'
+  | 'open-enchanting-table'
   | 'open-chest'
   | 'open-portal-chest'
   | 'open-furnace'
@@ -128,7 +129,7 @@ export interface UseHostEffects {
   swing?(): void;
   playWorld?(event: string, x: number, y: number, z: number, options?: { pitch?: number }): void;
   playBlock?(action: 'place', block: BlockId, x: number, y: number, z: number): void;
-  openContainer?(kind: 'crafting-table' | 'chest' | 'furnace' | 'portal-chest', x: number, y: number, z: number): void;
+  openContainer?(kind: 'crafting-table' | 'enchanting-table' | 'chest' | 'furnace' | 'portal-chest', x: number, y: number, z: number): void;
   onBedUsed?(x: number, y: number, z: number): void;
   onSignUsed?(x: number, y: number, z: number): void;
   onInventoryChanged?(): void;
@@ -231,6 +232,7 @@ export function resolveUseIntent(input: UseIntentInput): UseIntentKind {
   if (input.hit && !cartCloser && isUseTargetBlock(input.hit.block)) {
     switch (input.hit.block) {
       case BlockId.CraftingTable: return 'open-crafting-table';
+      case BlockId.EnchantingTable: return 'open-enchanting-table';
       case BlockId.Chest: return 'open-chest';
       case BlockId.EventChest: return 'open-chest';
       case BlockId.PortalChest: return 'open-portal-chest';
@@ -288,6 +290,11 @@ export function performUseHeld(ctx: UseSimulationContext): void {
   if (hit && !cartCloser && worldHitInside) {
     if (hit.block === BlockId.CraftingTable) {
       ctx.effects?.openContainer?.('crafting-table', hit.x, hit.y, hit.z);
+      return;
+    }
+    if (hit.block === BlockId.EnchantingTable) {
+      if (ctx.gamemode === 'spectator') return;
+      ctx.effects?.openContainer?.('enchanting-table', hit.x, hit.y, hit.z);
       return;
     }
     if (hit.block === BlockId.Chest || hit.block === BlockId.EventChest) {

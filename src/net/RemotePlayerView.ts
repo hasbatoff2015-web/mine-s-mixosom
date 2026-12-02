@@ -122,7 +122,7 @@ export class RemotePlayerView {
     this.emoteId = isEmoteId(this.presentation.emote) ? this.presentation.emote : null;
     this.emoteSeq = this.presentation.emoteSeq ?? 0;
     this.emoteElapsed = 0;
-    this.visual.setHeldItem(this.presentation.heldItemId ?? undefined);
+    this.visual.setHeldItem(this.presentation.heldItemId ?? undefined, this.presentation.heldEnchanted === true);
     this.visual.setOffhandItem(this.presentation.offhandItemId ?? undefined);
     this.visual.setArmor(info.equipment ?? EMPTY_PLAYER_EQUIPMENT);
     this.seated = Boolean('ridingEntityId' in info && info.ridingEntityId);
@@ -197,7 +197,7 @@ export class RemotePlayerView {
         hurtSeq: this.hurtSeq,
       }
       : next;
-    this.visual.setHeldItem(this.presentation.heldItemId ?? undefined);
+    this.visual.setHeldItem(this.presentation.heldItemId ?? undefined, this.presentation.heldEnchanted === true);
     this.visual.setOffhandItem(this.presentation.offhandItemId ?? undefined);
     this.visual.setArmor(dead ? EMPTY_PLAYER_EQUIPMENT : snapshot.equipment ?? EMPTY_PLAYER_EQUIPMENT);
     this.seated = !dead && Boolean('ridingEntityId' in snapshot && snapshot.ridingEntityId);

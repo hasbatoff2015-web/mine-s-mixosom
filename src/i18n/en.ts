@@ -64,5 +64,6 @@ export const EN_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   nether_mushroom_stem: 'Nether Mushroom Stem',
   enchantment_flower: 'Enchantment Flower',
   enchantment_shard: 'Enchantment Shard',
+  enchanting_table: 'Enchanting Table',
   nether_portal: 'Nether Portal',
 });

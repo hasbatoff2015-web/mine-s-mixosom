@@ -4,7 +4,8 @@
  * Live furnace ticks patch slot contents in place so CSS :hover stays stable.
  */
 
-import { getItemDefinition } from '../items';
+import { effectiveMaxDurability } from '../enchanting/durability';
+import type { ItemMetadata } from '../inventory/types';
 
 export type InventoryPaintMode = 'mount' | 'patch-dynamic';
 export type CreativeInventoryTab = 'catalog' | 'inventory';
@@ -41,13 +42,14 @@ export function slotStateSignature(state: {
   itemId?: string;
   count?: number;
   durability?: number;
+  enchantment?: string;
   ghost?: boolean;
   missing?: boolean;
   selected?: boolean;
 }): string {
   if (state.ghost) return `ghost:${state.itemId ?? ''}:${state.missing ? 1 : 0}`;
   if (!state.itemId) return `empty:${state.selected ? 1 : 0}`;
-  return `item:${state.itemId}:${state.count ?? 1}:${state.durability ?? ''}:${state.selected ? 1 : 0}`;
+  return `item:${state.itemId}:${state.count ?? 1}:${state.durability ?? ''}:${state.enchantment ?? ''}:${state.selected ? 1 : 0}`;
 }
 
 export const DURABILITY_BAR_GREEN = '#67d960';
@@ -71,10 +73,9 @@ export function durabilityBarFillColor(current: number, maxDurability: number): 
  * Same durability overlay used by hotbar, inventory, armor slots, and offhand.
  * Remaining `stack.durability` omitted means pristine — no bar.
  */
-export function slotDurabilityBarHtml(stack: { readonly itemId: string; readonly durability?: number } | null): string {
+export function slotDurabilityBarHtml(stack: { readonly itemId: string; readonly durability?: number; readonly metadata?: ItemMetadata } | null): string {
   if (!stack || stack.durability === undefined) return '';
-  const definition = getItemDefinition(stack.itemId);
-  const maxDurability = 'durability' in definition ? definition.durability : undefined;
+  const maxDurability = effectiveMaxDurability(stack);
   if (maxDurability === undefined) return '';
   const ratio = Math.max(0, Math.min(1, stack.durability / maxDurability));
   const color = durabilityBarFillColor(stack.durability, maxDurability);

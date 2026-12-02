@@ -343,4 +343,5 @@ export enum BlockId {
   CorruptedFire = 184,
   /** Nether brick with gold veining. A full block, not a texture variant. */
   GildedNetherBrick = 185,
+  EnchantingTable = 186,
 }

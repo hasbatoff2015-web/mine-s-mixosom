@@ -1,3 +1,4 @@
+import { isEnchantmentId } from '../src/enchanting/types';
 import { isItemInstanceId } from '../src/inventory/itemInstance';
 import { isCollectiblePaintingItemId } from '../src/items/collectiblePaintings';
 import { MAX_CHAT_LENGTH, PROTOCOL_VERSION } from './config';
@@ -41,7 +42,7 @@ export type ConnectionState = 'idle' | 'connecting' | 'connected' | 'disconnecte
 
 export type Vec3 = readonly [number, number, number];
 
-export type ContainerKind = 'inventory' | 'crafting-table' | 'chest' | 'furnace' | 'portal-chest' | 'invsee' | 'invsee-op';
+export type ContainerKind = 'inventory' | 'crafting-table' | 'chest' | 'furnace' | 'portal-chest' | 'invsee' | 'invsee-op' | 'enchanting-table';
 
 /** Mutable shared or personal container state. A crafting table grid is carry state, not one of these. */
 export function isRevisionedContainerKind(kind: string | undefined): kind is 'chest' | 'furnace' | 'portal-chest' {
@@ -64,7 +65,8 @@ export type InventoryActionKind =
   | 'open'
   | 'close'
   | 'recipe'
-  | 'craft_recipe';
+  | 'craft_recipe'
+  | 'enchant';
 
 export type EntityKind = 'item' | 'mob' | 'minecart' | 'tnt' | 'arrow' | 'falling' | 'firework';
 
@@ -76,6 +78,13 @@ export interface PlayerEquipmentState {
   readonly chest: string | null;
   readonly legs: string | null;
   readonly feet: string | null;
+  /** Worn pieces that carry one enchantment. Absent means none of them do. */
+  readonly enchanted?: {
+    readonly head: boolean;
+    readonly chest: boolean;
+    readonly legs: boolean;
+    readonly feet: boolean;
+  };
 }
 
 export interface PlayerSnapshot {
@@ -467,6 +476,8 @@ export interface ClientInventoryActionMessage {
   readonly y?: number;
   readonly z?: number;
   readonly recipeId?: string;
+  /** Chosen enchantment id. The server decides whether it is legal and what it costs. */
+  readonly enchantment?: string;
   /** One client intent. The server owns the resulting items. */
   readonly requestId?: string;
   /** Inventory revision the client last accepted. Not an instruction to set it. */
@@ -1997,13 +2008,13 @@ export const SERVER_MESSAGE_TYPES = [
 const INVENTORY_ACTIONS: readonly InventoryActionKind[] = [
   'click', 'drop_selected', 'drop_cursor', 'drop_slot', 'move_stack', 'split_stack',
   'hotbar_swap', 'offhand_swap', 'collect_matching', 'drag_distribute', 'quick_move_matching',
-  'select', 'open', 'close', 'recipe', 'craft_recipe',
+  'select', 'open', 'close', 'recipe', 'craft_recipe', 'enchant',
 ];
 
 const MUTATING_INVENTORY_ACTIONS = new Set<InventoryActionKind>([
   'click', 'drop_selected', 'drop_cursor', 'drop_slot', 'move_stack', 'split_stack',
   'hotbar_swap', 'offhand_swap', 'collect_matching', 'drag_distribute', 'quick_move_matching',
-  'recipe', 'craft_recipe',
+  'recipe', 'craft_recipe', 'enchant',
 ]);
 
 const INVENTORY_REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -2036,7 +2047,7 @@ const MAX_INVENTORY_KEYS = 80;
 const MAX_INVENTORY_SIGNATURE = 480;
 
 const CONTAINER_KINDS: readonly ContainerKind[] = [
-  'inventory', 'crafting-table', 'chest', 'furnace', 'portal-chest', 'invsee', 'invsee-op',
+  'inventory', 'crafting-table', 'chest', 'furnace', 'portal-chest', 'invsee', 'invsee-op', 'enchanting-table',
 ];
 
 const AUCTION_ACTIONS: readonly AuctionActionKind[] = [
@@ -2578,6 +2589,22 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
           type: 'inventory_action',
           action: 'craft_recipe',
           recipeId,
+          requestId,
+          expectedInventoryRevision,
+        };
+      }
+      if (raw.action === 'enchant') {
+        if (!isEnchantmentId(raw.enchantment)) return { error: 'inventory_action.enchantment invalid' };
+        const requestId = parseInventoryRequestId(raw.requestId);
+        if (requestId && typeof requestId === 'object') return requestId;
+        const expectedInventoryRevision = parseRevision(raw.expectedInventoryRevision, 'inventory_action.expectedInventoryRevision');
+        if (expectedInventoryRevision && typeof expectedInventoryRevision === 'object') return expectedInventoryRevision;
+        if (typeof requestId !== 'string') return { error: 'inventory_action.requestId invalid' };
+        if (typeof expectedInventoryRevision !== 'number') return { error: 'inventory_action.expectedInventoryRevision invalid' };
+        return {
+          type: 'inventory_action',
+          action: 'enchant',
+          enchantment: raw.enchantment,
           requestId,
           expectedInventoryRevision,
         };

@@ -7305,3 +7305,202 @@ textarea,
   25% { opacity: 1; }
   100% { opacity: 0; transform: rotate(var(--spark-angle)) translateX(220px) scale(0.2); }
 }
+
+.slot.enchanted,
+.mc-slot.enchanted,
+.mc-enchant-preview {
+  position: relative;
+  overflow: hidden;
+}
+
+.enchant-glint {
+  position: absolute;
+  inset: 1px;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(160, 70, 255, 0) 0,
+    rgba(160, 70, 255, 0) 3px,
+    rgba(196, 130, 255, 0.62) 3px,
+    rgba(196, 130, 255, 0.62) 5px
+  );
+  background-size: 16px 16px;
+  mix-blend-mode: screen;
+  animation: enchant-glint-shift 1.4s linear infinite;
+}
+
+.mc-stage .enchant-glint {
+  inset: calc(1px * var(--mc-ui-scale));
+  background-size: calc(16px * var(--mc-ui-scale)) calc(16px * var(--mc-ui-scale));
+}
+
+@keyframes enchant-glint-shift {
+  from { background-position: 0 0; }
+  to { background-position: 16px 16px; }
+}
+
+.mc-panel[data-container-kind="enchanting-table"] {
+  width: calc(256px * var(--mc-ui-scale));
+  height: calc(304px * var(--mc-ui-scale));
+  padding: 0;
+  overflow: hidden;
+}
+
+.mc-panel[data-container-kind="enchanting-table"] [data-player-inventory] {
+  position: absolute;
+  left: calc(47px * var(--mc-ui-scale));
+  top: calc(201px * var(--mc-ui-scale));
+  width: calc(162px * var(--mc-ui-scale));
+}
+
+.mc-enchant {
+  position: absolute;
+  inset: 0;
+}
+
+.mc-enchant .mc-label {
+  position: absolute;
+  left: calc(8px * var(--mc-ui-scale));
+  top: calc(7px * var(--mc-ui-scale));
+  height: calc(11px * var(--mc-ui-scale));
+  margin: 0;
+}
+
+.mc-enchant-input,
+.mc-enchant-output {
+  position: absolute;
+  top: calc(23px * var(--mc-ui-scale));
+  width: calc(40px * var(--mc-ui-scale));
+  height: calc(40px * var(--mc-ui-scale));
+}
+
+.mc-enchant-input { left: calc(35px * var(--mc-ui-scale)); }
+.mc-enchant-output { left: calc(181px * var(--mc-ui-scale)); }
+
+.mc-enchant-input .mc-slot,
+.mc-enchant-preview {
+  width: calc(40px * var(--mc-ui-scale));
+  height: calc(40px * var(--mc-ui-scale));
+  max-width: none;
+  max-height: none;
+}
+
+.mc-enchant-input .mc-slot img,
+.mc-enchant-preview img {
+  width: calc(28px * var(--mc-ui-scale));
+  height: calc(28px * var(--mc-ui-scale));
+}
+
+.mc-enchant-arrow {
+  position: absolute;
+  left: calc(98px * var(--mc-ui-scale));
+  top: calc(37px * var(--mc-ui-scale));
+  width: calc(60px * var(--mc-ui-scale));
+  height: calc(16px * var(--mc-ui-scale));
+  background:
+    linear-gradient(90deg, transparent 0 78%, #d7dbe3 78% 100%),
+    linear-gradient(#8d93a1, #8d93a1);
+  background-repeat: no-repeat;
+  background-size: 100% 100%, 78% calc(4px * var(--mc-ui-scale));
+  background-position: 0 0, 0 50%;
+  clip-path: polygon(0 35%, 72% 35%, 72% 0, 100% 50%, 72% 100%, 72% 65%, 0 65%);
+}
+
+.mc-enchant-cost {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(67px * var(--mc-ui-scale));
+  height: calc(18px * var(--mc-ui-scale));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: calc(12px * var(--mc-ui-scale));
+}
+
+.mc-enchant-price {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3px * var(--mc-ui-scale));
+  color: #e7ebf2;
+  font-size: calc(8px * var(--mc-ui-scale));
+}
+
+.mc-enchant-price.short { color: #ff5d5d; }
+.mc-enchant-price.muted { color: #9aa0ab; }
+.mc-enchant-price img,
+.mc-enchant-offer em img {
+  width: calc(12px * var(--mc-ui-scale));
+  height: calc(12px * var(--mc-ui-scale));
+  image-rendering: pixelated;
+}
+
+.mc-enchant-confirm {
+  position: absolute;
+  left: calc(70px * var(--mc-ui-scale));
+  top: calc(89px * var(--mc-ui-scale));
+  width: calc(116px * var(--mc-ui-scale));
+  height: calc(20px * var(--mc-ui-scale));
+  border: 0;
+  border-radius: 2px;
+  background: #3d6b46;
+  color: #f4fff4;
+  font: inherit;
+  font-size: calc(7px * var(--mc-ui-scale));
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.mc-enchant-confirm:disabled {
+  background: #3a3d44;
+  color: #8b909a;
+  cursor: default;
+}
+
+.mc-enchant-offer {
+  position: absolute;
+  left: calc(7px * var(--mc-ui-scale));
+  width: calc(242px * var(--mc-ui-scale));
+  height: calc(24px * var(--mc-ui-scale));
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--mc-ui-scale));
+  padding: 0 calc(6px * var(--mc-ui-scale));
+  border: 0;
+  border-radius: 2px;
+  background: #2a2e36;
+  color: #e7ebf2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mc-enchant-offer:nth-child(1) { top: calc(115px * var(--mc-ui-scale)); }
+.mc-enchant-offer:nth-child(2) { top: calc(142px * var(--mc-ui-scale)); }
+.mc-enchant-offer:nth-child(3) { top: calc(169px * var(--mc-ui-scale)); }
+
+.mc-enchant-offer.selected { outline: calc(1px * var(--mc-ui-scale)) solid #b388ff; }
+.mc-enchant-offer strong { font-size: calc(7px * var(--mc-ui-scale)); }
+.mc-enchant-offer span {
+  flex: 1;
+  color: #b7bdc8;
+  font-size: calc(6px * var(--mc-ui-scale));
+  font-weight: 500;
+}
+.mc-enchant-offer em {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3px * var(--mc-ui-scale));
+  font-style: normal;
+  font-size: calc(6px * var(--mc-ui-scale));
+}
+
+.mc-enchant-note {
+  position: absolute;
+  left: calc(7px * var(--mc-ui-scale));
+  top: calc(115px * var(--mc-ui-scale));
+  width: calc(242px * var(--mc-ui-scale));
+  margin: 0;
+  color: #ffb4b4;
+  font-size: calc(7px * var(--mc-ui-scale));
+}
+

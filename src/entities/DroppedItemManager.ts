@@ -2,6 +2,7 @@ import { Vec3, type Vec3Like } from '../math/vec3';
 import { migrateLegacyStack } from '../inventory/legacyItems';
 import { BlockId } from '../blocks';
 import { aabbFromBody, aabbOverlapsBlockType } from '../combat/fireSources';
+import { getItemEnchantment } from '../enchanting/metadata';
 import {
   canStacksMerge,
   cloneStack,
@@ -535,7 +536,7 @@ export class DroppedItemManager {
 
   private updateCountScale(entity: DroppedItemEntity): void {
     if (!entity.visual) return;
-    this.host.updateDroppedItem(entity.visual, entity.stack.itemId, entity.stack.count);
+    this.host.updateDroppedItem(entity.visual, entity.stack.itemId, entity.stack.count, getItemEnchantment(entity.stack) !== undefined);
     const maximum = getItemDefinition(entity.stack.itemId).maxStack;
     const fullness = maximum <= 1 ? 0 : entity.stack.count / maximum;
     this.host.setScalarScale(entity.visual, 0.9 + Math.min(0.22, fullness * 0.22));
@@ -579,7 +580,7 @@ export class DroppedItemManager {
 
   private attachVisual(entity: DroppedItemEntity): void {
     if (entity.visual || !this.host.hasVisuals) return;
-    const visual = this.host.createDroppedItem(entity.stack.itemId, entity.stack.count);
+    const visual = this.host.createDroppedItem(entity.stack.itemId, entity.stack.count, getItemEnchantment(entity.stack) !== undefined);
     if (!visual) return;
     entity.visual = visual;
     this.host.attach(visual);

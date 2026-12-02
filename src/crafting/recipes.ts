@@ -350,6 +350,18 @@ for (const building of buildingRecipes) {
   }
 }
 
+recipes.push({
+  id: 'enchanting_table',
+  type: 'shapeless',
+  gridSize: 3,
+  ingredients: [
+    { item: ItemId.Diamond, count: 2 },
+    { item: ItemId.EnchantmentShard, count: 5 },
+    { item: 'obsidian', count: 5 },
+  ],
+  output: { item: 'enchanting_table', count: 1 },
+});
+
 function ingredientsOf(recipe: Recipe): readonly Ingredient[] {
   return recipe.type === 'shapeless' ? recipe.ingredients : Object.values(recipe.key);
 }

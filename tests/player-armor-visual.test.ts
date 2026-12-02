@@ -66,7 +66,7 @@ function createVisual() {
   };
 }
 
-function visibleBaseCount(visual: PlayerVisual, slot: keyof PlayerEquipmentState): number {
+function visibleBaseCount(visual: PlayerVisual, slot: 'head' | 'chest' | 'legs' | 'feet'): number {
   return visual.armor.meshes(slot).filter((pair) => pair.base.visible).length;
 }
 

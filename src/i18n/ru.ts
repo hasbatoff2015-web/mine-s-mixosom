@@ -103,6 +103,7 @@ export const RU_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   nether_mushroom_stem: 'Ножка адского гриба',
   enchantment_flower: 'Цветок зачарования',
   enchantment_shard: 'Осколок зачарования',
+  enchanting_table: 'Стол зачарования',
   nether_portal: 'Портал в ад',
   lantern: 'Светильник',
   chain: 'Цепь',
