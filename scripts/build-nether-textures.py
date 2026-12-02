@@ -35,6 +35,7 @@ SUPPLIED_TILES = (
     ("netherrack_ember.png", "netherrack_ember.png"),
     ("corrupted_stone.png", "corrupted_stone.png"),
     ("corrupted_stone_veined.png", "corrupted_stone_veined.png"),
+    ("nether_portal.png", "nether_portal.png"),
 )
 
 
@@ -223,6 +224,36 @@ def crop_bottom(w, h, pixels, fraction):
     return w, nh, out
 
 
+def box_down_rect(w: int, h: int, pixels: bytearray, dw: int, dh: int) -> bytearray:
+    out = bytearray(dw * dh * 4)
+    for y in range(dh):
+        y0 = y * h // dh
+        y1 = max(y0 + 1, (y + 1) * h // dh)
+        for x in range(dw):
+            x0 = x * w // dw
+            x1 = max(x0 + 1, (x + 1) * w // dw)
+            sr = sg = sb = sa = n = 0
+            for yy in range(y0, y1):
+                row = yy * w * 4
+                for xx in range(x0, x1):
+                    i = row + xx * 4
+                    a = pixels[i + 3]
+                    sr += pixels[i] * a
+                    sg += pixels[i + 1] * a
+                    sb += pixels[i + 2] * a
+                    sa += a
+                    n += 1
+            o = (y * dw + x) * 4
+            if sa == 0:
+                out[o:o + 4] = b"\x00\x00\x00\x00"
+            else:
+                out[o] = sr // sa
+                out[o + 1] = sg // sa
+                out[o + 2] = sb // sa
+                out[o + 3] = sa // n
+    return out
+
+
 def write_supplied_tile(src_name: str, dest_name: str) -> None:
     src = NETHER_SRC / src_name
     if not src.is_file():
@@ -233,10 +264,14 @@ def write_supplied_tile(src_name: str, dest_name: str) -> None:
 
 def main() -> None:
     fire = read_png(BLOCK / "fire.png")
-    skeleton = read_png(ENTITY / "skeleton.png")
     write_png(BLOCK / "soul_fire.png", *recolor(*fire, (0, 40, 48), (0, 180, 190), (180, 255, 255)))
     write_png(BLOCK / "corrupted_fire.png", *recolor(*fire, (0, 32, 42), (0, 150, 162), (150, 255, 236)))
-    write_png(ENTITY / "nether_skeleton.png", *recolor(*skeleton, (6, 6, 7), (22, 22, 24), (48, 48, 52)))
+    wither = NETHER_SRC / "wither_skeleton.png"
+    if not wither.is_file():
+        raise SystemExit(f"missing supplied texture {wither}")
+    ww, wh, wpixels = read_png(wither)
+    sheet = wpixels if (ww, wh) == (64, 32) else box_down_rect(ww, wh, wpixels, 64, 32)
+    write_png(ENTITY / "nether_skeleton.png", 64, 32, sheet)
     for src_name, dest_name in SUPPLIED_TILES:
         write_supplied_tile(src_name, dest_name)
 
@@ -262,17 +297,6 @@ def main() -> None:
         sw, sh, shard = read_png(SHARD)
         write_png(ITEM / "enchantment_shard.png", 32, 32, box_down(sw, sh, shard, 32))
 
-    # Flat purple portal sheet. Alpha stays below opaque so the frame shows through.
-    portal = bytearray(32 * 32 * 4)
-    for y in range(32):
-        for x in range(32):
-            i = (y * 32 + x) * 4
-            band = 150 + ((x * 3 + y * 5) % 17)
-            portal[i] = min(255, 90 + band // 5)
-            portal[i + 1] = 30 + (x + y) % 12
-            portal[i + 2] = min(255, band + 40)
-            portal[i + 3] = 150
-    write_png(BLOCK / "nether_portal.png", 32, 32, portal)
     print("nether textures written")
 
 

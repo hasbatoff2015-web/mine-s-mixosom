@@ -211,32 +211,11 @@ uniform vec3 uSunDir;
 uniform float uBandStrength;
 uniform float uStarOpacity;
 uniform float uCloudTime;
-uniform float uNether;
 
 float hashCell(vec3 cell) {
   vec3 p = fract(cell * 0.1031);
   p += dot(p, p.yzx + 33.33);
   return fract((p.x + p.y) * p.z);
-}
-
-float netherValue(vec2 p) {
-  vec2 cell = floor(p);
-  vec2 local = fract(p);
-  local = local * local * (3.0 - 2.0 * local);
-  float a = hashCell(vec3(cell, 2.0));
-  float b = hashCell(vec3(cell + vec2(1.0, 0.0), 2.0));
-  float c = hashCell(vec3(cell + vec2(0.0, 1.0), 2.0));
-  float d = hashCell(vec3(cell + vec2(1.0, 1.0), 2.0));
-  return mix(mix(a, b, local.x), mix(c, d, local.x), local.y);
-}
-
-float netherFbm(vec2 p) {
-  float value = netherValue(p) * 0.5;
-  p = p * 2.03 + vec2(1.7, 9.2);
-  value += netherValue(p) * 0.25;
-  p = p * 2.03 + vec2(1.7, 9.2);
-  value += netherValue(p) * 0.125;
-  return value;
 }
 
 float starLayer(vec3 dir, float scale, float threshold, float radius) {
@@ -275,13 +254,6 @@ void main() {
     float twinkle = 0.9 + 0.1 * sin(uCloudTime * 0.35 + bright * 12.0);
     color += uStarOpacity * (small * vec3(0.72, 0.78, 0.9) + bright * twinkle * vec3(1.0, 0.97, 0.88));
   }
-  if (uNether > 0.5) {
-    vec2 drift = vec2(uCloudTime * 0.008, uCloudTime * 0.003);
-    vec2 smokeUv = dir.xz * 2.6 + drift;
-    float mass = smoothstep(0.46, 0.74, netherFbm(smokeUv) * 0.62 + netherFbm(smokeUv * 1.8 + 3.1) * 0.38);
-    float altitude = smoothstep(-0.05, 0.28, dir.y) * (1.0 - smoothstep(0.62, 0.94, dir.y));
-    color = mix(color, vec3(0.08, 0.01, 0.025), mass * altitude * 0.58);
-  }
   fragColor = vec4(color, 1.0);
 }
 `;
@@ -300,7 +272,6 @@ export class SkyDome {
     uBandStrength: { value: number };
     uStarOpacity: { value: number };
     uCloudTime: { value: number };
-    uNether: { value: number };
   };
 
   constructor() {
@@ -312,7 +283,6 @@ export class SkyDome {
       uBandStrength: { value: 0 },
       uStarOpacity: { value: 0 },
       uCloudTime: { value: 0 },
-      uNether: { value: 0 },
     };
     const material = new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -338,11 +308,6 @@ export class SkyDome {
     this.uniforms.uBandStrength.value = sample.bandStrength;
     this.uniforms.uStarOpacity.value = sample.starOpacity;
     this.uniforms.uCloudTime.value = cloudTime;
-  }
-
-  /** Hell smoke is drawn in this dome. Overworld leaves the uniform at zero. */
-  setNether(active: boolean): void {
-    this.uniforms.uNether.value = active ? 1 : 0;
   }
 
   setPosition(x: number, y: number, z: number): void {

@@ -19,6 +19,7 @@ import {
 } from './specialBlockGeometry';
 import type { TextureAtlas } from './TextureAtlas';
 import { createWorldChunkMaterial, setWorldDaylight } from './worldLighting';
+import { createPortalSheetMaterial, setPortalSheetTime } from './portalSheet';
 import { SharedFireTexture } from './fireTexture';
 import { PaintingRenderer } from './PaintingRenderer';
 import { SignRenderer } from './SignRenderer';
@@ -59,7 +60,7 @@ export class WorldRenderer {
   private readonly cutoutMaterial: THREE.MeshBasicMaterial;
   private readonly vegetationMaterial: THREE.MeshBasicMaterial;
   private readonly glassMaterial: THREE.MeshBasicMaterial;
-  private readonly portalMaterial: THREE.MeshBasicMaterial;
+  private readonly portalMaterial: THREE.ShaderMaterial;
   private readonly waterMaterial: THREE.MeshBasicMaterial;
   private readonly selectionGeometries = new Map<string, THREE.BufferGeometry>();
   private selectionKey = '';
@@ -98,13 +99,7 @@ export class WorldRenderer {
       depthTest: true,
       side: THREE.FrontSide,
     });
-    this.portalMaterial = createWorldChunkMaterial(atlas, {
-      transparent: true,
-      opacity: 0.62,
-      alphaTest: 0.02,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
+    this.portalMaterial = createPortalSheetMaterial(atlas);
     this.glassMaterial = createWorldChunkMaterial(atlas, {
       transparent: true,
       opacity: 0.52,
@@ -495,10 +490,9 @@ export class WorldRenderer {
     this.chests.sync(cells, dtSeconds);
   }
 
-  /** Light flicker on the portal sheet. Glass and water materials stay still. */
+  /** Drives the portal sheet's flow. Glass and water materials stay still. */
   pulsePortal(timeSeconds: number): void {
-    const wave = 0.5 + 0.5 * Math.sin(timeSeconds * 3.2);
-    this.portalMaterial.opacity = 0.48 + wave * 0.22;
+    setPortalSheetTime(this.portalMaterial, timeSeconds);
   }
 
   get faceCount(): number {

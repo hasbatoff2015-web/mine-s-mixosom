@@ -8,7 +8,10 @@ import { hashCoords } from '../src/world/noise';
 import { enchantmentFlowerMature } from '../src/world/enchantmentFlower';
 import { stepAshSpeck } from '../src/rendering/NetherAshParticles';
 import { netherSkySample, skyLuminance } from '../src/rendering/skyPalette';
-import { SkyDome } from '../src/rendering/SkyDome';
+import { NETHER_SMOKE_LAYERS, netherSmokeOffset } from '../src/rendering/NetherSmokeLayer';
+import { collectPortalAnchors, stepPortalMote } from '../src/rendering/NetherPortalParticles';
+import { getMobDefinition } from '../src/entities/mobDefinitions';
+import { readFileSync } from 'node:fs';
 
 function componentSizes(cells: ReadonlyArray<{ x: number; z: number }>): number[] {
   const pending = new Set(cells.map((cell) => `${cell.x},${cell.z}`));
@@ -233,13 +236,31 @@ describe('nether biomes', () => {
     expect(skyLuminance(sky.zenith)).toBeLessThan(skyLuminance(sky.horizon));
     expect(sky.horizon.r).toBeGreaterThan(sky.horizon.g * 4);
     expect(sky.band.g).toBeGreaterThan(sky.horizon.g);
-    const dome = new SkyDome();
-    dome.setNether(true);
-    dome.setNether(false);
-    dome.update(sky, 12, { x: 0, y: -1, z: 0 });
-    expect(dome.object.geometry).toBeDefined();
-    dome.object.geometry.dispose();
-    (dome.object.material as { dispose: () => void }).dispose();
+    const span = 256 * 6;
+    const layer = NETHER_SMOKE_LAYERS[0]!;
+    const parked = netherSmokeOffset(0, 0, 4, layer.driftX, layer.driftZ, span);
+    const walked = netherSmokeOffset(30, -12, 4, layer.driftX, layer.driftZ, span);
+    expect(walked.x - parked.x).toBeCloseTo(30 / span, 5);
+    expect(walked.y - parked.y).toBeCloseTo(12 / span, 5);
+    expect(NETHER_SMOKE_LAYERS.map((sheet) => sheet.height)).toEqual([112, 146, 178]);
+    const mote = {
+      anchor: 0, angle: 0, spin: 1, radius: 0.4, y: 0, vy: 0.2, size: 6, life: 1, maxLife: 4,
+    };
+    stepPortalMote(mote, 0.05);
+    expect(mote.life).toBeCloseTo(0.95);
+    expect(mote.angle).toBeCloseTo(0.05);
+    const empty = new VoxelWorld('portal-motes', 'nether');
+    expect(collectPortalAnchors(empty, { x: 0, y: 64, z: 0 })).toEqual([]);
+    const skeleton = readFileSync('public/textures/entity/skeleton.png');
+    const wither = readFileSync('public/textures/entity/nether_skeleton.png');
+    expect(Buffer.compare(skeleton, wither)).not.toBe(0);
+    expect(wither.readUInt32BE(16)).toBe(64);
+    expect(wither.readUInt32BE(20)).toBe(32);
+    const netherMob = getMobDefinition('nether_skeleton');
+    expect(netherMob.maxHealth).toBe(20);
+    expect(netherMob.attackDamage).toBe(3);
+    expect(netherMob.speed).toBe(2.35);
+    expect(getMobDefinition('skeleton').attackRange).toBe(14);
   });
 
   it('places obsidian, gold yards, and soul-sand flowers on several seeds', () => {

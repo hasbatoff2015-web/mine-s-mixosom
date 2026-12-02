@@ -123,6 +123,8 @@ import {
   type MobileTouchDecision,
 } from '../input/mobileTouch';
 import { CloudLayer } from '../rendering/CloudLayer';
+import { NetherSmokeLayer } from '../rendering/NetherSmokeLayer';
+import { NetherPortalParticles, collectPortalAnchors, type PortalAnchor } from '../rendering/NetherPortalParticles';
 import { applyDistanceFog, distanceFogRange } from '../rendering/distanceFog';
 import {
   CELESTIAL_RENDER_ORDER,
@@ -741,6 +743,10 @@ export class Game {
   private readonly currentSkyColor = new THREE.Color(0x7fb6d5);
   private readonly sky = new SkyDome();
   private readonly clouds = new CloudLayer();
+  private readonly netherSmoke = new NetherSmokeLayer();
+  private readonly portalMotes = new NetherPortalParticles();
+  private portalAnchors: PortalAnchor[] = [];
+  private portalScan = 0;
   private skyCloudTime = 0;
   private readonly touchAimOrigin = new Vec3();
   private readonly touchAimDirection = new Vec3();
@@ -891,8 +897,10 @@ export class Game {
     this.moon.renderOrder = CELESTIAL_RENDER_ORDER;
     this.scene.add(this.sky.object);
     this.scene.add(this.clouds.object);
+    this.scene.add(this.netherSmoke.object);
     this.netherAsh = new NetherAshParticles();
     this.scene.add(this.netherAsh.group);
+    this.scene.add(this.portalMotes.group);
     this.sky.update(skySample(6_000), 0, sunDirection(6_000));
     this.scene.fog = new THREE.Fog(0x7fb6d5, 1, 2);
     applyDistanceFog(this.scene.fog, this.settings.renderDistance);
@@ -1049,6 +1057,8 @@ export class Game {
     this.atlas?.dispose();
     this.renderer.dispose();
     this.netherAsh?.dispose();
+    this.netherSmoke.dispose();
+    this.portalMotes.dispose();
     this.worldStore.close();
     this.stopYandexAccount?.();
     this.stopYandexAccount = undefined;
@@ -7537,7 +7547,6 @@ export class Game {
     const skyVisual = netherSkySample();
     const sky = this.currentSkyColor.setRGB(skyVisual.fog.r, skyVisual.fog.g, skyVisual.fog.b);
     this.sky.update(skyVisual, this.skyCloudTime, { x: 0, y: -1, z: 0 });
-    this.sky.setNether(true);
     this.clouds.object.visible = false;
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.copy(sky);
@@ -7557,14 +7566,17 @@ export class Game {
   private updateEnvironment(time: number): void {
     const session = this.session;
     if (!session) return;
+    this.refreshPortalMotes();
     if (session.dimension === 'nether') {
       this.applyNetherSky();
       this.netherAsh.setActive(true);
       this.netherAsh.update(this.renderDeltaSeconds, this.camera.position);
+      this.netherSmoke.setActive(true);
+      this.netherSmoke.update(this.camera.position.x, this.camera.position.z, this.skyCloudTime);
       return;
     }
     this.netherAsh.setActive(false);
-    this.sky.setNether(false);
+    this.netherSmoke.setActive(false);
     this.clouds.object.visible = true;
     if (this.scene.fog instanceof THREE.Fog) applyDistanceFog(this.scene.fog, this.settings.renderDistance);
     const phase = (time / 24_000) * Math.PI * 2;
@@ -7598,6 +7610,17 @@ export class Game {
     session.worldRenderer.pulsePortal(performance.now() / 1000);
     this.sun.visible = sunHeight > -0.25;
     this.moon.visible = sunHeight < 0.25;
+  }
+
+  private refreshPortalMotes(): void {
+    const session = this.session;
+    this.portalScan -= this.renderDeltaSeconds;
+    if (session && this.portalScan <= 0) {
+      this.portalScan = 0.45;
+      this.portalAnchors = collectPortalAnchors(session.world, this.camera.position);
+    }
+    if (!session) this.portalAnchors = [];
+    this.portalMotes.update(this.renderDeltaSeconds, this.portalAnchors);
   }
 
   private updateBreakingOverlay(): void {

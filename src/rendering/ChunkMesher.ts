@@ -667,12 +667,13 @@ export class ChunkMesher {
     const texture = definition.textures.all ?? 'block/nether_portal';
     const lighting = this.lightingFor(world, definition, texture, x, y, z, [0, 1, 0], 1);
     const axis = portalAxisFromState(state);
+    const inset = 0.02;
     const corners = axis === 'z'
-      ? [[x + 0.08, y, z + 0.5], [x + 0.92, y, z + 0.5], [x + 0.92, y + 1, z + 0.5], [x + 0.08, y + 1, z + 0.5]] as const
-      : [[x + 0.5, y, z + 0.08], [x + 0.5, y, z + 0.92], [x + 0.5, y + 1, z + 0.92], [x + 0.5, y + 1, z + 0.08]] as const;
-    this.addQuad(buffers, texture, corners, [0, 1, 0], { ...lighting, emission: 0.85 });
-    this.addQuad(buffers, texture, [corners[0], corners[3], corners[2], corners[1]], [0, 1, 0], { ...lighting, emission: 0.85 });
-    return 2;
+      ? [[x + inset, y, z + 0.5], [x + 1 - inset, y, z + 0.5], [x + 1 - inset, y + 1, z + 0.5], [x + inset, y + 1, z + 0.5]] as const
+      : [[x + 0.5, y, z + inset], [x + 0.5, y, z + 1 - inset], [x + 0.5, y + 1, z + 1 - inset], [x + 0.5, y + 1, z + inset]] as const;
+    const normal = axis === 'z' ? [0, 0, 1] as const : [1, 0, 0] as const;
+    this.addLocalUvQuad(buffers, corners, normal, lighting);
+    return 1;
   }
 
   private addFire(
