@@ -27,8 +27,8 @@ export interface NetherZone {
 const BIOME_SALT = 0x42494f4d;
 const OBSIDIAN_SALT = 0x4f425349;
 const GOLD_SALT = 0x474f4c44;
-const OBSIDIAN_CELL = 512;
-const GOLD_CELL = 384;
+const OBSIDIAN_CELL = 240;
+const GOLD_CELL = 176;
 const OBSIDIAN_RADIUS_MIN = 50;
 const OBSIDIAN_RADIUS_SPAN = 51;
 const GOLD_RADIUS_MIN = 26;
@@ -86,8 +86,9 @@ export class NetherGenerator {
     return hashCoords(this.numericSeed + BIOME_SALT, cellX, 0, cellZ) % 2 === 0 ? 'corrupted' : 'hell';
   }
 
-  biomeSurface(x: number, z: number): BlockId {
-    return this.biomeAt(x, z) === 'corrupted' ? BlockId.CorruptedStone : BlockId.NetherBrick;
+  /** Material of the whole column, from y=1 through the surface. Bedrock stays at y=0. */
+  columnBlock(x: number, z: number): BlockId {
+    return this.biomeAt(x, z) === 'corrupted' ? BlockId.CorruptedStone : BlockId.Netherrack;
   }
 
   obsidianZoneAt(x: number, z: number): NetherZone | undefined {
@@ -95,9 +96,7 @@ export class NetherGenerator {
   }
 
   goldZoneAt(x: number, z: number): NetherZone | undefined {
-    const zone = this.zoneContaining(x, z, GOLD_CELL, GOLD_SALT, GOLD_RADIUS_MIN, GOLD_RADIUS_SPAN, 36);
-    if (!zone || this.obsidianZoneAt(zone.x, zone.z)) return undefined;
-    return zone;
+    return this.zoneContaining(x, z, GOLD_CELL, GOLD_SALT, GOLD_RADIUS_MIN, GOLD_RADIUS_SPAN, 36);
   }
 
   goldBlocks(zone: NetherZone): readonly { x: number; z: number }[] {
@@ -204,7 +203,7 @@ export class NetherGenerator {
     }
     if (job.phase === 'decorate') {
       this.placeObsidianZones(chunk, job.heights);
-      this.placeGoldZones(chunk, job.heights);
+      this.placeGoldZones(chunk);
       this.placeSoulSandAndFlowers(chunk, job.heights);
       this.placeBiomeFire(chunk, job.heights);
       this.placeMushrooms(chunk, job.heights);
@@ -223,8 +222,8 @@ export class NetherGenerator {
     const worldX = chunk.x * CHUNK_SIZE + localX;
     const worldZ = chunk.z * CHUNK_SIZE + localZ;
     chunk.set(localX, 0, localZ, BlockId.Bedrock);
-    for (let y = 1; y < height; y += 1) chunk.set(localX, y, localZ, BlockId.Netherrack);
-    chunk.set(localX, height, localZ, this.biomeSurface(worldX, worldZ));
+    const material = this.columnBlock(worldX, worldZ);
+    for (let y = 1; y <= height; y += 1) chunk.set(localX, y, localZ, material);
   }
 
   private placeLavaLakes(chunk: Chunk, heights: Int16Array): void {
@@ -295,7 +294,7 @@ export class NetherGenerator {
       let zy = y;
       let z = localZ;
       for (let step = 0; step < size; step += 1) {
-        this.replaceNetherrack(chunk, x, zy, z);
+        this.replaceColumnStone(chunk, x, zy, z);
         x = Math.max(0, Math.min(CHUNK_SIZE - 1, x + Math.floor(random() * 3) - 1));
         z = Math.max(0, Math.min(CHUNK_SIZE - 1, z + Math.floor(random() * 3) - 1));
         zy = Math.max(2, Math.min(surface - 2, zy + Math.floor(random() * 3) - 1));
@@ -305,7 +304,7 @@ export class NetherGenerator {
       const localX = Math.floor(random() * CHUNK_SIZE);
       const localZ = Math.floor(random() * CHUNK_SIZE);
       const surface = heights[localZ * CHUNK_SIZE + localX] ?? BASE_HEIGHT;
-      if (chunk.get(localX, surface, localZ) === BlockId.Netherrack) {
+      if (this.isColumnMaterial(chunk.get(localX, surface, localZ))) {
         chunk.set(localX, surface, localZ, BlockId.MythrilOre);
       }
     }
@@ -321,7 +320,7 @@ export class NetherGenerator {
     for (let i = 0; i < count; i += 1) {
       const surface = heights[z * CHUNK_SIZE + x] ?? BASE_HEIGHT;
       const above = surface + 1 < 256 ? chunk.get(x, surface + 1, z) : BlockId.Air;
-      if (this.isBiomeSurface(chunk.get(x, surface, z)) && above !== BlockId.Lava) {
+      if (this.isColumnMaterial(chunk.get(x, surface, z)) && above !== BlockId.Lava) {
         chunk.set(x, surface, z, BlockId.Glowstone);
         placed.push([x, z]);
       }
@@ -332,7 +331,7 @@ export class NetherGenerator {
       for (const [px, pz] of placed) {
         const surface = heights[pz * CHUNK_SIZE + px] ?? BASE_HEIGHT;
         if (chunk.get(px, surface, pz) === BlockId.Glowstone) {
-          chunk.set(px, surface, pz, this.biomeSurface(chunk.x * CHUNK_SIZE + px, chunk.z * CHUNK_SIZE + pz));
+          chunk.set(px, surface, pz, this.columnBlock(chunk.x * CHUNK_SIZE + px, chunk.z * CHUNK_SIZE + pz));
         }
       }
     }
@@ -343,36 +342,26 @@ export class NetherGenerator {
     const originZ = chunk.z * CHUNK_SIZE;
     for (let cellZ = Math.floor(originZ / 96) - 1; cellZ <= Math.floor((originZ + 15) / 96) + 1; cellZ += 1) {
       for (let cellX = Math.floor(originX / 96) - 1; cellX <= Math.floor((originX + 15) / 96) + 1; cellX += 1) {
-        if (hashCoords(this.numericSeed + 1201, cellX, 4, cellZ) % 17 !== 0) continue;
+        if (hashCoords(this.numericSeed + 1201, cellX, 4, cellZ) % 4 !== 0) continue;
         const size = hashCoords(this.numericSeed + 1202, cellX, 5, cellZ) % 2 === 0 ? 3 : 4;
         const startX = cellX * 96 + 40;
         const startZ = cellZ * 96 + 40;
-        const cells: Array<[number, number]> = [];
-        let flat = true;
-        let base = -1;
         for (let dz = 0; dz < size; dz += 1) {
           for (let dx = 0; dx < size; dx += 1) {
             const x = startX + dx;
             const z = startZ + dz;
-            const height = this.columnAt(x, z).height;
-            if (base < 0) base = height;
-            if (height !== base) flat = false;
-            cells.push([x, z]);
+            if (!this.inChunk(chunk, x, z)) continue;
+            const localX = x - originX;
+            const localZ = z - originZ;
+            const index = localZ * CHUNK_SIZE + localX;
+            const surface = heights[index] ?? this.columnAt(x, z).height;
+            if (surface < 2 || surface + 1 >= 255) continue;
+            if (!this.isColumnMaterial(chunk.get(localX, surface, localZ))) continue;
+            if (this.obsidianZoneAt(x, z) || this.goldZoneAt(x, z)) continue;
+            if (chunk.get(localX, surface + 1, localZ) !== BlockId.Air) continue;
+            chunk.set(localX, surface, localZ, BlockId.SoulSand);
+            chunk.set(localX, surface + 1, localZ, BlockId.EnchantmentFlower);
           }
-        }
-        if (!flat || base < 2) continue;
-        for (const [x, z] of cells) {
-          if (!this.inChunk(chunk, x, z)) continue;
-          const localX = x - originX;
-          const localZ = z - originZ;
-          const index = localZ * CHUNK_SIZE + localX;
-          const surface = heights[index] ?? base;
-          if (!this.isBiomeSurface(chunk.get(localX, surface, localZ))) continue;
-          if (this.obsidianZoneAt(x, z) || this.goldZoneAt(x, z)) continue;
-          if (surface + 1 >= 255) continue;
-          if (chunk.get(localX, surface + 1, localZ) !== BlockId.Air) continue;
-          chunk.set(localX, surface, localZ, BlockId.SoulSand);
-          chunk.set(localX, surface + 1, localZ, BlockId.EnchantmentFlower);
         }
       }
     }
@@ -394,7 +383,7 @@ export class NetherGenerator {
           continue;
         }
         if (this.obsidianZoneAt(x, z) || this.goldZoneAt(x, z)) continue;
-        if (support === BlockId.NetherBrick && this.biomeAt(x, z) === 'hell') {
+        if (support === BlockId.Netherrack && this.biomeAt(x, z) === 'hell') {
           chunk.set(localX, surface + 1, localZ, BlockId.Fire);
         } else if (support === BlockId.CorruptedStone && this.biomeAt(x, z) === 'corrupted') {
           chunk.set(localX, surface + 1, localZ, BlockId.CorruptedFire);
@@ -417,7 +406,7 @@ export class NetherGenerator {
       const support = chunk.get(localX, surface, localZ);
       const cap = biome === 'corrupted' ? BlockId.CorruptedMushroomCap : BlockId.NetherMushroomCap;
       const stemBlock = biome === 'corrupted' ? BlockId.CorruptedMushroomStem : BlockId.NetherMushroomStem;
-      if (biome === 'hell' && support !== BlockId.NetherBrick) continue;
+      if (biome === 'hell' && support !== BlockId.Netherrack) continue;
       if (biome === 'corrupted' && support !== BlockId.CorruptedStone) continue;
       const stem = 2 + Math.floor(random() * 2);
       const capY = surface + stem;
@@ -448,8 +437,8 @@ export class NetherGenerator {
     }
   }
 
-  private isBiomeSurface(block: BlockId): boolean {
-    return block === BlockId.NetherBrick || block === BlockId.CorruptedStone;
+  private isColumnMaterial(block: BlockId): boolean {
+    return block === BlockId.Netherrack || block === BlockId.CorruptedStone;
   }
 
   private zoneAtCell(
@@ -460,7 +449,7 @@ export class NetherGenerator {
     minRadius: number,
     span: number,
   ): NetherZone | undefined {
-    if (hashCoords(this.numericSeed + salt, cellX, 1, cellZ) % 3 !== 0) return undefined;
+    if (hashCoords(this.numericSeed + salt, cellX, 1, cellZ) % 2 !== 0) return undefined;
     const jitterX = (hashCoords(this.numericSeed + salt, cellX, 4, cellZ) % 81) - 40;
     const jitterZ = (hashCoords(this.numericSeed + salt, cellX, 5, cellZ) % 81) - 40;
     const radius = minRadius + (hashCoords(this.numericSeed + salt, cellX, 6, cellZ) % span);
@@ -536,7 +525,7 @@ export class NetherGenerator {
         if (!this.obsidianZoneAt(x, z)) continue;
         const index = localZ * CHUNK_SIZE + localX;
         const surface = heights[index] ?? BASE_HEIGHT;
-        if (!this.isBiomeSurface(chunk.get(localX, surface, localZ))) continue;
+        if (!this.isColumnMaterial(chunk.get(localX, surface, localZ))) continue;
         const block = hashCoords(this.numericSeed + OBSIDIAN_SALT, x, 9, z) % 2 === 0
           ? BlockId.Obsidian
           : BlockId.CorruptedObsidian;
@@ -545,7 +534,7 @@ export class NetherGenerator {
     }
   }
 
-  private placeGoldZones(chunk: Chunk, heights: Int16Array): void {
+  private placeGoldZones(chunk: Chunk): void {
     const originX = chunk.x * CHUNK_SIZE;
     const originZ = chunk.z * CHUNK_SIZE;
     const seen = new Set<string>();
@@ -556,30 +545,32 @@ export class NetherGenerator {
         const zone = this.goldZoneAt(x, z);
         if (!zone) continue;
         seen.add(`${zone.cellX},${zone.cellZ}`);
-        const index = localZ * CHUNK_SIZE + localX;
-        const surface = heights[index] ?? BASE_HEIGHT;
-        if (!this.isBiomeSurface(chunk.get(localX, surface, localZ))) continue;
-        if (!this.lavaEnclosed(x, z, surface)) {
-          chunk.set(localX, surface, localZ, BlockId.NetherBrick);
-          continue;
-        }
+        const surface = this.columnAt(x, z).height;
+        const current = chunk.get(localX, surface, localZ);
+        if (!this.isColumnMaterial(current)
+          && current !== BlockId.Obsidian
+          && current !== BlockId.CorruptedObsidian) continue;
         if (this.goldBlocks(zone).some((spot) => spot.x === x && spot.z === z)) {
           chunk.set(localX, surface, localZ, BlockId.GoldBlock);
           continue;
         }
-        chunk.set(localX, surface, localZ, this.goldLava(zone, x, z) ? BlockId.Lava : BlockId.NetherBrick);
+        if (this.goldLava(zone, x, z) && this.lavaEnclosed(x, z, surface)) {
+          chunk.set(localX, surface, localZ, BlockId.Lava);
+          continue;
+        }
+        chunk.set(localX, surface, localZ, this.columnBlock(x, z));
       }
     }
     for (const key of seen) {
       const [cellX, cellZ] = key.split(',').map(Number) as [number, number];
       const zone = this.zoneAtCell(cellX!, cellZ!, GOLD_CELL, GOLD_SALT, GOLD_RADIUS_MIN, GOLD_RADIUS_SPAN);
-      if (!zone || this.obsidianZoneAt(zone.x, zone.z)) continue;
+      if (!zone) continue;
       for (const spot of this.goldTorches(zone)) {
         if (!this.inChunk(chunk, spot.x, spot.z)) continue;
         const localX = spot.x - originX;
         const localZ = spot.z - originZ;
-        const surface = heights[localZ * CHUNK_SIZE + localX] ?? this.columnAt(spot.x, spot.z).height;
-        if (chunk.get(localX, surface, localZ) !== BlockId.NetherBrick) continue;
+        const surface = this.columnAt(spot.x, spot.z).height;
+        if (!this.isColumnMaterial(chunk.get(localX, surface, localZ))) continue;
         if (surface + 1 >= 255 || chunk.get(localX, surface + 1, localZ) !== BlockId.Air) continue;
         chunk.set(localX, surface + 1, localZ, BlockId.RedstoneTorch);
       }
@@ -593,9 +584,9 @@ export class NetherGenerator {
     return true;
   }
 
-  private replaceNetherrack(chunk: Chunk, x: number, y: number, z: number): void {
+  private replaceColumnStone(chunk: Chunk, x: number, y: number, z: number): void {
     if (x < 0 || z < 0 || x >= CHUNK_SIZE || z >= CHUNK_SIZE || y <= 1) return;
-    if (chunk.get(x, y, z) === BlockId.Netherrack) chunk.set(x, y, z, BlockId.MythrilOre);
+    if (this.isColumnMaterial(chunk.get(x, y, z))) chunk.set(x, y, z, BlockId.MythrilOre);
   }
 
   private inChunk(chunk: Chunk, x: number, z: number): boolean {
