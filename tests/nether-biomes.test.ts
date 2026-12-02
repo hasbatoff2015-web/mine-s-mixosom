@@ -188,7 +188,12 @@ describe('nether biomes', () => {
       for (const spot of generator.goldTorches(zone)) {
         ensure(spot.x, spot.z);
         const height = generator.columnAt(spot.x, spot.z).height;
-        if (world.getBlock(spot.x, height + 1, spot.z) === BlockId.RedstoneTorch) torches += 1;
+        if (world.getBlock(spot.x, height + 1, spot.z) !== BlockId.RedstoneTorch) continue;
+        const support = world.getBlock(spot.x, height, spot.z);
+        expect(support).toBe(BlockId.NetherBrick);
+        expect(support).not.toBe(BlockId.GoldBlock);
+        expect(support).not.toBe(BlockId.Lava);
+        torches += 1;
       }
       const lavaSpots: { x: number; z: number }[] = [];
       for (let dz = -zone.radius; dz <= zone.radius; dz += 1) {
@@ -209,6 +214,23 @@ describe('nether biomes', () => {
         if (world.getBlock(spot.x, height, spot.z) === BlockId.Lava) placedLava.push(spot);
       }
       const lava = placedLava.length;
+      let brick = 0;
+      let bareStone = 0;
+      for (let dz = 0; dz < 16; dz += 1) {
+        for (let dx = 0; dx < 16; dx += 1) {
+          const x = zoneChunkX * 16 + dx;
+          const z = zoneChunkZ * 16 + dz;
+          if (!generator.goldZoneAt(x, z)) continue;
+          const height = generator.columnAt(x, z).height;
+          const block = world.getBlock(x, height, z);
+          if (block === BlockId.NetherBrick) brick += 1;
+          if (block === BlockId.Netherrack || block === BlockId.CorruptedStone) bareStone += 1;
+          if (block !== BlockId.Air && block !== BlockId.Lava && height > 1) {
+            const below = world.getBlock(x, height - 1, z);
+            expect(below).not.toBe(BlockId.NetherBrick);
+          }
+        }
+      }
       const obsidianZones = { hell: undefined as ReturnType<NetherGenerator['obsidianZoneAt']>, corrupted: undefined as ReturnType<NetherGenerator['obsidianZoneAt']> };
       for (let x = -960; x <= 960 && (!obsidianZones.hell || !obsidianZones.corrupted); x += 16) {
         for (let z = -960; z <= 960 && (!obsidianZones.hell || !obsidianZones.corrupted); z += 16) {
@@ -220,19 +242,100 @@ describe('nether biomes', () => {
       }
       let obsidianBlocks = 0;
       let corruptedObsidianBlocks = 0;
+      let zoneSoul = 0;
+      let zoneFlowers = 0;
+      const chunkNotes: string[] = [];
       for (const found of [obsidianZones.hell, obsidianZones.corrupted]) {
         expect(found).toBeDefined();
-        ensure(found!.x, found!.z);
-        const height = generator.columnAt(found!.x, found!.z).height;
+        let chunkX = Math.floor(found!.x / 16);
+        let chunkZ = Math.floor(found!.z / 16);
+        let openColumns = 0;
+        for (let ring = 0; ring <= 6 && openColumns < 64; ring += 1) {
+          for (let oz = -ring; oz <= ring && openColumns < 64; oz += 1) {
+            for (let ox = -ring; ox <= ring && openColumns < 64; ox += 1) {
+              if (Math.max(Math.abs(ox), Math.abs(oz)) !== ring) continue;
+              const candidateX = Math.floor(found!.x / 16) + ox;
+              const candidateZ = Math.floor(found!.z / 16) + oz;
+              let open = 0;
+              for (let dz = 0; dz < 16; dz += 4) {
+                for (let dx = 0; dx < 16; dx += 4) {
+                  const x = candidateX * 16 + dx;
+                  const z = candidateZ * 16 + dz;
+                  if (generator.obsidianZoneAt(x, z) && !generator.goldZoneAt(x, z)) open += 1;
+                }
+              }
+              if (open > openColumns) {
+                openColumns = open;
+                chunkX = candidateX;
+                chunkZ = candidateZ;
+              }
+            }
+          }
+        }
+        expect(openColumns).toBeGreaterThan(4);
+        world.getChunk(chunkX, chunkZ);
+        let ordinary = 0;
+        let corrupted = 0;
+        let sand = 0;
+        let flowersHere = 0;
         for (let dz = 0; dz < 16; dz += 1) {
           for (let dx = 0; dx < 16; dx += 1) {
-            const x = Math.floor(found!.x / 16) * 16 + dx;
-            const z = Math.floor(found!.z / 16) * 16 + dz;
-            if (!generator.obsidianZoneAt(x, z)) continue;
-            const block = world.getBlock(x, generator.columnAt(x, z).height, z);
-            if (block === BlockId.Obsidian) obsidianBlocks += 1;
-            if (block === BlockId.CorruptedObsidian) corruptedObsidianBlocks += 1;
+            const x = chunkX * 16 + dx;
+            const z = chunkZ * 16 + dz;
+            const height = generator.columnAt(x, z).height;
+            const block = world.getBlock(x, height, z);
+            if (block === BlockId.Obsidian) ordinary += 1;
+            if (!generator.obsidianZoneAt(x, z) || generator.goldZoneAt(x, z)) continue;
+            if (block === BlockId.CorruptedObsidian) corrupted += 1;
+            if (block === BlockId.SoulSand) {
+              sand += 1;
+              const above = world.getBlock(x, height + 1, z);
+              if (above === BlockId.EnchantmentFlower) flowersHere += 1;
+              expect(above).not.toBe(BlockId.EnchantmentFlower);
+              expect(world.getBlockState(x, height + 1, z)?.plantedAtMs).toBeUndefined();
+            }
           }
+        }
+        expect(ordinary).toBeLessThanOrEqual(1);
+        expect(corrupted).toBeGreaterThan(8);
+        expect(sand).toBeGreaterThan(8);
+        const mix = corrupted + sand;
+        expect(corrupted / mix).toBeGreaterThan(0.35);
+        expect(corrupted / mix).toBeLessThan(0.65);
+        obsidianBlocks += ordinary;
+        corruptedObsidianBlocks += corrupted;
+        zoneSoul += sand;
+        zoneFlowers += flowersHere;
+        chunkNotes.push(`chunk ${chunkX},${chunkZ} obsidian=${ordinary} corrupted=${corrupted} soul=${sand}`);
+      }
+      const other = new VoxelWorld(seed, 'nether');
+      const sample = obsidianZones.hell!;
+      other.getChunk(Math.floor(sample.x / 16), Math.floor(sample.z / 16));
+      const sampleHeight = generator.columnAt(sample.x, sample.z).height;
+      expect(other.getBlock(sample.x, sampleHeight, sample.z)).toBe(world.getBlock(sample.x, sampleHeight, sample.z));
+      const goldBiomes = { hell: false, corrupted: false };
+      for (let x = -960; x <= 960 && (!goldBiomes.hell || !goldBiomes.corrupted); x += 16) {
+        for (let z = -960; z <= 960 && (!goldBiomes.hell || !goldBiomes.corrupted); z += 16) {
+          const found = generator.goldZoneAt(x, z);
+          if (!found) continue;
+          const biome = generator.biomeAt(found.x, found.z);
+          if (goldBiomes[biome]) continue;
+          const gx = Math.floor(found.x / 16);
+          const gz = Math.floor(found.z / 16);
+          world.getChunk(gx, gz);
+          let biomeBrick = 0;
+          for (let dz = 0; dz < 16; dz += 1) {
+            for (let dx = 0; dx < 16; dx += 1) {
+              const columnX = gx * 16 + dx;
+              const columnZ = gz * 16 + dz;
+              if (!generator.goldZoneAt(columnX, columnZ)) continue;
+              if (world.getBlock(columnX, generator.columnAt(columnX, columnZ).height, columnZ) === BlockId.NetherBrick) {
+                biomeBrick += 1;
+              }
+            }
+          }
+          expect(biomeBrick).toBeGreaterThan(10);
+          goldBiomes[biome] = true;
         }
       }
       let soul = 0;
@@ -272,13 +375,19 @@ describe('nether biomes', () => {
       }
       expect(goldBlocks).toBe(generator.goldBlocks(zone).length);
       expect(torches).toBeGreaterThanOrEqual(5);
+      expect(brick).toBeGreaterThan(20);
+      expect(bareStone).toBe(0);
       expect(lava).toBeGreaterThan(8);
       expect(Math.max(...componentSizes(placedLava))).toBeLessThanOrEqual(2);
-      expect(obsidianBlocks).toBeGreaterThan(0);
-      expect(corruptedObsidianBlocks).toBeGreaterThan(0);
+      expect(obsidianBlocks).toBeLessThanOrEqual(2);
+      expect(corruptedObsidianBlocks).toBeGreaterThan(16);
+      expect(zoneSoul).toBeGreaterThan(16);
+      expect(zoneFlowers).toBe(0);
+      expect(goldBiomes.hell).toBe(true);
+      expect(goldBiomes.corrupted).toBe(true);
       expect(soulPatches).toBeGreaterThan(0);
       expect(flowers).toBe(soul);
-      summary.push(`${seed} area=2400x2400 obsidianZones=${obsidianZonesSeen.size} goldZones=${goldZonesSeen.size} placedGold=${goldBlocks} torches=${torches} lava=${lava}/${lavaSpots.length} obsidianBlocks=${obsidianBlocks} corruptedObsidian=${corruptedObsidianBlocks} soulPatches=${soulPatches} soul=${soul} lastPatch=${patchSize} flowers=${flowers}`);
+      summary.push(`${seed} brick=${brick} bareStone=${bareStone} placedGold=${goldBlocks} torches=${torches} lava=${lava}/${lavaSpots.length} ${chunkNotes.join(' | ')} zoneSoul=${zoneSoul} zoneFlowers=${zoneFlowers} soulPatches=${soulPatches} flowers=${flowers}`);
     }
     console.info(summary.join('\n'));
   });
