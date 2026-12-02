@@ -207,6 +207,7 @@ export class NetherGenerator {
       this.placeSoulSandAndFlowers(chunk, job.heights);
       this.placeBiomeFire(chunk, job.heights);
       this.placeMushrooms(chunk, job.heights);
+      this.placeSurfaceVariants(chunk);
       job.phase = 'cane';
       return false;
     }
@@ -375,7 +376,8 @@ export class NetherGenerator {
       for (let localX = 0; localX < CHUNK_SIZE; localX += 1) {
         const x = originX + localX;
         const z = originZ + localZ;
-        if (hashCoords(this.numericSeed + 1601, x, 6, z) % 19 !== 0) continue;
+        // One column in 57. The previous gate was 19, so this is exactly one third as often.
+        if (hashCoords(this.numericSeed + 1601, x, 6, z) % 57 !== 0) continue;
         if (this.obsidianZoneAt(x, z) || this.goldZoneAt(x, z)) continue;
         const surface = heights[localZ * CHUNK_SIZE + localX] ?? BASE_HEIGHT;
         const support = chunk.get(localX, surface, localZ);
@@ -435,6 +437,28 @@ export class NetherGenerator {
       if (chunk.get(localX, capY + 1, localZ) !== BlockId.Air) continue;
       cells.push([localX, capY + 1, localZ, cap]);
       for (const [x, y, z, block] of cells) chunk.set(x, y, z, block);
+    }
+  }
+
+  /** Top block only. The column underneath stays the plain biome stone. */
+  private placeSurfaceVariants(chunk: Chunk): void {
+    const originX = chunk.x * CHUNK_SIZE;
+    const originZ = chunk.z * CHUNK_SIZE;
+    for (let localZ = 0; localZ < CHUNK_SIZE; localZ += 1) {
+      for (let localX = 0; localX < CHUNK_SIZE; localX += 1) {
+        const x = originX + localX;
+        const z = originZ + localZ;
+        if (this.obsidianZoneAt(x, z) || this.goldZoneAt(x, z)) continue;
+        const y = this.columnAt(x, z).height;
+        const block = chunk.get(localX, y, localZ);
+        const flecked = hashCoords(this.numericSeed + 0x53555246, x, 8, z) % 2 === 0;
+        if (!flecked) continue;
+        if (block === BlockId.Netherrack && this.biomeAt(x, z) === 'hell') {
+          chunk.set(localX, y, localZ, BlockId.EmberNetherrack);
+        } else if (block === BlockId.CorruptedStone && this.biomeAt(x, z) === 'corrupted') {
+          chunk.set(localX, y, localZ, BlockId.VeinedCorruptedStone);
+        }
+      }
     }
   }
 

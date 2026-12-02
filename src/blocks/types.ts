@@ -343,4 +343,8 @@ export enum BlockId {
   CorruptedFire = 184,
   /** Nether brick with gold veining. A full block, not a texture variant. */
   GildedNetherBrick = 185,
+  /** Hell-biome surface stone with red-hot cracks. */
+  EmberNetherrack = 186,
+  /** Corrupted-biome surface stone with purple veins. */
+  VeinedCorruptedStone = 187,
 }

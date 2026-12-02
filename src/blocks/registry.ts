@@ -541,6 +541,10 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
     category: 'terrain', hardness: 1.5, tool: 'pickaxe', tier: 'wood',
     drop: { item: 'netherrack', count: 1, requiresCorrectTool: true },
   }),
+  block(BlockId.EmberNetherrack, 'netherrack_ember', {
+    category: 'terrain', hardness: 1.5, tool: 'pickaxe', tier: 'wood',
+    drop: { item: 'netherrack_ember', count: 1, requiresCorrectTool: true },
+  }),
   block(BlockId.SoulSand, 'soul_sand', {
     category: 'terrain', hardness: 0.5, tool: 'shovel', tier: 'hand',
     soundGroup: 'sand',
@@ -578,6 +582,10 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
   block(BlockId.CorruptedStone, 'corrupted_stone', {
     category: 'terrain', hardness: 2, tool: 'pickaxe', tier: 'wood',
     drop: { item: 'corrupted_stone', count: 1, requiresCorrectTool: true },
+  }),
+  block(BlockId.VeinedCorruptedStone, 'corrupted_stone_veined', {
+    category: 'terrain', hardness: 2, tool: 'pickaxe', tier: 'wood',
+    drop: { item: 'corrupted_stone_veined', count: 1, requiresCorrectTool: true },
   }),
   block(BlockId.CorruptedMushroomCap, 'corrupted_mushroom_cap', {
     category: 'decoration', hardness: 0, tool: 'axe', tier: 'hand',

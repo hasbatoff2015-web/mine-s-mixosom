@@ -7,6 +7,8 @@ import { VoxelWorld } from '../src/world/World';
 import { hashCoords } from '../src/world/noise';
 import { enchantmentFlowerMature } from '../src/world/enchantmentFlower';
 import { stepAshSpeck } from '../src/rendering/NetherAshParticles';
+import { netherSkySample, skyLuminance } from '../src/rendering/skyPalette';
+import { SkyDome } from '../src/rendering/SkyDome';
 
 function componentSizes(cells: ReadonlyArray<{ x: number; z: number }>): number[] {
   const pending = new Set(cells.map((cell) => `${cell.x},${cell.z}`));
@@ -120,15 +122,23 @@ describe('nether biomes', () => {
           world.getChunk(Math.floor(x / 16), Math.floor(z / 16));
           const height = generator.columnAt(x, z).height;
           expect(world.getBlock(x, 0, z)).toBe(BlockId.Bedrock);
-          const expected = biome === 'hell' ? BlockId.Netherrack : BlockId.CorruptedStone;
+          const base = biome === 'hell' ? BlockId.Netherrack : BlockId.CorruptedStone;
+          const surfaceChoices = biome === 'hell'
+            ? [BlockId.Netherrack, BlockId.EmberNetherrack]
+            : [BlockId.CorruptedStone, BlockId.VeinedCorruptedStone];
           const forbidden = biome === 'hell'
-            ? [BlockId.CorruptedStone, BlockId.NetherBrick]
-            : [BlockId.Netherrack, BlockId.NetherBrick];
-          for (let y = 1; y <= height; y += 1) {
+            ? [BlockId.CorruptedStone, BlockId.VeinedCorruptedStone, BlockId.NetherBrick]
+            : [BlockId.Netherrack, BlockId.EmberNetherrack, BlockId.NetherBrick];
+          for (let y = 1; y < height; y += 1) {
             const block = world.getBlock(x, y, z);
             if (block === BlockId.MythrilOre || block === BlockId.Lava || block === BlockId.Glowstone) continue;
             expect(forbidden).not.toContain(block);
-            expect(block).toBe(expected);
+            expect(block).toBe(base);
+          }
+          const surface = world.getBlock(x, height, z);
+          if (surface !== BlockId.MythrilOre && surface !== BlockId.Lava && surface !== BlockId.Glowstone) {
+            expect(surfaceChoices).toContain(surface);
+            expect(forbidden).not.toContain(surface);
           }
           found[biome] = true;
         }
@@ -136,6 +146,100 @@ describe('nether biomes', () => {
       expect(found.hell).toBe(true);
       expect(found.corrupted).toBe(true);
     }
+  });
+
+  it('splits biome surfaces evenly and places one third as much fire', () => {
+    const summary: string[] = [];
+    for (const seed of ['surface-a', 'surface-b', 'surface-c']) {
+      const world = new VoxelWorld(seed, 'nether');
+      const generator = world.generator as unknown as NetherGenerator;
+      const other = new VoxelWorld(seed, 'nether');
+      const anchors = { hell: undefined as { x: number; z: number } | undefined, corrupted: undefined as { x: number; z: number } | undefined };
+      for (let x = -400; x <= 400 && (!anchors.hell || !anchors.corrupted); x += 16) {
+        for (let z = -400; z <= 400 && (!anchors.hell || !anchors.corrupted); z += 16) {
+          const biome = generator.biomeAt(x, z);
+          if (generator.obsidianZoneAt(x, z) || generator.goldZoneAt(x, z)) continue;
+          anchors[biome] ??= { x, z };
+        }
+      }
+      expect(anchors.hell).toBeDefined();
+      expect(anchors.corrupted).toBeDefined();
+      let plainHell = 0;
+      let ember = 0;
+      let plainCorrupted = 0;
+      let veined = 0;
+      let hellFire = 0;
+      let corruptedFire = 0;
+      let oldGate = 0;
+      let newGate = 0;
+      for (const origin of [anchors.hell!, anchors.corrupted!]) {
+        for (let x = origin.x; x < origin.x + 48; x += 1) {
+          for (let z = origin.z; z < origin.z + 48; z += 1) {
+          if (generator.obsidianZoneAt(x, z) || generator.goldZoneAt(x, z)) continue;
+          world.getChunk(Math.floor(x / 16), Math.floor(z / 16));
+          const height = generator.columnAt(x, z).height;
+          const block = world.getBlock(x, height, z);
+          const biome = generator.biomeAt(x, z);
+          if (block === BlockId.Netherrack) plainHell += 1;
+          if (block === BlockId.EmberNetherrack) ember += 1;
+          if (block === BlockId.CorruptedStone) plainCorrupted += 1;
+          if (block === BlockId.VeinedCorruptedStone) veined += 1;
+          if (biome === 'hell' && (block === BlockId.CorruptedStone || block === BlockId.VeinedCorruptedStone)) {
+            throw new Error(`corrupted stone in hell at ${x},${z}`);
+          }
+          if (biome === 'corrupted' && (block === BlockId.Netherrack || block === BlockId.EmberNetherrack)) {
+            throw new Error(`netherrack in corrupted biome at ${x},${z}`);
+          }
+          const gate = hashCoords(generator.numericSeed + 1601, x, 6, z);
+          if (gate % 19 === 0) oldGate += 1;
+          if (gate % 57 === 0) newGate += 1;
+          const above = world.getBlock(x, height + 1, z);
+          if (above === BlockId.Fire) {
+            hellFire += 1;
+            expect(biome).toBe('hell');
+            expect(gate % 57).toBe(0);
+          }
+          if (above === BlockId.CorruptedFire) {
+            corruptedFire += 1;
+            expect(biome).toBe('corrupted');
+            expect(gate % 57).toBe(0);
+          }
+        }
+        }
+      }
+      expect(plainHell).toBeGreaterThan(40);
+      expect(ember).toBeGreaterThan(40);
+      expect(plainCorrupted).toBeGreaterThan(40);
+      expect(veined).toBeGreaterThan(40);
+      expect(plainHell / (plainHell + ember)).toBeGreaterThan(0.35);
+      expect(plainHell / (plainHell + ember)).toBeLessThan(0.65);
+      expect(plainCorrupted / (plainCorrupted + veined)).toBeGreaterThan(0.35);
+      expect(plainCorrupted / (plainCorrupted + veined)).toBeLessThan(0.65);
+      expect(newGate / oldGate).toBeGreaterThan(0.28);
+      expect(newGate / oldGate).toBeLessThan(0.4);
+      expect(hellFire + corruptedFire).toBeGreaterThan(0);
+      expect(hellFire + corruptedFire).toBeLessThanOrEqual(newGate);
+      const sampleX = 4;
+      const sampleZ = 4;
+      const sampleY = generator.columnAt(sampleX, sampleZ).height;
+      other.getChunk(0, 0);
+      expect(other.getBlock(sampleX, sampleY, sampleZ)).toBe(world.getBlock(sampleX, sampleY, sampleZ));
+      summary.push(`${seed} hell ${plainHell}/${ember} corrupted ${plainCorrupted}/${veined} fire ${hellFire}+${corruptedFire} gates ${newGate}/${oldGate}`);
+    }
+    console.info(summary.join('\n'));
+    const sky = netherSkySample();
+    expect(sky.starOpacity).toBe(0);
+    expect(sky.sunHeight).toBeLessThan(0);
+    expect(skyLuminance(sky.zenith)).toBeLessThan(skyLuminance(sky.horizon));
+    expect(sky.horizon.r).toBeGreaterThan(sky.horizon.g * 4);
+    expect(sky.band.g).toBeGreaterThan(sky.horizon.g);
+    const dome = new SkyDome();
+    dome.setNether(true);
+    dome.setNether(false);
+    dome.update(sky, 12, { x: 0, y: -1, z: 0 });
+    expect(dome.object.geometry).toBeDefined();
+    dome.object.geometry.dispose();
+    (dome.object.material as { dispose: () => void }).dispose();
   });
 
   it('places obsidian, gold yards, and soul-sand flowers on several seeds', () => {

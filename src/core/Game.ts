@@ -123,7 +123,7 @@ import {
   type MobileTouchDecision,
 } from '../input/mobileTouch';
 import { CloudLayer } from '../rendering/CloudLayer';
-import { applyDistanceFog } from '../rendering/distanceFog';
+import { applyDistanceFog, distanceFogRange } from '../rendering/distanceFog';
 import {
   CELESTIAL_RENDER_ORDER,
   SkyDome,
@@ -7536,9 +7536,15 @@ export class Game {
     if (!session) return;
     const skyVisual = netherSkySample();
     const sky = this.currentSkyColor.setRGB(skyVisual.fog.r, skyVisual.fog.g, skyVisual.fog.b);
-    this.sky.update(skyVisual, 0, { x: 0, y: -1, z: 0 });
+    this.sky.update(skyVisual, this.skyCloudTime, { x: 0, y: -1, z: 0 });
+    this.sky.setNether(true);
     this.clouds.object.visible = false;
-    if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.copy(sky);
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.color.copy(sky);
+      const haze = distanceFogRange(this.settings.renderDistance, 0.4);
+      this.scene.fog.near = haze.near;
+      this.scene.fog.far = haze.far;
+    }
     this.ambient.intensity = 0.22;
     this.sunlight.intensity = 0.35;
     this.sunlight.color.set(0xffb199);
@@ -7558,7 +7564,9 @@ export class Game {
       return;
     }
     this.netherAsh.setActive(false);
+    this.sky.setNether(false);
     this.clouds.object.visible = true;
+    if (this.scene.fog instanceof THREE.Fog) applyDistanceFog(this.scene.fog, this.settings.renderDistance);
     const phase = (time / 24_000) * Math.PI * 2;
     const sunHeight = Math.sin(phase);
     const daylight = daylightFactor(time);

@@ -31,6 +31,10 @@ SUPPLIED_TILES = (
     ("corrupted_obsidian.png", "corrupted_obsidian.png"),
     ("corrupted_mushroom_cap.png", "corrupted_mushroom_cap.png"),
     ("corrupted_mushroom_stem.png", "corrupted_mushroom_stem.png"),
+    ("netherrack.png", "netherrack.png"),
+    ("netherrack_ember.png", "netherrack_ember.png"),
+    ("corrupted_stone.png", "corrupted_stone.png"),
+    ("corrupted_stone_veined.png", "corrupted_stone_veined.png"),
 )
 
 
@@ -228,11 +232,8 @@ def write_supplied_tile(src_name: str, dest_name: str) -> None:
 
 
 def main() -> None:
-    cobble = read_png(BLOCK / "cobblestone.png")
     fire = read_png(BLOCK / "fire.png")
     skeleton = read_png(ENTITY / "skeleton.png")
-    write_png(BLOCK / "netherrack.png", *recolor(*cobble, (48, 8, 12), (112, 24, 28), (168, 64, 58)))
-    write_png(BLOCK / "corrupted_stone.png", *recolor(*cobble, (6, 28, 36), (14, 72, 84), (46, 132, 140)))
     write_png(BLOCK / "soul_fire.png", *recolor(*fire, (0, 40, 48), (0, 180, 190), (180, 255, 255)))
     write_png(BLOCK / "corrupted_fire.png", *recolor(*fire, (0, 32, 42), (0, 150, 162), (150, 255, 236)))
     write_png(ENTITY / "nether_skeleton.png", *recolor(*skeleton, (6, 6, 7), (22, 22, 24), (48, 48, 52)))

@@ -90,6 +90,8 @@ export const RU_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   glowstone: 'Светокамень',
   netherrack: 'Адский камень',
   nether_brick: 'Адский кирпич',
+  netherrack_ember: 'Адский камень с вкраплениями',
+  corrupted_stone_veined: 'Заражённый камень с вкраплениями',
   gilded_nether_brick: 'Позолоченный адский кирпич',
   corrupted_stone: 'Заражённый камень',
   corrupted_mushroom_cap: 'Шляпка заражённого гриба',
