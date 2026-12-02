@@ -13,12 +13,24 @@ ROOT = Path(__file__).resolve().parents[1]
 BLOCK = ROOT / "public" / "textures" / "block"
 ENTITY = ROOT / "public" / "textures" / "entity"
 ITEM = ROOT / "public" / "textures" / "item"
-ASSETS = Path("/home/ubuntu/.cursor/projects/workspace/assets")
-ORE = ASSETS / "60d87732-f20b-4ce6-8179-708ac12f47e4.png"
-CAP = ASSETS / "c1391751-dd25-43ad-bb72-b95a44e99aad.png"
-STEM = ASSETS / "a5433190-9b02-4db8-8e18-7b3fec1bab61.png"
-FLOWER = ASSETS / "d054c8ef-c008-41fb-bdc4-7b78e0eb6251.png"
-SHARD = ASSETS / "e718f4ce-2436-42c0-aab6-1285409bf958.png"
+# Original supplied art. Names are stable; the script never looks up machine UUIDs.
+NETHER_SRC = ROOT / "assets" / "nether-src"
+# Older one-off sources used when those files are present. Not required for the five biome textures.
+LEGACY = Path("/home/ubuntu/.cursor/projects/workspace/assets")
+ORE = LEGACY / "60d87732-f20b-4ce6-8179-708ac12f47e4.png"
+CAP = LEGACY / "c1391751-dd25-43ad-bb72-b95a44e99aad.png"
+STEM = LEGACY / "a5433190-9b02-4db8-8e18-7b3fec1bab61.png"
+FLOWER = LEGACY / "d054c8ef-c008-41fb-bdc4-7b78e0eb6251.png"
+SHARD = LEGACY / "e718f4ce-2436-42c0-aab6-1285409bf958.png"
+
+# Supplied art is only resized onto the 32px atlas tile. Colors are not edited.
+SUPPLIED_TILES = (
+    ("soul_sand.png", "soul_sand.png"),
+    ("nether_brick.png", "nether_brick.png"),
+    ("corrupted_obsidian.png", "corrupted_obsidian.png"),
+    ("corrupted_mushroom_cap.png", "corrupted_mushroom_cap.png"),
+    ("corrupted_mushroom_stem.png", "corrupted_mushroom_stem.png"),
+)
 
 
 def read_png(path: Path):
@@ -206,43 +218,16 @@ def crop_bottom(w, h, pixels, fraction):
     return w, nh, out
 
 
-def find_asset(*names: str) -> Path | None:
-    roots = [
-        ASSETS,
-        Path("/home/ubuntu/.cursor/projects/workspace/assets"),
-        Path("/home/ubuntu/.cursor/projects/agent-repos-mine-s-mixosom/assets"),
-        ROOT / "assets" / "nether-src",
-    ]
-    for root in roots:
-        for name in names:
-            candidate = root / name
-            if candidate.is_file():
-                return candidate
-    return None
-
-
-def paint(size: int, pixel) -> bytearray:
-    out = bytearray(size * size * 4)
-    for y in range(size):
-        for x in range(size):
-            r, g, b, a = pixel(x, y)
-            i = (y * size + x) * 4
-            out[i:i + 4] = bytes((r, g, b, a))
-    return out
-
-
-def write_or_asset(dest: Path, names: tuple[str, ...], fallback) -> None:
-    src = find_asset(*names)
-    if src:
-        w, h, pixels = read_png(src)
-        write_png(dest, 32, 32, box_down(w, h, pixels, 32))
-        return
-    write_png(dest, 32, 32, fallback)
+def write_supplied_tile(src_name: str, dest_name: str) -> None:
+    src = NETHER_SRC / src_name
+    if not src.is_file():
+        raise SystemExit(f"missing supplied texture {src}")
+    w, h, pixels = read_png(src)
+    write_png(BLOCK / dest_name, 32, 32, box_down(w, h, pixels, 32))
 
 
 def main() -> None:
     cobble = read_png(BLOCK / "cobblestone.png")
-    sand = read_png(BLOCK / "sand.png")
     fire = read_png(BLOCK / "fire.png")
     skeleton = read_png(ENTITY / "skeleton.png")
     write_png(BLOCK / "netherrack.png", *recolor(*cobble, (48, 8, 12), (112, 24, 28), (168, 64, 58)))
@@ -250,29 +235,8 @@ def main() -> None:
     write_png(BLOCK / "soul_fire.png", *recolor(*fire, (0, 40, 48), (0, 180, 190), (180, 255, 255)))
     write_png(BLOCK / "corrupted_fire.png", *recolor(*fire, (0, 32, 42), (0, 150, 162), (150, 255, 236)))
     write_png(ENTITY / "nether_skeleton.png", *recolor(*skeleton, (6, 6, 7), (22, 22, 24), (48, 48, 52)))
-    write_or_asset(BLOCK / "soul_sand.png", ("72eb0d91-b009-493e-b6fa-dacc57e23f58.png",), paint(32, lambda x, y: (
-        28 + ((x * 13 + y * 7) % 18),
-        24 + ((x * 5 + y * 11) % 12),
-        26 + ((x + y) % 8),
-        255,
-    ) if (x * 3 + y * 5) % 11 else (92, 42, 48, 255)))
-    write_or_asset(BLOCK / "nether_brick.png", ("cf056839-c7c4-4c7a-863f-b30fdee0ae73.png",), paint(32, lambda x, y: (
-        (14, 6, 10, 255) if y % 8 in (0, 7) or (x + (8 if (y // 8) % 2 else 0)) % 16 in (0, 15)
-        else (78 + (x * y) % 18, 18 + (x + y) % 10, 32, 255)
-    )))
-    write_or_asset(BLOCK / "corrupted_obsidian.png", ("191f4b8f-3e99-4754-a42e-b77ceffbc766.png",), paint(32, lambda x, y: (
-        (255, 90, 16, 255) if (x + y * 2) % 17 == 0 or (x * 3 - y) % 19 == 0
-        else (28 + (x * y) % 12, 8, 36 + (x + y) % 16, 255)
-    )))
-    write_or_asset(BLOCK / "corrupted_mushroom_cap.png", ("6b233402-36eb-42ab-bbc9-bdc461458efe.png",), paint(32, lambda x, y: (
-        (214, 196, 176, 255) if (x % 11 < 3 and y % 13 < 3) else (12, 110 + (x + y) % 24, 118, 255)
-    )))
-    write_or_asset(BLOCK / "corrupted_mushroom_stem.png", ("e71adca3-82c3-4912-b013-a212b64fc1f4.png",), paint(32, lambda x, y: (
-        70 + ((x * 9 + y * 5) % 28),
-        42 + ((x * 3 + y * 7) % 18),
-        32 + ((x + y) % 10),
-        255,
-    )))
+    for src_name, dest_name in SUPPLIED_TILES:
+        write_supplied_tile(src_name, dest_name)
 
     supplied = (
         (ORE, BLOCK / "mythril_ore.png"),
