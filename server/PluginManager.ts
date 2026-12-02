@@ -59,7 +59,7 @@ export interface WorldView {
   getTimeOfDay(): number;
   getBlock(x: number, y: number, z: number): number;
   /** Mutates authoritative world, persists, and broadcasts. Plugins must use this — not a client. */
-  setBlock(x: number, y: number, z: number, blockId: number): boolean;
+  setBlock(x: number, y: number, z: number, blockId: number, dimension?: 'overworld' | 'nether'): boolean;
   breakBlock(x: number, y: number, z: number): boolean;
   getEntity(id: string): PluginEntityView | undefined;
   surfaceY(x: number, z: number): number;

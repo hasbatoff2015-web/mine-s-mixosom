@@ -602,6 +602,55 @@ describe('nether biomes', () => {
     expect(Math.max(...componentSizes(lava))).toBeLessThanOrEqual(2);
   });
 
+  it('keeps special zone surfaces solid where a lava lake would have cut them', () => {
+    for (const seed of ['lake-a', 'lake-b', 'lake-neg']) {
+      const world = new VoxelWorld(seed, 'nether');
+      const again = new VoxelWorld(seed, 'nether');
+      const generator = world.generator as unknown as NetherGenerator;
+      const zones: Array<{ kind: 'gold' | 'obsidian'; x: number; z: number }> = [];
+      const min = seed === 'lake-neg' ? -900 : 0;
+      const max = seed === 'lake-neg' ? -200 : 700;
+      for (let x = min; x <= max && zones.length < 2; x += 16) {
+        for (let z = min; z <= max && zones.length < 2; z += 16) {
+          const gold = generator.goldZoneAt(x, z);
+          const obsidian = generator.obsidianZoneAt(x, z);
+          if (gold && !zones.some((zone) => zone.kind === 'gold')) zones.push({ kind: 'gold', x: gold.x, z: gold.z });
+          if (obsidian && !zones.some((zone) => zone.kind === 'obsidian')) zones.push({ kind: 'obsidian', x: obsidian.x, z: obsidian.z });
+        }
+      }
+      expect(zones).toHaveLength(2);
+      for (const zone of zones) {
+        const chunkX = Math.floor(zone.x / 16);
+        const chunkZ = Math.floor(zone.z / 16);
+        again.getChunk(chunkX + 1, chunkZ);
+        again.getChunk(chunkX, chunkZ);
+        world.getChunk(chunkX, chunkZ);
+        world.getChunk(chunkX + 1, chunkZ);
+        let air = 0;
+        let checked = 0;
+        for (let dz = 0; dz < 16; dz += 1) {
+          for (let dx = 0; dx < 16; dx += 1) {
+            const x = chunkX * 16 + dx;
+            const z = chunkZ * 16 + dz;
+            const inside = zone.kind === 'gold' ? generator.goldZoneAt(x, z) : generator.obsidianZoneAt(x, z);
+            if (!inside) continue;
+            const y = generator.columnAt(x, z).height;
+            const block = world.getBlock(x, y, z);
+            checked += 1;
+            if (block === BlockId.Air) air += 1;
+            expect(again.getBlock(x, y, z)).toBe(block);
+            if (y > 2 && block !== BlockId.Air && block !== BlockId.Lava) {
+              const below = world.getBlock(x, y - 1, z);
+              expect(below).not.toBe(BlockId.Air);
+            }
+          }
+        }
+        expect(checked).toBeGreaterThan(20);
+        expect(air).toBe(0);
+      }
+    }
+  });
+
   it('recycles ash without keeping dead specks alive', () => {
     const speck = {
       x: 0, y: 1, z: 0, vx: 0, vy: -1, vz: 0, life: 0.2, maxLife: 1, ember: false,

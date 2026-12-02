@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BlockId } from '../../src/blocks';
+import { createItemStack } from '../../src/inventory';
 import { Vec3 } from '../../src/math/vec3';
 import { ANARCHY_WORLD_SEED } from '../../src/world/import/anarchy';
 import { findSafeTeleport } from '../../src/world/safeStand';
@@ -233,5 +234,26 @@ describe('nether integration', () => {
     expect(kinds(bob.sink)).not.toContain('nether_skeleton');
     expect(world.gameplay.mobs.entities.some((mob) => mob.kind === 'nether_skeleton')).toBe(false);
     expect(world.netherGameplay.mobs.entities.some((mob) => mob.kind === 'nether_skeleton')).toBe(true);
+  });
+
+  it('opens a nether chest without reading the overworld chest at the same coordinates', async () => {
+    const world = await boot();
+    const ada = join(world, 'Ada');
+    const x = 14;
+    const z = 14;
+    const y = world.netherWorld.surfaceY(x, z) + 1;
+    expect(world.enterDimension(ada.player, 'nether', x + 0.5, y, z + 1.5)).toBe(true);
+    world.netherWorld.setBlock(x, y, z, BlockId.Chest);
+    world.netherWorld.getChest(x, y, z).slots[0] = createItemStack('diamond', 3);
+    world.world.setBlock(x, y, z, BlockId.Chest);
+    world.world.getChest(x, y, z).slots[0] = createItemStack('dirt', 9);
+    ada.sink.payloads.length = 0;
+    world.applyInventoryAction(ada.player, { type: 'inventory_action', action: 'open', kind: 'chest', x, y, z });
+    const inventory = [...ada.sink.payloads].reverse().find((payload) => (
+      (payload as { type?: string }).type === 'inventory'
+    )) as { window?: { slots?: Array<{ itemId?: string } | null> } } | undefined;
+    expect(inventory?.window?.slots?.[0]?.itemId).toBe('diamond');
+    expect(world.world.getChest(x, y, z).slots[0]?.itemId).toBe('dirt');
+    expect(world.netherWorld.getChest(x, y, z).slots[0]?.count).toBe(3);
   });
 });

@@ -268,6 +268,7 @@ export class NetherGenerator {
         if (!enclosed) continue;
         for (const column of columns) {
           if (!this.inChunk(chunk, column.x, column.z)) continue;
+          if (this.obsidianZoneAt(column.x, column.z) || this.goldZoneAt(column.x, column.z)) continue;
           if (this.columnReservedForGold(column.x, column.z)) continue;
           const localX = column.x - originX;
           const localZ = column.z - originZ;

@@ -187,36 +187,33 @@ player.sendMessage(flag === 'block-break'
         const player = api.getPlayer(event.playerId);
         if (!player) return;
         const volume = claimAnchorVolume(event.x, event.y, event.z, key);
-        if (!isVolumeInsidePlayableWorld(volume)) {
-          api.getWorld().setBlock(event.x, event.y, event.z, BlockId.Air);
+        const rejectAnchor = (message: string) => {
+          api.getWorld().setBlock(event.x, event.y, event.z, BlockId.Air, player.dimension());
           if (player.gamemode !== 'creative') player.give(key, 1);
-          player.sendMessage(WORLD_BORDER_CLAIM_ERROR);
+          player.sendMessage(message);
+        };
+        if (!isVolumeInsidePlayableWorld(volume)) {
+          rejectAnchor(WORLD_BORDER_CLAIM_ERROR);
           return;
         }
         const store = load();
         const eventClaim = ctx.worldEvents.systemClaim();
         if (eventClaim && volumesOverlap(volume, eventClaim.volume)) {
-          api.getWorld().setBlock(event.x, event.y, event.z, BlockId.Air);
-          if (player.gamemode !== 'creative') player.give(key, 1);
-          player.sendMessage(EVENT_CLAIM_ANCHOR_MESSAGE);
+          rejectAnchor(EVENT_CLAIM_ANCHOR_MESSAGE);
           ctx.claimBoundaries.show(player.id, eventClaim);
           return;
         }
         const overlappingAnchors = overlappingAnchorClaims(store.claims, worldIdFor(player.id), volume);
         if (overlappingAnchors.length > 0) {
-          api.getWorld().setBlock(event.x, event.y, event.z, BlockId.Air);
-          if (player.gamemode !== 'creative') player.give(key, 1);
-          player.sendMessage(BLOCK_CLAIM_OVERLAP_MESSAGE);
+          rejectAnchor(BLOCK_CLAIM_OVERLAP_MESSAGE);
           ctx.claimBoundaries.showAll(player.id, overlappingAnchors);
           return;
         }
-const ownerKey = ownerId(player.id);
+        const ownerKey = ownerId(player.id);
         const owned = store.claims.filter((claim) => claim.owner === ownerKey).length;
         const limit = bypass(player.id, player.name) ? Number.POSITIVE_INFINITY : ctx.donation.limit(player.id, 'claims');
         if (owned >= limit) {
-          api.getWorld().setBlock(event.x, event.y, event.z, BlockId.Air);
-          if (player.gamemode !== 'creative') player.give(key, 1);
-          player.sendMessage(`You can only create ${limit} claims.`);
+          rejectAnchor(`You can only create ${limit} claims.`);
           return;
         }
         const name = allocateBlockClaimName(store, ownerKey);

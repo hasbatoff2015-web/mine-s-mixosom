@@ -4903,7 +4903,7 @@ export class WorldInstance {
     const window = player.window;
     if (window.kind !== 'chest' && window.kind !== 'furnace') return false;
     if (window.x === undefined || window.y === undefined || window.z === undefined) return false;
-    const block = this.world.getBlock(window.x, window.y, window.z);
+    const block = this.worldFor(player).getBlock(window.x, window.y, window.z);
     const alive = window.kind === 'chest'
       ? isSharedWorldChestBlock(block)
       : block === BlockId.Furnace;
@@ -4917,8 +4917,9 @@ export class WorldInstance {
     if (window.kind !== 'chest' || window.x === undefined || window.y === undefined || window.z === undefined) {
       return undefined;
     }
-    if (!isSharedWorldChestBlock(this.world.getBlock(window.x, window.y, window.z))) return undefined;
-    return this.world.getChest(window.x, window.y, window.z);
+    const world = this.worldFor(player);
+    if (!isSharedWorldChestBlock(world.getBlock(window.x, window.y, window.z))) return undefined;
+    return world.getChest(window.x, window.y, window.z);
   }
 
   private openFurnace(player: ServerPlayer): { slots: readonly (ItemStack | null)[] } | undefined {
@@ -4926,8 +4927,9 @@ export class WorldInstance {
     if (window.kind !== 'furnace' || window.x === undefined || window.y === undefined || window.z === undefined) {
       return undefined;
     }
-    if (this.world.getBlock(window.x, window.y, window.z) !== BlockId.Furnace) return undefined;
-    return this.world.getFurnace(window.x, window.y, window.z);
+    const world = this.worldFor(player);
+    if (world.getBlock(window.x, window.y, window.z) !== BlockId.Furnace) return undefined;
+    return world.getFurnace(window.x, window.y, window.z);
   }
 
   private auctionLimitFor(player: ServerPlayer): number {
@@ -6957,10 +6959,10 @@ export class WorldInstance {
       : player.window.kind === 'invsee' || player.window.kind === 'invsee-op'
         ? (viewed ? { slots: readInvseeSlots(viewed.inventory) } : undefined)
         : player.window.kind === 'chest' && player.window.x !== undefined
-          ? this.world.getChest(player.window.x, player.window.y ?? 0, player.window.z ?? 0)
+          ? this.worldFor(player).getChest(player.window.x, player.window.y ?? 0, player.window.z ?? 0)
           : undefined;
     const furnace = player.window.kind === 'furnace' && player.window.x !== undefined
-      ? this.world.getFurnace(player.window.x, player.window.y ?? 0, player.window.z ?? 0)
+      ? this.worldFor(player).getFurnace(player.window.x, player.window.y ?? 0, player.window.z ?? 0)
       : undefined;
     this.sendTo(player, {
       type: 'inventory',
@@ -7802,16 +7804,9 @@ export class WorldInstance {
       },
       getTimeOfDay: () => instance.world.timeOfDay,
       getBlock: (x: number, y: number, z: number) => instance.world.getBlock(x, y, z),
-      setBlock: (x: number, y: number, z: number, blockId: number) => {
-        if (!isKnownBlockId(blockId) || !isValidWorldY(y) || !Number.isInteger(x) || !Number.isInteger(z)) {
-          return false;
-        }
-        if (!gameplayMayMutateBlock(x, z)) return false;
-        if (!instance.world.setBlock(x, y, z, blockId)) return false;
-        instance.dirty = true;
-        instance.flushBlockChanges();
-        return true;
-      },
+      setBlock: (x: number, y: number, z: number, blockId: number, dimension: 'overworld' | 'nether' = 'overworld') => (
+        instance.setBlockInDimension(dimension, x, y, z, blockId)
+      ),
       breakBlock: (x: number, y: number, z: number) => {
         if (!isValidWorldY(y) || !Number.isInteger(x) || !Number.isInteger(z)) return false;
         if (instance.world.getBlock(x, y, z) === BlockId.Air) return false;

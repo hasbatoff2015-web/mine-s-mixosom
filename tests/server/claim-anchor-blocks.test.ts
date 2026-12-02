@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BlockId } from '../../src/blocks';
 import { PLAYER_EYE_HEIGHT } from '../../src/core/constants';
 import { ANARCHY_WORLD_SEED } from '../../src/world/import/anarchy';
+import { dimensionWorldId } from '../../src/world/dimension';
 import { loadServerConfig } from '../../server/config';
 import { BLOCK_CLAIM_OVERLAP_MESSAGE, claimAnchorVolume } from '../../server/services/claimAnchors';
 import { DEFAULT_CLAIM_FLAGS, migrateClaimStore } from '../../server/services/claims';
@@ -598,5 +599,59 @@ describe('Anarchy claim-anchor blocks', () => {
     expect(loadClaims(world).claims).toEqual([]);
     prepareCell(world, bob.player, x + 83, y, z);
     expect(world.tryPlace(bob.player, x + 83, y, z, BlockId.Dirt)).toEqual({ ok: true });
+  });
+
+  it('rolls a rejected claim anchor back only in the dimension where it was placed', async () => {
+    const world = await boot();
+    const ada = join(world, 'Ada');
+    world.setGameMode(ada.player, 'survival');
+    const x = 24;
+    const z = 24;
+    const netherY = world.netherWorld.surfaceY(x, z) + 1;
+    const overY = 80;
+    let phase: 'nether' | 'overworld' = 'nether';
+    world.events.on('blockPlace', (event) => {
+      if (event.blockId !== BlockId.IronBlock) return;
+      const dimension = phase;
+      const y = dimension === 'nether' ? netherY : overY;
+      const current = migrateClaimStore(world.pluginStore.load('claims/claims', { claims: [] }));
+      current.claims.push({
+        id: `race-${dimension}`,
+        name: `race-${dimension}`,
+        owner: 'other',
+        worldId: dimensionWorldId(world.worldId, dimension),
+        volume: claimAnchorVolume(x, y, z, 'iron_block'),
+        members: [],
+        priority: 0,
+        flags: {},
+        anchor: { x, y, z, block: 'iron_block' },
+      });
+      world.pluginStore.save('claims/claims', current);
+    });
+
+    ada.player.inventory.clear();
+    expect(ada.player.inventory.addItem('iron_block', 1)).toBe(0);
+    expect(world.enterDimension(ada.player, 'nether', x + 0.5, netherY, z + 2.5)).toBe(true);
+    world.netherWorld.setBlock(x, netherY, z, BlockId.Air);
+    world.netherWorld.setBlock(x, netherY - 1, z, BlockId.Netherrack);
+    world.world.setBlock(x, netherY, z, BlockId.Stone);
+    lookAt(ada.player, x, netherY, z);
+    expect(world.tryPlace(ada.player, x, netherY, z, BlockId.IronBlock)).toEqual({ ok: true });
+    expect(world.netherWorld.getBlock(x, netherY, z)).toBe(BlockId.Air);
+    expect(world.world.getBlock(x, netherY, z)).toBe(BlockId.Stone);
+    expect(ada.player.inventory.count('iron_block')).toBe(1);
+
+    phase = 'overworld';
+    ada.player.inventory.clear();
+    expect(ada.player.inventory.addItem('iron_block', 1)).toBe(0);
+    expect(world.enterDimension(ada.player, 'overworld', x + 0.5, overY, z + 2.5)).toBe(true);
+    world.world.setBlock(x, overY, z, BlockId.Air);
+    world.world.setBlock(x, overY - 1, z, BlockId.Dirt);
+    world.netherWorld.setBlock(x, overY, z, BlockId.Cobblestone);
+    lookAt(ada.player, x, overY, z);
+    expect(world.tryPlace(ada.player, x, overY, z, BlockId.IronBlock)).toEqual({ ok: true });
+    expect(world.world.getBlock(x, overY, z)).toBe(BlockId.Air);
+    expect(world.netherWorld.getBlock(x, overY, z)).toBe(BlockId.Cobblestone);
+    expect(ada.player.inventory.count('iron_block')).toBe(1);
   });
 });
