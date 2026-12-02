@@ -1,0 +1,375 @@
+import { describe, expect, it } from 'vitest';
+import { BlockId, getBlockDefinition, miningProgressPerTick } from '../src/blocks';
+import {
+  armorHasFireproofing,
+  canEnchantItem,
+  deliverHarvestStacks,
+  effectiveMaxDurability,
+  enchantPanelView,
+  enchantmentCost,
+  enchantedMeleeDamage,
+  fireAspectIgniteTicks,
+  getEnchantableCategory,
+  getItemEnchantment,
+  hasEnchantment,
+  miningProgressForStack,
+  protectionDamageMultiplier,
+} from '../src/enchanting';
+import { applyEnchantmentToInput, countStorageItem } from '../src/enchanting/transaction';
+import { Inventory, canStacksMerge, createItemStack, damageItem, parseSerializedItemStack, repairItemLostDurability } from '../src/inventory';
+import { applyInventoryUiAction } from '../src/inventory/inventoryUiAction';
+import { slotDurabilityBarHtml } from '../src/ui/inventoryLayout';
+import { ItemId, getItemDefinition } from '../src/items';
+import { matchCraftingRecipe } from '../src/crafting';
+import { SurvivalSystem } from '../src/survival/SurvivalSystem';
+import { parseClientMessage } from '../shared/protocol';
+
+const REQUEST = '11111111-1111-4111-8111-111111111111';
+
+function sword(enchantment?: string) {
+  return createItemStack(ItemId.WoodenSword, 1, enchantment ? { metadata: { enchantment } } : {});
+}
+
+function pay(inventory: Inventory, shards: number, flowers: number) {
+  inventory.add(createItemStack(ItemId.EnchantmentShard, shards));
+  inventory.add(createItemStack(ItemId.EnchantmentFlower, flowers));
+}
+
+describe('enchantment data', () => {
+  it('keeps a plain item plain and stores one id', () => {
+    expect(getItemEnchantment(sword())).toBeUndefined();
+    expect(canEnchantItem(sword())).toBe(true);
+    const sharp = sword('sharpness');
+    expect(getItemEnchantment(sharp)).toBe('sharpness');
+    expect(hasEnchantment(sharp, 'sharpness')).toBe(true);
+    expect(canEnchantItem(sharp)).toBe(false);
+  });
+
+  it('rejects a second enchantment, an unknown id, and the wrong category', () => {
+    expect(() => sword('not_real')).toThrow(/Unknown enchantment/);
+    expect(() => createItemStack(ItemId.WoodenPickaxe, 1, { metadata: { enchantment: 'sharpness' } })).toThrow(/cannot carry/);
+    expect(() => createItemStack(ItemId.GodSword, 1, { metadata: { enchantment: 'sharpness' } })).toThrow(/cannot carry/);
+    expect(getEnchantableCategory(sword())).toBe('sword');
+    expect(getEnchantableCategory(createItemStack(ItemId.IronPickaxe))).toBe('tool');
+    expect(getEnchantableCategory(createItemStack(ItemId.LeatherHelmet))).toBe('armor');
+    expect(getEnchantableCategory(createItemStack(ItemId.GodSword))).toBeUndefined();
+    expect(canEnchantItem(createItemStack('dirt'))).toBe(false);
+  });
+
+  it('keeps other metadata and refuses to merge different enchantments', () => {
+    const left = createItemStack(ItemId.DiamondSword, 1, { metadata: { enchantment: 'sharpness', itemInstanceId: 'abc' } });
+    const restored = parseSerializedItemStack(left);
+    expect(restored?.metadata).toEqual({ enchantment: 'sharpness', itemInstanceId: 'abc' });
+    expect(canStacksMerge(left, createItemStack(ItemId.DiamondSword, 1, { metadata: { enchantment: 'durability', itemInstanceId: 'abc' } }))).toBe(false);
+    expect(canStacksMerge(left, parseSerializedItemStack(left)!)).toBe(true);
+  });
+});
+
+describe('durability enchantment', () => {
+  it('raises the maximum by half and still breaks and repairs', () => {
+    const plain = createItemStack(ItemId.WoodenPickaxe);
+    const base = getItemDefinition(ItemId.WoodenPickaxe);
+    if (!('durability' in base) || base.durability === undefined) throw new Error('pickaxe has no durability');
+    const baseDurability = base.durability;
+    expect(effectiveMaxDurability(plain)).toBe(baseDurability);
+    const enchanted = createItemStack(ItemId.WoodenPickaxe, 1, { metadata: { enchantment: 'durability' } });
+    const raised = Math.round(baseDurability * 1.5);
+    expect(effectiveMaxDurability(enchanted)).toBe(raised);
+    const worn = damageItem(enchanted, 1);
+    expect(worn?.durability).toBe(raised - 1);
+    const saved = parseSerializedItemStack(worn);
+    expect(saved?.durability).toBe(raised - 1);
+    expect(effectiveMaxDurability(saved!)).toBe(raised);
+    const broken = damageItem(enchanted, raised);
+    expect(broken).toBeNull();
+    const damaged = createItemStack(ItemId.WoodenPickaxe, 1, {
+      durability: 10,
+      metadata: { enchantment: 'durability' },
+    });
+    const repaired = repairItemLostDurability(damaged, 1);
+    expect(repaired.durability).toBeUndefined();
+    expect(slotDurabilityBarHtml(worn)).toContain('width:');
+    expect(slotDurabilityBarHtml(enchanted)).toBe('');
+  });
+
+  it('still accepts an old save at the base maximum', () => {
+    const base = getItemDefinition(ItemId.WoodenSword);
+    if (!('durability' in base) || base.durability === undefined) throw new Error('sword has no durability');
+    expect(parseSerializedItemStack({
+      itemId: ItemId.WoodenSword,
+      count: 1,
+      durability: base.durability,
+    })?.durability).toBe(base.durability);
+  });
+});
+
+describe('enchantment effects', () => {
+  it('scales sword damage after the crit and leaves a plain sword alone', () => {
+    expect(enchantedMeleeDamage(5, sword())).toBe(5);
+    expect(enchantedMeleeDamage(5, sword('sharpness'))).toBeCloseTo(6);
+    expect(enchantedMeleeDamage(7.5, sword('sharpness'))).toBeCloseTo(9);
+    expect(fireAspectIgniteTicks(sword('fire_aspect'))).toBe(100);
+    expect(fireAspectIgniteTicks(sword())).toBe(0);
+  });
+
+  it('multiplies mining progress by 1.7 without changing harvest rules', () => {
+    const stone = getBlockDefinition(BlockId.Stone);
+    const pick = createItemStack(ItemId.WoodenPickaxe);
+    const fast = createItemStack(ItemId.WoodenPickaxe, 1, { metadata: { enchantment: 'efficiency' } });
+    expect(miningProgressForStack(stone, fast)).toBeCloseTo(miningProgressPerTick(stone, getItemDefinition(ItemId.WoodenPickaxe)) * 1.7);
+    expect(miningProgressForStack(stone, pick)).toBeCloseTo(miningProgressPerTick(stone, getItemDefinition(ItemId.WoodenPickaxe)));
+    expect(miningProgressForStack(getBlockDefinition(BlockId.DiamondOre), fast)).toBeGreaterThan(0);
+  });
+
+  it('reduces damage by 4 percent per protection piece and ignores bypass', () => {
+    const pieces = (count: number) => ({
+      getSlot(ref: { slot: string }) {
+        const order = ['head', 'chest', 'legs', 'feet'];
+        return order.indexOf(ref.slot) < count
+          ? createItemStack(ItemId.LeatherHelmet, 1, { metadata: { enchantment: 'protection' } })
+          : null;
+      },
+    });
+    expect(protectionDamageMultiplier(pieces(0))).toBe(1);
+    expect(protectionDamageMultiplier(pieces(1))).toBeCloseTo(0.96);
+    expect(protectionDamageMultiplier(pieces(4))).toBeCloseTo(0.84);
+    const plainArmor = new Inventory();
+    plainArmor.setSlot({ section: 'armor', slot: 'head' }, createItemStack(ItemId.LeatherHelmet));
+    const inventory = new Inventory();
+    inventory.setSlot({ section: 'armor', slot: 'head' }, createItemStack(ItemId.LeatherHelmet, 1, {
+      metadata: { enchantment: 'protection' },
+    }));
+    const protectedHit = new SurvivalSystem({ health: 20 }).damage(10, 'melee', { armor: inventory, ignoreInvulnerability: true });
+    const plainHit = new SurvivalSystem({ health: 20 }).damage(10, 'melee', { armor: plainArmor, ignoreInvulnerability: true });
+    expect(protectedHit.dealt).toBeCloseTo(plainHit.dealt * 0.96);
+    const bypass = new SurvivalSystem({ health: 20 });
+    const bypassHit = bypass.damage(10, 'void', { armor: inventory, ignoreInvulnerability: true });
+    expect(bypassHit.dealt).toBe(10);
+  });
+
+  it('blocks ordinary fire damage and still takes lava', () => {
+    const inventory = new Inventory();
+    inventory.setSlot({ section: 'armor', slot: 'chest' }, createItemStack(ItemId.IronChestplate, 1, {
+      metadata: { enchantment: 'fireproofing' },
+    }));
+    expect(armorHasFireproofing(inventory)).toBe(true);
+    const proof = new SurvivalSystem({ health: 20 });
+    proof.ignite(100);
+    const fire = proof.damage(1, 'fire', { armor: inventory, ignoreInvulnerability: true });
+    expect(fire.dealt).toBe(0);
+    expect(fire.accepted).toBe(false);
+    expect(proof.fireTicks).toBe(100);
+    const lava = proof.damage(4, 'lava', { armor: inventory, ignoreInvulnerability: true });
+    expect(lava.dealt).toBeGreaterThan(0);
+    const potion = new SurvivalSystem({ health: 20 });
+    potion.applyEffect({ id: 'fire_resistance', amplifier: 0, durationTicks: 40 });
+    expect(potion.damage(4, 'lava', { ignoreInvulnerability: true }).dealt).toBe(0);
+  });
+});
+
+describe('harvest magnetism', () => {
+  it('fills the inventory and drops only the overflow once', () => {
+    const inventory = new Inventory();
+    for (let index = 0; index < Inventory.SLOT_COUNT; index += 1) {
+      inventory.setSlot(index, createItemStack('cobblestone', 64));
+    }
+    inventory.setSlot(0, createItemStack('cobblestone', 62));
+    const spawned: Array<{ itemId: string; count: number }> = [];
+    let authorizations = 0;
+    const produced = deliverHarvestStacks([
+      createItemStack('cobblestone', 3),
+      createItemStack(ItemId.Diamond, 5),
+    ], {
+      magnetism: true,
+      authorize: (stack) => {
+        authorizations += 1;
+        return stack;
+      },
+      insert: (stack) => inventory.add(stack),
+      spawn: (stack) => spawned.push({ itemId: stack.itemId, count: stack.count }),
+    });
+    expect(authorizations).toBe(2);
+    expect(inventory.count('cobblestone')).toBe(62 + 35 * 64 + 2);
+    expect(inventory.count(ItemId.Diamond)).toBe(0);
+    expect(spawned).toEqual([
+      { itemId: 'cobblestone', count: 1 },
+      { itemId: ItemId.Diamond, count: 5 },
+    ]);
+    expect(produced.get('cobblestone')).toBe(3);
+    expect(produced.get(ItemId.Diamond)).toBe(5);
+  });
+
+  it('spawns everything when the tool is not magnetic and drops nothing when forbidden', () => {
+    const inventory = new Inventory();
+    const spawned: number[] = [];
+    deliverHarvestStacks([createItemStack('dirt', 2)], {
+      magnetism: false,
+      authorize: (stack) => stack,
+      insert: (stack) => inventory.add(stack),
+      spawn: (stack) => spawned.push(stack.count),
+    });
+    expect(inventory.count('dirt')).toBe(0);
+    expect(spawned).toEqual([2]);
+    const blocked = deliverHarvestStacks([createItemStack('dirt', 2)], {
+      magnetism: true,
+      authorize: () => null,
+      insert: (stack) => inventory.add(stack),
+      spawn: () => { throw new Error('forbidden drop was spawned'); },
+    });
+    expect(blocked.size).toBe(0);
+    expect(inventory.count('dirt')).toBe(0);
+  });
+});
+
+describe('enchanting table recipe and transaction', () => {
+  it('crafts one table from two diamonds, five shards and five obsidian', () => {
+    const grid = [
+      createItemStack(ItemId.Diamond, 2),
+      createItemStack(ItemId.EnchantmentShard, 5),
+      createItemStack('obsidian', 5),
+      null, null, null, null, null, null,
+    ];
+    const match = matchCraftingRecipe(grid, 3, 3);
+    expect(match?.recipe.id).toBe('enchanting_table');
+    expect(match?.output).toMatchObject({ itemId: 'enchanting_table', count: 1 });
+    expect(match?.consumption.slice(0, 3)).toEqual([2, 5, 5]);
+    expect(matchCraftingRecipe([
+      createItemStack(ItemId.Diamond, 2),
+      createItemStack(ItemId.EnchantmentShard, 4),
+      createItemStack('obsidian', 5),
+      null, null, null, null, null, null,
+    ], 3, 3)?.recipe.id).not.toBe('enchanting_table');
+    expect(getBlockDefinition(BlockId.EnchantingTable).drop).toMatchObject({ item: 'enchanting_table', count: 1 });
+  });
+
+  it('charges the fixed price once and refuses a second enchantment', () => {
+    const inventory = new Inventory();
+    pay(inventory, 20, 10);
+    const state = {
+      inventory,
+      cursor: null,
+      craftSlots: [sword()] as Array<ReturnType<typeof sword> | null>,
+      window: { kind: 'enchanting-table' as const, x: 1, y: 2, z: 3 },
+      gamemode: 'survival' as const,
+    };
+    const first = applyInventoryUiAction(state, {
+      type: 'inventory_action',
+      action: 'enchant',
+      enchantment: 'sharpness',
+      requestId: REQUEST,
+      expectedInventoryRevision: 0,
+    });
+    expect(first.ok).toBe(true);
+    expect(getItemEnchantment(state.craftSlots[0])).toBe('sharpness');
+    expect(countStorageItem(inventory, ItemId.EnchantmentShard)).toBe(10);
+    expect(countStorageItem(inventory, ItemId.EnchantmentFlower)).toBe(5);
+    const again = applyEnchantmentToInput({
+      inventory,
+      inputStack: state.craftSlots[0] ?? null,
+      enchantmentId: 'durability',
+      gamemode: 'survival',
+      windowKind: 'enchanting-table',
+    });
+    expect(again.ok).toBe(false);
+    expect(again.reason).toBe('enchanted');
+    expect(countStorageItem(inventory, ItemId.EnchantmentShard)).toBe(10);
+    expect(enchantmentCost('sword', 'fire_aspect')).toEqual({ shards: 15, flowers: 7 });
+  });
+
+  it('does not spend resources for a spectator, a bad offer, or a closed window', () => {
+    const inventory = new Inventory();
+    pay(inventory, 15, 7);
+    expect(applyEnchantmentToInput({
+      inventory,
+      inputStack: sword(),
+      enchantmentId: 'sharpness',
+      gamemode: 'spectator',
+      windowKind: 'enchanting-table',
+    }).reason).toBe('spectator');
+    expect(applyEnchantmentToInput({
+      inventory,
+      inputStack: sword(),
+      enchantmentId: 'efficiency',
+      gamemode: 'creative',
+      windowKind: 'enchanting-table',
+    }).reason).toBe('offer');
+    expect(applyEnchantmentToInput({
+      inventory,
+      inputStack: sword(),
+      enchantmentId: 'sharpness',
+      gamemode: 'creative',
+      windowKind: 'inventory',
+    }).reason).toBe('window');
+    expect(countStorageItem(inventory, ItemId.EnchantmentShard)).toBe(15);
+  });
+});
+
+describe('enchanting panel', () => {
+  it('shows the three sword offers and marks only the missing resource', () => {
+    const inventory = new Inventory();
+    pay(inventory, 10, 2);
+    const view = enchantPanelView({
+      stack: sword(),
+      inventory,
+      selectedIndex: 1,
+      gamemode: 'survival',
+    });
+    expect(view.offers.map((offer) => offer.id)).toEqual(['durability', 'sharpness', 'fire_aspect']);
+    expect(view.selectedId).toBe('sharpness');
+    expect(view.shardCost).toBe(10);
+    expect(view.flowerCost).toBe(5);
+    expect(view.shardsShort).toBe(false);
+    expect(view.flowersShort).toBe(true);
+    expect(view.canConfirm).toBe(false);
+    expect(view.preview && getItemEnchantment(view.preview)).toBe('sharpness');
+  });
+
+  it('keeps an enchanted item visible and blocks another choice', () => {
+    const inventory = new Inventory();
+    pay(inventory, 30, 20);
+    const view = enchantPanelView({
+      stack: sword('sharpness'),
+      inventory,
+      selectedIndex: 2,
+      gamemode: 'survival',
+    });
+    expect(view.alreadyEnchanted).toBe(true);
+    expect(view.canConfirm).toBe(false);
+    expect(view.message).toBe('Этот предмет уже зачарован');
+    expect(view.selectedId).toBe('sharpness');
+    expect(enchantPanelView({
+      stack: createItemStack('dirt'),
+      inventory,
+      selectedIndex: 0,
+      gamemode: 'survival',
+    }).message).toBe('Этот предмет нельзя зачаровать');
+  });
+});
+
+describe('enchant protocol', () => {
+  it('accepts only an enchantment id plus the inventory request', () => {
+    const parsed = parseClientMessage({
+      type: 'inventory_action',
+      action: 'enchant',
+      enchantment: 'efficiency',
+      requestId: REQUEST,
+      expectedInventoryRevision: 4,
+      count: 99,
+    });
+    expect(parsed).toMatchObject({
+      type: 'inventory_action',
+      action: 'enchant',
+      enchantment: 'efficiency',
+      requestId: REQUEST,
+      expectedInventoryRevision: 4,
+    });
+    expect(parsed).not.toHaveProperty('count');
+    expect(parseClientMessage({
+      type: 'inventory_action',
+      action: 'enchant',
+      enchantment: 'made_up',
+      requestId: REQUEST,
+      expectedInventoryRevision: 1,
+    })).toEqual({ error: 'inventory_action.enchantment invalid' });
+  });
+});

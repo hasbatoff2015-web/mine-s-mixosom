@@ -3,7 +3,7 @@ import type { ClientInventoryActionMessage, InventoryActionKind } from '../../sh
 const MUTATING = new Set<InventoryActionKind>([
   'click', 'drop_selected', 'drop_cursor', 'drop_slot', 'move_stack', 'split_stack',
   'hotbar_swap', 'offhand_swap', 'collect_matching', 'drag_distribute', 'quick_move_matching',
-  'recipe', 'craft_recipe',
+  'recipe', 'craft_recipe', 'enchant',
 ]);
 
 export function stampInventoryIntent(

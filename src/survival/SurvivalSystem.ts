@@ -1,3 +1,4 @@
+import { armorHasFireproofing, protectionDamageMultiplier } from '../enchanting/effects';
 import { BlockId } from '../blocks';
 import { FIRE_ARROW_IGNITE_TICKS } from '../combat/fireArrow';
 import { HurtResistance } from '../combat/HurtResistance';
@@ -292,6 +293,9 @@ export class SurvivalSystem {
     if (!forceLethal && (source === 'fire' || source === 'lava') && this.hasEffect('fire_resistance')) {
       return this.emptyDamageResult(source, requested, healthBefore);
     }
+    if (!forceLethal && source === 'fire' && armorHasFireproofing(options.armor)) {
+      return this.emptyDamageResult(source, requested, healthBefore);
+    }
 
     let afterArmor: number;
     let absorbed: number;
@@ -316,7 +320,7 @@ export class SurvivalSystem {
       const bypassArmor = options.bypassArmor ?? ARMOR_BYPASS_SOURCES.has(source);
       afterArmor = bypassArmor
         ? rawToApply
-        : reduceDamageByArmor(rawToApply, options.armor);
+        : reduceDamageByArmor(rawToApply, options.armor) * protectionDamageMultiplier(options.armor);
       armorWorn = bypassArmor
         ? false
         : wearEquippedArmor(options.armor, armorDurabilityLoss(rawToApply));

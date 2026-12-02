@@ -1,5 +1,15 @@
 # Архитектура
 
+## Стол зачарования — 2026-12-02
+
+Зачарование живёт в `src/enchanting`. `metadata.enchantment` — одна строка `EnchantmentId`. `getItemEnchantment`, `canEnchantItem` и `effectiveMaxDurability` читают этот экземпляр. Базовые числа в `ItemDefinition` не меняются.
+
+Клиент в окне `enchanting-table` выбирает один из трёх фиксированных вариантов и шлёт `inventory_action` `enchant` с id и `requestId`. Сервер в `WorldInstance` проверяет, что открыто окно этого стола, блок на месте и игрок в радиусе действия. `applyEnchantmentToInput` после этого списывает осколки и цветки только из 36 ячеек и записывает metadata. Повтор того же `requestId` не проходит в транзакцию. Creative платит ресурсами, как обычный крафт. Spectator получает отказ.
+
+Прочность идёт через `effectiveMaxDurability` в проверке стака, уроне и ремонте. Острота умножает уже посчитанный удар, включая крит. Заговор огня ставит 100 тиков только после принятого урона. Эффективность умножает `miningProgressPerTick` на 1.7 у этого инструмента. Магнетизм кладёт дроп блока в инвентарь после одного события `itemDrop`; отмена этого события ничего не выдаёт. Защита умножает урон после обычной брони и не трогает источники, которые броню обходят. Огнеупорность гасит только `DamageSource = 'fire'` и не трогает лаву, `fireTicks` и зелье `fire_resistance`.
+
+Чужим игрокам уходит не инвентарь, а бит `heldEnchanted` и флаги `equipment.enchanted`. Общий материал предмета не перекрашивается: glint — отдельный дочерний меш и CSS-маска.
+
 ## Измерение «Ад» — 2026-11-18
 
 Один `AnarchyServer` и один `WorldInstance`. Обычный мир остаётся `this.world` и `this.gameplay`. Ад — второй `VoxelWorld` (`kind: 'nether'`, `NetherGenerator`) и второй `ServerGameplay` со `spawnProfile: 'nether'`. Игрок выбирается через `gp(player)` и `worldFor(player)`.

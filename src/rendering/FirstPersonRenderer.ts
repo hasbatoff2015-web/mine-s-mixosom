@@ -14,6 +14,7 @@ import {
   MinecraftSkinRegistry,
   type SkinTextureHandle,
 } from './player/MinecraftSkin';
+import { setEnchantGlint } from './EnchantedGlint';
 import { applyItemViewTransform, ItemVisualFactory } from './ItemVisualFactory';
 import {
   applyFirstPersonSwordBlockingOverlay,
@@ -85,6 +86,7 @@ export class FirstPersonRenderer {
   private readonly armMaterial: THREE.MeshLambertMaterial;
   private mainModel?: THREE.Group;
   private mainItem?: string;
+  private mainEnchanted = false;
   private mainCategory?: ItemRenderCategory;
   private elapsedSeconds = 0;
   private walkPhase = 0;
@@ -178,12 +180,16 @@ export class FirstPersonRenderer {
     this.heldQaOverride = override;
   }
 
-  setHeldItems(mainItemId?: string): void {
-    if (mainItemId !== this.mainItem) {
+  setHeldItems(mainItemId?: string, enchanted = false): void {
+    if (mainItemId !== this.mainItem || enchanted !== this.mainEnchanted) {
       this.mainModel?.removeFromParent();
       this.mainModel = mainItemId ? this.visuals.createItemModel(mainItemId) : undefined;
-      if (this.mainModel) this.itemHolder.add(this.mainModel);
+      if (this.mainModel) {
+        setEnchantGlint(this.mainModel, enchanted);
+        this.itemHolder.add(this.mainModel);
+      }
       this.mainItem = mainItemId;
+      this.mainEnchanted = enchanted;
       this.mainCategory = mainItemId ? itemRenderProfile(mainItemId).category : undefined;
       this.syncArmVisibility();
       this.bowTexturePath = 'item/bow';

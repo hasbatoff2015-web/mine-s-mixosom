@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setEnchantGlint } from './EnchantedGlint';
 import { getBlockDefinition, type BlockDefinition } from '../blocks';
 import {
   ITEMS,
@@ -191,23 +192,25 @@ export class ItemVisualFactory {
     root.userData.texturePath = texturePath;
   }
 
-  createDroppedItemVisual(itemId: string, stackCount = 1): THREE.Group {
+  createDroppedItemVisual(itemId: string, stackCount = 1, enchanted = false): THREE.Group {
     const root = new THREE.Group();
     root.name = `dropped-item:${itemId}`;
     root.userData.itemId = itemId;
-    this.updateDroppedItemVisual(root, itemId, stackCount);
+    this.updateDroppedItemVisual(root, itemId, stackCount, enchanted);
     return root;
   }
 
-  updateDroppedItemVisual(root: THREE.Group, itemId: string, stackCount: number): void {
+  updateDroppedItemVisual(root: THREE.Group, itemId: string, stackCount: number, enchanted = false): void {
     const copies = droppedVisualCopyCount(stackCount);
-    if (root.userData.itemId === itemId && root.userData.visualCopies === copies) return;
+    if (root.userData.itemId === itemId && root.userData.visualCopies === copies && root.userData.enchanted === enchanted) return;
     root.clear();
     root.userData.itemId = itemId;
     root.userData.visualCopies = copies;
+    root.userData.enchanted = enchanted;
     const groundTransform = itemRenderProfile(itemId).transforms.ground;
     for (let index = 0; index < copies; index += 1) {
       const model = this.createItemModel(itemId);
+      if (enchanted) setEnchantGlint(model, true);
       applyItemViewTransform(model, groundTransform);
       const offset = DROPPED_OFFSETS[index]!;
       model.position.x += offset[0];

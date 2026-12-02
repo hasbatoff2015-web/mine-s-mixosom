@@ -28,6 +28,8 @@ export interface PlayerPresentationState {
     readonly progress: number;
   } | null;
   readonly heldItemId: ItemStack['itemId'] | null;
+  /** True when the held stack carries its one enchantment. Old snapshots omit it. */
+  readonly heldEnchanted?: boolean;
   /** Authoritative second-hand item; currently rendered only for the Totem. */
   readonly offhandItemId?: ItemStack['itemId'] | null;
   readonly bowCharge: number;

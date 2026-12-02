@@ -16,6 +16,7 @@ import rubyLayer1Url from '../../../assets/minecraft/textures/models/armor/ruby_
 import rubyLayer2Url from '../../../assets/minecraft/textures/models/armor/ruby_layer_2.png?url';
 import titaniumLayer1Url from '../../../assets/minecraft/textures/models/armor/titanium_layer_1.png?url';
 import titaniumLayer2Url from '../../../assets/minecraft/textures/models/armor/titanium_layer_2.png?url';
+import { enchantGlintMaterial } from '../EnchantedGlint';
 import { tryGetItemDefinition, type ArmorSlot } from '../../items';
 import { createTexturedCuboidGeometry, type TexturedCuboidDefinition } from '../TexturedCuboid';
 import {
@@ -51,6 +52,7 @@ export interface ArmorMeshPair {
   readonly part: ArmorVisualPart;
   readonly base: THREE.Mesh;
   readonly overlay: THREE.Mesh;
+  glint?: THREE.Mesh;
 }
 
 const ARMOR_SLOT_NAMES: Readonly<Record<ArmorSlot, string>> = Object.freeze({
@@ -307,7 +309,9 @@ export interface PlayerArmorResources {
 }
 
 function equipmentSignature(equipment: PlayerEquipmentState, leatherColor: THREE.ColorRepresentation): string {
-  return `${equipment.head ?? ''}|${equipment.chest ?? ''}|${equipment.legs ?? ''}|${equipment.feet ?? ''}|${new THREE.Color(leatherColor).getHexString()}`;
+  const enchanted = equipment.enchanted;
+  const glint = `${enchanted?.head ? 1 : 0}${enchanted?.chest ? 1 : 0}${enchanted?.legs ? 1 : 0}${enchanted?.feet ? 1 : 0}`;
+  return `${equipment.head ?? ''}|${equipment.chest ?? ''}|${equipment.legs ?? ''}|${equipment.feet ?? ''}|${glint}|${new THREE.Color(leatherColor).getHexString()}`;
 }
 
 /** Slot-independent cuboid shells parented to the canonical animated player pivots. */
@@ -384,6 +388,16 @@ export class PlayerArmorVisual {
     this.disposed = true;
   }
 
+  private ensureArmorGlint(pair: ArmorMeshPair): THREE.Mesh {
+    if (pair.glint) return pair.glint;
+    const glint = new THREE.Mesh(pair.base.geometry, enchantGlintMaterial());
+    glint.name = 'enchant-glint';
+    glint.renderOrder = pair.base.renderOrder + 2;
+    pair.base.add(glint);
+    pair.glint = glint;
+    return glint;
+  }
+
   private createPair(slot: ArmorSlot, part: ArmorVisualPart, shell: ArmorShell): ArmorMeshPair {
     const geometry = this.resources.geometries.get(part, shell);
     const base = new THREE.Mesh(geometry, this.placeholder);
@@ -445,6 +459,9 @@ export class PlayerArmorVisual {
       for (const pair of this.pieces.get(slot) ?? []) {
         pair.base.visible = visible;
         pair.overlay.visible = visible && descriptor?.material === 'leather';
+        const enchanted = visible && this.equipmentValue.enchanted?.[slot] === true;
+        if (enchanted) this.ensureArmorGlint(pair).visible = true;
+        else if (pair.glint) pair.glint.visible = false;
         if (!visible || !descriptor) continue;
         pair.base.material = this.ownedMaterial(slot, descriptor, 'base', pair.part);
         if (descriptor.material === 'leather') {

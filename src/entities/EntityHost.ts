@@ -73,8 +73,8 @@ export interface MobVisualState {
 
 export interface EntityHost {
   readonly hasVisuals: boolean;
-  createDroppedItem(itemId: string, count: number): EntityVisual | undefined;
-  updateDroppedItem(visual: EntityVisual, itemId: string, count: number): void;
+  createDroppedItem(itemId: string, count: number, enchanted?: boolean): EntityVisual | undefined;
+  updateDroppedItem(visual: EntityVisual, itemId: string, count: number, enchanted?: boolean): void;
   createFallingBlock(itemKey: string): EntityVisual | undefined;
   createMinecart(variant: 'normal' | 'tnt', tntTextureKey?: string): EntityVisual | undefined;
   setMinecartVariant(visual: EntityVisual, variant: 'normal' | 'tnt', tntTextureKey?: string): void;

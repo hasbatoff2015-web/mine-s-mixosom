@@ -1,3 +1,4 @@
+import { applyEnchantmentToInput } from '../enchanting/transaction';
 import { craftOnceByRecipeId, type CommittedCraft } from '../crafting';
 import { Inventory } from './inventory';
 import { applySlotClick, createItemStack } from './stack';
@@ -89,8 +90,15 @@ export function gridSizeFor(kind: ContainerKind): 2 | 3 {
   return kind === 'crafting-table' ? 3 : 2;
 }
 
+/** Crafting grids are square. The enchanting table keeps a single input cell. */
+export function craftSlotCount(kind: ContainerKind): number {
+  if (kind === 'enchanting-table') return 1;
+  const size = gridSizeFor(kind);
+  return size * size;
+}
+
 export function ensureCraftSlots(state: InventoryUiState): void {
-  const size = gridSizeFor(state.window.kind) ** 2;
+  const size = craftSlotCount(state.window.kind);
   if (state.craftSlots.length === size) return;
   state.craftSlots = Array.from({ length: size }, (_, index) => state.craftSlots[index] ?? null);
 }
@@ -104,7 +112,7 @@ export function returnWindowItems(state: InventoryUiState): ItemStack[] {
   };
   for (const stack of state.craftSlots) giveBack(stack);
   giveBack(state.cursor);
-  state.craftSlots = Array.from({ length: gridSizeFor(state.window.kind) ** 2 }, () => null);
+  state.craftSlots = Array.from({ length: craftSlotCount(state.window.kind) }, () => null);
   state.cursor = null;
   return dropped;
 }
@@ -123,7 +131,7 @@ export function applyInventoryUiAction(
       const kind = action.kind ?? 'inventory';
       const dropped = returnWindowItems(state);
       state.window = { kind, x: action.x, y: action.y, z: action.z };
-      state.craftSlots = Array.from({ length: gridSizeFor(kind) ** 2 }, () => null);
+      state.craftSlots = Array.from({ length: craftSlotCount(kind) }, () => null);
       return { ok: true, dropped, windowChanged: true };
     }
     case 'close': {
@@ -162,11 +170,26 @@ export function applyInventoryUiAction(
       return applyRecipe(state, action);
     case 'craft_recipe':
       return applyCraftRecipe(state, action);
+    case 'enchant':
+      return applyEnchantAction(state, action);
     case 'click':
       return applyClick(state, action);
     default:
       return emptyResult(false);
   }
+}
+
+function applyEnchantAction(state: InventoryUiState, action: ClientInventoryActionMessage): InventoryUiResult {
+  const result = applyEnchantmentToInput({
+    inventory: state.inventory,
+    inputStack: state.craftSlots[0] ?? null,
+    enchantmentId: action.enchantment,
+    gamemode: state.gamemode,
+    windowKind: state.window.kind,
+  });
+  if (!result.ok || !result.stack) return emptyResult(false);
+  state.craftSlots[0] = result.stack;
+  return { ok: true, dropped: [] };
 }
 
 function applyCraftRecipe(state: InventoryUiState, action: ClientInventoryActionMessage): InventoryUiResult {
