@@ -476,6 +476,78 @@ describe('enchanted armor glint', () => {
     expect(glint('feet')).toBe(false);
     fixture.dispose();
   });
+
+  it('keeps glint on the visible armor surface and copies each part depth bias', () => {
+    const fixture = createVisual();
+    const visual = fixture.visual;
+    const enchanted = { head: true, chest: true, legs: true, feet: true };
+    visual.setArmor({
+      head: 'diamond_helmet',
+      chest: 'diamond_chestplate',
+      legs: 'diamond_leggings',
+      feet: 'diamond_boots',
+      enchanted,
+    });
+    for (const slot of ['head', 'chest', 'legs', 'feet'] as const) {
+      for (const pair of visual.armor.meshes(slot)) {
+        const glint = pair.glint;
+        const material = glint?.material as THREE.MeshBasicMaterial;
+        const base = pair.base.material as THREE.MeshBasicMaterial;
+        expect(glint?.visible, slot).toBe(true);
+        expect(glint?.parent, slot).toBe(pair.base);
+        expect(glint?.geometry, slot).toBe(pair.base.geometry);
+        expect(glint?.position.toArray(), slot).toEqual([0, 0, 0]);
+        expect(material.depthFunc, slot).toBe(THREE.EqualDepth);
+        expect(material.depthWrite, slot).toBe(false);
+        expect(material.depthTest, slot).toBe(true);
+        expect(material.polygonOffset, `${slot}:${pair.part}`).toBe(base.polygonOffset);
+        expect(material.polygonOffsetFactor, `${slot}:${pair.part}`).toBe(base.polygonOffsetFactor);
+        expect(material.polygonOffsetUnits, `${slot}:${pair.part}`).toBe(base.polygonOffsetUnits);
+        expect(glint!.renderOrder, slot).toBeGreaterThan(pair.base.renderOrder);
+        expect(pair.overlay.visible, slot).toBe(false);
+      }
+    }
+    const chest = visual.armor.meshes('chest');
+    const body = chest.find((pair) => pair.part === 'body')!;
+    const arm = chest.find((pair) => pair.part === 'rightArm')!;
+    expect((body.base.material as THREE.Material).polygonOffset).toBe(false);
+    expect((arm.base.material as THREE.Material).polygonOffsetFactor).toBe(-ARMOR_PART_RENDER_PRIORITY.rightArm);
+    expect(body.glint!.material).not.toBe(arm.glint!.material);
+
+    visual.setHeldItem('iron_sword', true);
+    let heldGlint: THREE.Mesh | undefined;
+    visual.root.traverse((node) => {
+      if (node.name === 'enchant-glint') heldGlint = node as THREE.Mesh;
+    });
+    expect((heldGlint?.material as THREE.MeshBasicMaterial).depthFunc).toBe(THREE.EqualDepth);
+    expect((heldGlint?.material as THREE.MeshBasicMaterial).depthWrite).toBe(false);
+    expect(heldGlint?.position.toArray()).toEqual([0, 0, 0]);
+    visual.setHeldItem('iron_sword', false);
+    heldGlint = undefined;
+    visual.root.traverse((node) => {
+      if (node.name === 'enchant-glint' && node.parent?.name.includes('item-model')) heldGlint = node as THREE.Mesh;
+    });
+    expect(heldGlint).toBeUndefined();
+
+    visual.setArmor({
+      head: 'leather_helmet',
+      chest: 'leather_chestplate',
+      legs: 'leather_leggings',
+      feet: 'leather_boots',
+      enchanted,
+    });
+    for (const slot of ['head', 'chest', 'legs', 'feet'] as const) {
+      for (const pair of visual.armor.meshes(slot)) {
+        expect(pair.overlay.visible, slot).toBe(true);
+        expect(pair.glint!.renderOrder, slot).toBe(pair.overlay.renderOrder + 1);
+        const material = pair.glint!.material as THREE.MeshBasicMaterial;
+        const base = pair.base.material as THREE.MeshBasicMaterial;
+        expect(material.polygonOffsetFactor, `${slot}:${pair.part}`).toBe(base.polygonOffsetFactor);
+        expect(material.depthFunc).toBe(THREE.EqualDepth);
+      }
+    }
+    fixture.dispose();
+  });
 });
 
 describe('first-person armor presentation', () => {

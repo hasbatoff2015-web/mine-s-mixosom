@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Inventory, createItemStack } from '../src/inventory';
 import { ItemId } from '../src/items';
-import { GameUI } from '../src/ui/GameUI';
+import { GameUI, type HudState } from '../src/ui/GameUI';
 import { patchContainerDynamic } from '../src/ui/inventoryLayout';
 import type { ClientInventoryActionMessage } from '../shared/protocol';
 
@@ -125,7 +125,12 @@ describe('enchanting table dynamic body', () => {
     expect(root.querySelector('[data-enchant-offer="0"]')?.classList.contains('selected')).toBe(true);
     expect(root.querySelector('.mc-enchant-cost')?.textContent).toContain('5');
     expect(root.querySelector('.mc-enchant-cost')?.textContent).toContain('3');
-    expect(root.querySelector('.mc-enchant-preview .enchant-glint')).toBeTruthy();
+    const previewGlint = root.querySelector<HTMLElement>('.mc-enchant-preview .enchant-glint');
+    const previewIcon = root.querySelector<HTMLImageElement>('.mc-enchant-preview img');
+    expect(previewGlint).toBeTruthy();
+    expect(previewIcon?.nextElementSibling).toBe(previewGlint);
+    expect(previewGlint?.style.getPropertyValue('--enchant-mask')).toContain(previewIcon?.getAttribute('src') ?? 'missing');
+    expect(previewGlint?.querySelector('.count, .durability')).toBeNull();
     const confirm = root.querySelector<HTMLButtonElement>('[data-enchant-confirm]');
     expect(confirm?.disabled).toBe(false);
     fire(confirm!);
@@ -160,5 +165,33 @@ describe('enchanting table dynamic body', () => {
     expect(root.querySelector('.mc-enchant-cost')?.textContent).toContain('Этот предмет уже зачарован');
     expect(root.querySelector<HTMLButtonElement>('[data-enchant-confirm]')?.disabled).toBe(true);
     expect(root.querySelector('[data-slot="craft-0"]')?.classList.contains('enchanted')).toBe(true);
+  });
+
+  it('masks the hotbar and inventory icon without covering the count or durability', () => {
+    const inventory = new Inventory();
+    inventory.setSlot(0, createItemStack(ItemId.IronSword, 1, {
+      durability: 40,
+      metadata: { enchantment: 'sharpness' },
+    }));
+    inventory.setSlot(1, createItemStack(ItemId.Stick, 8));
+    const { root, ui } = openTable(inventory);
+    ui.updateHud({ inventory, selectedSlot: 0, health: 20, hunger: 20, miningProgress: 0 } satisfies HudState);
+
+    const hotbar = root.querySelector<HTMLElement>('[data-slot="hotbar-0"]');
+    const icon = hotbar?.querySelector('img');
+    const glint = hotbar?.querySelector<HTMLElement>('.enchant-glint');
+    expect(icon?.nextElementSibling).toBe(glint);
+    expect(glint?.style.getPropertyValue('--enchant-mask')).toContain(icon?.getAttribute('src') ?? 'missing');
+    expect(glint?.querySelector('.count, .durability, img')).toBeNull();
+    expect(glint?.nextElementSibling?.classList.contains('durability')).toBe(true);
+    expect(hotbar?.querySelector('.durability')).toBeTruthy();
+    expect(root.querySelector('[data-slot="hotbar-1"] .enchant-glint')).toBeNull();
+    expect(root.querySelector('[data-slot="hotbar-1"] .count')?.textContent).toBe('8');
+
+    const stored = root.querySelector<HTMLElement>('[data-slot="inventory-0"]');
+    expect(stored?.querySelector('.enchant-glint')?.getAttribute('style')).toContain('mask');
+    expect(stored?.querySelector('.enchant-glint')?.nextElementSibling?.classList.contains('durability')).toBe(true);
+    expect(stored?.querySelector('.durability')).toBeTruthy();
+    expect(root.querySelector('[data-slot="inventory-1"] .enchant-glint')).toBeNull();
   });
 });

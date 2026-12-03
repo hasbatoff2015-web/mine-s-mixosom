@@ -389,12 +389,21 @@ export class PlayerArmorVisual {
   }
 
   private ensureArmorGlint(pair: ArmorMeshPair): THREE.Mesh {
-    if (pair.glint) return pair.glint;
-    const glint = new THREE.Mesh(pair.base.geometry, enchantGlintMaterial());
-    glint.name = 'enchant-glint';
-    glint.renderOrder = pair.base.renderOrder + 2;
-    pair.base.add(glint);
-    pair.glint = glint;
+    let glint = pair.glint;
+    if (!glint) {
+      glint = new THREE.Mesh(pair.base.geometry, enchantGlintMaterial(pair.base.material));
+      glint.name = 'enchant-glint';
+      pair.base.add(glint);
+      pair.glint = glint;
+    }
+    const material = enchantGlintMaterial(pair.base.material);
+    if (glint.material !== material) glint.material = material;
+    const coveredBy = pair.overlay.visible ? pair.overlay.renderOrder : pair.base.renderOrder;
+    glint.renderOrder = coveredBy + 1;
+    glint.position.set(0, 0, 0);
+    glint.rotation.set(0, 0, 0);
+    glint.scale.set(1, 1, 1);
+    glint.frustumCulled = pair.base.frustumCulled;
     return glint;
   }
 
@@ -459,14 +468,15 @@ export class PlayerArmorVisual {
       for (const pair of this.pieces.get(slot) ?? []) {
         pair.base.visible = visible;
         pair.overlay.visible = visible && descriptor?.material === 'leather';
+        if (visible && descriptor) {
+          pair.base.material = this.ownedMaterial(slot, descriptor, 'base', pair.part);
+          if (descriptor.material === 'leather') {
+            pair.overlay.material = this.ownedMaterial(slot, descriptor, 'overlay', pair.part);
+          }
+        }
         const enchanted = visible && this.equipmentValue.enchanted?.[slot] === true;
         if (enchanted) this.ensureArmorGlint(pair).visible = true;
         else if (pair.glint) pair.glint.visible = false;
-        if (!visible || !descriptor) continue;
-        pair.base.material = this.ownedMaterial(slot, descriptor, 'base', pair.part);
-        if (descriptor.material === 'leather') {
-          pair.overlay.material = this.ownedMaterial(slot, descriptor, 'overlay', pair.part);
-        }
       }
     }
   }

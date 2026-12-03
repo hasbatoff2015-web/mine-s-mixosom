@@ -2,7 +2,8 @@ import * as THREE from 'three';
 
 const GLINT_NAME = 'enchant-glint';
 
-let sharedMaterial: THREE.MeshBasicMaterial | undefined;
+let glintTexture: THREE.Texture | undefined;
+const glintMaterials = new Map<string, THREE.MeshBasicMaterial>();
 
 function createGlintTexture(): THREE.Texture {
   const size = 64;
@@ -48,26 +49,66 @@ function createGlintTexture(): THREE.Texture {
   return texture;
 }
 
-/** One shared material. Item meshes keep their own cached materials untouched. */
-export function enchantGlintMaterial(): THREE.MeshBasicMaterial {
-  if (!sharedMaterial) {
-    sharedMaterial = new THREE.MeshBasicMaterial({
-      map: createGlintTexture(),
+function sharedGlintTexture(): THREE.Texture {
+  glintTexture ??= createGlintTexture();
+  return glintTexture;
+}
+
+interface GlintSurface {
+  readonly polygonOffset: boolean;
+  readonly polygonOffsetFactor: number;
+  readonly polygonOffsetUnits: number;
+  readonly side: THREE.Side;
+}
+
+function glintSurface(source: THREE.Material | readonly THREE.Material[] | undefined): GlintSurface {
+  const material = Array.isArray(source) ? source[0] : source;
+  if (!material) {
+    return { polygonOffset: false, polygonOffsetFactor: 0, polygonOffsetUnits: 0, side: THREE.FrontSide };
+  }
+  return {
+    polygonOffset: material.polygonOffset,
+    polygonOffsetFactor: material.polygonOffsetFactor,
+    polygonOffsetUnits: material.polygonOffsetUnits,
+    side: material.side,
+  };
+}
+
+function surfaceKey(surface: GlintSurface): string {
+  return `${surface.polygonOffset ? 1 : 0}:${surface.polygonOffsetFactor}:${surface.polygonOffsetUnits}:${surface.side}`;
+}
+
+/**
+ * Glint material whose depth test matches one source surface.
+ * Materials are cached by depth settings and must not be mutated: armor pieces
+ * with different polygon offsets cannot share one offset.
+ */
+export function enchantGlintMaterial(source?: THREE.Material | readonly THREE.Material[]): THREE.MeshBasicMaterial {
+  const surface = glintSurface(source);
+  const key = surfaceKey(surface);
+  let material = glintMaterials.get(key);
+  if (!material) {
+    material = new THREE.MeshBasicMaterial({
+      map: sharedGlintTexture(),
       transparent: true,
+      depthTest: true,
       depthWrite: false,
+      depthFunc: THREE.EqualDepth,
       blending: THREE.AdditiveBlending,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
+      polygonOffset: surface.polygonOffset,
+      polygonOffsetFactor: surface.polygonOffsetFactor,
+      polygonOffsetUnits: surface.polygonOffsetUnits,
+      side: surface.side,
       toneMapped: false,
     });
-    sharedMaterial.name = 'enchant-glint';
+    material.name = 'enchant-glint';
+    glintMaterials.set(key, material);
   }
-  return sharedMaterial;
+  return material;
 }
 
 export function tickEnchantGlint(deltaSeconds: number): void {
-  const map = sharedMaterial?.map;
+  const map = glintTexture;
   if (!map || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
   const step = deltaSeconds * 0.18;
   map.offset.x = (map.offset.x + step) % 1;
@@ -79,24 +120,41 @@ function isMesh(node: THREE.Object3D): node is THREE.Mesh {
   return (node as THREE.Mesh).isMesh === true;
 }
 
-/** Adds a child glint mesh on every real surface. Shared geometry is not cloned or disposed. */
-export function setEnchantGlint(root: THREE.Object3D, enchanted: boolean): void {
+function placeGlint(glint: THREE.Mesh, mesh: THREE.Mesh, renderOrder: number): void {
+  const material = enchantGlintMaterial(mesh.material);
+  if (glint.material !== material) glint.material = material;
+  glint.renderOrder = renderOrder;
+  glint.position.set(0, 0, 0);
+  glint.rotation.set(0, 0, 0);
+  glint.scale.set(1, 1, 1);
+  glint.frustumCulled = mesh.frustumCulled;
+}
+
+/**
+ * Child glint on every real surface. Geometry is shared, not cloned.
+ * The pass uses equal depth, so it only survives where the source already wrote
+ * depth. Transparent texels discarded by the source alphaTest stay dark.
+ */
+export function setEnchantGlint(root: THREE.Object3D, enchanted: boolean, renderOrder?: number): void {
   const meshes: THREE.Mesh[] = [];
   root.traverse((node) => {
     if (!isMesh(node) || node.name === GLINT_NAME) return;
     meshes.push(node);
   });
   for (const mesh of meshes) {
-    const existing = mesh.children.find((child) => child.name === GLINT_NAME);
+    const existing = mesh.children.find((child): child is THREE.Mesh => child.name === GLINT_NAME && isMesh(child));
     if (!enchanted) {
       existing?.removeFromParent();
       continue;
     }
-    if (existing) continue;
-    const glint = new THREE.Mesh(mesh.geometry, enchantGlintMaterial());
+    const order = renderOrder ?? (mesh.renderOrder || 0) + 1;
+    if (existing) {
+      placeGlint(existing, mesh, order);
+      continue;
+    }
+    const glint = new THREE.Mesh(mesh.geometry, enchantGlintMaterial(mesh.material));
     glint.name = GLINT_NAME;
-    glint.renderOrder = (mesh.renderOrder || 0) + 2;
-    glint.frustumCulled = mesh.frustumCulled;
+    placeGlint(glint, mesh, order);
     mesh.add(glint);
   }
 }
