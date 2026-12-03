@@ -2,11 +2,15 @@ import * as THREE from 'three';
 
 const GLINT_NAME = 'enchant-glint';
 
-export const GLINT_STRIPE_ALPHA = 82;
-export const GLINT_FIELD_ALPHA = 8;
+export const GLINT_STRIPE_ALPHA = 150;
+export const GLINT_FIELD_ALPHA = 28;
 export const GLINT_SCROLL_SPEED = 0.07;
-/** Extra UV rotation for tools only. Armor and swords keep the base angle. */
-export const GLINT_TOOL_ROTATION = 40 * Math.PI / 180;
+/**
+ * Tool-only UV rotation. The idle first-person pose turns the unrotated
+ * diagonal almost vertical; this negative angle brings the bands back to
+ * about 45° on screen. Armor and swords keep rotation 0.
+ */
+export const GLINT_TOOL_ROTATION = -23.5 * Math.PI / 180;
 
 type GlintVariant = 'standard' | 'tool';
 
@@ -19,11 +23,11 @@ function createGlintTexture(): THREE.Texture {
   const paint = (data: Uint8ClampedArray | Uint8Array): void => {
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
-        const stripe = ((x + y) % 20) < 3;
+        const stripe = ((x + y) % 16) < 5;
         const offset = (y * size + x) * 4;
-        data[offset] = stripe ? 158 : 96;
-        data[offset + 1] = stripe ? 112 : 72;
-        data[offset + 2] = stripe ? 206 : 140;
+        data[offset] = stripe ? 186 : 120;
+        data[offset + 1] = stripe ? 120 : 70;
+        data[offset + 2] = stripe ? 255 : 255;
         data[offset + 3] = stripe ? GLINT_STRIPE_ALPHA : GLINT_FIELD_ALPHA;
       }
     }

@@ -4,6 +4,9 @@
  * The enchanting window is patched in place. Replacing only the craft-0 slot
  * used to leave the offers, preview, price, and button on the empty-slot render.
  */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Inventory, createItemStack } from '../src/inventory';
 import { ItemId } from '../src/items';
@@ -11,6 +14,7 @@ import { GameUI, type HudState } from '../src/ui/GameUI';
 import { patchContainerDynamic } from '../src/ui/inventoryLayout';
 import type { ClientInventoryActionMessage } from '../shared/protocol';
 
+const STYLE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/style.css'), 'utf8');
 const sessions: GameUI[] = [];
 
 afterEach(() => {
@@ -228,5 +232,38 @@ describe('enchanting table dynamic body', () => {
       expect(root.querySelector('[data-slot="result"]'), itemId).toBeNull();
       expect(root.querySelector('#cursor-stack img'), itemId).toBeTruthy();
     }
+  });
+
+  it('makes the enchanting result slot the same 40px square as the input', () => {
+    const style = document.createElement('style');
+    style.textContent = STYLE;
+    document.head.append(style);
+    const inventory = new Inventory();
+    inventory.add(createItemStack(ItemId.EnchantmentShard, 5));
+    inventory.add(createItemStack(ItemId.EnchantmentFlower, 3));
+    const { root, ui } = openTable(inventory);
+    ui.applyAuthoritativeCursor(null, [createItemStack(ItemId.IronSword), null]);
+    fire(root.querySelector('[data-enchant-offer="0"]')!);
+    fire(root.querySelector('[data-enchant-confirm]')!);
+    const input = root.querySelector<HTMLElement>('.mc-enchant-input .mc-slot')!;
+    const output = root.querySelector<HTMLElement>('.mc-enchant-output [data-slot="result"]')!;
+    expect(output.dataset.slot).toBe('result');
+    const inputStyle = getComputedStyle(input);
+    const outputStyle = getComputedStyle(output);
+    expect(outputStyle.width).toBe(inputStyle.width);
+    expect(outputStyle.height).toBe(inputStyle.height);
+    expect(outputStyle.width).toContain('40px');
+    expect(outputStyle.maxWidth).toBe('none');
+    const outputIcon = getComputedStyle(output.querySelector('img')!);
+    const outputGlint = getComputedStyle(output.querySelector('.enchant-glint')!);
+    expect(outputIcon.width).toContain('28px');
+    expect(outputGlint.width).toBe(outputIcon.width);
+    expect(outputGlint.height).toBe(outputIcon.height);
+    const crafting = document.createElement('div');
+    crafting.className = 'mc-panel';
+    crafting.dataset.containerKind = 'crafting-table';
+    crafting.innerHTML = '<button class="slot mc-slot" data-slot="result"></button>';
+    document.body.append(crafting);
+    expect(getComputedStyle(crafting.querySelector('.mc-slot')!).width).toContain('24px');
   });
 });

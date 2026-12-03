@@ -22,6 +22,45 @@ function glintOf(mesh: THREE.Object3D): THREE.Mesh | undefined {
   return mesh.children.find((child) => child.name === 'enchant-glint') as THREE.Mesh | undefined;
 }
 
+/** Screen angle of the glint bands after the real idle first-person pose. Canvas flipY mirrors V. */
+function firstPersonStripeAngle(view: FirstPersonRenderer, theta: number): number {
+  let mesh: THREE.Mesh | undefined;
+  view.root.traverse((object) => {
+    const node = object as THREE.Mesh;
+    if (node.isMesh && node.name.includes('generated')) mesh = node;
+  });
+  if (!mesh) throw new Error('missing held mesh');
+  mesh.updateWorldMatrix(true, true);
+  view.camera.updateMatrixWorld();
+  view.camera.updateProjectionMatrix();
+  const depth = mesh.geometry.getAttribute('position').getZ(0);
+  const project = (x: number, y: number) => new THREE.Vector3(x, y, depth).applyMatrix4(mesh!.matrixWorld).project(view.camera);
+  const phase = (u: number, v: number) => {
+    const c = Math.cos(theta);
+    const s = Math.sin(theta);
+    const u2 = c * (u - 0.5) + s * (v - 0.5) + 0.5;
+    const v2 = -s * (u - 0.5) + c * (v - 0.5) + 0.5;
+    return u2 - v2;
+  };
+  const h = 0.05;
+  const samples: Array<[number, number]> = [[0, 0], [h, 0], [0, h]];
+  const scr = samples.map(([x, y]) => project(x, y));
+  const ph = samples.map(([x, y]) => phase(x + 0.5, y + 0.5));
+  const sx = scr[1]!.x - scr[0]!.x;
+  const sy = scr[1]!.y - scr[0]!.y;
+  const tx = scr[2]!.x - scr[0]!.x;
+  const ty = scr[2]!.y - scr[0]!.y;
+  const dpx = ph[1]! - ph[0]!;
+  const dpy = ph[2]! - ph[0]!;
+  const det = sx * ty - sy * tx;
+  const gxs = (dpx * ty - dpy * sy) / det;
+  const gys = (sx * dpy - tx * dpx) / det;
+  let degrees = Math.atan2(gxs, -gys) * 180 / Math.PI;
+  if (degrees > 90) degrees -= 180;
+  if (degrees < -90) degrees += 180;
+  return degrees;
+}
+
 describe('enchant glint depth pass', () => {
   it('draws only where the source depth matches and keeps each surface offset', () => {
     const geometry = new THREE.BoxGeometry(1, 1, 1);
@@ -72,26 +111,60 @@ describe('enchant glint depth pass', () => {
     geometry.dispose();
   });
 
-  it('keeps a quieter stripe and scrolls the standard and tool maps together', () => {
+  it('keeps the saturated stripe and the slower shared scroll', () => {
     const standard = enchantGlintMaterial(new THREE.MeshBasicMaterial());
     const tool = enchantGlintMaterial(new THREE.MeshBasicMaterial(), 'tool');
     const image = standard.map!.image as { data?: Uint8Array };
     const data = image.data;
     expect(data).toBeTruthy();
-    expect(data![3]).toBe(GLINT_STRIPE_ALPHA);
-    expect(data![3 + 3 * 4]).toBe(GLINT_FIELD_ALPHA);
-    expect(data![0]).toBeLessThan(170);
-    expect(data![2]).toBeGreaterThan(data![0]!);
+    expect(GLINT_SCROLL_SPEED).toBeCloseTo(0.07);
+    expect(GLINT_STRIPE_ALPHA).toBe(150);
+    expect(GLINT_FIELD_ALPHA).toBe(28);
+    expect([data![0], data![1], data![2], data![3]]).toEqual([186, 120, 255, 150]);
+    expect(data![5 * 4 + 3]).toBe(28);
     expect(standard.map).not.toBe(tool.map);
     expect(standard.map!.rotation).toBe(0);
     expect(tool.map!.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
+    expect(tool.map!.rotation).toBeLessThan(0);
     const beforeStandard = standard.map!.offset.x;
     const beforeTool = tool.map!.offset.x;
     tickEnchantGlint(1);
     const moved = (after: number, before: number) => (after - before + 1) % 1;
-    expect(moved(standard.map!.offset.x, beforeStandard)).toBeCloseTo(GLINT_SCROLL_SPEED);
-    expect(moved(tool.map!.offset.x, beforeTool)).toBeCloseTo(GLINT_SCROLL_SPEED);
+    expect(moved(standard.map!.offset.x, beforeStandard)).toBeCloseTo(0.07);
+    expect(moved(tool.map!.offset.x, beforeTool)).toBeCloseTo(0.07);
     expect(standard.map!.rotation).toBe(0);
+  });
+
+  it('tilts tool glint to about 45 degrees in the idle first-person frame', () => {
+    const items = new ItemVisualFactory();
+    const tools = [ItemId.IronPickaxe, ItemId.IronAxe, ItemId.IronShovel, ItemId.IronHoe];
+    for (const itemId of tools) {
+      const model = items.createItemModel(itemId);
+      expect(model.userData.itemKind).toBe('tool');
+      setEnchantGlint(model, true);
+      const mesh = model.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh;
+      expect((glintOf(mesh)!.material as THREE.MeshBasicMaterial).map!.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
+    }
+    const sword = items.createItemModel(ItemId.IronSword);
+    setEnchantGlint(sword, true);
+    const swordMesh = sword.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh;
+    expect((glintOf(swordMesh)!.material as THREE.MeshBasicMaterial).map!.rotation).toBe(0);
+
+    const view = new FirstPersonRenderer(items, { freezeIdleMotion: true });
+    view.setHeldItems(ItemId.IronPickaxe, true);
+    view.update(0.05, {
+      onGround: true, movementSpeed: 0, sprinting: false, mining: false, visible: true, bowCharge: 0, foodUseProgress: 0,
+    });
+    const screen = firstPersonStripeAngle(view, GLINT_TOOL_ROTATION);
+    expect(Math.abs(Math.abs(screen) - 45)).toBeLessThan(2);
+    view.setHeldItems(ItemId.IronSword, true);
+    view.update(0.05, {
+      onGround: true, movementSpeed: 0, sprinting: false, mining: false, visible: true, bowCharge: 0, foodUseProgress: 0,
+    });
+    const swordScreen = firstPersonStripeAngle(view, 0);
+    expect(Math.abs(swordScreen)).toBeGreaterThan(70);
+    view.dispose();
+    items.dispose();
   });
 
   it('masks a generated held item, a remote hand, and every dropped copy', () => {
@@ -160,10 +233,14 @@ describe('enchant glint icon mask', () => {
     expect(rule).toContain('mask-mode: alpha');
     expect(rule).toContain('mask-size: 100% 100%');
     expect(rule).toContain('mask-repeat: no-repeat');
-    expect(rule).toContain('rgba(176, 140, 214, 0.34)');
+    expect(rule).toContain('rgba(196, 130, 255, 0.62)');
     expect(rule).toContain('enchant-glint-shift 2.9s');
+    expect(rule).toContain('background-size: 16px 16px');
     expect(rule).not.toContain('inset:');
-    expect(rule).not.toContain('0.62');
+    expect(rule).not.toContain('0.34');
+    expect(STYLE).toContain('.mc-panel .mc-slot[data-slot="result"]');
+    expect(STYLE).toContain('width: calc(24px * var(--mc-ui-scale))');
+    expect(STYLE).toContain('.mc-panel[data-container-kind="enchanting-table"] .mc-enchant-output .mc-slot[data-slot="result"]');
     expect(STYLE).toContain('#hotbar .slot .enchant-glint');
     expect(STYLE).toContain('width: 84%');
     expect(STYLE).toContain('.mc-enchant-preview .enchant-glint');

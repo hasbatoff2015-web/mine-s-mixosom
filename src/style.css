@@ -7323,12 +7323,12 @@ textarea,
   pointer-events: none;
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(150, 110, 190, 0) 0,
-    rgba(150, 110, 190, 0) 7px,
-    rgba(176, 140, 214, 0.34) 7px,
-    rgba(176, 140, 214, 0.34) 9px
+    rgba(160, 70, 255, 0) 0,
+    rgba(160, 70, 255, 0) 3px,
+    rgba(196, 130, 255, 0.62) 3px,
+    rgba(196, 130, 255, 0.62) 5px
   );
-  background-size: 22px 22px;
+  background-size: 16px 16px;
   background-repeat: repeat;
   mix-blend-mode: screen;
   -webkit-mask-image: var(--enchant-mask);
@@ -7359,12 +7359,12 @@ textarea,
 }
 
 .mc-stage .enchant-glint {
-  background-size: calc(22px * var(--mc-ui-scale)) calc(22px * var(--mc-ui-scale));
+  background-size: calc(16px * var(--mc-ui-scale)) calc(16px * var(--mc-ui-scale));
 }
 
 @keyframes enchant-glint-shift {
   from { background-position: 0 0; }
-  to { background-position: 22px 22px; }
+  to { background-position: 16px 16px; }
 }
 
 .mc-panel[data-container-kind="enchanting-table"] {
@@ -7406,7 +7406,8 @@ textarea,
 .mc-enchant-output { left: calc(181px * var(--mc-ui-scale)); }
 
 .mc-enchant-input .mc-slot,
-.mc-enchant-preview {
+.mc-enchant-preview,
+.mc-panel[data-container-kind="enchanting-table"] .mc-enchant-output .mc-slot[data-slot="result"] {
   width: calc(40px * var(--mc-ui-scale));
   height: calc(40px * var(--mc-ui-scale));
   max-width: none;
@@ -7420,8 +7421,10 @@ textarea,
 
 .mc-enchant-input .mc-slot img,
 .mc-enchant-preview img,
+.mc-panel[data-container-kind="enchanting-table"] .mc-enchant-output .mc-slot[data-slot="result"] img,
 .mc-enchant-input .mc-slot .enchant-glint,
-.mc-enchant-preview .enchant-glint {
+.mc-enchant-preview .enchant-glint,
+.mc-panel[data-container-kind="enchanting-table"] .mc-enchant-output .mc-slot[data-slot="result"] .enchant-glint {
   width: calc(28px * var(--mc-ui-scale));
   height: calc(28px * var(--mc-ui-scale));
 }
