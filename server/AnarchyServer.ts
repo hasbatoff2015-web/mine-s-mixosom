@@ -476,7 +476,7 @@ export class AnarchyServer {
       online: this.world.onlineCount(),
       maxPlayers: this.config.maxPlayers,
       serverName: this.config.serverName,
-      holograms: player.dimension === 'nether' ? [] : [...this.world.holograms.list()],
+      holograms: [...this.world.hologramsForDimension(player.dimension)],
       buyers: player.dimension === 'nether' ? [] : this.world.buyer.networkBuyers(),
       serverNow: Date.now(),
       inClan: Boolean(this.world.clan.playerClan(player.id)),
@@ -494,7 +494,7 @@ export class AnarchyServer {
       );
     }
     if (socket.readyState === WebSocket.OPEN) socket.send(encoded);
-    this.send(socket, { type: 'holograms', holograms: [...this.world.holograms.list()] });
+    this.send(socket, { type: 'holograms', holograms: [...this.world.hologramsForDimension(player.dimension)] });
     this.send(socket, { type: 'buyers', buyers: this.world.buyer.networkBuyers() });
     // Resume after disconnect still needs a full remoteInfo (appearance, fire,
     // pose). `player_appearance` alone no-ops on clients that already ran

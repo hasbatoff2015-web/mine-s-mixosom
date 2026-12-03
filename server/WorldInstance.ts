@@ -116,6 +116,7 @@ import type {
   WorldBlockStates,
   WorldModifications,
   ServerChatMessage,
+  NetworkHologram,
 } from '../shared/protocol';
 import { MAX_CHAT_LENGTH } from '../shared/config';
 import {
@@ -1179,6 +1180,7 @@ export class WorldInstance {
     this.autoMine = new AutoMineManager({
       world: this.world,
       worldId: () => this.worldId,
+      worldFor: (storedWorldId) => this.worldForDimension(dimensionFromStoredWorldId(storedWorldId)),
       now: () => Date.now(),
       random: () => Math.random(),
       loadStore: () => this.pluginStore.load('automine/automines', { mines: [] }),
@@ -1193,8 +1195,16 @@ export class WorldInstance {
           z: player.controller.position.z,
         }),
         snapshot: () => ({ yaw: player.controller.yaw, pitch: player.controller.pitch }),
+        dimension: () => player.dimension,
       })),
-      teleport: (playerId, dest) => this.teleports.now(playerId, dest, 'automine', { silent: true }),
+      teleport: (playerId, dest) => this.teleports.now(playerId, {
+        x: dest.x,
+        y: dest.y,
+        z: dest.z,
+        yaw: dest.yaw,
+        pitch: dest.pitch,
+        dimension: dimensionFromStoredWorldId(dest.worldId),
+      }, 'automine', { silent: true }),
       send: (playerId, text) => {
         const player = this.players.get(playerId);
         if (!player) return;
@@ -1300,12 +1310,12 @@ export class WorldInstance {
       },
     });
     this.gameplay.isExplosionProtected = (x, y, z) => this.worldEvents.isProtected(x, y, z);
-    this.holograms = new HologramNetwork((list) => {
-      this.broadcast({ type: 'holograms', holograms: [...list] });
+    this.holograms = new HologramNetwork(() => {
+      this.broadcastPlayerHolograms();
     });
     this.holograms.setAutomineSchedule((name) => {
       const mine = this.autoMine.get(name);
-      if (!mine || mine.worldId !== this.worldId) return undefined;
+      if (!mine || !sameServerWorld(mine.worldId, this.worldId)) return undefined;
       return mine.nextResetAt;
     });
     this.duels = new DuelService({
@@ -7093,8 +7103,24 @@ export class WorldInstance {
     }
     const moved = this.hardRelocatePlayer(player, x, y, z, look);
     this.sendDimensionState(player);
+    this.sendPlayerHolograms(player);
     this.snapCosmeticPet(player);
     return moved;
+  }
+
+  hologramsForDimension(dimension: DimensionId): readonly NetworkHologram[] {
+    return this.holograms.listForWorld(dimensionWorldId(this.worldId, dimension));
+  }
+
+  private broadcastPlayerHolograms(): void {
+    for (const player of this.connectedPlayers()) this.sendPlayerHolograms(player);
+  }
+
+  private sendPlayerHolograms(player: ServerPlayer): void {
+    this.sendTo(player, {
+      type: 'holograms',
+      holograms: this.hologramsForDimension(player.dimension),
+    });
   }
 
   private broadcastDimension(dimension: DimensionId, message: Parameters<WorldInstance['sendTo']>[1], exceptId?: string): void {

@@ -12,6 +12,7 @@ import {
   type AutoMineRecord,
 } from '../services/autoMine';
 import { formatPluginHelp, isHelpRequest, usageError } from '../services/pluginHelp';
+import { dimensionWorldId } from '../../src/world/dimension';
 import type { BuiltinPluginContext } from './context';
 
 const HELP = {
@@ -95,9 +96,11 @@ export function createAutoMinePlugin(ctx: BuiltinPluginContext): Plugin {
         const player = api.getPlayer(playerId);
         if (!player || !canManage(playerId, player.name) || !holdingWand(playerId)) return false;
         if (ctx.selection.isWandActive(playerId)) return false;
-        const result = manager.setSelectionPoint(playerId, { x, y, z });
+        const worldId = dimensionWorldId(api.getWorld().worldId, player.dimension());
+        const result = manager.setSelectionPoint(playerId, { x, y, z }, worldId);
         if (result.slot === 1) {
-          player.sendMessage(`Первая точка авто-шахты установлена: ${x} ${y} ${z}`);
+          const prefix = result.switched ? 'Измерение изменилось. ' : '';
+          player.sendMessage(`${prefix}Первая точка авто-шахты установлена: ${x} ${y} ${z}`);
           return true;
         }
         const size = result.volume ? cuboidSize(result.volume) : undefined;
@@ -135,9 +138,12 @@ export function createAutoMinePlugin(ctx: BuiltinPluginContext): Plugin {
             const name = parseAutoMineName(args[1]);
             if (!args[1]) return usageError('/automine create <name>');
             if (!name) return fail(`Некорректное имя авто-шахты. Используйте 1–24 символов: a-z, 0-9, _.`);
-            const volume = volumeFromSelection(manager.selectionOf(sender.playerId));
+            const selection = manager.selectionOf(sender.playerId);
+            const volume = volumeFromSelection(selection);
             if (!volume) return fail('Сначала выделите зону: /automine wand, затем два клика по блокам.');
-            const result = manager.create(name, volume, api.getWorld().worldId);
+            const worldId = selection.worldId
+              ?? dimensionWorldId(api.getWorld().worldId, player?.dimension() ?? 'overworld');
+            const result = manager.create(name, volume, worldId);
             if (!result.ok) return fail(result.error);
             return ok(createdLines(result.mine));
           }
@@ -195,7 +201,7 @@ export function createAutoMinePlugin(ctx: BuiltinPluginContext): Plugin {
             const pos = player.position();
             const look = player.snapshot();
             const result = manager.setTeleport(name, {
-              worldId: api.getWorld().worldId,
+              worldId: dimensionWorldId(api.getWorld().worldId, player.dimension()),
               x: pos.x,
               y: pos.y,
               z: pos.z,

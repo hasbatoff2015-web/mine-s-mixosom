@@ -236,6 +236,13 @@ export class HologramNetwork {
       .map((entry) => this.project(entry));
   }
 
+  /** Enabled holograms stored for one dimension. Missing world ids never match the Nether id. */
+  listForWorld(worldId: string): readonly NetworkHologram[] {
+    return [...this.records, ...this.transient]
+      .filter((entry) => entry.enabled && entry.worldId === worldId)
+      .map((entry) => this.project(entry));
+  }
+
   /**
    * Rebroadcast only when a linked mine's nextResetAt changes.
    * The client counts down to that absolute time; this is not a second clock.
