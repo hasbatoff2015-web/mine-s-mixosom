@@ -149,6 +149,10 @@ export class ItemVisualFactory {
     root.name = `item-model:${itemId}`;
     root.userData.itemId = itemId;
     root.userData.itemKind = definition.kind;
+    root.userData.itemGlintVariant = definition.kind === 'tool'
+      || (definition.kind === 'weapon' && definition.weapon === 'sword')
+      ? 'tool'
+      : 'standard';
     root.userData.renderCategory = itemRenderProfile(definition).category;
     root.userData.heldMeshKind = itemHeldMeshKind(definition);
     root.userData.texturePath = generatedHeldTexturePath(definition);

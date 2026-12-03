@@ -22,8 +22,19 @@ function glintOf(mesh: THREE.Object3D): THREE.Mesh | undefined {
   return mesh.children.find((child) => child.name === 'enchant-glint') as THREE.Mesh | undefined;
 }
 
+function heldGlintMap(view: FirstPersonRenderer): THREE.Texture {
+  let map: THREE.Texture | undefined;
+  view.root.traverse((object) => {
+    const node = object as THREE.Mesh;
+    if (node.isMesh && node.name === 'enchant-glint') map = (node.material as THREE.MeshBasicMaterial).map ?? undefined;
+  });
+  if (!map) throw new Error('missing held glint');
+  return map;
+}
+
 /** Screen angle of the glint bands after the real idle first-person pose. Canvas flipY mirrors V. */
-function firstPersonStripeAngle(view: FirstPersonRenderer, theta: number): number {
+function firstPersonStripeAngle(view: FirstPersonRenderer): number {
+  const theta = heldGlintMap(view).rotation;
   let mesh: THREE.Mesh | undefined;
   view.root.traverse((object) => {
     const node = object as THREE.Mesh;
@@ -137,32 +148,51 @@ describe('enchant glint depth pass', () => {
 
   it('tilts tool glint to about 45 degrees in the idle first-person frame', () => {
     const items = new ItemVisualFactory();
+    const glintMap = (model: THREE.Object3D): THREE.Texture => {
+      const mesh = model.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh;
+      return (glintOf(mesh)!.material as THREE.MeshBasicMaterial).map!;
+    };
     const tools = [ItemId.IronPickaxe, ItemId.IronAxe, ItemId.IronShovel, ItemId.IronHoe];
+    let toolMap: THREE.Texture | undefined;
     for (const itemId of tools) {
       const model = items.createItemModel(itemId);
-      expect(model.userData.itemKind).toBe('tool');
+      expect(model.userData.itemGlintVariant).toBe('tool');
       setEnchantGlint(model, true);
-      const mesh = model.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh;
-      expect((glintOf(mesh)!.material as THREE.MeshBasicMaterial).map!.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
+      const map = glintMap(model);
+      toolMap ??= map;
+      expect(map).toBe(toolMap);
+      expect(map.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
     }
-    const sword = items.createItemModel(ItemId.IronSword);
-    setEnchantGlint(sword, true);
-    const swordMesh = sword.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh;
-    expect((glintOf(swordMesh)!.material as THREE.MeshBasicMaterial).map!.rotation).toBe(0);
+    for (const itemId of [ItemId.WoodenSword, ItemId.IronSword, ItemId.DiamondSword, ItemId.GodSword]) {
+      const model = items.createItemModel(itemId);
+      expect(model.userData.itemGlintVariant).toBe('tool');
+      setEnchantGlint(model, true);
+      const map = glintMap(model);
+      expect(map).toBe(toolMap);
+      expect(map.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
+    }
+    const bow = items.createItemModel(ItemId.Bow);
+    expect(bow.userData.itemGlintVariant).toBe('standard');
+    setEnchantGlint(bow, true);
+    const bowMap = glintMap(bow);
+    expect(bowMap.rotation).toBe(0);
+    expect(bowMap).not.toBe(toolMap);
+    expect(enchantGlintMaterial().map).toBe(bowMap);
+    expect(enchantGlintMaterial().map!.rotation).toBe(0);
 
     const view = new FirstPersonRenderer(items, { freezeIdleMotion: true });
+    const frame = {
+      onGround: true, movementSpeed: 0, sprinting: false, mining: false, visible: true, bowCharge: 0, foodUseProgress: 0,
+    };
     view.setHeldItems(ItemId.IronPickaxe, true);
-    view.update(0.05, {
-      onGround: true, movementSpeed: 0, sprinting: false, mining: false, visible: true, bowCharge: 0, foodUseProgress: 0,
-    });
-    const screen = firstPersonStripeAngle(view, GLINT_TOOL_ROTATION);
-    expect(Math.abs(Math.abs(screen) - 45)).toBeLessThan(2);
+    view.update(0.05, frame);
+    expect(heldGlintMap(view).rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
+    expect(Math.abs(Math.abs(firstPersonStripeAngle(view)) - 45)).toBeLessThan(2);
     view.setHeldItems(ItemId.IronSword, true);
-    view.update(0.05, {
-      onGround: true, movementSpeed: 0, sprinting: false, mining: false, visible: true, bowCharge: 0, foodUseProgress: 0,
-    });
-    const swordScreen = firstPersonStripeAngle(view, 0);
-    expect(Math.abs(swordScreen)).toBeGreaterThan(70);
+    view.update(0.05, frame);
+    expect(heldGlintMap(view).rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
+    expect(heldGlintMap(view)).toBe(toolMap);
+    expect(Math.abs(Math.abs(firstPersonStripeAngle(view)) - 45)).toBeLessThan(2);
     view.dispose();
     items.dispose();
   });
@@ -181,15 +211,18 @@ describe('enchant glint depth pass', () => {
     expect(glintMaterial.depthWrite).toBe(false);
     expect(glintMaterial.polygonOffset).toBe(source.polygonOffset);
     expect(heldGlint.geometry).toBe(heldMesh.geometry);
-    expect(glintMaterial.map!.rotation).toBe(0);
+    expect(glintMaterial.map!.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
+    expect(enchantGlintMaterial().map!.rotation).toBe(0);
+    expect(enchantGlintMaterial().map).not.toBe(glintMaterial.map);
 
     const tool = items.createItemModel(ItemId.DiamondPickaxe);
     setEnchantGlint(tool, true);
     const toolMesh = tool.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh;
     const toolGlint = glintOf(toolMesh)!;
+    expect((toolGlint.material as THREE.MeshBasicMaterial).map).toBe(glintMaterial.map);
     expect((toolGlint.material as THREE.MeshBasicMaterial).map!.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
     expect((toolGlint.material as THREE.MeshBasicMaterial).depthFunc).toBe(THREE.EqualDepth);
-    expect(glintMaterial.map!.rotation).toBe(0);
+    expect(enchantGlintMaterial().map!.rotation).toBe(0);
     setEnchantGlint(tool, false);
     expect(glintOf(toolMesh)).toBeUndefined();
 
@@ -214,6 +247,7 @@ describe('enchant glint depth pass', () => {
       const mesh = copy.children.find((child) => (child as THREE.Mesh).isMesh && child.name !== 'enchant-glint') as THREE.Mesh;
       const glint = glintOf(mesh)!;
       expect((glint.material as THREE.MeshBasicMaterial).depthFunc).toBe(THREE.EqualDepth);
+      expect((glint.material as THREE.MeshBasicMaterial).map!.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
       expect(glint.geometry).toBe(mesh.geometry);
     }
     items.updateDroppedItemVisual(dropped, ItemId.IronSword, 20, false);

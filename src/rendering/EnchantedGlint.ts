@@ -8,7 +8,7 @@ export const GLINT_SCROLL_SPEED = 0.07;
 /**
  * Tool-only UV rotation. The idle first-person pose turns the unrotated
  * diagonal almost vertical; this negative angle brings the bands back to
- * about 45° on screen. Armor and swords keep rotation 0.
+ * about 45° on screen. Armor, bows, and other items keep rotation 0.
  */
 export const GLINT_TOOL_ROTATION = -23.5 * Math.PI / 180;
 
@@ -84,7 +84,7 @@ function glintTextureFor(variant: GlintVariant): THREE.Texture {
 function glintVariant(mesh: THREE.Object3D): GlintVariant {
   let current: THREE.Object3D | null = mesh;
   while (current) {
-    if (current.userData.itemKind === 'tool') return 'tool';
+    if (current.userData.itemGlintVariant === 'tool') return 'tool';
     current = current.parent;
   }
   return 'standard';

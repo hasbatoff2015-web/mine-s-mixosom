@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { PlayerEquipmentState } from '../shared/protocol';
+import { GLINT_TOOL_ROTATION } from '../src/rendering/EnchantedGlint';
 import { FirstPersonRenderer } from '../src/rendering/FirstPersonRenderer';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
 import { DEFAULT_PLAYER_APPEARANCE, createPlayerAppearance } from '../src/player/appearance/PlayerAppearance';
@@ -503,6 +504,7 @@ describe('enchanted armor glint', () => {
         expect(material.polygonOffset, `${slot}:${pair.part}`).toBe(base.polygonOffset);
         expect(material.polygonOffsetFactor, `${slot}:${pair.part}`).toBe(base.polygonOffsetFactor);
         expect(material.polygonOffsetUnits, `${slot}:${pair.part}`).toBe(base.polygonOffsetUnits);
+        expect((material as THREE.MeshBasicMaterial).map?.rotation ?? 0, slot).toBe(0);
         expect(glint!.renderOrder, slot).toBeGreaterThan(pair.base.renderOrder);
         expect(pair.overlay.visible, slot).toBe(false);
       }
@@ -517,10 +519,11 @@ describe('enchanted armor glint', () => {
     visual.setHeldItem('iron_sword', true);
     let heldGlint: THREE.Mesh | undefined;
     visual.root.traverse((node) => {
-      if (node.name === 'enchant-glint') heldGlint = node as THREE.Mesh;
+      if (node.name === 'enchant-glint' && node.parent?.name.includes('item-model')) heldGlint = node as THREE.Mesh;
     });
     expect((heldGlint?.material as THREE.MeshBasicMaterial).depthFunc).toBe(THREE.EqualDepth);
     expect((heldGlint?.material as THREE.MeshBasicMaterial).depthWrite).toBe(false);
+    expect((heldGlint?.material as THREE.MeshBasicMaterial).map?.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
     expect(heldGlint?.position.toArray()).toEqual([0, 0, 0]);
     visual.setHeldItem('iron_sword', false);
     heldGlint = undefined;
