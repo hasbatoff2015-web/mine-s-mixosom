@@ -218,6 +218,13 @@ export function patchInventoryDynamic(
   return true;
 }
 
+function openContainerKind(root: InventoryDomRoot): string | undefined {
+  const panel = root.querySelector('[data-container-kind]');
+  if (!panel || !('getAttribute' in panel) || typeof panel.getAttribute !== 'function') return undefined;
+  const kind = panel.getAttribute('data-container-kind');
+  return typeof kind === 'string' && kind.length > 0 ? kind : undefined;
+}
+
 export function patchContainerDynamic(
   root: InventoryDomRoot,
   parts: { body: string; player: string; recipeGrid?: string; cursor: string },
@@ -226,7 +233,10 @@ export function patchContainerDynamic(
   const player = root.querySelector('[data-player-inventory]');
   const cursor = root.querySelector('#cursor-stack');
   if (!body || !player || !cursor) return false;
-  patchHostHtml(body, parts.body);
+  // The enchanting body is not a slot grid. craft-0 keeps the same key when an
+  // item arrives, so a slot patch would leave the offers, price, and button stale.
+  if (openContainerKind(root) === 'enchanting-table') body.innerHTML = parts.body;
+  else patchHostHtml(body, parts.body);
   patchHostHtml(player, parts.player);
   cursor.innerHTML = parts.cursor;
   const grid = root.querySelector('[data-recipe-grid]');
