@@ -1,5 +1,11 @@
 # Roadmap
 
+## 2026-12-03: Dimension-aware AutoMine and holograms
+
+- [x] An AutoMine created in the Nether stores `worldId:nether`. Fill, reset, restore, and lighting use that world. An overworld player at the same coordinates is not evacuated.
+- [x] A hologram created in the Nether is sent only to Nether players. Delete and move from the other dimension leave the record in place. A record with no `worldId` stays in the overworld.
+- [ ] Not merged. Not deployed.
+
 ## 2026-11-15: Referral menu UI
 
 - [x] Friends and `friends-invites` call the referral screen «Бонус за друга». Clan invitations keep «Приглашения».

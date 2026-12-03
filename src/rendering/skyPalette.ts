@@ -66,6 +66,24 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  * Visual sky only. `daylightFactor` and the sunlight intensities stay on their
  * existing curve; this palette does not feed the light engine.
  */
+/**
+ * Dark burgundy overhead, blood red at the horizon, and a soft red-orange
+ * heat band. Dim enough that surface fire still reads as a light source.
+ */
+export function netherSkySample(): SkySample {
+  return {
+    zenith: { r: 0.04, g: 0.006, b: 0.012 },
+    horizon: { r: 0.46, g: 0.04, b: 0.03 },
+    band: { r: 0.78, g: 0.2, b: 0.04 },
+    bandStrength: 0.62,
+    starOpacity: 0,
+    visualNight: 0.55,
+    fog: { r: 0.26, g: 0.03, b: 0.025 },
+    sunHeight: -0.4,
+    rising: false,
+  };
+}
+
 export function skySample(timeOfDay: number): SkySample {
   const time = Number.isFinite(timeOfDay) ? timeOfDay : 0;
   const phase = (time / DAY_TICKS) * Math.PI * 2;

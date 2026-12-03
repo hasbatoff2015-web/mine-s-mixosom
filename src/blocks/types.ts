@@ -31,7 +31,8 @@ export type BlockRenderShape =
   | 'farmland'
   | 'bed'
   | 'sign'
-  | 'painting';
+  | 'painting'
+  | 'portal';
 
 export type RailShape =
   | 'north_south'
@@ -324,4 +325,26 @@ export enum BlockId {
   BirchSapling = 168,
   SpruceSapling = 169,
   CollectiblePainting = 170,
+  Netherrack = 171,
+  SoulSand = 172,
+  SoulFire = 173,
+  MythrilOre = 174,
+  NetherMushroomCap = 175,
+  NetherMushroomStem = 176,
+  EnchantmentFlower = 177,
+  NetherPortal = 178,
+  NetherBrick = 179,
+  CorruptedStone = 180,
+  CorruptedMushroomCap = 181,
+  CorruptedMushroomStem = 182,
+  /** Decorative. Portal frames and obsidian recipes ignore this id. */
+  CorruptedObsidian = 183,
+  /** Teal fire for the corrupted biome. Same rules as ordinary fire. */
+  CorruptedFire = 184,
+  /** Nether brick with gold veining. A full block, not a texture variant. */
+  GildedNetherBrick = 185,
+  /** Hell-biome surface stone with red-hot cracks. */
+  EmberNetherrack = 186,
+  /** Corrupted-biome surface stone with purple veins. */
+  VeinedCorruptedStone = 187,
 }

@@ -108,6 +108,13 @@ export interface PlayerSnapshot {
   readonly armor?: number;
   readonly ridingEntityId?: string;
   readonly dead?: boolean;
+  /** Current dimension. Missing on older servers means the overworld. */
+  readonly dimension?: 'overworld' | 'nether';
+  /**
+   * Seconds left before a nether portal commits. Omitted when the player is not channeling.
+   * Only the local player's copy is displayed.
+   */
+  readonly portalCountdown?: number;
   /** Command applied on the last physics tick of this snapshot. */
   readonly inputSeq?: number;
   /** Same as inputSeq; named so ACK mapping is not mistaken for a tick id. */
@@ -935,6 +942,24 @@ export interface ServerWelcomeMessage {
    * Absent on a normal guest join and on older servers.
    */
   readonly yandexSync?: YandexSyncState;
+  /** Missing on older servers. The client treats that as the overworld. */
+  readonly dimension?: 'overworld' | 'nether';
+}
+
+export interface ServerDimensionMessage {
+  readonly type: 'dimension';
+  readonly dimension: 'overworld' | 'nether';
+  readonly seed: string;
+  readonly timeOfDay: number;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly pitch: number;
+  readonly movementEpoch: number;
+  readonly modifications: WorldModifications;
+  readonly blockStates: WorldBlockStates;
+  readonly furnacesLit?: readonly FurnaceLitState[];
 }
 
 export interface ServerPlayerJoinedMessage {
@@ -1564,6 +1589,8 @@ export interface NetworkMenuHome {
   readonly x: number;
   readonly y: number;
   readonly z: number;
+  /** Present for homes saved in the Nether. Older menus omit it. */
+  readonly nether?: boolean;
 }
 
 export interface NetworkMenuFriend {
@@ -1844,6 +1871,7 @@ export interface ServerTradeMessage {
 
 export type ServerMessage =
   | ServerWelcomeMessage
+  | ServerDimensionMessage
   | ServerPlayerJoinedMessage
   | ServerPlayerAppearanceMessage
   | ServerPlayerLeftMessage
@@ -1949,6 +1977,7 @@ export const SERVER_MESSAGE_TYPES = [
   'entity_event',
   'world_sound',
   'command_result',
+  'dimension',
   'time',
   'holograms',
   'hologram_editor',
@@ -3359,6 +3388,32 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
         return { error: 'trade invalid' };
       }
       return raw as unknown as ServerTradeMessage;
+    }
+    case 'dimension': {
+      if (raw.dimension !== 'overworld' && raw.dimension !== 'nether') return { error: 'dimension invalid' };
+      if (typeof raw.seed !== 'string' || raw.seed.length === 0 || raw.seed.length > 200) {
+        return { error: 'dimension seed invalid' };
+      }
+      if (!finite(raw.timeOfDay) || !finite(raw.x) || !finite(raw.y) || !finite(raw.z)
+        || !finite(raw.yaw) || !finite(raw.pitch) || !finite(raw.movementEpoch)) {
+        return { error: 'dimension pose invalid' };
+      }
+      if (!isRecord(raw.modifications) || !isRecord(raw.blockStates)) return { error: 'dimension world invalid' };
+      return {
+        type: 'dimension',
+        dimension: raw.dimension,
+        seed: raw.seed,
+        timeOfDay: raw.timeOfDay,
+        x: raw.x,
+        y: raw.y,
+        z: raw.z,
+        yaw: raw.yaw,
+        pitch: raw.pitch,
+        movementEpoch: raw.movementEpoch,
+        modifications: raw.modifications as ServerDimensionMessage['modifications'],
+        blockStates: raw.blockStates as ServerDimensionMessage['blockStates'],
+        ...(raw.furnacesLit !== undefined ? { furnacesLit: parseFurnaceLitSnapshot(raw.furnacesLit) } : {}),
+      };
     }
     case 'furnace_lit': {
       const cell = parseFurnaceLitCell(raw);

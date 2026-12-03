@@ -7,6 +7,7 @@ import {
   type HologramRecord,
 } from '../services/holograms';
 import { isBuyerHologramName } from '../../shared/buyers';
+import { dimensionWorldId } from '../../src/world/dimension';
 import type { BuiltinPluginContext } from './context';
 
 const HELP = {
@@ -114,7 +115,7 @@ export function createHologramsPlugin(ctx: BuiltinPluginContext): Plugin {
             const pos = player.position();
             store.holograms.push(createHologramRecord({
               name,
-              worldId: api.getWorld().worldId,
+              worldId: dimensionWorldId(api.getWorld().worldId, player.dimension()),
               x: pos.x,
               y: pos.y + 1.8,
               z: pos.z,
@@ -128,9 +129,12 @@ export function createHologramsPlugin(ctx: BuiltinPluginContext): Plugin {
             const name = args[1]?.toLowerCase();
             if (!name) return usageError('/holograms delete <name>');
             if (buyerOwned(name)) return fail('Эта голограмма принадлежит скупщику. Используйте /buyer delete.');
-            const next = store.holograms.filter((entry) => entry.name !== name);
-            if (next.length === store.holograms.length) return fail(`Hologram '${name}' not found.`);
-            store.holograms = next;
+            const hologram = store.holograms.find((entry) => entry.name === name);
+            if (!hologram) return fail(`Hologram '${name}' not found.`);
+            if (player && hologram.worldId !== dimensionWorldId(api.getWorld().worldId, player.dimension())) {
+              return fail('Hologram is in another dimension.');
+            }
+            store.holograms = store.holograms.filter((entry) => entry.name !== name);
             save(store);
             return ok(`Deleted hologram '${name}'.`);
           }
@@ -141,11 +145,12 @@ export function createHologramsPlugin(ctx: BuiltinPluginContext): Plugin {
             const hologram = store.holograms.find((entry) => entry.name === name);
             if (!hologram) return fail(`Hologram '${name}' not found.`);
             if (!player) return fail('Player not found.');
+            const here = dimensionWorldId(api.getWorld().worldId, player.dimension());
+            if (hologram.worldId !== here) return fail('Hologram is in another dimension.');
             const pos = player.position();
             hologram.x = pos.x;
             hologram.y = pos.y + 1.8;
             hologram.z = pos.z;
-            hologram.worldId = api.getWorld().worldId;
             save(store);
             return ok(`Moved hologram '${name}'.`);
           }

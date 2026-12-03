@@ -19,6 +19,7 @@ import {
 } from './specialBlockGeometry';
 import type { TextureAtlas } from './TextureAtlas';
 import { createWorldChunkMaterial, setWorldDaylight } from './worldLighting';
+import { createPortalSheetMaterial, setPortalSheetTime } from './portalSheet';
 import { SharedFireTexture } from './fireTexture';
 import { PaintingRenderer } from './PaintingRenderer';
 import { SignRenderer } from './SignRenderer';
@@ -59,6 +60,7 @@ export class WorldRenderer {
   private readonly cutoutMaterial: THREE.MeshBasicMaterial;
   private readonly vegetationMaterial: THREE.MeshBasicMaterial;
   private readonly glassMaterial: THREE.MeshBasicMaterial;
+  private readonly portalMaterial: THREE.ShaderMaterial;
   private readonly waterMaterial: THREE.MeshBasicMaterial;
   private readonly selectionGeometries = new Map<string, THREE.BufferGeometry>();
   private selectionKey = '';
@@ -97,6 +99,7 @@ export class WorldRenderer {
       depthTest: true,
       side: THREE.FrontSide,
     });
+    this.portalMaterial = createPortalSheetMaterial(atlas);
     this.glassMaterial = createWorldChunkMaterial(atlas, {
       transparent: true,
       opacity: 0.52,
@@ -487,6 +490,11 @@ export class WorldRenderer {
     this.chests.sync(cells, dtSeconds);
   }
 
+  /** Drives the portal sheet's flow. Glass and water materials stay still. */
+  pulsePortal(timeSeconds: number): void {
+    setPortalSheetTime(this.portalMaterial, timeSeconds);
+  }
+
   get faceCount(): number {
     let faces = 0;
     for (const chunk of this.chunks.values()) faces += chunk.faces;
@@ -519,6 +527,7 @@ export class WorldRenderer {
     this.cutoutMaterial.dispose();
     this.vegetationMaterial.dispose();
     this.glassMaterial.dispose();
+    this.portalMaterial.dispose();
     this.waterMaterial.dispose();
     this.chests.dispose();
     this.signs.dispose();
@@ -549,6 +558,7 @@ export class WorldRenderer {
     this.attachLayer(group, meshed.translucent, this.glassMaterial, 2);
     this.attachLayer(group, meshed.water, this.waterMaterial, 3);
     this.attachLayer(group, meshed.fire, SharedFireTexture.instance().material, 4);
+    this.attachLayer(group, meshed.portal, this.portalMaterial, 4);
     group.userData.faces = meshed.faces;
     group.userData.chests = meshed.chests;
     const existing = visual.sections.get(section);

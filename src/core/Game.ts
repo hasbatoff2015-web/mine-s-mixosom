@@ -123,7 +123,9 @@ import {
   type MobileTouchDecision,
 } from '../input/mobileTouch';
 import { CloudLayer } from '../rendering/CloudLayer';
-import { applyDistanceFog } from '../rendering/distanceFog';
+import { NetherSmokeLayer } from '../rendering/NetherSmokeLayer';
+import { NetherPortalParticles, collectPortalAnchors, type PortalAnchor } from '../rendering/NetherPortalParticles';
+import { applyDistanceFog, distanceFogRange } from '../rendering/distanceFog';
 import {
   CELESTIAL_RENDER_ORDER,
   SkyDome,
@@ -133,7 +135,16 @@ import {
   orientCelestialBillboard,
   sunlightPosition,
 } from '../rendering/SkyDome';
-import { skySample, sunDirection } from '../rendering/skyPalette';
+import { netherSkySample, skySample, sunDirection } from '../rendering/skyPalette';
+import {
+  NETHER_DAYLIGHT,
+  NETHER_TIME_OF_DAY,
+  NETHER_UNSAFE_MESSAGE,
+  parseDimension,
+  stepPortalChannel,
+} from '../world/dimension';
+import { bodyOverlapsPortal } from '../world/netherPortal';
+import { findSafeTeleport } from '../world/safeStand';
 import { shouldSuppressContextMenu } from '../input/contextMenu';
 import { viewportMetrics } from '../ui/visualViewport';
 import { formatPlayInfo } from '../ui/playInfoHud';
@@ -155,6 +166,7 @@ import {
   type PortalChestInventory,
 } from '../inventory';
 import { FarmingSystem, farmingDropsForBlock } from '../farming';
+import { enchantmentFlowerDrops } from '../world/enchantmentFlower';
 import { ItemId, getItemDefinition, losesDurabilityWhenBreakingBlocks, shouldOpenBookOnUse, tryGetItemDefinition, writeBookInSlot } from '../items';
 import { megaZombieHealthBarVisible } from '../entities/megaZombie';
 import { restoreBucketInventory } from '../items/bucketInteraction';
@@ -248,7 +260,7 @@ import { LongTaskMonitor } from '../debug/longTaskMonitor';
 import { PageVisibilityProbe } from '../debug/pageVisibilityProbe';
 import { isQuietWorldQueryEnabled, quietWorldRenderDistance } from '../debug/quietWorld';
 import { IdbWorldStore } from '../save/IdbWorldStore';
-import { WORLD_SCHEMA_VERSION, type GameMode, type SerializedServerWorld, type SerializedWorldState, type WorldSummary } from '../save/types';
+import { WORLD_SCHEMA_VERSION, type DimensionPocket, type GameMode, type SerializedServerWorld, type SerializedWorldState, type WorldSummary } from '../save/types';
 import { SurvivalSystem, getArmorPoints, type DamageResult, type DamageSource } from '../survival';
 import { GameUI } from '../ui/GameUI';
 import {
@@ -432,6 +444,7 @@ import { FireworkVisuals } from '../rendering/FireworkVisuals';
 import { DUEL_BURST_LIFE_SCALE, DUEL_BURST_PARTICLE_SIZE, DUEL_BURST_VELOCITY_SCALE } from '../../shared/duels';
 import { applyDuelStartLook } from '../net/duelStartLook';
 import { TotemParticles } from '../rendering/TotemParticles';
+import { NetherAshParticles } from '../rendering/NetherAshParticles';
 import { applyNetworkBlockChanges, URGENT_MUTATION_MESH_BUDGET_MS, URGENT_MUTATION_MESH_LIMIT } from '../world/networkBlockUpdates';
 import { shouldClearLocalFoodUseFromSnapshot } from '../net/onlineConsumableUse';
 import { noteHotbarSelect, resolveHotbarSelection, type PendingHotbarSelect } from '../net/hotbarSelection';
@@ -440,7 +453,7 @@ import {
   bufferPendingAppearance,
   takePendingAppearance,
 } from '../net/remoteAppearance';
-import type { ClientInventoryActionMessage, ContainerKind, NetworkBuyerNpc, NetworkHologram, RemotePlayerInfo, ServerMessage, ServerPlayerStateMessage, ServerWelcomeMessage } from '../../shared/protocol';
+import type { ClientInventoryActionMessage, ContainerKind, NetworkBuyerNpc, NetworkHologram, RemotePlayerInfo, ServerDimensionMessage, ServerMessage, ServerPlayerStateMessage, ServerWelcomeMessage } from '../../shared/protocol';
 import { CHAT_NO_CLAN_HINT, CHAT_TOO_LONG_ERROR, retainedChatDraft, type ChatChannel, type ChatMessageStyle } from '../../shared/chat';
 import { CHAT_COOLDOWN_MESSAGE, clientPvpDeadline } from '../../shared/playerRules';
 import { sanitizePlayerNameStyle, type PlayerNameStyle } from '../../shared/donationRanks';
@@ -451,6 +464,7 @@ import {
   lightingUnlockNeighborKeys,
   pendingMeshInRadius,
   planMeshFrame,
+  queueChunksMissingMesh,
 } from '../world/streamingScheduler';
 import { blockCollisionBoxes, rayAabbDistance } from '../world/collision';
 import {
@@ -463,6 +477,7 @@ import { captureReferralLaunch } from '../yandex/referralIntent';
 
 export interface GameSession {
   summary: WorldSummary;
+  dimension: 'overworld' | 'nether';
   world: VoxelWorld;
   worldRenderer: WorldRenderer;
   player: PlayerController;
@@ -500,6 +515,26 @@ export interface GameSession {
   leafBreaksTowardApple: number;
   serverWorld?: SerializedServerWorld;
   online?: OnlineAnarchySession;
+  /** The dimension the player is not standing in. Its voxel world stays alive. */
+  parked?: ParkedDimension;
+}
+
+interface SpatialSave {
+  droppedItems?: unknown[];
+  mobs?: unknown[];
+  minecarts?: unknown[];
+  fallingBlocks?: unknown[];
+  redstone?: unknown;
+}
+
+interface ParkedDimension {
+  dimension: 'overworld' | 'nether';
+  world: VoxelWorld;
+  mobs: SerializedMob[];
+  drops: SerializedDroppedItem[];
+  falling: SerializedFallingBlock[];
+  minecarts: SerializedMinecart[];
+  redstone?: SerializedRedstoneState;
 }
 
 export interface OnlineAnarchySession {
@@ -708,6 +743,10 @@ export class Game {
   private readonly currentSkyColor = new THREE.Color(0x7fb6d5);
   private readonly sky = new SkyDome();
   private readonly clouds = new CloudLayer();
+  private readonly netherSmoke = new NetherSmokeLayer();
+  private readonly portalMotes = new NetherPortalParticles();
+  private portalAnchors: PortalAnchor[] = [];
+  private portalScan = 0;
   private skyCloudTime = 0;
   private readonly touchAimOrigin = new Vec3();
   private readonly touchAimDirection = new Vec3();
@@ -773,6 +812,9 @@ export class Game {
   private screenBeforeSettings: 'main' | 'pause' = 'main';
   private lastSavePromise: Promise<void> = Promise.resolve();
   private deathShown = false;
+  private localPortalStartedAt?: number;
+  private meshStallFrames = 0;
+  private netherAsh!: NetherAshParticles;
   private onlineRespawnPending = false;
   private readonly chat = new ChatLog();
   private holograms?: HologramRenderer;
@@ -855,6 +897,10 @@ export class Game {
     this.moon.renderOrder = CELESTIAL_RENDER_ORDER;
     this.scene.add(this.sky.object);
     this.scene.add(this.clouds.object);
+    this.scene.add(this.netherSmoke.object);
+    this.netherAsh = new NetherAshParticles();
+    this.scene.add(this.netherAsh.group);
+    this.scene.add(this.portalMotes.group);
     this.sky.update(skySample(6_000), 0, sunDirection(6_000));
     this.scene.fog = new THREE.Fog(0x7fb6d5, 1, 2);
     applyDistanceFog(this.scene.fog, this.settings.renderDistance);
@@ -1010,6 +1056,9 @@ export class Game {
     this.arrowVisuals?.dispose();
     this.atlas?.dispose();
     this.renderer.dispose();
+    this.netherAsh?.dispose();
+    this.netherSmoke.dispose();
+    this.portalMotes.dispose();
     this.worldStore.close();
     this.stopYandexAccount?.();
     this.stopYandexAccount = undefined;
@@ -1384,7 +1433,7 @@ export class Game {
 
   private async startOnlineAnarchy(client: AnarchyClient, welcome: ServerWelcomeMessage): Promise<void> {
     const restoreStart = performance.now();
-    const world = new VoxelWorld(welcome.seed);
+    const world = new VoxelWorld(welcome.seed, welcome.dimension === 'nether' ? 'nether' : 'overworld');
     world.deferredLighting = true;
     world.restore({
       timeOfDay: welcome.timeOfDay,
@@ -1553,6 +1602,9 @@ export class Game {
     motionProbe.noteRecv(message.type);
     switch (message.type) {
       case 'welcome':
+        return;
+      case 'dimension':
+        this.applyDimensionSwitch(session, message);
         return;
       case 'auth_result':
         if (!yandexLinkResultApplies({
@@ -1923,6 +1975,76 @@ export class Game {
     }, detached);
   }
 
+  private applyDimensionSwitch(session: GameSession, message: ServerDimensionMessage): void {
+    const atlas = this.atlas;
+    const online = session.online;
+    if (!atlas || !online) return;
+    session.dimension = message.dimension;
+    this.scene.remove(session.worldRenderer.group);
+    session.worldRenderer.dispose();
+    const world = new VoxelWorld(message.seed, message.dimension);
+    world.deferredLighting = true;
+    world.restore({
+      timeOfDay: message.timeOfDay,
+      modifications: message.modifications,
+      chests: {},
+      furnaces: furnaceRecordsFromLit(message.furnacesLit),
+      blockStates: message.blockStates,
+    });
+    const worldRenderer = new WorldRenderer(world, atlas, (x, y, z) => world.getBlockState(x, y, z));
+    this.scene.add(worldRenderer.group);
+    session.world = world;
+    session.worldRenderer = worldRenderer;
+    session.cameraCollision = worldCameraCollisionSource(world);
+    this.bindSessionWorld(session, world);
+    this.clearDimensionEntities(session);
+    for (const id of [...online.remotes.keys()]) this.removeRemotePlayer(session, id);
+    online.interpolator = new EntityInterpolationBuffer();
+    online.lastViewKey = '';
+    session.player.teleport([message.x, message.y, message.z]);
+    session.player.yaw = message.yaw;
+    session.player.pitch = message.pitch;
+    this.input.yaw = message.yaw;
+    this.input.pitch = message.pitch;
+    this.syncLocalRenderFromPlayer();
+    online.movementEpoch = message.movementEpoch;
+    resetPredictionBuffer(online.prediction);
+    seedPredictionCheckpoint(online.prediction, session.player.captureMovementState(), -1);
+    this.ui.setPortalCountdown(null);
+    console.info(
+      `[dimension] online ${message.dimension} kind=${world.kind} mods=${Object.keys(message.modifications).length}`
+      + ` at ${message.x.toFixed(1)},${message.y.toFixed(1)},${message.z.toFixed(1)} epoch=${message.movementEpoch}`,
+    );
+  }
+
+  /** Every world-bound manager follows the active VoxelWorld in one step. */
+  private bindSessionWorld(session: GameSession, world: VoxelWorld): void {
+    session.mobs.bindWorld(world);
+    session.mobs.setSpawnProfile(world.kind === 'nether' ? 'nether' : undefined);
+    session.drops.bindWorld(world);
+    session.falling.bindWorld(world);
+    session.minecarts.bindWorld(world);
+    session.arrows.bindWorld(world);
+    session.fireworks.bindWorld(world);
+    session.farming.bindWorld(world);
+    session.redstone.bindWorld(world);
+  }
+
+  private clearDimensionEntities(session: GameSession): void {
+    session.ridingCartId = undefined;
+    session.restingBed = undefined;
+    session.miningProgress = 0;
+    session.miningTarget = undefined;
+    session.mobs.clear();
+    session.drops.clear();
+    session.falling.clear();
+    session.minecarts.clear();
+    session.arrows.clear();
+    session.fireworks.clear();
+    session.redstone.clear();
+    session.activePressurePlates.clear();
+  }
+
   private applyOnlinePlayerState(session: GameSession, message: ServerPlayerStateMessage): void {
     const online = session.online;
     if (!online) return;
@@ -1937,6 +2059,7 @@ export class Game {
     online.lastStateTick = message.tick;
     const { local, remotes } = splitPlayerSnapshots(online.playerId, message.players);
     if (local?.session) motionProbe.session = local.session;
+    this.ui.setPortalCountdown(local?.portalCountdown ?? null);
     const seen = new Set<string>();
     if (local) {
       motionProbe.notePlayerState(local.inputSeq);
@@ -3510,9 +3633,7 @@ export class Game {
 
     if (startup.action === 'restore') {
       const state = startup.state;
-      const world = new VoxelWorld(state.summary.seed);
-      world.deferredLighting = true;
-      world.restore(state);
+      const assembled = this.assembleSavedWorld(state);
       let inventory: Inventory;
       let bucketOverflow: ItemStack[] = [];
       try {
@@ -3523,9 +3644,12 @@ export class Game {
         console.warn('Anarchy inventory save was invalid; starting empty.', error);
         inventory = new Inventory();
       }
-      await this.startSession(state.summary, world, inventory, state, {
+      await this.startSession(state.summary, assembled.world, inventory, state, {
         snapSpawn: false,
         serverWorld: createCanonicalAnarchyServerWorld(startup.spawn, state.serverWorld),
+        spawnWorld: assembled.spawnWorld,
+        parked: assembled.parked,
+        entitySource: assembled.entitySource,
       });
       for (const stack of bucketOverflow) this.spawnDroppedStack(stack);
       return;
@@ -3580,9 +3704,7 @@ export class Game {
       await this.showWorldList();
       return;
     }
-    const world = new VoxelWorld(state.summary.seed);
-    world.deferredLighting = true;
-    world.restore(state);
+    const assembled = this.assembleSavedWorld(state);
     let inventory: Inventory;
     let bucketOverflow: ItemStack[] = [];
     try {
@@ -3593,8 +3715,77 @@ export class Game {
       console.warn('Inventory save was invalid; starting with an empty inventory.', error);
       inventory = new Inventory();
     }
-    await this.startSession(state.summary, world, inventory, state);
+    await this.startSession(state.summary, assembled.world, inventory, state, {
+      spawnWorld: assembled.spawnWorld,
+      parked: assembled.parked,
+      entitySource: assembled.entitySource,
+    });
     for (const stack of bucketOverflow) this.spawnDroppedStack(stack);
+  }
+
+  private assembleSavedWorld(state: SerializedWorldState): {
+    world: VoxelWorld;
+    spawnWorld: VoxelWorld;
+    parked?: ParkedDimension;
+    entitySource?: SpatialSave;
+  } {
+    const dimension = parseDimension(state.player.dimension);
+    const overworld = new VoxelWorld(state.summary.seed, 'overworld');
+    overworld.deferredLighting = true;
+    overworld.restore(state);
+    const netherState = state.nether;
+    const needsNether = dimension === 'nether' || netherState !== undefined;
+    const nether = needsNether ? new VoxelWorld(state.summary.seed, 'nether') : undefined;
+    if (nether) {
+      nether.deferredLighting = true;
+      if (netherState) {
+        nether.restore({
+          timeOfDay: netherState.timeOfDay ?? NETHER_TIME_OF_DAY,
+          modifications: netherState.modifications,
+          chests: netherState.chests,
+          furnaces: netherState.furnaces,
+          signs: netherState.signs,
+          blockStates: netherState.blockStates,
+        });
+      }
+    }
+    if (dimension === 'nether' && nether) {
+      return {
+        world: nether,
+        spawnWorld: overworld,
+        parked: {
+          dimension: 'overworld',
+          world: overworld,
+          mobs: (state.mobs ?? []) as SerializedMob[],
+          drops: (state.droppedItems ?? []) as SerializedDroppedItem[],
+          falling: (state.fallingBlocks ?? []) as SerializedFallingBlock[],
+          minecarts: (state.minecarts ?? []) as SerializedMinecart[],
+          redstone: state.redstone as SerializedRedstoneState | undefined,
+        },
+        entitySource: netherState ?? {
+          modifications: {},
+          chests: {},
+          furnaces: {},
+          droppedItems: [],
+          mobs: [],
+          minecarts: [],
+          fallingBlocks: [],
+        },
+      };
+    }
+    return {
+      world: overworld,
+      spawnWorld: overworld,
+      parked: nether ? {
+        dimension: 'nether',
+        world: nether,
+        mobs: (netherState?.mobs ?? []) as SerializedMob[],
+        drops: (netherState?.droppedItems ?? []) as SerializedDroppedItem[],
+        falling: (netherState?.fallingBlocks ?? []) as SerializedFallingBlock[],
+        minecarts: (netherState?.minecarts ?? []) as SerializedMinecart[],
+        redstone: netherState?.redstone as SerializedRedstoneState | undefined,
+      } : undefined,
+    };
   }
 
   private async startSession(
@@ -3607,8 +3798,12 @@ export class Game {
       snapSpawn?: boolean;
       serverWorld?: SerializedServerWorld;
       online?: OnlineAnarchySession;
+      spawnWorld?: VoxelWorld;
+      parked?: ParkedDimension;
+      entitySource?: SpatialSave;
     },
   ): Promise<void> {
+    const spatial = options?.entitySource ?? restored;
     this.disposeSession();
     this.ui.showLoading(restored ? 'Восстанавливаем чанки…' : 'Генерируем новый мир…');
     const atlas = this.atlas;
@@ -3659,7 +3854,8 @@ export class Game {
     const spawnSource = isFiniteSpawn(savedServerSpawn)
       ? [savedServerSpawn[0], savedServerSpawn[1], savedServerSpawn[2]] as const
       : restored?.player.spawnPoint ?? [safeSpawn.x, safeSpawn.y, safeSpawn.z] as const;
-    const safePoint = relocateStandingPoseInsidePlayableWorld(world, spawnSource[0], spawnSource[1], spawnSource[2]);
+    const spawnWorld = options?.spawnWorld ?? world;
+    const safePoint = relocateStandingPoseInsidePlayableWorld(spawnWorld, spawnSource[0], spawnSource[1], spawnSource[2]);
     survival.setSpawnPoint([safePoint.x, safePoint.y, safePoint.z]);
     if (restored && (restored.player.absorption !== undefined || restored.player.absorptionTicks !== undefined)) {
       survival.restore({
@@ -3687,9 +3883,9 @@ export class Game {
     });
     const farming = new FarmingSystem(world, { random: this.simRandom });
     const activePressurePlates = new Set<string>();
-    if (restored?.redstone) {
+    if (spatial?.redstone) {
       try {
-        const redstoneState = restored.redstone as SerializedRedstoneState;
+        const redstoneState = spatial.redstone as SerializedRedstoneState;
         redstone.restore(redstoneState);
         for (const source of redstoneState.sources) {
           if (source.kind === 'pressure_plate' && source.active) {
@@ -3726,10 +3922,10 @@ export class Game {
         return accepted;
       },
     });
-    if (restored?.droppedItems) drops.restore(restored.droppedItems as SerializedDroppedItem[]);
+    if (spatial?.droppedItems) drops.restore(spatial.droppedItems as SerializedDroppedItem[]);
     const falling = new FallingBlockManager(entityHost, world);
-    if (restored?.fallingBlocks) {
-      falling.restore(restored.fallingBlocks as SerializedFallingBlock[]);
+    if (spatial?.fallingBlocks) {
+      falling.restore(spatial.fallingBlocks as SerializedFallingBlock[]);
     }
 
     const selectedSlot = clamp(restored?.player.selectedSlot ?? 0, 0, 8);
@@ -3759,13 +3955,14 @@ export class Game {
       onArrowBlockHit: (x, y, z) => this.playWorld('arrow.hit', x + 0.5, y + 0.5, z + 0.5),
       onPersistentStateChanged: () => { void this.saveSession(); },
     });
-    if (restored?.mobs) mobs.restore(restored.mobs as SerializedMob[]);
+    if (world.kind === 'nether') mobs.setSpawnProfile('nether');
+    if (spatial?.mobs) mobs.restore(spatial.mobs as SerializedMob[]);
     const combat = new CombatSystem({
       heldItemId: inventory.getSlot(selectedSlot)?.itemId,
       offhandItemId: inventory.offhand?.itemId,
     });
     const minecarts = new MinecartManager(entityHost, world);
-    if (restored?.minecarts) minecarts.restore(restored.minecarts as SerializedMinecart[]);
+    if (spatial?.minecarts) minecarts.restore(spatial.minecarts as SerializedMinecart[]);
     const arrows = new PlayerArrowManager(entityHost, world, mobs, {
       minecarts,
       random: this.simRandom,
@@ -3808,6 +4005,7 @@ export class Game {
     this.emitterCensus.reset();
     this.session = {
       summary,
+      dimension: world.kind,
       world,
       worldRenderer,
       player,
@@ -3841,6 +4039,7 @@ export class Game {
       leafBreaksTowardApple: 0,
       serverWorld: restored?.serverWorld ?? options?.serverWorld,
       online: options?.online,
+      parked: options?.parked,
     };
     this.canvas.dataset.hotbar = String(this.session.selectedSlot);
     this.firstPerson?.setHeldItems(
@@ -3959,6 +4158,7 @@ export class Game {
       } else if (load.generated >= load.generateTotal) {
         load.phase = 'mesh';
       } else load.phase = 'generate';
+      this.noteMeshStall(session, load.phase, progress);
 
       const snapshot: WorldLoadSnapshot = {
         phase: load.phase,
@@ -3990,6 +4190,35 @@ export class Game {
       this.lifecycle.setState('MENU');
       this.ui.showWorldLoadError(message, () => void this.showWorldList());
     }
+  }
+
+  private noteMeshStall(
+    session: GameSession,
+    phase: string,
+    progress: { generated: number; lit: number; meshed: number; meshTotal: number },
+  ): void {
+    const stalled = phase === 'mesh' && progress.meshed < progress.meshTotal;
+    if (!stalled) {
+      this.meshStallFrames = 0;
+      return;
+    }
+    this.meshStallFrames += 1;
+    if (this.meshStallFrames !== 1 && this.meshStallFrames % 120 !== 0) return;
+    let cleanUnmeshed = 0;
+    const originCx = Math.floor(session.player.position.x / 16);
+    const originCz = Math.floor(session.player.position.z / 16);
+    for (const chunk of session.world.chunks.values()) {
+      const key = `${chunk.x},${chunk.z}`;
+      if (Math.max(Math.abs(chunk.x - originCx), Math.abs(chunk.z - originCz)) > 8) continue;
+      if (!chunk.dirty && !session.worldRenderer.hasChunk(key)) cleanUnmeshed += 1;
+    }
+    console.warn(
+      `[world-load] geometry stalled phase=${phase} dimension=${session.dimension} kind=${session.world.kind}`
+      + ` chunks=${session.world.chunks.size} generated=${progress.generated} lit=${progress.lit}`
+      + ` meshed=${progress.meshed}/${progress.meshTotal} pendingMesh=${session.world.pendingMeshJobs}`
+      + ` unlit=${session.world.unlitChunkCount} cleanUnmeshed=${cleanUnmeshed}`
+      + ` frames=${this.meshStallFrames}`,
+    );
   }
 
   private warmupRenderer(): void {
@@ -4105,6 +4334,13 @@ export class Game {
     this.lastStreamChunkX = playerCx;
     this.lastStreamChunkZ = playerCz;
     discardObsoletePendingMesh(session.world, originX, originZ, meshRadius);
+    queueChunksMissingMesh(
+      session.world,
+      (key) => session.worldRenderer.hasChunk(key),
+      originX,
+      originZ,
+      meshRadius,
+    );
 
     const velocity = session.player.velocity;
     const readyJobs = collectReadyMeshJobs(
@@ -4595,6 +4831,13 @@ export class Game {
         this.showSettings();
       },
       saveAndQuit: () => void this.saveAndQuit(),
+      ...(!session?.online ? {
+        spawn: () => {
+          if (!this.session) return;
+          const loading = this.returnLocalToSpawn(this.session, false);
+          if (!loading) this.resumeFromPause();
+        },
+      } : {}),
     });
   }
 
@@ -4832,9 +5075,227 @@ export class Game {
     this.showMainMenu();
   }
 
+  private spatialBlob(session: GameSession): {
+    mobs: SerializedMob[];
+    drops: SerializedDroppedItem[];
+    falling: SerializedFallingBlock[];
+    minecarts: SerializedMinecart[];
+    redstone: SerializedRedstoneState;
+  } {
+    return {
+      mobs: session.mobs.serialize(),
+      drops: session.drops.serialize(),
+      falling: session.falling.serialize(),
+      minecarts: session.minecarts.serialize(),
+      redstone: session.redstone.serialize(),
+    };
+  }
+
+  private parkedBlob(parked: ParkedDimension | undefined): {
+    mobs: SerializedMob[];
+    drops: SerializedDroppedItem[];
+    falling: SerializedFallingBlock[];
+    minecarts: SerializedMinecart[];
+    redstone?: SerializedRedstoneState;
+  } {
+    return {
+      mobs: parked?.mobs ?? [],
+      drops: parked?.drops ?? [],
+      falling: parked?.falling ?? [],
+      minecarts: parked?.minecarts ?? [],
+      redstone: parked?.redstone,
+    };
+  }
+
+  private dimensionPocket(
+    world: VoxelWorld,
+    spatial: {
+      mobs: SerializedMob[];
+      drops: SerializedDroppedItem[];
+      falling: SerializedFallingBlock[];
+      minecarts: SerializedMinecart[];
+      redstone?: SerializedRedstoneState;
+    },
+  ): DimensionPocket {
+    return {
+      modifications: world.serializeModifications(),
+      chests: Object.fromEntries(world.chests),
+      furnaces: Object.fromEntries(world.furnaces),
+      signs: world.serializeSigns(),
+      droppedItems: spatial.drops,
+      fallingBlocks: spatial.falling,
+      minecarts: spatial.minecarts,
+      blockStates: world.serializeBlockStates(),
+      mobs: spatial.mobs,
+      redstone: spatial.redstone,
+      timeOfDay: world.timeOfDay,
+    };
+  }
+
+  private tickLocalPortal(session: GameSession): void {
+    if (session.dimension !== 'overworld' || session.survival.dead) {
+      this.localPortalStartedAt = undefined;
+      this.ui.setPortalCountdown(null);
+      return;
+    }
+    const inside = bodyOverlapsPortal(session.world, session.player.aabb);
+    const step = stepPortalChannel(this.localPortalStartedAt, Date.now(), inside);
+    this.localPortalStartedAt = step.startedAt;
+    this.ui.setPortalCountdown(step.seconds);
+    if (!step.commit) return;
+    const nether = session.parked?.dimension === 'nether'
+      ? session.parked.world
+      : new VoxelWorld(session.summary.seed, 'nether');
+    nether.deferredLighting = true;
+    const position = session.player.position;
+    const safe = findSafeTeleport(nether, position.x, position.y, position.z, 10);
+    if (!safe) {
+      this.ui.toast(NETHER_UNSAFE_MESSAGE);
+      return;
+    }
+    this.swapLocalDimension(session, 'nether', safe.x, safe.y, safe.z, nether);
+  }
+
+  /** Returns true when the destination world starts the loading screen. */
+  private returnLocalToSpawn(session: GameSession, revive: boolean): boolean {
+    const [sx, sy, sz] = session.survival.spawnPoint;
+    if (session.dimension === 'nether') {
+      let overworld = session.parked?.dimension === 'overworld' ? session.parked.world : undefined;
+      if (!overworld) {
+        overworld = new VoxelWorld(session.summary.seed, 'overworld');
+        overworld.deferredLighting = true;
+      }
+      const safe = findSafeTeleport(overworld, sx, sy, sz, 10) ?? { x: sx, y: sy, z: sz };
+      this.swapLocalDimension(session, 'overworld', safe.x, safe.y, safe.z, overworld);
+      if (revive) session.survival.respawn(session.player, session.survival.spawnPoint);
+      return true;
+    }
+    const safe = findSafeTeleport(session.world, sx, sy, sz, 10) ?? { x: sx, y: sy, z: sz };
+    session.player.teleport([safe.x, safe.y, safe.z]);
+    session.player.velocity.set(0, 0, 0);
+    if (revive) session.survival.respawn(session.player, session.survival.spawnPoint);
+    this.syncLocalRenderFromPlayer();
+    return false;
+  }
+
+  private swapLocalDimension(
+    session: GameSession,
+    destination: 'overworld' | 'nether',
+    x: number,
+    y: number,
+    z: number,
+    prepared?: VoxelWorld,
+  ): void {
+    if (session.online || session.dimension === destination) {
+      session.player.teleport([x, y, z]);
+      session.player.velocity.set(0, 0, 0);
+      this.syncLocalRenderFromPlayer();
+      return;
+    }
+    const atlas = this.atlas;
+    if (!atlas) return;
+    this.clearMinecartRide(session);
+    session.restingBed = undefined;
+    session.miningProgress = 0;
+    session.miningTarget = undefined;
+    const active = this.spatialBlob(session);
+    const split = this.splitTravelingPets(active.mobs, x, y, z);
+    const leaving: ParkedDimension = {
+      dimension: session.dimension,
+      world: session.world,
+      mobs: split.stay,
+      drops: active.drops,
+      falling: active.falling,
+      minecarts: active.minecarts,
+      redstone: active.redstone,
+    };
+    const arriving = session.parked?.dimension === destination
+      ? session.parked
+      : {
+        dimension: destination,
+        world: prepared ?? new VoxelWorld(session.summary.seed, destination),
+        mobs: [] as SerializedMob[],
+        drops: [] as SerializedDroppedItem[],
+        falling: [] as SerializedFallingBlock[],
+        minecarts: [] as SerializedMinecart[],
+        redstone: undefined,
+      };
+    arriving.world.deferredLighting = true;
+    const travelIds = new Set(split.travel.map((mob) => mob.id));
+    const arrivingMobs = [
+      ...arriving.mobs.filter((mob) => !travelIds.has(mob.id)),
+      ...split.travel,
+    ];
+    session.parked = leaving;
+    session.world = arriving.world;
+    session.dimension = destination;
+    this.bindSessionWorld(session, arriving.world);
+    session.arrows.clear();
+    session.fireworks.clear();
+    session.mobs.restore(arrivingMobs);
+    session.drops.restore(arriving.drops);
+    session.falling.restore(arriving.falling);
+    session.minecarts.restore(arriving.minecarts);
+    if (arriving.redstone) session.redstone.restore(arriving.redstone);
+    else session.redstone.clear();
+    session.activePressurePlates.clear();
+    this.scene.remove(session.worldRenderer.group);
+    session.worldRenderer.dispose();
+    const world = arriving.world;
+    const worldRenderer = new WorldRenderer(world, atlas, (bx, by, bz) => {
+      const worldState = world.getBlockState(bx, by, bz);
+      const redstoneState = session.redstone.getBlockRenderState(bx, by, bz);
+      if (!worldState && !redstoneState) return undefined;
+      return { ...worldState, ...redstoneState };
+    });
+    this.scene.add(worldRenderer.group);
+    session.worldRenderer = worldRenderer;
+    session.cameraCollision = worldCameraCollisionSource(world);
+    session.player.teleport([x, y, z]);
+    session.player.velocity.set(0, 0, 0);
+    this.localPortalStartedAt = undefined;
+    this.ui.setPortalCountdown(null);
+    this.syncLocalRenderFromPlayer();
+    console.info(
+      `[dimension] local ${leaving.dimension} -> ${destination} kind=${arriving.world.kind}`
+      + ` parkedChunks=${arriving.world.chunks.size} at ${x.toFixed(1)},${y.toFixed(1)},${z.toFixed(1)}`,
+    );
+    this.beginWorldLoading(false);
+  }
+
+  private splitTravelingPets(
+    mobs: readonly SerializedMob[],
+    x: number,
+    y: number,
+    z: number,
+  ): { stay: SerializedMob[]; travel: SerializedMob[] } {
+    const stay: SerializedMob[] = [];
+    const travel: SerializedMob[] = [];
+    mobs.forEach((mob, index) => {
+      if (mob.ownerId && isPetKind(mob.kind)) {
+        const angle = index * 1.2;
+        travel.push({
+          ...mob,
+          position: [x + Math.cos(angle), y, z + Math.sin(angle)],
+          velocity: [0, 0, 0],
+        });
+        return;
+      }
+      stay.push(mob);
+    });
+    return { stay, travel };
+  }
+
   private async saveSession(): Promise<void> {
     const session = this.session;
     if (!session || session.online) return;
+    const active = this.spatialBlob(session);
+    const overworldWorld = session.dimension === 'overworld' ? session.world : session.parked?.world ?? session.world;
+    const overworldSpatial = session.dimension === 'overworld' ? active : this.parkedBlob(session.parked);
+    const netherWorld = session.dimension === 'nether' ? session.world : session.parked?.dimension === 'nether' ? session.parked.world : undefined;
+    const netherSpatial = session.dimension === 'nether'
+      ? active
+      : session.parked?.dimension === 'nether' ? this.parkedBlob(session.parked) : undefined;
     const state: SerializedWorldState = {
       schemaVersion: WORLD_SCHEMA_VERSION,
       worldgenVersion: WORLDGEN_VERSION,
@@ -4843,7 +5304,7 @@ export class Game {
         playTimeSeconds: session.playTicks / TICK_RATE,
         updatedAt: Date.now(),
       },
-      timeOfDay: session.world.timeOfDay,
+      timeOfDay: overworldWorld.timeOfDay,
       weather: 'clear',
       player: {
         position: session.player.position.toArray() as [number, number, number],
@@ -4859,17 +5320,19 @@ export class Game {
         spawnPoint: [...session.survival.spawnPoint],
         inventory: session.inventory.serialize(),
         portalChest: session.portalChest.slots,
+        ...(session.dimension === 'nether' ? { dimension: 'nether' as const } : {}),
       },
-      modifications: session.world.serializeModifications(),
-      chests: Object.fromEntries(session.world.chests),
-      furnaces: Object.fromEntries(session.world.furnaces),
-      signs: session.world.serializeSigns(),
-      droppedItems: session.drops.serialize(),
-      fallingBlocks: session.falling.serialize(),
-      minecarts: session.minecarts.serialize(),
-      blockStates: session.world.serializeBlockStates(),
-      mobs: session.mobs.serialize(),
-      redstone: session.redstone.serialize(),
+      modifications: overworldWorld.serializeModifications(),
+      chests: Object.fromEntries(overworldWorld.chests),
+      furnaces: Object.fromEntries(overworldWorld.furnaces),
+      signs: overworldWorld.serializeSigns(),
+      droppedItems: overworldSpatial.drops,
+      fallingBlocks: overworldSpatial.falling,
+      minecarts: overworldSpatial.minecarts,
+      blockStates: overworldWorld.serializeBlockStates(),
+      mobs: overworldSpatial.mobs,
+      redstone: overworldSpatial.redstone,
+      ...(netherWorld && netherSpatial ? { nether: this.dimensionPocket(netherWorld, netherSpatial) } : {}),
       ...(session.serverWorld ? { serverWorld: session.serverWorld } : {}),
     };
     session.summary = state.summary;
@@ -5438,6 +5901,7 @@ export class Game {
     }, this.debugTickOrder ? this.kernelTrace : undefined);
 
     if (aborted) return;
+    if (!session.online) this.tickLocalPortal(session);
 
     if (session.playTicks - session.lastAutosaveTick >= AUTOSAVE_INTERVAL_SECONDS * TICK_RATE) {
       session.lastAutosaveTick = session.playTicks;
@@ -5890,7 +6354,8 @@ export class Game {
           new THREE.Vector3(hit.x + 0.5, hit.y + 0.3, hit.z + 0.5),
         );
       } else {
-        const farmingDrops = farmingDropsForBlock(hit.block, blockState, this.simRandom);
+        const farmingDrops = enchantmentFlowerDrops(hit.block, blockState, this.simRandom)
+          ?? farmingDropsForBlock(hit.block, blockState, this.simRandom);
         if (farmingDrops !== undefined && harvestable) {
           for (const drop of farmingDrops) if (drop.count > 0) this.spawnDroppedStack(
             createItemStack(drop.item, drop.count),
@@ -6213,7 +6678,8 @@ export class Game {
         );
         continue;
       }
-      const farmingDrops = farmingDropsForBlock(event.block, event.state, this.simRandom);
+      const farmingDrops = enchantmentFlowerDrops(event.block, event.state, this.simRandom)
+        ?? farmingDropsForBlock(event.block, event.state, this.simRandom);
       if (farmingDrops !== undefined) {
         for (const drop of farmingDrops) if (drop.count > 0) this.spawnDroppedStack(
           createItemStack(drop.item, drop.count),
@@ -6815,10 +7281,12 @@ export class Game {
     void this.saveSession();
     this.ui.showDeath(
       () => {
-        session.survival.respawn(session.player, session.survival.spawnPoint);
-        this.syncLocalRenderFromPlayer();
+        const loading = this.returnLocalToSpawn(session, true);
         this.deathShown = false;
-        this.enterPlaying();
+        if (!loading) {
+          this.syncLocalRenderFromPlayer();
+          this.enterPlaying();
+        }
       },
       () => void this.saveAndQuit(),
     );
@@ -7073,7 +7541,44 @@ export class Game {
     viewmodel.update(deltaSeconds, state);
   }
 
+  private applyNetherSky(): void {
+    const session = this.session;
+    if (!session) return;
+    const skyVisual = netherSkySample();
+    const sky = this.currentSkyColor.setRGB(skyVisual.fog.r, skyVisual.fog.g, skyVisual.fog.b);
+    this.sky.update(skyVisual, this.skyCloudTime, { x: 0, y: -1, z: 0 });
+    this.clouds.object.visible = false;
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.color.copy(sky);
+      const haze = distanceFogRange(this.settings.renderDistance, 0.4);
+      this.scene.fog.near = haze.near;
+      this.scene.fog.far = haze.far;
+    }
+    this.ambient.intensity = 0.22;
+    this.sunlight.intensity = 0.35;
+    this.sunlight.color.set(0xffb199);
+    this.sun.visible = false;
+    this.moon.visible = false;
+    session.worldRenderer.setDaylight(NETHER_DAYLIGHT);
+    session.worldRenderer.pulsePortal(performance.now() / 1000);
+  }
+
   private updateEnvironment(time: number): void {
+    const session = this.session;
+    if (!session) return;
+    this.refreshPortalMotes();
+    if (session.dimension === 'nether') {
+      this.applyNetherSky();
+      this.netherAsh.setActive(true);
+      this.netherAsh.update(this.renderDeltaSeconds, this.camera.position);
+      this.netherSmoke.setActive(true);
+      this.netherSmoke.update(this.camera.position.x, this.camera.position.z, this.skyCloudTime);
+      return;
+    }
+    this.netherAsh.setActive(false);
+    this.netherSmoke.setActive(false);
+    this.clouds.object.visible = true;
+    if (this.scene.fog instanceof THREE.Fog) applyDistanceFog(this.scene.fog, this.settings.renderDistance);
     const phase = (time / 24_000) * Math.PI * 2;
     const sunHeight = Math.sin(phase);
     const daylight = daylightFactor(time);
@@ -7092,7 +7597,6 @@ export class Game {
     this.ambient.intensity = 0.14 + daylight * 0.32;
     this.sunlight.intensity = 0.18 + daylight * 1.55;
     this.sunlight.color.set(daylight > 0.45 ? 0xffe2b3 : 0x8ea7d4);
-    const session = this.session!;
     const places = celestialPositions(this.camera.position, dir);
     this.sun.position.set(places.sun.x, places.sun.y, places.sun.z);
     this.moon.position.set(places.moon.x, places.moon.y, places.moon.z);
@@ -7103,8 +7607,20 @@ export class Game {
     this.sunlight.target.position.set(0, 0, 0);
     this.sunlight.target.updateMatrixWorld();
     session.worldRenderer.setDaylight(daylight);
+    session.worldRenderer.pulsePortal(performance.now() / 1000);
     this.sun.visible = sunHeight > -0.25;
     this.moon.visible = sunHeight < 0.25;
+  }
+
+  private refreshPortalMotes(): void {
+    const session = this.session;
+    this.portalScan -= this.renderDeltaSeconds;
+    if (session && this.portalScan <= 0) {
+      this.portalScan = 0.45;
+      this.portalAnchors = collectPortalAnchors(session.world, this.camera.position);
+    }
+    if (!session) this.portalAnchors = [];
+    this.portalMotes.update(this.renderDeltaSeconds, this.portalAnchors);
   }
 
   private updateBreakingOverlay(): void {

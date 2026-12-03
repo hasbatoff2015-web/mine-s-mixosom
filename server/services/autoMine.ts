@@ -1,6 +1,7 @@
 import { BlockId, getBlockDefinition, isKnownBlockId } from '../../src/blocks';
 import { isValidWorldY, LATERAL_SKY_RADIUS } from '../../src/core/constants';
 import { ItemId } from '../../src/items';
+import { dimensionFromStoredWorldId, sameServerWorld, type DimensionId } from '../../src/world/dimension';
 import type { VoxelWorld } from '../../src/world/World';
 import { volumeContains, volumeFromCorners, type BlockPos, type SelectionVolume } from './selection';
 
@@ -102,6 +103,8 @@ export interface AutoMineCuboidSize {
 export interface AutoMineSelection {
   pos1?: BlockPos;
   pos2?: BlockPos;
+  /** Dimension world id captured with the first corner. Absent means the host overworld. */
+  worldId?: string;
 }
 
 export type AutoMineJobPhase = 'generating' | 'lighting';
@@ -120,6 +123,7 @@ export interface AutoMineResetMetrics {
 export interface AutoMineJob {
   readonly name: string;
   readonly kind: 'fill' | 'restore';
+  readonly worldId: string;
   readonly volume: SelectionVolume;
   readonly total: number;
   offset: number;
@@ -133,6 +137,8 @@ export interface AutoMineJob {
 export interface AutoMineHost {
   readonly world: VoxelWorld;
   worldId(): string;
+  /** Overworld stays `world` when a host has no second dimension. */
+  worldFor?(worldId: string): VoxelWorld;
   now(): number;
   random(): number;
   loadStore(): AutoMineStore;
@@ -152,6 +158,8 @@ export interface AutoMinePlayerRef {
   readonly id: string;
   position(): { readonly x: number; readonly y: number; readonly z: number };
   snapshot(): { readonly yaw: number; readonly pitch: number };
+  /** Absent on older hosts. Those players stay in the overworld. */
+  dimension?(): DimensionId;
 }
 
 export function automineWeightSum(): number {
@@ -213,7 +221,7 @@ export function validateAutoMineVolume(
   worldId: string,
   expectedWorldId: string,
 ): string | undefined {
-  if (worldId !== expectedWorldId) return 'Авто-шахта должна находиться в текущем мире.';
+  if (!sameServerWorld(worldId, expectedWorldId)) return 'Авто-шахта должна находиться в текущем мире.';
   if (![volume.minX, volume.minY, volume.minZ, volume.maxX, volume.maxY, volume.maxZ].every(Number.isInteger)) {
     return 'Координаты авто-шахты должны быть целыми.';
   }
@@ -310,7 +318,11 @@ function parseTeleport(raw: unknown): AutoMineTeleport | null {
   };
 }
 
-export function parseAutoMineStore(raw: unknown, log?: (message: string) => void): AutoMineStore {
+export function parseAutoMineStore(
+  raw: unknown,
+  log?: (message: string) => void,
+  fallbackWorldId?: string,
+): AutoMineStore {
   const fallback: AutoMineStore = { mines: [] };
   if (!raw || typeof raw !== 'object') return fallback;
   const mines = (raw as { mines?: unknown }).mines;
@@ -332,7 +344,10 @@ export function parseAutoMineStore(raw: unknown, log?: (message: string) => void
       log?.(`skip duplicate automine '${name}'`);
       continue;
     }
-    if (typeof value.worldId !== 'string' || !value.worldId) {
+    const worldId = typeof value.worldId === 'string' && value.worldId
+      ? value.worldId
+      : fallbackWorldId;
+    if (!worldId) {
       log?.(`skip automine '${name}' without worldId`);
       continue;
     }
@@ -349,7 +364,7 @@ export function parseAutoMineStore(raw: unknown, log?: (message: string) => void
       maxY: value.maxY as number,
       maxZ: value.maxZ as number,
     };
-    if (validateAutoMineVolume(volume, value.worldId, value.worldId)) {
+    if (validateAutoMineVolume(volume, worldId, worldId)) {
       log?.(`skip automine '${name}' with invalid volume`);
       continue;
     }
@@ -364,7 +379,7 @@ export function parseAutoMineStore(raw: unknown, log?: (message: string) => void
     seen.add(name);
     parsed.push({
       name,
-      worldId: value.worldId,
+      worldId,
       minX: volume.minX,
       minY: volume.minY,
       minZ: volume.minZ,
@@ -417,7 +432,11 @@ export class AutoMineManager {
 
   load(): void {
     try {
-      const store = parseAutoMineStore(this.host.loadStore(), (message) => this.host.log(message));
+      const store = parseAutoMineStore(
+        this.host.loadStore(),
+        (message) => this.host.log(message),
+        this.host.worldId(),
+      );
       this.mines = store.mines;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -462,17 +481,25 @@ export class AutoMineManager {
     return { ...(this.selections.get(playerId) ?? {}) };
   }
 
-  setSelectionPoint(playerId: string, pos: BlockPos): { slot: 1 | 2; volume?: SelectionVolume } {
+  setSelectionPoint(
+    playerId: string,
+    pos: BlockPos,
+    worldId?: string,
+  ): { slot: 1 | 2; volume?: SelectionVolume; worldId?: string; switched?: boolean } {
     const current = this.selections.get(playerId) ?? {};
-    const slot: 1 | 2 = !current.pos1 || (current.pos1 && current.pos2) ? 1 : 2;
+    const switched = Boolean(
+      current.pos1 && !current.pos2 && current.worldId && worldId && current.worldId !== worldId,
+    );
+    const slot: 1 | 2 = switched || !current.pos1 || (current.pos1 && current.pos2) ? 1 : 2;
     if (slot === 1) {
       current.pos1 = pos;
       current.pos2 = undefined;
+      if (worldId) current.worldId = worldId;
     } else {
       current.pos2 = pos;
     }
     this.selections.set(playerId, current);
-    return { slot, volume: volumeFromSelection(current) };
+    return { slot, volume: volumeFromSelection(current), worldId: current.worldId, switched };
   }
 
   clearSelection(playerId: string): void {
@@ -485,7 +512,7 @@ export class AutoMineManager {
     if (this.get(parsed)) return { ok: false, error: `Авто-шахта '${parsed}' уже существует.` };
     const invalid = validateAutoMineVolume(volume, worldId, this.host.worldId());
     if (invalid) return { ok: false, error: invalid };
-    const originals = snapshotVolume(this.host.world, volume);
+    const originals = snapshotVolume(this.worldOf(worldId), volume);
     const mine: AutoMineRecord = {
       name: parsed,
       worldId,
@@ -567,7 +594,7 @@ export class AutoMineManager {
     if (this.jobs.has(mine.name)) {
       return { ok: false, error: `Авто-шахта '${mine.name}' уже обновляется.` };
     }
-    if (mine.worldId !== this.host.worldId()) {
+    if (!sameServerWorld(mine.worldId, this.host.worldId())) {
       return { ok: false, error: 'Авто-шахта находится в другом мире.' };
     }
     if (!mine.teleport) {
@@ -585,7 +612,7 @@ export class AutoMineManager {
     this.processJobs();
     for (const mine of this.mines) {
       if (this.jobs.has(mine.name)) continue;
-      if (mine.worldId !== this.host.worldId()) {
+      if (!sameServerWorld(mine.worldId, this.host.worldId())) {
         this.noteScheduleSkip(
           mine.name,
           `worldId '${mine.worldId}' does not match '${this.host.worldId()}'`,
@@ -617,6 +644,10 @@ export class AutoMineManager {
     this.selections.clear();
   }
 
+  private worldOf(worldId: string): VoxelWorld {
+    return this.host.worldFor?.(worldId) ?? this.host.world;
+  }
+
   private removeMine(name: string): void {
     this.mines = this.mines.filter((mine) => mine.name !== name);
     this.jobs.delete(name);
@@ -632,6 +663,7 @@ export class AutoMineManager {
     this.jobs.set(mine.name, {
       name: mine.name,
       kind,
+      worldId: mine.worldId,
       volume,
       total: cuboidSize(volume).blocks,
       offset: 0,
@@ -657,7 +689,9 @@ export class AutoMineManager {
     const teleport = mine.teleport;
     if (!teleport) return { ok: false, error: 'Для авто-шахты не задана точка телепорта.' };
     const volume = mineVolume(mine);
+    const mineDimension = dimensionFromStoredWorldId(mine.worldId);
     for (const player of this.host.players()) {
+      if ((player.dimension?.() ?? 'overworld') !== mineDimension) continue;
       const pos = player.position();
       if (!playerInsideVolume(pos, volume)) continue;
       const result = this.host.teleport(player.id, teleport);
@@ -714,7 +748,7 @@ export class AutoMineManager {
       mutations.push({ x: pos.x, y: pos.y, z: pos.z, block });
     }
     if (mutations.length > 0) {
-      const stats = this.host.world.applyBlockBatch(mutations, {
+      const stats = this.worldOf(job.worldId).applyBlockBatch(mutations, {
         skipSupport: true,
         scheduleNeighbors: false,
         updateLighting: false,
@@ -748,7 +782,7 @@ export class AutoMineManager {
 
   private queueJobLighting(job: AutoMineJob): void {
     const volume = job.volume;
-    job.lightToken = this.host.world.queueLight({
+    job.lightToken = this.worldOf(job.worldId).queueLight({
       minX: volume.minX - LATERAL_SKY_RADIUS,
       minY: volume.minY,
       minZ: volume.minZ - LATERAL_SKY_RADIUS,
@@ -766,16 +800,17 @@ export class AutoMineManager {
     const originX = (volume.minX + volume.maxX) * 0.5;
     const originZ = (volume.minZ + volume.maxZ) * 0.5;
     const started = performance.now();
-    this.host.world.processLighting(Math.max(1, this.lightBudgetMs), originX, originZ);
+    const world = this.worldOf(job.worldId);
+    world.processLighting(Math.max(1, this.lightBudgetMs), originX, originZ);
     if (metrics) metrics.maxRelightMs = Math.max(metrics.maxRelightMs, performance.now() - started);
-    if (this.host.world.isEditLightTokenSettled(job.lightToken)) {
+    if (world.isEditLightTokenSettled(job.lightToken)) {
       this.finishJob(job);
       return;
     }
     if (job.lightingTicks < AUTOMINE_LIGHTING_TICK_LIMIT) return;
     this.host.log(
       `job '${job.name}' lighting exceeded ${AUTOMINE_LIGHTING_TICK_LIMIT} ticks`
-      + ` with regionJobs=${this.host.world.editLightQueueLength}; releasing the reset schedule`,
+      + ` with regionJobs=${this.worldOf(job.worldId).editLightQueueLength}; releasing the reset schedule`,
     );
     this.finishJob(job);
   }
