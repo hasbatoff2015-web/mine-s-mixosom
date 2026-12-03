@@ -1318,7 +1318,7 @@ export class ServerGameplay {
               if (remainder) gameplay.dropFromPlayer(player, remainder);
             }
             player.window = { kind: 'enchanting-table', x, y, z };
-            replaceCarryState(player, player.cursor, [null]);
+            replaceCarryState(player, player.cursor, [null, null]);
           } else if (kind === 'chest') {
             player.window = { kind: 'chest', x, y, z };
           } else if (kind === 'portal-chest') {

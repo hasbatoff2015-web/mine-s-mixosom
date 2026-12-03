@@ -148,6 +148,7 @@ export class ItemVisualFactory {
     const root = new THREE.Group();
     root.name = `item-model:${itemId}`;
     root.userData.itemId = itemId;
+    root.userData.itemKind = definition.kind;
     root.userData.renderCategory = itemRenderProfile(definition).category;
     root.userData.heldMeshKind = itemHeldMeshKind(definition);
     root.userData.texturePath = generatedHeldTexturePath(definition);

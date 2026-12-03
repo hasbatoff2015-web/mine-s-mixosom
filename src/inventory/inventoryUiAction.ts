@@ -1,7 +1,7 @@
 import { applyEnchantmentToInput } from '../enchanting/transaction';
 import { craftOnceByRecipeId, type CommittedCraft } from '../crafting';
 import { Inventory } from './inventory';
-import { applySlotClick, createItemStack } from './stack';
+import { applySlotClick, canStacksMerge, cloneStack, createItemStack, mergeItemStacks } from './stack';
 import type { ItemStack } from './types';
 import { creativeCatalogItems } from '../items';
 import type { GameMode } from '../save/types';
@@ -90,11 +90,16 @@ export function gridSizeFor(kind: ContainerKind): 2 | 3 {
   return kind === 'crafting-table' ? 3 : 2;
 }
 
-/** Crafting grids are square. The enchanting table keeps a single input cell. */
+/** Crafting grids are square. The enchanting table keeps an input and a result. */
 export function craftSlotCount(kind: ContainerKind): number {
-  if (kind === 'enchanting-table') return 1;
+  if (kind === 'enchanting-table') return 2;
   const size = gridSizeFor(kind);
   return size * size;
+}
+
+/** Slot 1 of the enchanting table is the server result. Only `result` may take it. */
+export function enchantingOutputBlocked(state: InventoryUiState, index: number): boolean {
+  return state.window.kind === 'enchanting-table' && index !== 0;
 }
 
 export function ensureCraftSlots(state: InventoryUiState): void {
@@ -180,6 +185,8 @@ export function applyInventoryUiAction(
 }
 
 function applyEnchantAction(state: InventoryUiState, action: ClientInventoryActionMessage): InventoryUiResult {
+  if (state.window.kind !== 'enchanting-table') return emptyResult(false);
+  if (state.craftSlots[1]) return emptyResult(false);
   const result = applyEnchantmentToInput({
     inventory: state.inventory,
     inputStack: state.craftSlots[0] ?? null,
@@ -188,8 +195,35 @@ function applyEnchantAction(state: InventoryUiState, action: ClientInventoryActi
     windowKind: state.window.kind,
   });
   if (!result.ok || !result.stack) return emptyResult(false);
-  state.craftSlots[0] = result.stack;
+  state.craftSlots[1] = result.stack;
+  state.craftSlots[0] = null;
   return { ok: true, dropped: [] };
+}
+
+function takeEnchantResult(state: InventoryUiState, shift: boolean): InventoryUiResult {
+  if (state.window.kind !== 'enchanting-table') return emptyResult(false);
+  const output = state.craftSlots[1] ?? null;
+  if (!output) return emptyResult(true);
+  if (shift) {
+    const copy = state.inventory.clone();
+    if (copy.add(cloneStack(output)!) !== null) return emptyResult(false);
+    state.inventory.restore(copy.serialize());
+    state.craftSlots[1] = null;
+    return emptyResult(true);
+  }
+  if (!state.cursor) {
+    state.cursor = cloneStack(output);
+    state.craftSlots[1] = null;
+    return emptyResult(true);
+  }
+  if (canStacksMerge(state.cursor, output)) {
+    const merged = mergeItemStacks(state.cursor, output);
+    if (merged.remainder) return emptyResult(false);
+    state.cursor = merged.target;
+    state.craftSlots[1] = null;
+    return emptyResult(true);
+  }
+  return emptyResult(false);
 }
 
 function applyCraftRecipe(state: InventoryUiState, action: ClientInventoryActionMessage): InventoryUiResult {
@@ -267,6 +301,7 @@ function applyClick(state: InventoryUiState, action: ClientInventoryActionMessag
   if (key.startsWith('craft-')) {
     const index = Number(key.slice('craft-'.length));
     if (!Number.isInteger(index) || index < 0 || index >= state.craftSlots.length) return emptyResult(false);
+    if (enchantingOutputBlocked(state, index)) return emptyResult(false);
     const result = applySlotClick(state.craftSlots[index] ?? null, state.cursor, button);
     state.craftSlots[index] = result.slot;
     state.cursor = result.cursor;
@@ -274,6 +309,7 @@ function applyClick(state: InventoryUiState, action: ClientInventoryActionMessag
   }
 
   if (key === 'result') {
+    if (state.window.kind === 'enchanting-table') return takeEnchantResult(state, shift);
     const size = gridSizeFor(state.window.kind);
     const taken = takeCraftOutput(state.craftSlots, state.cursor, size, shift, state.inventory);
     state.craftSlots = taken.grid;

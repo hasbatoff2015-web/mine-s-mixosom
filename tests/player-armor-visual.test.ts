@@ -544,6 +544,7 @@ describe('enchanted armor glint', () => {
         const base = pair.base.material as THREE.MeshBasicMaterial;
         expect(material.polygonOffsetFactor, `${slot}:${pair.part}`).toBe(base.polygonOffsetFactor);
         expect(material.depthFunc).toBe(THREE.EqualDepth);
+        expect(material.map?.rotation ?? 0).toBe(0);
       }
     }
     fixture.dispose();

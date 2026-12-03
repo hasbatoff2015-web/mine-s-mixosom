@@ -3487,6 +3487,7 @@ export class GameUI {
       return item ? createItemStack(item.id, 1) : null;
     }
     if (parsed.kind === 'result') {
+      if (context.kind === 'enchanting-table') return this.craftSlots[1] ?? null;
       const size = context.kind === 'crafting-table' ? 3 : 2;
       return matchCraftingRecipe(this.craftSlots, size, size)?.output ?? null;
     }
@@ -3550,7 +3551,7 @@ export class GameUI {
     if (enchantOffer && context.kind === 'enchanting-table') {
       event.preventDefault();
       event.stopPropagation();
-      if (getItemEnchantment(this.craftSlots[0] ?? null)) return;
+      if (this.craftSlots[1] || getItemEnchantment(this.craftSlots[0] ?? null)) return;
       const index = Number(enchantOffer.dataset.enchantOffer);
       this.enchantOfferIndex = Number.isInteger(index) ? index : null;
       this.renderInventory();
@@ -3560,7 +3561,7 @@ export class GameUI {
     if (enchantConfirm && context.kind === 'enchanting-table') {
       event.preventDefault();
       event.stopPropagation();
-      if (enchantConfirm.disabled || this.enchantOfferIndex === null) return;
+      if (enchantConfirm.disabled || this.enchantOfferIndex === null || this.craftSlots[1]) return;
       const input = this.craftSlots[0] ?? null;
       const view = enchantPanelView({
         stack: input,
@@ -4214,18 +4215,21 @@ export class GameUI {
 
   private enchantingHtml(context: InventoryContext): string {
     const input = this.craftSlots[0] ?? null;
+    const output = this.craftSlots[1] ?? null;
     const inputId = input ? `${input.itemId}:${getItemEnchantment(input) ?? ''}` : '';
     if (this.enchantOfferIndex !== null && this.enchantBoundItem !== inputId) this.enchantOfferIndex = null;
     this.enchantBoundItem = inputId;
     const view = enchantPanelView({
-      stack: input,
+      stack: output ? null : input,
       inventory: context.inventory,
-      selectedIndex: this.enchantOfferIndex,
+      selectedIndex: output ? null : this.enchantOfferIndex,
       gamemode: context.mode,
     });
     const shardClass = view.shardsShort ? ' short' : '';
     const flowerClass = view.flowersShort ? ' short' : '';
-    const cost = view.message
+    const cost = output
+      ? `<div class="mc-enchant-cost"><span class="mc-enchant-price">${CONTAINER_STRINGS.enchantTake}</span></div>`
+      : view.message
       ? `<div class="mc-enchant-cost"><span class="mc-enchant-price short">${view.message}</span></div>`
       : view.selectedId
         ? `<div class="mc-enchant-cost">
@@ -4233,18 +4237,21 @@ export class GameUI {
           <span class="mc-enchant-price${flowerClass}"><img src="${this.itemIcon('enchantment_flower')}" alt="" />${view.flowerCost}</span>
         </div>`
         : `<div class="mc-enchant-cost"><span class="mc-enchant-price muted">Выберите зачарование</span></div>`;
-    const offers = view.offers.map((offer, index) => `<button type="button" class="mc-enchant-offer${offer.selected ? ' selected' : ''}" data-enchant-offer="${index}">
+    const offers = output ? '' : view.offers.map((offer, index) => `<button type="button" class="mc-enchant-offer${offer.selected ? ' selected' : ''}" data-enchant-offer="${index}">
         <strong>${offer.name}</strong>
         <span>${offer.description}</span>
         <em><img src="${this.itemIcon('enchantment_shard')}" alt="" />${offer.shards}<img src="${this.itemIcon('enchantment_flower')}" alt="" />${offer.flowers}</em>
       </button>`).join('');
+    const outputHtml = output
+      ? this.slotHtml(output, 'result')
+      : (view.preview ? this.enchantPreviewHtml(view.preview) : '');
     return `<div class="mc-enchant">
       <div class="mc-label">${CONTAINER_STRINGS.enchanting}</div>
       <div class="mc-enchant-input">${this.slotHtml(input, 'craft-0')}</div>
       <div class="mc-enchant-arrow" aria-hidden="true"></div>
-      <div class="mc-enchant-output">${view.preview ? this.enchantPreviewHtml(view.preview) : ''}</div>
+      <div class="mc-enchant-output">${outputHtml}</div>
       ${cost}
-      <button type="button" class="mc-enchant-confirm" data-enchant-confirm ${view.canConfirm ? '' : 'disabled'}>${CONTAINER_STRINGS.enchant}</button>
+      <button type="button" class="mc-enchant-confirm" data-enchant-confirm ${!output && view.canConfirm ? '' : 'disabled'}>${CONTAINER_STRINGS.enchant}</button>
       <div class="mc-enchant-offers">${offers}</div>
     </div>`;
   }

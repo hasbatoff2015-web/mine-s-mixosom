@@ -6,7 +6,15 @@ import { describe, expect, it } from 'vitest';
 import { ItemId } from '../src/items';
 import { FirstPersonRenderer } from '../src/rendering/FirstPersonRenderer';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
-import { enchantGlintMaterial, setEnchantGlint, tickEnchantGlint } from '../src/rendering/EnchantedGlint';
+import {
+  GLINT_FIELD_ALPHA,
+  GLINT_SCROLL_SPEED,
+  GLINT_STRIPE_ALPHA,
+  GLINT_TOOL_ROTATION,
+  enchantGlintMaterial,
+  setEnchantGlint,
+  tickEnchantGlint,
+} from '../src/rendering/EnchantedGlint';
 
 const STYLE = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../src/style.css'), 'utf8');
 
@@ -64,11 +72,26 @@ describe('enchant glint depth pass', () => {
     geometry.dispose();
   });
 
-  it('moves the shared glint texture without retargeting a single item material', () => {
-    const material = enchantGlintMaterial(new THREE.MeshBasicMaterial());
-    const before = material.map!.offset.x;
-    tickEnchantGlint(0.5);
-    expect(material.map!.offset.x).not.toBe(before);
+  it('keeps a quieter stripe and scrolls the standard and tool maps together', () => {
+    const standard = enchantGlintMaterial(new THREE.MeshBasicMaterial());
+    const tool = enchantGlintMaterial(new THREE.MeshBasicMaterial(), 'tool');
+    const image = standard.map!.image as { data?: Uint8Array };
+    const data = image.data;
+    expect(data).toBeTruthy();
+    expect(data![3]).toBe(GLINT_STRIPE_ALPHA);
+    expect(data![3 + 3 * 4]).toBe(GLINT_FIELD_ALPHA);
+    expect(data![0]).toBeLessThan(170);
+    expect(data![2]).toBeGreaterThan(data![0]!);
+    expect(standard.map).not.toBe(tool.map);
+    expect(standard.map!.rotation).toBe(0);
+    expect(tool.map!.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
+    const beforeStandard = standard.map!.offset.x;
+    const beforeTool = tool.map!.offset.x;
+    tickEnchantGlint(1);
+    const moved = (after: number, before: number) => (after - before + 1) % 1;
+    expect(moved(standard.map!.offset.x, beforeStandard)).toBeCloseTo(GLINT_SCROLL_SPEED);
+    expect(moved(tool.map!.offset.x, beforeTool)).toBeCloseTo(GLINT_SCROLL_SPEED);
+    expect(standard.map!.rotation).toBe(0);
   });
 
   it('masks a generated held item, a remote hand, and every dropped copy', () => {
@@ -85,6 +108,17 @@ describe('enchant glint depth pass', () => {
     expect(glintMaterial.depthWrite).toBe(false);
     expect(glintMaterial.polygonOffset).toBe(source.polygonOffset);
     expect(heldGlint.geometry).toBe(heldMesh.geometry);
+    expect(glintMaterial.map!.rotation).toBe(0);
+
+    const tool = items.createItemModel(ItemId.DiamondPickaxe);
+    setEnchantGlint(tool, true);
+    const toolMesh = tool.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.Mesh;
+    const toolGlint = glintOf(toolMesh)!;
+    expect((toolGlint.material as THREE.MeshBasicMaterial).map!.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
+    expect((toolGlint.material as THREE.MeshBasicMaterial).depthFunc).toBe(THREE.EqualDepth);
+    expect(glintMaterial.map!.rotation).toBe(0);
+    setEnchantGlint(tool, false);
+    expect(glintOf(toolMesh)).toBeUndefined();
 
     const view = new FirstPersonRenderer(items);
     view.setHeldItems(ItemId.DiamondPickaxe, true);
@@ -126,7 +160,10 @@ describe('enchant glint icon mask', () => {
     expect(rule).toContain('mask-mode: alpha');
     expect(rule).toContain('mask-size: 100% 100%');
     expect(rule).toContain('mask-repeat: no-repeat');
+    expect(rule).toContain('rgba(176, 140, 214, 0.34)');
+    expect(rule).toContain('enchant-glint-shift 2.9s');
     expect(rule).not.toContain('inset:');
+    expect(rule).not.toContain('0.62');
     expect(STYLE).toContain('#hotbar .slot .enchant-glint');
     expect(STYLE).toContain('width: 84%');
     expect(STYLE).toContain('.mc-enchant-preview .enchant-glint');

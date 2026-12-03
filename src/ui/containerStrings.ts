@@ -9,6 +9,7 @@ export const CONTAINER_STRINGS = Object.freeze({
   furnace: 'Печь',
   enchanting: 'Стол зачарования',
   enchant: 'ЗАЧАРОВАТЬ',
+  enchantTake: 'Заберите предмет справа',
   alreadyEnchanted: 'Этот предмет уже зачарован',
   cannotEnchant: 'Этот предмет нельзя зачаровать',
   close: 'Закрыть',

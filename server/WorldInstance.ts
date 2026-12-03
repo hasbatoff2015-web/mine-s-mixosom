@@ -4850,7 +4850,8 @@ export class WorldInstance {
       this.flushPlayerInventory(player);
       return;
     }
-    if (action.action === 'enchant' && !this.enchantingTableInReach(player)) {
+    if ((action.action === 'enchant' || this.isEnchantResultTake(player, action))
+      && !this.enchantingTableInReach(player)) {
       this.flushPlayerInventory(player);
       return;
     }
@@ -4930,6 +4931,12 @@ export class WorldInstance {
       && this.enchantingOpenAllowed(player, window.x, window.y, window.z);
   }
 
+  private isEnchantResultTake(player: ServerPlayer, action: ClientInventoryActionMessage): boolean {
+    return player.window.kind === 'enchanting-table'
+      && action.action === 'click'
+      && action.key === 'result';
+  }
+
   private returnEnchantingInput(player: ServerPlayer): void {
     const gameplay = this.gp(player);
     for (const stack of player.craftSlots) {
@@ -4937,7 +4944,7 @@ export class WorldInstance {
       const remainder = player.inventory.add(stack);
       if (remainder) gameplay.dropFromPlayer(player, remainder);
     }
-    replaceCarryState(player, player.cursor, [null]);
+    replaceCarryState(player, player.cursor, [null, null]);
     player.inventoryDirty = true;
   }
 

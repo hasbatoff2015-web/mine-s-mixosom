@@ -260,18 +260,19 @@ describe('enchanting table recipe and transaction', () => {
       expectedInventoryRevision: 0,
     });
     expect(first.ok).toBe(true);
-    expect(getItemEnchantment(state.craftSlots[0])).toBe('sharpness');
+    expect(state.craftSlots[0]).toBeNull();
+    expect(getItemEnchantment(state.craftSlots[1])).toBe('sharpness');
     expect(countStorageItem(inventory, ItemId.EnchantmentShard)).toBe(10);
     expect(countStorageItem(inventory, ItemId.EnchantmentFlower)).toBe(5);
-    const again = applyEnchantmentToInput({
-      inventory,
-      inputStack: state.craftSlots[0] ?? null,
-      enchantmentId: 'durability',
-      gamemode: 'survival',
-      windowKind: 'enchanting-table',
+    const again = applyInventoryUiAction(state, {
+      type: 'inventory_action',
+      action: 'enchant',
+      enchantment: 'durability',
+      requestId: '33333333-3333-4333-8333-333333333333',
+      expectedInventoryRevision: 0,
     });
     expect(again.ok).toBe(false);
-    expect(again.reason).toBe('enchanted');
+    expect(getItemEnchantment(state.craftSlots[1])).toBe('sharpness');
     expect(countStorageItem(inventory, ItemId.EnchantmentShard)).toBe(10);
     expect(enchantmentCost('sword', 'fire_aspect')).toEqual({ shards: 15, flowers: 7 });
   });
@@ -390,5 +391,85 @@ describe('enchant protocol', () => {
       requestId: REQUEST,
       expectedInventoryRevision: 1,
     })).toEqual({ error: 'inventory_action.enchantment invalid' });
+  });
+});
+
+describe('enchanting output slot', () => {
+  function table() {
+    const inventory = new Inventory();
+    return {
+      inventory,
+      cursor: null as ItemStack | null,
+      craftSlots: [null, null] as Array<ItemStack | null>,
+      window: { kind: 'enchanting-table' as 'enchanting-table' | 'crafting-table', x: 1, y: 2, z: 3 },
+      gamemode: 'survival' as const,
+    };
+  }
+
+  function click(state: ReturnType<typeof table>, key: string, extra: { shift?: boolean } = {}) {
+    return applyInventoryUiAction(state, {
+      type: 'inventory_action',
+      action: 'click',
+      key,
+      button: 'left',
+      shift: extra.shift === true,
+    });
+  }
+
+  it('moves a successful enchant to the result and lets only that key take it', () => {
+    const state = table();
+    state.inventory.add(createItemStack(ItemId.EnchantmentShard, 20));
+    state.inventory.add(createItemStack(ItemId.EnchantmentFlower, 10));
+    state.craftSlots[0] = createItemStack(ItemId.IronPickaxe);
+    expect(applyInventoryUiAction(state, {
+      type: 'inventory_action',
+      action: 'enchant',
+      enchantment: 'efficiency',
+      requestId: REQUEST,
+      expectedInventoryRevision: 0,
+    }).ok).toBe(true);
+    expect(state.craftSlots[0]).toBeNull();
+    expect(getItemEnchantment(state.craftSlots[1])).toBe('efficiency');
+
+    expect(click(state, 'craft-1').ok).toBe(false);
+    expect(getItemEnchantment(state.craftSlots[1])).toBe('efficiency');
+    expect(applyInventoryUiAction(state, {
+      type: 'inventory_action', action: 'drop_slot', key: 'craft-1', all: true,
+    }).ok).toBe(false);
+    expect(applyInventoryUiAction(state, {
+      type: 'inventory_action', action: 'move_stack', sourceKey: 'craft-1', targetKey: 'inventory-0',
+    }).ok).toBe(false);
+    expect(applyInventoryUiAction(state, {
+      type: 'inventory_action', action: 'split_stack', key: 'craft-1', count: 1,
+    }).ok).toBe(false);
+    expect(state.craftSlots[1]).not.toBeNull();
+
+    state.cursor = createItemStack(ItemId.Stick, 1);
+    expect(click(state, 'result').ok).toBe(false);
+    expect(state.craftSlots[1]).not.toBeNull();
+    state.cursor = null;
+    expect(click(state, 'result').ok).toBe(true);
+    expect(state.craftSlots[1]).toBeNull();
+    expect(getItemEnchantment(state.cursor)).toBe('efficiency');
+    expect(state.inventory.slots.filter((stack) => stack?.itemId === ItemId.IronPickaxe)).toHaveLength(0);
+  });
+
+  it('keeps the result when a shift-click does not fit and still crafts on a crafting table', () => {
+    const state = table();
+    state.craftSlots[1] = createItemStack(ItemId.DiamondChestplate, 1, { metadata: { enchantment: 'protection' } });
+    for (let index = 0; index < 36; index += 1) state.inventory.setSlot(index, createItemStack('dirt', 64));
+    expect(click(state, 'result', { shift: true }).ok).toBe(false);
+    expect(getItemEnchantment(state.craftSlots[1])).toBe('protection');
+
+    const crafting = table();
+    crafting.window = { kind: 'crafting-table', x: 1, y: 2, z: 3 };
+    crafting.craftSlots = Array.from({ length: 9 }, () => null);
+    crafting.craftSlots[0] = createItemStack('oak_log', 1);
+    const crafted = applyInventoryUiAction(crafting, {
+      type: 'inventory_action', action: 'click', key: 'result', button: 'left',
+    });
+    expect(crafted.ok).toBe(true);
+    expect(crafting.cursor?.itemId).toBe('oak_planks');
+    expect(crafting.craftSlots[0]).toBeNull();
   });
 });

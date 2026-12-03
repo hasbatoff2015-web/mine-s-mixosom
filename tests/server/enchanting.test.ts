@@ -90,11 +90,13 @@ describe('server enchanting table', () => {
       };
       world.applyInventoryAction(player, message);
       world.applyInventoryAction(player, message);
-      expect(getItemEnchantment(player.craftSlots[0])).toBe('sharpness');
+      expect(player.craftSlots[0]).toBeNull();
+      expect(getItemEnchantment(player.craftSlots[1])).toBe('sharpness');
       expect(countStorageItem(player.inventory, ItemId.EnchantmentShard)).toBe(10);
       expect(countStorageItem(player.inventory, ItemId.EnchantmentFlower)).toBe(5);
       enchant(world, player, 'durability', '33333333-3333-4333-8333-333333333333');
-      expect(getItemEnchantment(player.craftSlots[0])).toBe('sharpness');
+      expect(player.craftSlots[0]).toBeNull();
+      expect(getItemEnchantment(player.craftSlots[1])).toBe('sharpness');
       expect(countStorageItem(player.inventory, ItemId.EnchantmentShard)).toBe(10);
     });
   });
@@ -281,5 +283,63 @@ describe('server enchanting table', () => {
     player.inventory.setSlot({ section: 'armor', slot: 'chest' }, null);
     expect(player.remoteInfo().equipment?.chest).toBeNull();
     expect(player.remoteInfo().presentation?.armor?.enchanted?.chest).toBe(false);
+  });
+
+  it('gives the result only through the result key and returns both slots once', async () => {
+    const { world, player } = await boot();
+    player.inventory.add(createItemStack(ItemId.EnchantmentShard, 20));
+    player.inventory.add(createItemStack(ItemId.EnchantmentFlower, 10));
+    player.craftSlots = [createItemStack(ItemId.IronSword), null];
+    const revision = player.inventoryRevision;
+    enchant(world, player, 'sharpness');
+    expect(player.craftSlots[0]).toBeNull();
+    expect(getItemEnchantment(player.craftSlots[1])).toBe('sharpness');
+    const take = {
+      type: 'inventory_action' as const,
+      action: 'click' as const,
+      key: 'result',
+      button: 'left' as const,
+      requestId: '66666666-6666-4666-8666-666666666666',
+      expectedInventoryRevision: player.inventoryRevision,
+    };
+    world.applyInventoryAction(player, take);
+    world.applyInventoryAction(player, take);
+    expect(getItemEnchantment(player.cursor)).toBe('sharpness');
+    expect(player.craftSlots[1]).toBeNull();
+    expect(player.inventory.slots.filter((stack) => stack?.itemId === ItemId.IronSword)).toHaveLength(0);
+    expect(countStorageItem(player.inventory, ItemId.EnchantmentShard)).toBe(10);
+
+    player.cursor = null;
+    player.craftSlots = [
+      createItemStack(ItemId.StoneSword),
+      createItemStack(ItemId.IronSword, 1, { metadata: { enchantment: 'sharpness' } }),
+    ];
+    world.applyInventoryAction(player, {
+      type: 'inventory_action',
+      action: 'click',
+      key: 'craft-1',
+      button: 'left',
+      requestId: '77777777-7777-4777-8777-777777777777',
+      expectedInventoryRevision: player.inventoryRevision,
+    });
+    expect(player.cursor).toBeNull();
+    expect(getItemEnchantment(player.craftSlots[1])).toBe('sharpness');
+    player.controller.teleport([80.5, 80, 80.5]);
+    world.applyInventoryAction(player, {
+      type: 'inventory_action',
+      action: 'click',
+      key: 'result',
+      button: 'left',
+      requestId: '88888888-8888-4888-8888-888888888888',
+      expectedInventoryRevision: player.inventoryRevision,
+    });
+    expect(getItemEnchantment(player.craftSlots[1])).toBe('sharpness');
+    expect(player.cursor).toBeNull();
+    player.controller.teleport([20.5, 80, 20.5]);
+    world.applyInventoryAction(player, { type: 'inventory_action', action: 'close' });
+    const returned = player.inventory.slots.filter((stack) => stack?.itemId === ItemId.IronSword || stack?.itemId === ItemId.StoneSword);
+    expect(returned).toHaveLength(2);
+    expect(player.craftSlots.every((stack) => stack === null)).toBe(true);
+    expect(revision).toBeGreaterThanOrEqual(0);
   });
 });

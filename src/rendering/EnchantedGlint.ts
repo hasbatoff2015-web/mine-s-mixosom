@@ -2,7 +2,16 @@ import * as THREE from 'three';
 
 const GLINT_NAME = 'enchant-glint';
 
-let glintTexture: THREE.Texture | undefined;
+export const GLINT_STRIPE_ALPHA = 82;
+export const GLINT_FIELD_ALPHA = 8;
+export const GLINT_SCROLL_SPEED = 0.07;
+/** Extra UV rotation for tools only. Armor and swords keep the base angle. */
+export const GLINT_TOOL_ROTATION = 40 * Math.PI / 180;
+
+type GlintVariant = 'standard' | 'tool';
+
+let standardTexture: THREE.Texture | undefined;
+let toolTexture: THREE.Texture | undefined;
 const glintMaterials = new Map<string, THREE.MeshBasicMaterial>();
 
 function createGlintTexture(): THREE.Texture {
@@ -10,12 +19,12 @@ function createGlintTexture(): THREE.Texture {
   const paint = (data: Uint8ClampedArray | Uint8Array): void => {
     for (let y = 0; y < size; y += 1) {
       for (let x = 0; x < size; x += 1) {
-        const stripe = ((x + y) % 16) < 5;
+        const stripe = ((x + y) % 20) < 3;
         const offset = (y * size + x) * 4;
-        data[offset] = stripe ? 186 : 120;
-        data[offset + 1] = stripe ? 120 : 70;
-        data[offset + 2] = 255;
-        data[offset + 3] = stripe ? 150 : 28;
+        data[offset] = stripe ? 158 : 96;
+        data[offset + 1] = stripe ? 112 : 72;
+        data[offset + 2] = stripe ? 206 : 140;
+        data[offset + 3] = stripe ? GLINT_STRIPE_ALPHA : GLINT_FIELD_ALPHA;
       }
     }
   };
@@ -49,9 +58,32 @@ function createGlintTexture(): THREE.Texture {
   return texture;
 }
 
-function sharedGlintTexture(): THREE.Texture {
-  glintTexture ??= createGlintTexture();
-  return glintTexture;
+function standardGlintTexture(): THREE.Texture {
+  standardTexture ??= createGlintTexture();
+  return standardTexture;
+}
+
+function toolGlintTexture(): THREE.Texture {
+  if (!toolTexture) {
+    toolTexture = standardGlintTexture().clone();
+    toolTexture.center.set(0.5, 0.5);
+    toolTexture.rotation = GLINT_TOOL_ROTATION;
+    toolTexture.needsUpdate = true;
+  }
+  return toolTexture;
+}
+
+function glintTextureFor(variant: GlintVariant): THREE.Texture {
+  return variant === 'tool' ? toolGlintTexture() : standardGlintTexture();
+}
+
+function glintVariant(mesh: THREE.Object3D): GlintVariant {
+  let current: THREE.Object3D | null = mesh;
+  while (current) {
+    if (current.userData.itemKind === 'tool') return 'tool';
+    current = current.parent;
+  }
+  return 'standard';
 }
 
 interface GlintSurface {
@@ -74,8 +106,8 @@ function glintSurface(source: THREE.Material | readonly THREE.Material[] | undef
   };
 }
 
-function surfaceKey(surface: GlintSurface): string {
-  return `${surface.polygonOffset ? 1 : 0}:${surface.polygonOffsetFactor}:${surface.polygonOffsetUnits}:${surface.side}`;
+function surfaceKey(surface: GlintSurface, variant: GlintVariant): string {
+  return `${variant}:${surface.polygonOffset ? 1 : 0}:${surface.polygonOffsetFactor}:${surface.polygonOffsetUnits}:${surface.side}`;
 }
 
 /**
@@ -83,13 +115,16 @@ function surfaceKey(surface: GlintSurface): string {
  * Materials are cached by depth settings and must not be mutated: armor pieces
  * with different polygon offsets cannot share one offset.
  */
-export function enchantGlintMaterial(source?: THREE.Material | readonly THREE.Material[]): THREE.MeshBasicMaterial {
+export function enchantGlintMaterial(
+  source?: THREE.Material | readonly THREE.Material[],
+  variant: GlintVariant = 'standard',
+): THREE.MeshBasicMaterial {
   const surface = glintSurface(source);
-  const key = surfaceKey(surface);
+  const key = surfaceKey(surface, variant);
   let material = glintMaterials.get(key);
   if (!material) {
     material = new THREE.MeshBasicMaterial({
-      map: sharedGlintTexture(),
+      map: glintTextureFor(variant),
       transparent: true,
       depthTest: true,
       depthWrite: false,
@@ -108,12 +143,14 @@ export function enchantGlintMaterial(source?: THREE.Material | readonly THREE.Ma
 }
 
 export function tickEnchantGlint(deltaSeconds: number): void {
-  const map = glintTexture;
-  if (!map || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
-  const step = deltaSeconds * 0.18;
-  map.offset.x = (map.offset.x + step) % 1;
-  map.offset.y = (map.offset.y - step * 0.65) % 1;
-  map.needsUpdate = true;
+  if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
+  const step = deltaSeconds * GLINT_SCROLL_SPEED;
+  for (const map of [standardTexture, toolTexture]) {
+    if (!map) continue;
+    map.offset.x = (map.offset.x + step) % 1;
+    map.offset.y = (map.offset.y - step * 0.65) % 1;
+    map.needsUpdate = true;
+  }
 }
 
 function isMesh(node: THREE.Object3D): node is THREE.Mesh {
@@ -121,7 +158,7 @@ function isMesh(node: THREE.Object3D): node is THREE.Mesh {
 }
 
 function placeGlint(glint: THREE.Mesh, mesh: THREE.Mesh, renderOrder: number): void {
-  const material = enchantGlintMaterial(mesh.material);
+  const material = enchantGlintMaterial(mesh.material, glintVariant(mesh));
   if (glint.material !== material) glint.material = material;
   glint.renderOrder = renderOrder;
   glint.position.set(0, 0, 0);
@@ -152,7 +189,7 @@ export function setEnchantGlint(root: THREE.Object3D, enchanted: boolean, render
       placeGlint(existing, mesh, order);
       continue;
     }
-    const glint = new THREE.Mesh(mesh.geometry, enchantGlintMaterial(mesh.material));
+    const glint = new THREE.Mesh(mesh.geometry, enchantGlintMaterial(mesh.material, glintVariant(mesh)));
     glint.name = GLINT_NAME;
     placeGlint(glint, mesh, order);
     mesh.add(glint);

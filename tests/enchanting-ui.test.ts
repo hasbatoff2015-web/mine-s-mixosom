@@ -194,4 +194,39 @@ describe('enchanting table dynamic body', () => {
     expect(stored?.querySelector('.durability')).toBeTruthy();
     expect(root.querySelector('[data-slot="inventory-1"] .enchant-glint')).toBeNull();
   });
+
+  it('puts the enchanted sword, tool, and armor in the right result slot', () => {
+    for (const itemId of [ItemId.IronSword, ItemId.IronPickaxe, ItemId.DiamondChestplate]) {
+      const inventory = new Inventory();
+      inventory.add(createItemStack(ItemId.EnchantmentShard, 5));
+      inventory.add(createItemStack(ItemId.EnchantmentFlower, 3));
+      const { root, ui } = openTable(inventory);
+      ui.applyAuthoritativeCursor(null, [createItemStack(itemId), null]);
+      expect(root.querySelector('.mc-enchant-preview'), itemId).toBeTruthy();
+      expect(root.querySelector('[data-slot="result"]'), itemId).toBeNull();
+      fire(root.querySelector('[data-enchant-offer="0"]')!);
+      fire(root.querySelector('[data-enchant-confirm]')!);
+      expect(root.querySelector('[data-slot="craft-0"] img'), itemId).toBeNull();
+      expect(root.querySelector('.mc-enchant-preview'), itemId).toBeNull();
+      const result = root.querySelector<HTMLElement>('[data-slot="result"]');
+      expect(result?.classList.contains('enchanted'), itemId).toBe(true);
+      expect(root.querySelector('.mc-enchant-cost')?.textContent).toContain('Заберите предмет справа');
+      expect(root.querySelector<HTMLButtonElement>('[data-enchant-confirm]')?.disabled, itemId).toBe(true);
+      const fromPoint = document.elementFromPoint.bind(document);
+      document.elementFromPoint = () => result;
+      document.elementsFromPoint = () => [result!];
+      try {
+        result!.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, cancelable: true, pointerId: 3, pointerType: 'mouse', button: 0, clientX: 16, clientY: 16,
+        }));
+        result!.dispatchEvent(new PointerEvent('pointerup', {
+          bubbles: true, cancelable: true, pointerId: 3, pointerType: 'mouse', button: 0, clientX: 16, clientY: 16,
+        }));
+      } finally {
+        document.elementFromPoint = fromPoint;
+      }
+      expect(root.querySelector('[data-slot="result"]'), itemId).toBeNull();
+      expect(root.querySelector('#cursor-stack img'), itemId).toBeTruthy();
+    }
+  });
 });
