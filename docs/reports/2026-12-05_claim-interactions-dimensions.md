@@ -69,4 +69,9 @@
 
 - Новые ограничения для фоновой жидкости/огня, падающих блоков и сущностей не вводились без решения игрового дизайна.
 - Merge и deploy не выполнялись; игровые данные и формат сохранения не менялись.
-- SHA и ссылка на PR добавляются после коммита и публикации ветки.
+
+## 7. Публикация
+
+- Ветка: `codex/claim-interaction-dimensions`.
+- Основной implementation-коммит: `5536f739` (`Protect claimed interactions across dimensions`).
+- Pull Request: https://github.com/hasbatoff2015-web/mine-s-mixosom/pull/152
