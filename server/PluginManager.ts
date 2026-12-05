@@ -41,7 +41,7 @@ export interface PlayerView {
   dimension(): 'overworld' | 'nether';
   snapshot(): PlayerSnapshot;
   teleport(x: number, y: number, z: number): boolean;
-  sendMessage(text: string): void;
+  sendMessage(text: string, kind?: 'system' | 'command' | 'error'): void;
   give(itemId: string, count: number, options?: { readonly durability?: number }): { given: number; leftover: number };
   /** Non-empty main, armor, and offhand stacks. Creation of a kit copies this and does not clear it. */
   contents(): readonly { itemId: string; count: number; durability?: number }[];

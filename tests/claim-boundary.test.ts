@@ -14,7 +14,7 @@ describe('claim boundary wireframe', () => {
   });
 
   it('depth-tests like world geometry and is about half the previous screen width', () => {
-    expect(CLAIM_BOUNDARY_EDGE_WIDTH_PX).toBe(3);
+    expect(CLAIM_BOUNDARY_EDGE_WIDTH_PX).toBe(1.5);
     const material = createClaimBoundaryMaterial();
     expect(material.depthTest).toBe(true);
     expect(material.depthWrite).toBe(true);

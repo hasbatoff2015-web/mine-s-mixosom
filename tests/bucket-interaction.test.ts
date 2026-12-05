@@ -196,6 +196,24 @@ describe('bucket interaction through canonical world/inventory', () => {
     expect(f.inventory.getSlot(0)?.itemId).toBe(ItemId.LavaBucket);
   });
 
+  it('does not pick up or place fluid when the exact voxel guard denies it', () => {
+    const f = fixture();
+    const guard = vi.fn(() => false);
+    f.context.canReplaceBlock = guard;
+    f.world.setBlock(4, 41, 4, BlockId.Water);
+    expect(f.pickup()).toBeUndefined();
+    expect(f.world.getBlock(4, 41, 4, false)).toBe(BlockId.Water);
+    expect(f.inventory.getSlot(0)?.itemId).toBe(ItemId.Bucket);
+    expect(guard).toHaveBeenCalledWith(4, 41, 4, BlockId.Water, BlockId.Air);
+
+    f.inventory.setSlot(0, createItemStack(ItemId.LavaBucket));
+    const hit = f.world.raycast(new Vector3(2.5, 42.5, 4.5), new Vector3(0, -1, 0), PLAYER_REACH);
+    expect(placeBucketFluid(f.context, hit)).toBeUndefined();
+    expect(f.world.getBlock(2, 41, 4, false)).toBe(BlockId.Air);
+    expect(f.inventory.getSlot(0)?.itemId).toBe(ItemId.LavaBucket);
+    expect(guard).toHaveBeenCalledWith(2, 41, 4, BlockId.Air, BlockId.Lava);
+  });
+
   it.each([[BlockId.Water, ItemId.WaterBucket, 5], [BlockId.Lava, ItemId.LavaBucket, 30]] as const)(
     'pouring into existing %s flow creates a source with a fresh %s deadline', (block, filled, delay) => {
       const f = fixture();

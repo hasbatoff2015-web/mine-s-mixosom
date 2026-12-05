@@ -1,5 +1,12 @@
 # Roadmap
 
+## 2026-12-05: Claim interaction and dimension hardening
+
+- [x] Server-authoritative protection covers every implemented interactive block, direct container packets, stale container sessions, bucket mutations, direct fire, and TNT priming.
+- [x] Overworld and Nether claims, containers, furnace sync, selection state, sign editing, boundaries, and exploded anchors use their authoritative dimension.
+- [x] One denial notice is emitted per held attempt; exact red Russian messages and 1.5 px claim wires are covered by regression tests.
+- [ ] Not merged. Not deployed.
+
 ## 2026-12-03: Dimension-aware AutoMine and holograms
 
 - [x] An AutoMine created in the Nether stores `worldId:nether`. Fill, reset, restore, and lighting use that world. An overworld player at the same coordinates is not evacuated.

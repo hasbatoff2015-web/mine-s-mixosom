@@ -5,8 +5,8 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import type { ServerClaimBoundaryMessage } from '../../shared/protocol';
 
 const EDGE_COLOR = 0xff0000;
-/** Screen-space CSS pixels. Previously 6; half that so the box is a thin wire. */
-export const CLAIM_BOUNDARY_EDGE_WIDTH_PX = 3;
+/** Screen-space CSS pixels. Half the previous 3 px wire. */
+export const CLAIM_BOUNDARY_EDGE_WIDTH_PX = 1.5;
 
 interface ClaimBoundaryVisual {
   claimId: string;
@@ -134,9 +134,13 @@ export class ClaimBoundaryRenderer {
     }
   }
 
-  dispose(): void {
+  clear(): void {
     for (const visual of this.visuals.values()) this.disposeVisual(visual);
     this.visuals.clear();
+  }
+
+  dispose(): void {
+    this.clear();
     this.material.dispose();
   }
 

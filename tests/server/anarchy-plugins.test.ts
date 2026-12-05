@@ -579,8 +579,10 @@ describe('Anarchy builtin plugins', () => {
     expect(breakShown[0]!.claimId.length).toBeGreaterThan(0);
     expect(ada.sink.payloads.filter(isBoundary)).toHaveLength(0);
     expect(bob.sink.payloads.some((payload) => {
-      const record = payload as { type?: string; text?: string };
-      return record.type === 'chat' && record.text === 'Здесь нельзя ломать блоки: территория занята.';
+      const record = payload as { type?: string; text?: string; kind?: string };
+      return record.type === 'chat'
+        && record.text === 'Здесь нельзя ломать блоки: территория запривачена другим игроком.'
+        && record.kind === 'error';
     })).toBe(true);
 
     bob.sink.payloads.length = 0;

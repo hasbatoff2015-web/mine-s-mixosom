@@ -1979,6 +1979,7 @@ export class Game {
     const atlas = this.atlas;
     const online = session.online;
     if (!atlas || !online) return;
+    this.claimBoundaries?.clear();
     session.dimension = message.dimension;
     this.scene.remove(session.worldRenderer.group);
     session.worldRenderer.dispose();

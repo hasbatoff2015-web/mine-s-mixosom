@@ -49,6 +49,8 @@ export interface BucketContext {
    * Shared SP/server use-path always passes the playable-world rule.
    */
   canMutateBlock?(x: number, z: number): boolean;
+  /** Optional authoritative guard for the exact source/destination voxel. */
+  canReplaceBlock?(x: number, y: number, z: number, previous: BlockId, next: BlockId): boolean;
 }
 
 function storeOrDrop(context: Pick<BucketContext, 'inventory' | 'onDrop'>, stack: ItemStack): void {
@@ -85,6 +87,8 @@ export function pickupFluidSource(
   const hit = world.raycast(origin, direction, reach, { stopOnLiquids: true });
   if (!hit || !isFluidSource(world, hit.x, hit.y, hit.z)) return undefined;
   if (context.canMutateBlock && !context.canMutateBlock(hit.x, hit.z)) return undefined;
+  if (context.canReplaceBlock
+    && !context.canReplaceBlock(hit.x, hit.y, hit.z, hit.block, BlockId.Air)) return undefined;
   const filled = createItemStack(hit.block === BlockId.Water ? ItemId.WaterBucket : ItemId.LavaBucket);
   const result = world.applyBlockBatch([{ x: hit.x, y: hit.y, z: hit.z, block: BlockId.Air }], {
     deferLighting: true,
@@ -117,6 +121,7 @@ export function placeBucketFluid(context: BucketContext, hit: VoxelHit | undefin
   if (context.canMutateBlock && !context.canMutateBlock(x, z)) return undefined;
   const block = stack.itemId === ItemId.WaterBucket ? BlockId.Water : BlockId.Lava;
   if (existing === block && isFluidSource(world, x, y, z)) return undefined;
+  if (context.canReplaceBlock && !context.canReplaceBlock(x, y, z, existing, block)) return undefined;
   const result = world.applyBlockBatch([{ x, y, z, block }], { deferLighting: true, lightOrigin: 'edit' });
   if (result.applied === 0 && existing !== block) return undefined;
   world.setBlockState(x, y, z, { fluidLevel: FLUID_SOURCE_LEVEL });
