@@ -78,6 +78,8 @@ export interface BlockBreakEvent extends Cancellable {
   readonly y: number;
   readonly z: number;
   readonly blockId: number;
+  /** One physical/network action attempt. Stable while the input button stays held. */
+  readonly attemptId?: number;
 }
 
 export interface BlockPlaceEvent extends Cancellable {
@@ -86,6 +88,8 @@ export interface BlockPlaceEvent extends Cancellable {
   readonly y: number;
   readonly z: number;
   readonly blockId: number;
+  /** One physical/network action attempt. */
+  readonly attemptId?: number;
 }
 
 export interface BlockBrokenEvent {
@@ -95,6 +99,8 @@ export interface BlockBrokenEvent {
   readonly y: number;
   readonly z: number;
   readonly blockId: number;
+  /** Authoritative world of the mutation. Missing legacy events are overworld. */
+  readonly dimension?: 'overworld' | 'nether';
   /** One accepted player break. Not coordinates. Absent for explosions. */
   readonly rewardEventId?: string;
 }
@@ -177,6 +183,10 @@ export interface PlayerInteractEvent extends Cancellable {
   readonly y: number;
   readonly z: number;
   readonly blockId: number;
+  /** One physical/network action attempt. */
+  readonly attemptId?: number;
+  /** Other cells belonging to the same multi-block object. */
+  readonly relatedCells?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
 }
 
 export interface ProjectileHitEvent {
@@ -319,12 +329,26 @@ export class EventBus {
     return cancellable({ playerId, x, y, z });
   }
 
-  createBlockBreak(playerId: string, x: number, y: number, z: number, blockId: number): BlockBreakEvent {
-    return cancellable({ playerId, x, y, z, blockId });
+  createBlockBreak(
+    playerId: string,
+    x: number,
+    y: number,
+    z: number,
+    blockId: number,
+    attemptId?: number,
+  ): BlockBreakEvent {
+    return cancellable({ playerId, x, y, z, blockId, ...(attemptId !== undefined ? { attemptId } : {}) });
   }
 
-  createBlockPlace(playerId: string, x: number, y: number, z: number, blockId: number): BlockPlaceEvent {
-    return cancellable({ playerId, x, y, z, blockId });
+  createBlockPlace(
+    playerId: string,
+    x: number,
+    y: number,
+    z: number,
+    blockId: number,
+    attemptId?: number,
+  ): BlockPlaceEvent {
+    return cancellable({ playerId, x, y, z, blockId, ...(attemptId !== undefined ? { attemptId } : {}) });
   }
 
   createPlayerDamage(playerId: string, amount: number, cause: string, attackerId?: string): PlayerDamageEvent {
@@ -354,8 +378,24 @@ export class EventBus {
     return cancellable({ playerId, outputId, count, ...(recipeId ? { recipeId } : {}) });
   }
 
-  createPlayerInteract(playerId: string, x: number, y: number, z: number, blockId: number): PlayerInteractEvent {
-    return cancellable({ playerId, x, y, z, blockId });
+  createPlayerInteract(
+    playerId: string,
+    x: number,
+    y: number,
+    z: number,
+    blockId: number,
+    attemptId?: number,
+    relatedCells?: readonly { readonly x: number; readonly y: number; readonly z: number }[],
+  ): PlayerInteractEvent {
+    return cancellable({
+      playerId,
+      x,
+      y,
+      z,
+      blockId,
+      ...(attemptId !== undefined ? { attemptId } : {}),
+      ...(relatedCells?.length ? { relatedCells } : {}),
+    });
   }
 
   createExplosion(

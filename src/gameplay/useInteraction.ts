@@ -172,6 +172,7 @@ export interface UseSimulationContext {
   >;
   readonly random?: RandomFn;
   allowInteract?(x: number, y: number, z: number, block: number): boolean;
+  allowBreak?(x: number, y: number, z: number, block: number): boolean;
   allowPlace?(x: number, y: number, z: number, block: number): boolean;
   enterVehicle?(cartId: string): boolean;
   readonly effects?: UseHostEffects;
@@ -1010,6 +1011,11 @@ function bucketContext(ctx: UseSimulationContext) {
     mode: ctx.gamemode,
     onDrop: (stack: ItemStack) => ctx.effects?.dropOverflow?.(stack),
     canMutateBlock: gameplayMayMutateBlock,
+    canReplaceBlock: (x: number, y: number, z: number, previous: BlockId, next: BlockId) => (
+      next === BlockId.Air
+        ? (ctx.allowBreak?.(x, y, z, previous) ?? true)
+        : (ctx.allowPlace?.(x, y, z, next) ?? true)
+    ),
   };
 }
 
@@ -1032,6 +1038,8 @@ function applyFlint(
   }
   if (action.type === 'prime-tnt-block') {
     if (!gameplayMayMutateBlock(action.x, action.z)) return;
+    const block = ctx.world.getBlock(action.x, action.y, action.z, false);
+    if (ctx.allowBreak && !ctx.allowBreak(action.x, action.y, action.z, block)) return;
     ctx.redstone.primeTnt(action.x, action.y, action.z);
     if (ctx.gamemode === 'survival') wearHeld(ctx);
     ctx.effects?.onFlintIgnite?.();
@@ -1047,6 +1055,7 @@ function igniteCell(ctx: UseSimulationContext, x: number, y: number, z: number):
   if (!gameplayMayMutateBlock(x, z)) return false;
   const block = ctx.world.getBlock(x, y, z, false);
   if (isTntBlock(block)) {
+    if (ctx.allowBreak && !ctx.allowBreak(x, y, z, block)) return false;
     ctx.redstone.primeTnt(x, y, z);
     return true;
   }
@@ -1059,9 +1068,11 @@ function igniteCell(ctx: UseSimulationContext, x: number, y: number, z: number):
   }
   const definition = getBlockDefinition(block);
   if (block !== BlockId.Air && definition.replaceable !== true) return false;
-  const teal = ctx.world.kind === 'nether'
+  const fire = ctx.world.kind === 'nether'
     && (ctx.world.generator as { biomeAt?: (bx: number, bz: number) => string }).biomeAt?.(x, z) === 'corrupted';
-  return ctx.world.setBlock(x, y, z, teal ? BlockId.CorruptedFire : BlockId.Fire);
+  const fireBlock = fire ? BlockId.CorruptedFire : BlockId.Fire;
+  if (ctx.allowPlace && !ctx.allowPlace(x, y, z, fireBlock)) return false;
+  return ctx.world.setBlock(x, y, z, fireBlock);
 }
 
 function insertTntCart(

@@ -633,7 +633,7 @@ export class AnarchyServer {
         this.world.sendTo(player, { type: 'pong', t: message.t, serverNow: Date.now() });
         return;
       case 'inventory_action':
-        this.world.applyInventoryAction(player, message);
+        this.world.applyInventoryAction(player, message, 'client');
         return;
       case 'interact': {
         const intent = blockIntentFromFields(message);

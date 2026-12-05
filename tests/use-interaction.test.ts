@@ -172,6 +172,25 @@ describe('shared placeFromHit (one simulation path)', () => {
     performUseHeld(ctx);
     expect(ctx.foodUseTicks).toBe(1);
   });
+
+  it('guards direct fire placement and TNT priming through claim-style callbacks', () => {
+    const { ctx, inventory, world } = simWorld();
+    const allowPlace = vi.fn(() => false);
+    const allowBreak = vi.fn(() => false);
+    ctx.allowPlace = allowPlace;
+    ctx.allowBreak = allowBreak;
+    inventory.setSlot(0, createItemStack(ItemId.FlintAndSteel));
+
+    performUseHeld(ctx);
+    expect(allowPlace).toHaveBeenCalledWith(5, 41, 5, BlockId.Fire);
+    expect(world.getBlock(5, 41, 5, false)).toBe(BlockId.Air);
+
+    world.setBlock(5, 40, 5, BlockId.Tnt);
+    Object.assign(ctx, { hit: { ...ctx.hit!, block: BlockId.Tnt } });
+    performUseHeld(ctx);
+    expect(allowBreak).toHaveBeenCalledWith(5, 40, 5, BlockId.Tnt);
+    expect(ctx.redstone.primeTnt).not.toHaveBeenCalled();
+  });
 });
 
 describe('online client does not simulate use', () => {

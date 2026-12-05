@@ -238,7 +238,7 @@ describe('Anarchy portal chest', () => {
     const look = lookAngles(joined.player.controller.position, x, y, z);
     joined.player.controller.yaw = look.yaw;
     joined.player.controller.pitch = look.pitch;
-    expect(world.interact(joined.player).ok).toBe(true);
+    expect(world.interact(joined.player)).toEqual({ ok: false, reason: 'protected' });
     expect(joined.player.window.kind).toBe('inventory');
   });
 
@@ -339,6 +339,13 @@ describe('Anarchy portal chest', () => {
 
     openPortalChest(world, ada.player, x + 1, y, z + 1);
     putDiamond(world, ada.player);
+    const protectedLook = lookAngles(bob.player.controller.position, x + 1, y, z + 1);
+    bob.player.controller.yaw = protectedLook.yaw;
+    bob.player.controller.pitch = protectedLook.pitch;
+    const denied = world.interact(bob.player);
+    expect(denied).toEqual({ ok: false, reason: 'protected' });
+    expect(bob.player.window.kind).toBe('inventory');
+    world.handleChat(ada.player, '/claim addmember Bob');
     openPortalChest(world, bob.player, x + 1, y, z + 1);
     expect(windowSlot(lastInventory(ada.sink), 0)?.itemId).toBe('diamond');
     expect(windowSlot(lastInventory(bob.sink), 0)).toBeNull();

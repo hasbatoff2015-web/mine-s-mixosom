@@ -44,6 +44,7 @@ import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld } from '../sr
 import {
   applesForBrokenLeaves,
   clearDoorBlocks,
+  doorHalves,
   daylightFactor,
   DEATH_DROP_SCATTER_MULTIPLIER,
   dropScatterVelocity,
@@ -96,7 +97,15 @@ import { getTntProfile } from '../src/world/tnt';
 import { volumeContains, type SelectionVolume } from './services/selection';
 import { isFluidBlock } from '../src/world/fluids';
 import type { VoxelHit, VoxelWorld } from '../src/world/World';
-import { bedRestPosition, clearBedBlocks, findBedOccupant, resolveBedRest, type BedRestState } from '../src/world/bed';
+import {
+  bedOtherCell,
+  bedRestPosition,
+  clearBedBlocks,
+  findBedOccupant,
+  isMatchingBedHalf,
+  resolveBedRest,
+  type BedRestState,
+} from '../src/world/bed';
 import { rayAabbDistance } from '../src/world/collision';
 import type { ClientInputMessage, ClientInventoryActionMessage, EntitySnapshot, GameMode, NetworkEntityEvent, WorldSoundEvent } from '../shared/protocol';
 import type { BlockTargetIntent, CombatActionDiagnostics, EntityUseAction } from '../shared/playerActions';
@@ -939,9 +948,12 @@ export class ServerGameplay {
       const lockReject = survivalFinishLockReject(player, x, y, z);
       if (lockReject) return { ok: false, reason: lockReject };
     }
-    const event = this.events.createBlockBreak(player.id, x, y, z, block);
+    const event = this.events.createBlockBreak(player.id, x, y, z, block, player.miningStartCommandSeq);
     this.events.emit('blockBreak', event);
-    if (event.cancelled) return { ok: false, reason: 'cancelled' };
+    if (event.cancelled) {
+      clearMiningLock(player);
+      return { ok: false, reason: 'cancelled' };
+    }
     const harvestable = player.gamemode !== 'survival'
       || canHarvestBlock(definition, miningToolFromItemId(player.inventory.getSlot(player.selectedSlot)?.itemId));
     this.releaseContents(player, x, y, z, block);
@@ -953,6 +965,7 @@ export class ServerGameplay {
       playerId: player.id,
       x, y, z,
       blockId: block,
+      dimension: this.dimension,
       rewardEventId,
     });
     if (player.gamemode === 'survival' && harvestable) {
@@ -1021,7 +1034,7 @@ export class ServerGameplay {
     } else {
       hit = this.lookHit(player);
     }
-    const placed = placeBlockAt(this.useContext(player, hit), x, y, z, requestedBlock, hit);
+    const placed = placeBlockAt(this.useContext(player, hit, player.selectedSlot, commandSeq), x, y, z, requestedBlock, hit);
     if (placed.ok && player.gamemode === 'creative') {
       const held = player.inventory.getSlot(player.selectedSlot);
       if (held && requiresUniqueItemIdentity(held.itemId) && !readItemInstanceId(held)) {
@@ -1090,7 +1103,7 @@ export class ServerGameplay {
         if (filled) { player.inventoryDirty = true; player.presentSwing?.(); return { ok: true }; }
       }
     }
-    performUseHeld(this.useContext(player, hit, selectedSlot));
+    performUseHeld(this.useContext(player, hit, selectedSlot, commandSeq));
     if ((player.bowUseTicks === 1 && beforeBow !== 1) || (player.foodUseTicks === 1 && beforeFood !== 1)) {
       if (player.bowUseTicks === 1) player.foodUseTicks = 0;
       if (player.foodUseTicks === 1) player.bowUseTicks = 0;
@@ -1225,7 +1238,12 @@ export class ServerGameplay {
     return { ok: true };
   }
 
-  private useContext(player: GameplayPlayer, hit?: VoxelHit, selectedSlot = player.selectedSlot): UseSimulationContext {
+  private useContext(
+    player: GameplayPlayer,
+    hit?: VoxelHit,
+    selectedSlot = player.selectedSlot,
+    attemptId?: number,
+  ): UseSimulationContext {
     const gameplay = this;
     let useSlot = selectedSlot;
     return {
@@ -1253,13 +1271,42 @@ export class ServerGameplay {
       random: this.random,
       mintInstanceId: () => globalThis.crypto.randomUUID(),
       allowInteract: (x, y, z, block) => {
-        const event = gameplay.events.createPlayerInteract(player.id, x, y, z, block);
+        const relatedCells: Array<{ x: number; y: number; z: number }> = [];
+        if (block === BlockId.OakDoor) {
+          const halves = doorHalves(gameplay.world, x, y, z);
+          for (const doorY of [halves.lowerY, halves.upperY]) {
+            if (doorY !== y) relatedCells.push({ x, y: doorY, z });
+          }
+        } else if (block === BlockId.WhiteBed) {
+          const state = gameplay.world.getBlockState(x, y, z);
+          if (state && isMatchingBedHalf(gameplay.world, x, y, z, state)) {
+            const other = bedOtherCell(x, y, z, state);
+            if (other) relatedCells.push(other);
+          }
+        }
+        const event = gameplay.events.createPlayerInteract(
+          player.id,
+          x,
+          y,
+          z,
+          block,
+          attemptId,
+          relatedCells,
+        );
         gameplay.events.emit('playerInteract', event);
+        if (event.cancelled) gameplay.pendingUseReject = 'protected';
+        return !event.cancelled;
+      },
+      allowBreak: (x, y, z, block) => {
+        const event = gameplay.events.createBlockBreak(player.id, x, y, z, block, attemptId);
+        gameplay.events.emit('blockBreak', event);
+        if (event.cancelled) gameplay.pendingUseReject = 'protected';
         return !event.cancelled;
       },
       allowPlace: (x, y, z, block) => {
-        const event = gameplay.events.createBlockPlace(player.id, x, y, z, block);
+        const event = gameplay.events.createBlockPlace(player.id, x, y, z, block, attemptId);
         gameplay.events.emit('blockPlace', event);
+        if (event.cancelled) gameplay.pendingUseReject = 'protected';
         return !event.cancelled;
       },
       enterVehicle: (cartId) => gameplay.enterVehicle(player, cartId),
@@ -1972,6 +2019,7 @@ export class ServerGameplay {
         y: entry.y,
         z: entry.z,
         blockId: entry.previous,
+        dimension: this.dimension,
       });
       const paintingItemId = collectiblePaintingDropItemId(entry.previous, entry.previousState);
       if (!paintingItemId) continue;

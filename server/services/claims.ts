@@ -36,6 +36,10 @@ export const DEFAULT_CLAIM_FLAGS: Record<ClaimFlag, boolean> = {
   'item-pickup': true,
 };
 
+export const CLAIM_BREAK_DENIED_MESSAGE = 'Здесь нельзя ломать блоки: территория запривачена другим игроком.';
+export const CLAIM_PLACE_DENIED_MESSAGE = 'Здесь нельзя ставить блоки: территория запривачена другим игроком.';
+export const CLAIM_INTERACT_DENIED_MESSAGE = 'Здесь нельзя взаимодействовать с объектами: территория запривачена другим игроком.';
+
 export type ClaimAnchorBlock = 'iron_block' | 'gold_block' | 'diamond_block';
 
 export interface ClaimAnchor {
@@ -130,6 +134,43 @@ export function isTrusted(claim: Claim, playerId: string): boolean {
   return claim.members.some((member) => member === id);
 }
 
+export interface ClaimAccessOptions {
+  readonly bypass: boolean;
+  readonly isClanMember?: (clanId: string, playerId: string) => boolean;
+  readonly flag?: ClaimFlag;
+}
+
+function trustedForAccess(claim: Claim, playerId: string, options: ClaimAccessOptions): boolean {
+  return isTrusted(claim, playerId)
+    || (!!claim.clanId && options.isClanMember?.(claim.clanId, playerId) === true);
+}
+
+/** Shared authoritative access rule for build flags and interactive objects. */
+export function canAccessClaims(
+  claims: readonly Claim[],
+  playerId: string,
+  options: ClaimAccessOptions,
+): boolean {
+  if (claims.length === 0 || options.bypass) return true;
+  if (options.flag && effectiveFlag(claims, options.flag)) return true;
+  const setter = options.flag ? flagSetter(claims, options.flag) : undefined;
+  if (setter) return trustedForAccess(setter, playerId, options);
+  if (!options.flag) return claims.every((claim) => trustedForAccess(claim, playerId, options));
+  return claims.some((claim) => trustedForAccess(claim, playerId, options));
+}
+
+/** Boundaries that explain a denied interaction without introducing a new claim flag. */
+export function interactionProtectionSources(
+  claims: readonly Claim[],
+  playerId: string,
+  options: Pick<ClaimAccessOptions, 'isClanMember'> = {},
+): Claim[] {
+  return sortClaimsByPriority(claims).filter((claim) => !trustedForAccess(claim, playerId, {
+    bypass: false,
+    ...options,
+  }));
+}
+
 export function canonicalClaimOwner(owner: string): string {
   const trimmed = owner.trim();
   if (trimmed === WORLD_EVENT_CLAIM_OWNER) return trimmed;
@@ -184,13 +225,16 @@ export function protectionSources(
  * Keep those stored booleans as explicit so previous behaviour is preserved.
  * Drop `fire-spread`. Default priority 0.
  */
-export function migrateClaim(raw: unknown): Claim | undefined {
+export function migrateClaim(raw: unknown, fallbackWorldId?: string): Claim | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const record = raw as Record<string, unknown>;
   if (typeof record.id !== 'string' || typeof record.name !== 'string' || typeof record.owner !== 'string') {
     return undefined;
   }
-  if (typeof record.worldId !== 'string' || !isVolume(record.volume)) return undefined;
+  const worldId = typeof record.worldId === 'string' && record.worldId.trim()
+    ? record.worldId
+    : fallbackWorldId;
+  if (!worldId || !isVolume(record.volume)) return undefined;
   const members = Array.isArray(record.members)
     ? record.members
       .filter((member): member is string => typeof member === 'string')
@@ -203,7 +247,7 @@ export function migrateClaim(raw: unknown): Claim | undefined {
     id: record.id,
     name: record.name,
     owner: canonicalClaimOwner(record.owner),
-    worldId: record.worldId,
+    worldId,
     volume: anchor
       ? claimAnchorVolume(anchor.x, anchor.y, anchor.z, anchor.block)
       : record.volume,
@@ -215,10 +259,12 @@ export function migrateClaim(raw: unknown): Claim | undefined {
   };
 }
 
-export function migrateClaimStore(raw: unknown): ClaimStore {
+export function migrateClaimStore(raw: unknown, fallbackWorldId?: string): ClaimStore {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { claims: [] };
   const claims = Array.isArray((raw as { claims?: unknown }).claims)
-    ? (raw as { claims: unknown[] }).claims.map(migrateClaim).filter((claim): claim is Claim => Boolean(claim))
+    ? (raw as { claims: unknown[] }).claims
+      .map((claim) => migrateClaim(claim, fallbackWorldId))
+      .filter((claim): claim is Claim => Boolean(claim))
     : [];
   const blockClaimSeq = migrateBlockClaimSeq((raw as { blockClaimSeq?: unknown }).blockClaimSeq);
   return blockClaimSeq ? { claims, blockClaimSeq } : { claims };

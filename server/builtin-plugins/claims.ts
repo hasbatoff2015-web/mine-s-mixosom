@@ -1,5 +1,6 @@
 import { BlockId } from '../../src/blocks';
 import { dimensionWorldId } from '../../src/world/dimension';
+import { isUseTargetBlock } from '../../src/world/blockInteraction';
 import type { Plugin } from '../PluginManager';
 import { fail, isConsoleSender, ok } from '../commands';
 import {
@@ -18,13 +19,18 @@ import {
 } from '../services/eventProtection';
 import {
   CLAIM_FLAGS,
+  CLAIM_BREAK_DENIED_MESSAGE,
+  CLAIM_INTERACT_DENIED_MESSAGE,
+  CLAIM_PLACE_DENIED_MESSAGE,
   CLAIM_PRIORITY_DEFAULT,
+  canAccessClaims,
   clampClaimPriority,
   claimsAt,
   effectiveFlag,
   effectiveFlags,
   flagSetter,
   isTrusted,
+  interactionProtectionSources,
   migrateClaimMember,
   migrateClaimOwner,
   migrateClaimStore,
@@ -68,10 +74,13 @@ const HELP = {
 export function createClaimsPlugin(ctx: BuiltinPluginContext): Plugin {
   return {
     name: 'claims',
-    version: '1.2.0',
+    version: '1.3.0',
     apiVersion: 1,
     onEnable(api) {
-      const load = (): ClaimStore => migrateClaimStore(api.loadData<unknown>('claims', { claims: [] }));
+      const load = (): ClaimStore => migrateClaimStore(
+        api.loadData<unknown>('claims', { claims: [] }),
+        api.getWorld().worldId,
+      );
       const save = (store: ClaimStore) => api.saveData('claims', store);
       const ownerId = (playerId: string) => canonicalPlayerId(playerId);
       const worldIdFor = (playerId?: string) => dimensionWorldId(
@@ -103,15 +112,35 @@ export function createClaimsPlugin(ctx: BuiltinPluginContext): Plugin {
         playerId: string,
         playerName: string,
       ): boolean => {
-        if (effectiveFlag(claims, flag)) return true;
-        if (bypass(playerId, playerName)) return true;
-        const trusted = (claim: Claim) => (
-          isTrusted(claim, playerId)
-          || (!!claim.clanId && ctx.clan.isClanMember(claim.clanId, playerId))
-        );
-        const setter = flagSetter(claims, flag);
-        if (setter) return trusted(setter);
-        return claims.some(trusted);
+        return canAccessClaims(claims, playerId, {
+          bypass: bypass(playerId, playerName),
+          flag,
+          isClanMember: (clanId, id) => ctx.clan.isClanMember(clanId, id),
+        });
+      };
+
+      const deniedAttempts = new Map<string, { attemptId?: number; notices: number[] }>();
+      const notifyDenied = (
+        player: { id: string; sendMessage(text: string, kind?: 'system' | 'command' | 'error'): void },
+        action: 'break' | 'place' | 'interact',
+        attemptId: number | undefined,
+        text: string,
+      ): void => {
+        const key = `${player.id}:${action}`;
+        const now = Date.now();
+        const current = deniedAttempts.get(key) ?? { notices: [] };
+        if (attemptId !== undefined && current.attemptId === attemptId) return;
+        current.attemptId = attemptId;
+        current.notices = current.notices.filter((at) => now - at < 1_000);
+        // Normal input gets one event per physical attempt. This cap is only a
+        // backstop for clients that manufacture fresh action ids in a packet flood.
+        if (current.notices.length >= 4) {
+          deniedAttempts.set(key, current);
+          return;
+        }
+        current.notices.push(now);
+        deniedAttempts.set(key, current);
+        player.sendMessage(text, 'error');
       };
 
       const describeProtection = (
@@ -132,15 +161,23 @@ export function createClaimsPlugin(ctx: BuiltinPluginContext): Plugin {
         event: { cancel(): void },
         claims: readonly Claim[],
         flag: 'block-break' | 'block-place',
-        player: { id: string; name: string; sendMessage(text: string): void },
+        player: {
+          id: string;
+          name: string;
+          sendMessage(text: string, kind?: 'system' | 'command' | 'error'): void;
+        },
+        attemptId?: number,
       ): boolean => {
         if (allowFlag(claims, flag, player.id, player.name)) return false;
         event.cancel();
         const info = describeProtection(claims, flag, player.id);
         api.log(`${flag} deny ${player.name} overlap=${info.overlap} [${info.names}] effective=${info.flag} trusted=${info.trusted}`);
-player.sendMessage(flag === 'block-break'
-          ? 'Здесь нельзя ломать блоки: территория занята.'
-          : 'Здесь нельзя ставить блоки: территория занята.');
+        notifyDenied(
+          player,
+          flag === 'block-break' ? 'break' : 'place',
+          attemptId,
+          flag === 'block-break' ? CLAIM_BREAK_DENIED_MESSAGE : CLAIM_PLACE_DENIED_MESSAGE,
+        );
         ctx.claimBoundaries.showAll(player.id, protectionSources(claims, flag, player.id));
         return true;
       };
@@ -153,13 +190,13 @@ player.sendMessage(flag === 'block-break'
           api.log(`block-break skip-no-player id=${event.playerId} at=${event.x},${event.y},${event.z} overlap=${claims.length}`);
           return;
         }
-        denyBuild(event, claims, 'block-break', player);
+        denyBuild(event, claims, 'block-break', player, event.attemptId);
       });
       api.registerEvent('blockPlace', (event) => {
         const player = api.getPlayer(event.playerId);
         if (!player) return;
         const claims = overlapping(event.x, event.y, event.z, player.id);
-        if (claims.length > 0 && denyBuild(event, claims, 'block-place', player)) return;
+        if (claims.length > 0 && denyBuild(event, claims, 'block-place', player, event.attemptId)) return;
         const key = claimAnchorKey(event.blockId);
         if (!key) return;
         const volume = claimAnchorVolume(event.x, event.y, event.z, key);
@@ -180,6 +217,30 @@ player.sendMessage(flag === 'block-break'
         event.cancel();
         player.sendMessage(BLOCK_CLAIM_OVERLAP_MESSAGE);
         ctx.claimBoundaries.showAll(player.id, overlappingAnchors);
+      });
+      api.registerEvent('playerInteract', (event) => {
+        if (event.cancelled || !isUseTargetBlock(event.blockId as BlockId)) return;
+        const player = api.getPlayer(event.playerId);
+        if (!player) return;
+        const found = new Map<string, Claim>();
+        for (const cell of [{ x: event.x, y: event.y, z: event.z }, ...(event.relatedCells ?? [])]) {
+          for (const claim of overlapping(cell.x, cell.y, cell.z, player.id)) found.set(claim.id, claim);
+        }
+        const claims = [...found.values()];
+        if (canAccessClaims(claims, player.id, {
+          bypass: bypass(player.id, player.name),
+          isClanMember: (clanId, id) => ctx.clan.isClanMember(clanId, id),
+        })) return;
+        event.cancel();
+        notifyDenied(player, 'interact', event.attemptId, CLAIM_INTERACT_DENIED_MESSAGE);
+        ctx.claimBoundaries.showAll(player.id, interactionProtectionSources(claims, player.id, {
+          isClanMember: (clanId, id) => ctx.clan.isClanMember(clanId, id),
+        }));
+      });
+      api.registerEvent('playerQuit', (event) => {
+        for (const key of deniedAttempts.keys()) {
+          if (key.startsWith(`${event.playerId}:`)) deniedAttempts.delete(key);
+        }
       });
       api.registerEvent('blockPlaced', (event) => {
         const key = claimAnchorKey(event.blockId);
@@ -235,7 +296,10 @@ player.sendMessage(flag === 'block-break'
       });
       api.registerEvent('blockBroken', (event) => {
         const store = load();
-        const claim = findClaimByAnchor(store.claims, worldIdFor(event.playerId), event.x, event.y, event.z);
+        const eventWorldId = event.playerId
+          ? worldIdFor(event.playerId)
+          : dimensionWorldId(api.getWorld().worldId, event.dimension ?? 'overworld');
+        const claim = findClaimByAnchor(store.claims, eventWorldId, event.x, event.y, event.z);
         if (!claim) return;
         if (event.playerId) {
           const allowed = isTrusted(claim, event.playerId)

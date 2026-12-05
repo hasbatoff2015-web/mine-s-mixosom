@@ -251,7 +251,13 @@ import {
 } from '../shared/duels';
 import type { NotificationCategory } from '../shared/notifications';
 import { ClaimBoundaryNetwork } from './services/claimBoundaries';
-import { migrateClaimStore } from './services/claims';
+import {
+  CLAIM_INTERACT_DENIED_MESSAGE,
+  canAccessClaims,
+  claimsAt,
+  interactionProtectionSources,
+  migrateClaimStore,
+} from './services/claims';
 import { ServerGameplay, type GameplayPlayer } from './gameplay';
 import { clearMiningLock, shouldKeepMiningLock } from './miningLock';
 import {
@@ -1112,13 +1118,13 @@ export class WorldInstance {
       retainStack: (playerId, stack) => this.retainHeldReturn(playerId, stack),
     });
     this.gameplay.loadRegularClaimVolumes = () => {
-      const store = migrateClaimStore(this.pluginStore.load('claims/claims', { claims: [] }));
+      const store = migrateClaimStore(this.pluginStore.load('claims/claims', { claims: [] }), this.worldId);
       return store.claims
         .filter((claim) => !claim.anchor && claim.worldId === this.worldId)
         .map((claim) => claim.volume);
     };
     this.netherGameplay.loadRegularClaimVolumes = () => {
-      const store = migrateClaimStore(this.pluginStore.load('claims/claims', { claims: [] }));
+      const store = migrateClaimStore(this.pluginStore.load('claims/claims', { claims: [] }), this.worldId);
       const netherId = dimensionWorldId(this.worldId, 'nether');
       return store.claims
         .filter((claim) => !claim.anchor && claim.worldId === netherId)
@@ -1798,7 +1804,7 @@ export class WorldInstance {
     if (window.kind === 'portal-chest') return player.portalChestRevision;
     if ((window.kind === 'chest' || window.kind === 'furnace')
       && window.x !== undefined && window.y !== undefined && window.z !== undefined) {
-      return this.world.containerRevision(window.kind, window.x, window.y, window.z);
+      return this.worldFor(player).containerRevision(window.kind, window.x, window.y, window.z);
     }
     return undefined;
   }
@@ -4004,7 +4010,7 @@ export class WorldInstance {
   }
 
   private loadClaimStore() {
-    return migrateClaimStore(this.pluginStore.load('claims/claims', { claims: [] }));
+    return migrateClaimStore(this.pluginStore.load('claims/claims', { claims: [] }), this.worldId);
   }
 
   private saveClaimStore(store: ReturnType<WorldInstance['loadClaimStore']>): void {
@@ -4838,7 +4844,59 @@ export class WorldInstance {
     });
   }
 
-  applyInventoryAction(player: ServerPlayer, action: ClientInventoryActionMessage): void {
+  private isWorldContainerWindow(window: InventoryWindow): boolean {
+    return window.kind === 'crafting-table'
+      || window.kind === 'chest'
+      || window.kind === 'furnace'
+      || (window.kind === 'portal-chest' && window.x !== undefined);
+  }
+
+  private closePlayerWindow(player: ServerPlayer): void {
+    if (player.window.kind === 'inventory') return;
+    this.gp(player).applyInventory(player, { type: 'inventory_action', action: 'close' });
+  }
+
+  private denyClaimWindowAction(
+    player: ServerPlayer,
+    action: ClientInventoryActionMessage,
+  ): boolean {
+    if (action.action === 'close') return false;
+    const window: InventoryWindow = action.action === 'open'
+      ? { kind: action.kind ?? 'inventory', x: action.x, y: action.y, z: action.z }
+      : player.window;
+    if (!this.isWorldContainerWindow(window)
+      || window.x === undefined || window.y === undefined || window.z === undefined) return false;
+    const claims = claimsAt(
+      this.loadClaimStore().claims,
+      dimensionWorldId(this.worldId, player.dimension),
+      window.x,
+      window.y,
+      window.z,
+    );
+    const clanMembership = (clanId: string, playerId: string) => this.clan.isClanMember(clanId, playerId);
+    if (canAccessClaims(claims, player.id, {
+      bypass: this.isOperator(player) || this.permissions.has(player.id, 'claim.admin'),
+      isClanMember: clanMembership,
+    })) return false;
+    if (action.action !== 'open') this.closePlayerWindow(player);
+    this.sendPlayerNotice(player, CLAIM_INTERACT_DENIED_MESSAGE, 'error');
+    this.claimBoundaries.showAll(player.id, interactionProtectionSources(claims, player.id, {
+      isClanMember: clanMembership,
+    }));
+    return true;
+  }
+
+  applyInventoryAction(
+    player: ServerPlayer,
+    action: ClientInventoryActionMessage,
+    source: 'client' | 'internal' = 'internal',
+  ): void {
+    // World containers are opened by the authoritative block_use path. The
+    // only client-originated generic open request is the player's inventory.
+    if (source === 'client' && action.action === 'open' && action.kind !== 'inventory') {
+      this.flushPlayerInventory(player);
+      return;
+    }
     if (isMutatingInventoryAction(action) && action.requestId) {
       const decision = player.inventoryRequests.take(action.requestId, inventoryIntentHash(action));
       if (decision === 'conflict') this.noteInventoryConflict(player);
@@ -4846,6 +4904,10 @@ export class WorldInstance {
         this.flushPlayerInventory(player);
         return;
       }
+    }
+    if (this.denyClaimWindowAction(player, action)) {
+      this.flushPlayerInventory(player);
+      return;
     }
     if (this.abandonDestroyedContainer(player)) {
       this.flushPlayerInventory(player);
@@ -4869,11 +4931,11 @@ export class WorldInstance {
     const window = player.window;
     if (chest && window.x !== undefined && window.y !== undefined && window.z !== undefined
       && this.slotSignature(chest.slots) !== chestBefore) {
-      this.world.bumpContainerRevision('chest', window.x, window.y, window.z);
+      this.worldFor(player).bumpContainerRevision('chest', window.x, window.y, window.z);
     }
     if (furnace && window.x !== undefined && window.y !== undefined && window.z !== undefined
       && this.slotSignature(furnace.slots) !== furnaceBefore) {
-      this.world.bumpContainerRevision('furnace', window.x, window.y, window.z);
+      this.worldFor(player).bumpContainerRevision('furnace', window.x, window.y, window.z);
     }
     this.dirty = true;
     this.flushBlockChanges();
@@ -5639,7 +5701,13 @@ export class WorldInstance {
       const { x, y, z } = player.pendingSignEdit;
       player.pendingSignEdit = undefined;
       if (this.worldFor(player).getBlock(x, y, z, false) === BlockId.OakSign) {
-        this.sendTo(player, { type: 'sign_editor', x, y, z, lines: this.world.signText(x, y, z) ?? EMPTY_SIGN_LINES });
+        this.sendTo(player, {
+          type: 'sign_editor',
+          x,
+          y,
+          z,
+          lines: this.worldFor(player).signText(x, y, z) ?? EMPTY_SIGN_LINES,
+        });
       }
     }
     return result;
@@ -7022,7 +7090,8 @@ export class WorldInstance {
         player.furnaceSyncSignature = undefined;
         continue;
       }
-      const furnace = this.world.furnaces.get(blockKey(window.x, window.y, window.z));
+      const world = this.worldFor(player);
+      const furnace = world.furnaces.get(blockKey(window.x, window.y, window.z));
       const slots = furnace?.slots ?? [null, null, null];
       const burnTime = furnace?.burnTime ?? 0;
       const burnTotal = furnace?.burnTotal ?? 0;
@@ -7041,7 +7110,7 @@ export class WorldInstance {
         burnTime,
         burnTotal,
         cookTime,
-        containerRevision: this.world.containerRevision('furnace', window.x, window.y, window.z),
+        containerRevision: world.containerRevision('furnace', window.x, window.y, window.z),
       });
     }
   }
@@ -7050,6 +7119,7 @@ export class WorldInstance {
   private flushSharedContainerViewers(actor: ServerPlayer): void {
     for (const other of this.players.values()) {
       if (other.id === actor.id || !other.connected) continue;
+      if (other.dimension !== actor.dimension) continue;
       if (!sameSharedContainerWindow(actor.window, other.window)) continue;
       this.flushPlayerInventory(other, true);
     }
@@ -7091,6 +7161,11 @@ export class WorldInstance {
   ): boolean {
     const from = player.dimension;
     if (from !== dimension) {
+      this.closePlayerWindow(player);
+      player.pendingSignEdit = undefined;
+      player.furnaceSyncSignature = undefined;
+      this.selection.clear(player.id);
+      this.flushPlayerInventory(player, true);
       this.movePetsWith(player, dimension, x, y, z);
       this.removeCosmeticPetRuntime(player.id);
       this.broadcastDimension(from, { type: 'player_left', playerId: player.id }, player.id);
@@ -7870,13 +7945,13 @@ export class WorldInstance {
       dimension: () => player.dimension,
       snapshot: () => player.snapshot(),
       teleport: (x: number, y: number, z: number) => this.hardRelocatePlayer(player, x, y, z),
-      sendMessage: (text: string) => {
+      sendMessage: (text: string, kind: 'system' | 'command' | 'error' = 'system') => {
         instance.sendTo(player, {
           type: 'chat',
           from: 'server',
           playerId: 'server',
           text,
-          kind: 'system',
+          kind,
         });
       },
       give: (itemId: string, count: number, options?: { readonly durability?: number }) => {

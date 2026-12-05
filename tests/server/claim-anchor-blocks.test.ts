@@ -285,7 +285,7 @@ describe('Anarchy claim-anchor blocks', () => {
     bob.sink.payloads.length = 0;
     ada.sink.payloads.length = 0;
     expect(world.tryPlace(bob.player, x + 2, y, z, BlockId.Dirt)).toEqual({ ok: false, reason: 'cancelled' });
-    expect(resultLines(bob.sink)).toContain('Здесь нельзя ставить блоки: территория занята.');
+    expect(resultLines(bob.sink)).toContain('Здесь нельзя ставить блоки: территория запривачена другим игроком.');
     expect(boundaryPackets(bob.sink)).toEqual([expect.objectContaining({
       type: 'claim_boundary',
       name: '1',
@@ -381,7 +381,7 @@ describe('Anarchy claim-anchor blocks', () => {
 
     bob.sink.payloads.length = 0;
     expect(placeAnchor(world, bob.player, x + 84, y, z + 4, BlockId.DiamondBlock)).toEqual({ ok: false, reason: 'cancelled' });
-    expect(resultLines(bob.sink)).toContain('Здесь нельзя ставить блоки: территория занята.');
+    expect(resultLines(bob.sink)).toContain('Здесь нельзя ставить блоки: территория запривачена другим игроком.');
     expect(world.world.getBlock(x + 84, y, z + 4)).toBe(BlockId.Air);
     expect(boundaryPackets(bob.sink)).toEqual([expect.objectContaining({
       name: 'garden',
@@ -592,7 +592,7 @@ describe('Anarchy claim-anchor blocks', () => {
     bob.sink.payloads.length = 0;
     prepareCell(world, bob.player, x + 83, y, z);
     expect(world.tryPlace(bob.player, x + 83, y, z, BlockId.Dirt)).toEqual({ ok: false, reason: 'cancelled' });
-    expect(resultLines(bob.sink)).toContain('Здесь нельзя ставить блоки: территория занята.');
+    expect(resultLines(bob.sink)).toContain('Здесь нельзя ставить блоки: территория запривачена другим игроком.');
 
     detonateTntBeside(world, x + 83, y, z);
     expect(world.world.getBlock(x + 82, y, z)).toBe(BlockId.Air);
