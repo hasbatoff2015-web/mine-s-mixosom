@@ -853,8 +853,7 @@ export class GameUI {
       <section class="screen menu-screen main-menu-screen">
         <div class="main-menu-layout">
           <div class="megacraft-logo" aria-label="Мегакрафт Онлайн">
-            <span class="megacraft-logo__title">МЕГАКРАФТ</span>
-            <span class="megacraft-logo__subtitle">ОНЛАЙН</span>
+            <img class="megacraft-logo__image" src="${import.meta.env.BASE_URL}ui/megacraft-logo.png" alt="Мегакрафт Онлайн" draggable="false" />
           </div>
           <div class="main-menu-center">
             <div class="menu-stack main-menu-actions">
@@ -867,6 +866,9 @@ export class GameUI {
               <canvas class="character-preview-canvas" data-character-preview width="280" height="360" aria-hidden="true"></canvas>
               <button class="game-button primary" data-action="select-skin">Выбрать скин</button>
             </aside>
+          </div>
+          <div class="studio-logo" aria-label="59 Studios">
+            <img class="studio-logo__image" src="${import.meta.env.BASE_URL}ui/59-studios-logo.png" alt="59 Studios" draggable="false" />
           </div>
         </div>
       </section>`);
@@ -1104,8 +1106,9 @@ export class GameUI {
         <header class="menu-heading"><div><span class="eyebrow">Список серверов</span><h1>Играть онлайн</h1></div><span class="mock-badge">${this.escape(this.onlineEndpointBadge())}</span></header>
         <form class="online-nickname-editor" id="online-nickname-form" autocomplete="off" novalidate>
           <div class="online-nickname-controls">
+            <label for="online-nickname">Имя игрока:</label>
             <input id="online-nickname" name="nickname" type="text" inputmode="text" placeholder="Ваш ник" aria-label="Ваш ник" aria-describedby="online-nickname-message" minlength="${MIN_PLAYER_NAME_LENGTH}" maxlength="${MAX_PLAYER_NAME_LENGTH}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
-            <button type="submit" class="game-button">Изменить</button>
+            <button type="submit" class="game-button">Применить</button>
           </div>
           <small class="online-nickname-message" id="online-nickname-message" aria-live="polite">${ONLINE_NICKNAME_HINT}</small>
         </form>
@@ -1124,8 +1127,8 @@ export class GameUI {
         <footer class="menu-footer server-menu-footer">
           <p class="server-reach-note" data-server-note role="status" hidden></p>
           <div class="server-menu-actions">
-            <button type="button" class="game-button primary" data-action="connect">Подключиться</button>
             <button type="button" class="game-button" data-action="back">Назад</button>
+            <button type="button" class="game-button primary" data-action="connect">Подключиться</button>
           </div>
         </footer>
       </div></section>`, actions.back);

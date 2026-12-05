@@ -289,7 +289,7 @@ textarea,
 #loading-screen {
   background:
     linear-gradient(rgba(3, 10, 14, 0.72), rgba(3, 10, 14, 0.9)),
-    url('/ui/frontier-menu-background.png') center / cover no-repeat;
+    url('/ui/menu-background.png') center / cover no-repeat;
   backdrop-filter: none;
 }
 
@@ -5360,7 +5360,7 @@ textarea,
   padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   background:
     linear-gradient(rgba(5, 8, 7, 0.46), rgba(4, 6, 5, 0.68)),
-    url('/ui/frontier-menu-background.png') center / cover no-repeat;
+    url('/ui/menu-background.png') center / cover no-repeat;
   backdrop-filter: none;
   color: var(--menu-ink);
   font-family: var(--font-ui);
@@ -5397,41 +5397,7 @@ textarea,
   max-width: calc(100vw - 24px);
   margin: 0;
   text-align: center;
-  transform: perspective(700px) rotateX(4deg);
   filter: drop-shadow(0 10px 4px rgba(0, 0, 0, 0.48));
-}
-
-.megacraft-logo span {
-  display: block;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-synthesis: none;
-  white-space: nowrap;
-}
-
-.megacraft-logo__title {
-  color: #d8dad6;
-  font-size: clamp(64px, 7.8vw, 128px);
-  letter-spacing: -0.04em;
-  line-height: 1.05;
-  -webkit-text-stroke: clamp(1px, 0.15vw, 3px) #171717;
-  text-shadow:
-    0 4px 0 #7c8079,
-    0 8px 0 #3c3e3a,
-    0 12px 0 #141414;
-}
-
-.megacraft-logo__subtitle {
-  margin-top: 6px;
-  color: #d2dc62;
-  font-size: clamp(26px, 3.2vw, 46px);
-  letter-spacing: 0.08em;
-  line-height: 1.05;
-  -webkit-text-stroke: clamp(1px, 0.08vw, 2px) #1c240c;
-  text-shadow:
-    0 2px 0 #6a7828,
-    0 4px 0 #2a320e,
-    0 6px 0 #101408;
 }
 
 .main-menu-center {
@@ -5850,7 +5816,7 @@ textarea,
   place-items: center;
   background:
     linear-gradient(rgba(2, 4, 3, 0.7), rgba(2, 4, 3, 0.78)),
-    url('/ui/frontier-menu-background.png') center / cover no-repeat;
+    url('/ui/menu-background.png') center / cover no-repeat;
 }
 
 .menu-window {
@@ -6822,15 +6788,6 @@ textarea,
     margin: 0;
   }
 
-  .megacraft-logo__title {
-    font-size: clamp(28px, 9vw, 48px);
-  }
-
-  .megacraft-logo__subtitle {
-    margin-top: 4px;
-    font-size: clamp(13px, 3.6vw, 20px);
-  }
-
   .character-preview-canvas {
     height: min(280px, 34vh);
   }
@@ -6866,14 +6823,6 @@ textarea,
     min-height: 0;
     row-gap: 16px;
     padding-bottom: 0;
-  }
-
-  .megacraft-logo__title {
-    font-size: 72px;
-  }
-
-  .megacraft-logo__subtitle {
-    font-size: 28px;
   }
 
   .character-preview-canvas {
@@ -7304,4 +7253,569 @@ textarea,
   0%, 16% { opacity: 0; transform: rotate(var(--spark-angle)) translateX(0) scale(0.3); }
   25% { opacity: 1; }
   100% { opacity: 0; transform: rotate(var(--spark-angle)) translateX(220px) scale(0.2); }
+}
+
+/* Unified MegaCraft menu — dark forged panels with the lime portal accent. */
+.menu-screen {
+  --menu-green: #9bea24;
+  --menu-green-bright: #c5ff57;
+  --menu-green-deep: #315d13;
+  --menu-orange: #ff6a00;
+  --menu-panel: rgba(11, 13, 14, 0.94);
+  --menu-panel-soft: rgba(22, 24, 25, 0.92);
+  --menu-line: rgba(198, 205, 211, 0.72);
+  isolation: isolate;
+  overflow: hidden;
+  background: #080b08;
+}
+
+.menu-screen::before {
+  position: absolute;
+  z-index: -2;
+  inset: -3%;
+  content: '';
+  background: url('/ui/menu-background.png') center / cover no-repeat;
+  transform: scale(1.035);
+  transform-origin: 50% 50%;
+  will-change: transform, filter;
+}
+
+.menu-screen::after {
+  z-index: -1;
+  background:
+    radial-gradient(circle at 74% 22%, rgba(255, 190, 92, 0.13), transparent 25%),
+    linear-gradient(90deg, rgba(1, 4, 2, 0.64) 0%, rgba(2, 5, 3, 0.17) 48%, rgba(0, 0, 0, 0.28) 100%),
+    linear-gradient(0deg, rgba(0, 0, 0, 0.24), transparent 42%, rgba(0, 0, 0, 0.12));
+}
+
+.main-menu-screen::before {
+  animation: menu-background-drift 20s ease-in-out infinite alternate;
+}
+
+.main-menu-screen::after {
+  animation: menu-light-breathe 8s ease-in-out infinite alternate;
+}
+
+.submenu-screen {
+  background: #080b08;
+}
+
+.submenu-screen::before {
+  inset: -7%;
+  filter: blur(12px) saturate(0.88) brightness(0.72);
+  transform: scale(1.08);
+}
+
+.submenu-screen::after {
+  background:
+    linear-gradient(rgba(2, 4, 3, 0.46), rgba(2, 4, 3, 0.64)),
+    radial-gradient(circle at 50% 42%, rgba(86, 129, 42, 0.1), transparent 58%);
+}
+
+@keyframes menu-background-drift {
+  0% { transform: scale(1.035) translate3d(-0.25%, -0.15%, 0); }
+  50% { transform: scale(1.047) translate3d(0.2%, 0.18%, 0); }
+  100% { transform: scale(1.04) translate3d(0.35%, -0.08%, 0); }
+}
+
+@keyframes menu-light-breathe {
+  from { opacity: 0.88; }
+  to { opacity: 1; }
+}
+
+.main-menu-layout {
+  grid-template-columns: minmax(360px, 620px) minmax(280px, 360px);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas:
+    'logo character'
+    'content character';
+  justify-content: space-between;
+  align-content: center;
+  align-items: center;
+  justify-items: stretch;
+  column-gap: clamp(54px, 9vw, 150px);
+  row-gap: clamp(20px, 4vh, 42px);
+  width: min(1500px, calc(100vw - 8vw));
+  min-height: 100%;
+  padding: clamp(28px, 5vh, 70px) 0 clamp(32px, 7vh, 86px);
+}
+
+.megacraft-logo {
+  grid-area: logo;
+  justify-self: start;
+  width: min(100%, 720px);
+  filter: drop-shadow(0 11px 5px rgba(0, 0, 0, 0.62));
+}
+
+.megacraft-logo__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+.main-menu-center {
+  display: contents;
+}
+
+.main-menu-actions {
+  grid-area: content;
+  align-self: start;
+  width: min(520px, 100%);
+  gap: clamp(13px, 1.8vh, 20px);
+}
+
+.character-panel,
+.menu-window {
+  border: 1px solid rgba(218, 223, 226, 0.72);
+  border-radius: 2px;
+  color: #f7f8f6;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.07), transparent 20%),
+    linear-gradient(180deg, rgba(28, 31, 31, 0.96), rgba(7, 9, 9, 0.97));
+  box-shadow:
+    0 0 0 4px rgba(5, 7, 7, 0.72),
+    0 0 0 5px rgba(174, 180, 184, 0.42),
+    inset 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 -18px 34px rgba(0, 0, 0, 0.36),
+    0 24px 70px rgba(0, 0, 0, 0.62);
+}
+
+.character-panel {
+  position: relative;
+  grid-area: character;
+  align-self: center;
+  gap: 12px;
+  min-width: 290px;
+  padding: 18px;
+  border-color: rgba(158, 234, 58, 0.86);
+  box-shadow:
+    0 0 0 4px rgba(5, 7, 7, 0.82),
+    0 0 0 6px rgba(96, 153, 35, 0.64),
+    inset 0 1px rgba(255, 255, 255, 0.13),
+    0 0 26px rgba(127, 219, 40, 0.18),
+    0 24px 70px rgba(0, 0, 0, 0.62);
+}
+
+.character-panel::before,
+.menu-window::before {
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  content: '';
+  pointer-events: none;
+}
+
+.character-panel h2 {
+  position: relative;
+  z-index: 1;
+  padding: 5px 0 9px;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.character-panel h2::before,
+.character-panel h2::after {
+  display: inline-block;
+  width: 40px;
+  height: 2px;
+  margin: 0 12px 4px;
+  background: linear-gradient(90deg, transparent, var(--menu-green));
+  content: '';
+}
+
+.character-panel h2::after {
+  background: linear-gradient(90deg, var(--menu-green), transparent);
+}
+
+.character-preview-canvas {
+  position: relative;
+  z-index: 1;
+  height: clamp(300px, 40vh, 420px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  background:
+    radial-gradient(ellipse at 50% 77%, rgba(129, 218, 54, 0.18), transparent 36%),
+    radial-gradient(circle at 50% 36%, rgba(255, 255, 255, 0.07), transparent 55%),
+    linear-gradient(180deg, rgba(14, 17, 17, 0.9), rgba(5, 7, 7, 0.92));
+}
+
+.studio-logo {
+  position: absolute;
+  right: max(8px, env(safe-area-inset-right));
+  bottom: max(4px, env(safe-area-inset-bottom));
+  width: clamp(130px, 14vw, 230px);
+  opacity: 0.9;
+  filter: drop-shadow(0 2px 6px #000);
+  pointer-events: none;
+  user-select: none;
+}
+
+.studio-logo__image {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+
+.menu-screen .game-button {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #6c7377;
+  border-radius: 2px;
+  color: #f8f8f5;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.11), transparent 22%),
+    linear-gradient(180deg, #292c2c, #111414 58%, #080a0a);
+  box-shadow:
+    0 0 0 3px rgba(4, 6, 6, 0.78),
+    inset 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 -2px rgba(0, 0, 0, 0.68),
+    0 7px 16px rgba(0, 0, 0, 0.35);
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 0 #000, 0 0 8px rgba(255, 255, 255, 0.1);
+  transition: border-color 120ms ease, box-shadow 120ms ease, filter 120ms ease, transform 80ms ease;
+}
+
+.main-menu-screen .main-menu-actions .game-button,
+.main-menu-screen .character-panel .game-button {
+  border-color: #77aa36;
+  box-shadow:
+    0 0 0 3px rgba(4, 6, 6, 0.82),
+    inset 4px 0 0 rgba(150, 236, 58, 0.72),
+    inset 0 1px rgba(255, 255, 255, 0.17),
+    0 0 18px rgba(116, 218, 41, 0.12),
+    0 8px 18px rgba(0, 0, 0, 0.48);
+}
+
+.main-menu-screen .main-menu-actions .game-button {
+  min-height: 86px;
+  padding: 15px 26px;
+  font-size: clamp(13px, 1.35vw, 19px);
+}
+
+.main-menu-screen .character-panel .game-button {
+  min-height: 56px;
+  font-size: 11px;
+}
+
+.menu-screen .game-button:hover,
+.menu-screen .game-button:focus-visible {
+  border-color: var(--menu-green-bright);
+  outline: none;
+  background:
+    linear-gradient(135deg, rgba(221, 255, 171, 0.16), transparent 26%),
+    linear-gradient(180deg, #314724, #172516 58%, #0c140b);
+  box-shadow:
+    0 0 0 3px rgba(4, 6, 6, 0.86),
+    inset 4px 0 0 var(--menu-green),
+    inset 0 1px rgba(255, 255, 255, 0.2),
+    0 0 22px rgba(134, 239, 51, 0.28),
+    0 8px 20px rgba(0, 0, 0, 0.48);
+  filter: brightness(1.08);
+}
+
+.menu-screen .game-button.primary {
+  border-color: #80b83b;
+  color: #fff;
+  background:
+    linear-gradient(135deg, rgba(217, 255, 159, 0.17), transparent 28%),
+    linear-gradient(180deg, #416927, #213e18 60%, #10250d);
+  box-shadow:
+    0 0 0 3px rgba(4, 6, 6, 0.82),
+    inset 4px 0 0 var(--menu-green),
+    inset 0 1px rgba(255, 255, 255, 0.2),
+    0 0 18px rgba(126, 223, 43, 0.2),
+    0 8px 18px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 2px 0 #13260b;
+}
+
+.menu-screen .game-button.danger {
+  border-color: #9c4a43;
+  background: linear-gradient(180deg, #5f302c, #281513);
+}
+
+.menu-window {
+  position: relative;
+  width: min(1180px, calc(100vw - 64px));
+  max-height: min(90dvh, 860px);
+  min-height: min(720px, calc(100dvh - 42px));
+}
+
+.menu-window.skin-selector-window {
+  width: min(1280px, calc(100vw - 42px));
+  height: min(840px, calc(100dvh - 30px));
+}
+
+.menu-heading {
+  min-height: 96px;
+  padding: 20px 28px;
+  border-bottom: 1px solid rgba(158, 234, 58, 0.36);
+  background:
+    linear-gradient(90deg, rgba(119, 190, 42, 0.08), transparent 42%),
+    linear-gradient(180deg, rgba(35, 38, 38, 0.98), rgba(13, 15, 15, 0.98));
+}
+
+.menu-heading h1,
+.menu-heading h2 {
+  color: #f8f8f5;
+  font-size: clamp(20px, 2.35vw, 32px);
+  text-shadow: 0 3px 0 #000, 0 0 12px rgba(255, 255, 255, 0.08);
+}
+
+.eyebrow,
+.server-list-toolbar-title {
+  color: var(--menu-green);
+}
+
+.menu-footer {
+  min-height: 86px;
+  padding: 16px 24px;
+  border-top: 1px solid rgba(158, 234, 58, 0.22);
+  background: linear-gradient(180deg, rgba(19, 21, 21, 0.98), rgba(6, 8, 8, 0.99));
+}
+
+.world-list,
+.server-list,
+.controls-scroll,
+.form-grid,
+.settings-grid {
+  padding: 22px 26px;
+  scrollbar-color: #79b932 #101310;
+}
+
+.world-row,
+.server-row,
+.setting-row,
+.control-list,
+.skin-card,
+.skin-pack-offer {
+  border-color: rgba(134, 145, 148, 0.52);
+  background:
+    linear-gradient(100deg, rgba(255, 255, 255, 0.06), transparent 28%),
+    linear-gradient(180deg, rgba(37, 40, 40, 0.94), rgba(14, 16, 16, 0.95));
+  box-shadow: inset 3px 0 0 rgba(113, 184, 45, 0.34), inset 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.world-row,
+.server-row {
+  min-height: 112px;
+  padding: 14px 18px;
+}
+
+.world-row:hover,
+.server-row:hover,
+.world-row:focus-visible,
+.server-row:focus-visible {
+  border-color: rgba(190, 255, 103, 0.8);
+  outline: none;
+  background:
+    linear-gradient(100deg, rgba(157, 235, 65, 0.12), transparent 36%),
+    linear-gradient(180deg, rgba(47, 55, 42, 0.96), rgba(17, 22, 16, 0.96));
+}
+
+.world-row.selected,
+.server-row.selected {
+  border-color: var(--menu-green);
+  background:
+    linear-gradient(90deg, rgba(124, 222, 42, 0.16), transparent 52%),
+    linear-gradient(180deg, rgba(38, 47, 34, 0.98), rgba(13, 19, 12, 0.98));
+  box-shadow:
+    inset 5px 0 0 var(--menu-green),
+    inset 0 1px rgba(255, 255, 255, 0.09),
+    0 0 16px rgba(126, 221, 41, 0.1);
+}
+
+.server-row {
+  --server-accent: var(--menu-green);
+  grid-template-columns: 76px minmax(0, 1fr) minmax(132px, auto);
+  gap: 20px;
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--server-accent) 72%, transparent), inset 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.server-row[data-server-id='anarchy'] { --server-accent: #ff5b55; }
+.server-row[data-server-id='survival'] { --server-accent: #54d6ff; }
+.server-row[data-server-id='peaceful'] { --server-accent: #9bea24; }
+
+.server-row.selected {
+  border-color: var(--server-accent);
+  box-shadow:
+    inset 5px 0 0 var(--server-accent),
+    inset 0 1px rgba(255, 255, 255, 0.09),
+    0 0 16px color-mix(in srgb, var(--server-accent) 18%, transparent);
+}
+
+.server-icon {
+  width: 68px;
+  height: 68px;
+  border-color: rgba(181, 190, 192, 0.54);
+  background: #0c0f0d;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.07), 0 5px 13px rgba(0, 0, 0, 0.4);
+}
+
+.server-row .server-icon {
+  border-color: color-mix(in srgb, var(--server-accent) 62%, #777);
+}
+
+.server-copy strong {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.server-online {
+  color: #f2f3ef;
+  font-weight: 700;
+}
+
+.signal-bars i.on {
+  background: linear-gradient(#c2ff52, #69d421);
+  box-shadow: 0 0 7px rgba(154, 244, 62, 0.5);
+}
+
+.online-nickname-editor {
+  padding: 14px 26px 12px;
+  border-bottom-color: rgba(158, 234, 58, 0.18);
+  background: rgba(11, 13, 13, 0.94);
+}
+
+.online-nickname-controls {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.online-nickname-controls label {
+  align-self: center;
+  color: #f3f4ef;
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 #000;
+}
+
+.online-nickname-editor input,
+.menu-screen .field input,
+.menu-screen .field select {
+  border-color: rgba(138, 147, 150, 0.62);
+  border-radius: 2px;
+  background: #080a09;
+  box-shadow: inset 3px 3px 8px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.online-nickname-editor input:focus,
+.menu-screen .field input:focus,
+.menu-screen .field select:focus {
+  border-color: var(--menu-green);
+  box-shadow: inset 3px 3px 8px rgba(0, 0, 0, 0.72), 0 0 10px rgba(140, 231, 53, 0.18);
+}
+
+.setting-row {
+  padding: 18px;
+}
+
+.setting-row input[type='range'],
+.setting-row input[type='checkbox'] {
+  accent-color: var(--menu-green);
+}
+
+.control-row kbd {
+  border-left-color: rgba(158, 234, 58, 0.36);
+  background: linear-gradient(#3c4b35, #1d271b);
+}
+
+.world-preview,
+.skin-card-preview {
+  border-color: rgba(158, 234, 58, 0.48);
+}
+
+.skin-card.selected {
+  outline-color: var(--menu-green-bright);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-menu-screen::before,
+  .main-menu-screen::after {
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) and (min-height: 521px) {
+  .main-menu-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas: 'logo' 'content' 'character';
+    align-content: start;
+    width: min(500px, calc(100vw - 30px));
+    padding: 14px 0 54px;
+    row-gap: 16px;
+  }
+
+  .megacraft-logo {
+    justify-self: center;
+  }
+
+  .main-menu-actions {
+    justify-self: center;
+    width: 100%;
+  }
+
+  .main-menu-screen .main-menu-actions .game-button {
+    min-height: 60px;
+  }
+
+  .character-panel {
+    justify-self: center;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .character-preview-canvas {
+    height: min(260px, 32vh);
+  }
+
+  .menu-window {
+    width: min(100%, calc(100vw - 24px));
+  }
+
+  .online-nickname-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .online-nickname-controls label {
+    grid-column: 1 / -1;
+  }
+
+  .world-actions {
+    align-items: stretch;
+    flex-direction: column-reverse;
+    gap: 10px;
+  }
+
+  .world-delete-action,
+  .world-actions-main {
+    width: 100%;
+  }
+
+  .world-actions-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-height: 520px) {
+  .main-menu-layout {
+    grid-template-columns: minmax(340px, 1fr) minmax(250px, 330px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'logo character' 'content character';
+    column-gap: 34px;
+    width: min(1120px, calc(100vw - 38px));
+    padding: 0;
+  }
+
+  .main-menu-screen .main-menu-actions .game-button { min-height: 62px; }
+  .character-preview-canvas { height: 270px; }
+
+  .menu-window {
+    width: min(1180px, calc((100vw - 30px) / var(--menu-fit)));
+    min-height: min(720px, calc((100dvh - 18px) / var(--menu-fit)));
+    max-height: calc((100dvh - 18px) / var(--menu-fit));
+  }
 }

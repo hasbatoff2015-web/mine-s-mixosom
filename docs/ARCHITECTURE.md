@@ -1,5 +1,11 @@
 # Архитектура
 
+## Оболочка игровых меню — 2026-12-05
+
+Предыгровые экраны по-прежнему создаёт один `GameUI`; навигация и callbacks не вынесены в новый роутер. `main-menu-screen` и `submenu-screen` различают только презентацию `public/ui/menu-background.png`: главный экран использует лёгкие transform/opacity keyframes, внутренние экраны — увеличенный псевдоэлемент с blur и затемнением. `prefers-reduced-motion` отключает цикл. Оригинальные `megacraft-logo.png` и `59-studios-logo.png` выводятся обычными `<img>` с сохранением пропорций и прозрачности. Панели, кнопки, списки, формы и состояния выбора получают тему через финальный слой CSS-переопределений, поэтому существующие DOM-контракты и обработчики остаются авторитетными.
+
+Dev-only `UiQaHarness` предоставляет сцены `main-menu`, `online-servers`, `settings` и прежний `world-list`. Они изолируют визуальную проверку от запуска мира и не входят в production-путь из-за ветки `import.meta.env.DEV` в `main.ts`.
+
 ## Измерение «Ад» — 2026-11-18
 
 Один `AnarchyServer` и один `WorldInstance`. Обычный мир остаётся `this.world` и `this.gameplay`. Ад — второй `VoxelWorld` (`kind: 'nether'`, `NetherGenerator`) и второй `ServerGameplay` со `spawnProfile: 'nether'`. Игрок выбирается через `gp(player)` и `worldFor(player)`.

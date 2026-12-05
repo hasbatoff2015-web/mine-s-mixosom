@@ -10,7 +10,7 @@ describe('rebaseBuiltPublicCss', () => {
     ].join('\n');
     const rewritten = rebaseBuiltPublicCss(css);
     expect(rewritten).not.toMatch(/url\((['"]?)\/(ui|fonts|textures|audio)\//);
-    expect(rewritten).toContain("url('../ui/frontier-menu-background.png')");
+    expect(rewritten).toContain("url('../ui/menu-background.png')");
     expect(rewritten).toContain('url("../fonts/inter/inter-cyrillic-400-700.woff2")');
     expect(rewritten).toContain('url("../fonts/press-start-2p/press-start-2p-latin-400.woff2")');
     expect(rewritten).not.toContain('/sdk.js');

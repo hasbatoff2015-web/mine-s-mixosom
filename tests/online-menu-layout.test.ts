@@ -693,7 +693,7 @@ describe('online menu geometry in Chrome', () => {
           expect(snapshot.footer.top - (snapshot.note?.bottom ?? 0), label).toBeGreaterThan(8);
           expect(snapshot.note?.bottom ?? 0, label).toBeLessThanOrEqual(snapshot.footer.top + 1);
         } else {
-          expect(snapshot.buttons.map((button) => button.text), label).toEqual(['Подключиться', 'Назад']);
+          expect(snapshot.buttons.map((button) => button.text), label).toEqual(['Назад', 'Подключиться']);
           expect(snapshot.panel, label).toBeTruthy();
           expect(snapshot.toolbar, label).toBeTruthy();
           expect(snapshot.refresh, label).toBeTruthy();
