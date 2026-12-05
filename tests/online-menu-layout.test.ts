@@ -66,6 +66,7 @@ interface LayoutSnapshot {
 }
 
 const VIEWPORTS = [
+  [2560, 1440],
   [1920, 1080],
   [1366, 768],
   [1280, 720],
@@ -229,7 +230,8 @@ function screenHtml(render: (ui: GameUI) => void): string {
   document.body.append(root);
   const ui = new GameUI(root);
   render(ui);
-  const html = root.querySelector('.screen')?.outerHTML ?? '';
+  const html = (root.querySelector('.screen')?.outerHTML ?? '')
+    .replace(/https?:\/\/localhost(?::\d+)?\//g, '/');
   root.remove();
   return html;
 }
@@ -248,6 +250,12 @@ function menuActions() {
 }
 
 const pages: Record<string, string> = {
+  '/main': page(screenHtml((ui) => ui.showMainMenu({
+    singleplayer: () => undefined,
+    online: () => undefined,
+    settings: () => undefined,
+    selectSkin: () => undefined,
+  }))),
   '/list': page(screenHtml((ui) => ui.showOnlineServers(menuActions(), {
     anarchy: { phase: 'unavailable', reason: 'network' },
     survival: { phase: 'unavailable', reason: 'network' },
@@ -645,6 +653,63 @@ describe('online menu geometry in Chrome', () => {
     return value;
   }
 
+  async function captureMain(width: number, height: number): Promise<{
+    viewport: { width: number; height: number };
+    scrollWidth: number;
+    logo: Box;
+    actions: Box;
+    character: Box;
+    studio: Box;
+    imagesReady: boolean;
+  }> {
+    const client = await browser();
+    const address = server?.address();
+    if (!address || typeof address === 'string') throw new Error('layout server has no port');
+    await client.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await client.send('Page.navigate', { url: `http://127.0.0.1:${address.port}/main` });
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const probe = await client.send('Runtime.evaluate', {
+        returnByValue: true,
+        expression: '!!document.querySelector(".main-menu-layout")',
+      });
+      if ((probe.result as { value?: boolean } | undefined)?.value === true) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await client.send('Runtime.evaluate', {
+      expression: 'Promise.all([document.fonts.ready, ...[...document.images].map((image) => image.decode().catch(() => undefined))]).then(() => true)',
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    const evaluated = await client.send('Runtime.evaluate', {
+      returnByValue: true,
+      expression: `(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+        };
+        return {
+          viewport: { width: innerWidth, height: innerHeight },
+          scrollWidth: document.documentElement.scrollWidth,
+          logo: box('.megacraft-logo'), actions: box('.main-menu-actions'),
+          character: box('.character-panel'), studio: box('.studio-logo'),
+          imagesReady: [...document.images].every((image) => image.complete && image.naturalWidth > 0),
+        };
+      })()`,
+    });
+    const value = (evaluated.result as { value?: {
+      viewport: { width: number; height: number }; scrollWidth: number; logo: Box; actions: Box;
+      character: Box; studio: Box; imagesReady: boolean;
+    } } | undefined)?.value;
+    if (!value) throw new Error(`main layout probe returned no value for ${width}x${height}`);
+    const shot = await client.send('Page.captureScreenshot', { format: 'png' });
+    if (typeof shot.data === 'string') {
+      const file = join(artifactDir, `main-${width}x${height}.png`);
+      writeFileSync(file, Buffer.from(shot.data, 'base64'));
+      shots.push(file);
+    }
+    return value;
+  }
+
   it.skipIf(skipGeometry)(skipGeometry
     ? 'keeps server-list and connection-error controls inside the window — skipped, Chrome was not found'
     : 'keeps server-list and connection-error controls inside the window', async () => {
@@ -680,7 +745,7 @@ describe('online menu geometry in Chrome', () => {
         for (const button of snapshot.buttons) {
           expect(button.hit, `${label} ${button.text}`).toBe(true);
           expect(button.box.height, `${label} ${button.text}`).toBeGreaterThan(zoomed ? 16 : 46);
-          expect(button.box.height, `${label} ${button.text}`).toBeLessThan(zoomed ? 48 : 60);
+          expect(button.box.height, `${label} ${button.text}`).toBeLessThan(zoomed ? 48 : 80);
           expect(button.box.top, `${label} ${button.text}`).toBeGreaterThanOrEqual(snapshot.footer.top - 1);
           expect(button.box.bottom, `${label} ${button.text}`).toBeLessThanOrEqual(snapshot.footer.bottom + 1);
         }
@@ -723,6 +788,23 @@ describe('online menu geometry in Chrome', () => {
             expect(snapshot.footer.height, label).toBeLessThan(zoomed ? 120 : 180);
           }
         }
+      }
+    }
+
+    for (const [width, height] of [[2560, 1440], [1920, 1080], [1366, 768], [844, 390]] as const) {
+      const snapshot = await captureMain(width, height);
+      const label = `main ${width}x${height}`;
+      expect(snapshot.viewport, label).toEqual({ width, height });
+      expect(snapshot.scrollWidth, label).toBeLessThanOrEqual(width + 1);
+      expect(snapshot.imagesReady, label).toBe(true);
+      expect(snapshot.logo.left, label).toBeGreaterThanOrEqual(-1);
+      expect(snapshot.character.right, label).toBeLessThanOrEqual(width + 1);
+      expect(snapshot.studio.right, label).toBeLessThanOrEqual(width + 1);
+      expect(snapshot.studio.bottom, label).toBeLessThanOrEqual(height + 1);
+      if (height > 520) {
+        const logoCenter = snapshot.logo.left + snapshot.logo.width / 2;
+        const actionCenter = snapshot.actions.left + snapshot.actions.width / 2;
+        expect(Math.abs(logoCenter - actionCenter), label).toBeLessThan(3);
       }
     }
     if (shots.length > 0) writeFileSync(join(artifactDir, 'measurements.json'), JSON.stringify(results.map((entry) => ({

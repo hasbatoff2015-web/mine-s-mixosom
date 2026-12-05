@@ -7324,7 +7324,7 @@ textarea,
 }
 
 .main-menu-layout {
-  grid-template-columns: minmax(360px, 620px) minmax(280px, 360px);
+  grid-template-columns: minmax(520px, 840px) minmax(320px, 400px);
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
     'logo character'
@@ -7333,17 +7333,17 @@ textarea,
   align-content: center;
   align-items: center;
   justify-items: stretch;
-  column-gap: clamp(54px, 9vw, 150px);
+  column-gap: clamp(70px, 7vw, 140px);
   row-gap: clamp(20px, 4vh, 42px);
-  width: min(1500px, calc(100vw - 8vw));
+  width: min(1760px, calc(100vw - clamp(72px, 6vw, 140px)));
   min-height: 100%;
   padding: clamp(28px, 5vh, 70px) 0 clamp(32px, 7vh, 86px);
 }
 
 .megacraft-logo {
   grid-area: logo;
-  justify-self: start;
-  width: min(100%, 720px);
+  justify-self: center;
+  width: min(100%, 840px);
   filter: drop-shadow(0 11px 5px rgba(0, 0, 0, 0.62));
 }
 
@@ -7361,8 +7361,9 @@ textarea,
 .main-menu-actions {
   grid-area: content;
   align-self: start;
-  width: min(520px, 100%);
-  gap: clamp(13px, 1.8vh, 20px);
+  justify-self: center;
+  width: min(650px, 100%);
+  gap: clamp(16px, 2vh, 24px);
 }
 
 .character-panel,
@@ -7385,6 +7386,8 @@ textarea,
   position: relative;
   grid-area: character;
   align-self: center;
+  justify-self: end;
+  width: min(400px, 100%);
   gap: 12px;
   min-width: 290px;
   padding: 18px;
@@ -7441,10 +7444,11 @@ textarea,
 }
 
 .studio-logo {
-  position: absolute;
-  right: max(8px, env(safe-area-inset-right));
-  bottom: max(4px, env(safe-area-inset-bottom));
-  width: clamp(130px, 14vw, 230px);
+  position: fixed;
+  z-index: 3;
+  right: max(clamp(16px, 1.5vw, 28px), env(safe-area-inset-right));
+  bottom: max(clamp(12px, 1.4vw, 24px), env(safe-area-inset-bottom));
+  width: clamp(140px, 11vw, 220px);
   opacity: 0.9;
   filter: drop-shadow(0 2px 6px #000);
   pointer-events: none;
@@ -7489,9 +7493,9 @@ textarea,
 }
 
 .main-menu-screen .main-menu-actions .game-button {
-  min-height: 86px;
-  padding: 15px 26px;
-  font-size: clamp(13px, 1.35vw, 19px);
+  min-height: 110px;
+  padding: 20px 32px;
+  font-size: clamp(16px, 1.4vw, 22px);
 }
 
 .main-menu-screen .character-panel .game-button {
@@ -7545,6 +7549,80 @@ textarea,
 .menu-window.skin-selector-window {
   width: min(1280px, calc(100vw - 42px));
   height: min(840px, calc(100dvh - 30px));
+}
+
+.server-window {
+  width: min(1640px, calc(100vw - 96px));
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+
+.server-menu-heading {
+  display: grid;
+  grid-template-columns: minmax(340px, 0.72fr) minmax(0, 2fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+  min-height: 118px;
+  padding: 18px 28px;
+}
+
+.server-menu-title h1 {
+  margin: 0;
+  font-size: clamp(22px, 2.4vw, 34px);
+  text-transform: uppercase;
+}
+
+.server-menu-heading .online-nickname-editor {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.server-menu-heading .online-nickname-controls {
+  grid-template-columns: auto minmax(220px, 1fr) minmax(150px, 190px);
+  gap: 14px;
+}
+
+.server-menu-heading .online-nickname-editor input,
+.server-menu-heading .online-nickname-editor .game-button {
+  height: 58px;
+  min-height: 58px;
+}
+
+.server-menu-heading .online-nickname-editor .game-button {
+  padding-inline: 18px;
+  font-size: 11px;
+}
+
+.server-menu-heading .online-nickname-message {
+  min-height: 14px;
+  margin: 5px 0 0;
+  font-size: 10px;
+}
+
+.server-list-toolbar {
+  justify-content: flex-end;
+  padding: 8px 26px 0;
+}
+
+.server-list-panel .server-list {
+  grid-template-rows: repeat(3, minmax(118px, 1fr));
+  gap: 12px;
+  padding: 8px 26px 16px;
+}
+
+.server-menu-footer {
+  min-height: 104px;
+  padding: 18px 26px;
+}
+
+.server-menu-actions {
+  gap: 28px;
+}
+
+.server-menu-actions .game-button {
+  min-height: 66px;
+  font-size: 13px;
 }
 
 .menu-heading {
@@ -7628,9 +7706,42 @@ textarea,
 
 .server-row {
   --server-accent: var(--menu-green);
-  grid-template-columns: 76px minmax(0, 1fr) minmax(132px, auto);
-  gap: 20px;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: 96px minmax(0, 1fr) minmax(150px, auto);
+  gap: 22px;
+  min-height: 118px;
+  overflow: hidden;
   box-shadow: inset 3px 0 0 color-mix(in srgb, var(--server-accent) 72%, transparent), inset 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.server-row > :not(.server-banner) {
+  position: relative;
+  z-index: 2;
+}
+
+.server-banner {
+  position: absolute;
+  z-index: 0;
+  inset: 0 0 0 auto;
+  width: 62%;
+  opacity: 0.88;
+  pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.45) 22%, #000 55%);
+}
+
+.server-banner::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(13, 16, 15, 0.95), rgba(13, 16, 15, 0.2) 58%, rgba(4, 5, 5, 0.12));
+  content: '';
+}
+
+.server-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% center;
 }
 
 .server-row[data-server-id='anarchy'] { --server-accent: #ff5b55; }
@@ -7646,25 +7757,39 @@ textarea,
 }
 
 .server-icon {
-  width: 68px;
-  height: 68px;
-  border-color: rgba(181, 190, 192, 0.54);
-  background: #0c0f0d;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.07), 0 5px 13px rgba(0, 0, 0, 0.4);
+  width: 88px;
+  height: 88px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .server-row .server-icon {
-  border-color: color-mix(in srgb, var(--server-accent) 62%, #777);
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.65));
+}
+
+.server-icon-image {
+  image-rendering: auto;
 }
 
 .server-copy strong {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.7;
 }
 
 .server-online {
   color: #f2f3ef;
   font-weight: 700;
+  text-shadow: 0 2px 3px #000;
+}
+
+.server-status {
+  justify-items: end;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(5, 7, 7, 0.58);
+  backdrop-filter: blur(3px);
 }
 
 .signal-bars i.on {
@@ -7762,6 +7887,10 @@ textarea,
     min-height: 60px;
   }
 
+  .studio-logo {
+    width: clamp(110px, 28vw, 150px);
+  }
+
   .character-panel {
     justify-self: center;
     width: 100%;
@@ -7781,6 +7910,19 @@ textarea,
   }
 
   .online-nickname-controls label {
+    grid-column: 1 / -1;
+  }
+
+  .server-menu-heading {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .server-menu-heading .online-nickname-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .server-menu-heading .online-nickname-controls label {
     grid-column: 1 / -1;
   }
 

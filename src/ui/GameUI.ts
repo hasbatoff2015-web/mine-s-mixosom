@@ -221,8 +221,6 @@ import {
 import { SkinPreviewDragTracker } from './skinPreviewDrag';
 import type { LocalServerName } from '../../shared/config';
 import {
-  clientUrlForServer,
-  endpointLabel,
   selectedLocalServer,
   type ServerStatusMap,
 } from '../net/AnarchyClient';
@@ -1103,18 +1101,19 @@ export class GameUI {
     this.onlineStatuses = statuses;
     this.setScreen(`
       <section class="screen menu-screen submenu-screen"><div class="menu-card menu-window server-window">
-        <header class="menu-heading"><div><span class="eyebrow">Список серверов</span><h1>Играть онлайн</h1></div><span class="mock-badge">${this.escape(this.onlineEndpointBadge())}</span></header>
-        <form class="online-nickname-editor" id="online-nickname-form" autocomplete="off" novalidate>
-          <div class="online-nickname-controls">
-            <label for="online-nickname">Имя игрока:</label>
-            <input id="online-nickname" name="nickname" type="text" inputmode="text" placeholder="Ваш ник" aria-label="Ваш ник" aria-describedby="online-nickname-message" minlength="${MIN_PLAYER_NAME_LENGTH}" maxlength="${MAX_PLAYER_NAME_LENGTH}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
-            <button type="submit" class="game-button">Применить</button>
-          </div>
-          <small class="online-nickname-message" id="online-nickname-message" aria-live="polite">${ONLINE_NICKNAME_HINT}</small>
-        </form>
+        <header class="menu-heading server-menu-heading">
+          <div class="server-menu-title"><h1>Multiplayer</h1></div>
+          <form class="online-nickname-editor" id="online-nickname-form" autocomplete="off" novalidate>
+            <div class="online-nickname-controls">
+              <label for="online-nickname">Имя игрока:</label>
+              <input id="online-nickname" name="nickname" type="text" inputmode="text" placeholder="Ваш ник" aria-label="Ваш ник" aria-describedby="online-nickname-message" minlength="${MIN_PLAYER_NAME_LENGTH}" maxlength="${MAX_PLAYER_NAME_LENGTH}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+              <button type="submit" class="game-button">Применить</button>
+            </div>
+            <small class="online-nickname-message" id="online-nickname-message" aria-live="polite">${ONLINE_NICKNAME_HINT}</small>
+          </form>
+        </header>
         <div class="server-list-panel">
           <div class="server-list-toolbar">
-            <span class="server-list-toolbar-title">СЕРВЕРЫ</span>
             <button type="button" class="game-button server-refresh-button" data-action="retry" aria-label="Обновить список серверов" title="Повторно проверить серверы">Обновить</button>
           </div>
           <div class="server-list">${renderOnlineServerRows(statuses, this.onlineSelected)}</div>
@@ -1203,12 +1202,6 @@ export class GameUI {
     this.bindAction('back', actions.back);
   }
 
-  private onlineEndpointBadge(): string {
-    const url = clientUrlForServer(this.onlineSelected);
-    if (!url) return 'не задан';
-    return endpointLabel(url);
-  }
-
   private canConnectOnlineSelection(): boolean {
     const row = onlineServerRows(this.onlineStatuses, this.onlineSelected).find((server) => server.id === this.onlineSelected);
     return row?.connectable === true;
@@ -1225,8 +1218,6 @@ export class GameUI {
     this.paintOnlineRefreshButton(pending);
     const connect = this.screen?.querySelector<HTMLButtonElement>('[data-action="connect"]');
     if (connect) connect.disabled = this.yandexBusy || this.connectBusy || !this.canConnectOnlineSelection();
-    const badge = this.screen?.querySelector('.mock-badge');
-    if (badge) badge.textContent = this.onlineEndpointBadge();
   }
 
   /** Disables «Обновить» during a probe and gives focus back when that probe ends. */
