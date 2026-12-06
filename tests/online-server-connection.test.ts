@@ -599,7 +599,7 @@ describe('online server menu layout', () => {
     const refresh = toolbar?.querySelector<HTMLButtonElement>('.server-refresh-button');
     expect(panel).toBeTruthy();
     expect(toolbar).toBeTruthy();
-    expect(toolbar?.textContent).toContain('СЕРВЕРЫ');
+    expect(toolbar?.textContent).not.toContain('СЕРВЕРЫ');
     expect(refresh?.textContent?.trim()).toBe('Обновить');
     expect(refresh?.getAttribute('data-action')).toBe('retry');
     expect(refresh?.getAttribute('aria-label')).toBe('Обновить список серверов');
@@ -612,10 +612,11 @@ describe('online server menu layout', () => {
       'peaceful',
     ]);
     expect(root.querySelectorAll('.server-list .server-icon-image')).toHaveLength(3);
-    expect(root.textContent).toContain('Играть онлайн');
+    expect(root.textContent).toContain('Multiplayer');
+    expect(root.textContent).not.toContain('LOCALHOST');
     expect(root.querySelector<HTMLInputElement>('#online-nickname')?.value).toBe('Steve');
     const footerButtons = [...footer!.querySelectorAll<HTMLButtonElement>('.game-button')];
-    expect(footerButtons.map((button) => button.textContent?.trim())).toEqual(['Подключиться', 'Назад']);
+    expect(footerButtons.map((button) => button.textContent?.trim())).toEqual(['Назад', 'Подключиться']);
     expect(footer?.textContent).not.toContain('Повторить');
     expect(root.querySelectorAll('[data-action="retry"]')).toHaveLength(1);
 

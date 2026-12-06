@@ -1,5 +1,13 @@
 # Roadmap
 
+## 2026-12-05: Unified game menu redesign
+
+- [x] Apply one dark forged-panel and lime-accent visual system to the main menu and every pre-game submenu.
+- [x] Keep the main background clear and subtly animated; blur and dim it on inner screens with reduced-motion support.
+- [x] Enlarge server, world, settings, controls, creation, and skin-selection windows while retaining responsive bounds.
+- [x] Preserve character preview/rotation, skin flow, world operations, settings, server status/connect, authentication, and navigation callbacks.
+- [x] Add deterministic dev QA scenes and Chrome geometry coverage for the redesigned screens.
+
 ## 2026-12-05: Claim interaction and dimension hardening
 
 - [x] Server-authoritative protection covers every implemented interactive block, direct container packets, stale container sessions, bucket mutations, direct fire, and TNT priming.

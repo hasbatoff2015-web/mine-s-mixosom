@@ -17,8 +17,13 @@ describe('UI visual pass on the authoritative main contracts', () => {
   it('shows Мегакрафт on the main menu without an account route', () => {
     const main = sourceSection(gameUiSource, 'showMainMenu(', 'showSkinSelector(');
     expect(main).toContain('class="megacraft-logo"');
-    expect(main).toContain('class="megacraft-logo__title">МЕГАКРАФТ<');
-    expect(main).toContain('class="megacraft-logo__subtitle">ОНЛАЙН<');
+    expect(main).toContain('class="megacraft-logo__image"');
+    expect(main).toContain('ui/megacraft-logo.png');
+    expect(main).toContain('class="studio-logo" aria-label="59 Studios"');
+    expect(main).toContain('class="studio-logo__image"');
+    expect(main).toContain('ui/59-studios-logo.png');
+    expect(main).not.toContain('megacraft-logo__title');
+    expect(main).not.toContain('studio-logo__number');
     expect(main).toContain('aria-label="Мегакрафт Онлайн"');
     expect(main).not.toContain('FRONTIER');
     expect(main).not.toContain('Frontier');
@@ -64,6 +69,8 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(onlineUi).not.toContain('menu-notice');
     expect(onlineUi).toContain("button.addEventListener('dblclick'");
     expect(onlineUi).toContain('class="online-nickname-editor"');
+    expect(onlineUi).toContain('<h1>Multiplayer</h1>');
+    expect(onlineUi).not.toContain('mock-badge');
     expect(onlineUi).toContain('bindOnlineNickname(actions, currentNickname)');
     expect(gameUiSource).toContain('actions.saveNickname(draft)');
 
@@ -113,12 +120,15 @@ describe('UI visual pass on the authoritative main contracts', () => {
   it('scopes the pixel font to menu chrome and leaves secondary captions on the UI font', () => {
     expect(styleSource).toContain('.megacraft-logo');
     expect(styleSource).not.toContain('.frontier-logo');
-    expect(styleSource).toMatch(/\.megacraft-logo span \{[^}]*font-family: var\(--font-display\)/);
-    expect(styleSource).toMatch(/\.megacraft-logo__title \{[^}]*font-size: clamp\(64px, 7\.8vw, 128px\)/);
-    expect(styleSource).toMatch(/\.megacraft-logo__subtitle \{[^}]*font-size: clamp\(26px, 3\.2vw, 46px\)/);
-    expect(styleSource).toMatch(/\.megacraft-logo__subtitle \{[^}]*color: #d2dc62/);
+    expect(styleSource).toMatch(/\.megacraft-logo__image \{[^}]*object-fit: contain/s);
+    expect(styleSource).toMatch(/\.studio-logo__image \{[^}]*object-fit: contain/s);
     expect(styleSource).toMatch(/\.main-menu-center \{[^}]*width: min\(1180px, calc\(100vw - 48px\)\)/);
     expect(styleSource).toMatch(/\.main-menu-screen \.main-menu-actions \.game-button \{[^}]*min-height: 70px/);
+    expect(styleSource).toContain('--menu-fluid: clamp(1px, 0.0586vw, 2.25px)');
+    expect(styleSource).toMatch(/\.main-menu-layout \{[^}]*grid-template-columns:[^}]*calc\(840 \* var\(--menu-fluid\)\)[^}]*calc\(400 \* var\(--menu-fluid\)\)/s);
+    expect(styleSource).toMatch(/\.megacraft-logo \{[^}]*width: min\(100%, calc\(840 \* var\(--menu-fluid\)\)\)/s);
+    expect(styleSource).toMatch(/\.main-menu-actions \{[^}]*width: min\(calc\(650 \* var\(--menu-fluid\)\), 100%\)/s);
+    expect(styleSource).toMatch(/\.main-menu-screen \.main-menu-actions \.game-button \{[^}]*min-height: calc\(110 \* var\(--menu-fluid\)\)/s);
     expect(styleSource).toMatch(/\.character-preview-canvas \{[^}]*height: clamp\(340px, 38vh, 420px\)/);
     expect(styleSource).toMatch(/\.menu-screen \.game-button \{[^}]*font-family: var\(--font-display\)/);
     expect(styleSource).toMatch(/\.server-copy strong \{[^}]*font-family: var\(--font-display\)/);
@@ -126,7 +136,7 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(styleSource).toMatch(/\.online-nickname-message \{[^}]*font-family: var\(--font-ui\)/);
     expect(styleSource).not.toMatch(/:root \{[^}]*font-family:\s*var\(--font-display\)/);
     expect(gameUiSource).not.toContain('frontier-logo');
-    expect(styleSource).toContain("url('/ui/frontier-menu-background.png')");
+    expect(styleSource).toContain("url('/ui/menu-background.png')");
     expect(styleSource).not.toContain('grid-template-rows: 1fr auto 1fr');
     expect(styleSource).toMatch(/\.main-menu-layout \{[^}]*grid-template-rows: auto auto/);
     expect(styleSource).toMatch(/\.main-menu-layout \{[^}]*align-content: center/);
@@ -135,7 +145,7 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(styleSource).not.toMatch(/--menu-fit:\s*0\.50?\b/);
     expect(styleSource).not.toMatch(/--menu-fit:\s*0\.42\b/);
     expect(styleSource.match(/zoom: var\(--menu-fit\)/g)).toHaveLength(1);
-    expect(styleSource).not.toContain('transform: scale');
+    expect(styleSource).not.toMatch(/\.main-menu-layout\s*\{[^}]*transform:\s*scale/s);
     expect(styleSource).toMatch(/\.skin-selector-window \.skin-card-grid \{[^}]*max-height: none/);
     expect(styleSource).toMatch(/\.skin-selector-window \.skin-selector-preview \{[^}]*grid-template-rows: minmax\(0, 1fr\) auto/);
     expect(styleSource).toMatch(/\.skin-selector-window \.character-preview-canvas\.large \{[^}]*height: 100%/);
@@ -147,5 +157,16 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(styleSource).toMatch(/#loading-screen \.brand-subtitle \{[^}]*color: #d2dc62/);
     expect(styleSource).toMatch(/\.setting-row > span strong \{[^}]*font-family: var\(--font-display\)/);
     expect(styleSource).toMatch(/\.setting-row > span strong \{[^}]*font-size: 11px/);
+  });
+
+  it('uses a clear animated main background and a blurred background for every submenu', () => {
+    expect(styleSource).toMatch(/\.menu-screen::before \{[^}]*menu-background\.png/s);
+    expect(styleSource).toMatch(/\.main-menu-screen::before \{[^}]*menu-background-drift/s);
+    expect(styleSource).toMatch(/\.submenu-screen::before \{[^}]*filter: blur\(12px\)/s);
+    expect(styleSource).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(styleSource).toMatch(/\.menu-window \{[^}]*width: min\(calc\(1180 \* var\(--menu-fluid\)\)/s);
+    expect(styleSource).toMatch(/\.studio-logo \{[^}]*position: fixed/s);
+    expect(styleSource).toMatch(/\.server-menu-heading \{[^}]*grid-template-columns:/s);
+    expect(styleSource).toMatch(/\.server-banner \{[^}]*mask-image:/s);
   });
 });

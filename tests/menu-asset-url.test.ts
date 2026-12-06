@@ -123,7 +123,14 @@ describe('menu and chat chrome URLs', () => {
 
 describe('server logo urls', () => {
   it('resolves all three logos on the site root, a nested directory, index.html, and dev', () => {
-    const files = ['anarchy_logo.png', 'survival_pvp_logo.png', 'peaceful_logo.png'] as const;
+    const files = [
+      'anarchy_voxel.png',
+      'survival_pvp_voxel.png',
+      'peaceful_pickaxe_voxel.png',
+      'anarchy_banner.png',
+      'survival_pvp_banner.png',
+      'peaceful_banner.png',
+    ] as const;
     vi.stubEnv('BASE_URL', './');
     vi.stubGlobal('document', { baseURI: PRODUCTION });
     for (const file of files) {
