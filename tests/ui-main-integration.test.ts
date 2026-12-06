@@ -124,10 +124,11 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(styleSource).toMatch(/\.studio-logo__image \{[^}]*object-fit: contain/s);
     expect(styleSource).toMatch(/\.main-menu-center \{[^}]*width: min\(1180px, calc\(100vw - 48px\)\)/);
     expect(styleSource).toMatch(/\.main-menu-screen \.main-menu-actions \.game-button \{[^}]*min-height: 70px/);
-    expect(styleSource).toMatch(/\.main-menu-layout \{[^}]*grid-template-columns: minmax\(520px, 840px\) minmax\(320px, 400px\)/s);
-    expect(styleSource).toMatch(/\.megacraft-logo \{[^}]*width: min\(100%, 840px\)/s);
-    expect(styleSource).toMatch(/\.main-menu-actions \{[^}]*width: min\(650px, 100%\)/s);
-    expect(styleSource).toMatch(/\.main-menu-screen \.main-menu-actions \.game-button \{[^}]*min-height: 110px/s);
+    expect(styleSource).toContain('--menu-fluid: clamp(1px, 0.0586vw, 2.25px)');
+    expect(styleSource).toMatch(/\.main-menu-layout \{[^}]*grid-template-columns:[^}]*calc\(840 \* var\(--menu-fluid\)\)[^}]*calc\(400 \* var\(--menu-fluid\)\)/s);
+    expect(styleSource).toMatch(/\.megacraft-logo \{[^}]*width: min\(100%, calc\(840 \* var\(--menu-fluid\)\)\)/s);
+    expect(styleSource).toMatch(/\.main-menu-actions \{[^}]*width: min\(calc\(650 \* var\(--menu-fluid\)\), 100%\)/s);
+    expect(styleSource).toMatch(/\.main-menu-screen \.main-menu-actions \.game-button \{[^}]*min-height: calc\(110 \* var\(--menu-fluid\)\)/s);
     expect(styleSource).toMatch(/\.character-preview-canvas \{[^}]*height: clamp\(340px, 38vh, 420px\)/);
     expect(styleSource).toMatch(/\.menu-screen \.game-button \{[^}]*font-family: var\(--font-display\)/);
     expect(styleSource).toMatch(/\.server-copy strong \{[^}]*font-family: var\(--font-display\)/);
@@ -163,7 +164,7 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(styleSource).toMatch(/\.main-menu-screen::before \{[^}]*menu-background-drift/s);
     expect(styleSource).toMatch(/\.submenu-screen::before \{[^}]*filter: blur\(12px\)/s);
     expect(styleSource).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(styleSource).toMatch(/\.menu-window \{[^}]*width: min\(1180px, calc\(100vw - 64px\)\)/s);
+    expect(styleSource).toMatch(/\.menu-window \{[^}]*width: min\(calc\(1180 \* var\(--menu-fluid\)\)/s);
     expect(styleSource).toMatch(/\.studio-logo \{[^}]*position: fixed/s);
     expect(styleSource).toMatch(/\.server-menu-heading \{[^}]*grid-template-columns:/s);
     expect(styleSource).toMatch(/\.server-banner \{[^}]*mask-image:/s);

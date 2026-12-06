@@ -5351,6 +5351,11 @@ textarea,
 }
 /* Frontier menu redesign */
 .menu-screen {
+  /* One fluid CSS unit equals 1px around a 1707px-wide viewport (the CSS
+     viewport of a 2560px display at 150% browser zoom). Above that point it
+     grows with the viewport, so 100% and 150% zoom retain the same physical
+     composition without reading devicePixelRatio or forcing browser zoom. */
+  --menu-fluid: clamp(1px, 0.0586vw, 2.25px);
   --menu-edge: #151515;
   --menu-face: #7a7a7a;
   --menu-face-light: #949494;
@@ -5851,6 +5856,10 @@ textarea,
   text-shadow: 2px 2px #111;
 }
 
+.menu-window .eyebrow {
+  font-size: calc(11 * var(--menu-fluid));
+}
+
 .eyebrow {
   color: #a8b990;
   font-size: 11px;
@@ -5868,6 +5877,12 @@ textarea,
   padding: 14px 20px;
   border-top: 1px solid rgba(255, 255, 255, 0.16);
   background: linear-gradient(rgba(19, 19, 19, 0.98), rgba(8, 8, 8, 0.98));
+}
+
+.menu-window .menu-footer .game-button {
+  min-height: calc(50 * var(--menu-fluid));
+  padding: calc(12 * var(--menu-fluid)) calc(18 * var(--menu-fluid));
+  font-size: calc(13 * var(--menu-fluid));
 }
 
 .menu-footer.server-menu-footer {
@@ -6150,6 +6165,7 @@ textarea,
   grid-auto-flow: initial;
   align-items: center;
   justify-content: space-between;
+  justify-self: center;
 }
 
 .world-delete-action {
@@ -7296,6 +7312,12 @@ textarea,
   animation: menu-light-breathe 8s ease-in-out infinite alternate;
 }
 
+.main-menu-screen {
+  padding-inline:
+    max(clamp(16px, 2.5vw, 96px), env(safe-area-inset-left))
+    max(clamp(16px, 2.5vw, 96px), env(safe-area-inset-right));
+}
+
 .submenu-screen {
   background: #080b08;
 }
@@ -7324,7 +7346,9 @@ textarea,
 }
 
 .main-menu-layout {
-  grid-template-columns: minmax(520px, 840px) minmax(320px, 400px);
+  grid-template-columns:
+    minmax(calc(520 * var(--menu-fluid)), calc(840 * var(--menu-fluid)))
+    minmax(calc(320 * var(--menu-fluid)), calc(400 * var(--menu-fluid)));
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas:
     'logo character'
@@ -7333,17 +7357,20 @@ textarea,
   align-content: center;
   align-items: center;
   justify-items: stretch;
-  column-gap: clamp(70px, 7vw, 140px);
-  row-gap: clamp(20px, 4vh, 42px);
-  width: min(1760px, calc(100vw - clamp(72px, 6vw, 140px)));
+  column-gap: clamp(calc(70 * var(--menu-fluid)), 7vw, calc(140 * var(--menu-fluid)));
+  row-gap: clamp(calc(20 * var(--menu-fluid)), 4vh, calc(42 * var(--menu-fluid)));
+  width: 100%;
   min-height: 100%;
-  padding: clamp(28px, 5vh, 70px) 0 clamp(32px, 7vh, 86px);
+  padding:
+    clamp(calc(28 * var(--menu-fluid)), 5vh, calc(70 * var(--menu-fluid)))
+    0
+    clamp(calc(32 * var(--menu-fluid)), 7vh, calc(86 * var(--menu-fluid)));
 }
 
 .megacraft-logo {
   grid-area: logo;
   justify-self: center;
-  width: min(100%, 840px);
+  width: min(100%, calc(840 * var(--menu-fluid)));
   filter: drop-shadow(0 11px 5px rgba(0, 0, 0, 0.62));
 }
 
@@ -7362,8 +7389,8 @@ textarea,
   grid-area: content;
   align-self: start;
   justify-self: center;
-  width: min(650px, 100%);
-  gap: clamp(16px, 2vh, 24px);
+  width: min(calc(650 * var(--menu-fluid)), 100%);
+  gap: clamp(calc(16 * var(--menu-fluid)), 2vh, calc(24 * var(--menu-fluid)));
 }
 
 .character-panel,
@@ -7387,10 +7414,10 @@ textarea,
   grid-area: character;
   align-self: center;
   justify-self: end;
-  width: min(400px, 100%);
-  gap: 12px;
-  min-width: 290px;
-  padding: 18px;
+  width: min(calc(400 * var(--menu-fluid)), 100%);
+  gap: calc(12 * var(--menu-fluid));
+  min-width: calc(290 * var(--menu-fluid));
+  padding: calc(18 * var(--menu-fluid));
   border-color: rgba(158, 234, 58, 0.86);
   box-shadow:
     0 0 0 4px rgba(5, 7, 7, 0.82),
@@ -7412,8 +7439,8 @@ textarea,
 .character-panel h2 {
   position: relative;
   z-index: 1;
-  padding: 5px 0 9px;
-  font-size: 13px;
+  padding: calc(5 * var(--menu-fluid)) 0 calc(9 * var(--menu-fluid));
+  font-size: calc(13 * var(--menu-fluid));
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -7421,9 +7448,9 @@ textarea,
 .character-panel h2::before,
 .character-panel h2::after {
   display: inline-block;
-  width: 40px;
-  height: 2px;
-  margin: 0 12px 4px;
+  width: calc(40 * var(--menu-fluid));
+  height: max(2px, calc(2 * var(--menu-fluid)));
+  margin: 0 calc(12 * var(--menu-fluid)) calc(4 * var(--menu-fluid));
   background: linear-gradient(90deg, transparent, var(--menu-green));
   content: '';
 }
@@ -7435,7 +7462,7 @@ textarea,
 .character-preview-canvas {
   position: relative;
   z-index: 1;
-  height: clamp(300px, 40vh, 420px);
+  height: clamp(calc(300 * var(--menu-fluid)), 40vh, calc(420 * var(--menu-fluid)));
   border: 1px solid rgba(255, 255, 255, 0.06);
   background:
     radial-gradient(ellipse at 50% 77%, rgba(129, 218, 54, 0.18), transparent 36%),
@@ -7493,14 +7520,14 @@ textarea,
 }
 
 .main-menu-screen .main-menu-actions .game-button {
-  min-height: 110px;
-  padding: 20px 32px;
-  font-size: clamp(16px, 1.4vw, 22px);
+  min-height: calc(110 * var(--menu-fluid));
+  padding: calc(20 * var(--menu-fluid)) calc(32 * var(--menu-fluid));
+  font-size: calc(22 * var(--menu-fluid));
 }
 
 .main-menu-screen .character-panel .game-button {
-  min-height: 56px;
-  font-size: 11px;
+  min-height: calc(56 * var(--menu-fluid));
+  font-size: calc(11 * var(--menu-fluid));
 }
 
 .menu-screen .game-button:hover,
@@ -7541,33 +7568,33 @@ textarea,
 
 .menu-window {
   position: relative;
-  width: min(1180px, calc(100vw - 64px));
-  max-height: min(90dvh, 860px);
-  min-height: min(720px, calc(100dvh - 42px));
+  width: min(calc(1180 * var(--menu-fluid)), calc(100vw - calc(64 * var(--menu-fluid))));
+  max-height: min(90dvh, calc(860 * var(--menu-fluid)));
+  min-height: min(calc(720 * var(--menu-fluid)), calc(100dvh - calc(42 * var(--menu-fluid))));
 }
 
 .menu-window.skin-selector-window {
-  width: min(1280px, calc(100vw - 42px));
-  height: min(840px, calc(100dvh - 30px));
+  width: min(calc(1280 * var(--menu-fluid)), calc(100vw - calc(42 * var(--menu-fluid))));
+  height: min(calc(840 * var(--menu-fluid)), calc(100dvh - calc(30 * var(--menu-fluid))));
 }
 
 .server-window {
-  width: min(1640px, calc(100vw - 96px));
+  width: min(calc(1640 * var(--menu-fluid)), calc(100vw - calc(96 * var(--menu-fluid))));
   grid-template-rows: auto minmax(0, 1fr) auto auto;
 }
 
 .server-menu-heading {
   display: grid;
-  grid-template-columns: minmax(340px, 0.72fr) minmax(0, 2fr);
+  grid-template-columns: minmax(calc(340 * var(--menu-fluid)), 0.72fr) minmax(0, 2fr);
   align-items: center;
-  gap: clamp(24px, 4vw, 64px);
-  min-height: 118px;
-  padding: 18px 28px;
+  gap: clamp(calc(24 * var(--menu-fluid)), 4vw, calc(64 * var(--menu-fluid)));
+  min-height: calc(118 * var(--menu-fluid));
+  padding: calc(18 * var(--menu-fluid)) calc(28 * var(--menu-fluid));
 }
 
 .server-menu-title h1 {
   margin: 0;
-  font-size: clamp(22px, 2.4vw, 34px);
+  font-size: calc(34 * var(--menu-fluid));
   text-transform: uppercase;
 }
 
@@ -7579,55 +7606,55 @@ textarea,
 }
 
 .server-menu-heading .online-nickname-controls {
-  grid-template-columns: auto minmax(220px, 1fr) minmax(150px, 190px);
-  gap: 14px;
+  grid-template-columns: auto minmax(calc(220 * var(--menu-fluid)), 1fr) minmax(calc(150 * var(--menu-fluid)), calc(190 * var(--menu-fluid)));
+  gap: calc(14 * var(--menu-fluid));
 }
 
 .server-menu-heading .online-nickname-editor input,
 .server-menu-heading .online-nickname-editor .game-button {
-  height: 58px;
-  min-height: 58px;
+  height: calc(58 * var(--menu-fluid));
+  min-height: calc(58 * var(--menu-fluid));
 }
 
 .server-menu-heading .online-nickname-editor .game-button {
-  padding-inline: 18px;
-  font-size: 11px;
+  padding-inline: calc(18 * var(--menu-fluid));
+  font-size: calc(11 * var(--menu-fluid));
 }
 
 .server-menu-heading .online-nickname-message {
-  min-height: 14px;
-  margin: 5px 0 0;
-  font-size: 10px;
+  min-height: calc(14 * var(--menu-fluid));
+  margin: calc(5 * var(--menu-fluid)) 0 0;
+  font-size: calc(10 * var(--menu-fluid));
 }
 
 .server-list-toolbar {
   justify-content: flex-end;
-  padding: 8px 26px 0;
+  padding: calc(8 * var(--menu-fluid)) calc(26 * var(--menu-fluid)) 0;
 }
 
 .server-list-panel .server-list {
-  grid-template-rows: repeat(3, minmax(118px, 1fr));
-  gap: 12px;
-  padding: 8px 26px 16px;
+  grid-template-rows: repeat(3, minmax(calc(118 * var(--menu-fluid)), 1fr));
+  gap: calc(12 * var(--menu-fluid));
+  padding: calc(8 * var(--menu-fluid)) calc(26 * var(--menu-fluid)) calc(16 * var(--menu-fluid));
 }
 
 .server-menu-footer {
-  min-height: 104px;
-  padding: 18px 26px;
+  min-height: calc(104 * var(--menu-fluid));
+  padding: calc(18 * var(--menu-fluid)) calc(26 * var(--menu-fluid));
 }
 
 .server-menu-actions {
-  gap: 28px;
+  gap: calc(28 * var(--menu-fluid));
 }
 
 .server-menu-actions .game-button {
-  min-height: 66px;
-  font-size: 13px;
+  min-height: calc(66 * var(--menu-fluid));
+  font-size: calc(13 * var(--menu-fluid));
 }
 
 .menu-heading {
-  min-height: 96px;
-  padding: 20px 28px;
+  min-height: calc(96 * var(--menu-fluid));
+  padding: calc(20 * var(--menu-fluid)) calc(28 * var(--menu-fluid));
   border-bottom: 1px solid rgba(158, 234, 58, 0.36);
   background:
     linear-gradient(90deg, rgba(119, 190, 42, 0.08), transparent 42%),
@@ -7637,7 +7664,7 @@ textarea,
 .menu-heading h1,
 .menu-heading h2 {
   color: #f8f8f5;
-  font-size: clamp(20px, 2.35vw, 32px);
+  font-size: calc(32 * var(--menu-fluid));
   text-shadow: 0 3px 0 #000, 0 0 12px rgba(255, 255, 255, 0.08);
 }
 
@@ -7647,8 +7674,8 @@ textarea,
 }
 
 .menu-footer {
-  min-height: 86px;
-  padding: 16px 24px;
+  min-height: calc(86 * var(--menu-fluid));
+  padding: calc(16 * var(--menu-fluid)) calc(24 * var(--menu-fluid));
   border-top: 1px solid rgba(158, 234, 58, 0.22);
   background: linear-gradient(180deg, rgba(19, 21, 21, 0.98), rgba(6, 8, 8, 0.99));
 }
@@ -7658,8 +7685,15 @@ textarea,
 .controls-scroll,
 .form-grid,
 .settings-grid {
-  padding: 22px 26px;
+  padding: calc(22 * var(--menu-fluid)) calc(26 * var(--menu-fluid));
   scrollbar-color: #79b932 #101310;
+}
+
+.world-list,
+.server-list,
+.form-grid,
+.settings-grid {
+  gap: calc(12 * var(--menu-fluid));
 }
 
 .world-row,
@@ -7677,8 +7711,41 @@ textarea,
 
 .world-row,
 .server-row {
-  min-height: 112px;
-  padding: 14px 18px;
+  min-height: calc(112 * var(--menu-fluid));
+  padding: calc(14 * var(--menu-fluid)) calc(18 * var(--menu-fluid));
+}
+
+.world-row {
+  grid-template-columns: calc(74 * var(--menu-fluid)) minmax(0, 1fr);
+  gap: calc(14 * var(--menu-fluid));
+}
+
+.world-preview {
+  width: calc(68 * var(--menu-fluid));
+  height: calc(68 * var(--menu-fluid));
+}
+
+.world-selected-mark {
+  top: calc(3 * var(--menu-fluid));
+  right: calc(3 * var(--menu-fluid));
+  width: calc(18 * var(--menu-fluid));
+  height: calc(18 * var(--menu-fluid));
+  font-size: calc(12 * var(--menu-fluid));
+}
+
+.world-copy {
+  gap: calc(6 * var(--menu-fluid));
+}
+
+.world-copy strong { font-size: calc(11 * var(--menu-fluid)); }
+.world-copy small,
+.world-secondary { font-size: calc(12 * var(--menu-fluid)); }
+.world-tertiary,
+.setting-row small,
+.settings-controls-button small { font-size: calc(11 * var(--menu-fluid)); }
+.world-mode-badge {
+  padding: calc(3 * var(--menu-fluid)) calc(6 * var(--menu-fluid));
+  font-size: calc(10 * var(--menu-fluid));
 }
 
 .world-row:hover,
@@ -7708,9 +7775,9 @@ textarea,
   --server-accent: var(--menu-green);
   position: relative;
   isolation: isolate;
-  grid-template-columns: 96px minmax(0, 1fr) minmax(150px, auto);
-  gap: 22px;
-  min-height: 118px;
+  grid-template-columns: calc(96 * var(--menu-fluid)) minmax(0, 1fr) minmax(calc(150 * var(--menu-fluid)), auto);
+  gap: calc(22 * var(--menu-fluid));
+  min-height: calc(118 * var(--menu-fluid));
   overflow: hidden;
   box-shadow: inset 3px 0 0 color-mix(in srgb, var(--server-accent) 72%, transparent), inset 0 1px rgba(255, 255, 255, 0.07);
 }
@@ -7757,8 +7824,8 @@ textarea,
 }
 
 .server-icon {
-  width: 88px;
-  height: 88px;
+  width: calc(88 * var(--menu-fluid));
+  height: calc(88 * var(--menu-fluid));
   padding: 0;
   border: 0;
   background: transparent;
@@ -7774,8 +7841,18 @@ textarea,
 }
 
 .server-copy strong {
-  font-size: 15px;
+  font-size: calc(15 * var(--menu-fluid));
   line-height: 1.7;
+}
+
+.server-caption-cycle {
+  height: calc(18 * var(--menu-fluid));
+  margin-top: calc(6 * var(--menu-fluid));
+}
+
+.server-caption {
+  font-size: calc(12 * var(--menu-fluid));
+  line-height: calc(18 * var(--menu-fluid));
 }
 
 .server-online {
@@ -7786,11 +7863,23 @@ textarea,
 
 .server-status {
   justify-items: end;
-  padding: 10px 12px;
+  padding: calc(10 * var(--menu-fluid)) calc(12 * var(--menu-fluid));
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(5, 7, 7, 0.58);
   backdrop-filter: blur(3px);
 }
+
+.server-online { font-size: calc(13 * var(--menu-fluid)); }
+.signal-bars {
+  gap: calc(2 * var(--menu-fluid));
+  height: calc(22 * var(--menu-fluid));
+}
+.signal-bars i { width: calc(4 * var(--menu-fluid)); }
+.signal-bars i:nth-child(1) { height: calc(6 * var(--menu-fluid)); }
+.signal-bars i:nth-child(2) { height: calc(9 * var(--menu-fluid)); }
+.signal-bars i:nth-child(3) { height: calc(12 * var(--menu-fluid)); }
+.signal-bars i:nth-child(4) { height: calc(15 * var(--menu-fluid)); }
+.signal-bars i:nth-child(5) { height: calc(18 * var(--menu-fluid)); }
 
 .signal-bars i.on {
   background: linear-gradient(#c2ff52, #69d421);
@@ -7811,10 +7900,15 @@ textarea,
   align-self: center;
   color: #f3f4ef;
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: calc(11 * var(--menu-fluid));
   letter-spacing: 0.03em;
   text-transform: uppercase;
   text-shadow: 0 2px 0 #000;
+}
+
+.online-nickname-editor input {
+  padding-inline: calc(12 * var(--menu-fluid));
+  font-size: calc(11 * var(--menu-fluid));
 }
 
 .online-nickname-editor input,
@@ -7834,7 +7928,20 @@ textarea,
 }
 
 .setting-row {
-  padding: 18px;
+  padding: calc(18 * var(--menu-fluid));
+  gap: calc(12 * var(--menu-fluid));
+}
+
+.setting-row > span { gap: calc(12 * var(--menu-fluid)); }
+.setting-row > span strong { font-size: calc(11 * var(--menu-fluid)); }
+.setting-row output { font-size: calc(14 * var(--menu-fluid)); }
+.setting-row input[type='checkbox'] {
+  width: calc(22 * var(--menu-fluid));
+  height: calc(22 * var(--menu-fluid));
+}
+
+.settings-controls-button {
+  margin: 0 calc(20 * var(--menu-fluid)) calc(18 * var(--menu-fluid));
 }
 
 .setting-row input[type='range'],

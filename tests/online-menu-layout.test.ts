@@ -65,7 +65,31 @@ interface LayoutSnapshot {
   toolbarOverlapsCards: boolean;
 }
 
+interface MainLayoutSnapshot {
+  viewport: { width: number; height: number };
+  scrollWidth: number;
+  layout: Box;
+  logo: Box;
+  actions: Box;
+  actionButtons: Box[];
+  character: Box;
+  studio: Box;
+  imagesReady: boolean;
+}
+
+const MAIN_CASES = [
+  { label: 'hd-100', width: 1280, height: 720 },
+  { label: 'laptop-100', width: 1366, height: 768 },
+  { label: 'fhd-100', width: 1920, height: 1080 },
+  { label: 'qhd-100', width: 2560, height: 1440 },
+  { label: 'qhd-125-css', width: 2048, height: 1152 },
+  { label: 'qhd-150-css', width: 1707, height: 960 },
+  { label: 'uhd-100', width: 3840, height: 2160 },
+  { label: 'mobile-landscape', width: 844, height: 390 },
+] as const;
+
 const VIEWPORTS = [
+  [3840, 2160],
   [2560, 1440],
   [1920, 1080],
   [1366, 768],
@@ -256,6 +280,11 @@ const pages: Record<string, string> = {
     settings: () => undefined,
     selectSkin: () => undefined,
   }))),
+  '/worlds': page(screenHtml((ui) => ui.showWorldList([
+    { id: 'one', name: 'Новый мир', seed: '1575551675', mode: 'creative', createdAt: 1, updatedAt: 1, playTimeSeconds: 1980 },
+    { id: 'two', name: 'Таёжный рубеж', seed: '72349282', mode: 'survival', createdAt: 1, updatedAt: 1, playTimeSeconds: 300 },
+  ], { load: () => undefined, create: () => undefined, delete: () => undefined, back: () => undefined }))),
+  '/settings': page(screenHtml((ui) => ui.showSettings(() => undefined, () => undefined, () => undefined))),
   '/list': page(screenHtml((ui) => ui.showOnlineServers(menuActions(), {
     anarchy: { phase: 'unavailable', reason: 'network' },
     survival: { phase: 'unavailable', reason: 'network' },
@@ -653,15 +682,7 @@ describe('online menu geometry in Chrome', () => {
     return value;
   }
 
-  async function captureMain(width: number, height: number): Promise<{
-    viewport: { width: number; height: number };
-    scrollWidth: number;
-    logo: Box;
-    actions: Box;
-    character: Box;
-    studio: Box;
-    imagesReady: boolean;
-  }> {
+  async function captureMain(width: number, height: number, artifactLabel: string): Promise<MainLayoutSnapshot> {
     const client = await browser();
     const address = server?.address();
     if (!address || typeof address === 'string') throw new Error('layout server has no port');
@@ -690,20 +711,59 @@ describe('online menu geometry in Chrome', () => {
         return {
           viewport: { width: innerWidth, height: innerHeight },
           scrollWidth: document.documentElement.scrollWidth,
+          layout: box('.main-menu-layout'),
           logo: box('.megacraft-logo'), actions: box('.main-menu-actions'),
+          actionButtons: [...document.querySelectorAll('.main-menu-actions .game-button')].map((element) => {
+            const r = element.getBoundingClientRect();
+            return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+          }),
           character: box('.character-panel'), studio: box('.studio-logo'),
           imagesReady: [...document.images].every((image) => image.complete && image.naturalWidth > 0),
         };
       })()`,
     });
-    const value = (evaluated.result as { value?: {
-      viewport: { width: number; height: number }; scrollWidth: number; logo: Box; actions: Box;
-      character: Box; studio: Box; imagesReady: boolean;
-    } } | undefined)?.value;
+    const value = (evaluated.result as { value?: MainLayoutSnapshot } | undefined)?.value;
     if (!value) throw new Error(`main layout probe returned no value for ${width}x${height}`);
     const shot = await client.send('Page.captureScreenshot', { format: 'png' });
     if (typeof shot.data === 'string') {
-      const file = join(artifactDir, `main-${width}x${height}.png`);
+      const file = join(artifactDir, `main-${artifactLabel}-${width}x${height}.png`);
+      writeFileSync(file, Buffer.from(shot.data, 'base64'));
+      shots.push(file);
+    }
+    return value;
+  }
+
+  async function captureSubmenu(path: '/worlds' | '/settings', width: number, height: number, artifactLabel: string): Promise<{
+    viewport: { width: number; height: number };
+    scrollWidth: number;
+    window: Box;
+  }> {
+    const client = await browser();
+    const address = server?.address();
+    if (!address || typeof address === 'string') throw new Error('layout server has no port');
+    await client.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await client.send('Page.navigate', { url: `http://127.0.0.1:${address.port}${path}` });
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const probe = await client.send('Runtime.evaluate', { returnByValue: true, expression: '!!document.querySelector(".menu-window")' });
+      if ((probe.result as { value?: boolean } | undefined)?.value === true) break;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await client.send('Runtime.evaluate', { expression: 'document.fonts.ready.then(() => true)', awaitPromise: true, returnByValue: true });
+    const evaluated = await client.send('Runtime.evaluate', {
+      returnByValue: true,
+      expression: `(() => {
+        const r = document.querySelector('.menu-window').getBoundingClientRect();
+        return {
+          viewport: { width: innerWidth, height: innerHeight }, scrollWidth: document.documentElement.scrollWidth,
+          window: { top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height },
+        };
+      })()`,
+    });
+    const value = (evaluated.result as { value?: { viewport: { width: number; height: number }; scrollWidth: number; window: Box } } | undefined)?.value;
+    if (!value) throw new Error(`${path} layout probe returned no value for ${width}x${height}`);
+    const shot = await client.send('Page.captureScreenshot', { format: 'png' });
+    if (typeof shot.data === 'string') {
+      const file = join(artifactDir, `${path.slice(1)}-${artifactLabel}-${width}x${height}.png`);
       writeFileSync(file, Buffer.from(shot.data, 'base64'));
       shots.push(file);
     }
@@ -745,7 +805,8 @@ describe('online menu geometry in Chrome', () => {
         for (const button of snapshot.buttons) {
           expect(button.hit, `${label} ${button.text}`).toBe(true);
           expect(button.box.height, `${label} ${button.text}`).toBeGreaterThan(zoomed ? 16 : 46);
-          expect(button.box.height, `${label} ${button.text}`).toBeLessThan(zoomed ? 48 : 80);
+          const fluid = Math.min(2.25, Math.max(1, width * 0.000586));
+          expect(button.box.height, `${label} ${button.text}`).toBeLessThan(zoomed ? 48 : 80 * fluid);
           expect(button.box.top, `${label} ${button.text}`).toBeGreaterThanOrEqual(snapshot.footer.top - 1);
           expect(button.box.bottom, `${label} ${button.text}`).toBeLessThanOrEqual(snapshot.footer.bottom + 1);
         }
@@ -768,10 +829,11 @@ describe('online menu geometry in Chrome', () => {
           expect(snapshot.toolbar!.bottom, label).toBeLessThanOrEqual((snapshot.cards[0]?.top ?? 0) + 1);
           expect(snapshot.refresh!.right, label).toBeLessThanOrEqual((snapshot.toolbar?.right ?? 0) + 1);
           expect(snapshot.refresh!.height, label).toBeGreaterThan(zoomed ? 16 : 34);
-          expect(snapshot.refresh!.height, label).toBeLessThanOrEqual(zoomed ? 32 : 40);
+          const fluid = Math.min(2.25, Math.max(1, width * 0.000586));
+          expect(snapshot.refresh!.height, label).toBeLessThanOrEqual(zoomed ? 32 : 42 * fluid);
           expect(snapshot.refresh!.height, label).toBeLessThan(snapshot.buttons[0]!.box.height);
           expect(snapshot.refresh!.width, label).toBeGreaterThan(zoomed ? 60 : 110);
-          expect(snapshot.refresh!.width, label).toBeLessThan(zoomed ? 100 : 150);
+          expect(snapshot.refresh!.width, label).toBeLessThan(zoomed ? 100 : 160 * fluid);
           expect(snapshot.scroll?.toolbarMoved, label).toBe(false);
           if (snapshot.scroll?.canScroll) {
             expect(snapshot.scroll.cardMoved, label).toBe(true);
@@ -781,19 +843,23 @@ describe('online menu geometry in Chrome', () => {
           }
           if (scene === '/ok') {
             expect(snapshot.noteHidden, label).toBe(true);
-            expect(snapshot.footer.height, label).toBeLessThan(zoomed ? 70 : 100);
+            const fluid = Math.min(2.25, Math.max(1, width * 0.000586));
+            expect(snapshot.footer.height, label).toBeLessThan(zoomed ? 70 : 100 * fluid);
           } else {
             expect(snapshot.noteHidden, label).toBe(false);
             expect(snapshot.note?.bottom ?? 0, label).toBeLessThanOrEqual(snapshot.buttons[0]!.box.top + 1);
-            expect(snapshot.footer.height, label).toBeLessThan(zoomed ? 120 : 180);
+            const fluid = Math.min(2.25, Math.max(1, width * 0.000586));
+            expect(snapshot.footer.height, label).toBeLessThan(zoomed ? 120 : 180 * fluid);
           }
         }
       }
     }
 
-    for (const [width, height] of [[2560, 1440], [1920, 1080], [1366, 768], [844, 390]] as const) {
-      const snapshot = await captureMain(width, height);
-      const label = `main ${width}x${height}`;
+    const mainSnapshots = new Map<string, MainLayoutSnapshot>();
+    for (const { label: caseLabel, width, height } of MAIN_CASES) {
+      const snapshot = await captureMain(width, height, caseLabel);
+      mainSnapshots.set(caseLabel, snapshot);
+      const label = `main ${caseLabel} ${width}x${height}`;
       expect(snapshot.viewport, label).toEqual({ width, height });
       expect(snapshot.scrollWidth, label).toBeLessThanOrEqual(width + 1);
       expect(snapshot.imagesReady, label).toBe(true);
@@ -804,7 +870,56 @@ describe('online menu geometry in Chrome', () => {
       if (height > 520) {
         const logoCenter = snapshot.logo.left + snapshot.logo.width / 2;
         const actionCenter = snapshot.actions.left + snapshot.actions.width / 2;
+        const characterCenter = snapshot.character.left + snapshot.character.width / 2;
+        const leftCenterY = (snapshot.logo.top + snapshot.actions.bottom) / 2;
+        const characterCenterY = snapshot.character.top + snapshot.character.height / 2;
         expect(Math.abs(logoCenter - actionCenter), label).toBeLessThan(3);
+        expect(snapshot.logo.width / width, label).toBeGreaterThan(0.38);
+        expect(snapshot.logo.width / width, label).toBeLessThan(width < 1700 ? 0.60 : 0.53);
+        expect(snapshot.actions.width / width, label).toBeGreaterThan(0.29);
+        expect(snapshot.actions.width / width, label).toBeLessThan(width < 1700 ? 0.52 : 0.42);
+        expect(logoCenter / width, label).toBeGreaterThan(0.22);
+        expect(logoCenter / width, label).toBeLessThan(width < 1700 ? 0.32 : 0.31);
+        expect(characterCenter / width, label).toBeGreaterThan(width < 1700 ? 0.78 : 0.80);
+        expect(characterCenter / width, label).toBeLessThan(0.90);
+        expect(snapshot.logo.left / width, label).toBeGreaterThan(width < 1700 ? 0.01 : 0.015);
+        expect((width - snapshot.character.right) / width, label).toBeGreaterThan(0.015);
+        expect((width - snapshot.character.right) / width, label).toBeLessThan(0.08);
+        expect(snapshot.actions.right, label).toBeLessThan(snapshot.character.left);
+        expect(Math.abs(leftCenterY - characterCenterY) / height, label).toBeLessThan(0.12);
+        expect(snapshot.actionButtons, label).toHaveLength(3);
+        expect(Math.max(...snapshot.actionButtons.map((box) => box.width)) - Math.min(...snapshot.actionButtons.map((box) => box.width)), label).toBeLessThan(2);
+      }
+    }
+
+    const qhdSnapshots = ['qhd-100', 'qhd-125-css', 'qhd-150-css'].map((key) => mainSnapshots.get(key)!);
+    const relative = (snapshot: MainLayoutSnapshot) => ({
+      logo: snapshot.logo.width / snapshot.viewport.width,
+      actions: snapshot.actions.width / snapshot.viewport.width,
+      leftCenter: (snapshot.logo.left + snapshot.logo.width / 2) / snapshot.viewport.width,
+      characterCenter: (snapshot.character.left + snapshot.character.width / 2) / snapshot.viewport.width,
+      rightMargin: (snapshot.viewport.width - snapshot.character.right) / snapshot.viewport.width,
+    });
+    const qhdRelative = qhdSnapshots.map(relative);
+    for (const key of Object.keys(qhdRelative[0]!) as Array<keyof ReturnType<typeof relative>>) {
+      const values = qhdRelative.map((entry) => entry[key]);
+      expect(Math.max(...values) - Math.min(...values), `QHD zoom invariance ${key}`).toBeLessThan(0.012);
+    }
+
+    for (const { label: caseLabel, width, height } of MAIN_CASES) {
+      for (const path of ['/worlds', '/settings'] as const) {
+        const snapshot = await captureSubmenu(path, width, height, caseLabel);
+        const label = `${path} ${caseLabel} ${width}x${height}`;
+        expect(snapshot.viewport, label).toEqual({ width, height });
+        expect(snapshot.scrollWidth, label).toBeLessThanOrEqual(width + 1);
+        expect(snapshot.window.left, label).toBeGreaterThanOrEqual(10);
+        expect(snapshot.window.right, label).toBeLessThanOrEqual(width - 10);
+        expect(snapshot.window.top, label).toBeGreaterThanOrEqual(8);
+        expect(snapshot.window.bottom, label).toBeLessThanOrEqual(height + 1);
+        if (height > 520 && width >= 1700) {
+          expect(snapshot.window.width / width, label).toBeGreaterThan(0.67);
+          expect(snapshot.window.width / width, label).toBeLessThan(0.71);
+        }
       }
     }
     if (shots.length > 0) writeFileSync(join(artifactDir, 'measurements.json'), JSON.stringify(results.map((entry) => ({
@@ -820,5 +935,5 @@ describe('online menu geometry in Chrome', () => {
       scroll: entry.snapshot.scroll,
       window: { height: entry.snapshot.window.height, bottom: entry.snapshot.window.bottom },
     })), null, 2));
-  }, 180000);
+  }, 240000);
 });
