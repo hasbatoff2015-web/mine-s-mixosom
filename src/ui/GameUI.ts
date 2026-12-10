@@ -221,8 +221,6 @@ import {
 import { SkinPreviewDragTracker } from './skinPreviewDrag';
 import type { LocalServerName } from '../../shared/config';
 import {
-  clientUrlForServer,
-  endpointLabel,
   selectedLocalServer,
   type ServerStatusMap,
 } from '../net/AnarchyClient';
@@ -793,7 +791,7 @@ export class GameUI {
     this.setScreen(`
       <div id="loading-screen" class="screen">
         <div class="menu-card loading-card">
-          <div class="brand brand--megacraft" aria-label="Мегакрафт Онлайн"><h1>МЕГАКРАФТ</h1><p class="brand-subtitle">ОНЛАЙН</p></div>
+          <div class="loading-brand" aria-label="Мегакрафт Онлайн"><img src="${import.meta.env.BASE_URL}ui/megacraft-logo.png" alt="Мегакрафт Онлайн" draggable="false" /></div>
           <div class="loading-phase"><span class="loading-kicker">Загрузка мира</span><strong data-loading-label>${this.escape(label)}</strong></div>
           ${bar}
           <div class="loading-progress-meta"><span data-loading-percent>${progress === undefined ? '' : `${Math.round(progress)}%`}</span></div>
@@ -853,8 +851,7 @@ export class GameUI {
       <section class="screen menu-screen main-menu-screen">
         <div class="main-menu-layout">
           <div class="megacraft-logo" aria-label="Мегакрафт Онлайн">
-            <span class="megacraft-logo__title">МЕГАКРАФТ</span>
-            <span class="megacraft-logo__subtitle">ОНЛАЙН</span>
+            <img class="megacraft-logo__image" src="${import.meta.env.BASE_URL}ui/megacraft-logo.png" alt="Мегакрафт Онлайн" draggable="false" />
           </div>
           <div class="main-menu-center">
             <div class="menu-stack main-menu-actions">
@@ -867,6 +864,9 @@ export class GameUI {
               <canvas class="character-preview-canvas" data-character-preview width="280" height="360" aria-hidden="true"></canvas>
               <button class="game-button primary" data-action="select-skin">Выбрать скин</button>
             </aside>
+          </div>
+          <div class="studio-logo" aria-label="59 Studios">
+            <img class="studio-logo__image" src="${import.meta.env.BASE_URL}ui/59-studios-logo.png" alt="59 Studios" draggable="false" />
           </div>
         </div>
       </section>`);
@@ -1101,17 +1101,19 @@ export class GameUI {
     this.onlineStatuses = statuses;
     this.setScreen(`
       <section class="screen menu-screen submenu-screen"><div class="menu-card menu-window server-window">
-        <header class="menu-heading"><div><span class="eyebrow">Список серверов</span><h1>Играть онлайн</h1></div><span class="mock-badge">${this.escape(this.onlineEndpointBadge())}</span></header>
-        <form class="online-nickname-editor" id="online-nickname-form" autocomplete="off" novalidate>
-          <div class="online-nickname-controls">
-            <input id="online-nickname" name="nickname" type="text" inputmode="text" placeholder="Ваш ник" aria-label="Ваш ник" aria-describedby="online-nickname-message" minlength="${MIN_PLAYER_NAME_LENGTH}" maxlength="${MAX_PLAYER_NAME_LENGTH}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
-            <button type="submit" class="game-button">Изменить</button>
-          </div>
-          <small class="online-nickname-message" id="online-nickname-message" aria-live="polite">${ONLINE_NICKNAME_HINT}</small>
-        </form>
+        <header class="menu-heading server-menu-heading">
+          <div class="server-menu-title"><h1>Multiplayer</h1></div>
+          <form class="online-nickname-editor" id="online-nickname-form" autocomplete="off" novalidate>
+            <div class="online-nickname-controls">
+              <label for="online-nickname">Имя игрока:</label>
+              <input id="online-nickname" name="nickname" type="text" inputmode="text" placeholder="Ваш ник" aria-label="Ваш ник" aria-describedby="online-nickname-message" minlength="${MIN_PLAYER_NAME_LENGTH}" maxlength="${MAX_PLAYER_NAME_LENGTH}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+              <button type="submit" class="game-button">Применить</button>
+            </div>
+            <small class="online-nickname-message" id="online-nickname-message" aria-live="polite">${ONLINE_NICKNAME_HINT}</small>
+          </form>
+        </header>
         <div class="server-list-panel">
           <div class="server-list-toolbar">
-            <span class="server-list-toolbar-title">СЕРВЕРЫ</span>
             <button type="button" class="game-button server-refresh-button" data-action="retry" aria-label="Обновить список серверов" title="Повторно проверить серверы">Обновить</button>
           </div>
           <div class="server-list">${renderOnlineServerRows(statuses, this.onlineSelected)}</div>
@@ -1124,8 +1126,8 @@ export class GameUI {
         <footer class="menu-footer server-menu-footer">
           <p class="server-reach-note" data-server-note role="status" hidden></p>
           <div class="server-menu-actions">
-            <button type="button" class="game-button primary" data-action="connect">Подключиться</button>
             <button type="button" class="game-button" data-action="back">Назад</button>
+            <button type="button" class="game-button primary" data-action="connect">Подключиться</button>
           </div>
         </footer>
       </div></section>`, actions.back);
@@ -1200,12 +1202,6 @@ export class GameUI {
     this.bindAction('back', actions.back);
   }
 
-  private onlineEndpointBadge(): string {
-    const url = clientUrlForServer(this.onlineSelected);
-    if (!url) return 'не задан';
-    return endpointLabel(url);
-  }
-
   private canConnectOnlineSelection(): boolean {
     const row = onlineServerRows(this.onlineStatuses, this.onlineSelected).find((server) => server.id === this.onlineSelected);
     return row?.connectable === true;
@@ -1222,8 +1218,6 @@ export class GameUI {
     this.paintOnlineRefreshButton(pending);
     const connect = this.screen?.querySelector<HTMLButtonElement>('[data-action="connect"]');
     if (connect) connect.disabled = this.yandexBusy || this.connectBusy || !this.canConnectOnlineSelection();
-    const badge = this.screen?.querySelector('.mock-badge');
-    if (badge) badge.textContent = this.onlineEndpointBadge();
   }
 
   /** Disables «Обновить» during a probe and gives focus back when that probe ends. */

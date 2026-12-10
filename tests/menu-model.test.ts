@@ -18,7 +18,7 @@ import { serverLogoUrl } from '../src/ui/gameMenuGui';
 describe('menu model', () => {
   it('lists the three local server modes with three captions each', () => {
     expect(MENU_SERVER_ENTRIES.map((server) => server.id)).toEqual(['anarchy', 'survival', 'peaceful']);
-    expect(MENU_SERVER_ENTRIES.map((server) => server.name)).toEqual(['Анархия PvP', 'Выживание PvP', 'Мирный']);
+    expect(MENU_SERVER_ENTRIES.map((server) => server.name)).toEqual(['Анархия PvP', 'Выживание PvP', 'Выживание Мирный']);
     expect(MENU_SERVER_ENTRIES.map((server) => server.captions)).toEqual([
       [
         { text: 'приваты взрываются', tone: 'warning' },
@@ -38,21 +38,28 @@ describe('menu model', () => {
     ]);
   });
 
-  it('renders the owner PNG logos and cycling captions without an FC mark', () => {
+  it('renders the generated voxel PNG icons and banners with cycling captions', () => {
     const html = renderOnlineServerRows(undefined, 'anarchy');
     expect(html).not.toContain('<svg');
     expect(html).not.toContain('shape-rendering');
     expect(html).toContain('class="server-icon server-icon--anarchy"');
-    expect(html).toContain(`src="${serverLogoUrl('anarchy_logo.png')}"`);
+    expect(html).toContain(`src="${serverLogoUrl('anarchy_voxel.png')}"`);
     expect(html).toContain('class="server-icon server-icon--survival"');
-    expect(html).toContain(`src="${serverLogoUrl('survival_pvp_logo.png')}"`);
+    expect(html).toContain(`src="${serverLogoUrl('survival_pvp_voxel.png')}"`);
     expect(html).toContain('class="server-icon server-icon--peaceful"');
-    expect(html).toContain(`src="${serverLogoUrl('peaceful_logo.png')}"`);
+    expect(html).toContain(`src="${serverLogoUrl('peaceful_pickaxe_voxel.png')}"`);
     expect(html.match(/class="server-icon-image"/g)).toHaveLength(3);
+    expect(html.match(/class="server-banner"/g)).toHaveLength(3);
+    expect(html).toContain(`src="${serverLogoUrl('anarchy_banner.png')}"`);
+    expect(html).toContain(`src="${serverLogoUrl('survival_pvp_banner.png')}"`);
+    expect(html).toContain(`src="${serverLogoUrl('peaceful_banner.png')}"`);
     expect(html).toContain('alt=""');
-    expect(existsSync('public/ui/server-logos/anarchy_logo.png')).toBe(true);
-    expect(existsSync('public/ui/server-logos/survival_pvp_logo.png')).toBe(true);
-    expect(existsSync('public/ui/server-logos/peaceful_logo.png')).toBe(true);
+    expect(existsSync('public/ui/server-logos/anarchy_voxel.png')).toBe(true);
+    expect(existsSync('public/ui/server-logos/survival_pvp_voxel.png')).toBe(true);
+    expect(existsSync('public/ui/server-logos/peaceful_pickaxe_voxel.png')).toBe(true);
+    expect(existsSync('public/ui/server-logos/anarchy_banner.png')).toBe(true);
+    expect(existsSync('public/ui/server-logos/survival_pvp_banner.png')).toBe(true);
+    expect(existsSync('public/ui/server-logos/peaceful_banner.png')).toBe(true);
     expect(html).not.toContain('>FC<');
     expect(html).toContain('server-caption-cycle');
     expect(html.match(/class="server-caption /g)).toHaveLength(9);

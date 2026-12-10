@@ -94,7 +94,7 @@ const MENU_SERVER_COPY: Record<LocalServerName, Omit<MenuServerEntry, 'id'>> = {
     signal: 4,
   },
   peaceful: {
-    name: 'Мирный',
+    name: 'Выживание Мирный',
     captions: [
       { text: 'PvP только на арене', tone: 'warning' },
       { text: 'спокойное выживание и строительство', tone: 'positive' },
@@ -171,13 +171,23 @@ function escapeMenuText(value: string): string {
 }
 
 const SERVER_LOGO_FILE: Record<LocalServerName, string> = {
-  anarchy: 'anarchy_logo.png',
-  survival: 'survival_pvp_logo.png',
-  peaceful: 'peaceful_logo.png',
+  anarchy: 'anarchy_voxel.png',
+  survival: 'survival_pvp_voxel.png',
+  peaceful: 'peaceful_pickaxe_voxel.png',
+};
+
+const SERVER_BANNER_FILE: Record<LocalServerName, string> = {
+  anarchy: 'anarchy_banner.png',
+  survival: 'survival_pvp_banner.png',
+  peaceful: 'peaceful_banner.png',
 };
 
 function serverIconHtml(id: LocalServerName): string {
   return `<img class="server-icon-image" src="${escapeMenuText(serverLogoUrl(SERVER_LOGO_FILE[id]))}" alt="" aria-hidden="true" />`;
+}
+
+function serverBannerHtml(id: LocalServerName): string {
+  return `<span class="server-banner" aria-hidden="true"><img src="${escapeMenuText(serverLogoUrl(SERVER_BANNER_FILE[id]))}" alt="" /></span>`;
 }
 
 function serverCaptionsHtml(server: MenuServerRow): string {
@@ -196,9 +206,10 @@ export function renderOnlineServerRows(
     const stateClass = serverRowStateClass(server);
     return `
       <button type="button" class="server-row${server.selected ? ' selected' : ''}${stateClass ? ` ${stateClass}` : ''}" data-server-id="${server.id}" data-server-phase="${server.phase}"${server.reason ? ` data-server-reason="${server.reason}"` : ''} aria-pressed="${server.selected}">
+        ${serverBannerHtml(server.id)}
         <span class="server-icon server-icon--${server.id}">${serverIconHtml(server.id)}</span>
         <span class="server-copy"><strong>${escapeMenuText(server.name)}</strong>${serverCaptionsHtml(server)}</span>
-        <span class="server-status"><span class="server-online">${escapeMenuText(server.label)}</span><span class="signal-bars" aria-label="Уровень соединения ${server.signal} из 5">${Array.from({ length: 5 }, (_, bar) => `<i class="${bar < server.signal ? 'on' : ''}"></i>`).join('')}</span></span>
+        <span class="server-status"><span class="server-players-icon" aria-hidden="true"></span><span class="server-online">${escapeMenuText(server.label)}</span><span class="signal-bars" aria-label="Уровень соединения ${server.signal} из 5">${Array.from({ length: 5 }, (_, bar) => `<i class="${bar < server.signal ? 'on' : ''}"></i>`).join('')}</span></span>
       </button>`;
   }).join('');
 }

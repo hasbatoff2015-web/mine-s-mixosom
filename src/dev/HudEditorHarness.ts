@@ -107,7 +107,7 @@ interface DragState {
 }
 
 export function startHudEditorHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement): () => void {
-  canvas.style.background = `linear-gradient(rgba(4, 11, 10, 0.28), rgba(4, 11, 10, 0.48)), url('${import.meta.env.BASE_URL}ui/frontier-menu-background.png') center / cover`;
+  canvas.style.background = `linear-gradient(rgba(4, 11, 10, 0.28), rgba(4, 11, 10, 0.48)), url('${import.meta.env.BASE_URL}ui/menu-background.png') center / cover`;
   const style = document.createElement('style');
   style.id = 'hud-editor-style';
   style.textContent = EDITOR_STYLE;

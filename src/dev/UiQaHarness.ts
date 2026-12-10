@@ -12,6 +12,9 @@ export type UiQaScene =
   | 'hud-low'
   | 'hud-absorption'
   | 'creative'
+  | 'main-menu'
+  | 'online-servers'
+  | 'settings'
   | 'world-list'
   | 'menu-root'
   | 'menu-homes'
@@ -66,7 +69,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
   const previousCanvasStyle = canvas.getAttribute('style');
   canvas.style.background = scene === 'pause'
     ? 'linear-gradient(180deg, #6eb7ff 0 42%, #7bc15a 42% 58%, #4a8a3a 58% 78%, #2f5c28 78% 100%)'
-    : `linear-gradient(rgba(4, 11, 10, 0.28), rgba(4, 11, 10, 0.48)), url('${import.meta.env.BASE_URL}ui/frontier-menu-background.png') center / cover`;
+    : `linear-gradient(rgba(4, 11, 10, 0.28), rgba(4, 11, 10, 0.48)), url('${import.meta.env.BASE_URL}ui/menu-background.png') center / cover`;
   const ui = new GameUI(uiRoot);
   const inventory = fixtureInventory();
 
@@ -255,6 +258,26 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       onDrop: () => {},
       onChanged: () => {},
     });
+  } else if (scene === 'main-menu') {
+    ui.showMainMenu({
+      singleplayer: () => undefined,
+      online: () => undefined,
+      settings: () => undefined,
+      selectSkin: () => undefined,
+    });
+  } else if (scene === 'online-servers') {
+    ui.showOnlineServers({
+      back: () => undefined,
+      connect: () => undefined,
+      retry: () => undefined,
+      saveNickname: (raw) => ({ ok: true, name: raw }),
+    }, {
+      anarchy: { phase: 'available', online: 73, maxPlayers: 300 },
+      survival: { phase: 'available', online: 128, maxPlayers: 300 },
+      peaceful: { phase: 'available', online: 41, maxPlayers: 300 },
+    }, 'survival', 'Steve');
+  } else if (scene === 'settings') {
+    ui.showSettings(() => undefined, () => undefined, () => undefined);
   } else if (scene === 'menu-root') {
     openMenu({
       type: 'menu',
