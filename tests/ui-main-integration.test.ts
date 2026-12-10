@@ -170,8 +170,10 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(styleSource).toMatch(/\.server-menu-heading \{[^}]*grid-template-columns:/s);
     expect(styleSource).toMatch(/\.server-banner \{[^}]*mask-image:/s);
     expect(styleSource).toMatch(/\.server-status \{[^}]*grid-template-columns:[^}]*clip-path:/s);
-    expect(styleSource).toMatch(/\.server-status \{[^}]*border:[^}]*rgba\(164, 246, 65, 0\.9\)/s);
+    expect(styleSource).toMatch(/\.server-status \{[^}]*border:[^}]*rgba\(164, 246, 65, 0\.38\)/s);
+    expect(styleSource).not.toMatch(/\.server-status \{[^}]*0 0 calc\(9 \* var\(--menu-fluid\)\)/s);
     expect(styleSource).toMatch(/\.server-players-icon::before \{[^}]*border-radius: 0/s);
+    expect(styleSource).not.toMatch(/\.server-players-icon::before \{[^}]*box-shadow:/s);
     expect(styleSource).toMatch(/\.server-row\[data-server-id='anarchy'\][^}]*--server-tint: #3e1618/s);
     expect(styleSource).toMatch(/\.server-row\[data-server-id='survival'\][^}]*--server-tint: #12313a/s);
     expect(styleSource).toMatch(/\.server-row\[data-server-id='peaceful'\][^}]*--server-tint: #203915/s);

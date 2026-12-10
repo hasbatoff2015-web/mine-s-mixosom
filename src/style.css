@@ -8138,23 +8138,21 @@ textarea,
   gap: 0;
   min-height: calc(58 * var(--menu-fluid));
   padding: calc(8 * var(--menu-fluid)) calc(12 * var(--menu-fluid));
-  border: max(1px, calc(1.5 * var(--menu-fluid))) solid rgba(164, 246, 65, 0.9);
+  border: max(1px, calc(1.5 * var(--menu-fluid))) solid rgba(164, 246, 65, 0.38);
   background:
-    linear-gradient(135deg, rgba(155, 237, 61, 0.13) 0 calc(15 * var(--menu-fluid)), transparent calc(15 * var(--menu-fluid))),
-    linear-gradient(315deg, rgba(155, 237, 61, 0.12) 0 calc(14 * var(--menu-fluid)), transparent calc(14 * var(--menu-fluid))),
-    linear-gradient(180deg, rgba(27, 33, 30, 0.98), rgba(5, 10, 8, 0.98));
+    linear-gradient(135deg, rgba(155, 237, 61, 0.05) 0 calc(15 * var(--menu-fluid)), transparent calc(15 * var(--menu-fluid))),
+    linear-gradient(315deg, rgba(155, 237, 61, 0.04) 0 calc(14 * var(--menu-fluid)), transparent calc(14 * var(--menu-fluid))),
+    linear-gradient(180deg, rgba(20, 25, 23, 0.68), rgba(5, 9, 8, 0.76));
   box-shadow:
-    inset 0 0 0 max(1px, calc(2 * var(--menu-fluid))) rgba(39, 68, 23, 0.72),
-    inset 0 1px rgba(225, 255, 187, 0.2),
-    0 0 calc(9 * var(--menu-fluid)) rgba(139, 235, 47, 0.2),
-    0 calc(5 * var(--menu-fluid)) calc(12 * var(--menu-fluid)) rgba(0, 0, 0, 0.38);
+    inset 0 0 0 max(1px, calc(1 * var(--menu-fluid))) rgba(74, 105, 54, 0.34),
+    inset 0 1px rgba(225, 255, 187, 0.08);
   clip-path: polygon(calc(10 * var(--menu-fluid)) 0, calc(100% - calc(10 * var(--menu-fluid))) 0, 100% calc(10 * var(--menu-fluid)), 100% calc(100% - calc(10 * var(--menu-fluid))), calc(100% - calc(10 * var(--menu-fluid))) 100%, calc(10 * var(--menu-fluid)) 100%, 0 calc(100% - calc(10 * var(--menu-fluid))), 0 calc(10 * var(--menu-fluid)));
 }
 
 .server-players-icon {
   position: relative;
   display: block;
-  width: calc(24 * var(--menu-fluid));
+  width: calc(20 * var(--menu-fluid));
   height: calc(22 * var(--menu-fluid));
 }
 
@@ -8166,20 +8164,19 @@ textarea,
   height: calc(8 * var(--menu-fluid));
   border-radius: 0;
   background: #f0f2ed;
-  box-shadow: calc(-8 * var(--menu-fluid)) calc(3 * var(--menu-fluid)) 0 calc(-1 * var(--menu-fluid)) #f0f2ed, calc(8 * var(--menu-fluid)) calc(3 * var(--menu-fluid)) 0 calc(-1 * var(--menu-fluid)) #f0f2ed;
   content: '';
   transform: translateX(-50%);
 }
 
 .server-players-icon::after {
   position: absolute;
-  right: 0;
+  right: calc(2 * var(--menu-fluid));
   bottom: 0;
-  left: 0;
+  left: calc(2 * var(--menu-fluid));
   height: calc(11 * var(--menu-fluid));
   border-radius: 0;
   background: #f0f2ed;
-  clip-path: polygon(18% 28%, 35% 20%, 42% 0, 58% 0, 65% 20%, 82% 28%, 100% 66%, 100% 100%, 0 100%, 0 66%);
+  clip-path: polygon(28% 0, 72% 0, 100% 38%, 100% 100%, 0 100%, 0 38%);
   content: '';
 }
 
@@ -8210,7 +8207,7 @@ textarea,
   gap: calc(2 * var(--menu-fluid));
   height: calc(22 * var(--menu-fluid));
   padding-left: calc(12 * var(--menu-fluid));
-  border-left: max(1px, calc(1 * var(--menu-fluid))) solid rgba(154, 239, 58, 0.72);
+  border-left: max(1px, calc(1 * var(--menu-fluid))) solid rgba(154, 239, 58, 0.45);
 }
 .signal-bars i { width: calc(4 * var(--menu-fluid)); }
 .signal-bars i:nth-child(1) { height: calc(6 * var(--menu-fluid)); }
