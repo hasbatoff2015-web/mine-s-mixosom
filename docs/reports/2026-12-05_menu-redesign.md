@@ -100,3 +100,12 @@ Chromium-проверка использует реальные CSS viewport: QH
 - `tests/ui-main-integration.test.ts`;
 - `docs/PROJECT_STATE.md`;
 - `docs/reports/2026-12-05_menu-redesign.md`.
+
+## Follow-up: Multiplayer status panel и режимные оттенки — 2026-12-11
+
+- Сетка серверной строки больше не отдаёт текстовой колонке всё свободное место через `1fr`: после иконки используется ограниченная fluid-ширина текста, затем фиксированный fluid status-slot и только после него растягиваемая область панорамы. Поэтому три status-панели стоят на одной X-оси и находятся ближе к названиям.
+- Online/status остаётся динамическим DOM-компонентом. CSS формирует тёмную панель со скошенными углами, лаймовой двойной рамкой, пиксельной иконкой игроков, вертикальным разделителем и существующими signal bars. Offline/checking/unconfigured подписи уменьшаются и могут занимать две сбалансированные строки, не заходя на иконку или индикатор.
+- Карточки используют собственный `--server-tint`: Anarchy `#3e1618`, Survival PvP `#12313a`, Peaceful `#203915`. Градиент постепенно растворяется перед существующей панорамой. Hover/focus и selected усиливают соответствующий оттенок и рамку режима; общий зелёный selected-background для серверных строк больше не применяется.
+- Баннеры, иконки, тексты, status polling и подключение не менялись.
+
+Проверки: серверная Chromium-матрица из 8 viewport × 3 состояния — PASS; отдельный финальный Full HD capture — PASS; 14 UI/model тестов — PASS; TypeScript — PASS; production build — PASS; `git diff --check` — PASS. Итоговый снимок: `/workspace/menu-redesign-screenshots/multiplayer-status-tints-fhd.png`.

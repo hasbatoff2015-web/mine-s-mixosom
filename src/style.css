@@ -7996,16 +7996,24 @@ textarea,
 
 .server-row {
   --server-accent: var(--menu-green);
+  --server-tint: #24311e;
   position: relative;
   isolation: isolate;
   grid-template-columns:
     calc(96 * var(--menu-fluid))
-    minmax(calc(280 * var(--menu-fluid)), 1fr)
-    minmax(calc(190 * var(--menu-fluid)), calc(230 * var(--menu-fluid)))
-    minmax(calc(290 * var(--menu-fluid)), 0.78fr);
+    minmax(calc(238 * var(--menu-fluid)), calc(292 * var(--menu-fluid)))
+    calc(250 * var(--menu-fluid))
+    minmax(0, 1fr);
   gap: calc(22 * var(--menu-fluid));
   min-height: calc(118 * var(--menu-fluid));
   overflow: hidden;
+  background:
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--server-tint) 88%, #111414 12%) 0%,
+      color-mix(in srgb, var(--server-tint) 68%, #111414 32%) 29%,
+      color-mix(in srgb, var(--server-tint) 34%, transparent) 54%,
+      transparent 72%),
+    linear-gradient(180deg, rgba(32, 35, 35, 0.96), rgba(11, 13, 13, 0.98));
   box-shadow: inset 3px 0 0 color-mix(in srgb, var(--server-accent) 72%, transparent), inset 0 1px rgba(255, 255, 255, 0.07);
 }
 
@@ -8027,7 +8035,10 @@ textarea,
 .server-banner::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgba(13, 16, 15, 0.95), rgba(13, 16, 15, 0.2) 58%, rgba(4, 5, 5, 0.12));
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--server-tint) 58%, rgba(13, 16, 15, 0.96)) 0%,
+    color-mix(in srgb, var(--server-tint) 18%, rgba(13, 16, 15, 0.28)) 52%,
+    rgba(4, 5, 5, 0.1));
   content: '';
 }
 
@@ -8038,12 +8049,42 @@ textarea,
   object-position: 70% center;
 }
 
-.server-row[data-server-id='anarchy'] { --server-accent: #ff5b55; }
-.server-row[data-server-id='survival'] { --server-accent: #54d6ff; }
-.server-row[data-server-id='peaceful'] { --server-accent: #9bea24; }
+.server-row[data-server-id='anarchy'] {
+  --server-accent: #ff5b55;
+  --server-tint: #3e1618;
+}
+
+.server-row[data-server-id='survival'] {
+  --server-accent: #54d6ff;
+  --server-tint: #12313a;
+}
+
+.server-row[data-server-id='peaceful'] {
+  --server-accent: #9bea24;
+  --server-tint: #203915;
+}
+
+.server-row:hover,
+.server-row:focus-visible {
+  border-color: color-mix(in srgb, var(--server-accent) 82%, #fff 18%);
+  background:
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--server-tint) 92%, var(--server-accent) 8%) 0%,
+      color-mix(in srgb, var(--server-tint) 76%, #151818 24%) 31%,
+      color-mix(in srgb, var(--server-tint) 42%, transparent) 56%,
+      transparent 73%),
+    linear-gradient(180deg, rgba(37, 40, 40, 0.97), rgba(12, 15, 14, 0.99));
+}
 
 .server-row.selected {
   border-color: var(--server-accent);
+  background:
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--server-tint) 90%, var(--server-accent) 10%) 0%,
+      color-mix(in srgb, var(--server-tint) 82%, #111414 18%) 32%,
+      color-mix(in srgb, var(--server-tint) 46%, transparent) 58%,
+      transparent 74%),
+    linear-gradient(180deg, rgba(36, 39, 38, 0.98), rgba(10, 13, 12, 0.99));
   box-shadow:
     inset 5px 0 0 var(--server-accent),
     inset 0 1px rgba(255, 255, 255, 0.09),
@@ -8090,17 +8131,24 @@ textarea,
 
 .server-status {
   display: grid;
-  grid-template-columns: calc(30 * var(--menu-fluid)) minmax(0, 1fr) calc(48 * var(--menu-fluid));
+  grid-template-columns: calc(36 * var(--menu-fluid)) minmax(0, 1fr) calc(58 * var(--menu-fluid));
   align-items: center;
   justify-items: center;
   align-self: center;
   gap: 0;
-  min-height: calc(54 * var(--menu-fluid));
-  padding: calc(8 * var(--menu-fluid)) calc(10 * var(--menu-fluid));
-  border: max(1px, calc(1 * var(--menu-fluid))) solid rgba(173, 181, 184, 0.58);
-  background: linear-gradient(180deg, rgba(28, 31, 31, 0.96), rgba(7, 9, 9, 0.96));
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.09), 0 calc(5 * var(--menu-fluid)) calc(12 * var(--menu-fluid)) rgba(0, 0, 0, 0.35);
-  clip-path: polygon(calc(9 * var(--menu-fluid)) 0, calc(100% - calc(9 * var(--menu-fluid))) 0, 100% calc(9 * var(--menu-fluid)), 100% calc(100% - calc(9 * var(--menu-fluid))), calc(100% - calc(9 * var(--menu-fluid))) 100%, calc(9 * var(--menu-fluid)) 100%, 0 calc(100% - calc(9 * var(--menu-fluid))), 0 calc(9 * var(--menu-fluid)));
+  min-height: calc(58 * var(--menu-fluid));
+  padding: calc(8 * var(--menu-fluid)) calc(12 * var(--menu-fluid));
+  border: max(1px, calc(1.5 * var(--menu-fluid))) solid rgba(164, 246, 65, 0.9);
+  background:
+    linear-gradient(135deg, rgba(155, 237, 61, 0.13) 0 calc(15 * var(--menu-fluid)), transparent calc(15 * var(--menu-fluid))),
+    linear-gradient(315deg, rgba(155, 237, 61, 0.12) 0 calc(14 * var(--menu-fluid)), transparent calc(14 * var(--menu-fluid))),
+    linear-gradient(180deg, rgba(27, 33, 30, 0.98), rgba(5, 10, 8, 0.98));
+  box-shadow:
+    inset 0 0 0 max(1px, calc(2 * var(--menu-fluid))) rgba(39, 68, 23, 0.72),
+    inset 0 1px rgba(225, 255, 187, 0.2),
+    0 0 calc(9 * var(--menu-fluid)) rgba(139, 235, 47, 0.2),
+    0 calc(5 * var(--menu-fluid)) calc(12 * var(--menu-fluid)) rgba(0, 0, 0, 0.38);
+  clip-path: polygon(calc(10 * var(--menu-fluid)) 0, calc(100% - calc(10 * var(--menu-fluid))) 0, 100% calc(10 * var(--menu-fluid)), 100% calc(100% - calc(10 * var(--menu-fluid))), calc(100% - calc(10 * var(--menu-fluid))) 100%, calc(10 * var(--menu-fluid)) 100%, 0 calc(100% - calc(10 * var(--menu-fluid))), 0 calc(10 * var(--menu-fluid)));
 }
 
 .server-players-icon {
@@ -8116,7 +8164,7 @@ textarea,
   left: 50%;
   width: calc(8 * var(--menu-fluid));
   height: calc(8 * var(--menu-fluid));
-  border-radius: 50%;
+  border-radius: 0;
   background: #f0f2ed;
   box-shadow: calc(-8 * var(--menu-fluid)) calc(3 * var(--menu-fluid)) 0 calc(-1 * var(--menu-fluid)) #f0f2ed, calc(8 * var(--menu-fluid)) calc(3 * var(--menu-fluid)) 0 calc(-1 * var(--menu-fluid)) #f0f2ed;
   content: '';
@@ -8129,7 +8177,7 @@ textarea,
   bottom: 0;
   left: 0;
   height: calc(11 * var(--menu-fluid));
-  border-radius: calc(8 * var(--menu-fluid)) calc(8 * var(--menu-fluid)) calc(2 * var(--menu-fluid)) calc(2 * var(--menu-fluid));
+  border-radius: 0;
   background: #f0f2ed;
   clip-path: polygon(18% 28%, 35% 20%, 42% 0, 58% 0, 65% 20%, 82% 28%, 100% 66%, 100% 100%, 0 100%, 0 66%);
   content: '';
@@ -8149,18 +8197,20 @@ textarea,
 .server-row.is-checking .server-online,
 .server-row.is-starting .server-online {
   max-width: none;
-  font-size: calc(12 * var(--menu-fluid));
-  line-height: 1.15;
+  overflow: hidden;
+  font-size: calc(8.5 * var(--menu-fluid));
+  line-height: 1.08;
   text-align: center;
-  white-space: nowrap;
+  text-wrap: balance;
+  white-space: normal;
 }
 .signal-bars {
   justify-self: stretch;
   justify-content: center;
   gap: calc(2 * var(--menu-fluid));
   height: calc(22 * var(--menu-fluid));
-  padding-left: calc(10 * var(--menu-fluid));
-  border-left: max(1px, calc(1 * var(--menu-fluid))) solid rgba(255, 255, 255, 0.22);
+  padding-left: calc(12 * var(--menu-fluid));
+  border-left: max(1px, calc(1 * var(--menu-fluid))) solid rgba(154, 239, 58, 0.72);
 }
 .signal-bars i { width: calc(4 * var(--menu-fluid)); }
 .signal-bars i:nth-child(1) { height: calc(6 * var(--menu-fluid)); }

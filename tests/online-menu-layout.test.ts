@@ -63,6 +63,9 @@ interface LayoutSnapshot {
   copies: Box[];
   statuses: Box[];
   playerIcons: Box[];
+  statusLabels: Box[];
+  signalBars: Box[];
+  rowBackgrounds: string[];
   buttons: ButtonBox[];
   scroll: ScrollProbe | null;
   noteOverlapsButtons: boolean;
@@ -283,6 +286,11 @@ function freeTcpPort(): Promise<number> {
 
 const layoutChrome = resolveLayoutChrome();
 const browserLayoutRequired = process.env.RUN_BROWSER_LAYOUT_TESTS === '1';
+const serverLayoutOnly = process.env.SERVER_LAYOUT_ONLY === '1';
+const serverViewportFilter = process.env.SERVER_LAYOUT_VIEWPORT;
+const serverViewports = serverViewportFilter
+  ? VIEWPORTS.filter(([width, height]) => `${width}x${height}` === serverViewportFilter)
+  : VIEWPORTS;
 const skipGeometry = layoutChrome.status === 'missing' && !browserLayoutRequired;
 
 function screenHtml(render: (ui: GameUI) => void): string {
@@ -473,6 +481,9 @@ const MEASURE = `(() => {
     copies: [...document.querySelectorAll('.server-copy')].map(box),
     statuses: [...document.querySelectorAll('.server-status')].map(box),
     playerIcons: [...document.querySelectorAll('.server-players-icon')].map(box),
+    statusLabels: [...document.querySelectorAll('.server-online')].map(box),
+    signalBars: [...document.querySelectorAll('.signal-bars')].map(box),
+    rowBackgrounds: cards.map((card) => getComputedStyle(card).backgroundImage),
     buttons,
     scroll,
     noteOverlapsButtons: !!noteBox && !(!note || note.hasAttribute('hidden') || getComputedStyle(note).display === 'none') && buttons.some((button) => overlaps(noteBox, button.box)),
@@ -870,7 +881,10 @@ describe('online menu geometry in Chrome', () => {
     }
     mkdirSync(artifactDir, { recursive: true });
     const results: Array<{ scene: string; width: number; height: number; snapshot: LayoutSnapshot }> = [];
-    for (const [width, height] of VIEWPORTS) {
+    if (serverViewportFilter && serverViewports.length === 0) {
+      throw new Error(`SERVER_LAYOUT_VIEWPORT=${serverViewportFilter} is not part of the server layout matrix.`);
+    }
+    for (const [width, height] of serverViewports) {
       for (const scene of ['/list', '/ok', '/error'] as const) {
         const snapshot = await measure(scene, width, height);
         results.push({ scene, width, height, snapshot });
@@ -914,16 +928,27 @@ describe('online menu geometry in Chrome', () => {
           expect(snapshot.copies, label).toHaveLength(3);
           expect(snapshot.statuses, label).toHaveLength(3);
           expect(snapshot.playerIcons, label).toHaveLength(3);
+          expect(snapshot.statusLabels, label).toHaveLength(3);
+          expect(snapshot.signalBars, label).toHaveLength(3);
+          expect(new Set(snapshot.rowBackgrounds).size, `${label} mode tints`).toBe(3);
+          expect(Math.max(...snapshot.statuses.map((status) => status.left)) - Math.min(...snapshot.statuses.map((status) => status.left)), `${label} status axis`).toBeLessThan(2);
           snapshot.cards.forEach((card, index) => {
             const copy = snapshot.copies[index]!;
             const status = snapshot.statuses[index]!;
             const playerIcon = snapshot.playerIcons[index]!;
+            const statusLabel = snapshot.statusLabels[index]!;
+            const signalBars = snapshot.signalBars[index]!;
             expect(copy.right, `${label} server ${index} copy/status`).toBeLessThanOrEqual(status.left + 1);
+            expect(status.left - copy.right, `${label} server ${index} compact status gap`).toBeLessThan(card.width * 0.05);
+            expect(status.width / card.width, `${label} server ${index} status proportion`).toBeGreaterThan(0.1);
+            expect(status.width / card.width, `${label} server ${index} status proportion`).toBeLessThan(0.23);
             expect(status.right, `${label} server ${index} centered status`).toBeLessThan(card.right - card.width * 0.18);
             expect(status.top, `${label} server ${index} status top`).toBeGreaterThanOrEqual(card.top - 1);
             expect(status.bottom, `${label} server ${index} status bottom`).toBeLessThanOrEqual(card.bottom + 1);
             expect(playerIcon.left, `${label} server ${index} players icon`).toBeGreaterThanOrEqual(status.left);
             expect(playerIcon.right, `${label} server ${index} players icon`).toBeLessThanOrEqual(status.right);
+            expect(playerIcon.right, `${label} server ${index} icon/label`).toBeLessThanOrEqual(statusLabel.left + 1);
+            expect(statusLabel.right, `${label} server ${index} label/signal`).toBeLessThanOrEqual(signalBars.left + 1);
           });
           expect(snapshot.toolbarOverlapsCards, label).toBe(false);
           expect(snapshot.refresh!.bottom, label).toBeLessThanOrEqual((snapshot.list?.top ?? 0) + 1);
@@ -951,6 +976,8 @@ describe('online menu geometry in Chrome', () => {
         }
       }
     }
+
+    if (serverLayoutOnly) return;
 
     const mainSnapshots = new Map<string, MainLayoutSnapshot>();
     for (const { label: caseLabel, width, height } of MAIN_CASES) {

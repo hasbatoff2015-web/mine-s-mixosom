@@ -170,7 +170,12 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(styleSource).toMatch(/\.server-menu-heading \{[^}]*grid-template-columns:/s);
     expect(styleSource).toMatch(/\.server-banner \{[^}]*mask-image:/s);
     expect(styleSource).toMatch(/\.server-status \{[^}]*grid-template-columns:[^}]*clip-path:/s);
-    expect(styleSource).toMatch(/\.server-players-icon::before \{[^}]*border-radius: 50%/s);
+    expect(styleSource).toMatch(/\.server-status \{[^}]*border:[^}]*rgba\(164, 246, 65, 0\.9\)/s);
+    expect(styleSource).toMatch(/\.server-players-icon::before \{[^}]*border-radius: 0/s);
+    expect(styleSource).toMatch(/\.server-row\[data-server-id='anarchy'\][^}]*--server-tint: #3e1618/s);
+    expect(styleSource).toMatch(/\.server-row\[data-server-id='survival'\][^}]*--server-tint: #12313a/s);
+    expect(styleSource).toMatch(/\.server-row\[data-server-id='peaceful'\][^}]*--server-tint: #203915/s);
+    expect(styleSource).toMatch(/\.server-row\.selected \{[^}]*var\(--server-tint\)[^}]*var\(--server-accent\)/s);
   });
 
   it('disables accidental UI selection and image drag without blocking editable fields or browser zoom', () => {
