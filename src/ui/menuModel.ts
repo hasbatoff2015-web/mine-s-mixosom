@@ -209,7 +209,7 @@ export function renderOnlineServerRows(
         ${serverBannerHtml(server.id)}
         <span class="server-icon server-icon--${server.id}">${serverIconHtml(server.id)}</span>
         <span class="server-copy"><strong>${escapeMenuText(server.name)}</strong>${serverCaptionsHtml(server)}</span>
-        <span class="server-status"><span class="server-online">${escapeMenuText(server.label)}</span><span class="signal-bars" aria-label="Уровень соединения ${server.signal} из 5">${Array.from({ length: 5 }, (_, bar) => `<i class="${bar < server.signal ? 'on' : ''}"></i>`).join('')}</span></span>
+        <span class="server-status"><span class="server-players-icon" aria-hidden="true"></span><span class="server-online">${escapeMenuText(server.label)}</span><span class="signal-bars" aria-label="Уровень соединения ${server.signal} из 5">${Array.from({ length: 5 }, (_, bar) => `<i class="${bar < server.signal ? 'on' : ''}"></i>`).join('')}</span></span>
       </button>`;
   }).join('');
 }

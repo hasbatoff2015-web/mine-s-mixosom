@@ -13,6 +13,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { GameUI } from '../src/ui/GameUI';
 import { checkingServerStatuses } from '../src/net/AnarchyClient';
+import { DEFAULT_PLAYER_APPEARANCE } from '../src/player/appearance/PlayerAppearance';
 
 const tokens = readFileSync('src/uiTokens.css', 'utf8');
 const style = readFileSync('src/style.css', 'utf8');
@@ -59,6 +60,9 @@ interface LayoutSnapshot {
   refresh: Box | null;
   list: Box | null;
   cards: Box[];
+  copies: Box[];
+  statuses: Box[];
+  playerIcons: Box[];
   buttons: ButtonBox[];
   scroll: ScrollProbe | null;
   noteOverlapsButtons: boolean;
@@ -75,18 +79,50 @@ interface MainLayoutSnapshot {
   character: Box;
   studio: Box;
   imagesReady: boolean;
+  selectionDisabled: boolean;
+  imageDragDisabled: boolean;
+}
+
+interface SubmenuLayoutSnapshot {
+  viewport: { width: number; height: number };
+  scrollWidth: number;
+  window: Box;
+  fluid: number;
+  outsideInteractive: Array<{ text: string; box: Box }>;
+  clippedControls: string[];
+  selection: {
+    panel: string;
+    input: string | null;
+    imageDrag: string | null;
+  };
+  skin?: {
+    body: Box;
+    preview: Box;
+    canvas: Box;
+    cards: Box[];
+  };
 }
 
 const MAIN_CASES = [
   { label: 'hd-100', width: 1280, height: 720 },
   { label: 'laptop-100', width: 1366, height: 768 },
   { label: 'fhd-100', width: 1920, height: 1080 },
+  { label: 'fhd-200-css', width: 960, height: 540 },
+  { label: 'qhd-80-css', width: 3200, height: 1800 },
   { label: 'qhd-100', width: 2560, height: 1440 },
   { label: 'qhd-125-css', width: 2048, height: 1152 },
   { label: 'qhd-150-css', width: 1707, height: 960 },
+  { label: 'qhd-175-css', width: 1463, height: 823 },
+  { label: 'qhd-200-css', width: 1280, height: 720 },
   { label: 'uhd-100', width: 3840, height: 2160 },
   { label: 'mobile-landscape', width: 844, height: 390 },
 ] as const;
+
+const SUBMENU_PATHS = ['/worlds', '/create-world', '/settings', '/controls', '/skin', '/settings-overlay', '/controls-overlay', '/loading'] as const;
+
+function expectedMenuFluid(width: number, height: number): number {
+  return Math.min(3, Math.max(0.35, Math.min(width * 0.000586, height * 0.001042)));
+}
 
 const VIEWPORTS = [
   [3840, 2160],
@@ -284,7 +320,19 @@ const pages: Record<string, string> = {
     { id: 'one', name: 'Новый мир', seed: '1575551675', mode: 'creative', createdAt: 1, updatedAt: 1, playTimeSeconds: 1980 },
     { id: 'two', name: 'Таёжный рубеж', seed: '72349282', mode: 'survival', createdAt: 1, updatedAt: 1, playTimeSeconds: 300 },
   ], { load: () => undefined, create: () => undefined, delete: () => undefined, back: () => undefined }))),
+  '/create-world': page(screenHtml((ui) => ui.showCreateWorld({ create: () => undefined, back: () => undefined }))),
   '/settings': page(screenHtml((ui) => ui.showSettings(() => undefined, () => undefined, () => undefined))),
+  '/controls': page(screenHtml((ui) => ui.showControls(() => undefined))),
+  '/settings-overlay': page(screenHtml((ui) => ui.showSettings(() => undefined, () => undefined, () => undefined, true))),
+  '/controls-overlay': page(screenHtml((ui) => ui.showControls(() => undefined, true))),
+  '/skin': page(screenHtml((ui) => ui.showSkinSelector(DEFAULT_PLAYER_APPEARANCE, {
+    preview: () => undefined,
+    confirm: () => undefined,
+    cancel: () => undefined,
+    rotatePreview: () => undefined,
+    setPreviewRotationActive: () => undefined,
+  }))),
+  '/loading': page(screenHtml((ui) => ui.showLoading('Генерируем чанки', 36, 'Подготавливаем геометрию мира'))),
   '/list': page(screenHtml((ui) => ui.showOnlineServers(menuActions(), {
     anarchy: { phase: 'unavailable', reason: 'network' },
     survival: { phase: 'unavailable', reason: 'network' },
@@ -422,6 +470,9 @@ const MEASURE = `(() => {
     refresh: box(document.querySelector('.server-refresh-button')),
     list: box(list),
     cards: cardBoxes,
+    copies: [...document.querySelectorAll('.server-copy')].map(box),
+    statuses: [...document.querySelectorAll('.server-status')].map(box),
+    playerIcons: [...document.querySelectorAll('.server-players-icon')].map(box),
     buttons,
     scroll,
     noteOverlapsButtons: !!noteBox && !(!note || note.hasAttribute('hidden') || getComputedStyle(note).display === 'none') && buttons.some((button) => overlaps(noteBox, button.box)),
@@ -719,6 +770,8 @@ describe('online menu geometry in Chrome', () => {
           }),
           character: box('.character-panel'), studio: box('.studio-logo'),
           imagesReady: [...document.images].every((image) => image.complete && image.naturalWidth > 0),
+          selectionDisabled: getComputedStyle(document.querySelector('.main-menu-layout')).userSelect === 'none',
+          imageDragDisabled: [...document.images].every((image) => getComputedStyle(image).webkitUserDrag === 'none'),
         };
       })()`,
     });
@@ -733,18 +786,15 @@ describe('online menu geometry in Chrome', () => {
     return value;
   }
 
-  async function captureSubmenu(path: '/worlds' | '/settings', width: number, height: number, artifactLabel: string): Promise<{
-    viewport: { width: number; height: number };
-    scrollWidth: number;
-    window: Box;
-  }> {
+  async function captureSubmenu(path: typeof SUBMENU_PATHS[number], width: number, height: number, artifactLabel: string): Promise<SubmenuLayoutSnapshot> {
     const client = await browser();
     const address = server?.address();
     if (!address || typeof address === 'string') throw new Error('layout server has no port');
+    const panelSelector = path === '/loading' ? '.loading-card' : '.menu-window';
     await client.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await client.send('Page.navigate', { url: `http://127.0.0.1:${address.port}${path}` });
     for (let attempt = 0; attempt < 40; attempt += 1) {
-      const probe = await client.send('Runtime.evaluate', { returnByValue: true, expression: '!!document.querySelector(".menu-window")' });
+      const probe = await client.send('Runtime.evaluate', { returnByValue: true, expression: `!!document.querySelector(${JSON.stringify(panelSelector)})` });
       if ((probe.result as { value?: boolean } | undefined)?.value === true) break;
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
@@ -752,14 +802,51 @@ describe('online menu geometry in Chrome', () => {
     const evaluated = await client.send('Runtime.evaluate', {
       returnByValue: true,
       expression: `(() => {
-        const r = document.querySelector('.menu-window').getBoundingClientRect();
+        const box = (element) => {
+          const r = element.getBoundingClientRect();
+          return { top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+        };
+        const windowElement = document.querySelector(${JSON.stringify(panelSelector)});
+        const interactive = [...document.querySelectorAll('button, input, select')]
+          .filter((element) => !element.closest('.skin-card-grid, .server-list, .world-list, .controls-scroll, .settings-grid, .form-grid'));
+        const outsideInteractive = interactive
+          .filter((element) => {
+            const r = element.getBoundingClientRect();
+            return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1;
+          })
+          .map((element) => ({ text: element.textContent?.trim() || element.getAttribute('name') || element.tagName, box: box(element) }));
+        const clippedControls = interactive
+          .filter((element) => element.scrollWidth > element.clientWidth + 1)
+          .map((element) => element.textContent?.trim() || element.getAttribute('name') || element.tagName);
+        const skinBody = document.querySelector('.skin-selector-body');
+        const skinPreview = document.querySelector('.skin-selector-preview');
+        const skinCanvas = document.querySelector('[data-skin-preview]');
+        const fluidProbe = document.createElement('i');
+        fluidProbe.style.cssText = 'position:fixed;width:var(${path === '/loading' ? '--loading-fluid' : '--menu-fluid'});height:0;visibility:hidden';
+        document.querySelector('.screen').append(fluidProbe);
+        const fluid = fluidProbe.getBoundingClientRect().width;
+        fluidProbe.remove();
         return {
           viewport: { width: innerWidth, height: innerHeight }, scrollWidth: document.documentElement.scrollWidth,
-          window: { top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height },
+          window: box(windowElement),
+          fluid,
+          outsideInteractive,
+          clippedControls,
+          selection: {
+            panel: getComputedStyle(windowElement).userSelect,
+            input: document.querySelector('input, textarea, [contenteditable="true"]')
+              ? getComputedStyle(document.querySelector('input, textarea, [contenteditable="true"]')).userSelect
+              : null,
+            imageDrag: document.querySelector('img') ? getComputedStyle(document.querySelector('img')).webkitUserDrag : null,
+          },
+          skin: skinBody && skinPreview && skinCanvas ? {
+            body: box(skinBody), preview: box(skinPreview), canvas: box(skinCanvas),
+            cards: [...document.querySelectorAll('.skin-card')].slice(0, 4).map(box),
+          } : undefined,
         };
       })()`,
     });
-    const value = (evaluated.result as { value?: { viewport: { width: number; height: number }; scrollWidth: number; window: Box } } | undefined)?.value;
+    const value = (evaluated.result as { value?: SubmenuLayoutSnapshot } | undefined)?.value;
     if (!value) throw new Error(`${path} layout probe returned no value for ${width}x${height}`);
     const shot = await client.send('Page.captureScreenshot', { format: 'png' });
     if (typeof shot.data === 'string') {
@@ -788,7 +875,6 @@ describe('online menu geometry in Chrome', () => {
         const snapshot = await measure(scene, width, height);
         results.push({ scene, width, height, snapshot });
         const label = `${scene} ${width}x${height}`;
-        const zoomed = height <= 520;
         expect(snapshot.viewport, label).toEqual({ width, height });
         expect(snapshot.scrollWidth, label).toBeLessThanOrEqual(width + 1);
         expect(snapshot.window.bottom, label).toBeLessThanOrEqual(height + 1);
@@ -799,14 +885,15 @@ describe('online menu geometry in Chrome', () => {
         expect(snapshot.footer.top, label).toBeGreaterThanOrEqual(snapshot.window.top);
         expect(snapshot.footer.bottom, label).toBeLessThanOrEqual(snapshot.window.bottom + 1);
         expect(snapshot.footer.bottom, label).toBeLessThanOrEqual(height + 1);
+        expect(snapshot.footer.height, label).toBeLessThan(snapshot.window.height * 0.4);
         expect(snapshot.buttons, label).toHaveLength(2);
         expect(Math.abs((snapshot.buttons[0]?.box.width ?? 0) - (snapshot.buttons[1]?.box.width ?? 0)), label).toBeLessThan(2);
         expect(Math.abs((snapshot.buttons[0]?.box.height ?? 0) - (snapshot.buttons[1]?.box.height ?? 0)), label).toBeLessThan(1.5);
         for (const button of snapshot.buttons) {
           expect(button.hit, `${label} ${button.text}`).toBe(true);
-          expect(button.box.height, `${label} ${button.text}`).toBeGreaterThan(zoomed ? 16 : 46);
-          const fluid = Math.min(2.25, Math.max(1, width * 0.000586));
-          expect(button.box.height, `${label} ${button.text}`).toBeLessThan(zoomed ? 48 : 80 * fluid);
+          const fluid = expectedMenuFluid(width, height);
+          expect(button.box.height, `${label} ${button.text}`).toBeGreaterThan(30 * fluid);
+          expect(button.box.height, `${label} ${button.text}`).toBeLessThan(80 * fluid + 2);
           expect(button.box.top, `${label} ${button.text}`).toBeGreaterThanOrEqual(snapshot.footer.top - 1);
           expect(button.box.bottom, `${label} ${button.text}`).toBeLessThanOrEqual(snapshot.footer.bottom + 1);
         }
@@ -824,16 +911,30 @@ describe('online menu geometry in Chrome', () => {
           expect(snapshot.toolbar, label).toBeTruthy();
           expect(snapshot.refresh, label).toBeTruthy();
           expect(snapshot.cards, label).toHaveLength(3);
+          expect(snapshot.copies, label).toHaveLength(3);
+          expect(snapshot.statuses, label).toHaveLength(3);
+          expect(snapshot.playerIcons, label).toHaveLength(3);
+          snapshot.cards.forEach((card, index) => {
+            const copy = snapshot.copies[index]!;
+            const status = snapshot.statuses[index]!;
+            const playerIcon = snapshot.playerIcons[index]!;
+            expect(copy.right, `${label} server ${index} copy/status`).toBeLessThanOrEqual(status.left + 1);
+            expect(status.right, `${label} server ${index} centered status`).toBeLessThan(card.right - card.width * 0.18);
+            expect(status.top, `${label} server ${index} status top`).toBeGreaterThanOrEqual(card.top - 1);
+            expect(status.bottom, `${label} server ${index} status bottom`).toBeLessThanOrEqual(card.bottom + 1);
+            expect(playerIcon.left, `${label} server ${index} players icon`).toBeGreaterThanOrEqual(status.left);
+            expect(playerIcon.right, `${label} server ${index} players icon`).toBeLessThanOrEqual(status.right);
+          });
           expect(snapshot.toolbarOverlapsCards, label).toBe(false);
           expect(snapshot.refresh!.bottom, label).toBeLessThanOrEqual((snapshot.list?.top ?? 0) + 1);
           expect(snapshot.toolbar!.bottom, label).toBeLessThanOrEqual((snapshot.cards[0]?.top ?? 0) + 1);
           expect(snapshot.refresh!.right, label).toBeLessThanOrEqual((snapshot.toolbar?.right ?? 0) + 1);
-          expect(snapshot.refresh!.height, label).toBeGreaterThan(zoomed ? 16 : 34);
-          const fluid = Math.min(2.25, Math.max(1, width * 0.000586));
-          expect(snapshot.refresh!.height, label).toBeLessThanOrEqual(zoomed ? 32 : 42 * fluid);
+          const fluid = expectedMenuFluid(width, height);
+          expect(snapshot.refresh!.height, label).toBeGreaterThan(28 * fluid);
+          expect(snapshot.refresh!.height, label).toBeLessThanOrEqual(44 * fluid);
           expect(snapshot.refresh!.height, label).toBeLessThan(snapshot.buttons[0]!.box.height);
-          expect(snapshot.refresh!.width, label).toBeGreaterThan(zoomed ? 60 : 110);
-          expect(snapshot.refresh!.width, label).toBeLessThan(zoomed ? 100 : 160 * fluid);
+          expect(snapshot.refresh!.width, label).toBeGreaterThan(100 * fluid);
+          expect(snapshot.refresh!.width, label).toBeLessThan(170 * fluid);
           expect(snapshot.scroll?.toolbarMoved, label).toBe(false);
           if (snapshot.scroll?.canScroll) {
             expect(snapshot.scroll.cardMoved, label).toBe(true);
@@ -843,13 +944,9 @@ describe('online menu geometry in Chrome', () => {
           }
           if (scene === '/ok') {
             expect(snapshot.noteHidden, label).toBe(true);
-            const fluid = Math.min(2.25, Math.max(1, width * 0.000586));
-            expect(snapshot.footer.height, label).toBeLessThan(zoomed ? 70 : 100 * fluid);
           } else {
             expect(snapshot.noteHidden, label).toBe(false);
             expect(snapshot.note?.bottom ?? 0, label).toBeLessThanOrEqual(snapshot.buttons[0]!.box.top + 1);
-            const fluid = Math.min(2.25, Math.max(1, width * 0.000586));
-            expect(snapshot.footer.height, label).toBeLessThan(zoomed ? 120 : 180 * fluid);
           }
         }
       }
@@ -863,10 +960,19 @@ describe('online menu geometry in Chrome', () => {
       expect(snapshot.viewport, label).toEqual({ width, height });
       expect(snapshot.scrollWidth, label).toBeLessThanOrEqual(width + 1);
       expect(snapshot.imagesReady, label).toBe(true);
+      expect(snapshot.selectionDisabled, label).toBe(true);
+      expect(snapshot.imageDragDisabled, label).toBe(true);
       expect(snapshot.logo.left, label).toBeGreaterThanOrEqual(-1);
       expect(snapshot.character.right, label).toBeLessThanOrEqual(width + 1);
       expect(snapshot.studio.right, label).toBeLessThanOrEqual(width + 1);
       expect(snapshot.studio.bottom, label).toBeLessThanOrEqual(height + 1);
+      expect(snapshot.actionButtons, label).toHaveLength(3);
+      for (const button of snapshot.actionButtons) {
+        expect(button.left, `${label} action left`).toBeGreaterThanOrEqual(-1);
+        expect(button.top, `${label} action top`).toBeGreaterThanOrEqual(-1);
+        expect(button.right, `${label} action right`).toBeLessThanOrEqual(width + 1);
+        expect(button.bottom, `${label} action bottom`).toBeLessThanOrEqual(height + 1);
+      }
       if (height > 520) {
         const logoCenter = snapshot.logo.left + snapshot.logo.width / 2;
         const actionCenter = snapshot.actions.left + snapshot.actions.width / 2;
@@ -887,12 +993,12 @@ describe('online menu geometry in Chrome', () => {
         expect((width - snapshot.character.right) / width, label).toBeLessThan(0.08);
         expect(snapshot.actions.right, label).toBeLessThan(snapshot.character.left);
         expect(Math.abs(leftCenterY - characterCenterY) / height, label).toBeLessThan(0.12);
-        expect(snapshot.actionButtons, label).toHaveLength(3);
         expect(Math.max(...snapshot.actionButtons.map((box) => box.width)) - Math.min(...snapshot.actionButtons.map((box) => box.width)), label).toBeLessThan(2);
       }
     }
 
-    const qhdSnapshots = ['qhd-100', 'qhd-125-css', 'qhd-150-css'].map((key) => mainSnapshots.get(key)!);
+    const qhdSnapshots = ['qhd-80-css', 'qhd-100', 'qhd-125-css', 'qhd-150-css', 'qhd-175-css', 'qhd-200-css']
+      .map((key) => mainSnapshots.get(key)!);
     const relative = (snapshot: MainLayoutSnapshot) => ({
       logo: snapshot.logo.width / snapshot.viewport.width,
       actions: snapshot.actions.width / snapshot.viewport.width,
@@ -907,18 +1013,42 @@ describe('online menu geometry in Chrome', () => {
     }
 
     for (const { label: caseLabel, width, height } of MAIN_CASES) {
-      for (const path of ['/worlds', '/settings'] as const) {
+      for (const path of SUBMENU_PATHS) {
         const snapshot = await captureSubmenu(path, width, height, caseLabel);
         const label = `${path} ${caseLabel} ${width}x${height}`;
         expect(snapshot.viewport, label).toEqual({ width, height });
         expect(snapshot.scrollWidth, label).toBeLessThanOrEqual(width + 1);
-        expect(snapshot.window.left, label).toBeGreaterThanOrEqual(10);
-        expect(snapshot.window.right, label).toBeLessThanOrEqual(width - 10);
-        expect(snapshot.window.top, label).toBeGreaterThanOrEqual(8);
+        expect(snapshot.window.left, label).toBeGreaterThanOrEqual(4);
+        expect(snapshot.window.right, label).toBeLessThanOrEqual(width - 4);
+        expect(snapshot.window.top, label).toBeGreaterThanOrEqual(4);
         expect(snapshot.window.bottom, label).toBeLessThanOrEqual(height + 1);
-        if (height > 520 && width >= 1700) {
-          expect(snapshot.window.width / width, label).toBeGreaterThan(0.67);
-          expect(snapshot.window.width / width, label).toBeLessThan(0.71);
+        // Blink quantizes layout lengths to 1/64 CSS px; a one-unit probe can
+        // therefore differ from the mathematical viewport-unit value by up to
+        // roughly 0.016 px even though every scaled component is correct.
+        expect(Math.abs(snapshot.fluid - expectedMenuFluid(width, height)), `${label} fluid scale`).toBeLessThan(0.02);
+        expect(snapshot.outsideInteractive, `${label} interactive viewport containment`).toEqual([]);
+        expect(snapshot.clippedControls, `${label} control text clipping`).toEqual([]);
+        expect(snapshot.selection.panel, `${label} selection disabled`).toBe('none');
+        if (snapshot.selection.input !== null) expect(snapshot.selection.input, `${label} editable selection`).toBe('text');
+        if (snapshot.selection.imageDrag !== null) expect(snapshot.selection.imageDrag, `${label} image drag`).toBe('none');
+        if (height > 520) {
+          const minRatio = path === '/skin' ? 0.73 : path === '/loading' ? 0.43 : 0.67;
+          const maxRatio = path === '/skin' ? 0.77 : path === '/loading' ? 0.46 : 0.71;
+          expect(snapshot.window.width / width, label).toBeGreaterThan(minRatio);
+          expect(snapshot.window.width / width, label).toBeLessThan(maxRatio);
+        }
+        if (path === '/skin' && snapshot.skin) {
+          const previewRatio = snapshot.skin.preview.width / snapshot.skin.body.width;
+          expect(previewRatio, `${label} preview share`).toBeGreaterThan(0.28);
+          expect(previewRatio, `${label} preview share`).toBeLessThan(0.32);
+          expect(snapshot.skin.canvas.left, `${label} preview canvas left`).toBeGreaterThanOrEqual(snapshot.skin.preview.left - 1);
+          expect(snapshot.skin.canvas.right, `${label} preview canvas right`).toBeLessThanOrEqual(snapshot.skin.preview.right + 1);
+          expect(snapshot.skin.canvas.top, `${label} preview canvas top`).toBeGreaterThanOrEqual(snapshot.skin.preview.top - 1);
+          expect(snapshot.skin.canvas.bottom, `${label} preview canvas bottom`).toBeLessThanOrEqual(snapshot.skin.preview.bottom + 1);
+          expect(snapshot.skin.cards, `${label} skin cards`).toHaveLength(4);
+          for (const card of snapshot.skin.cards) {
+            expect(card.height / card.width, `${label} skin card proportion`).toBeGreaterThan(0.65);
+          }
         }
       }
     }
@@ -935,5 +1065,5 @@ describe('online menu geometry in Chrome', () => {
       scroll: entry.snapshot.scroll,
       window: { height: entry.snapshot.window.height, bottom: entry.snapshot.window.bottom },
     })), null, 2));
-  }, 240000);
+  }, 420000);
 });

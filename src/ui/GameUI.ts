@@ -791,7 +791,7 @@ export class GameUI {
     this.setScreen(`
       <div id="loading-screen" class="screen">
         <div class="menu-card loading-card">
-          <div class="brand brand--megacraft" aria-label="Мегакрафт Онлайн"><h1>МЕГАКРАФТ</h1><p class="brand-subtitle">ОНЛАЙН</p></div>
+          <div class="loading-brand" aria-label="Мегакрафт Онлайн"><img src="${import.meta.env.BASE_URL}ui/megacraft-logo.png" alt="Мегакрафт Онлайн" draggable="false" /></div>
           <div class="loading-phase"><span class="loading-kicker">Загрузка мира</span><strong data-loading-label>${this.escape(label)}</strong></div>
           ${bar}
           <div class="loading-progress-meta"><span data-loading-percent>${progress === undefined ? '' : `${Math.round(progress)}%`}</span></div>

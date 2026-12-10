@@ -4,6 +4,7 @@ import gameSource from '../src/core/Game.ts?raw';
 import gameUiSource from '../src/ui/GameUI.ts?raw';
 
 const styleSource = readFileSync('src/style.css', 'utf8');
+const indexSource = readFileSync('index.html', 'utf8');
 
 function sourceSection(source: string, start: string, end: string): string {
   const from = source.indexOf(start);
@@ -39,9 +40,9 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(gameSource).not.toContain('account:');
     expect(gameSource).toContain('selectSkin: () => this.showSkinSelector()');
     const loading = sourceSection(gameUiSource, 'showLoading(', 'updateWorldLoading(');
-    expect(loading).toContain('>МЕГАКРАФТ<');
-    expect(loading).toContain('class="brand-subtitle">ОНЛАЙН<');
-    expect(loading).toContain('brand--megacraft');
+    expect(loading).toContain('class="loading-brand"');
+    expect(loading).toContain('ui/megacraft-logo.png');
+    expect(loading).toContain('draggable="false"');
     expect(loading).not.toContain('FRONTIER');
     expect(loading).not.toContain('survival alpha');
     expect(loading).not.toContain('brand-mark');
@@ -124,13 +125,13 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(styleSource).toMatch(/\.studio-logo__image \{[^}]*object-fit: contain/s);
     expect(styleSource).toMatch(/\.main-menu-center \{[^}]*width: min\(1180px, calc\(100vw - 48px\)\)/);
     expect(styleSource).toMatch(/\.main-menu-screen \.main-menu-actions \.game-button \{[^}]*min-height: 70px/);
-    expect(styleSource).toContain('--menu-fluid: clamp(1px, 0.0586vw, 2.25px)');
+    expect(styleSource).toContain('--menu-fluid: clamp(0.35px, min(0.0586vw, 0.1042dvh), 3px)');
     expect(styleSource).toMatch(/\.main-menu-layout \{[^}]*grid-template-columns:[^}]*calc\(840 \* var\(--menu-fluid\)\)[^}]*calc\(400 \* var\(--menu-fluid\)\)/s);
     expect(styleSource).toMatch(/\.megacraft-logo \{[^}]*width: min\(100%, calc\(840 \* var\(--menu-fluid\)\)\)/s);
     expect(styleSource).toMatch(/\.main-menu-actions \{[^}]*width: min\(calc\(650 \* var\(--menu-fluid\)\), 100%\)/s);
     expect(styleSource).toMatch(/\.main-menu-screen \.main-menu-actions \.game-button \{[^}]*min-height: calc\(110 \* var\(--menu-fluid\)\)/s);
     expect(styleSource).toMatch(/\.character-preview-canvas \{[^}]*height: clamp\(340px, 38vh, 420px\)/);
-    expect(styleSource).toMatch(/\.menu-screen \.game-button \{[^}]*font-family: var\(--font-display\)/);
+    expect(styleSource).toMatch(/\.menu-screen \.game-button,\s*\.pause-overlay \.menu-window \.game-button \{[^}]*font-family: var\(--font-display\)/s);
     expect(styleSource).toMatch(/\.server-copy strong \{[^}]*font-family: var\(--font-display\)/);
     expect(styleSource).toMatch(/\.server-caption \{[^}]*font-family: var\(--font-ui\)/);
     expect(styleSource).toMatch(/\.online-nickname-message \{[^}]*font-family: var\(--font-ui\)/);
@@ -140,21 +141,20 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(styleSource).not.toContain('grid-template-rows: 1fr auto 1fr');
     expect(styleSource).toMatch(/\.main-menu-layout \{[^}]*grid-template-rows: auto auto/);
     expect(styleSource).toMatch(/\.main-menu-layout \{[^}]*align-content: center/);
-    expect(styleSource).toContain('--menu-fit: 0.65');
-    expect(styleSource).toContain('--menu-fit: 0.55');
-    expect(styleSource).not.toMatch(/--menu-fit:\s*0\.50?\b/);
-    expect(styleSource).not.toMatch(/--menu-fit:\s*0\.42\b/);
-    expect(styleSource.match(/zoom: var\(--menu-fit\)/g)).toHaveLength(1);
+    expect(styleSource).toMatch(/\.menu-screen \.menu-window \{[^}]*zoom: 1/s);
     expect(styleSource).not.toMatch(/\.main-menu-layout\s*\{[^}]*transform:\s*scale/s);
     expect(styleSource).toMatch(/\.skin-selector-window \.skin-card-grid \{[^}]*max-height: none/);
     expect(styleSource).toMatch(/\.skin-selector-window \.skin-selector-preview \{[^}]*grid-template-rows: minmax\(0, 1fr\) auto/);
     expect(styleSource).toMatch(/\.skin-selector-window \.character-preview-canvas\.large \{[^}]*height: 100%/);
+    expect(styleSource).toMatch(/\.skin-selector-window \.skin-selector-body \{[^}]*30%/s);
+    expect(styleSource).toMatch(/\.skin-selector-window \.skin-card-grid \{[^}]*repeat\(4, minmax\(0, 1fr\)\)/s);
     expect(gameUiSource).toContain('data-action="cancel"');
     expect(gameUiSource).toContain('data-action="confirm"');
     expect(styleSource).not.toContain('.brand-mark');
-    expect(styleSource).toMatch(/#loading-screen \.brand h1 \{[^}]*font-size: clamp\(34px, 4\.8vw, 46px\)/);
-    expect(styleSource).toMatch(/#loading-screen \.brand-subtitle \{[^}]*font-family: var\(--font-display\)/);
-    expect(styleSource).toMatch(/#loading-screen \.brand-subtitle \{[^}]*color: #d2dc62/);
+    expect(gameUiSource).toContain('class="loading-brand"');
+    expect(gameUiSource).toContain('ui/megacraft-logo.png');
+    expect(gameUiSource).not.toContain('<h1>МЕГАКРАФТ</h1>');
+    expect(styleSource).toMatch(/#loading-screen \.loading-card \{[^}]*calc\(760 \* var\(--loading-fluid\)\)[^}]*rgba\(158, 234, 58, 0\.78\)/s);
     expect(styleSource).toMatch(/\.setting-row > span strong \{[^}]*font-family: var\(--font-display\)/);
     expect(styleSource).toMatch(/\.setting-row > span strong \{[^}]*font-size: 11px/);
   });
@@ -162,11 +162,22 @@ describe('UI visual pass on the authoritative main contracts', () => {
   it('uses a clear animated main background and a blurred background for every submenu', () => {
     expect(styleSource).toMatch(/\.menu-screen::before \{[^}]*menu-background\.png/s);
     expect(styleSource).toMatch(/\.main-menu-screen::before \{[^}]*menu-background-drift/s);
+    expect(styleSource).toMatch(/@keyframes menu-background-drift \{[^}]*scale\(1\.12\)[^}]*translate3d\(-2\.2%/s);
     expect(styleSource).toMatch(/\.submenu-screen::before \{[^}]*filter: blur\(12px\)/s);
     expect(styleSource).toContain('@media (prefers-reduced-motion: reduce)');
     expect(styleSource).toMatch(/\.menu-window \{[^}]*width: min\(calc\(1180 \* var\(--menu-fluid\)\)/s);
     expect(styleSource).toMatch(/\.studio-logo \{[^}]*position: fixed/s);
     expect(styleSource).toMatch(/\.server-menu-heading \{[^}]*grid-template-columns:/s);
     expect(styleSource).toMatch(/\.server-banner \{[^}]*mask-image:/s);
+    expect(styleSource).toMatch(/\.server-status \{[^}]*grid-template-columns:[^}]*clip-path:/s);
+    expect(styleSource).toMatch(/\.server-players-icon::before \{[^}]*border-radius: 50%/s);
+  });
+
+  it('disables accidental UI selection and image drag without blocking editable fields or browser zoom', () => {
+    expect(styleSource).toMatch(/#ui-root,[^}]*user-select: none/s);
+    expect(styleSource).toMatch(/#ui-root input,[^}]*user-select: text/s);
+    expect(styleSource).toMatch(/#ui-root img,[^}]*-webkit-user-drag: none/s);
+    expect(indexSource).not.toContain('user-scalable=no');
+    expect(indexSource).not.toContain('maximum-scale=1');
   });
 });
