@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BlockId, type HorizontalFacing } from '../blocks';
 import { CHUNK_SIZE, chunkKey, floorDiv } from '../core/constants';
 import { visibleGeometryDistance } from './distanceFog';
@@ -49,6 +50,13 @@ interface CachedTexture {
   texture: THREE.Texture;
   refs: number;
   lastUsed: number;
+  bytes: number;
+}
+
+export interface AnnouncementBitmap {
+  readonly width: number;
+  readonly height: number;
+  close?: () => void;
 }
 
 interface FoundBoard {
@@ -63,6 +71,10 @@ interface FoundBoard {
 const PAD = '#2a2622';
 const MAX_PARALLEL = 2;
 const MAX_TEXTURES = 24;
+const TEXTURE_BYTE_BUDGET = 64 * 1024 * 1024;
+const FULL_TEXTURE_BYTES = Math.ceil(2048 * 1536 * 4 * 4 / 3);
+const DISPLAY_TEXTURE_BYTES = Math.ceil(1024 * 768 * 4 * 4 / 3);
+const LOW_TEXTURE_BYTES = Math.ceil(512 * 384 * 4 * 4 / 3);
 
 /**
  * One mesh per board. The picture is its own texture, never a tile of the block atlas.
@@ -77,8 +89,9 @@ export class AnnouncementBoardRenderer {
   private readonly loading = new Set<string>();
   private readonly waiters = new Map<string, Array<() => void>>();
   private readonly queue: Array<() => void> = [];
+  private readonly aborts = new Set<AbortController>();
   private activeLoads = 0;
-  private generation = 0;
+  private disposed = false;
   private bucket = '';
   private imageEpoch = 0;
   private origin = '';
@@ -90,12 +103,14 @@ export class AnnouncementBoardRenderer {
   private readonly artPlane: THREE.PlaneGeometry;
   private readonly railWide: THREE.BoxGeometry;
   private readonly railTall: THREE.BoxGeometry;
+  private readonly frameGeometry: THREE.BufferGeometry;
   private readonly placeholder: THREE.Texture;
   private woodTexture: THREE.Texture | undefined;
 
   constructor(
     private readonly world: VoxelWorld,
     private readonly hasChunk: (key: string) => boolean,
+    private readonly loadBitmap: (url: string, signal: AbortSignal) => Promise<AnnouncementBitmap | null> = loadAnnouncementBitmap,
   ) {
     this.group.name = 'announcement-boards';
     const frame = announcementFrameSize();
@@ -106,7 +121,30 @@ export class AnnouncementBoardRenderer {
     this.artPlane = new THREE.PlaneGeometry(frame.artWidth, frame.artHeight);
     this.railWide = new THREE.BoxGeometry(frame.width, PAINTING_RAIL, railDepth);
     this.railTall = new THREE.BoxGeometry(PAINTING_RAIL, innerH, railDepth);
+    this.frameGeometry = buildFrameGeometry(this.backplate, this.railWide, this.railTall);
     this.placeholder = placeholderTexture();
+  }
+
+  /** Wood frame plus the picture. Shared frame geometry, two draw calls. */
+  framePieceCount(): number {
+    const root = this.group.children[0];
+    return root instanceof THREE.Group ? root.children.length : 0;
+  }
+
+  artUsesPlaceholder(id: string): boolean {
+    return this.visuals.get(id)?.art.map === this.placeholder;
+  }
+
+  activeTextureCount(): number {
+    let count = 0;
+    for (const cached of this.textures.values()) if (cached.refs > 0) count += 1;
+    return count;
+  }
+
+  textureBytes(): number {
+    let total = 0;
+    for (const cached of this.textures.values()) total += cached.bytes;
+    return total;
   }
 
   setOrigin(origin: string): void {
@@ -155,13 +193,18 @@ export class AnnouncementBoardRenderer {
   }
 
   dispose(): void {
-    this.generation += 1;
+    this.disposed = true;
+    for (const abort of this.aborts) abort.abort();
+    this.aborts.clear();
     this.queue.length = 0;
+    this.waiters.clear();
+    this.loading.clear();
     for (const id of [...this.visuals.keys()]) this.removeVisual(id);
     this.backplate.dispose();
     this.artPlane.dispose();
     this.railWide.dispose();
     this.railTall.dispose();
+    this.frameGeometry.dispose();
     this.placeholder.dispose();
     this.woodTexture?.dispose();
     this.woodTexture = undefined;
@@ -170,30 +213,26 @@ export class AnnouncementBoardRenderer {
   }
 
   private rebuild(): void {
-    const generation = ++this.generation;
-    this.queue.length = 0;
     const found = this.findBoards();
     found.sort((a, b) => a.distance - b.distance);
-    const low = this.renderDistance <= 3;
-    let fullLeft = ANNOUNCEMENT_FULL_TEXTURE_BUDGET;
+    const variants = this.chooseVariants(found);
     const wanted = new Set<string>();
     for (const board of found) {
       wanted.add(board.id);
-      const variant: AnnouncementImageVariant = low ? 'low' : fullLeft > 0 ? 'full' : 'display';
-      if (!low && fullLeft > 0) fullLeft -= 1;
+      const variant = variants.get(board.id) ?? 'none';
       const record = this.catalog.get(board.id);
       const hash = record?.image && isAnnouncementImageHash(record.image) ? record.image : '';
       const structure = `${board.facing}|${board.x}|${board.y}|${board.z}`;
       const imageKey = `${hash}|${variant}|${record?.version ?? 0}`;
       const existing = this.visuals.get(board.id);
       if (existing && existing.structure === structure) {
-        if (existing.imageKey !== imageKey) this.bindImage(existing, hash, variant, generation);
+        if (existing.imageKey !== imageKey) this.bindImage(existing, hash, variant);
         continue;
       }
       if (existing) this.removeVisual(board.id);
       const visual = this.createVisual(board, structure);
       this.visuals.set(board.id, visual);
-      this.bindImage(visual, hash, variant, generation);
+      this.bindImage(visual, hash, variant);
     }
     for (const id of this.visuals.keys()) {
       if (!wanted.has(id)) this.removeVisual(id);
@@ -245,25 +284,12 @@ export class AnnouncementBoardRenderer {
       side: THREE.FrontSide,
       fog: false,
     });
-    const frame = announcementFrameSize();
-    const back = new THREE.Mesh(this.backplate, wood);
-    back.position.set(0, 0, paintingPlaneCenterZ(PAINTING_BACK_Z0, PAINTING_BACK_Z1));
+    const frameMesh = new THREE.Mesh(this.frameGeometry, wood);
+    frameMesh.frustumCulled = true;
     const picture = new THREE.Mesh(this.artPlane, art);
     picture.position.set(0, 0, paintingPlaneCenterZ(PAINTING_ART_Z0, PAINTING_ART_Z1));
-    const railZ = paintingPlaneCenterZ(PAINTING_RAIL_Z0, PAINTING_RAIL_Z1);
-    const railHalf = PAINTING_RAIL / 2;
-    const top = new THREE.Mesh(this.railWide, wood);
-    top.position.set(0, frame.height / 2 - railHalf, railZ);
-    const bottom = new THREE.Mesh(this.railWide, wood);
-    bottom.position.set(0, -(frame.height / 2 - railHalf), railZ);
-    const left = new THREE.Mesh(this.railTall, wood);
-    left.position.set(-(frame.width / 2 - railHalf), 0, railZ);
-    const right = new THREE.Mesh(this.railTall, wood);
-    right.position.set(frame.width / 2 - railHalf, 0, railZ);
-    for (const mesh of [back, picture, top, bottom, left, right]) {
-      mesh.frustumCulled = true;
-      root.add(mesh);
-    }
+    picture.frustumCulled = true;
+    root.add(frameMesh, picture);
     this.group.add(root);
     return {
       id: board.id,
@@ -280,35 +306,65 @@ export class AnnouncementBoardRenderer {
     };
   }
 
+  private chooseVariants(found: readonly FoundBoard[]): Map<string, AnnouncementImageVariant | 'none'> {
+    const chosen = new Map<string, AnnouncementImageVariant | 'none'>();
+    const lowOnly = this.renderDistance <= 3;
+    let remaining = TEXTURE_BYTE_BUDGET;
+    let fullLeft = ANNOUNCEMENT_FULL_TEXTURE_BUDGET;
+    for (const board of found) {
+      const options: Array<readonly [AnnouncementImageVariant, number]> = lowOnly
+        ? [['low', LOW_TEXTURE_BYTES]]
+        : [
+          ['full', FULL_TEXTURE_BYTES],
+          ['display', DISPLAY_TEXTURE_BYTES],
+          ['low', LOW_TEXTURE_BYTES],
+        ];
+      let pick: AnnouncementImageVariant | 'none' = 'none';
+      for (const [variant, bytes] of options) {
+        if (variant === 'full' && fullLeft <= 0) continue;
+        if (bytes <= remaining) {
+          pick = variant;
+          remaining -= bytes;
+          break;
+        }
+      }
+      if (pick === 'full') fullLeft -= 1;
+      chosen.set(board.id, pick);
+    }
+    return chosen;
+  }
+
   private bindImage(
     visual: BoardVisual,
     hash: string,
-    variant: AnnouncementImageVariant,
-    generation: number,
+    variant: AnnouncementImageVariant | 'none',
   ): void {
-    const imageKey = `${hash}|${variant}`;
-    visual.imageKey = `${imageKey}|${this.catalog.get(visual.id)?.version ?? 0}`;
-    visual.ticket += 1;
-    const ticket = visual.ticket;
-    this.releaseHeld(visual);
-    if (!hash || !this.origin) {
+    const imageKey = `${hash}|${variant}|${this.catalog.get(visual.id)?.version ?? 0}`;
+    if (variant === 'none' || !hash || !this.origin) {
+      visual.imageKey = variant === 'none' ? imageKey : '';
+      visual.ticket += 1;
+      this.releaseHeld(visual);
       visual.art.map = this.placeholder;
       visual.art.needsUpdate = true;
       return;
     }
-    const file = announcementImageFile(hash, variant);
-    if (!file) return;
-    const url = `${this.origin}/announcements/images/${file}`;
     const cacheKey = `${hash}:${variant}`;
+    visual.imageKey = imageKey;
+    if (visual.heldKey === cacheKey) return;
+    visual.ticket += 1;
+    const ticket = visual.ticket;
     const cached = this.textures.get(cacheKey);
     if (cached) {
       this.hold(visual, cacheKey, cached);
       return;
     }
+    const file = announcementImageFile(hash, variant);
+    if (!file) return;
+    const url = `${this.origin}/announcements/images/${file}`;
     this.enqueue(cacheKey, url, () => {
-      if (generation !== this.generation || visual.ticket !== ticket) return;
+      if (this.disposed || visual.ticket !== ticket || this.visuals.get(visual.id) !== visual) return;
       const ready = this.textures.get(cacheKey);
-      if (!ready || this.visuals.get(visual.id) !== visual) return;
+      if (!ready) return;
       this.hold(visual, cacheKey, ready);
     });
   }
@@ -332,6 +388,7 @@ export class AnnouncementBoardRenderer {
   }
 
   private enqueue(cacheKey: string, url: string, apply: () => void): void {
+    if (this.disposed) return;
     if (this.textures.has(cacheKey)) {
       apply();
       return;
@@ -341,14 +398,19 @@ export class AnnouncementBoardRenderer {
     this.waiters.set(cacheKey, waiting);
     if (this.loading.has(cacheKey)) return;
     this.loading.add(cacheKey);
+    const abort = new AbortController();
+    this.aborts.add(abort);
     this.queue.push(() => {
       this.activeLoads += 1;
-      void this.fetchTexture(cacheKey, url).catch(() => undefined).finally(() => {
+      void this.fetchTexture(cacheKey, url, abort.signal).finally(() => {
+        this.aborts.delete(abort);
         this.loading.delete(cacheKey);
         this.activeLoads -= 1;
         const pending = this.waiters.get(cacheKey) ?? [];
         this.waiters.delete(cacheKey);
-        for (const notify of pending) notify();
+        if (!this.disposed) {
+          for (const notify of pending) notify();
+        }
         this.pump();
       });
     });
@@ -362,17 +424,20 @@ export class AnnouncementBoardRenderer {
     }
   }
 
-  private async fetchTexture(cacheKey: string, url: string): Promise<void> {
-    if (typeof fetch !== 'function' || typeof createImageBitmap !== 'function') return;
-    const response = await fetch(url, { cache: 'force-cache' });
-    if (!response.ok) return;
-    const blob = await response.blob();
-    const bitmap = await createImageBitmap(blob);
+  private async fetchTexture(cacheKey: string, url: string, signal: AbortSignal): Promise<void> {
+    const bitmap = await this.loadBitmap(url, signal);
+    if (!bitmap || this.disposed || signal.aborted) {
+      bitmap?.close?.();
+      return;
+    }
     if (this.textures.has(cacheKey)) {
       bitmap.close?.();
       return;
     }
-    const texture = new THREE.Texture(bitmap);
+    const texture = new THREE.Texture(bitmap as unknown as TexImageSource);
+    // ImageBitmap ignores UNPACK_FLIP_Y_WEBGL. The loader flips with
+    // imageOrientation:'flipY', so this stays false and a canvas is not flipped twice.
+    texture.flipY = false;
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.magFilter = THREE.LinearFilter;
     texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -381,20 +446,22 @@ export class AnnouncementBoardRenderer {
     texture.wrapS = THREE.ClampToEdgeWrapping;
     texture.wrapT = THREE.ClampToEdgeWrapping;
     texture.needsUpdate = true;
-    this.textures.set(cacheKey, { texture, refs: 0, lastUsed: performance.now() });
+    const bytes = Math.max(1, Math.ceil(bitmap.width * bitmap.height * 4 * 4 / 3));
+    this.textures.set(cacheKey, { texture, refs: 0, bytes, lastUsed: performance.now() });
     this.evict();
   }
 
   private evict(): void {
-    if (this.textures.size <= MAX_TEXTURES) return;
-    const unused = [...this.textures.entries()]
+    const unused = (): Array<[string, CachedTexture]> => [...this.textures.entries()]
       .filter(([, cached]) => cached.refs === 0)
       .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
-    while (this.textures.size > MAX_TEXTURES && unused.length > 0) {
-      const next = unused.shift();
+    const overBudget = (): boolean => this.textures.size > MAX_TEXTURES || this.textureBytes() > TEXTURE_BYTE_BUDGET;
+    let spare = unused();
+    while (overBudget() && spare.length > 0) {
+      const next = spare.shift();
       if (!next) break;
       const [key, cached] = next;
-      if (cached.refs > 0) continue;
+      if (cached.refs > 0 || !this.textures.has(key)) continue;
       this.textures.delete(key);
       disposeTexture(cached.texture);
     }
@@ -452,6 +519,52 @@ export class AnnouncementBoardRenderer {
     visual.wood.dispose();
     this.visuals.delete(id);
   }
+}
+
+function buildFrameGeometry(
+  backplate: THREE.BufferGeometry,
+  railWide: THREE.BufferGeometry,
+  railTall: THREE.BufferGeometry,
+): THREE.BufferGeometry {
+  const frame = announcementFrameSize();
+  const railZ = paintingPlaneCenterZ(PAINTING_RAIL_Z0, PAINTING_RAIL_Z1);
+  const railHalf = PAINTING_RAIL / 2;
+  const parts = [
+    placed(backplate, 0, 0, paintingPlaneCenterZ(PAINTING_BACK_Z0, PAINTING_BACK_Z1)),
+    placed(railWide, 0, frame.height / 2 - railHalf, railZ),
+    placed(railWide, 0, -(frame.height / 2 - railHalf), railZ),
+    placed(railTall, -(frame.width / 2 - railHalf), 0, railZ),
+    placed(railTall, frame.width / 2 - railHalf, 0, railZ),
+  ];
+  const merged = mergeGeometries(parts, false);
+  for (const part of parts) part.dispose();
+  if (!merged) throw new Error('announcement frame geometry');
+  return merged;
+}
+
+function placed(source: THREE.BufferGeometry, x: number, y: number, z: number): THREE.BufferGeometry {
+  const copy = source.clone();
+  copy.translate(x, y, z);
+  return copy;
+}
+
+async function loadAnnouncementBitmap(url: string, signal: AbortSignal): Promise<AnnouncementBitmap | null> {
+  if (typeof fetch !== 'function' || typeof createImageBitmap !== 'function') return null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(url, { cache: 'force-cache', signal });
+      if (response.status >= 500) throw new Error(String(response.status));
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      // ImageBitmap ignores UNPACK_FLIP_Y_WEBGL. Flipping the bitmap puts the
+      // file's top row at texture v=1, which is the top of the plane.
+      return await createImageBitmap(blob, { imageOrientation: 'flipY' });
+    } catch {
+      if (signal.aborted) return null;
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
+  return null;
 }
 
 function placeholderTexture(): THREE.Texture {

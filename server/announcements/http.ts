@@ -37,14 +37,63 @@ export interface AnnouncementHttpResult {
 
 const IMAGE_PATH = /^\/announcements\/images\/([a-f0-9]{64}(?:\.(?:display|low))?\.png)$/;
 const UPLOAD_PATH = /^\/announcements\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/image$/i;
+const MAX_GLOBAL_UPLOADS = 2;
+
+export interface AnnouncementAdmission {
+  readonly boardId: string;
+  readonly actor: AnnouncementActor;
+}
 
 /**
  * Gameplay HTTP for announcement images.
  * The websocket never carries image bytes. Names are server hashes, not client paths.
  */
+/**
+ * Operator check before any image bytes are kept. The caller must discard the
+ * socket body when this returns an error result.
+ */
+export function preauthorizeAnnouncementPost(
+  url: string | undefined,
+  headers: IncomingHttpHeaders,
+  deps: AnnouncementHttpDeps,
+): { readonly ok: true } & AnnouncementAdmission | { readonly ok: false; readonly result: AnnouncementHttpResult } {
+  const path = pathname(url ?? '/');
+  if (path.includes('..') || path.includes('\\') || path.includes('%')) {
+    return { ok: false, result: json(400, 'Некорректный путь.') };
+  }
+  const upload = UPLOAD_PATH.exec(path);
+  if (!upload?.[1] || !isAnnouncementBoardId(upload[1])) {
+    return { ok: false, result: json(404, 'Картина не найдена.') };
+  }
+  const token = bearer(headers);
+  if (!token) return { ok: false, result: json(401, 'Нужна авторизация.') };
+  const actor = deps.actorForToken(token);
+  if (!actor) return { ok: false, result: json(401, 'Нужна авторизация.') };
+  const boardId = upload[1].toLowerCase();
+  if (!actor.operator) {
+    deps.log(`announcement publish denied player=${actor.name} board=${boardId}`);
+    return { ok: false, result: json(403, 'Недостаточно прав.') };
+  }
+  const board = deps.library.get(actor.dimension, boardId);
+  if (!board) return { ok: false, result: json(404, 'Картина не найдена.') };
+  const center = announcementCenter(board.x, board.y, board.z, board.facing);
+  const dx = actor.x - center.x;
+  const dy = actor.y - center.y;
+  const dz = actor.z - center.z;
+  if (dx * dx + dy * dy + dz * dz > ANNOUNCEMENT_EDIT_REACH * ANNOUNCEMENT_EDIT_REACH) {
+    return { ok: false, result: json(403, 'Подойдите ближе к картине.') };
+  }
+  const gate = deps.gate ?? sharedGate;
+  if (!gate.tryEnter(actor.id, deps.now?.() ?? Date.now())) {
+    return { ok: false, result: json(429, 'Слишком много загрузок. Подождите.') };
+  }
+  return { ok: true, boardId, actor };
+}
+
 export async function handleAnnouncementHttp(
   request: { method?: string; url?: string; headers?: IncomingHttpHeaders; body?: Buffer },
   deps: AnnouncementHttpDeps,
+  admission?: AnnouncementAdmission,
 ): Promise<AnnouncementHttpResult> {
   const method = (request.method ?? 'GET').toUpperCase();
   const path = pathname(request.url ?? '/');
@@ -72,46 +121,27 @@ export async function handleAnnouncementHttp(
     };
   }
   if (method !== 'POST') return json(405, 'Метод не поддерживается.');
-  const upload = UPLOAD_PATH.exec(path);
-  if (!upload?.[1] || !isAnnouncementBoardId(upload[1])) return json(404, 'Картина не найдена.');
-  const token = bearer(request.headers ?? {});
-  if (!token) return json(401, 'Нужна авторизация.');
-  const actor = deps.actorForToken(token);
-  if (!actor) return json(401, 'Нужна авторизация.');
-  if (!actor.operator) {
-    deps.log(`announcement publish denied player=${actor.name} board=${upload[1].toLowerCase()}`);
-    return json(403, 'Недостаточно прав.');
-  }
-  const boardId = upload[1].toLowerCase();
-  const board = deps.library.get(actor.dimension, boardId);
-  if (!board) return json(404, 'Картина не найдена.');
-  const center = announcementCenter(board.x, board.y, board.z, board.facing);
-  const dx = actor.x - center.x;
-  const dy = actor.y - center.y;
-  const dz = actor.z - center.z;
-  if (dx * dx + dy * dy + dz * dz > ANNOUNCEMENT_EDIT_REACH * ANNOUNCEMENT_EDIT_REACH) {
-    return json(403, 'Подойдите ближе к картине.');
-  }
+  const opened = admission
+    ? { ok: true as const, boardId: admission.boardId, actor: admission.actor }
+    : preauthorizeAnnouncementPost(request.url, request.headers ?? {}, deps);
+  if (!opened.ok) return opened.result;
   const gate = deps.gate ?? sharedGate;
-  if (!gate.tryEnter(actor.id, deps.now?.() ?? Date.now())) {
-    return json(429, 'Слишком много загрузок. Подождите.');
-  }
   try {
     const body = request.body;
     if (!body || body.length === 0) return json(400, 'Файл пустой.');
     if (body.length > ANNOUNCEMENT_MAX_UPLOAD_BYTES) {
       return json(413, 'Файл слишком большой. Максимум 5 МБ.');
     }
-    const published = await deps.library.publish(actor.dimension, boardId, body);
+    const published = await deps.library.publish(opened.actor.dimension, opened.boardId, body);
     if (!published.ok) {
-      deps.log(`announcement publish rejected player=${actor.name} board=${boardId} status=${published.status}`);
+      deps.log(`announcement publish rejected player=${opened.actor.name} board=${opened.boardId} status=${published.status}`);
       return json(published.status, published.message);
     }
     deps.log(
-      `announcement publish player=${actor.name} board=${boardId} hash=${published.board.image} `
+      `announcement publish player=${opened.actor.name} board=${opened.boardId} hash=${published.board.image} `
       + `version=${published.board.version} bytes=${body.length}`,
     );
-    deps.onPublished?.(actor.dimension, {
+    deps.onPublished?.(opened.actor.dimension, {
       id: published.board.id,
       version: published.board.version,
       image: published.board.image,
@@ -121,8 +151,11 @@ export async function handleAnnouncementHttp(
       version: published.board.version,
       image: published.board.image,
     });
+  } catch (error) {
+    deps.log(`announcement publish failed: ${error instanceof Error ? error.message : String(error)}`);
+    return json(500, 'Не удалось сохранить изображение.');
   } finally {
-    gate.leave(actor.id);
+    if (!admission) gate.leave(opened.actor.id);
   }
 }
 
@@ -130,8 +163,10 @@ export async function handleAnnouncementHttp(
 export class AnnouncementUploadGate {
   private readonly hits = new Map<string, number[]>();
   private readonly inflight = new Set<string>();
+  private globalInflight = 0;
 
   tryEnter(playerId: string, now: number): boolean {
+    if (this.globalInflight >= MAX_GLOBAL_UPLOADS) return false;
     if (this.inflight.has(playerId)) return false;
     const recent = (this.hits.get(playerId) ?? []).filter((at) => now - at < ANNOUNCEMENT_UPLOAD_WINDOW_MS);
     if (recent.length >= ANNOUNCEMENT_UPLOADS_PER_WINDOW) {
@@ -141,11 +176,13 @@ export class AnnouncementUploadGate {
     recent.push(now);
     this.hits.set(playerId, recent);
     this.inflight.add(playerId);
+    this.globalInflight += 1;
     return true;
   }
 
   leave(playerId: string): void {
-    this.inflight.delete(playerId);
+    if (!this.inflight.delete(playerId)) return;
+    this.globalInflight = Math.max(0, this.globalInflight - 1);
   }
 }
 
@@ -169,6 +206,7 @@ function cors(): Record<string, string> {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Max-Age': '600',
     Vary: 'Origin',
   };
 }

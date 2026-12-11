@@ -10,7 +10,7 @@ import { placeBlockAt, type UseSimulationContext } from '../src/gameplay';
 import { Inventory, createItemStack } from '../src/inventory';
 import { ItemId, creativeCatalogItems, getItemDefinition, isItemObtainable } from '../src/items';
 import { displayNameFor } from '../src/i18n';
-import { AnnouncementBoardRenderer } from '../src/rendering/AnnouncementBoardRenderer';
+import { AnnouncementBoardRenderer, type AnnouncementBitmap } from '../src/rendering/AnnouncementBoardRenderer';
 import { selectionBoxesForBlock } from '../src/rendering/specialBlockGeometry';
 import { Chunk } from '../src/world/Chunk';
 import { selectionLocalBoxes } from '../src/world/blockGeometry';
@@ -251,6 +251,8 @@ describe('announcement boards', () => {
         log: () => undefined,
       });
       expect(denied.status).toBe(401);
+      expect(denied.headers['Access-Control-Allow-Origin']).toBe('*');
+      expect(denied.headers['Access-Control-Allow-Headers']).toContain('Authorization');
       const traversal = await handleAnnouncementHttp({
         method: 'GET',
         url: '/announcements/images/../boards.json',
@@ -294,6 +296,82 @@ describe('announcement boards', () => {
       image: null,
     });
     expect(view).toMatchObject({ type: 'announcement_view', mode: 'read', image: null });
+  });
+});
+
+describe('announcement texture loads', () => {
+  it('keeps the current picture until a newer load finishes and closes a bitmap after dispose', async () => {
+    const voxel = world();
+    const id = '11111111-1111-4111-8111-111111111111';
+    voxel.chunks.set('0,0', new Chunk(0, 0));
+    voxel.setBlock(4, 40, 4, BlockId.AnnouncementBoard);
+    voxel.setBlockState(4, 40, 4, {
+      facing: 'south', announcementBoardId: id, boardU: 0, boardV: 0,
+    });
+    for (const cell of announcementCells(4, 40, 4, 'south')) {
+      voxel.setBlock(cell.x, cell.y, cell.z, BlockId.AnnouncementBoard);
+      voxel.setBlockState(cell.x, cell.y, cell.z, {
+        facing: 'south', announcementBoardId: id, boardU: cell.u, boardV: cell.v,
+      });
+    }
+    const waiters: Array<(bitmap: AnnouncementBitmap | null) => void> = [];
+    const renderer = new AnnouncementBoardRenderer(voxel, () => true, () => new Promise((resolve) => {
+      waiters.push(resolve);
+    }));
+    renderer.setOrigin('https://game.example');
+    renderer.setViewpoint(4, 42, 8, 4);
+    renderer.replaceCatalog([{ id, version: 1, image: 'a'.repeat(64) }]);
+    renderer.sync();
+    expect(renderer.artUsesPlaceholder(id)).toBe(true);
+    expect(waiters).toHaveLength(1);
+    const first = { width: 8, height: 6, closed: false, close() { this.closed = true; } };
+    waiters[0]?.(first);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(renderer.artUsesPlaceholder(id)).toBe(false);
+    renderer.upsertCatalog({ id, version: 2, image: 'b'.repeat(64) });
+    renderer.sync();
+    expect(renderer.artUsesPlaceholder(id)).toBe(false);
+    expect(waiters).toHaveLength(2);
+    const late = { width: 4, height: 3, closed: false, close() { this.closed = true; } };
+    renderer.dispose();
+    waiters[1]?.(late);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(late.closed).toBe(true);
+  });
+});
+
+describe('announcement texture budget', () => {
+  it('leaves farther boards on the placeholder once the byte budget is spent', async () => {
+    const voxel = world();
+    const urls: string[] = [];
+    const renderer = new AnnouncementBoardRenderer(voxel, () => true, async (url) => {
+      urls.push(url);
+      return { width: 8, height: 6, close() {} };
+    });
+    for (let index = 0; index < 20; index += 1) {
+      const x = index * 5;
+      const id = `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`;
+      for (const cell of announcementCells(x, 40, 4, 'south')) {
+        const key = `${Math.floor(cell.x / 16)},${Math.floor(cell.z / 16)}`;
+        if (!voxel.chunks.has(key)) voxel.chunks.set(key, new Chunk(Math.floor(cell.x / 16), Math.floor(cell.z / 16)));
+        voxel.setBlock(cell.x, cell.y, cell.z, BlockId.AnnouncementBoard);
+        voxel.setBlockState(cell.x, cell.y, cell.z, {
+          facing: 'south',
+          announcementBoardId: id,
+          boardU: cell.u,
+          boardV: cell.v,
+        });
+      }
+      renderer.upsertCatalog({ id, version: 1, image: index.toString(16).padStart(64, 'a') });
+    }
+    renderer.setOrigin('https://bench.local');
+    renderer.setViewpoint(0, 42, 12, 8);
+    renderer.sync();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(urls.length).toBeLessThanOrEqual(4);
+    expect(urls.every((url) => !url.includes('.low.') && !url.includes('.display.'))).toBe(true);
+    expect(renderer.textureBytes()).toBeLessThanOrEqual(64 * 1024 * 1024);
+    renderer.dispose();
   });
 });
 
@@ -345,6 +423,8 @@ describe('announcement board performance', () => {
       const repeatMs = performance.now() - second;
       timings.push(`boards=${count} build=${buildMs.toFixed(2)}ms repeat=${repeatMs.toFixed(2)}ms`);
       expect(repeatMs).toBeLessThan(buildMs + 5);
+      expect(renderer.framePieceCount()).toBe(2);
+      expect(renderer.textureBytes()).toBeLessThanOrEqual(64 * 1024 * 1024);
       renderer.dispose();
     }
     console.info(`[announcement-perf] png64=${smallMs.toFixed(1)}ms png2048=${largeMs.toFixed(1)}ms ${timings.join(' ')}`);

@@ -18,7 +18,8 @@ import {
   type AnnouncementBoardNet,
   type AnnouncementImageVariant,
 } from '../../shared/announcementBoard';
-import { processAnnouncementImage } from './image';
+import type { ImageProcessFailure, ImageProcessSuccess } from './image';
+import { processAnnouncementImageOffThread } from './imagePool';
 
 export interface StoredAnnouncement {
   readonly id: string;
@@ -45,15 +46,24 @@ const FACINGS = new Set<HorizontalFacing>(['north', 'south', 'east', 'west']);
  * Boards and their images live beside the world snapshot, never inside chunk block data.
  * One directory per world id. Nether records are a separate file in that world's nether folder.
  */
+type ImageDecoder = (bytes: Buffer) => Promise<ImageProcessSuccess | ImageProcessFailure>;
+
 export class AnnouncementLibrary {
   private readonly boards = new Map<string, StoredAnnouncement & { dimension: DimensionId }>();
   private readonly byCell = new Map<string, string>();
   private readonly bySupport = new Map<string, Set<string>>();
+  private readonly revision = new Map<string, number>();
+  /** Hashes whose files are being written and must survive garbage collection. */
+  private readonly publishingCounts = new Map<string, number>();
+  private reservedBytes = 0;
+  private reservationChain: Promise<void> = Promise.resolve();
   private chain: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly worldDir: string,
     private readonly log: (line: string) => void = () => undefined,
+    private readonly decodeImage: ImageDecoder = processAnnouncementImageOffThread,
+    private readonly maxStorageBytes = ANNOUNCEMENT_MAX_STORAGE_BYTES,
   ) {}
 
   async load(overworld: VoxelWorld, nether: VoxelWorld): Promise<void> {
@@ -101,48 +111,94 @@ export class AnnouncementLibrary {
       image: null,
       updatedAt: Date.now(),
     });
+    this.revision.set(id, (this.revision.get(id) ?? 0) + 1);
     this.reindex();
     this.scheduleSave(dimension);
     return true;
   }
 
   /**
-   * Decode, re-encode, and store an image. The previous hash stays in place until this succeeds.
-   * Image work stays on the HTTP request, not the simulation tick.
+   * Decode off the simulation thread, then commit the new hash only after the
+   * board file is durable. A board removed while decoding is not written back.
    */
   async publish(
     dimension: DimensionId,
     id: string,
     bytes: Buffer,
   ): Promise<{ ok: true; board: StoredAnnouncement } | { ok: false; status: number; message: string }> {
-    const current = this.get(dimension, id);
-    if (!current) return { ok: false, status: 404, message: 'Картина не найдена.' };
-    const processed = processAnnouncementImage(bytes);
-    if (!processed.ok) return processed;
-    const extra = await this.extraBytes(processed.hash, processed.full, processed.display, processed.low);
-    const used = await this.totalImageBytes();
-    if (used + extra > ANNOUNCEMENT_MAX_STORAGE_BYTES) {
-      return { ok: false, status: 507, message: 'Хранилище объявлений заполнено.' };
+    const key = id.toLowerCase();
+    const current = this.boards.get(key);
+    if (!current || current.dimension !== dimension) {
+      return { ok: false, status: 404, message: 'Картина не найдена.' };
     }
-    await this.writeImage(announcementImageFile(processed.hash, 'full')!, processed.full);
-    if (processed.display) await this.writeImage(announcementImageFile(processed.hash, 'display')!, processed.display);
-    if (processed.low) await this.writeImage(announcementImageFile(processed.hash, 'low')!, processed.low);
-    const next: StoredAnnouncement & { dimension: DimensionId } = {
-      ...current,
-      dimension,
-      version: current.version + 1,
-      image: processed.hash,
-      updatedAt: Date.now(),
-    };
-    this.boards.set(current.id, next);
-    this.scheduleSave(dimension);
-    await this.collectGarbage();
-    return { ok: true, board: next };
+    const seenRevision = this.revision.get(key) ?? 0;
+    let processed: ImageProcessSuccess | ImageProcessFailure;
+    try {
+      processed = await this.decodeImage(bytes);
+    } catch {
+      return { ok: false, status: 500, message: 'Не удалось обработать изображение.' };
+    }
+    if (!processed.ok) return processed;
+    const still = this.boards.get(key);
+    if (!still || still.dimension !== dimension || (this.revision.get(key) ?? 0) !== seenRevision) {
+      return { ok: false, status: 404, message: 'Картина не найдена.' };
+    }
+    const fullName = announcementImageFile(processed.hash, 'full');
+    const displayName = processed.display ? announcementImageFile(processed.hash, 'display') : undefined;
+    const lowName = processed.low ? announcementImageFile(processed.hash, 'low') : undefined;
+    if (!fullName) return { ok: false, status: 500, message: 'Не удалось обработать изображение.' };
+    const extra = await this.extraBytes(processed.hash, processed.full.length, displayName, processed.display?.length, lowName, processed.low?.length);
+    const reserved = await this.reserve(extra);
+    if (!reserved) return { ok: false, status: 507, message: 'Хранилище объявлений заполнено.' };
+    this.holdHash(processed.hash);
+    let kept = false;
+    try {
+      await this.writeImage(fullName, processed.full);
+      if (displayName && processed.display) await this.writeImage(displayName, processed.display);
+      if (lowName && processed.low) await this.writeImage(lowName, processed.low);
+      const latest = this.boards.get(key);
+      if (!latest || latest.dimension !== dimension || (this.revision.get(key) ?? 0) !== seenRevision) {
+        return { ok: false, status: 404, message: 'Картина не найдена.' };
+      }
+      const previous = latest;
+      const next: StoredAnnouncement & { dimension: DimensionId } = {
+        ...latest,
+        dimension,
+        version: latest.version + 1,
+        image: processed.hash,
+        updatedAt: Date.now(),
+      };
+      this.boards.set(key, next);
+      try {
+        await this.persist(dimension);
+      } catch (error) {
+        this.boards.set(key, previous);
+        this.log(`announcement save failed: ${error instanceof Error ? error.message : String(error)}`);
+        try {
+          await this.persist(dimension);
+        } catch {
+          // The in-memory record is already the previous image. Disk may lag until the next save.
+        }
+        return { ok: false, status: 500, message: 'Не удалось сохранить изображение.' };
+      }
+      await this.collectGarbage();
+      kept = true;
+      return { ok: true, board: next };
+    } catch (error) {
+      this.log(`announcement publish failed: ${error instanceof Error ? error.message : String(error)}`);
+      return { ok: false, status: 500, message: 'Не удалось сохранить изображение.' };
+    } finally {
+      this.releaseHash(processed.hash);
+      this.release(extra);
+      if (!kept) void this.discardIfUnreferenced(processed.hash);
+    }
   }
 
   async clearImage(dimension: DimensionId, id: string): Promise<StoredAnnouncement | undefined> {
-    const current = this.get(dimension, id);
-    if (!current || current.image === null) return current;
+    const key = id.toLowerCase();
+    const current = this.boards.get(key);
+    if (!current || current.dimension !== dimension || current.image === null) return current;
+    const previous = current;
     const next: StoredAnnouncement & { dimension: DimensionId } = {
       ...current,
       dimension,
@@ -150,8 +206,15 @@ export class AnnouncementLibrary {
       image: null,
       updatedAt: Date.now(),
     };
-    this.boards.set(current.id, next);
-    this.scheduleSave(dimension);
+    this.boards.set(key, next);
+    this.revision.set(key, (this.revision.get(key) ?? 0) + 1);
+    try {
+      await this.persist(dimension);
+    } catch (error) {
+      this.boards.set(key, previous);
+      this.log(`announcement clear failed: ${error instanceof Error ? error.message : String(error)}`);
+      return previous;
+    }
     await this.collectGarbage();
     return next;
   }
@@ -230,6 +293,7 @@ export class AnnouncementLibrary {
     const board = this.boards.get(id);
     if (!board) return;
     this.boards.delete(id);
+    this.revision.set(id, (this.revision.get(id) ?? 0) + 1);
     this.reindex();
     this.scheduleSave(board.dimension);
     this.queueGarbageCollection();
@@ -313,14 +377,20 @@ export class AnnouncementLibrary {
   }
 
   private scheduleSave(dimension: DimensionId): void {
+    void this.persist(dimension).catch((error: unknown) => {
+      this.log(`announcement save failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
+
+  private persist(dimension: DimensionId): Promise<void> {
     const boards = [...this.boards.values()]
       .filter((board) => board.dimension === dimension)
       .map(({ dimension: _dimension, ...board }) => board);
     const file = this.boardPath(dimension);
     const body = `${JSON.stringify({ version: 1, boards }, null, 2)}\n`;
-    this.chain = this.chain.then(() => writeAtomic(file, body)).catch((error: unknown) => {
-      this.log(`announcement save failed: ${error instanceof Error ? error.message : String(error)}`);
-    });
+    const run = this.chain.then(() => writeAtomic(file, body));
+    this.chain = run.then(() => undefined, () => undefined);
+    return run;
   }
 
   private boardPath(dimension: DimensionId): string {
@@ -361,12 +431,65 @@ export class AnnouncementLibrary {
     await writeAtomic(file, bytes);
   }
 
-  private async extraBytes(hash: string, full: Buffer, display?: Buffer, low?: Buffer): Promise<number> {
-    let extra = 0;
-    extra += await this.missingSize(announcementImageFile(hash, 'full')!, full.length);
-    if (display) extra += await this.missingSize(announcementImageFile(hash, 'display')!, display.length);
-    if (low) extra += await this.missingSize(announcementImageFile(hash, 'low')!, low.length);
+  private async extraBytes(
+    hash: string,
+    fullSize: number,
+    displayName: string | undefined,
+    displaySize: number | undefined,
+    lowName: string | undefined,
+    lowSize: number | undefined,
+  ): Promise<number> {
+    let extra = await this.missingSize(announcementImageFile(hash, 'full')!, fullSize);
+    if (displayName && displaySize !== undefined) extra += await this.missingSize(displayName, displaySize);
+    if (lowName && lowSize !== undefined) extra += await this.missingSize(lowName, lowSize);
     return extra;
+  }
+
+  private async reserve(bytes: number): Promise<boolean> {
+    let allowed = false;
+    const run = this.reservationChain.then(async () => {
+      const used = await this.totalImageBytes();
+      if (used + this.reservedBytes + bytes > this.maxStorageBytes) {
+        allowed = false;
+        return;
+      }
+      this.reservedBytes += bytes;
+      allowed = true;
+    });
+    this.reservationChain = run.then(() => undefined, () => undefined);
+    await run;
+    return allowed;
+  }
+
+  private release(bytes: number): void {
+    this.reservedBytes = Math.max(0, this.reservedBytes - bytes);
+  }
+
+  private holdHash(hash: string): void {
+    this.publishingCounts.set(hash, (this.publishingCounts.get(hash) ?? 0) + 1);
+  }
+
+  private releaseHash(hash: string): void {
+    const next = (this.publishingCounts.get(hash) ?? 0) - 1;
+    if (next <= 0) this.publishingCounts.delete(hash);
+    else this.publishingCounts.set(hash, next);
+  }
+
+  private hashReferenced(hash: string): boolean {
+    for (const board of this.boards.values()) {
+      if (board.image === hash) return true;
+    }
+    return false;
+  }
+
+  private async discardIfUnreferenced(hash: string): Promise<void> {
+    if (this.hashReferenced(hash) || (this.publishingCounts.get(hash) ?? 0) > 0) return;
+    for (const variant of ['full', 'display', 'low'] as const) {
+      const name = announcementImageFile(hash, variant);
+      const file = name ? this.resolveImageName(name) : undefined;
+      if (!file) continue;
+      await rm(file, { force: true });
+    }
   }
 
   private async missingSize(name: string, size: number): Promise<number> {
@@ -413,7 +536,7 @@ export class AnnouncementLibrary {
     }
     for (const name of names) {
       const hash = name.slice(0, 64);
-      if (!ANNOUNCEMENT_IMAGE_HASH.test(hash) || used.has(hash)) continue;
+      if (!ANNOUNCEMENT_IMAGE_HASH.test(hash) || used.has(hash) || (this.publishingCounts.get(hash) ?? 0) > 0) continue;
       const file = this.resolveImageName(name);
       if (!file) continue;
       await rm(file, { force: true });

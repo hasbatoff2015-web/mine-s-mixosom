@@ -1,5 +1,10 @@
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
-import { AnnouncementUploadGate, handleAnnouncementHttp } from './announcements/http';
+import {
+  AnnouncementUploadGate,
+  handleAnnouncementHttp,
+  preauthorizeAnnouncementPost,
+  type AnnouncementAdmission,
+} from './announcements/http';
 import { ANNOUNCEMENT_MAX_UPLOAD_BYTES } from '../shared/announcementBoard';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
@@ -245,6 +250,7 @@ export class AnarchyServer {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Max-Age': '600',
     };
     if (req.method === 'OPTIONS') {
       res.writeHead(204, cors);
@@ -275,31 +281,69 @@ export class AnarchyServer {
 
   private async handleAnnouncement(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const method = (req.method ?? 'GET').toUpperCase();
-    let body: Buffer | undefined;
-    if (method === 'POST') {
-      body = await readLimitedBody(req, ANNOUNCEMENT_MAX_UPLOAD_BYTES);
-      if (body === undefined) {
-        res.writeHead(413, {
-          'Content-Type': 'application/json; charset=utf-8',
-          'Access-Control-Allow-Origin': '*',
-          'Cache-Control': 'no-store',
-        });
-        res.end(JSON.stringify({ ok: false, message: 'Файл слишком большой. Максимум 5 МБ.' }));
-        return;
-      }
-    }
-    const result = await handleAnnouncementHttp({
-      method,
-      url: req.url,
-      headers: req.headers,
-      ...(body ? { body } : {}),
-    }, {
+    const deps = {
       library: this.world.announcements,
-      actorForToken: (token) => this.world.announcementActor(token),
-      log: (line) => serverLog(line),
+      actorForToken: (token: string) => this.world.announcementActor(token),
+      log: (line: string) => serverLog(line),
       gate: this.announcementUploads,
-      onPublished: (dimension, board) => this.world.announceBoardChange(dimension, board),
-    });
+      onPublished: (dimension: 'overworld' | 'nether', board: { id: string; version: number; image: string | null }) => {
+        this.world.announceBoardChange(dimension, board);
+      },
+    };
+    let admittedId: string | undefined;
+    try {
+      let body: Buffer | undefined;
+      let admission: AnnouncementAdmission | undefined;
+      if (method === 'POST') {
+        const declared = Number(req.headers['content-length']);
+        const opened = preauthorizeAnnouncementPost(req.url, req.headers, deps);
+        if (!opened.ok) {
+          this.finishAnnouncement(res, opened.result);
+          req.resume();
+          return;
+        }
+        admittedId = opened.actor.id;
+        admission = opened;
+        if (Number.isFinite(declared) && declared > ANNOUNCEMENT_MAX_UPLOAD_BYTES) {
+          this.finishAnnouncement(res, announcementJson(413, 'Файл слишком большой. Максимум 5 МБ.'));
+          req.resume();
+          return;
+        }
+        const read = await readLimitedBody(req, ANNOUNCEMENT_MAX_UPLOAD_BYTES, 20_000);
+        if (read === 'too-large') {
+          this.finishAnnouncement(res, announcementJson(413, 'Файл слишком большой. Максимум 5 МБ.'));
+          return;
+        }
+        if (read === 'timeout') {
+          this.finishAnnouncement(res, announcementJson(408, 'Загрузка прервана по таймауту.'));
+          return;
+        }
+        body = read;
+      }
+      const result = await handleAnnouncementHttp({
+        method,
+        url: req.url,
+        headers: req.headers,
+        ...(body ? { body } : {}),
+      }, deps, admission);
+      this.finishAnnouncement(res, result);
+    } catch (error) {
+      serverLog(`announcement http failed: ${error instanceof Error ? error.message : String(error)}`, 'error');
+      if (!res.headersSent) {
+        this.finishAnnouncement(res, announcementJson(500, 'Не удалось сохранить изображение.'));
+      } else if (!res.writableEnded) {
+        res.end();
+      }
+    } finally {
+      if (admittedId) this.announcementUploads.leave(admittedId);
+    }
+  }
+
+  private finishAnnouncement(
+    res: ServerResponse,
+    result: { status: number; headers: Record<string, string>; body: Buffer },
+  ): void {
+    if (res.headersSent) return;
     res.writeHead(result.status, result.headers);
     res.end(result.body);
   }
@@ -986,35 +1030,58 @@ export class AnarchyServer {
   }
 }
 
-function readLimitedBody(req: IncomingMessage, max: number): Promise<Buffer | undefined> {
+function announcementJson(status: number, message: string): { status: number; headers: Record<string, string>; body: Buffer } {
+  const body = Buffer.from(JSON.stringify({ ok: false, message }));
+  return {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': String(body.length),
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*',
+      'X-Content-Type-Options': 'nosniff',
+    },
+    body,
+  };
+}
+
+function readLimitedBody(
+  req: IncomingMessage,
+  max: number,
+  timeoutMs: number,
+): Promise<Buffer | 'too-large' | 'timeout'> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
     let settled = false;
-    const fail = (): void => {
+    const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      req.resume();
-      resolve(undefined);
+      req.destroy();
+      resolve('timeout');
+    }, timeoutMs);
+    const finish = (value: Buffer | 'too-large' | 'timeout'): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
     };
     req.on('data', (chunk: Buffer | string) => {
       if (settled) return;
       const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       total += bytes.length;
       if (total > max) {
-        fail();
+        req.resume();
+        finish('too-large');
         return;
       }
       chunks.push(bytes);
     });
-    req.on('end', () => {
-      if (settled) return;
-      settled = true;
-      resolve(Buffer.concat(chunks));
-    });
+    req.on('end', () => finish(Buffer.concat(chunks)));
     req.on('error', (error) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
       reject(error);
     });
   });

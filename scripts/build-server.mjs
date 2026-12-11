@@ -7,6 +7,20 @@ import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 const outfile = 'dist/server/index.mjs';
+const workerOutfile = 'dist/server/announcement-image-worker.mjs';
+
+await build({
+  entryPoints: ['server/announcements/imageWorker.ts'],
+  outfile: workerOutfile,
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  packages: 'external',
+  sourcemap: false,
+  legalComments: 'none',
+  logLevel: 'info',
+});
 
 await build({
   entryPoints: ['server/index.ts'],

@@ -4,7 +4,9 @@
 
 - [x] Operator-only `announcement_board`, 4×3 wall object, HTTP image publish, live socket invalidation, per-world files.
 - [x] Ordinary players can open a read-only enlargement. Collectible paintings stay on their own renderer.
-- [ ] Not merged. Not deployed. Browser FPS with 20 full-size photos was not measured; CPU sync and a 2048×1536 re-encode were.
+- [x] Image decode runs on a worker thread. Publish persists the catalog before deleting the previous file. The wood frame is one mesh. Active textures stay inside a 64 MiB estimate.
+- [x] Headless Chrome measured 0/1/5/20 boards (draw calls 0/2/10/40, display 60 fps vsync). A 2048×1536 sync decode stalled a 20 ms timer for about 500 ms; the worker path kept the timer.
+- [ ] Not merged. Not deployed. Production nginx and a Yandex Games origin were not exercised live.
 
 ## 2026-12-05: Unified game menu redesign
 
