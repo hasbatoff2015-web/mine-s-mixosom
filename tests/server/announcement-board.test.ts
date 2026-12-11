@@ -4,6 +4,7 @@ import { join as pathJoin } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BlockId } from '../../src/blocks';
+import { createItemStack } from '../../src/inventory';
 import { ItemId } from '../../src/items';
 import { Vec3 } from '../../src/math/vec3';
 import { ANARCHY_WORLD_SEED } from '../../src/world/import/anarchy';
@@ -168,5 +169,66 @@ describe('announcement boards on the server', () => {
     const broken = restored.tryBreak(restoredOp.player, anchorX, anchorY, anchorZ);
     expect(broken.ok).toBe(true);
     expect(cells.every((cell) => restored.world.getBlock(cell.x, cell.y, cell.z) === BlockId.Air)).toBe(true);
+  }, 120_000);
+
+  it('opens the editor for an operator and ignores a right-click from anyone else', async () => {
+    const dir = await mkdtemp(pathJoin(tmpdir(), 'fc-announce-use-'));
+    dirs.push(dir);
+    const server = await boot(dir);
+    const op = addPlayer(server, 'Op');
+    const guest = addPlayer(server, 'Ada');
+    const anchorX = 20;
+    const anchorY = 90;
+    const anchorZ = 20;
+    op.player.controller.teleport(new Vec3(anchorX + 1.5, anchorY, anchorZ + 4.5));
+    op.player.controller.yaw = 0;
+    op.player.controller.pitch = 0;
+    server.handleChat(op.player, '/give announcement_board 1');
+    const slot = op.player.inventory.slots.findIndex((stack) => stack?.itemId === ItemId.AnnouncementBoard);
+    expect(slot).toBeGreaterThanOrEqual(0);
+    op.player.selectedSlot = slot;
+    for (let x = anchorX - 1; x <= anchorX + 6; x += 1) {
+      for (let y = anchorY - 1; y <= anchorY + 5; y += 1) {
+        server.world.setBlock(x, y, anchorZ - 1, BlockId.Stone);
+      }
+    }
+    expect(server.gameplay.placeBlock(op.player, anchorX, anchorY, anchorZ, BlockId.AnnouncementBoard)).toEqual({ ok: true });
+    const cells = announcementCells(anchorX, anchorY, anchorZ, 'south');
+    const boardId = server.world.getBlockState(anchorX, anchorY, anchorZ)?.announcementBoardId;
+    expect(boardId).toBeTruthy();
+
+    guest.player.inventory.setSlot(0, createItemStack('stone', 8));
+    guest.player.selectedSlot = 0;
+    guest.player.controller.teleport(new Vec3(anchorX + 1.5, anchorY, anchorZ + 3));
+    guest.player.controller.yaw = 0;
+    guest.player.controller.pitch = 0;
+    const look = server.world.raycast(
+      guest.player.controller.eyePosition(),
+      guest.player.controller.viewDirection(),
+      6,
+    );
+    expect(look?.block).toBe(BlockId.AnnouncementBoard);
+    guest.sink.payloads.length = 0;
+    const guestUse = server.interact(guest.player);
+    expect(guestUse).toEqual({ ok: true });
+    expect(guest.player.pendingAnnouncement).toBeUndefined();
+    expect(guest.sink.payloads.some((payload) => (payload as { type?: string }).type === 'announcement_view')).toBe(false);
+    expect(guest.sink.payloads.some((payload) => (payload as { type?: string }).type === 'error')).toBe(false);
+    expect(guest.player.inventory.getSlot(0)?.itemId).toBe('stone');
+    expect(guest.player.inventory.getSlot(0)?.count).toBe(8);
+    expect(cells.every((cell) => server.world.getBlock(cell.x, cell.y, cell.z) === BlockId.AnnouncementBoard)).toBe(true);
+    expect(server.world.getBlock(anchorX + 1, anchorY + 1, anchorZ + 1)).toBe(BlockId.Air);
+    expect(server.world.getBlock(anchorX + 1, anchorY + 1, anchorZ - 1)).toBe(BlockId.Stone);
+
+    op.player.controller.teleport(new Vec3(anchorX + 1.5, anchorY, anchorZ + 3));
+    op.player.controller.yaw = 0;
+    op.player.controller.pitch = 0;
+    op.sink.payloads.length = 0;
+    expect(server.interact(op.player)).toEqual({ ok: true });
+    const view = op.sink.payloads.find((payload) => (payload as { type?: string }).type === 'announcement_view') as {
+      mode?: string;
+      boardId?: string;
+    } | undefined;
+    expect(view).toMatchObject({ mode: 'edit', boardId: boardId?.toLowerCase() });
   }, 120_000);
 });

@@ -6533,7 +6533,7 @@ export class Game {
     session: GameSession,
     message: { boardId: string; mode: 'edit' | 'read'; image: string | null },
   ): void {
-    if (this.session !== session) return;
+    if (this.session !== session || message.mode !== 'edit') return;
     this.announcementAbort?.abort();
     this.openGameplayModal();
     this.ui.openAnnouncement({

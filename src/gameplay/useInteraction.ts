@@ -197,6 +197,8 @@ export interface UseSimulationContext {
    * `limit` means this world already holds the maximum number of boards.
    */
   mayPlaceAnnouncement?: () => 'ok' | 'denied' | 'limit';
+  /** Right-click opens the editor only when this returns true. Missing means no. */
+  mayOpenAnnouncement?: () => boolean;
   mintAnnouncementId?(): string;
 }
 
@@ -306,8 +308,10 @@ export function performUseHeld(ctx: UseSimulationContext): void {
   }
 
   if (hit && !cartCloser && worldHitInside && hit.block === BlockId.AnnouncementBoard) {
-    ctx.effects?.onAnnouncementUsed?.(hit.x, hit.y, hit.z);
-    ctx.effects?.swing?.();
+    if (ctx.mayOpenAnnouncement?.() === true) {
+      ctx.effects?.onAnnouncementUsed?.(hit.x, hit.y, hit.z);
+      ctx.effects?.swing?.();
+    }
     return;
   }
 

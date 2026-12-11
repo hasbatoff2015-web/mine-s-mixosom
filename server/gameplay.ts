@@ -267,6 +267,7 @@ export class ServerGameplay {
   serverMode: ServerMode = 'anarchy';
   /** WorldInstance binds operator rights and the per-world board cap. Missing denies placement. */
   allowAnnouncement?: (playerId: string, dimension: DimensionId) => 'ok' | 'denied' | 'limit';
+  mayOpenAnnouncement?: (playerId: string) => boolean;
   onAnnouncementPlaced?: (
     board: { id: string; x: number; y: number; z: number; facing: import('../src/blocks').HorizontalFacing },
     dimension: DimensionId,
@@ -1316,6 +1317,7 @@ export class ServerGameplay {
         return !event.cancelled;
       },
       mayPlaceAnnouncement: () => gameplay.allowAnnouncement?.(player.id, player.dimension ?? 'overworld') ?? 'denied',
+      mayOpenAnnouncement: () => gameplay.mayOpenAnnouncement?.(player.id) === true,
       mintAnnouncementId: () => globalThis.crypto.randomUUID(),
       allowPlace: (x, y, z, block) => {
         const event = gameplay.events.createBlockPlace(player.id, x, y, z, block, attemptId);

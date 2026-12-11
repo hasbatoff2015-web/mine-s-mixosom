@@ -9066,6 +9066,7 @@ export class WorldInstance {
   }
 
   private openAnnouncement(player: ServerPlayer, x: number, y: number, z: number): void {
+    if (!this.isOperator(player)) return;
     const state = this.worldFor(player).getBlockState(x, y, z);
     const id = state?.announcementBoardId;
     if (!id) return;
@@ -9073,7 +9074,7 @@ export class WorldInstance {
     this.sendTo(player, {
       type: 'announcement_view',
       boardId: id.toLowerCase(),
-      mode: this.isOperator(player) ? 'edit' : 'read',
+      mode: 'edit',
       version: board?.version ?? 0,
       image: board?.image ?? null,
     });
@@ -9112,6 +9113,9 @@ export class WorldInstance {
     };
     this.gameplay.allowAnnouncement = allow;
     this.netherGameplay.allowAnnouncement = allow;
+    const mayOpen = (playerId: string): boolean => this.permissions.isOperator(playerId);
+    this.gameplay.mayOpenAnnouncement = mayOpen;
+    this.netherGameplay.mayOpenAnnouncement = mayOpen;
     const placed = (
       board: { id: string; x: number; y: number; z: number; facing: 'north' | 'south' | 'east' | 'west' },
       dimension: DimensionId,

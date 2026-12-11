@@ -2342,8 +2342,9 @@ export class GameUI {
     onClear: () => Promise<{ ok: boolean; message: string }>;
     onClose: () => void;
   }): void {
+    if (options.mode !== 'edit') return;
     this.closeInventory(false);
-    const editing = options.mode === 'edit';
+    const editing = true;
     const modal = document.createElement('div');
     modal.className = 'modal-backdrop announcement-backdrop';
     modal.innerHTML = `<section class="announcement-panel" role="dialog" aria-modal="true" aria-label="Картина объявлений">
