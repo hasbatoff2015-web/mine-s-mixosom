@@ -10,6 +10,9 @@
 - [x] Integrate all 39 prepared part-two textures, including corrected ores and the ten previously skipped vegetation sprites.
 - [x] Preserve exact alpha, dimensions, sign/torch UV contracts, biome/redstone tint bases, and a total of 110 changed runtime PNGs against `main`.
 - [x] Make first-part reruns leave all 15 part-two replacements untouched.
+- [x] Integrate the ten part-three runtime replacements while preserving every existing path and image dimension.
+- [x] Build the eight-frame fire strip only from the two dedicated fire sheets; leave the single special-sheet fire cell unused.
+- [x] Preserve bed/chest/lantern UV layout, non-fire alpha masks, and the 32-frame water / 20-frame lava strip dimensions without renderer changes.
 - [ ] Await owner visual review. Not merged and not deployed.
 
 ## 2026-12-05: Unified game menu redesign
