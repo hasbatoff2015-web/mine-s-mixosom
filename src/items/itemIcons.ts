@@ -87,9 +87,11 @@ export function itemIconDescriptor(itemOrId: string | ItemDefinition): ItemIconD
     return { kind: 'special_preview', category: specialIconCategory(item) ?? 'generic' };
   }
   const preserveAspect = item.id === 'oak_door' || item.id === 'sugar_cane';
+  // Inventory icon only. The held bow and its pull stages stay on `item/bow`.
+  const texturePath = item.id === 'bow' ? 'item/bow_icon' : item.texture;
   return {
     kind: 'texture',
-    texturePath: item.texture,
+    texturePath,
     ...(preserveAspect ? { preserveAspect: true } : {}),
   };
 }

@@ -20,6 +20,9 @@ const SOURCE_ROOT = join(ROOT, 'assets/texture-packs/soft-natural/part3');
 const ARTIFACT_ROOT = join(ROOT, 'docs/artifacts/soft-natural-textures');
 const BEFORE_ROOT = join(ARTIFACT_ROOT, 'part3-before');
 
+/** Part six replaces the cobweb. Re-running part three must not restore the old sheet. */
+export const PART3_SUPERSEDED = Object.freeze(['block/cobweb']);
+
 export const PART3_TARGETS = Object.freeze([
   'entity/bed/white',
   'entity/chest/normal',
@@ -239,11 +242,12 @@ export function importSoftNaturalTexturesPart3() {
       if (actual.width !== expected.width || actual.height !== expected.height) {
         throw new Error(`${target}: expected ${expected.width}x${expected.height}, got ${actual.width}x${actual.height}`);
       }
-      if (target !== 'block/fire' && !alphaBytes(candidate).equals(alphaBytes(before))) {
+      if (target !== 'block/fire' && !PART3_SUPERSEDED.includes(target)
+        && !alphaBytes(candidate).equals(alphaBytes(before))) {
         throw new Error(`${target}: alpha mask differs from the pre-part-three texture`);
       }
       mkdirSync(dirname(output), { recursive: true });
-      copyFileSync(candidate, output);
+      if (!PART3_SUPERSEDED.includes(target)) copyFileSync(candidate, output);
       const frameSize = actual.width;
       records.push({
         target,

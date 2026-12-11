@@ -1,0 +1,117 @@
+{
+  "integrated": 13,
+  "bowIconSeparateFromHeldModel": true,
+  "potionCellsCopiedWithoutRefit": true,
+  "grassTopGrayscaleForBiomeTint": true,
+  "tallGrassGrayscaleForBiomeTint": true,
+  "cobwebFullCellCross": true,
+  "chestLightUnchanged": true,
+  "rendererPoseUnchanged": true,
+  "inventoryUiNeedsClarification": true,
+  "records": [
+    {
+      "id": "item/bow_icon",
+      "output": "public/textures/item/bow_icon.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/item/bow_icon.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "1af9a7d03d6ff4c269780efe31be877a3342ff3d96a7a2b48c8e2f2a109d7bb0"
+    },
+    {
+      "id": "item/glass_bottle",
+      "output": "public/textures/item/glass_bottle.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/item/glass_bottle.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "909b102a66a77c40c6caab529f9235286973ebd9790ffb38851bdf9f61d9ea6a"
+    },
+    {
+      "id": "item/potion_invisibility",
+      "output": "public/textures/item/potion_invisibility.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/item/potion_invisibility.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "62cfcb897e38a41ef0ae66b230c69306acad2949c62b5b5a01ce1cf8d6284bbc"
+    },
+    {
+      "id": "item/potion_regeneration",
+      "output": "public/textures/item/potion_regeneration.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/item/potion_regeneration.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "8573fa8633ab0c637fcf25650e6ada6eac3f7c237d3f4fb6b0fade6e21a4be20"
+    },
+    {
+      "id": "item/potion_repair",
+      "output": "public/textures/item/potion_repair.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/item/potion_repair.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "d6d974da0b21809fb6322b5e7d0631c274e4ff484fa21802d30da3d108f65dc9"
+    },
+    {
+      "id": "item/ruby_ingot",
+      "output": "public/textures/item/ruby_ingot.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/item/ruby_ingot.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "daa168d0cdadc984314d1951d9734bd890800ed95641459c1a4bd78a6b6985d8"
+    },
+    {
+      "id": "item/titanium_ingot",
+      "output": "public/textures/item/titanium_ingot.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/item/titanium_ingot.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "f185e7ea8d7432d141dcd4588c0fe350167bfb6c0d07ceef59d7b171fd51882e"
+    },
+    {
+      "id": "item/fire_arrow",
+      "output": "public/textures/item/fire_arrow.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/item/fire_arrow.png",
+      "width": 16,
+      "height": 16,
+      "sha256": "5dc80b3e334db6dd80ebf2658f336ed9e4f1cc1e856e011c989fde89f71c4438"
+    },
+    {
+      "id": "item/wh_arrow",
+      "output": "public/textures/item/wh_arrow.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/item/wh_arrow.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "e8cd78a07e81438facbfdb796a3309c2dab6bac9459f40ec0b0f1061b9c7bf70"
+    },
+    {
+      "id": "block/grass_block_top",
+      "output": "public/textures/block/grass_block_top.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/block/grass_block_top.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "34ca29342891946c637b76204931ad3d4813f13b1afec5017cf036832e35c240"
+    },
+    {
+      "id": "block/tall_grass",
+      "output": "public/textures/block/tall_grass.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/block/tall_grass.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "c669145c60057b958ee6b5711007014019bf29c211e94d07d494fdf3a92626a7"
+    },
+    {
+      "id": "block/cobweb",
+      "output": "public/textures/block/cobweb.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/block/cobweb.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "f72877a823efb1e3cfe84ae5acf8676fbc644126356bc321f1676102422a4365"
+    },
+    {
+      "id": "entity/chest/normal",
+      "output": "public/textures/entity/chest/normal.png",
+      "before": "docs/artifacts/soft-natural-textures/part6-before/textures/entity/chest/normal.png",
+      "width": 128,
+      "height": 128,
+      "sha256": "3907fe8069700c4bb35e4bcfec6418174b3700e368babeba27677ef53ae3c6be"
+    }
+  ]
+}

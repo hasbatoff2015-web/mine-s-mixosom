@@ -328,7 +328,7 @@
         22,
         28
       ],
-      "sha256": "81c24b5b6c1b3218d7de20971ecee264c0634dedc65e70096b75da67a7ab11a1"
+      "sha256": "909b102a66a77c40c6caab529f9235286973ebd9790ffb38851bdf9f61d9ea6a"
     },
     {
       "id": "potion_invisibility",
@@ -340,7 +340,7 @@
         22,
         28
       ],
-      "sha256": "d224066de0c2035f2e8a56043cd42781d2440050ee9a8dac23934f93c31ce28e"
+      "sha256": "62cfcb897e38a41ef0ae66b230c69306acad2949c62b5b5a01ce1cf8d6284bbc"
     },
     {
       "id": "potion_regeneration",
@@ -352,7 +352,7 @@
         22,
         28
       ],
-      "sha256": "385223d2fb0bb2f9e50e7b8628f91749f4f278467d189afcf80af0f1fc4473ff"
+      "sha256": "8573fa8633ab0c637fcf25650e6ada6eac3f7c237d3f4fb6b0fade6e21a4be20"
     },
     {
       "id": "potion_repair",
@@ -364,7 +364,7 @@
         22,
         28
       ],
-      "sha256": "974e4d7f8e5bc53b1838197c6f794f27af1bf044f4ae20dd3a00c5dc6aaec028"
+      "sha256": "d6d974da0b21809fb6322b5e7d0631c274e4ff484fa21802d30da3d108f65dc9"
     },
     {
       "id": "bow",
@@ -436,7 +436,7 @@
         14,
         5
       ],
-      "sha256": "2750e5817dbcfb3b16720a259ebfdd4a2af0ffa3a30ef990fe0476130b2997c2"
+      "sha256": "5dc80b3e334db6dd80ebf2658f336ed9e4f1cc1e856e011c989fde89f71c4438"
     },
     {
       "id": "melon_slice",

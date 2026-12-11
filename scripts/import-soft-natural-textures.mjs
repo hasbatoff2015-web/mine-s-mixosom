@@ -85,6 +85,8 @@ export const PART2_SUPERSEDED_TARGETS = Object.freeze([
   'oak_sapling', 'birch_sapling', 'spruce_sapling', 'tall_grass', 'fern', 'dead_bush',
 ]);
 const part2SupersededTargets = new Set(PART2_SUPERSEDED_TARGETS);
+/** Part six replaces the grass top. Re-running part one must not restore the old tile. */
+const part6SupersededTargets = new Set(['grass_block_top']);
 
 function pngSize(path) {
   const bytes = readFileSync(path);
@@ -220,7 +222,7 @@ export function importSoftNaturalTextures({ captureBaseline = false } = {}) {
           throw new Error(`${target}: supplied alpha differs in ${sourceAlpha?.different} pixels`);
         }
 
-        const superseded = part2SupersededTargets.has(target);
+        const superseded = part2SupersededTargets.has(target) || part6SupersededTargets.has(target);
         if (!spriteSheet.skipReason && !superseded) {
           runMagick([
             cell,
@@ -238,7 +240,9 @@ export function importSoftNaturalTextures({ captureBaseline = false } = {}) {
           cell: bounds,
           size: targetSize,
           status: superseded ? 'superseded' : spriteSheet.skipReason ? 'skipped' : 'integrated',
-          reason: superseded
+          reason: part6SupersededTargets.has(target)
+            ? 'superseded by the Soft Natural part-six grass top'
+            : superseded
             ? 'superseded by the prepared Soft Natural part-two replacement'
             : spriteSheet.skipReason,
           grayscaleForBiomeTint: grayscale,

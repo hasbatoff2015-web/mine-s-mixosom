@@ -33,6 +33,11 @@ const BUCKETS = ['bucket', 'water_bucket', 'lava_bucket', 'milk_bucket'];
 const POTIONS = ['glass_bottle', 'potion_invisibility', 'potion_regeneration', 'potion_repair'];
 const BOWS = ['bow', 'bow_pulling_0', 'bow_pulling_1', 'bow_pulling_2'];
 
+/** Part six replaces these icons. Re-running part five must leave the new files in place. */
+export const PART5_SUPERSEDED = Object.freeze([
+  'glass_bottle', 'potion_invisibility', 'potion_regeneration', 'potion_repair', 'fire_arrow',
+]);
+
 export const PART5_ITEM_IDS = Object.freeze([
   ...RESOURCES, ...MATERIALS, ...SEEDS, ...BUCKETS, ...POTIONS, ...BOWS,
   'arrow', 'fire_arrow', 'melon_slice', 'flint_and_steel', 'minecart', 'firework_rocket',
@@ -654,10 +659,11 @@ export function importSoftNaturalTexturesPart5() {
   for (const id of PART5_ITEM_IDS) {
     const sprite = byId.get(id);
     if (!sprite) throw new Error(`Missing sprite ${id}`);
-    const encoded = encodeRgbaPng(sprite);
     const output = join(ROOT, 'public/textures/item', `${id}.png`);
     mkdirSync(dirname(output), { recursive: true });
-    writeFileSync(output, encoded);
+    const superseded = PART5_SUPERSEDED.includes(id);
+    const encoded = superseded && existsSync(output) ? readFileSync(output) : encodeRgbaPng(sprite);
+    if (!superseded) writeFileSync(output, encoded);
     const beforePath = join(BEFORE_ROOT, 'item', `${id}.png`);
     records.push({
       id,

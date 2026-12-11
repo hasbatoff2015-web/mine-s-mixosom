@@ -252,7 +252,7 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
 
   block(BlockId.CraftingTable, 'crafting_table', {
     category: 'utility', hardness: 2.5, tool: 'axe', tier: 'hand', flammable: true,
-    textures: { top: 'block/crafting_table_top', bottom: 'block/oak_planks', side: 'block/crafting_table_side', front: 'block/crafting_table' },
+    textures: { top: 'block/crafting_table_top', bottom: 'block/oak_planks', side: 'block/crafting_table', front: 'block/crafting_table' },
   }),
   block(BlockId.Chest, 'chest', {
     category: 'utility', hardness: 2.5, tool: 'axe', tier: 'hand', flammable: true,
