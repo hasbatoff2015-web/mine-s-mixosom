@@ -1,5 +1,11 @@
 # Roadmap
 
+## 2026-12-11: Announcement boards
+
+- [x] Operator-only `announcement_board`, 4×3 wall object, HTTP image publish, live socket invalidation, per-world files.
+- [x] Ordinary players can open a read-only enlargement. Collectible paintings stay on their own renderer.
+- [ ] Not merged. Not deployed. Browser FPS with 20 full-size photos was not measured; CPU sync and a 2048×1536 re-encode were.
+
 ## 2026-12-05: Unified game menu redesign
 
 - [x] Apply one dark forged-panel and lime-accent visual system to the main menu and every pre-game submenu.

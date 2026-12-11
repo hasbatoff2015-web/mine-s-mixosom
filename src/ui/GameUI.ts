@@ -2332,6 +2332,173 @@ export class GameUI {
     inputs[0]?.focus();
   }
 
+  private announcementBoardId?: string;
+
+  openAnnouncement(options: {
+    boardId: string;
+    mode: 'edit' | 'read';
+    imageUrl: string | null;
+    onPublish: (file: File) => Promise<{ ok: boolean; message: string; imageUrl?: string }>;
+    onClear: () => Promise<{ ok: boolean; message: string }>;
+    onClose: () => void;
+  }): void {
+    this.closeInventory(false);
+    const editing = options.mode === 'edit';
+    const modal = document.createElement('div');
+    modal.className = 'modal-backdrop announcement-backdrop';
+    modal.innerHTML = `<section class="announcement-panel" role="dialog" aria-modal="true" aria-label="Картина объявлений">
+      <h2>Картина объявлений</h2>
+      <div class="announcement-preview">
+        <img data-announcement="preview" alt="Превью объявления" hidden />
+        <p data-announcement="empty">Изображение не выбрано</p>
+      </div>
+      <p class="announcement-hint">Рекомендуется 1024×768, пропорции 4:3. PNG или JPEG, до 5 МБ.</p>
+      <p class="announcement-status" data-announcement="status" aria-live="polite"></p>
+      <div class="announcement-actions" data-announcement="edit">
+        <input data-announcement="file" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" hidden />
+        <button type="button" data-announcement="pick">Выбрать изображение</button>
+        <button type="button" data-announcement="publish" disabled>Опубликовать</button>
+        <button type="button" data-announcement="clear">Удалить изображение</button>
+        <button type="button" data-announcement="cancel">Отмена</button>
+      </div>
+      <div class="announcement-actions" data-announcement="read">
+        <button type="button" data-announcement="cancel">Закрыть</button>
+      </div>
+    </section>`;
+    const preview = modal.querySelector<HTMLImageElement>('[data-announcement="preview"]')!;
+    const empty = modal.querySelector<HTMLElement>('[data-announcement="empty"]')!;
+    const status = modal.querySelector<HTMLElement>('[data-announcement="status"]')!;
+    const fileInput = modal.querySelector<HTMLInputElement>('[data-announcement="file"]')!;
+    const publish = modal.querySelector<HTMLButtonElement>('[data-announcement="publish"]')!;
+    const clear = modal.querySelector<HTMLButtonElement>('[data-announcement="clear"]')!;
+    modal.querySelector<HTMLElement>('[data-announcement="edit"]')!.hidden = !editing;
+    modal.querySelector<HTMLElement>('[data-announcement="read"]')!.hidden = editing;
+    modal.querySelector<HTMLElement>('.announcement-hint')!.hidden = !editing;
+    let publishedUrl = options.imageUrl;
+    let pendingUrl: string | undefined;
+    let pendingFile: File | undefined;
+    let busy = false;
+    const show = (url: string | null, caption: string): void => {
+      if (pendingUrl) URL.revokeObjectURL(pendingUrl);
+      pendingUrl = undefined;
+      if (url) {
+        preview.hidden = false;
+        preview.src = url;
+        empty.hidden = true;
+      } else {
+        preview.hidden = true;
+        preview.removeAttribute('src');
+        empty.hidden = false;
+        empty.textContent = caption;
+      }
+    };
+    show(publishedUrl, editing ? 'Изображение не выбрано' : 'Объявление ещё не опубликовано');
+    const setBusy = (value: boolean, text = ''): void => {
+      busy = value;
+      status.textContent = text;
+      publish.disabled = value || !pendingFile;
+      clear.disabled = value;
+      fileInput.disabled = value;
+    };
+    const close = this.bindStandaloneEditor(modal, () => {
+      if (pendingUrl) URL.revokeObjectURL(pendingUrl);
+      if (this.announcementBoardId === options.boardId) this.announcementBoardId = undefined;
+      this.announcementImageListener = undefined;
+      options.onClose();
+    });
+    this.announcementBoardId = options.boardId;
+    this.announcementImageListener = (boardId, imageUrl) => {
+      if (boardId !== options.boardId || busy || pendingFile) return;
+      publishedUrl = imageUrl;
+      show(publishedUrl, editing ? 'Изображение не выбрано' : 'Объявление ещё не опубликовано');
+    };
+    modal.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    });
+    modal.querySelectorAll('[data-announcement="cancel"]').forEach((button) => {
+      button.addEventListener('click', close);
+    });
+    modal.querySelector('[data-announcement="pick"]')!.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (!file) return;
+      const name = file.name.toLowerCase();
+      const allowed = file.type === 'image/png' || file.type === 'image/jpeg'
+        || name.endsWith('.png') || name.endsWith('.jpg') || name.endsWith('.jpeg');
+      if (!allowed) {
+        status.textContent = 'Поддерживаются только PNG и JPEG.';
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        status.textContent = 'Файл слишком большой. Максимум 5 МБ.';
+        return;
+      }
+      if (pendingUrl) URL.revokeObjectURL(pendingUrl);
+      pendingFile = file;
+      pendingUrl = URL.createObjectURL(file);
+      preview.hidden = false;
+      preview.src = pendingUrl;
+      empty.hidden = true;
+      publish.disabled = false;
+      status.textContent = 'Изображение выбрано. Нажмите «Опубликовать».';
+    });
+    publish.addEventListener('click', () => {
+      if (!pendingFile || busy) return;
+      const file = pendingFile;
+      setBusy(true, 'Публикация…');
+      void options.onPublish(file).then((result) => {
+        if (!modal.isConnected) return;
+        status.textContent = result.message;
+        setBusy(false);
+        if (!result.ok) return;
+        pendingFile = undefined;
+        publish.disabled = true;
+        if (result.imageUrl) {
+          publishedUrl = result.imageUrl;
+          show(publishedUrl, 'Изображение не выбрано');
+        }
+      });
+    });
+    clear.addEventListener('click', () => {
+      if (busy) return;
+      if (pendingFile) {
+        pendingFile = undefined;
+        publish.disabled = true;
+        show(publishedUrl, 'Изображение не выбрано');
+        status.textContent = publishedUrl ? '' : 'Выбор отменён.';
+        return;
+      }
+      if (!publishedUrl) {
+        status.textContent = 'Изображение не выбрано.';
+        return;
+      }
+      setBusy(true, 'Удаление…');
+      void options.onClear().then((result) => {
+        if (!modal.isConnected) return;
+        status.textContent = result.message;
+        setBusy(false);
+        if (!result.ok) return;
+        publishedUrl = null;
+        show(null, 'Изображение не выбрано');
+      });
+    });
+    this.bindOverlayPointerShield(modal);
+    this.modal = modal;
+    this.root.append(modal);
+    this.setControlsSuppressed(true);
+    (editing ? modal.querySelector<HTMLButtonElement>('[data-announcement="pick"]') : modal.querySelector<HTMLButtonElement>('[data-announcement="cancel"]'))?.focus();
+  }
+
+  private announcementImageListener?: (boardId: string, imageUrl: string | null) => void;
+
+  noteAnnouncementImage(boardId: string, imageUrl: string | null): void {
+    this.announcementImageListener?.(boardId, imageUrl);
+  }
+
   openAuction(state: ServerAuctionMessage, actions: AuctionGuiActions): void {
     this.auctionActions = actions;
     if (state.screen === 'closed') {

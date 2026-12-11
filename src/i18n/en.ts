@@ -28,6 +28,7 @@ export const EN_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   golden_shovel: 'Golden Shovel',
   golden_hoe: 'Golden Hoe',
   golden_sword: 'Golden Sword',
+  announcement_board: 'Announcement Board',
   collectible_painting: 'Painting',
   painting_01_villager_hmm: 'Collectible Painting #1',
   painting_02_night_guardian: 'Collectible Painting #2',

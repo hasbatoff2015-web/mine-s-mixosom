@@ -415,6 +415,28 @@ export class AnarchyClient {
     return this.endpoint;
   }
 
+  /** HTTP origin of the connected game server. Image bytes are loaded from here, not the socket. */
+  httpOrigin(): string | undefined {
+    const url = this.endpoint?.url;
+    if (!url) return undefined;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'wss:') parsed.protocol = 'https:';
+      else if (parsed.protocol === 'ws:') parsed.protocol = 'http:';
+      else return undefined;
+      parsed.pathname = '';
+      parsed.search = '';
+      parsed.hash = '';
+      return parsed.origin;
+    } catch {
+      return undefined;
+    }
+  }
+
+  sessionToken(): string | undefined {
+    return this.lastWelcome?.sessionToken;
+  }
+
   connect(
     url = anarchyClientUrl(),
     name?: string,

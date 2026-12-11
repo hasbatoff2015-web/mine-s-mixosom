@@ -24,6 +24,7 @@ import {
   furnaceFacingFromYaw,
   getBlockDefinition,
   horizontalFacingFromXZ,
+  type HorizontalFacing,
   isFenceBlock,
   isKnownBlockId,
   isPressurePlateBlock,
@@ -66,6 +67,8 @@ import {
 import type { CollisionBox } from '../world/collision';
 import { isUseTargetBlock } from '../world/blockInteraction';
 import { canAttachToFace, canSugarCaneStandAt, canSupportHanger, canUseAsPlacementAnchor } from '../world/placement';
+import { announcementCellHitLocalBox } from '../world/announcementGeometry';
+import { planAnnouncementBoard } from '../world/announcementBoard';
 import type { VoxelHit, VoxelWorld } from '../world/World';
 import { bedHeadCell } from '../world/bed';
 
@@ -80,6 +83,7 @@ export type UseIntentKind =
   | 'toggle-door'
   | 'use-bed'
   | 'use-sign'
+  | 'use-announcement'
   | 'farming'
   | 'start-food'
   | 'start-bow'
@@ -109,6 +113,8 @@ export type PlaceFailReason =
   | 'ladder-replace'
   | 'door-space'
   | 'bed-space'
+  | 'announcement-space'
+  | 'announcement-limit'
   | 'minecart-rails';
 
 export type PlaceResult = { ok: true } | { ok: false; reason: PlaceFailReason };
@@ -131,6 +137,14 @@ export interface UseHostEffects {
   openContainer?(kind: 'crafting-table' | 'chest' | 'furnace' | 'portal-chest', x: number, y: number, z: number): void;
   onBedUsed?(x: number, y: number, z: number): void;
   onSignUsed?(x: number, y: number, z: number): void;
+  onAnnouncementUsed?(x: number, y: number, z: number): void;
+  onAnnouncementPlaced?(board: {
+    id: string;
+    x: number;
+    y: number;
+    z: number;
+    facing: HorizontalFacing;
+  }): void;
   onInventoryChanged?(): void;
   onFlintIgnite?(): void;
   onFlintAlreadyPrimed?(): void;
@@ -178,6 +192,12 @@ export interface UseSimulationContext {
   readonly effects?: UseHostEffects;
   /** Server-only. Client prediction must not mint a persistent instance id. */
   mintInstanceId?(): string;
+  /**
+   * Announcement boards are operator-only. Missing means denied.
+   * `limit` means this world already holds the maximum number of boards.
+   */
+  mayPlaceAnnouncement?: () => 'ok' | 'denied' | 'limit';
+  mintAnnouncementId?(): string;
 }
 
 const UP_FACE = { x: 0, y: 1, z: 0 } as const;
@@ -194,6 +214,8 @@ const PLACE_TOAST: Partial<Record<PlaceFailReason, string>> = {
   'ladder-replace': 'Лестнице нужна сплошная боковая опора',
   'door-space': 'Нет места для двери',
   'bed-space': 'Для кровати нужны две свободные клетки с опорой',
+  'announcement-space': 'Для картины объявлений нужна свободная стена 4×3',
+  'announcement-limit': 'На сервере уже максимум картин объявлений',
   'minecart-rails': 'Вагонетку можно поставить только на рельсы',
 };
 
@@ -241,6 +263,7 @@ export function resolveUseIntent(input: UseIntentInput): UseIntentKind {
       case BlockId.OakDoor: return 'toggle-door';
       case BlockId.WhiteBed: return 'use-bed';
       case BlockId.OakSign: return 'use-sign';
+      case BlockId.AnnouncementBoard: return 'use-announcement';
       default: break;
     }
   }
@@ -279,6 +302,12 @@ export function performUseHeld(ctx: UseSimulationContext): void {
 
   if (stack?.itemId === ItemId.Bucket) {
     applyEmptyBucket(ctx, origin, direction);
+    return;
+  }
+
+  if (hit && !cartCloser && worldHitInside && hit.block === BlockId.AnnouncementBoard) {
+    ctx.effects?.onAnnouncementUsed?.(hit.x, hit.y, hit.z);
+    ctx.effects?.swing?.();
     return;
   }
 
@@ -600,6 +629,45 @@ export function placeBlockAt(
       paintingItemId,
       ...(paintingInstanceId ? { paintingInstanceId: paintingInstanceId.toLowerCase() } : {}),
     });
+    return { ok: true };
+  }
+  if (blockId === BlockId.AnnouncementBoard) {
+    const permission = ctx.mayPlaceAnnouncement?.() ?? 'denied';
+    if (permission === 'limit') return { ok: false, reason: 'announcement-limit' };
+    if (permission !== 'ok') return { ok: false, reason: 'cancelled' };
+    const plan = planAnnouncementBoard(ctx.world, x, y, z, attachmentNormal);
+    if (!plan.ok) return { ok: false, reason: plan.reason };
+    const hitBox = announcementCellHitLocalBox(plan.facing);
+    for (const cell of plan.cells) {
+      if (playerHitsBoxes(ctx, cell.x, cell.y, cell.z, [hitBox])) return { ok: false, reason: 'collision' };
+      if (ctx.allowPlace && !ctx.allowPlace(cell.x, cell.y, cell.z, blockId)) return { ok: false, reason: 'cancelled' };
+    }
+    const id = (ctx.mintAnnouncementId?.() ?? globalThis.crypto.randomUUID()).toLowerCase();
+    const applied = ctx.world.applyBlockBatch(
+      plan.cells.map((cell) => ({ x: cell.x, y: cell.y, z: cell.z, block: BlockId.AnnouncementBoard })),
+      { deferLighting: true },
+    );
+    if (applied.applied !== plan.cells.length) {
+      ctx.world.applyBlockBatch(
+        plan.cells.map((cell) => ({ x: cell.x, y: cell.y, z: cell.z, block: BlockId.Air })),
+        { deferLighting: true },
+      );
+      return { ok: false, reason: 'rejected' };
+    }
+    for (const cell of plan.cells) {
+      ctx.world.setBlockState(cell.x, cell.y, cell.z, {
+        attachment: 'wall',
+        facing: plan.facing,
+        announcementBoardId: id,
+        boardU: cell.u,
+        boardV: cell.v,
+      });
+    }
+    ctx.effects?.playBlock?.('place', BlockId.AnnouncementBoard, x, y, z);
+    ctx.effects?.swing?.();
+    if (ctx.gamemode === 'survival') consumeHeld(ctx, 1);
+    ctx.effects?.onAnnouncementPlaced?.({ id, x, y, z, facing: plan.facing });
+    ctx.effects?.onPlaced?.(x, y, z, blockId);
     return { ok: true };
   }
 

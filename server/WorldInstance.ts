@@ -1,4 +1,7 @@
 import { join } from 'node:path';
+import { AnnouncementLibrary } from './announcements/library';
+import { announcementCenter } from '../src/world/announcementGeometry';
+import { ANNOUNCEMENT_EDIT_REACH } from '../shared/announcementBoard';
 import { bindVerifiedProviderIdentity, identityScopeFromServer, lookupPlayerLinks, lookupVerifiedProviderIdentity } from './identity/providerLinks';
 import {
   consumeReservedProof,
@@ -462,6 +465,7 @@ export class ServerPlayer implements GameplayPlayer {
   inventoryDirty = false;
   totemActivated = false;
   pendingSignEdit?: { x: number; y: number; z: number };
+  pendingAnnouncement?: { x: number; y: number; z: number };
   deathLootDropped = false;
   /** Last furnace_sync payload sent while this player's furnace GUI is open. */
   furnaceSyncSignature?: string;
@@ -747,6 +751,7 @@ export class WorldInstance {
   readonly commands = new CommandRegistry();
   readonly plugins = new PluginManager(this.events, this.commands);
   readonly pluginStore: JsonFileStore;
+  readonly announcements: AnnouncementLibrary;
   readonly permissions: PermissionService;
   readonly donation: DonationRankService;
   readonly referral: ReferralService;
@@ -934,6 +939,10 @@ export class WorldInstance {
       balance: (playerId) => this.money.getBalance(playerId),
     });
     this.worldStore = new FsWorldStore(config.dataDir);
+    this.announcements = new AnnouncementLibrary(
+      this.worldStore.directoryFor(config.worldId),
+      (line) => serverLog(line),
+    );
     this.world = new VoxelWorld(config.worldSeed);
     this.world.onFurnaceLitChanged = (change) => {
       this.pendingFurnaceLit.push({ ...change, dimension: 'overworld' });
@@ -1139,6 +1148,7 @@ export class WorldInstance {
       void this.referral.reconcilePaid(playerId);
     });
     this.bindReferralActivity();
+    this.bindAnnouncementBoards();
     this.clan.setCreateCost((playerId) => (
       this.donation.effectiveRank(playerId) === 'default' ? CLAN_CREATE_COST : CLAN_DONATE_CREATE_COST
     ));
@@ -1860,6 +1870,7 @@ export class WorldInstance {
       }
       this.gameplay.restoreEntities(existing);
       await this.loadNether();
+      await this.announcements.load(this.world, this.netherWorld);
       this.permissions.load();
       this.donation.load();
       this.money.load();
@@ -1885,6 +1896,7 @@ export class WorldInstance {
     }
     this.spawn = this.relocatePose(...estimateWorldSpawn(this.world));
     await this.loadNether();
+    await this.announcements.load(this.world, this.netherWorld);
     this.createdAt = Date.now();
     this.permissions.load();
     this.donation.load();
@@ -2079,6 +2091,7 @@ export class WorldInstance {
   }
 
   async save(): Promise<void> {
+    await this.announcements?.flush();
     if (!this.canonicalWorldLoaded) {
       throw new Error('Cannot save before the canonical world is loaded.');
     }
@@ -5710,6 +5723,11 @@ export class WorldInstance {
         });
       }
     }
+    if (player.pendingAnnouncement) {
+      const { x, y, z } = player.pendingAnnouncement;
+      player.pendingAnnouncement = undefined;
+      this.openAnnouncement(player, x, y, z);
+    }
     return result;
   }
 
@@ -7163,6 +7181,7 @@ export class WorldInstance {
     if (from !== dimension) {
       this.closePlayerWindow(player);
       player.pendingSignEdit = undefined;
+      player.pendingAnnouncement = undefined;
       player.furnaceSyncSignature = undefined;
       this.selection.clear(player.id);
       this.flushPlayerInventory(player, true);
@@ -7179,6 +7198,7 @@ export class WorldInstance {
     const moved = this.hardRelocatePlayer(player, x, y, z, look);
     this.sendDimensionState(player);
     this.sendPlayerHolograms(player);
+    this.sendAnnouncementBoards(player);
     this.snapCosmeticPet(player);
     return moved;
   }
@@ -8989,6 +9009,152 @@ export class WorldInstance {
           success: true,
         });
       },
+    });
+  }
+
+  announcementActor(token: string): {
+    id: string;
+    name: string;
+    dimension: DimensionId;
+    operator: boolean;
+    x: number;
+    y: number;
+    z: number;
+  } | undefined {
+    if (token.length < 8 || token.length > 80) return undefined;
+    const id = this.tokens.get(token);
+    const player = id ? this.players.get(id) : undefined;
+    if (!player?.connected) return undefined;
+    const eye = player.controller.eyePosition();
+    return {
+      id: player.id,
+      name: player.name,
+      dimension: player.dimension,
+      operator: this.isOperator(player),
+      x: eye.x,
+      y: eye.y,
+      z: eye.z,
+    };
+  }
+
+  sendAnnouncementBoards(player: ServerPlayer): void {
+    this.sendTo(player, {
+      type: 'announcement_boards',
+      boards: this.announcements.networkBoards(player.dimension),
+    });
+  }
+
+  clearAnnouncement(player: ServerPlayer, boardId: string): void {
+    if (!this.isOperator(player)) {
+      this.sendTo(player, { type: 'error', code: 'announcement', message: 'Недостаточно прав.' });
+      return;
+    }
+    const board = this.announcements.get(player.dimension, boardId);
+    if (!board) {
+      this.sendTo(player, { type: 'error', code: 'announcement', message: 'Картина не найдена.' });
+      return;
+    }
+    if (!this.playerNearAnnouncement(player, board)) {
+      this.sendTo(player, { type: 'error', code: 'announcement', message: 'Подойдите ближе к картине.' });
+      return;
+    }
+    void this.announcements.clearImage(player.dimension, board.id).then((next) => {
+      if (!next) return;
+      serverLog(`announcement clear player=${player.name} board=${board.id}`);
+      this.broadcastAnnouncementBoard(player.dimension, { id: next.id, version: next.version, image: next.image });
+    });
+  }
+
+  private openAnnouncement(player: ServerPlayer, x: number, y: number, z: number): void {
+    const state = this.worldFor(player).getBlockState(x, y, z);
+    const id = state?.announcementBoardId;
+    if (!id) return;
+    const board = this.announcements.get(player.dimension, id);
+    this.sendTo(player, {
+      type: 'announcement_view',
+      boardId: id.toLowerCase(),
+      mode: this.isOperator(player) ? 'edit' : 'read',
+      version: board?.version ?? 0,
+      image: board?.image ?? null,
+    });
+  }
+
+  private playerNearAnnouncement(
+    player: ServerPlayer,
+    board: { x: number; y: number; z: number; facing: 'north' | 'south' | 'east' | 'west' },
+  ): boolean {
+    const eye = player.controller.eyePosition();
+    const center = announcementCenter(board.x, board.y, board.z, board.facing);
+    const dx = eye.x - center.x;
+    const dy = eye.y - center.y;
+    const dz = eye.z - center.z;
+    return dx * dx + dy * dy + dz * dz <= ANNOUNCEMENT_EDIT_REACH * ANNOUNCEMENT_EDIT_REACH;
+  }
+
+  announceBoardChange(
+    dimension: DimensionId,
+    board: { id: string; version: number; image: string | null },
+  ): void {
+    this.broadcastAnnouncementBoard(dimension, board);
+  }
+
+  private broadcastAnnouncementBoard(
+    dimension: DimensionId,
+    board: { id: string; version: number; image: string | null },
+  ): void {
+    this.broadcastDimension(dimension, { type: 'announcement_board', board });
+  }
+
+  private bindAnnouncementBoards(): void {
+    const allow = (playerId: string, dimension: DimensionId): 'ok' | 'denied' | 'limit' => {
+      if (!this.permissions.isOperator(playerId)) return 'denied';
+      return this.announcements.canPlace(dimension) ? 'ok' : 'limit';
+    };
+    this.gameplay.allowAnnouncement = allow;
+    this.netherGameplay.allowAnnouncement = allow;
+    const placed = (
+      board: { id: string; x: number; y: number; z: number; facing: 'north' | 'south' | 'east' | 'west' },
+      dimension: DimensionId,
+    ): void => {
+      if (!this.announcements.add(dimension, board)) {
+        serverLog(`announcement place rejected id=${board.id}`, 'warn');
+        return;
+      }
+      serverLog(
+        `announcement place id=${board.id} at=${board.x},${board.y},${board.z} facing=${board.facing} dimension=${dimension}`,
+      );
+      this.broadcastAnnouncementBoard(dimension, { id: board.id.toLowerCase(), version: 0, image: null });
+    };
+    this.gameplay.onAnnouncementPlaced = placed;
+    this.netherGameplay.onAnnouncementPlaced = placed;
+    this.events.on('blockBreak', (event) => {
+      if (event.blockId !== BlockId.AnnouncementBoard) return;
+      if (this.permissions.isOperator(event.playerId)) return;
+      event.cancel();
+      serverLog(`announcement break denied player=${event.playerId} at=${event.x},${event.y},${event.z}`, 'warn');
+    });
+    this.events.on('blockPlace', (event) => {
+      if (event.blockId !== BlockId.AnnouncementBoard) return;
+      if (this.permissions.isOperator(event.playerId)) return;
+      event.cancel();
+      serverLog(`announcement place denied player=${event.playerId} at=${event.x},${event.y},${event.z}`, 'warn');
+    });
+    this.events.on('blockBroken', (event) => {
+      const dimension = event.dimension === 'nether' ? 'nether' : 'overworld';
+      const world = dimension === 'nether' ? this.netherWorld : this.world;
+      const removed = this.announcements.onWorldRemoval(dimension, world, event.x, event.y, event.z);
+      for (const entry of removed) {
+        this.broadcastDimension(dimension, { type: 'announcement_board', id: entry.id, removed: true });
+        if (entry.kind !== 'break' || !event.playerId) continue;
+        const player = this.players.get(event.playerId);
+        if (!player || player.gamemode !== 'survival' || !this.isOperator(player)) continue;
+        this.gp(player).spawnDroppedStack(
+          createItemStack(ItemId.AnnouncementBoard, 1),
+          new Vec3(event.x + 0.5, event.y + 0.3, event.z + 0.5),
+          player.id,
+        );
+        serverLog(`announcement break player=${player.name} board=${entry.id}`);
+      }
     });
   }
 

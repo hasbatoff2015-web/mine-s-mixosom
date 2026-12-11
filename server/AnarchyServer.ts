@@ -1,4 +1,6 @@
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
+import { AnnouncementUploadGate, handleAnnouncementHttp } from './announcements/http';
+import { ANNOUNCEMENT_MAX_UPLOAD_BYTES } from '../shared/announcementBoard';
 import { WebSocketServer, WebSocket } from 'ws';
 import {
   MAX_CLIENT_MESSAGE_BYTES,
@@ -56,6 +58,7 @@ export class AnarchyServer {
   private http?: HttpServer;
   private wss?: WebSocketServer;
   private adminHttp?: AdminHttpServer;
+  private readonly announcementUploads = new AnnouncementUploadGate();
   private readonly startedAt = Date.now();
   private listeningPort = 0;
   private readonly sockets = new Map<WebSocket, SocketBinding>();
@@ -238,10 +241,18 @@ export class AnarchyServer {
 
   private handleHttp(req: IncomingMessage, res: ServerResponse): void {
     const url = req.url ?? '/';
-    const cors = { 'Access-Control-Allow-Origin': '*' };
+    const cors = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    };
     if (req.method === 'OPTIONS') {
       res.writeHead(204, cors);
       res.end();
+      return;
+    }
+    if ((req.url ?? '/').split('?')[0]?.startsWith('/announcements/')) {
+      void this.handleAnnouncement(req, res);
       return;
     }
     if (req.method === 'GET' && (url === '/status' || url === '/status.json')) {
@@ -260,6 +271,37 @@ export class AnarchyServer {
     }
     res.writeHead(404, cors);
     res.end('Not found');
+  }
+
+  private async handleAnnouncement(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const method = (req.method ?? 'GET').toUpperCase();
+    let body: Buffer | undefined;
+    if (method === 'POST') {
+      body = await readLimitedBody(req, ANNOUNCEMENT_MAX_UPLOAD_BYTES);
+      if (body === undefined) {
+        res.writeHead(413, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-store',
+        });
+        res.end(JSON.stringify({ ok: false, message: 'Файл слишком большой. Максимум 5 МБ.' }));
+        return;
+      }
+    }
+    const result = await handleAnnouncementHttp({
+      method,
+      url: req.url,
+      headers: req.headers,
+      ...(body ? { body } : {}),
+    }, {
+      library: this.world.announcements,
+      actorForToken: (token) => this.world.announcementActor(token),
+      log: (line) => serverLog(line),
+      gate: this.announcementUploads,
+      onPublished: (dimension, board) => this.world.announceBoardChange(dimension, board),
+    });
+    res.writeHead(result.status, result.headers);
+    res.end(result.body);
   }
 
   private handleConnection(socket: WebSocket): void {
@@ -495,6 +537,7 @@ export class AnarchyServer {
     }
     if (socket.readyState === WebSocket.OPEN) socket.send(encoded);
     this.send(socket, { type: 'holograms', holograms: [...this.world.hologramsForDimension(player.dimension)] });
+    this.world.sendAnnouncementBoards(player);
     this.send(socket, { type: 'buyers', buyers: this.world.buyer.networkBuyers() });
     // Resume after disconnect still needs a full remoteInfo (appearance, fire,
     // pose). `player_appearance` alone no-ops on clients that already ran
@@ -695,6 +738,9 @@ export class AnarchyServer {
         return;
       case 'sign_update':
         this.world.updateSign(player, message);
+        return;
+      case 'announcement_clear':
+        this.world.clearAnnouncement(player, message.boardId);
         return;
       case 'vehicle_input':
         this.world.vehicleInput(player, message);
@@ -938,4 +984,38 @@ export class AnarchyServer {
     if (socket.readyState !== WebSocket.OPEN) return;
     socket.send(encodeMessage(payload));
   }
+}
+
+function readLimitedBody(req: IncomingMessage, max: number): Promise<Buffer | undefined> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    let settled = false;
+    const fail = (): void => {
+      if (settled) return;
+      settled = true;
+      req.resume();
+      resolve(undefined);
+    };
+    req.on('data', (chunk: Buffer | string) => {
+      if (settled) return;
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      total += bytes.length;
+      if (total > max) {
+        fail();
+        return;
+      }
+      chunks.push(bytes);
+    });
+    req.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    });
+  });
 }

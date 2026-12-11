@@ -32,6 +32,7 @@ export type BlockRenderShape =
   | 'bed'
   | 'sign'
   | 'painting'
+  | 'announcement'
   | 'portal';
 
 export type RailShape =
@@ -98,6 +99,15 @@ export interface BlockRenderState {
    * Missing on older saves. Texture still comes from paintingItemId.
    */
   readonly paintingInstanceId?: string;
+  /**
+   * Shared id of one 4×3 announcement board. The image itself is not stored here.
+   * Missing on every other block and on older saves.
+   */
+  readonly announcementBoardId?: string;
+  /** Column 0..3 inside the board. 0 is the viewer's left. */
+  readonly boardU?: number;
+  /** Row 0..2 inside the board. 0 is the bottom. */
+  readonly boardV?: number;
 }
 
 export interface BlockTextures {
@@ -347,4 +357,6 @@ export enum BlockId {
   EmberNetherrack = 186,
   /** Corrupted-biome surface stone with purple veins. */
   VeinedCorruptedStone = 187,
+  /** Operator wall for server announcements. Occupancy only; the image is not a block texture. */
+  AnnouncementBoard = 188,
 }

@@ -821,6 +821,11 @@ export class Game {
   private serverTimeOffsetMs = 0;
   /** Last online chat line, restored if the server rejects it for the rate limit. */
   private pendingChatDraft = '';
+  private announcementAbort?: AbortController;
+  private announcementClearWait?: {
+    boardId: string;
+    resolve: (result: { ok: boolean; message: string }) => void;
+  };
   private claimBoundaries?: ClaimBoundaryRenderer;
   private worldBorderRenderer?: WorldBorderRenderer;
   private readonly hurt = new HurtFeedback();
@@ -1790,6 +1795,22 @@ export class Game {
         return;
       case 'sign_editor':
         this.openSignEditor(message.x, message.y, message.z, message.lines);
+        return;
+      case 'announcement_boards':
+        session.worldRenderer.replaceAnnouncementBoards(message.boards);
+        return;
+      case 'announcement_board':
+        if (message.removed && message.id) {
+          session.worldRenderer.removeAnnouncementBoard(message.id);
+          this.finishAnnouncementClear(message.id, true);
+        } else if (message.board) {
+          session.worldRenderer.upsertAnnouncementBoard(message.board);
+          this.finishAnnouncementClear(message.board.id, message.board.image === null);
+          this.ui.noteAnnouncementImage(message.board.id, this.announcementImageUrl(message.board.image));
+        }
+        return;
+      case 'announcement_view':
+        this.openAnnouncementView(session, message);
         return;
       case 'chat':
         if (message.kind === 'player') {
@@ -5414,6 +5435,17 @@ export class Game {
       this.session.totemParticles.update(rawElapsed);
       updateSharedFireAnimation(rawElapsed);
       this.session.mobs.advanceDeathVisuals(rawElapsed);
+      const eye = this.session.player.eyePosition();
+      if (this.session.online) {
+        const origin = this.session.online.client.httpOrigin();
+        if (origin) this.session.worldRenderer.setAnnouncementOrigin(origin);
+      }
+      this.session.worldRenderer.setAnnouncementViewpoint(
+        eye.x,
+        eye.y,
+        eye.z,
+        this.settings.renderDistance,
+      );
       this.session.worldRenderer.updateChests(rawElapsed);
       const inspectClock = performance.now();
       if (
@@ -6487,6 +6519,99 @@ export class Game {
     }, () => {
       this.enterPlaying();
       this.input.tryRequestPointerLock();
+    });
+  }
+
+  private announcementImageUrl(hash: string | null): string | null {
+    if (!hash || !/^[a-f0-9]{64}$/.test(hash)) return null;
+    const origin = this.session?.online?.client.httpOrigin();
+    if (!origin) return null;
+    return `${origin}/announcements/images/${hash}.png`;
+  }
+
+  private openAnnouncementView(
+    session: GameSession,
+    message: { boardId: string; mode: 'edit' | 'read'; image: string | null },
+  ): void {
+    if (this.session !== session) return;
+    this.announcementAbort?.abort();
+    this.openGameplayModal();
+    this.ui.openAnnouncement({
+      boardId: message.boardId,
+      mode: message.mode,
+      imageUrl: this.announcementImageUrl(message.image),
+      onPublish: (file) => this.publishAnnouncement(session, message.boardId, file),
+      onClear: () => this.clearAnnouncement(session, message.boardId),
+      onClose: () => {
+        this.announcementAbort?.abort();
+        this.announcementClearWait = undefined;
+        this.enterPlaying();
+        this.input.tryRequestPointerLock();
+      },
+    });
+  }
+
+  private async publishAnnouncement(
+    session: GameSession,
+    boardId: string,
+    file: File,
+  ): Promise<{ ok: boolean; message: string; imageUrl?: string }> {
+    const client = session.online?.client;
+    const origin = client?.httpOrigin();
+    const token = client?.sessionToken();
+    if (!origin || !token) return { ok: false, message: 'Нет соединения с сервером.' };
+    if (file.size > 5 * 1024 * 1024) return { ok: false, message: 'Файл слишком большой. Максимум 5 МБ.' };
+    const abort = new AbortController();
+    this.announcementAbort = abort;
+    try {
+      const response = await fetch(`${origin}/announcements/${boardId}/image`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: file,
+        signal: abort.signal,
+      });
+      const payload = await response.json().catch(() => undefined) as { message?: string; image?: string } | undefined;
+      if (!response.ok) {
+        return { ok: false, message: payload?.message || 'Не удалось опубликовать изображение.' };
+      }
+      const imageUrl = this.announcementImageUrl(typeof payload?.image === 'string' ? payload.image : null);
+      return {
+        ok: true,
+        message: payload?.message || 'Изображение опубликовано.',
+        ...(imageUrl ? { imageUrl } : {}),
+      };
+    } catch {
+      if (abort.signal.aborted) return { ok: false, message: 'Публикация отменена.' };
+      return { ok: false, message: 'Не удалось опубликовать изображение. Проверьте соединение.' };
+    }
+  }
+
+  private finishAnnouncementClear(boardId: string, cleared: boolean): void {
+    const wait = this.announcementClearWait;
+    if (!wait || wait.boardId !== boardId || !cleared) return;
+    this.announcementClearWait = undefined;
+    wait.resolve({ ok: true, message: 'Изображение удалено.' });
+  }
+
+  private clearAnnouncement(
+    session: GameSession,
+    boardId: string,
+  ): Promise<{ ok: boolean; message: string }> {
+    const client = session.online?.client;
+    if (!client) return Promise.resolve({ ok: false, message: 'Нет соединения с сервером.' });
+    client.send({ type: 'announcement_clear', boardId });
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(() => {
+        if (this.announcementClearWait?.resolve === resolve) this.announcementClearWait = undefined;
+        resolve({ ok: false, message: 'Не удалось удалить изображение. Проверьте соединение.' });
+      }, 4000);
+      this.announcementClearWait = {
+        boardId,
+        resolve: (result) => {
+          window.clearTimeout(timer);
+          resolve(result);
+        },
+      };
     });
   }
 

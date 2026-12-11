@@ -247,4 +247,6 @@ export const ItemId = Object.freeze({
   Painting18LynxRabbit: 'painting_18_lynx_rabbit',
   Painting19BurningMask: 'painting_19_burning_mask',
   Painting20TigerMusya: 'painting_20_tiger_musya',
+  /** Operator-only wall. Not crafted, traded, or shown in the creative catalog. */
+  AnnouncementBoard: 'announcement_board',
 } as const);
