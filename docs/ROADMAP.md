@@ -1,5 +1,13 @@
 # Roadmap
 
+## 2026-12-11: Texture redesign experiment
+
+- [x] Isolate the art-direction pilot on `codex/texture-redesign-experiment` without changing gameplay, registries, rendering, or UI.
+- [x] Redraw 18 representative 32×32 block/item PNGs in a cohesive restrained Vanilla+ style.
+- [x] Preserve runtime vegetation tint, opaque/cutout semantics, item transparency, paths, dimensions, and PNG format.
+- [x] Add a deterministic generator, committed originals, a before/after contact sheet, focused asset tests, and build verification.
+- [ ] Art-direction approval before applying the style to the remaining texture library.
+
 ## 2026-12-05: Unified game menu redesign
 
 - [x] Apply one dark forged-panel and lime-accent visual system to the main menu and every pre-game submenu.
