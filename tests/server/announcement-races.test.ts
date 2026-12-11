@@ -3,10 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { PNG } from 'pngjs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnnouncementLibrary } from '../../server/announcements/library';
 import { processAnnouncementImage } from '../../server/announcements/image';
-import { processAnnouncementImageOffThread } from '../../server/announcements/imagePool';
+import { logAnnouncementWorkerFailure, processAnnouncementImageOffThread } from '../../server/announcements/imagePool';
 import { AnnouncementUploadGate, handleAnnouncementHttp, preauthorizeAnnouncementPost } from '../../server/announcements/http';
 import { VoxelWorld } from '../../src/world/World';
 
@@ -154,6 +154,25 @@ describe('announcement publish races', () => {
     }, deps);
     expect(failed.status).toBe(500);
     expect(failed.headers['Access-Control-Allow-Origin']).toBe('*');
+  });
+});
+
+describe('announcement worker log', () => {
+  it('writes the startup failure on one journal line', () => {
+    const lines: string[] = [];
+    const error = Object.assign(new Error("Cannot find package 'pngjs' imported from /opt/frontier-cubes/current/dist/server/announcement-image-worker.mjs\n    at hidden"), {
+      code: 'ERR_MODULE_NOT_FOUND',
+    });
+    const spy = vi.spyOn(console, 'error').mockImplementation((line?: unknown) => {
+      lines.push(String(line));
+    });
+    logAnnouncementWorkerFailure('start', error);
+    spy.mockRestore();
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('announcement worker start');
+    expect(lines[0]).toContain('ERR_MODULE_NOT_FOUND');
+    expect(lines[0]).toContain('pngjs');
+    expect(lines[0]).not.toContain('\n');
   });
 });
 

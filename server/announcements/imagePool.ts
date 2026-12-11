@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { serverLog } from '../log';
 import type { ImageProcessFailure, ImageProcessSuccess } from './image';
 
 const MAX_QUEUED = 2;
@@ -26,6 +27,7 @@ interface WorkerFailure {
   readonly ok: false;
   readonly status: number;
   readonly message: string;
+  readonly detail?: string;
 }
 
 /**
@@ -65,7 +67,8 @@ class AnnouncementImagePool {
         copy.set(bytes);
         worker.postMessage({ id, bytes: copy }, [copy.buffer]);
       });
-    } catch {
+    } catch (error) {
+      logAnnouncementWorkerFailure('start', error);
       return { ok: false, status: 500, message: 'Не удалось обработать изображение.' };
     } finally {
       this.queued -= 1;
@@ -90,12 +93,14 @@ class AnnouncementImagePool {
     const href = await workerModuleUrl();
     const worker = new Worker(href);
     worker.unref();
+    let reported = false;
     worker.on('message', (message: WorkerSuccess | WorkerFailure) => {
       const pending = this.jobs.get(message.id);
       if (!pending) return;
       clearTimeout(pending.timer);
       this.jobs.delete(message.id);
       if (!message.ok) {
+        if (message.detail) logAnnouncementWorkerFailure('job', message.detail);
         pending.resolve({ ok: false, status: message.status, message: message.message });
         return;
       }
@@ -109,13 +114,18 @@ class AnnouncementImagePool {
         ...(message.low ? { low: Buffer.from(message.low) } : {}),
       });
     });
-    worker.on('error', () => {
+    worker.on('error', (error) => {
+      reported = true;
+      logAnnouncementWorkerFailure('start', error);
       this.failAll(500, 'Не удалось обработать изображение.');
       this.worker = undefined;
       this.workerReady = undefined;
     });
     worker.on('exit', (code) => {
-      if (code !== 0) this.failAll(500, 'Не удалось обработать изображение.');
+      if (code !== 0 && !reported) {
+        logAnnouncementWorkerFailure('exit', `code ${code}`);
+        this.failAll(500, 'Не удалось обработать изображение.');
+      }
       this.worker = undefined;
       this.workerReady = undefined;
     });
@@ -137,6 +147,19 @@ export function processAnnouncementImageOffThread(bytes: Buffer): Promise<ImageR
   return announcementImagePool.process(bytes);
 }
 
+/** One journal line. The player still receives the generic HTTP message. */
+export function logAnnouncementWorkerFailure(kind: string, error: unknown): void {
+  const code = error instanceof Error && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : error instanceof Error
+      ? error.name
+      : 'error';
+  const message = (error instanceof Error ? error.message : String(error))
+    .replace(/[\r\n\t]+/g, ' ')
+    .slice(0, 300);
+  serverLog(`announcement worker ${kind}: ${code}: ${message}`, 'error');
+}
+
 async function workerModuleUrl(): Promise<URL> {
   const current = new URL(import.meta.url);
   if (current.pathname.endsWith('/index.mjs')) {
@@ -149,7 +172,8 @@ async function workerModuleUrl(): Promise<URL> {
   const sourceTime = statSync(sourcePath).mtimeMs;
   const compiledTime = existsSync(compiled) ? statSync(compiled).mtimeMs : 0;
   if (compiledTime < sourceTime) {
-    const esbuild = await import('esbuild') as typeof import('esbuild');
+    const specifier = 'esbuild';
+    const esbuild = await import(specifier) as typeof import('esbuild');
     await mkdir(join(compiled, '..'), { recursive: true });
     await esbuild.build({
       entryPoints: [sourcePath],

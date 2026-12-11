@@ -38,7 +38,8 @@ parentPort?.on('message', (job: ImageJob) => {
       ...(display ? { display } : {}),
       ...(low ? { low } : {}),
     }, transfer);
-  } catch {
-    reply({ id: job.id, ok: false, status: 500, message: 'Не удалось обработать изображение.' });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    reply({ id: job.id, ok: false, status: 500, message: 'Не удалось обработать изображение.', detail });
   }
 });

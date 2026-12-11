@@ -91,6 +91,14 @@ Headless Chrome (`--use-angle=swiftshader`), холст 1280×720, реальн�
 
 Не сливать ветку и не выкладывать, пока не будет отдельного решения.
 
+## Release pack
+
+`scripts/release-ops.mjs` копирует не только `dist/server/index.mjs`. Если бандл ссылается на `./announcement-image-worker.mjs`, упаковщик и установка требуют этот файл и внешние пакеты, которые он импортирует (`pngjs`, `jpeg-js`). Остальной `node_modules` не копируется. `esbuild` в production-бандле не импортируется и в релиз не входит. Проверка идёт до установки: отсутствующий worker или пакет останавливает `pack` и `install`.
+
+Журнал сервера при сбое worker пишет одну строку `announcement worker start:` с кодом и текстом Node. В HTTP для игрока остаётся общий статус 500.
+
+В редакторе `setBusy(false)` больше не стирает текст, который только что записали в статус публикации или удаления.
+
 ## Git
 
-Ветка `cursor/announcement-boards`. Аудит продолжает `6ce853e8e3e8c7c99b9f50aad3f6a29a25ca947e`. Новый SHA — в сообщении коммита этого прохода. Pull request: https://github.com/hasbatoff2015-web/mine-s-mixosom/pull/154.
+Ветка `cursor/announcement-boards`. Аудит: `655429ce02ff878b862db7df2cef4b41995a5d97`. Исправление упаковки — коммит на той же ветке. Pull request: https://github.com/hasbatoff2015-web/mine-s-mixosom/pull/154.

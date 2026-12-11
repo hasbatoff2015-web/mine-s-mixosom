@@ -2393,9 +2393,9 @@ export class GameUI {
       }
     };
     show(publishedUrl, editing ? 'Изображение не выбрано' : 'Объявление ещё не опубликовано');
-    const setBusy = (value: boolean, text = ''): void => {
+    const setBusy = (value: boolean, text?: string): void => {
       busy = value;
-      status.textContent = text;
+      if (text !== undefined) status.textContent = text;
       publish.disabled = value || !pendingFile;
       clear.disabled = value;
       fileInput.disabled = value;

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error untyped release helper; the shell scripts call the same module
-import { assertOutsideWorldData, assertReleaseBundle, assertReleaseId, cleanupPlan, copyRuntimePackages, externalPackageNames, gitReleaseId, installRelease, packRelease, packageNameFromSpecifier, runtimeDependencyClosure, WORLD_DATA_ROOT } from '../../scripts/release-ops.mjs';
+import { assertOutsideWorldData, assertReleaseBundle, assertReleaseId, cleanupPlan, copyRuntimePackages, externalPackageNames, gitReleaseId, installRelease, packRelease, packageNameFromSpecifier, runtimeDependencyClosure, siblingServerBundles, WORLD_DATA_ROOT } from '../../scripts/release-ops.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '../..');
 const bashProbe = spawn('bash', ['-c', 'echo ok'], { stdio: 'ignore' });
@@ -363,4 +363,122 @@ describe('postgres runtime closure', () => {
       await rm(parent, { recursive: true, force: true });
     }
   }, 30_000);
+
+  it('stops the release when the announcement worker or its packages are missing', async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'fc-announce-release-'));
+    try {
+      const source = await fixtureRelease(parent, 'source');
+      await writeFile(join(source, 'dist/server/index.mjs'), 'new URL("./announcement-image-worker.mjs", import.meta.url);\n');
+      await expect(assertReleaseBundle(source)).rejects.toThrow(/announcement-image-worker\.mjs/);
+      await writeFile(join(source, 'dist/server/announcement-image-worker.mjs'), "import { PNG } from 'pngjs';\nimport jpeg from 'jpeg-js';\n");
+      await expect(assertReleaseBundle(source)).rejects.toThrow(/jpeg-js/);
+      await mkdir(join(source, 'node_modules/jpeg-js'), { recursive: true });
+      await writeFile(join(source, 'node_modules/jpeg-js/package.json'), '{"name":"jpeg-js"}\n');
+      await expect(assertReleaseBundle(source)).rejects.toThrow(/pngjs/);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it('packs the announcement worker and only its external packages', async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'fc-announce-pack-'));
+    try {
+      const source = await fixtureRelease(parent, 'source');
+      await writeFile(
+        join(source, 'dist/server/index.mjs'),
+        'new URL("./announcement-image-worker.mjs", import.meta.url);\n',
+      );
+      await writeFile(
+        join(source, 'dist/server/announcement-image-worker.mjs'),
+        "import { PNG } from 'pngjs';\nimport jpeg from 'jpeg-js';\nexport { PNG, jpeg };\n",
+      );
+      await mkdir(join(source, 'node_modules/pngjs'), { recursive: true });
+      await mkdir(join(source, 'node_modules/jpeg-js'), { recursive: true });
+      await mkdir(join(source, 'node_modules/left-behind'), { recursive: true });
+      await writeFile(join(source, 'node_modules/pngjs/package.json'), '{"name":"pngjs"}\n');
+      await writeFile(join(source, 'node_modules/pngjs/index.js'), 'export const PNG = function PNG() {};\n');
+      await writeFile(join(source, 'node_modules/jpeg-js/package.json'), '{"name":"jpeg-js"}\n');
+      await writeFile(join(source, 'node_modules/jpeg-js/index.js'), 'export default {};\n');
+      await writeFile(join(source, 'node_modules/left-behind/package.json'), '{"name":"left-behind"}\n');
+      expect(siblingServerBundles(await readFile(join(source, 'dist/server/index.mjs'), 'utf8')))
+        .toEqual(['announcement-image-worker.mjs']);
+      const packed = await packRelease({ repo: source, releaseId: 'announcepack1' });
+      expect(await readFile(join(packed.out, 'dist/server/announcement-image-worker.mjs'), 'utf8')).toContain('pngjs');
+      expect(await readFile(join(packed.out, 'node_modules/pngjs/package.json'), 'utf8')).toContain('pngjs');
+      expect(await readFile(join(packed.out, 'node_modules/jpeg-js/package.json'), 'utf8')).toContain('jpeg-js');
+      await expect(readFile(join(packed.out, 'node_modules/left-behind/package.json'), 'utf8')).rejects.toThrow();
+      await expect(readFile(join(packed.out, 'node_modules/esbuild/package.json'), 'utf8')).rejects.toThrow();
+      const installed = await installRelease({
+        root: join(parent, 'opt'),
+        source: packed.out,
+        releaseId: 'announcepack1',
+      });
+      await assertReleaseBundle(installed);
+      expect(await readFile(join(installed, 'dist/server/announcement-image-worker.mjs'), 'utf8')).toContain('jpeg-js');
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it('decodes a PNG from the installed production release, not the source tree', async () => {
+    const parent = await mkdtemp(join(tmpdir(), 'fc-announce-prod-'));
+    const script = `
+      import { Worker } from 'node:worker_threads';
+      import { PNG } from 'pngjs';
+      const png = new PNG({ width: 4, height: 3 });
+      for (let i = 0; i < png.data.length; i += 4) {
+        png.data[i] = 200;
+        png.data[i + 3] = 255;
+      }
+      const bytes = PNG.sync.write(png);
+      const worker = new Worker(new URL('./dist/server/announcement-image-worker.mjs', import.meta.url));
+      const copy = new Uint8Array(bytes);
+      worker.on('message', (message) => {
+        if (!message.ok || !/^[a-f0-9]{64}$/.test(message.hash) || message.width !== 4 || message.height !== 3) {
+          console.error(message.ok ? 'unexpected image' : message.message);
+          process.exit(1);
+        }
+        console.log('release-worker-ok ' + message.hash.slice(0, 12));
+        worker.terminate();
+      });
+      worker.on('error', (error) => {
+        console.error(error && error.message ? error.message : error);
+        process.exit(1);
+      });
+      worker.postMessage({ id: 1, bytes: copy }, [copy.buffer]);
+    `;
+    try {
+      const packed = await packRelease({
+        repo: ROOT,
+        out: join(parent, 'pack'),
+        releaseId: 'announceprod1',
+      });
+      const installed = await installRelease({
+        root: join(parent, 'opt'),
+        source: packed.out,
+        releaseId: 'announceprod1',
+      });
+      expect(await readFile(join(installed, 'dist/server/announcement-image-worker.mjs'), 'utf8')).toContain("from \"pngjs\"");
+      expect(await readFile(join(installed, 'node_modules/pngjs/package.json'), 'utf8')).toContain('"name": "pngjs"');
+      expect(await readFile(join(installed, 'node_modules/jpeg-js/package.json'), 'utf8')).toContain('"name": "jpeg-js"');
+      await expect(readFile(join(installed, 'node_modules/esbuild/package.json'), 'utf8')).rejects.toThrow();
+      await expect(readFile(join(installed, 'node_modules/vitest/package.json'), 'utf8')).rejects.toThrow();
+      await expect(readFile(join(installed, 'node_modules/three/package.json'), 'utf8')).rejects.toThrow();
+      await writeFile(join(installed, 'decode-announcement.mjs'), script);
+      const child = spawn(process.execPath, ['decode-announcement.mjs'], { cwd: installed });
+      const result = await new Promise<{ code: number | null; out: string; err: string }>((resolve, reject) => {
+        let out = '';
+        let err = '';
+        child.stdout.on('data', (chunk: Buffer) => { out += chunk.toString(); });
+        child.stderr.on('data', (chunk: Buffer) => { err += chunk.toString(); });
+        child.on('error', reject);
+        child.on('exit', (code) => resolve({ code, out, err }));
+      });
+      expect(result.err).toBe('');
+      expect(result.out).toContain('release-worker-ok');
+      expect(result.code).toBe(0);
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
