@@ -1,6 +1,7 @@
 {
-  "integrated": 76,
-  "skipped": 10,
+  "integrated": 71,
+  "skipped": 0,
+  "superseded": 15,
   "records": [
     {
       "target": "stone",
@@ -267,7 +268,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "integrated",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "before": "docs/artifacts/soft-natural-textures/before/textures/block/coal_ore.png",
       "output": "public/textures/block/coal_ore.png"
@@ -285,7 +287,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "integrated",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "before": "docs/artifacts/soft-natural-textures/before/textures/block/iron_ore.png",
       "output": "public/textures/block/iron_ore.png"
@@ -411,7 +414,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "integrated",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "before": "docs/artifacts/soft-natural-textures/before/textures/block/gold_ore.png",
       "output": "public/textures/block/gold_ore.png"
@@ -429,7 +433,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "integrated",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "before": "docs/artifacts/soft-natural-textures/before/textures/block/diamond_ore.png",
       "output": "public/textures/block/diamond_ore.png"
@@ -447,7 +452,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "integrated",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "before": "docs/artifacts/soft-natural-textures/before/textures/block/redstone_ore.png",
       "output": "public/textures/block/redstone_ore.png"
@@ -1511,8 +1517,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "skipped",
-      "reason": "provided silhouette does not align with the original runtime alpha mask",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "sourceAlpha": {
         "different": 240,
@@ -1538,8 +1544,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "skipped",
-      "reason": "provided silhouette does not align with the original runtime alpha mask",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "sourceAlpha": {
         "different": 472,
@@ -1565,8 +1571,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "skipped",
-      "reason": "provided silhouette does not align with the original runtime alpha mask",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "sourceAlpha": {
         "different": 213,
@@ -1592,8 +1598,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "skipped",
-      "reason": "provided silhouette does not align with the original runtime alpha mask",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "sourceAlpha": {
         "different": 562,
@@ -1619,8 +1625,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "skipped",
-      "reason": "provided silhouette does not align with the original runtime alpha mask",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "sourceAlpha": {
         "different": 469,
@@ -1646,8 +1652,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "skipped",
-      "reason": "provided silhouette does not align with the original runtime alpha mask",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "sourceAlpha": {
         "different": 429,
@@ -1673,8 +1679,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "skipped",
-      "reason": "provided silhouette does not align with the original runtime alpha mask",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "sourceAlpha": {
         "different": 395,
@@ -1700,8 +1706,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "skipped",
-      "reason": "provided silhouette does not align with the original runtime alpha mask",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "sourceAlpha": {
         "different": 606,
@@ -1727,8 +1733,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "skipped",
-      "reason": "provided silhouette does not align with the original runtime alpha mask",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "sourceAlpha": {
         "different": 449,
@@ -1754,8 +1760,8 @@
         "width": 32,
         "height": 32
       },
-      "status": "skipped",
-      "reason": "provided silhouette does not align with the original runtime alpha mask",
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
       "grayscaleForBiomeTint": false,
       "sourceAlpha": {
         "different": 410,

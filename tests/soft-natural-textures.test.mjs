@@ -1,7 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { SPRITE_SHEETS, TARGETS } from '../scripts/import-soft-natural-textures.mjs';
+import {
+  PART2_SUPERSEDED_TARGETS,
+  SPRITE_SHEETS,
+  TARGETS,
+} from '../scripts/import-soft-natural-textures.mjs';
 import { BLOCKS } from '../src/blocks/index.ts';
 
 const ROOT = process.cwd();
@@ -42,14 +46,19 @@ describe('soft natural texture pack', () => {
     for (const target of TARGETS) expect(registered.has(`block/${target}`), target).toBe(true);
   });
 
-  it('integrates 76 textures and leaves the 10 incompatible vegetation silhouettes untouched', () => {
-    expect(REPORT.integrated).toBe(76);
-    expect(REPORT.skipped).toBe(10);
+  it('integrates 71 first-part textures and delegates 15 corrected paths to part two', () => {
+    expect(REPORT.integrated).toBe(71);
+    expect(REPORT.skipped).toBe(0);
+    expect(REPORT.superseded).toBe(15);
+    expect(PART2_SUPERSEDED_TARGETS).toHaveLength(15);
     for (const record of REPORT.records) {
       const current = readFileSync(record.output);
       const before = readFileSync(record.before);
-      if (record.status === 'integrated') expect(current.equals(before), record.target).toBe(false);
-      else expect(current.equals(before), record.target).toBe(true);
+      expect(current.equals(before), record.target).toBe(false);
+      if (record.status === 'superseded') {
+        expect(PART2_SUPERSEDED_TARGETS).toContain(record.target);
+        expect(record.reason).toContain('part-two');
+      }
     }
   });
 
@@ -70,11 +79,13 @@ describe('soft natural texture pack', () => {
     for (const record of cropRecords) expect(record.sourceAlpha?.different, record.target).toBe(0);
   });
 
-  it('documents why each supplied vegetation sprite was rejected instead of masking it blindly', () => {
-    const skipped = REPORT.records.filter((record) => record.status === 'skipped');
-    expect(skipped).toHaveLength(10);
-    for (const record of skipped) {
-      expect(record.reason).toContain('does not align');
+  it('retains the first-part mismatch measurements for vegetation now superseded by part two', () => {
+    const supersededVegetation = REPORT.records.filter((record) => (
+      record.status === 'superseded' && record.sourceAlpha
+    ));
+    expect(supersededVegetation).toHaveLength(10);
+    for (const record of supersededVegetation) {
+      expect(record.reason).toContain('part-two');
       expect(record.sourceAlpha.different, record.target).toBeGreaterThan(0);
       expect(record.sourceAlpha.originalMissingPercent, record.target).toBeGreaterThan(20);
     }

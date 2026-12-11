@@ -7,6 +7,9 @@
 - [x] Preserve runtime dimensions and alpha masks; keep ten vegetation sprites unchanged where the supplied silhouettes do not align.
 - [x] Keep biome tint compatibility for grass tops and oak leaves and verify atlas registration, crop alpha, and related rendering contracts.
 - [x] Produce a full before/after contact sheet and a machine-readable import report.
+- [x] Integrate all 39 prepared part-two textures, including corrected ores and the ten previously skipped vegetation sprites.
+- [x] Preserve exact alpha, dimensions, sign/torch UV contracts, biome/redstone tint bases, and a total of 110 changed runtime PNGs against `main`.
+- [x] Make first-part reruns leave all 15 part-two replacements untouched.
 - [ ] Await owner visual review. Not merged and not deployed.
 
 ## 2026-12-05: Unified game menu redesign

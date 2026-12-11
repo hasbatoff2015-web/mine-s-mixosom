@@ -1,5 +1,7 @@
 # Soft-natural texture-pack experiment — 2026-12-11
 
+> This report records the initial import. The ten vegetation skips and five first-pass ore versions were superseded by the fully integrated second part. Current combined state: 110 changed runtime PNGs. See `docs/reports/2026-12-11_soft-natural-textures-part2.md`.
+
 ## Scope and branch
 
 - Branch: `codex/soft-natural-textures`, created from current `origin/main` at `d24ac9fd`.

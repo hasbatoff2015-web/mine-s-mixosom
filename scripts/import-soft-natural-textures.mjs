@@ -76,6 +76,16 @@ export const SPRITE_SHEETS = Object.freeze([
 
 export const TARGETS = Object.freeze(SPRITE_SHEETS.flatMap((entry) => entry.targets));
 
+// Part two provides corrected versions for these paths. The first-part importer
+// still validates and documents its source cells, but must never overwrite the
+// accepted replacements when it is run again.
+export const PART2_SUPERSEDED_TARGETS = Object.freeze([
+  'coal_ore', 'iron_ore', 'gold_ore', 'diamond_ore', 'redstone_ore',
+  'melon_stem', 'attached_melon_stem', 'pumpkin_stem', 'attached_pumpkin_stem',
+  'oak_sapling', 'birch_sapling', 'spruce_sapling', 'tall_grass', 'fern', 'dead_bush',
+]);
+const part2SupersededTargets = new Set(PART2_SUPERSEDED_TARGETS);
+
 function pngSize(path) {
   const bytes = readFileSync(path);
   if (!bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
@@ -144,7 +154,7 @@ function buildContactSheet(records) {
   for (const record of records) {
     args.push(
       '-label', `${record.target}\nBEFORE`, record.before,
-      '-label', `${record.target}\n${record.status === 'integrated' ? 'AFTER' : 'SKIPPED'}`, record.output,
+      '-label', `${record.target}\n${record.status.toUpperCase()}`, record.output,
     );
   }
   args.push(
@@ -210,7 +220,8 @@ export function importSoftNaturalTextures({ captureBaseline = false } = {}) {
           throw new Error(`${target}: supplied alpha differs in ${sourceAlpha?.different} pixels`);
         }
 
-        if (!spriteSheet.skipReason) {
+        const superseded = part2SupersededTargets.has(target);
+        if (!spriteSheet.skipReason && !superseded) {
           runMagick([
             cell,
             '(', output, '-alpha', 'extract', ')',
@@ -226,8 +237,10 @@ export function importSoftNaturalTextures({ captureBaseline = false } = {}) {
           source: spriteSheet.file,
           cell: bounds,
           size: targetSize,
-          status: spriteSheet.skipReason ? 'skipped' : 'integrated',
-          reason: spriteSheet.skipReason,
+          status: superseded ? 'superseded' : spriteSheet.skipReason ? 'skipped' : 'integrated',
+          reason: superseded
+            ? 'superseded by the prepared Soft Natural part-two replacement'
+            : spriteSheet.skipReason,
           grayscaleForBiomeTint: grayscale,
           sourceAlpha,
           before,
@@ -245,6 +258,7 @@ export function importSoftNaturalTextures({ captureBaseline = false } = {}) {
     const report = {
       integrated: records.filter((record) => record.status === 'integrated').length,
       skipped: records.filter((record) => record.status === 'skipped').length,
+      superseded: records.filter((record) => record.status === 'superseded').length,
       records: publicRecords,
     };
     writeFileSync(join(ARTIFACT_ROOT, 'import-report.json'), `${JSON.stringify(report, null, 2)}\n`);
@@ -258,6 +272,6 @@ const invokedDirectly = process.argv[1]
   && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (invokedDirectly) {
   const report = importSoftNaturalTextures({ captureBaseline: process.argv.includes('--capture-baseline') });
-  console.log(`Integrated ${report.integrated}/86 textures; skipped ${report.skipped}.`);
+  console.log(`Integrated ${report.integrated}/86 first-part textures; skipped ${report.skipped}; superseded ${report.superseded}.`);
   console.log(`Contact sheet: ${relative(ROOT, join(ARTIFACT_ROOT, 'before-after.png'))}`);
 }
