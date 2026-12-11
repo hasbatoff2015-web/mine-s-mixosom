@@ -1,5 +1,14 @@
 # Roadmap
 
+## 2026-12-11: Soft-natural texture-pack experiment
+
+- [x] Start from current `main` without inheriting the rejected texture experiment.
+- [x] Map all 86 requested runtime paths to nine supplied sprite sheets with a deterministic nearest-neighbor importer.
+- [x] Preserve runtime dimensions and alpha masks; keep ten vegetation sprites unchanged where the supplied silhouettes do not align.
+- [x] Keep biome tint compatibility for grass tops and oak leaves and verify atlas registration, crop alpha, and related rendering contracts.
+- [x] Produce a full before/after contact sheet and a machine-readable import report.
+- [ ] Await owner visual review. Not merged and not deployed.
+
 ## 2026-12-05: Unified game menu redesign
 
 - [x] Apply one dark forged-panel and lime-accent visual system to the main menu and every pre-game submenu.
