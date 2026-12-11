@@ -1,0 +1,177 @@
+{
+  "integrated": 14,
+  "outputSize": 32,
+  "longSide": 28,
+  "alphaMaskChanged": true,
+  "rendererUnchanged": true,
+  "records": [
+    {
+      "id": "apple",
+      "output": "public/textures/item/apple.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/apple.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        23,
+        28
+      ],
+      "sha256": "fe6269901979f47b275e0fa8d308cb95254959a3e08570ee4657133ecfa87d11"
+    },
+    {
+      "id": "bread",
+      "output": "public/textures/item/bread.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/bread.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        23
+      ],
+      "sha256": "76a994250ad6772a39dc4b73ef8868b3f8b3f9fe1bf0f46d832b4e093178a29d"
+    },
+    {
+      "id": "beef",
+      "output": "public/textures/item/beef.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/beef.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        22
+      ],
+      "sha256": "0ac5ac75f1b2b0770a125246344240d14ff0cc328104e51faac2c9e073aaab8e"
+    },
+    {
+      "id": "cooked_beef",
+      "output": "public/textures/item/cooked_beef.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/cooked_beef.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        23
+      ],
+      "sha256": "e53739a0d653cc9ad93c65faa6da227849b0c6748441d1b21eb5701f3a92afc7"
+    },
+    {
+      "id": "porkchop",
+      "output": "public/textures/item/porkchop.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/porkchop.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        26
+      ],
+      "sha256": "c676dca2d5f434f4e7bfe07f6f947b689f9b490999ee46cbd77815ce625c6101"
+    },
+    {
+      "id": "cooked_porkchop",
+      "output": "public/textures/item/cooked_porkchop.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/cooked_porkchop.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        24
+      ],
+      "sha256": "f2cc80b6d37a9af46e91914c8bc2b70e0a3f152b660b4241e86bfe999b8f354a"
+    },
+    {
+      "id": "chicken",
+      "output": "public/textures/item/chicken.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/chicken.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        25
+      ],
+      "sha256": "8b8f502e6475633597b7f4e1c1e50dca70f17a9611720c14369540c05ba17b5c"
+    },
+    {
+      "id": "cooked_chicken",
+      "output": "public/textures/item/cooked_chicken.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/cooked_chicken.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        25
+      ],
+      "sha256": "8c70ebbfaba8054899c36790faa71732a7b8635e4d21b5e852e7eaa828b5077c"
+    },
+    {
+      "id": "carrot",
+      "output": "public/textures/item/carrot.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/carrot.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        27,
+        28
+      ],
+      "sha256": "0a6ea56a503d3974319a517a3b769bc9e013e211d31c1c904a1fbfb34ea87287"
+    },
+    {
+      "id": "potato",
+      "output": "public/textures/item/potato.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/potato.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        24
+      ],
+      "sha256": "9f512168b227d557ee7d7785a2b38933d4e495fd83741ed38977c7c28d73aea5"
+    },
+    {
+      "id": "baked_potato",
+      "output": "public/textures/item/baked_potato.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/baked_potato.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        24
+      ],
+      "sha256": "3c081e4b321fb6a014177f00e1fd805f6b73103c0bab5ed03e51e197ef0e124b"
+    },
+    {
+      "id": "melon_slice",
+      "output": "public/textures/item/melon_slice.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/melon_slice.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        23
+      ],
+      "sha256": "aced0b6e5ea2b0399ff1343754b5cb64a128e106ad23a5fa39fd6edea733dffb"
+    },
+    {
+      "id": "pumpkin_pie",
+      "output": "public/textures/item/pumpkin_pie.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/pumpkin_pie.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        25
+      ],
+      "sha256": "f6397b21912060a263a0ddd1cfc07e0bea797dc048f1274f2c57a81b7e647247"
+    },
+    {
+      "id": "golden_apple",
+      "output": "public/textures/item/golden_apple.png",
+      "before": "docs/artifacts/soft-natural-textures/part4-before/textures/item/golden_apple.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        25,
+        28
+      ],
+      "sha256": "e4a656c46dc0e2172b720b92b8717ec255f4553a831d2bcbac4ef3add9807d35"
+    }
+  ]
+}
