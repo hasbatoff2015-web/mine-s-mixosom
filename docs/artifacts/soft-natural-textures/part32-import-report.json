@@ -1,0 +1,40 @@
+{
+  "integrated": 2,
+  "chest": {
+    "scale": 22,
+    "origin": {
+      "x": 12,
+      "y": 146
+    },
+    "lockRect": {
+      "x": 0,
+      "y": 0,
+      "width": 12,
+      "height": 10
+    },
+    "alphaFrom": "part32-before/textures/entity/chest/normal.png"
+  },
+  "glowstone": {
+    "size": 32,
+    "emissionUnchanged": true,
+    "alphaFrom": "part32-before/textures/block/glowstone.png"
+  },
+  "records": [
+    {
+      "target": "entity/chest/normal",
+      "output": "public/textures/entity/chest/normal.png",
+      "before": "docs/artifacts/soft-natural-textures/part32-before/textures/entity/chest/normal.png",
+      "width": 128,
+      "height": 128,
+      "sha256": "866e834c803b30bb1e68e6d56c8a8df4575e89fc26ad10d93ffa0f1b6a862b2b"
+    },
+    {
+      "target": "block/glowstone",
+      "output": "public/textures/block/glowstone.png",
+      "before": "docs/artifacts/soft-natural-textures/part32-before/textures/block/glowstone.png",
+      "width": 32,
+      "height": 32,
+      "sha256": "2b1529ca063edbe332380ad3bdd3de480877bf5529d595a416a35f58dd8598e9"
+    }
+  ]
+}

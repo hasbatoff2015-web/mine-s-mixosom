@@ -1,5 +1,13 @@
 # Состояние проекта
 
+## Свет сундуков и soft-natural часть 3.2 — 2026-12-11
+
+- Неопубликованный diff Codex в этой среде отсутствовал: `origin/codex/soft-natural-textures` останавливался на `02b75a9a`. Свет сундука и две текстуры собраны заново по описанию задачи и архиву `3.2`.
+- `ChestRenderer.sync` пишет `entityLight` в корень сундука через `applySampledEntityLight` (три sample sky/block и общий daylight). Обычный, портальный и ивентовый сундук идут одним путём. Без записи на корне `onBeforeRender` оставлял uniform `(1,1,1)`.
+- Заменены только `public/textures/entity/chest/normal.png` (128×128, прежняя alpha и угол замка 12×10) и `public/textures/block/glowstone.png` (32×32). Emission светокамня остаётся 15. UV в `chestModel` не менялись.
+- Импорт: `node scripts/import-soft-natural-textures-part32.mjs`. Исходники в `assets/texture-packs/soft-natural/part32/`. Повторный запуск даёт те же байты.
+- Ветка не слита и не развёрнута. Подробности: `docs/reports/2026-12-11_soft-natural-textures-part32.md`.
+
 ## Тестовая интеграция soft-natural текстур — 2026-12-11
 
 - **Статус: три части готовы к визуальной оценке, не объединены и не развёрнуты.** Ветка `codex/soft-natural-textures` основана на актуальном `main` после редизайна меню и не содержит предыдущий отклонённый эксперимент.

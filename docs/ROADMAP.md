@@ -13,6 +13,8 @@
 - [x] Integrate the ten part-three runtime replacements while preserving every existing path and image dimension.
 - [x] Build the eight-frame fire strip only from the two dedicated fire sheets; leave the single special-sheet fire cell unused.
 - [x] Preserve bed/chest/lantern UV layout, non-fire alpha masks, and the 32-frame water / 20-frame lava strip dimensions without renderer changes.
+- [x] Sample sky and block light onto every chest root so normal, portal, and event chests are not stuck at full brightness.
+- [x] Replace the part-three chest sheet and glowstone from the part 3.2 sources, keeping the chest alpha mask, UV grid, 12×10 lock, 32×32 glowstone, and glowstone emission 15.
 - [ ] Await owner visual review. Not merged and not deployed.
 
 ## 2026-12-05: Unified game menu redesign

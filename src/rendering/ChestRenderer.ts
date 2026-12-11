@@ -1,8 +1,14 @@
 import * as THREE from 'three';
 import { blockKey } from '../core/constants';
 import type { HorizontalFacing } from '../blocks';
+import type { VoxelWorld } from '../world/World';
 import { TextureAtlas } from './TextureAtlas';
-import { bindEntityLightReceiver, createEntityMaterial } from './worldLighting';
+import {
+  applySampledEntityLight,
+  bindEntityLightReceiver,
+  createEntityMaterial,
+  worldDaylightUniform,
+} from './worldLighting';
 import {
   CHEST_LID_PIVOT,
   CHEST_TEXTURE_KEY,
@@ -14,6 +20,9 @@ import {
   defaultChestFacing,
   stepChestOpenProgress,
 } from './chestModel';
+
+/** Collision height of a single chest. Feet, torso, and head samples stay in this block. */
+const CHEST_LIGHT_HEIGHT = 14 / 16;
 
 export interface ChestRenderCell {
   readonly x: number;
@@ -57,7 +66,7 @@ export class ChestRenderer {
     return this.openKey;
   }
 
-  sync(cells: readonly ChestRenderCell[], dtSeconds: number): void {
+  sync(cells: readonly ChestRenderCell[], dtSeconds: number, world?: VoxelWorld): void {
     const seen = new Set<string>();
     for (const cell of cells) {
       const key = blockKey(cell.x, cell.y, cell.z);
@@ -76,6 +85,17 @@ export class ChestRenderer {
       }
       instance.group.position.set(cell.x + 0.5, cell.y, cell.z + 0.5);
       instance.group.rotation.y = chestYaw(defaultChestFacing(cell.facing));
+      if (world) {
+        applySampledEntityLight(
+          instance.group,
+          world,
+          cell.x + 0.5,
+          cell.y,
+          cell.z + 0.5,
+          CHEST_LIGHT_HEIGHT,
+          worldDaylightUniform.value,
+        );
+      }
       instance.targetOpen = this.openKey === key ? 1 : 0;
       instance.progress = stepChestOpenProgress(instance.progress, instance.targetOpen, dtSeconds);
       instance.lidPivot.rotation.x = chestLidAngle(instance.progress);
