@@ -1,0 +1,514 @@
+{
+  "integrated": 42,
+  "itemTextures": 41,
+  "entityTextures": 1,
+  "alphaMaskChangedForItems": true,
+  "minecartAlphaPreserved": true,
+  "rendererUnchanged": true,
+  "records": [
+    {
+      "id": "iron_ingot",
+      "output": "public/textures/item/iron_ingot.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/iron_ingot.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        22
+      ],
+      "sha256": "31ca92fd6d00c685a8968360d4f770171bfdd34771070d57ee5b4c35a368cf48"
+    },
+    {
+      "id": "gold_ingot",
+      "output": "public/textures/item/gold_ingot.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/gold_ingot.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        21
+      ],
+      "sha256": "3b8acf4bd6f35543cad99cc98441bb2f7f7c6c33868f2c5c673ad6650b3c64d9"
+    },
+    {
+      "id": "diamond",
+      "output": "public/textures/item/diamond.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/diamond.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        26
+      ],
+      "sha256": "d72f53837fd0ef5c3d4ace4fdc589fbf78c7b7979d784f83653566e7e9724fd0"
+    },
+    {
+      "id": "coal",
+      "output": "public/textures/item/coal.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/coal.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        25
+      ],
+      "sha256": "e58f6d3a1ee701ebc5f859c64a508d997ec4e53e8492f96bc29639c435420f7d"
+    },
+    {
+      "id": "charcoal",
+      "output": "public/textures/item/charcoal.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/charcoal.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        26
+      ],
+      "sha256": "f3a328d065bfc9e429dd1b81b22dedf95fa2bee1602f109bc5c03df3be4eb25f"
+    },
+    {
+      "id": "redstone_dust",
+      "output": "public/textures/item/redstone_dust.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/redstone_dust.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        21
+      ],
+      "sha256": "d3fbb962a420294feda15872ab5c130cb18714e49026f76c6240d6b6ff7da4ba"
+    },
+    {
+      "id": "flint",
+      "output": "public/textures/item/flint.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/flint.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        28
+      ],
+      "sha256": "3a35e4bb411dccf6307ca6be63e36d41a7d54d4d483e5d025edf00a1df0abce2"
+    },
+    {
+      "id": "gunpowder",
+      "output": "public/textures/item/gunpowder.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/gunpowder.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        19
+      ],
+      "sha256": "f96f4b712657d2d96da12434c339e4ca66c20a62a4deacf87ce29f59037d7528"
+    },
+    {
+      "id": "stick",
+      "output": "public/textures/item/stick.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/stick.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        28
+      ],
+      "sha256": "17e049028e4c3a5d89adb65cf6938e9e44e40a941abf8efe7e5a8c29434e1675"
+    },
+    {
+      "id": "string",
+      "output": "public/textures/item/string.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/string.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        27
+      ],
+      "sha256": "0e1fed64d95c35a9cd6073903520f2a6722becc92eca68a1245e52b51e36751d"
+    },
+    {
+      "id": "feather",
+      "output": "public/textures/item/feather.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/feather.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        26,
+        28
+      ],
+      "sha256": "4b39b3e2b67d1881c54349d506618a04e3c252cf76fc56c9d85f1b971d6327a0"
+    },
+    {
+      "id": "leather",
+      "output": "public/textures/item/leather.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/leather.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        27,
+        28
+      ],
+      "sha256": "cccd1014a8302ce5d3d95155dbdf0b39fdd23b4b162f38b36e1aabd4f5ddd5fe"
+    },
+    {
+      "id": "paper",
+      "output": "public/textures/item/paper.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/paper.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        25
+      ],
+      "sha256": "97cceb9311309526189dbac89b5149ac6ab2263c65fe293901d3ab4f86a1ca5b"
+    },
+    {
+      "id": "book",
+      "output": "public/textures/item/book.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/book.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        23
+      ],
+      "sha256": "79df5b3a8afed704c5d2606aebc8b4c87c16cc0a325212b8c3e937cbfa774cd3"
+    },
+    {
+      "id": "brick",
+      "output": "public/textures/item/brick.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/brick.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        23
+      ],
+      "sha256": "f3f04e9b59024b08b35d09ab2f363133d568983bc3ed10dadcd93fe2f17d9b7f"
+    },
+    {
+      "id": "clay_ball",
+      "output": "public/textures/item/clay_ball.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/clay_ball.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        26
+      ],
+      "sha256": "2f52d30f0b9810ca89010d53f933eb11c74d9c5d764697044377c031e4331195"
+    },
+    {
+      "id": "wheat",
+      "output": "public/textures/item/wheat.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/wheat.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        28
+      ],
+      "sha256": "ac1f85eacbcd0f684d6d9c752910a9babf0254c59051775143a7a84663ae01a9"
+    },
+    {
+      "id": "wheat_seeds",
+      "output": "public/textures/item/wheat_seeds.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/wheat_seeds.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        26
+      ],
+      "sha256": "9fb79c9d4e934a600549ec8d249d74761eb4dddd67bc43e65acc1967770831ad"
+    },
+    {
+      "id": "pumpkin_seeds",
+      "output": "public/textures/item/pumpkin_seeds.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/pumpkin_seeds.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        24
+      ],
+      "sha256": "6d9900fd6c497b84cbf8cc39c960a143ddf98ee0757d5dbe71052a3df3c9eb7c"
+    },
+    {
+      "id": "melon_seeds",
+      "output": "public/textures/item/melon_seeds.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/melon_seeds.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        24
+      ],
+      "sha256": "7bbd7046168b5d1ba260cee90d6d58b89c579360c9f6e1471930f7c2d6ff7ef6"
+    },
+    {
+      "id": "bone",
+      "output": "public/textures/item/bone.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/bone.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        28
+      ],
+      "sha256": "eb646d8b206f3bb748167209c92a0958b20f3eb65c334e59a622fe42985120b1"
+    },
+    {
+      "id": "bone_meal",
+      "output": "public/textures/item/bone_meal.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/bone_meal.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        20
+      ],
+      "sha256": "6c9f647ab1fe54422e3f818bc64f898fbb0ed2ecec492d659c4c3434277cf7ac"
+    },
+    {
+      "id": "bucket",
+      "output": "public/textures/item/bucket.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/bucket.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        24,
+        28
+      ],
+      "sha256": "c0b18942aa2d9e173dd1ba5eefc356f2d50fe4d5f6fdb48c784b81eddd11ee52"
+    },
+    {
+      "id": "water_bucket",
+      "output": "public/textures/item/water_bucket.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/water_bucket.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        24,
+        28
+      ],
+      "sha256": "f632c1a527421ff2fe78991c3272a7c0b1120a1900f6a31018da2f34f8c8682e"
+    },
+    {
+      "id": "lava_bucket",
+      "output": "public/textures/item/lava_bucket.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/lava_bucket.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        24,
+        28
+      ],
+      "sha256": "83e7d97110c6ef9fbc9852e62cc9ca57c48226eb2a4e330fa14f14b64b0e48fd"
+    },
+    {
+      "id": "milk_bucket",
+      "output": "public/textures/item/milk_bucket.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/milk_bucket.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        24,
+        28
+      ],
+      "sha256": "381ae30c9c27443ed4c4a973906058c37909854a579615c64b633aa8d7f3c98c"
+    },
+    {
+      "id": "glass_bottle",
+      "output": "public/textures/item/glass_bottle.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/glass_bottle.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        22,
+        28
+      ],
+      "sha256": "81c24b5b6c1b3218d7de20971ecee264c0634dedc65e70096b75da67a7ab11a1"
+    },
+    {
+      "id": "potion_invisibility",
+      "output": "public/textures/item/potion_invisibility.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/potion_invisibility.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        22,
+        28
+      ],
+      "sha256": "d224066de0c2035f2e8a56043cd42781d2440050ee9a8dac23934f93c31ce28e"
+    },
+    {
+      "id": "potion_regeneration",
+      "output": "public/textures/item/potion_regeneration.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/potion_regeneration.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        22,
+        28
+      ],
+      "sha256": "385223d2fb0bb2f9e50e7b8628f91749f4f278467d189afcf80af0f1fc4473ff"
+    },
+    {
+      "id": "potion_repair",
+      "output": "public/textures/item/potion_repair.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/potion_repair.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        22,
+        28
+      ],
+      "sha256": "974e4d7f8e5bc53b1838197c6f794f27af1bf044f4ae20dd3a00c5dc6aaec028"
+    },
+    {
+      "id": "bow",
+      "output": "public/textures/item/bow.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/bow.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        12,
+        28
+      ],
+      "sha256": "a0f1a9ab034ca91268086720f66c9ce6f5e6a85016a1310091d077c9f4e4ad06"
+    },
+    {
+      "id": "bow_pulling_0",
+      "output": "public/textures/item/bow_pulling_0.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/bow_pulling_0.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        13,
+        28
+      ],
+      "sha256": "de7848dde43572a59d6e53c96285b308ee2a893bf1387dc46b45efb311a6a53a"
+    },
+    {
+      "id": "bow_pulling_1",
+      "output": "public/textures/item/bow_pulling_1.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/bow_pulling_1.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        14,
+        28
+      ],
+      "sha256": "c4ec2d03cfa402eceb181989e05ca94830d3eb729fbf61870fd4433df60434aa"
+    },
+    {
+      "id": "bow_pulling_2",
+      "output": "public/textures/item/bow_pulling_2.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/bow_pulling_2.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        21,
+        28
+      ],
+      "sha256": "07875425284304f399299b140236c6f0fd86140c5724bb578f3e3207365aa2a2"
+    },
+    {
+      "id": "arrow",
+      "output": "public/textures/item/arrow.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/arrow.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        8
+      ],
+      "sha256": "d8dd140d4f466cfe5ca71d357fec2b54782fe78457f2768c3e8f52139bab45e1"
+    },
+    {
+      "id": "fire_arrow",
+      "output": "public/textures/item/fire_arrow.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/fire_arrow.png",
+      "width": 16,
+      "height": 16,
+      "fitted": [
+        14,
+        5
+      ],
+      "sha256": "2750e5817dbcfb3b16720a259ebfdd4a2af0ffa3a30ef990fe0476130b2997c2"
+    },
+    {
+      "id": "melon_slice",
+      "output": "public/textures/item/melon_slice.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/melon_slice.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        24
+      ],
+      "sha256": "3d36ed7501d8b898ca91970b6da46ec2cd47c365983e245c6492821e1c5dab16"
+    },
+    {
+      "id": "flint_and_steel",
+      "output": "public/textures/item/flint_and_steel.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/flint_and_steel.png",
+      "width": 16,
+      "height": 16,
+      "fitted": [
+        7,
+        14
+      ],
+      "sha256": "53a1779c108cc1a476766fedf6b9467c13475df630efa0c448b9dc908fb9eb9b"
+    },
+    {
+      "id": "minecart",
+      "output": "public/textures/item/minecart.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/minecart.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        28,
+        26
+      ],
+      "sha256": "e1077d40230c782757bb03450fc4afbc356a305104692e27c240bfe6646ac3cc"
+    },
+    {
+      "id": "firework_rocket",
+      "output": "public/textures/item/firework_rocket.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/firework_rocket.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        12,
+        28
+      ],
+      "sha256": "ce243ddbfba5ff09855394c6f3cb746bfe388b881f2ea211622616533052e703"
+    },
+    {
+      "id": "totem_of_undying",
+      "output": "public/textures/item/totem_of_undying.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/item/totem_of_undying.png",
+      "width": 32,
+      "height": 32,
+      "fitted": [
+        22,
+        28
+      ],
+      "sha256": "5ae03fb0d7ddcadb75621df455ac5160f3521b18ac26d59d64ba52868186c8bc"
+    },
+    {
+      "id": "entity/minecart",
+      "output": "public/textures/entity/minecart.png",
+      "before": "docs/artifacts/soft-natural-textures/part5-before/textures/entity/minecart.png",
+      "width": 128,
+      "height": 64,
+      "fitted": [
+        128,
+        64
+      ],
+      "sha256": "caa004ff2afd67e33bea9944ab088dd5d707c8034261648ac02965bc73e0a241"
+    }
+  ]
+}

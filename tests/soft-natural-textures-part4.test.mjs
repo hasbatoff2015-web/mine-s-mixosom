@@ -80,7 +80,8 @@ describe('soft natural texture pack part four', () => {
     ]);
     expect(PART4_TARGETS).toHaveLength(14);
     expect(new Set(PART4_TARGETS).size).toBe(14);
-    expect(REPORT.integrated).toBe(14);
+    expect(REPORT.integrated).toBe(13);
+    expect(REPORT.superseded).toEqual(['melon_slice']);
     expect(REPORT.outputSize).toBe(PART4_OUTPUT_SIZE);
     expect(REPORT.longSide).toBe(PART4_LONG_SIDE);
     expect(REPORT.alphaMaskChanged).toBe(true);
@@ -90,6 +91,7 @@ describe('soft natural texture pack part four', () => {
 
   it('writes 32×32 binary sprites that differ from the previous food art', () => {
     for (const record of REPORT.records) {
+      if (record.status === 'superseded') continue;
       const output = decodePng(readFileSync(record.output));
       expect(output.width, record.id).toBe(32);
       expect(output.height, record.id).toBe(32);
@@ -135,8 +137,12 @@ describe('soft natural texture pack part four', () => {
   it('imports the same bytes on a second run', () => {
     const before = Object.fromEntries(REPORT.records.map((record) => [record.id, sha(record.output)]));
     const again = importSoftNaturalTexturesPart4();
-    expect(again.integrated).toBe(14);
+    expect(again.integrated).toBe(13);
     for (const record of again.records) {
+      if (record.status === 'superseded') {
+        expect(sha(record.output), record.id).toBe(before[record.id]);
+        continue;
+      }
       expect(record.sha256, record.id).toBe(before[record.id]);
       expect(sha(record.output), record.id).toBe(before[record.id]);
     }

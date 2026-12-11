@@ -16,6 +16,7 @@
 - [x] Sample sky and block light onto every chest root so normal, portal, and event chests are not stuck at full brightness.
 - [x] Replace the part-three chest sheet and glowstone from the part 3.2 sources, keeping the chest alpha mask, UV grid, 12×10 lock, 32×32 glowstone, and glowstone emission 15.
 - [x] Integrate the 14 part-four food sprites at 32×32 with hard alpha, using the existing generated-item mesh. Poses, scale, thickness, and food gameplay stay unchanged.
+- [x] Integrate the 42 part-five sprites: 41 item icons plus the minecart UV, with bow grips aligned, buckets sharing one footprint, and the minecart alpha mask unchanged.
 - [ ] Await owner visual review. Not merged and not deployed.
 
 ## 2026-12-05: Unified game menu redesign

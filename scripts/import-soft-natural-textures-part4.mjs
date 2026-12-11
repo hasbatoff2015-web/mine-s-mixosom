@@ -25,6 +25,8 @@ export const PART4_SHEET_B = Object.freeze([
 ]);
 
 export const PART4_TARGETS = Object.freeze([...PART4_SHEET_A, ...PART4_SHEET_B]);
+/** Part five replaces this icon. Re-running part four must not restore the old slice. */
+export const PART4_SUPERSEDED = Object.freeze(['melon_slice']);
 
 export const PART4_OUTPUT_SIZE = 32;
 /** Longest side of the fitted sprite. The rest of the 32² tile stays transparent. */
@@ -369,9 +371,11 @@ export function importSoftNaturalTexturesPart4() {
     const sprite = fitSprite(job.image, column * cellW, row * cellH, extracted);
     const encoded = encodeRgbaPng(sprite);
     const output = join(ROOT, 'public/textures/item', `${job.id}.png`);
+    const superseded = PART4_SUPERSEDED.includes(job.id);
     mkdirSync(dirname(output), { recursive: true });
-    writeFileSync(output, encoded);
+    if (!superseded) writeFileSync(output, encoded);
     const beforePath = join(BEFORE_ROOT, `${job.id}.png`);
+    const written = superseded && existsSync(output) ? readFileSync(output) : encoded;
     records.push({
       id: job.id,
       output: relative(ROOT, output),
@@ -379,7 +383,8 @@ export function importSoftNaturalTexturesPart4() {
       width: sprite.width,
       height: sprite.height,
       fitted: [sprite.fittedW, sprite.fittedH],
-      sha256: createHash('sha256').update(encoded).digest('hex'),
+      sha256: createHash('sha256').update(written).digest('hex'),
+      status: superseded ? 'superseded' : 'integrated',
       beforeImage: readImage(beforePath),
       afterImage: sprite,
     });
@@ -387,7 +392,8 @@ export function importSoftNaturalTexturesPart4() {
   mkdirSync(ARTIFACT_ROOT, { recursive: true });
   writeFileSync(join(ARTIFACT_ROOT, 'part4-before-after.png'), buildContactSheet(records));
   const report = {
-    integrated: records.length,
+    integrated: records.filter((record) => record.status !== 'superseded').length,
+    superseded: PART4_SUPERSEDED,
     outputSize: PART4_OUTPUT_SIZE,
     longSide: PART4_LONG_SIDE,
     alphaMaskChanged: true,
