@@ -1,0 +1,125 @@
+{
+  "integrated": 10,
+  "unusedSpecialFireCell": true,
+  "fireSources": [
+    "fire-layer-a.png",
+    "fire-layer-b.png"
+  ],
+  "notes": {
+    "water": "The supplied special sheet contains one water frame; it is repeated to preserve the existing 32-frame strip and original alpha bytes.",
+    "lava": "The supplied special sheet contains one lava frame; it is repeated to preserve the existing 20-frame strip.",
+    "lantern": "The supplied complete lantern cell is repeated across the existing three-section strip."
+  },
+  "records": [
+    {
+      "target": "entity/bed/white",
+      "output": "public/textures/entity/bed/white.png",
+      "before": "docs/artifacts/soft-natural-textures/part3-before/textures/entity/bed/white.png",
+      "size": {
+        "width": 128,
+        "height": 128
+      },
+      "frames": 1,
+      "distinctFrames": 1
+    },
+    {
+      "target": "entity/chest/normal",
+      "output": "public/textures/entity/chest/normal.png",
+      "before": "docs/artifacts/soft-natural-textures/part3-before/textures/entity/chest/normal.png",
+      "size": {
+        "width": 128,
+        "height": 128
+      },
+      "frames": 1,
+      "distinctFrames": 1
+    },
+    {
+      "target": "block/fire",
+      "output": "public/textures/block/fire.png",
+      "before": "docs/artifacts/soft-natural-textures/part3-before/textures/block/fire.png",
+      "size": {
+        "width": 16,
+        "height": 128
+      },
+      "frames": 8,
+      "distinctFrames": 8
+    },
+    {
+      "target": "block/ice",
+      "output": "public/textures/block/ice.png",
+      "before": "docs/artifacts/soft-natural-textures/part3-before/textures/block/ice.png",
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "frames": 1,
+      "distinctFrames": 1
+    },
+    {
+      "target": "block/water",
+      "output": "public/textures/block/water.png",
+      "before": "docs/artifacts/soft-natural-textures/part3-before/textures/block/water.png",
+      "size": {
+        "width": 32,
+        "height": 1024
+      },
+      "frames": 32,
+      "distinctFrames": 32
+    },
+    {
+      "target": "block/lava",
+      "output": "public/textures/block/lava.png",
+      "before": "docs/artifacts/soft-natural-textures/part3-before/textures/block/lava.png",
+      "size": {
+        "width": 32,
+        "height": 640
+      },
+      "frames": 20,
+      "distinctFrames": 1
+    },
+    {
+      "target": "block/glowstone",
+      "output": "public/textures/block/glowstone.png",
+      "before": "docs/artifacts/soft-natural-textures/part3-before/textures/block/glowstone.png",
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "frames": 1,
+      "distinctFrames": 1
+    },
+    {
+      "target": "block/cobweb",
+      "output": "public/textures/block/cobweb.png",
+      "before": "docs/artifacts/soft-natural-textures/part3-before/textures/block/cobweb.png",
+      "size": {
+        "width": 16,
+        "height": 16
+      },
+      "frames": 1,
+      "distinctFrames": 1
+    },
+    {
+      "target": "block/chain",
+      "output": "public/textures/block/chain.png",
+      "before": "docs/artifacts/soft-natural-textures/part3-before/textures/block/chain.png",
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "frames": 1,
+      "distinctFrames": 1
+    },
+    {
+      "target": "block/lantern",
+      "output": "public/textures/block/lantern.png",
+      "before": "docs/artifacts/soft-natural-textures/part3-before/textures/block/lantern.png",
+      "size": {
+        "width": 32,
+        "height": 96
+      },
+      "frames": 3,
+      "distinctFrames": 1
+    }
+  ]
+}

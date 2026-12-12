@@ -3,6 +3,10 @@ import type { MobKind } from './mobDefinitions';
 export const CAT_VARIANTS = ['black', 'red', 'siamese'] as const;
 export type CatVariant = (typeof CAT_VARIANTS)[number];
 
+/** Visual coats of the same wolf. `snowy` is the fallback for saves that predate the field. */
+export const WOLF_COATS = ['snowy', 'ginger'] as const;
+export type WolfCoat = (typeof WOLF_COATS)[number];
+
 export const PET_KINDS = ['wolf', 'cat'] as const;
 export type PetKind = (typeof PET_KINDS)[number];
 
@@ -23,6 +27,14 @@ export function isTameableMobKind(kind: MobKind): kind is PetKind {
 
 export function fallbackCatVariant(value: string | undefined): CatVariant {
   return isCatVariant(value) ? value : 'black';
+}
+
+export function isWolfCoat(value: string | undefined): value is WolfCoat {
+  return value === 'snowy' || value === 'ginger';
+}
+
+export function fallbackWolfCoat(value: string | undefined): WolfCoat {
+  return isWolfCoat(value) ? value : 'snowy';
 }
 
 /** Owned pets of the same player never auto-target each other. */

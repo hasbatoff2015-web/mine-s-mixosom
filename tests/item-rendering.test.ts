@@ -367,6 +367,31 @@ describe('GeneratedItemGeometry', () => {
     geometry.dispose();
   });
 
+  it('samples only opaque texels at side-span ends, including diagonal joints', () => {
+    const size = 8;
+    const alpha = new Uint8Array(size * size);
+    alpha[0 * size + 1] = 255;
+    alpha[0 * size + 2] = 255;
+    alpha[0 * size + 3] = 255;
+    for (let step = 1; step < 6; step += 1) alpha[step * size + step] = 255;
+    const geometry = createGeneratedItemGeometry({ width: size, height: size, alpha });
+    const uv = geometry.getAttribute('uv');
+    expect(uv.count).toBeGreaterThan(8);
+    for (let vertex = 8; vertex < uv.count; vertex += 1) {
+      const u = uv.getX(vertex);
+      const v = uv.getY(vertex);
+      expect(onTexelBoundary(u, size), `side u ${u}`).toBe(false);
+      expect(onTexelBoundary(1 - v, size), `side v ${v}`).toBe(false);
+      const x = texelIndexU(u, size);
+      const y = texelIndexV(v, size);
+      expect(alpha[y * size + x], `side sample ${x},${y}`).toBe(255);
+    }
+    const info = generatedItemInfo(geometry);
+    expect(info.depth).toBeCloseTo(VANILLA_GENERATED_DEPTH);
+    expect(info.bounds.max[0] - info.bounds.min[0]).toBeCloseTo(1);
+    geometry.dispose();
+  });
+
   it('faces front, back and every side family out of the item volume', () => {
     const size = 32;
     const alpha = new Uint8Array(size * size);

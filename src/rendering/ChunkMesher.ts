@@ -569,13 +569,19 @@ export class ChunkMesher {
       : stagedTexture ?? definition.textures.all ?? `block/${definition.key}`;
     const lighting = this.lightingFor(world, definition, texture, x, y, z, VEGETATION_LIGHTING_NORMAL, 1);
     if (attached) return this.addAttachedStem(buffers, texture, lighting, x, y, z, attached);
-    const inset = 0.08;
-    const height = isStemBlock(definition.id)
+    // Cobweb fills the cell. Plants stay inset so they do not z-fight neighboring faces.
+    const cobweb = definition.id === BlockId.Cobweb;
+    const inset = cobweb ? 0 : 0.08;
+    const height = cobweb
+      ? 1
+      : isStemBlock(definition.id)
       ? Math.max(2 / 16, (cropAge(state) + 1) * 1.75 / 16)
       : definition.id === BlockId.EnchantmentFlower && flowerMature === false
         ? 0.55
         : 0.9;
-    const plantBase = definition.id === BlockId.EnchantmentFlower ? y - 0.16 : y;
+    const plantBase = cobweb
+      ? y
+      : definition.id === BlockId.EnchantmentFlower ? y - 0.16 : y;
     const planes: readonly (readonly (readonly [number, number, number])[])[] = [
       [
         [x + inset, plantBase, z + inset], [x + 1 - inset, plantBase, z + 1 - inset],

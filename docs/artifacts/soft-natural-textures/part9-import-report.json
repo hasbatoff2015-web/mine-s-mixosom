@@ -1,0 +1,95 @@
+{
+  "integrated": 15,
+  "records": [
+    {
+      "id": "cow.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "fab01dfde8759157a94a4f88a16402a2af5d390661828516456153e0ed0cad39"
+    },
+    {
+      "id": "pig.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "5076edd00d7e12da528e73db7b1569f26b9151df694191f8dfeb0fa486488269"
+    },
+    {
+      "id": "sheep.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "3015ccf44cc2340ad11dafaa07db4982e9899f427d3cf55c2433093fa68a92e9"
+    },
+    {
+      "id": "sheep_fur.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "86bfc04d6243b4c77e07822df093a543b97fbaea8a90257dcfaa91e179daf43e"
+    },
+    {
+      "id": "cat/black.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "0b7f444ebe20eb18c57690a0f8a7252b339891a4a3f350ae1cbecc054e667d01"
+    },
+    {
+      "id": "cat/red.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "b0cb2f1bbe98e61451242604e3ab691d68e45182d784374e8cc7268476292d35"
+    },
+    {
+      "id": "cat/siamese.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "4554ea1c406efad616c4509fe256eec75f4c9a7a0c48b87d84c87d199a39ac7e"
+    },
+    {
+      "id": "bee.png",
+      "width": 64,
+      "height": 64,
+      "sha256": "095535f1440b7c5fa277de526e1f822c99e0de097917572bf2fd76e22570590a"
+    },
+    {
+      "id": "chicken.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "ccdd42c8a7964e0fd59df25efec13e6ed165620cb95b5e51a29acdd760752803"
+    },
+    {
+      "id": "wolf/snowy.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "d997e1597b511a3a0b7b6127d8c1147bc65e20d2372fd254160b26f8aa95f70f"
+    },
+    {
+      "id": "wolf/snowy_angry.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "a1cc3f61a430e49fce95a64167bad92b5e89270b0f81e1206190d5c65f31bfe3"
+    },
+    {
+      "id": "wolf/snowy_tame.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "0f269ab366e67cc60a81070b42ad826921e2a313db907975b7d0e42af8393203"
+    },
+    {
+      "id": "wolf/ginger.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "36b4a69a61d7ae0a91df59844278d2af01c90c4ccff5f7a2ed9a03cbaa1b4936"
+    },
+    {
+      "id": "wolf/ginger_angry.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "0b6fa13b29e756ff817ff2e9f04db43c72f62ac47d9667750b84582f31de444b"
+    },
+    {
+      "id": "wolf/ginger_tame.png",
+      "width": 128,
+      "height": 64,
+      "sha256": "bd418841211a7c428429121bae9ccd50bcf88a73ec4d7488c780e02a3b04ca65"
+    }
+  ]
+}

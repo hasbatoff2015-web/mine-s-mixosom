@@ -59,8 +59,14 @@ function isRed(r, g, b) {
 }
 
 describe('TNT variant textures', () => {
-  it('recolors only the red TNT body to black / dark purple at 32×32', async () => {
-    const ordinary = decodeRgbOrRgba(await readFile('public/textures/block/tnt.png'));
+  it('keeps special variants recolored from the pre-pack TNT without rewriting them', async () => {
+    const ordinary = decodeRgbOrRgba(await readFile(
+      'docs/artifacts/soft-natural-textures/before/textures/block/tnt.png',
+    ));
+    const redesigned = await readFile('public/textures/block/tnt.png');
+    expect(redesigned.equals(await readFile(
+      'docs/artifacts/soft-natural-textures/before/textures/block/tnt.png',
+    ))).toBe(false);
     const powerful = decodeRgbaPng(await readFile('public/textures/block/tnt_powerful.png'));
     const destructive = decodeRgbaPng(await readFile('public/textures/block/tnt_destructive.png'));
     expect(ordinary.width).toBe(32);

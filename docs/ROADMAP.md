@@ -1,5 +1,28 @@
 # Roadmap
 
+## 2026-12-11: Soft-natural texture-pack experiment
+
+- [x] Start from current `main` without inheriting the rejected texture experiment.
+- [x] Map all 86 requested runtime paths to nine supplied sprite sheets with a deterministic nearest-neighbor importer.
+- [x] Preserve runtime dimensions and alpha masks; keep ten vegetation sprites unchanged where the supplied silhouettes do not align.
+- [x] Keep biome tint compatibility for grass tops and oak leaves and verify atlas registration, crop alpha, and related rendering contracts.
+- [x] Produce a full before/after contact sheet and a machine-readable import report.
+- [x] Integrate all 39 prepared part-two textures, including corrected ores and the ten previously skipped vegetation sprites.
+- [x] Preserve exact alpha, dimensions, sign/torch UV contracts, biome/redstone tint bases, and a total of 110 changed runtime PNGs against `main`.
+- [x] Make first-part reruns leave all 15 part-two replacements untouched.
+- [x] Integrate the ten part-three runtime replacements while preserving every existing path and image dimension.
+- [x] Build the eight-frame fire strip only from the two dedicated fire sheets; leave the single special-sheet fire cell unused.
+- [x] Preserve bed/chest/lantern UV layout, non-fire alpha masks, and the 32-frame water / 20-frame lava strip dimensions without renderer changes.
+- [x] Sample sky and block light onto every chest root so normal, portal, and event chests are not stuck at full brightness.
+- [x] Replace the part-three chest sheet and glowstone from the part 3.2 sources, keeping the chest alpha mask, UV grid, 12×10 lock, 32×32 glowstone, and glowstone emission 15.
+- [x] Integrate the 14 part-four food sprites at 32×32 with hard alpha, using the existing generated-item mesh. Poses, scale, thickness, and food gameplay stay unchanged.
+- [x] Integrate the 42 part-five sprites: 41 item icons plus the minecart UV, with bow grips aligned, buckets sharing one footprint, and the minecart alpha mask unchanged.
+- [x] Part six: separate bow icon, aligned potions, ruby and titanium ingots, arrow icons, grayscale grass, full-cell cobweb, chest lid trim, and one crafting-table side texture.
+- [x] Recolor the 35 tool icons in place. Silhouettes stay on the original alpha masks.
+- [x] Replace six hostile mob sheets. Zombie faces are fitted onto the original 64×64 UV grid. Alpha masks stay.
+- [x] Replace peaceful mob sheets and give wolves two saved coats without a new mob kind.
+- [ ] Await owner visual review. Not merged and not deployed. The inventory GUI texture still needs a specific note.
+
 ## 2026-12-05: Unified game menu redesign
 
 - [x] Apply one dark forged-panel and lime-accent visual system to the main menu and every pre-game submenu.

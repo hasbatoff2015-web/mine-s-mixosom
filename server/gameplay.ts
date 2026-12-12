@@ -70,6 +70,7 @@ import {
   igniteMinecartTntFromFireArrow,
   PET_INTERACT_REACH,
   fallbackCatVariant,
+  fallbackWolfCoat,
   isPetKind,
   raycastMobTarget,
   type MobEntity,
@@ -781,6 +782,7 @@ export class ServerGameplay {
         ...(mob.ownerId ? { ownerId: mob.ownerId } : {}),
         ...(mob.sitting ? { sitting: true } : {}),
         ...(mob.kind === 'cat' ? { variant: fallbackCatVariant(mob.catVariant) } : {}),
+        ...(mob.kind === 'wolf' ? { variant: fallbackWolfCoat(mob.wolfCoat) } : {}),
         ...(mob.angry ? { angry: true } : {}),
         ...(mob.kind === 'creeper' ? { fuse: mob.fuseSeconds } : {}),
         ...(mob.kind === 'mega_zombie' && mob.boss?.configuredSpawn ? {

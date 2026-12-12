@@ -8,6 +8,7 @@ import {
   MobManager,
   MOB_DEFINITIONS,
   fallbackCatVariant,
+  fallbackWolfCoat,
   type MobKind,
 } from '../entities';
 import { createItemStack } from '../inventory';
@@ -120,6 +121,7 @@ export function applyEntitySnapshots(
             ownerId: snap.ownerId,
             sitting: snap.sitting,
             catVariant: snap.mobKind === 'cat' ? fallbackCatVariant(snap.variant) : undefined,
+            wolfCoat: snap.mobKind === 'wolf' ? fallbackWolfCoat(snap.variant) : undefined,
             angry: snap.angry,
           });
         }

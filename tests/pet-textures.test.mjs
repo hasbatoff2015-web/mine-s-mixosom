@@ -8,6 +8,12 @@ const WOLF = [
   'public/textures/entity/wolf/wolf_angry.png',
   'public/textures/entity/wolf/wolf_tame.png',
   'public/textures/entity/wolf/wolf_collar.png',
+  'public/textures/entity/wolf/snowy.png',
+  'public/textures/entity/wolf/snowy_angry.png',
+  'public/textures/entity/wolf/snowy_tame.png',
+  'public/textures/entity/wolf/ginger.png',
+  'public/textures/entity/wolf/ginger_angry.png',
+  'public/textures/entity/wolf/ginger_tame.png',
 ];
 const CAT = [
   'public/textures/entity/cat/black.png',
