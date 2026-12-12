@@ -93,7 +93,7 @@ describe('Pending melee attack lifecycle validation (Stage 1 Task #3)', { timeou
     await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
 
-  async function setupPendingAttack() {
+  async function setupPendingAttack(options?: { readonly attackerGamemode?: 'survival' | 'creative' | 'spectator' }) {
     const dir = await tempDir();
     dirs.push(dir);
     const world = new WorldInstance(testConfig(dir));
@@ -107,6 +107,10 @@ describe('Pending melee attack lifecycle validation (Stage 1 Task #3)', { timeou
     if ('error' in a || 'error' in v) throw new Error('join failed');
     const attacker = a.player;
     const victim = v.player;
+
+    if (options?.attackerGamemode && options.attackerGamemode !== attacker.gamemode) {
+      world.setGameMode(attacker, options.attackerGamemode);
+    }
 
     for (let z = 18; z <= 25; z += 1) {
       for (let x = 18; x <= 25; x += 1) {
@@ -271,7 +275,7 @@ describe('Pending melee attack lifecycle validation (Stage 1 Task #3)', { timeou
       world.tick();
       const res = latestActionResult(attackerSink, 1);
       expect(res.combat?.result).toBe('stale');
-      expect(res.combat?.staleReason).toBe('target_gamemode');
+      expect(res.combat?.staleReason).toBe('target_gamemode_changed');
       expect(victim.survival.health).toBe(healthBefore);
     }
 
@@ -286,6 +290,82 @@ describe('Pending melee attack lifecycle validation (Stage 1 Task #3)', { timeou
       if ('error' in resumed) throw new Error('attacker reconnect failed');
       expect(attacker.pendingAttacks).toHaveLength(0);
       world.tick();
+      expect(victim.survival.health).toBe(healthBefore);
+    }
+  });
+
+  it('rejects all attacker gamemode transitions and round-trips while melee is pending', async () => {
+    const transitions: Array<{
+      readonly from: 'survival' | 'creative' | 'spectator';
+      readonly steps: ReadonlyArray<'survival' | 'creative' | 'spectator'>;
+    }> = [
+      { from: 'survival', steps: ['creative'] },
+      { from: 'survival', steps: ['spectator'] },
+      { from: 'creative', steps: ['survival'] },
+      { from: 'creative', steps: ['spectator'] },
+      { from: 'spectator', steps: ['survival'] },
+      { from: 'spectator', steps: ['creative'] },
+      { from: 'survival', steps: ['creative', 'survival'] },
+      { from: 'survival', steps: ['spectator', 'survival'] },
+      { from: 'creative', steps: ['survival', 'creative'] },
+    ];
+
+    for (const { from, steps } of transitions) {
+      const { world, attacker, victim, attackerSink } = await setupPendingAttack({ attackerGamemode: from });
+      const healthBefore = victim.survival.health;
+      for (const nextMode of steps) {
+        world.setGameMode(attacker, nextMode);
+      }
+      world.tick();
+      const res = latestActionResult(attackerSink, 1);
+      expect(res.ok).toBe(false);
+      expect(res.combat?.result).toBe('stale');
+      expect(res.combat?.staleReason).toBe('attacker_gamemode_changed');
+      expect(victim.survival.health).toBe(healthBefore);
+      expect(attacker.pendingAttacks).toHaveLength(0);
+    }
+
+    // Control: creative attacker staying creative resolves normally as hit
+    {
+      const { world, victim, attackerSink } = await setupPendingAttack({ attackerGamemode: 'creative' });
+      const healthBefore = victim.survival.health;
+      world.tick();
+      const res = latestActionResult(attackerSink, 1);
+      expect(res.ok).toBe(true);
+      expect(res.combat?.result).toBe('hit');
+      expect(victim.survival.health).toBeLessThan(healthBefore);
+    }
+
+    // Control: spectator attacker staying spectator deals no damage
+    {
+      const { world, victim, attackerSink } = await setupPendingAttack({ attackerGamemode: 'spectator' });
+      const healthBefore = victim.survival.health;
+      world.tick();
+      const res = latestActionResult(attackerSink, 1);
+      expect(res.combat?.result).toBe('immune');
+      expect(victim.survival.health).toBe(healthBefore);
+    }
+  });
+
+  it('rejects all victim gamemode transitions and round-trips while melee is pending', async () => {
+    const transitions: ReadonlyArray<ReadonlyArray<'survival' | 'creative' | 'spectator'>> = [
+      ['creative'],
+      ['spectator'],
+      ['creative', 'survival'],
+      ['spectator', 'survival'],
+    ];
+
+    for (const steps of transitions) {
+      const { world, victim, attackerSink } = await setupPendingAttack();
+      const healthBefore = victim.survival.health;
+      for (const nextMode of steps) {
+        world.setGameMode(victim, nextMode);
+      }
+      world.tick();
+      const res = latestActionResult(attackerSink, 1);
+      expect(res.ok).toBe(false);
+      expect(res.combat?.result).toBe('stale');
+      expect(res.combat?.staleReason).toBe('target_gamemode_changed');
       expect(victim.survival.health).toBe(healthBefore);
     }
   });

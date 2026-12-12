@@ -11,6 +11,7 @@ import {
   recordCombatPose,
   type CombatPoseSample,
 } from '../server/combatPoseHistory';
+import { AnarchyClient } from '../src/net/AnarchyClient';
 
 function samplePose(serverTick: number, movementEpoch = 0): CombatPoseSample {
   return {
@@ -335,5 +336,189 @@ describe('PvP session diagnostics', () => {
     expect(classifyRewindFailure(history, 12 - MAX_PVP_REWIND_TICKS - 1, 12)).toBe('target_pose_too_old');
     expect(classifyRewindFailure(history, 10.5, 12)).toBe('target_epoch_changed');
     expect(classifyRewindFailure(history, 9, 12)).toBe('target_pose_unavailable');
+  });
+
+  it('accurately tracks notSent, disconnect flushing, and unmatched responses after reset', () => {
+    const client = new AnarchyClient();
+    // Socket is not connected: send() returns false without throwing.
+    expect(client.send({
+      type: 'attack',
+      actionSeq: 1,
+      commandSeq: 1,
+      yaw: 0,
+      pitch: 0,
+    })).toBe(false);
+
+    const diag = new PvpDiagnosticsCollector({ enabled: true });
+    diag.reset(1000);
+
+    // 1. Closed socket attempt: sent=false must not enter pending/inFlight
+    diag.noteAttackAttempt({
+      actionSeq: 1,
+      commandSeq: 10,
+      sent: false,
+      targetId: 'victim-1',
+      now: 1010,
+    });
+    let report = diag.snapshot(1020);
+    expect(report.attacks.attempts).toBe(1);
+    expect(report.attacks.sent).toBe(0);
+    expect(report.attacks.notSent).toBe(1);
+    expect(report.attacks.inFlight).toBe(0);
+    expect(report.recentAttacks.at(-1)?.result).toBe('not_sent');
+
+    // 2. Two attacks sent, then socket disconnects before responses arrive
+    diag.noteAttackAttempt({ actionSeq: 2, commandSeq: 11, sent: true, targetId: 'victim-1', now: 1030 });
+    diag.noteAttackAttempt({ actionSeq: 3, commandSeq: 12, sent: true, targetId: 'victim-1', now: 1040 });
+    expect(diag.snapshot(1050).attacks.inFlight).toBe(2);
+
+    diag.noteDisconnected(1080);
+    report = diag.snapshot(1090);
+    expect(report.attacks.sent).toBe(2);
+    expect(report.attacks.inFlight).toBe(0);
+    expect(report.attacks.disconnectedPending).toBe(2);
+    expect(report.recentAttacks.slice(-2).map((entry) => entry.result)).toEqual(['disconnected', 'disconnected']);
+
+    // 3. Reconnect / reset, then a stale response arrives for an actionSeq not in pendingBySeq
+    diag.reset(2000);
+    diag.noteAttackResponse({
+      actionSeq: 99,
+      ok: true,
+      combat: { result: 'hit', rewindTicks: 1, pendingTicks: 0 },
+      now: 2050,
+    });
+    report = diag.snapshot(2060);
+    expect(report.attacks.attempts).toBe(0);
+    expect(report.attacks.sent).toBe(0);
+    expect(report.attacks.responses).toBe(1);
+    expect(report.attacks.unmatchedResponses).toBe(1);
+    expect(report.attacks.inFlight).toBe(0);
+  });
+
+  it('counts repeated mid-air knockback impulses without misclassifying them as post-KB corrections', () => {
+    const diag = new PvpDiagnosticsCollector({ enabled: true });
+    diag.reset(1000);
+
+    // Baseline normal tick with hurtSeq=0
+    diag.noteReconcile({
+      kind: 'accepted',
+      rejectReason: 'none',
+      error: { xz: 0, y: 0, speed: 0, distSq: 0 },
+      serverTick: 9,
+      ackSeq: 9,
+      predictedMeleeKnockback: false,
+      snapshotMeleeKnockback: false,
+      hurtSeq: 0,
+      now: 1050,
+    });
+    // Hit #1: meleeKnockback false->true edge, hurtSeq=1
+    diag.noteReconcile({
+      kind: 'corrected',
+      rejectReason: 'speed',
+      error: { xz: 0, y: 0, speed: 8.0, distSq: 0 },
+      serverTick: 10,
+      ackSeq: 10,
+      predictedMeleeKnockback: false,
+      snapshotMeleeKnockback: true,
+      hurtSeq: 1,
+      now: 1100,
+    });
+    // Non-knockback hurt (e.g. fire tick) while airborne: hurtSeq advances, no correction -> must NOT inflate kbImpulses
+    diag.noteReconcile({
+      kind: 'accepted',
+      rejectReason: 'none',
+      error: { xz: 0, y: 0, speed: 0, distSq: 0 },
+      serverTick: 11,
+      ackSeq: 11,
+      predictedMeleeKnockback: true,
+      snapshotMeleeKnockback: true,
+      hurtSeq: 2,
+      now: 1150,
+    });
+    // Hit #2 while STILL airborne (snapshotMeleeKnockback remains true, hurtSeq=3, velocity impulse correction)
+    diag.noteReconcile({
+      kind: 'corrected',
+      rejectReason: 'speed',
+      error: { xz: 0, y: 0, speed: 7.5, distSq: 0 },
+      serverTick: 12,
+      ackSeq: 12,
+      predictedMeleeKnockback: true,
+      snapshotMeleeKnockback: true,
+      hurtSeq: 3,
+      now: 1200,
+    });
+    // Genuine post-KB XZ divergence while airborne (no new hurtSeq) -> MUST count as postKnockbackCorrection
+    diag.noteReconcile({
+      kind: 'corrected',
+      rejectReason: 'xz',
+      error: { xz: 0.25, y: 0, speed: 0.1, distSq: 0.0625 },
+      serverTick: 13,
+      ackSeq: 13,
+      predictedMeleeKnockback: true,
+      snapshotMeleeKnockback: true,
+      hurtSeq: 3,
+      now: 1250,
+    });
+
+    const report = diag.snapshot(1300);
+    expect(report.movement.knockbackImpulsesBasis).toBe('edge_plus_hurt_seq');
+    expect(report.movement.knockbackImpulses).toBe(2);
+    expect(report.movement.postKnockbackCorrections).toBe(1);
+    expect(report.movement.postKnockbackXzCorrections).toBe(1);
+    expect(report.movement.maxPostKnockbackErrorXz).toBeCloseTo(0.25, 5);
+
+    // Pure-velocity fallback when hurtSeq is not provided
+    diag.reset(2000);
+    diag.noteReconcile({
+      kind: 'corrected',
+      rejectReason: 'speed',
+      error: { xz: 0, y: 0, speed: 8.0, distSq: 0 },
+      serverTick: 20,
+      ackSeq: 20,
+      predictedMeleeKnockback: false,
+      snapshotMeleeKnockback: true,
+      now: 2050,
+    });
+    diag.noteReconcile({
+      kind: 'corrected',
+      rejectReason: 'speed',
+      error: { xz: 0, y: 0, speed: 6.5, distSq: 0 },
+      serverTick: 21,
+      ackSeq: 21,
+      predictedMeleeKnockback: true,
+      snapshotMeleeKnockback: true,
+      now: 2100,
+    });
+    const fallbackReport = diag.snapshot(2150);
+    expect(fallbackReport.movement.knockbackImpulses).toBe(2);
+    expect(fallbackReport.movement.postKnockbackCorrections).toBe(0);
+  });
+
+  it('has negligible overhead and zero state mutation when disabled across 10k events', () => {
+    const diag = new PvpDiagnosticsCollector({ enabled: false });
+    const start = performance.now();
+    for (let i = 1; i <= 10_000; i += 1) {
+      diag.noteAttackAttempt({ actionSeq: i, commandSeq: i, sent: true, targetId: 'victim-1', now: i });
+      diag.noteAttackResponse({ actionSeq: i, ok: true, combat: { result: 'hit' }, now: i + 10 });
+      diag.noteReconcile({
+        kind: 'corrected',
+        rejectReason: 'xz',
+        error: { xz: 0.1, y: 0, speed: 0.1, distSq: 0.01 },
+        snapshotMeleeKnockback: true,
+        hurtSeq: i,
+        now: i + 20,
+      });
+      diag.noteRtt(35);
+      if (i % 1000 === 0) diag.noteDisconnected(i + 30);
+    }
+    const elapsedMs = performance.now() - start;
+    const report = diag.snapshot(20_000);
+    expect(report.attacks.attempts).toBe(0);
+    expect(report.attacks.responses).toBe(0);
+    expect(report.attacks.unmatchedResponses).toBe(0);
+    expect(report.attacks.disconnectedPending).toBe(0);
+    expect(report.movement.knockbackImpulses).toBe(0);
+    expect(report.movement.corrections).toBe(0);
+    expect(elapsedMs).toBeLessThan(100);
   });
 });

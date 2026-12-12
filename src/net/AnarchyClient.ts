@@ -912,9 +912,10 @@ export class AnarchyClient {
     });
   }
 
-  send(message: ClientMessage): void {
-    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+  send(message: ClientMessage): boolean {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return false;
     this.socket.send(encodeMessage(message));
+    return true;
   }
 
   disconnect(): void {

@@ -168,9 +168,12 @@ export interface PvpDiagnosticsReport {
   readonly attacks: {
     readonly attempts: number;
     readonly sent: number;
+    readonly notSent: number;
     readonly responses: number;
+    readonly unmatchedResponses: number;
     readonly inFlight: number;
     readonly unansweredEvicted: number;
+    readonly disconnectedPending: number;
     readonly noTarget: number;
     readonly results: Readonly<PvpOutcomeCounts>;
     readonly staleReasons: Readonly<Record<string, number>>;
@@ -193,6 +196,14 @@ export interface PvpDiagnosticsReport {
     readonly errorY: MetricSummary;
     readonly errorDist: MetricSummary;
     readonly knockbackImpulses: number;
+    /**
+     * Basis for `knockbackImpulses`: counts `meleeKnockback` false->true edges plus
+     * `presentation.hurtSeq` advances (or pure-speed impulse fallback when `hurtSeq`
+     * is absent) while `meleeKnockback === true`. Because snapshots carry a boolean
+     * mode rather than a dedicated knockback sequence counter, coalesced hits in a
+     * single dropped snapshot or a non-melee `fullHurt` during knockback can differ by ±1.
+     */
+    readonly knockbackImpulsesBasis: 'edge_plus_hurt_seq';
     readonly postKnockbackCorrections: number;
     readonly postKnockbackXzCorrections: number;
     readonly maxPostKnockbackErrorXz: number;
@@ -321,8 +332,11 @@ export class PvpDiagnosticsCollector {
 
   private attempts = 0;
   private sent = 0;
+  private notSent = 0;
   private responses = 0;
+  private unmatchedResponses = 0;
   private unansweredEvicted = 0;
+  private disconnectedPending = 0;
   private noTarget = 0;
   private results: PvpOutcomeCounts = emptyOutcomeCounts();
   private staleReasons = new Map<string, number>();
@@ -348,6 +362,7 @@ export class PvpDiagnosticsCollector {
   private readonly recErrorDist = new BoundedMetricSeries();
 
   private kbTrackingActive = false;
+  private lastSeenHurtSeq: number | undefined = undefined;
   private kbImpulses = 0;
   private postKbCorrections = 0;
   private postKbXzCorrections = 0;
@@ -403,8 +418,11 @@ export class PvpDiagnosticsCollector {
     this.sessionStartedAt = now;
     this.attempts = 0;
     this.sent = 0;
+    this.notSent = 0;
     this.responses = 0;
+    this.unmatchedResponses = 0;
     this.unansweredEvicted = 0;
+    this.disconnectedPending = 0;
     this.noTarget = 0;
     this.results = emptyOutcomeCounts();
     this.staleReasons.clear();
@@ -426,6 +444,7 @@ export class PvpDiagnosticsCollector {
     this.recErrorY.reset();
     this.recErrorDist.reset();
     this.kbTrackingActive = false;
+    this.lastSeenHurtSeq = undefined;
     this.kbImpulses = 0;
     this.postKbCorrections = 0;
     this.postKbXzCorrections = 0;
@@ -463,10 +482,22 @@ export class PvpDiagnosticsCollector {
   }): void {
     if (!this._enabled) return;
     const at = input.now ?? nowMs();
-    this.attempts += 1;
-    if (!input.sent) return;
-    this.sent += 1;
     const hasTarget = typeof input.targetId === 'string' && input.targetId.length > 0;
+    this.attempts += 1;
+    if (!input.sent) {
+      this.notSent += 1;
+      pushBoundedRing(this.attackRing, {
+        actionSeq: input.actionSeq,
+        commandSeq: input.commandSeq,
+        sentAtMs: Math.max(0, at - this.sessionStartedAt),
+        hasTarget,
+        ...(hasTarget ? { targetIdShort: sanitizeShortId(input.targetId) } : {}),
+        ...(input.requestedRenderTick !== undefined ? { requestedRenderTick: input.requestedRenderTick } : {}),
+        result: 'not_sent',
+      }, PVP_DIAG_ATTACK_RING_CAP);
+      return;
+    }
+    this.sent += 1;
     if (!hasTarget) this.noTarget += 1;
     if (this.pendingBySeq.size >= PVP_DIAG_PENDING_CAP) {
       const oldestKey = this.pendingBySeq.keys().next().value;
@@ -504,6 +535,25 @@ export class PvpDiagnosticsCollector {
     });
   }
 
+  noteDisconnected(now = nowMs()): void {
+    if (!this._enabled || this.pendingBySeq.size === 0) return;
+    const atOffset = Math.max(0, now - this.sessionStartedAt);
+    for (const pending of this.pendingBySeq.values()) {
+      this.disconnectedPending += 1;
+      pushBoundedRing(this.attackRing, {
+        actionSeq: pending.actionSeq,
+        commandSeq: pending.commandSeq,
+        sentAtMs: pending.sessionOffsetMs,
+        responseAtMs: atOffset,
+        hasTarget: pending.hasTarget,
+        ...(pending.targetIdShort ? { targetIdShort: pending.targetIdShort } : {}),
+        ...(pending.requestedRenderTick !== undefined ? { requestedRenderTick: pending.requestedRenderTick } : {}),
+        result: 'disconnected',
+      }, PVP_DIAG_ATTACK_RING_CAP);
+    }
+    this.pendingBySeq.clear();
+  }
+
   noteAttackResponse(input: {
     readonly actionSeq: number;
     readonly ok: boolean;
@@ -516,6 +566,7 @@ export class PvpDiagnosticsCollector {
     this.responses += 1;
     const pending = this.pendingBySeq.get(input.actionSeq);
     if (pending) this.pendingBySeq.delete(input.actionSeq);
+    else this.unmatchedResponses += 1;
 
     const responseLatencyMs = pending ? Math.max(0, at - pending.sentAtLocalMs) : undefined;
     if (responseLatencyMs !== undefined) this.attackResponseMs.push(responseLatencyMs);
@@ -604,6 +655,7 @@ export class PvpDiagnosticsCollector {
     readonly ackSeq?: number;
     readonly predictedMeleeKnockback?: boolean;
     readonly snapshotMeleeKnockback?: boolean;
+    readonly hurtSeq?: number;
     readonly now?: number;
   }): void {
     if (!this._enabled) return;
@@ -625,30 +677,42 @@ export class PvpDiagnosticsCollector {
 
     const snapKb = input.snapshotMeleeKnockback;
     const predKb = input.predictedMeleeKnockback;
+    const hasHurtSeq = typeof input.hurtSeq === 'number' && Number.isFinite(input.hurtSeq);
+    const hurtSeqAdvanced = hasHurtSeq
+      && this.lastSeenHurtSeq !== undefined
+      && input.hurtSeq! > this.lastSeenHurtSeq;
     let isPostKb = false;
 
     if (snapKb === true) {
-      if (!this.kbTrackingActive || predKb === false) {
-        if (!this.kbTrackingActive) {
-          this.kbImpulses += 1;
-          this.kbTrackingActive = true;
-        } else if (isCorrection) {
-          // Still inside an active knockback trajectory after the initial impulse.
-          isPostKb = true;
-        }
+      const pureVelocityReimpulseFallback = !hasHurtSeq
+        && this.kbTrackingActive
+        && isCorrection
+        && input.rejectReason === 'speed'
+        && input.error.xz <= 1e-4
+        && input.error.y <= 1e-4
+        && input.error.speed >= 2.0;
+      const isNewImpulse = !this.kbTrackingActive
+        || (hurtSeqAdvanced && isCorrection)
+        || pureVelocityReimpulseFallback;
+      if (isNewImpulse) {
+        this.kbImpulses += 1;
+        this.kbTrackingActive = true;
       } else if (isCorrection) {
+        // Still inside an active knockback trajectory after the initial impulse without a new hit.
         isPostKb = true;
       }
     } else if (snapKb === false) {
-      if (this.kbTrackingActive && isCorrection) {
+      if (this.kbTrackingActive && isCorrection && !hurtSeqAdvanced) {
         // Landing-tick divergence after knockback.
         isPostKb = true;
       }
       this.kbTrackingActive = false;
     } else if (this.kbTrackingActive) {
       // Legacy snapshot without meleeKnockback field: keep tracking until velocity settles.
-      if (isCorrection) isPostKb = true;
+      if (isCorrection && !hurtSeqAdvanced) isPostKb = true;
     }
+
+    if (hasHurtSeq) this.lastSeenHurtSeq = input.hurtSeq;
 
     if (isPostKb && isCorrection) {
       this.postKbCorrections += 1;
@@ -753,9 +817,12 @@ export class PvpDiagnosticsCollector {
       attacks: {
         attempts: this.attempts,
         sent: this.sent,
+        notSent: this.notSent,
         responses: this.responses,
+        unmatchedResponses: this.unmatchedResponses,
         inFlight: this.pendingBySeq.size,
         unansweredEvicted: this.unansweredEvicted,
+        disconnectedPending: this.disconnectedPending,
         noTarget: this.noTarget,
         results: { ...this.results },
         staleReasons,
@@ -778,6 +845,7 @@ export class PvpDiagnosticsCollector {
         errorY: this.recErrorY.summary(),
         errorDist: this.recErrorDist.summary(),
         knockbackImpulses: this.kbImpulses,
+        knockbackImpulsesBasis: 'edge_plus_hurt_seq',
         postKnockbackCorrections: this.postKbCorrections,
         postKnockbackXzCorrections: this.postKbXzCorrections,
         maxPostKnockbackErrorXz: this.maxPostKbErrorXz,

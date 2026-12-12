@@ -1530,6 +1530,7 @@ export class Game {
     });
     client.onDisconnect(() => {
       if (!shouldHandleOnlineClientEvent(this.session?.online?.client, client)) return;
+      if (this.pvpDiag.enabled) this.pvpDiag.noteDisconnected(performance.now());
       this.ui.toast('Сервер недоступен');
       this.disposeSession();
       this.showMainMenu();
@@ -1949,7 +1950,7 @@ export class Game {
         this.claimBoundaries?.show(message);
         return;
       case 'pong':
-        if (typeof message.t === 'number' && Number.isFinite(message.t)) {
+        if (this.pvpDiag.enabled && typeof message.t === 'number' && Number.isFinite(message.t)) {
           this.pvpDiag.noteRtt(performance.now() - message.t);
         }
         if (typeof message.serverNow === 'number' && Number.isFinite(message.serverNow)) {
@@ -2315,7 +2316,7 @@ export class Game {
       if (typeof local.session.commandQueueCompacted === 'number') {
         online.serverQueueCompacted = local.session.commandQueueCompacted;
       }
-      this.pvpDiag.noteServerSessionDiag(local.session);
+      if (this.pvpDiag.enabled) this.pvpDiag.noteServerSessionDiag(local.session);
     }
     const epochChanged = typeof local.movementEpoch === 'number'
       && Number.isFinite(local.movementEpoch)
@@ -2428,6 +2429,7 @@ export class Game {
     }
     this.syncMobileSneakMode(session);
     if (this.pvpDiag.enabled && !forceResync) {
+      const hurtSeq = local.presentation ? presentationHurtSeq(local.presentation) : undefined;
       this.pvpDiag.noteReconcile({
         kind: result.kind,
         rejectReason: result.rejectReason,
@@ -2436,6 +2438,7 @@ export class Game {
         ackSeq: local.inputSeq,
         ...(predictedMeleeKbBefore !== undefined ? { predictedMeleeKnockback: predictedMeleeKbBefore } : {}),
         ...(typeof local.meleeKnockback === 'boolean' ? { snapshotMeleeKnockback: local.meleeKnockback } : {}),
+        ...(hurtSeq !== undefined ? { hurtSeq } : {}),
         now: performance.now(),
       });
     }
@@ -2690,13 +2693,15 @@ export class Game {
     const online = session.online;
     if (!online) return;
     if (message.kind === 'attack') {
-      this.pvpDiag.noteAttackResponse({
-        actionSeq: message.actionSeq,
-        ok: message.ok,
-        ...(message.reason ? { reason: message.reason } : {}),
-        ...(message.combat ? { combat: message.combat } : {}),
-        now: performance.now(),
-      });
+      if (this.pvpDiag.enabled) {
+        this.pvpDiag.noteAttackResponse({
+          actionSeq: message.actionSeq,
+          ok: message.ok,
+          ...(message.reason ? { reason: message.reason } : {}),
+          ...(message.combat ? { combat: message.combat } : {}),
+          now: performance.now(),
+        });
+      }
       const pending = online.lastCombatDiag;
       if (pending?.actionSeq === message.actionSeq) {
         online.lastCombatDiag = {
@@ -6187,11 +6192,12 @@ export class Game {
     const attackPresses = this.input.consumeAttackPresses();
     const attackPressed = attackPresses > 0;
     if (session.online && attackPresses > 0) {
-      const diagNow = this.pvpDiag.enabled ? performance.now() : 0;
-      const cameraLook = this.renderCameraPerspective(session) === 'thirdPersonFront'
-        ? this.frontCameraLook
-        : this.input;
-      const targetRemoteDiag = this.pvpDiag.enabled && remoteTarget
+      const diagEnabled = this.pvpDiag.enabled;
+      const diagNow = diagEnabled ? performance.now() : 0;
+      const cameraLook = diagEnabled
+        ? (this.renderCameraPerspective(session) === 'thirdPersonFront' ? this.frontCameraLook : this.input)
+        : undefined;
+      const targetRemoteDiag = diagEnabled && remoteTarget
         ? session.online.remotes.get(remoteTarget.id)?.diagnostics(diagNow)
         : undefined;
       for (let click = 0; click < attackPresses; click += 1) {
@@ -6214,17 +6220,18 @@ export class Game {
           ...(action.targetId ? { targetId: action.targetId } : {}),
           ...(action.targetRenderTick !== undefined ? { requestedRenderTick: action.targetRenderTick } : {}),
         };
-        if (this.pvpDiag.enabled) {
+        const sent = session.online.client.send(attackMessageFromAttack(action));
+        if (diagEnabled) {
           const eyeOffset = this.pvpDiag.noteCameraEyeSample({
             eye: aim.origin,
             camera: this.camera.position,
-            lookDivergenceRad: angularError(cameraLook.yaw, cameraLook.pitch, aim.yaw, aim.pitch),
+            lookDivergenceRad: angularError(cameraLook!.yaw, cameraLook!.pitch, aim.yaw, aim.pitch),
           });
           if (targetRemoteDiag) this.pvpDiag.noteRemoteInterpSample(targetRemoteDiag);
           this.pvpDiag.noteAttackAttempt({
             actionSeq: action.actionSeq,
             commandSeq: action.commandSeq,
-            sent: true,
+            sent,
             ...(action.targetId ? { targetId: action.targetId } : {}),
             ...(action.targetRenderTick !== undefined ? { requestedRenderTick: action.targetRenderTick } : {}),
             aimYaw: aim.yaw,
@@ -6234,7 +6241,6 @@ export class Game {
             now: diagNow,
           });
         }
-        session.online.client.send(attackMessageFromAttack(action));
       }
     }
     const targetKey = session.target ? `${session.target.x},${session.target.y},${session.target.z}` : undefined;

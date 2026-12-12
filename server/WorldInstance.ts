@@ -314,6 +314,7 @@ export interface PendingMeleeAttack {
   readonly attackerConnectionId: string;
   readonly attackerLifeEpoch: number;
   readonly attackerGamemode: GameMode;
+  readonly attackerGamemodeEpoch: number;
   readonly target?:
     | {
       readonly kind: 'player';
@@ -324,6 +325,8 @@ export interface PendingMeleeAttack {
       readonly movementEpoch: number;
       readonly connectionId: string;
       readonly lifeEpoch: number;
+      readonly gamemode: GameMode;
+      readonly gamemodeEpoch: number;
     }
     | {
       readonly kind: 'mob';
@@ -418,6 +421,7 @@ export class ServerPlayer implements GameplayPlayer {
   movementEpoch = 0;
   /** Increments on each respawn so pending attacks never cross a death/respawn boundary. */
   lifeEpoch = 0;
+  gamemodeEpoch = 0;
   appliedCommandSeq = -1;
   readonly commandQueue = new PlayerCommandQueue();
   lastActionSeq = -1;
@@ -5280,6 +5284,7 @@ export class WorldInstance {
       attackerConnectionId: player.connectionId,
       attackerLifeEpoch: player.lifeEpoch,
       attackerGamemode: player.gamemode,
+      attackerGamemodeEpoch: player.gamemodeEpoch,
     };
     if (action.targetId === undefined || action.targetRenderTick === undefined) return pending;
     const playerTarget = this.players.get(action.targetId);
@@ -5332,6 +5337,8 @@ export class WorldInstance {
           movementEpoch: playerTarget.movementEpoch,
           connectionId: playerTarget.connectionId,
           lifeEpoch: playerTarget.lifeEpoch,
+          gamemode: playerTarget.gamemode,
+          gamemodeEpoch: playerTarget.gamemodeEpoch,
         },
       };
     }
@@ -5413,7 +5420,10 @@ export class WorldInstance {
         combat: this.combatStatus(pending, 'stale', 'attacker_epoch_changed'),
       };
     }
-    if (player.gamemode === 'spectator' && pending.attackerGamemode !== 'spectator') {
+    if (
+      player.gamemode !== pending.attackerGamemode
+      || player.gamemodeEpoch !== pending.attackerGamemodeEpoch
+    ) {
       return {
         ok: false,
         actionSeq: action.actionSeq,
@@ -5454,6 +5464,11 @@ export class WorldInstance {
         staleReason = target.lifeEpoch !== pending.target.lifeEpoch ? 'target_dead_or_respawned' : 'target_dead';
       } else if (target.movementEpoch !== pending.target.movementEpoch) {
         staleReason = 'target_epoch_changed';
+      } else if (
+        target.gamemode !== pending.target.gamemode
+        || target.gamemodeEpoch !== pending.target.gamemodeEpoch
+      ) {
+        staleReason = 'target_gamemode_changed';
       } else if (target.gamemode !== 'survival') {
         staleReason = 'target_gamemode';
       }
@@ -6253,7 +6268,9 @@ export class WorldInstance {
   }
 
   setGameMode(player: ServerPlayer, mode: GameMode): void {
+    const changed = player.gamemode !== mode;
     player.gamemode = mode;
+    if (changed) player.gamemodeEpoch += 1;
     player.controller.creativeFlightAllowed = mode === 'creative' || mode === 'spectator';
     player.controller.noclip = mode === 'spectator';
     if (mode === 'spectator') player.controller.isFlying = true;
@@ -7113,6 +7130,19 @@ export class WorldInstance {
             kind: 'attack',
             reason: 'stale',
             combat: this.combatStatus(pending, 'stale', 'attacker_epoch_changed'),
+          });
+          continue;
+        }
+        if (
+          player.gamemode !== pending.attackerGamemode
+          || player.gamemodeEpoch !== pending.attackerGamemodeEpoch
+        ) {
+          this.sendAttackActionResult(player, action, {
+            ok: false,
+            actionSeq: action.actionSeq,
+            kind: 'attack',
+            reason: 'stale',
+            combat: this.combatStatus(pending, 'stale', 'attacker_gamemode_changed'),
           });
           continue;
         }
