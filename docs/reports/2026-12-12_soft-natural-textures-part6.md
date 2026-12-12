@@ -24,7 +24,7 @@ Ruby is the left bar of the red pair. Titanium is the right bar of the dark blue
 
 ## Grass and biome tint
 
-`vegetationTextureTint` multiplies `grass_block_top` and any `biomeTint: 'grass'` face by the biome color. Plains is `[0.54, 0.9, 0.42]`. A texture that is already green would be tinted a second time. Both new grass images are stored as grayscale albedo (`r = g = b`), so the tint runs once. Opposite edges of the grass top are averaged, so a tiled field does not draw a dark grid. `grass_block_side` and dirt are unchanged.
+`vegetationTextureTint` multiplies `grass_block_top` and any `biomeTint: 'grass'` face by the biome color. Plains is `[0.62, 0.94, 0.30]`: greener and warmer than the earlier `[0.54, 0.9, 0.42]`, with blue kept under red. A texture that is already green would be tinted a second time. Both new grass images are stored as grayscale albedo (`r = g = b`), so the tint runs once. Opposite edges of the grass top are averaged, so a tiled field does not draw a dark grid. `grass_block_side` and dirt are unchanged.
 
 Tall grass is `renderShape: 'cross'`. The bottom of the PNG is the base of the plane (`plantBase = y`). The new bunch is bottom-aligned in the 32×32 tile and grayscale, so it takes the same plains green as the block top. Other plants still use the global tint.
 

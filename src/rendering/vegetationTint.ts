@@ -1,7 +1,11 @@
-const PLAINS_TINT = [0.54, 0.9, 0.42] as const;
-const FOREST_TINT = [0.42, 0.78, 0.36] as const;
-const DESERT_TINT = [0.74, 0.78, 0.4] as const;
-const SNOWY_TINT = [0.52, 0.72, 0.5] as const;
+/**
+ * Warm lawn greens. Grayscale grass and leaves are multiplied by these,
+ * so a high blue channel reads as cold mint. Blue stays under red.
+ */
+const PLAINS_TINT = [0.62, 0.94, 0.30] as const;
+const FOREST_TINT = [0.50, 0.84, 0.24] as const;
+const DESERT_TINT = [0.78, 0.82, 0.28] as const;
+const SNOWY_TINT = [0.58, 0.78, 0.38] as const;
 
 /** Uncolored albedo. Chunk faces and inventory cubes share this. */
 export const WHITE_TINT = [1, 1, 1] as const;

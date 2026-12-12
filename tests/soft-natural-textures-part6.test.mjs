@@ -59,7 +59,9 @@ describe('soft natural texture pack part six', () => {
   });
 
   it('stores grayscale grass for one biome tint and plants the tall grass on the ground', () => {
-    expect(biomeGrassTint(0)).toEqual([0.54, 0.9, 0.42]);
+    const plains = biomeGrassTint(0);
+    expect(plains).toEqual([0.62, 0.94, 0.30]);
+    expect(plains[2]).toBeLessThan(plains[0]);
     const top = image('block/grass_block_top');
     expect(top.width).toBe(32);
     for (let i = 0; i < top.data.length; i += 4) {
