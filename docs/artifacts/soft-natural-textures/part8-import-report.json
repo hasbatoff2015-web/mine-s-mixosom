@@ -1,0 +1,47 @@
+{
+  "integrated": 6,
+  "records": [
+    {
+      "id": "creeper.png",
+      "width": 128,
+      "height": 64,
+      "copied": true,
+      "sha256": "d695f371b366ad279811b38bf21d40bd472cc4f735796f3aee06f3ec598aa54e"
+    },
+    {
+      "id": "skeleton.png",
+      "width": 128,
+      "height": 64,
+      "copied": true,
+      "sha256": "746714e55e05528a431ccc17ac413baf637114d9530bde9f6ac96f21375c76a5"
+    },
+    {
+      "id": "spider.png",
+      "width": 128,
+      "height": 64,
+      "copied": true,
+      "sha256": "ed7da0224ec179ffab6946a2e1abe52f6bffe8b8755eaf27ed895f594de97ae2"
+    },
+    {
+      "id": "nether_skeleton.png",
+      "width": 64,
+      "height": 32,
+      "copied": true,
+      "sha256": "71f75122ba57c1d467d3b22cbab90a4079c214ecaad5f9e4dac69719daab1838"
+    },
+    {
+      "id": "mutant_zombie.png",
+      "width": 128,
+      "height": 128,
+      "copied": true,
+      "sha256": "a852a034a22887f5a3cbb7f2d1d89bc9599d3dba6cb20e21a130a3f429f0bb2d"
+    },
+    {
+      "id": "zombie.png",
+      "width": 128,
+      "height": 128,
+      "copied": false,
+      "sha256": "5abaf3c7591381297d463ea9a50fb1029c977c6c0b2a3ed9e8498012c8e87546"
+    }
+  ]
+}
