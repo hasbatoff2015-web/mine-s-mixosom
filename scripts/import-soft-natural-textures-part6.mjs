@@ -203,6 +203,11 @@ function luminance(r, g, b) {
   return Math.round(r * 0.299 + g * 0.587 + b * 0.114);
 }
 
+function liftGrass(value, inMin, inMax, outMin, outMax) {
+  const t = Math.max(0, Math.min(1, (value - inMin) / (inMax - inMin)));
+  return Math.round(outMin + t * (outMax - outMin));
+}
+
 function grassTop(image) {
   const size = 32;
   const gray = Array.from({ length: size }, () => new Uint8Array(size));
@@ -228,7 +233,7 @@ function grassTop(image) {
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const to = (y * size + x) * 4;
-      data[to] = data[to + 1] = data[to + 2] = gray[y][x];
+      data[to] = data[to + 1] = data[to + 2] = liftGrass(gray[y][x], 92, 138, 175, 240);
       data[to + 3] = 255;
     }
   }
@@ -241,7 +246,8 @@ function tallGrass(image) {
   for (let i = 0; i < fitted.data.length; i += 4) {
     if (!fitted.data[i + 3]) continue;
     const gray = luminance(fitted.data[i], fitted.data[i + 1], fitted.data[i + 2]);
-    fitted.data[i] = fitted.data[i + 1] = fitted.data[i + 2] = gray;
+    const lifted = liftGrass(gray, 55, 188, 140, 240);
+    fitted.data[i] = fitted.data[i + 1] = fitted.data[i + 2] = lifted;
   }
   return fitted;
 }

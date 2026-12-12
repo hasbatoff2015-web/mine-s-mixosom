@@ -87,7 +87,7 @@
       "before": "docs/artifacts/soft-natural-textures/part6-before/textures/block/grass_block_top.png",
       "width": 32,
       "height": 32,
-      "sha256": "34ca29342891946c637b76204931ad3d4813f13b1afec5017cf036832e35c240"
+      "sha256": "8aefbedc710b1d9fe02a77db07bdcd45aa96e8962ab7a2f0e70eda847f44dfb3"
     },
     {
       "id": "block/tall_grass",
@@ -95,7 +95,7 @@
       "before": "docs/artifacts/soft-natural-textures/part6-before/textures/block/tall_grass.png",
       "width": 32,
       "height": 32,
-      "sha256": "c669145c60057b958ee6b5711007014019bf29c211e94d07d494fdf3a92626a7"
+      "sha256": "90959279a22dff0a3faa340a0fa6496c5cdea53916cb14d51f842558eccc8ae6"
     },
     {
       "id": "block/cobweb",

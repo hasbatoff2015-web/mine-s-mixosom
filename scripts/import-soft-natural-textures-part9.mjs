@@ -181,20 +181,23 @@ function buildChicken(source, original) {
   const data = Buffer.from(original.data);
   const dst = { width: original.width, height: original.height, data, color: 6 };
   const head = faces([0, 0], [4, 6, 3]);
-  const headRow = { x: 112, y: 153, w: 614, h: 182 };
-  const [left, front, right, back] = sliceRow(headRow, [3, 4, 3, 4]);
-  paintFace(source, left, dst, head.left);
-  paintFace(source, front, dst, head.front);
-  paintFace(source, right, dst, head.right);
-  paintFace(source, back, dst, head.back);
+  // The source head is a cross: side arms, a center face with both eyes, and a comb above.
+  // It is not a 3+4+3+4 box strip. Slicing that strip pushed one eye onto the right face.
+  const side = { x: 112, y: 153, w: 200, h: 182 };
+  const face = { x: 313, y: 153, w: 208, h: 252 };
+  const otherSide = { x: 521, y: 153, w: 205, h: 182 };
+  paintFace(source, side, dst, head.left);
+  paintFace(source, face, dst, head.front);
+  paintFace(source, otherSide, dst, head.right);
+  paintFace(source, side, dst, head.back);
   paintFace(source, { x: 313, y: 10, w: 207, h: 143 }, dst, head.top);
-  paintFace(source, { x: front.x, y: front.y + Math.floor(front.h * 0.72), w: front.w, h: Math.floor(front.h * 0.28) }, dst, head.bottom);
+  paintFace(source, { x: 313, y: 405, w: 207, h: 70 }, dst, head.bottom);
   const beak = faces([14, 0], [4, 2, 2]);
   const wattle = faces([14, 4], [2, 2, 2]);
-  paintFace(source, { x: 500, y: 335, w: 180, h: 90 }, dst, beak.front);
-  paintFace(source, { x: 500, y: 335, w: 180, h: 90 }, dst, beak.left);
-  paintFace(source, { x: 500, y: 335, w: 180, h: 90 }, dst, beak.right);
-  paintFace(source, { x: 548, y: 405, w: 210, h: 72 }, dst, wattle.front);
+  const beakSrc = { x: 349, y: 229, w: 139, h: 65 };
+  const wattleSrc = { x: 382, y: 294, w: 70, h: 74 };
+  for (const part of Object.values(beak)) paintFace(source, beakSrc, dst, part);
+  for (const part of Object.values(wattle)) paintFace(source, wattleSrc, dst, part);
   const body = faces([0, 9], [6, 8, 6]);
   const bodyRow = { x: 86, y: 511, w: 1157, h: 256 };
   const [bLeft, bFront, bRight, bBack] = sliceRow(bodyRow, [1, 1, 1, 1]);
