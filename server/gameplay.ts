@@ -233,6 +233,8 @@ export type SequencedMeleeTarget =
   };
 
 export interface SequencedMeleeOptions {
+  readonly presentedEye?: boolean;
+  readonly cartId?: string;
   readonly attackerPose: CombatPoseSample;
   readonly target?: SequencedMeleeTarget;
   /** Missing player hint preserves mob/minecart/block attacks, without target fallback. */
@@ -1416,6 +1418,19 @@ export class ServerGameplay {
       ? viewDirectionFromLook(clickLook.yaw, clickLook.pitch, this.tmpDir)
       : player.controller.viewDirection(this.tmpDir);
 
+    // The historic ray and the current eye must both see the contact through today's blocks.
+    const occluded = (distance: number): boolean => {
+      const block = this.world.raycast(origin, direction, distance);
+      if (block && block.distance + 1e-7 < distance) return true;
+      if (!options?.presentedEye) return false;
+      const current = player.controller.eyePosition();
+      const delta = origin.clone().addScaledVector(direction, distance).sub(current);
+      const length = delta.length();
+      if (length <= 1e-7) return false;
+      const obstacle = this.world.raycast(current, delta.normalize(), length);
+      return Boolean(obstacle && obstacle.distance + 1e-7 < length);
+    };
+
     if (options?.target?.kind === 'player') {
       const target = options.target.player;
       if (target.id === player.id || !target.connected || target.survival.dead
@@ -1426,8 +1441,7 @@ export class ServerGameplay {
       if (!playerHit || playerHit.distance < 0) return { result: 'miss', ...timeline };
       const distance = playerHit.distance;
       if (distance > 3) return { result: 'out_of_reach', distance, ...timeline };
-      const blockHit = this.world.raycast(origin, direction, distance);
-      if (blockHit && blockHit.distance + 1e-7 < distance) {
+      if (occluded(distance)) {
         return { result: 'occluded', distance, ...timeline };
       }
       const result = this.meleePlayer(player, target, options.attackerPose, options.itemSlot);
@@ -1441,13 +1455,13 @@ export class ServerGameplay {
       if (!mobHit || mobHit.distance < 0) return { result: 'miss', ...timeline };
       const distance = mobHit.distance;
       if (distance > 3) return { result: 'out_of_reach', distance, ...timeline };
-      const blockHit = this.world.raycast(origin, direction, distance);
-      if (blockHit && blockHit.distance + 1e-7 < distance) {
+      if (occluded(distance)) {
         return { result: 'occluded', distance, ...timeline };
       }
       return { result: this.meleeMob(player, targetMob, options.attackerPose, options.itemSlot), distance, ...timeline };
     }
 
+    if (options?.presentedEye && !options.cartId) return { result: 'miss' };
     const blockHit = this.world.raycast(origin, direction, PLAYER_REACH);
     const cartHit = this.minecarts.raycast(origin, direction, PLAYER_REACH, player.ridingCartId);
     const mobHit = this.mobs.raycast(origin, direction, Math.min(3, PLAYER_REACH));
@@ -1462,6 +1476,10 @@ export class ServerGameplay {
       return { result: this.meleePlayer(player, playerHit.player), targetId: playerHit.player.id, distance: playerHit.distance };
     }
     const attack = resolvePlayerAttackTarget(blockHit, cartHit, mobHit, player.ridingCartId);
+    if (options?.presentedEye) {
+      if (attack?.kind !== 'minecart' || attack.cart.id !== options.cartId) return { result: 'miss' };
+      if (occluded(attack.distance)) return { result: 'occluded', distance: attack.distance };
+    }
     if (attack?.kind === 'mob' && mobHit) {
       return { result: this.meleeMob(player, mobHit.mob, options?.attackerPose), distance: mobHit.distance };
     }

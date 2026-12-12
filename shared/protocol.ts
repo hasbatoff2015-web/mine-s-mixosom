@@ -2802,6 +2802,20 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         && kind !== 'entity_use') {
         return { error: 'action.kind invalid' };
       }
+      const framed = kind === 'attack' && (raw.eyeAlpha !== undefined || raw.movementEpoch !== undefined || raw.cartId !== undefined);
+      if (kind === 'attack' && (
+        (raw.yaw !== undefined && !finite(raw.yaw)) || (raw.pitch !== undefined && !finite(raw.pitch))
+        || (raw.selectedSlot !== undefined && (!Number.isInteger(raw.selectedSlot) || !finite(raw.selectedSlot)
+          || raw.selectedSlot < 0 || raw.selectedSlot > 8))
+      )) return { error: 'action.attack invalid' };
+      if (framed && (!finite(raw.eyeAlpha) || raw.eyeAlpha < 0 || raw.eyeAlpha > 1
+        || optionalSeq(raw.movementEpoch) === undefined || !finite(raw.yaw) || !finite(raw.pitch)
+        || Math.abs(raw.pitch) > Math.PI / 2 || raw.selectedSlot === undefined
+        || (raw.cartId !== undefined && (raw.cartId !== optionalString(raw.cartId, 64) || raw.targetId !== undefined))
+        || (raw.targetId !== undefined && raw.targetId !== optionalString(raw.targetId, 64))
+        || (raw.targetId === undefined) !== (raw.targetRenderTick === undefined))) {
+        return { error: 'action.melee frame invalid' };
+      }
       const intent = parseIntentFields(raw);
       if ('error' in intent) return intent;
       const targetX = optionalInteger(raw.targetX ?? raw.x);
@@ -2821,6 +2835,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         actionSeq,
         commandSeq,
         kind,
+        ...(framed ? { eyeAlpha: raw.eyeAlpha as number, movementEpoch: raw.movementEpoch as number,
+          cartId: optionalString(raw.cartId, 64) } : {}),
         ...intent,
         ...(targetX !== undefined ? { targetX } : {}),
         ...(targetY !== undefined ? { targetY } : {}),

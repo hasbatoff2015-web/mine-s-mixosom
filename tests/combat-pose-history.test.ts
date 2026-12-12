@@ -5,6 +5,7 @@ import {
   combatPoseAtTick,
   combatPoseForCommand,
   recordCombatPose,
+  presentedAttackPose,
   rewindCombatPose,
   type CombatPoseSample,
 } from '../server/combatPoseHistory';
@@ -76,5 +77,30 @@ describe('authoritative combat pose history', () => {
     expect(combatPoseAtTick(history, 10.5)).toBeUndefined();
     expect(rewindCombatPose(history, 10.5, 12)).toBeUndefined();
     expect(rewindCombatPose(history, 11, 12)?.aabb.minX).toBeCloseTo(99.7);
+  });
+});
+
+describe('presented attack eye', () => {
+  const identity = { connectionId: 'live', lifeEpoch: 1, dimension: 'overworld', movementEpoch: 2, gamemodeEpoch: 4 };
+  const a = { ...sample(25, 6, 1), ...identity };
+  const b = { ...sample(26, 7, 1.35), ...identity, positionY: 0.4, eyeY: 1.7 };
+  const c = { ...sample(27, 8, 1.7), ...identity, sprinting: true, fallDistance: 1 };
+
+  it('uses the displayed stance and leaves the combat state of C intact', () => {
+    const pose = presentedAttackPose([a, b, c], c, 0.5, identity)!;
+    expect(pose.eyeX).toBeCloseTo(1.175);
+    expect(pose.eyeY).toBeCloseTo(1.5);
+    expect(pose).toMatchObject({ commandSeq: 8, positionX: 1.7, sprinting: true, fallDistance: 1 });
+    expect(c.eyeX).toBe(1.7);
+  });
+
+  it('never brackets across sticky inputs, gaps or any lifecycle transition', () => {
+    for (const patch of [
+      { connectionId: 'old' }, { dimension: 'nether' }, { lifeEpoch: 0 }, { movementEpoch: 1 },
+      { gamemodeEpoch: 3 }, { dead: true }, { commandBoundary: false }, { commandSeq: 12 }, { serverTick: 24 },
+    ]) {
+      expect(presentedAttackPose([{ ...a, ...patch }, b, c], c, 0.5, identity)).toBeUndefined();
+      expect(presentedAttackPose([a, { ...b, ...patch }, c], c, 0.5, identity)).toBeUndefined();
+    }
   });
 });

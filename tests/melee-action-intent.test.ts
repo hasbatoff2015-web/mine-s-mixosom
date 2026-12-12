@@ -73,3 +73,27 @@ describe('online melee action intent', () => {
     expect(gameSource).toContain('lastEntityUseDiag');
   });
 });
+
+describe('presented eye on the wire', () => {
+  const valid = attackMessageFromAttack(captureAttack(
+    { actionSeq: 9, inputSeq: 12, selectedSlot: 2 }, { yaw: 0.4, pitch: -0.5 },
+    { id: 'B', renderTick: 64.5 }, { eyeAlpha: 0.25, movementEpoch: 5 },
+  ));
+
+  it('round-trips the frame binding but strips client positions and hit claims', () => {
+    const parsed = parseClientMessage({ ...valid, eyeX: 9, eyeY: 9, eyeZ: 9, origin: { x: 9 }, hit: true });
+    expect(parsed).toEqual(valid);
+  });
+
+  it('rejects malformed or partial frame packets before simulation', () => {
+    for (const patch of [
+      { eyeAlpha: -0.001 }, { eyeAlpha: 1.001 }, { eyeAlpha: null }, { eyeAlpha: undefined },
+      { movementEpoch: undefined }, { movementEpoch: -1 }, { movementEpoch: 3.5 },
+      { pitch: Math.PI }, { yaw: undefined }, { selectedSlot: 9 }, { selectedSlot: 1.5 },
+      { cartId: 'cart' }, { targetRenderTick: undefined }, { targetId: 'a'.repeat(65) },
+      ...['actionSeq', 'commandSeq', 'eyeAlpha', 'movementEpoch', 'yaw', 'pitch', 'targetRenderTick'].flatMap(
+        key => [NaN, Infinity, -Infinity].map(value => ({ [key]: value })),
+      ),
+    ]) expect(parseClientMessage({ ...valid, ...patch })).toHaveProperty('error');
+  });
+});

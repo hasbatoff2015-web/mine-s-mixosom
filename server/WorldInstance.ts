@@ -286,6 +286,8 @@ import { sessionTokenFingerprint } from '../shared/sessionFingerprint';
 import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
 import {
   classifyRewindFailure,
+  presentedAttackPose,
+  sameCombatIdentity,
   combatPoseForCommand,
   MAX_PENDING_BOW_ACTIONS,
   MAX_PENDING_BOW_TICKS,
@@ -307,6 +309,8 @@ export interface ConnectedSink {
 }
 
 export interface PendingMeleeAttack {
+  readonly heldItemId?: string;
+  readonly heldInstanceId?: string;
   readonly action: AttackAction;
   readonly receivedServerTick: number;
   readonly attackerDimension: DimensionId;
@@ -430,6 +434,7 @@ export class ServerPlayer implements GameplayPlayer {
   readonly actionPoseHistory: ActionPoseSample[] = [];
   readonly combatPoseHistory: CombatPoseSample[] = [];
   readonly pendingAttacks: PendingMeleeAttack[] = [];
+  lastMeleeFrame?: { command: number; alpha: number };
   readonly pendingBowReleases: PendingBowRelease[] = [];
   readonly pendingEntityUses: PendingEntityUse[] = [];
   readonly bowReleaseCommandStates = new Map<number, ReceivedBowReleaseState>();
@@ -5212,6 +5217,9 @@ export class WorldInstance {
     if (this.duels.blocksCombatIntent(player.id, 'melee')) {
       return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'duel' } };
     }
+    if (!Number.isSafeInteger(action.actionSeq) || action.actionSeq < 0) {
+      return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'invalid' } };
+    }
     if (!this.acceptActionSeq(player, action.actionSeq)) {
       return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'duplicate' } };
     }
@@ -5226,6 +5234,24 @@ export class WorldInstance {
       || (action.targetRenderTick !== undefined && !Number.isFinite(action.targetRenderTick))
       || action.targetId === player.id) {
       return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'invalid' } };
+    }
+    // Network ingress requires the complete frame. Unframed internal callers retain exact boundary semantics.
+    if (action.eyeAlpha !== undefined || action.movementEpoch !== undefined || action.cartId !== undefined) {
+      const alpha = action.eyeAlpha;
+      const previous = player.lastMeleeFrame;
+      const command = player.commandQueue.find(action.commandSeq);
+      const current = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
+      if (alpha === undefined || !Number.isFinite(alpha) || alpha < 0 || alpha > 1
+        || (previous?.command === action.commandSeq && previous.alpha > alpha)
+        || action.movementEpoch !== player.movementEpoch || action.commandSeq !== player.lastInputSeq
+        || !command || command.selectedSlot !== action.selectedSlot
+        || (current && current.serverTick !== this.tickNumber)
+        || !Number.isFinite(action.yaw) || action.pitch === undefined || !Number.isFinite(action.pitch)
+        || Math.abs(action.pitch) > Math.PI / 2
+        || (action.cartId !== undefined && action.targetId !== undefined)) {
+        return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'invalid' } };
+      }
+      player.lastMeleeFrame = { command: action.commandSeq, alpha };
     }
     const pending = this.capturePendingMeleeAttack(player, action);
     if ('ok' in pending) return { status: 'resolved', result: pending };
@@ -5276,8 +5302,11 @@ export class WorldInstance {
     player: ServerPlayer,
     action: AttackAction,
   ): PendingMeleeAttack | ActionResult {
+    const held = player.inventory.getSlot(action.selectedSlot);
     const pending: PendingMeleeAttack = {
-      action,
+      action: { ...action },
+      heldItemId: held?.itemId,
+      heldInstanceId: readItemInstanceId(held),
       receivedServerTick: this.tickNumber,
       attackerDimension: player.dimension,
       attackerMovementEpoch: player.movementEpoch,
@@ -5325,6 +5354,17 @@ export class WorldInstance {
           reason: 'stale',
           combat: this.combatStatus(pending, 'stale', staleReason),
         };
+      }
+      if (action.eyeAlpha !== undefined) {
+        const tick = action.targetRenderTick;
+        const valid = (t: number) => playerTarget.combatPoseHistory.some(sample =>
+          sample.serverTick === t && sameCombatIdentity(sample, playerTarget));
+        if (!valid(Math.floor(tick)) || !valid(Math.ceil(tick))) {
+          return {
+            ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'stale',
+            combat: this.combatStatus(pending, 'stale', 'target_epoch_changed'),
+          };
+        }
       }
       return {
         ...pending,
@@ -5440,6 +5480,24 @@ export class WorldInstance {
         reason: 'duel',
       };
     }
+    if (action.eyeAlpha !== undefined) {
+      const held = player.inventory.getSlot(action.selectedSlot);
+      if (attackerPose.selectedSlot !== action.selectedSlot || player.selectedSlot !== action.selectedSlot
+        || held?.itemId !== pending.heldItemId || readItemInstanceId(held) !== pending.heldInstanceId) {
+        return {
+          ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'slot',
+          combat: this.combatStatus(pending, 'stale', 'slot_stale'),
+        };
+      }
+      const presented = presentedAttackPose(player.combatPoseHistory, attackerPose, action.eyeAlpha, player);
+      if (!presented || attackerPose.serverTick !== this.tickNumber) {
+        return {
+          ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'stale',
+          combat: this.combatStatus(pending, 'stale', 'command_boundary_missing'),
+        };
+      }
+      attackerPose = presented;
+    }
     const slot = this.resolveActionSlot(player, action.commandSeq, action.selectedSlot);
     if (!slot.ok) {
       return {
@@ -5483,6 +5541,7 @@ export class WorldInstance {
       }
       const combat = this.gp(player).attack(player, [...this.players.values()], {
         attackerPose,
+        presentedEye: action.eyeAlpha !== undefined,
         clickLook: clickLookFromAction(action, attackerPose),
         itemSlot: slot.value,
         target: {
@@ -5513,6 +5572,7 @@ export class WorldInstance {
       }
       const combat = this.gp(player).attack(player, [...this.players.values()], {
         attackerPose,
+        presentedEye: action.eyeAlpha !== undefined,
         clickLook: clickLookFromAction(action, attackerPose),
         itemSlot: slot.value,
         target: {
@@ -5536,6 +5596,8 @@ export class WorldInstance {
       clickLook: clickLookFromAction(action, attackerPose),
       itemSlot: slot.value,
       allowCurrentPlayerTargets: false,
+      presentedEye: action.eyeAlpha !== undefined,
+      cartId: action.cartId,
     });
     this.flushBlockChanges();
     this.flushPlayerInventory(player);
@@ -6776,6 +6838,7 @@ export class WorldInstance {
   }
 
   private resetConnectionInput(player: ServerPlayer): void {
+    player.lastMeleeFrame = undefined;
     player.lastInputSeq = inputSeqAfterReconnect();
     player.appliedCommandSeq = -1;
     player.lastActionSeq = -1;
@@ -7037,6 +7100,10 @@ export class WorldInstance {
         yaw: player.controller.yaw,
         pitch: player.controller.pitch,
         selectedSlot: player.selectedSlot,
+        connectionId: player.connectionId,
+        dimension: player.dimension,
+        lifeEpoch: player.lifeEpoch,
+        gamemodeEpoch: player.gamemodeEpoch,
         movementEpoch: player.movementEpoch,
         ...(player.bowReleaseBoundaryThisTick ? { bowRelease: player.bowReleaseBoundaryThisTick } : {}),
         aabb: { ...aabb },
@@ -7943,7 +8010,13 @@ export class WorldInstance {
 
   private refreshCommandProtection(player: ServerPlayer): void {
     const seqs = new Set<number>();
-    for (const pending of player.pendingAttacks) seqs.add(pending.action.commandSeq);
+    for (const { action } of player.pendingAttacks) {
+      seqs.add(action.commandSeq);
+      if (action.eyeAlpha !== undefined) {
+        seqs.add(action.commandSeq - 1);
+        seqs.add(action.commandSeq - 2);
+      }
+    }
     for (const pending of player.pendingBowReleases) seqs.add(pending.action.commandSeq);
     for (const pending of player.pendingEntityUses) seqs.add(pending.action.commandSeq);
     for (const seq of player.bowReleaseCommandStates.keys()) seqs.add(seq);

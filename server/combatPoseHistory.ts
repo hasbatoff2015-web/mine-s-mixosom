@@ -42,6 +42,10 @@ export interface CombatPoseSample {
   readonly riding: boolean;
   /** Movement epoch of this sample. Rewind never crosses a teleport. */
   readonly movementEpoch?: number;
+  readonly connectionId?: string;
+  readonly dimension?: string;
+  readonly lifeEpoch?: number;
+  readonly gamemodeEpoch?: number;
 }
 
 export interface RewoundCombatPose {
@@ -156,4 +160,38 @@ export function classifyRewindFailure(
     return 'target_epoch_changed';
   }
   return 'target_pose_unavailable';
+}
+
+interface CombatIdentity {
+  readonly movementEpoch: number;
+  readonly connectionId: string;
+  readonly dimension: string;
+  readonly lifeEpoch: number;
+  readonly gamemodeEpoch: number;
+}
+
+export function sameCombatIdentity(sample: CombatPoseSample, player: CombatIdentity): boolean {
+  return sample.connectionId === player.connectionId && sample.movementEpoch === player.movementEpoch
+    && sample.lifeEpoch === player.lifeEpoch && sample.gamemodeEpoch === player.gamemodeEpoch
+    && sample.dimension === player.dimension;
+}
+
+/** C is the first input after the click. Only eyes change, never crit, sprint or knockback state.
+ * Require adjacent server ticks as well as command IDs. Sticky repeats and gaps fail closed.
+ */
+export function presentedAttackPose(
+  history: readonly CombatPoseSample[], boundary: CombatPoseSample, alpha: number, player: CombatIdentity,
+): CombatPoseSample | undefined {
+  if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1 || !boundary.commandBoundary
+    || !sameCombatIdentity(boundary, player) || boundary.dead) return undefined;
+  const from = combatPoseForCommand(history, boundary.commandSeq - 2);
+  const to = combatPoseForCommand(history, boundary.commandSeq - 1);
+  if (!from || !to || from.dead || to.dead || !sameCombatIdentity(from, player) || !sameCombatIdentity(to, player)
+    || from.serverTick + 1 !== to.serverTick || to.serverTick + 1 !== boundary.serverTick) return undefined;
+  return {
+    ...boundary,
+    eyeX: from.positionX + (to.positionX - from.positionX) * alpha,
+    eyeY: from.positionY + (to.positionY - from.positionY) * alpha + (to.eyeY - to.positionY),
+    eyeZ: from.positionZ + (to.positionZ - from.positionZ) * alpha,
+  };
 }

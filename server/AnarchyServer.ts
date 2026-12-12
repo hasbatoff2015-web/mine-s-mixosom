@@ -772,7 +772,11 @@ export class AnarchyServer {
           });
           return;
         }
-        this.world.attack(player);
+        // Protocol v4 bare clicks retain presentation only. No unbound damage path.
+        if (!player.survival.dead && player.gamemode !== 'spectator') player.presentSwing();
+        if (message.actionSeq !== undefined) this.world.sendTo(player, {
+          type: 'action_result', actionSeq: message.actionSeq, kind: 'attack', ok: false, reason: 'invalid',
+        });
         return;
       case 'pickup':
         this.world.pickup(player);
@@ -893,12 +897,20 @@ export class AnarchyServer {
         return;
       }
     } else {
+      if (message.eyeAlpha === undefined || message.movementEpoch === undefined) {
+        this.world.sendTo(player, {
+          type: 'action_result', actionSeq: message.actionSeq, kind: 'attack', ok: false,
+          reason: this.world.acceptClientActionSeq(player, message.actionSeq) ? 'invalid' : 'duplicate',
+        });
+        return;
+      }
       this.world.handleSequencedAttack(player, {
         kind: 'attack',
         actionSeq: message.actionSeq,
         commandSeq: message.commandSeq,
-        // Sequenced melee must carry the captured slot. The dedicated legacy
-        // attack message remains the current-state compatibility path.
+        eyeAlpha: message.eyeAlpha,
+        movementEpoch: message.movementEpoch,
+        cartId: message.cartId,
         selectedSlot: message.selectedSlot ?? -1,
         ...(message.yaw !== undefined ? { yaw: message.yaw } : {}),
         ...(message.pitch !== undefined ? { pitch: message.pitch } : {}),
