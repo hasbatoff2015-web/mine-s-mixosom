@@ -1,5 +1,10 @@
 # Roadmap
 
+## PvP · 2026-12-13
+
+- [x] Этап 2. Отдельные клики и касания, выбор в показанном кадре, реконструкция глаз и негативные проверки сервера. [Отчёт](reports/2026-12-13_pvp-hit-registration-stage2.md).
+- [ ] Следующий этап по отдельному заданию. Измерить возраст снимков при джиттере, паузах доставки и пропуске команд. Сопоставить результаты с ручными дуэлями.
+
 ## 2026-12-11: Announcement boards
 
 - [x] Operator-only `announcement_board`, 4×3 wall object, HTTP image publish, live socket invalidation, per-world files.
