@@ -18,6 +18,7 @@
 - [x] Integrate the 14 part-four food sprites at 32×32 with hard alpha, using the existing generated-item mesh. Poses, scale, thickness, and food gameplay stay unchanged.
 - [x] Integrate the 42 part-five sprites: 41 item icons plus the minecart UV, with bow grips aligned, buckets sharing one footprint, and the minecart alpha mask unchanged.
 - [x] Part six: separate bow icon, aligned potions, ruby and titanium ingots, arrow icons, grayscale grass, full-cell cobweb, chest lid trim, and one crafting-table side texture.
+- [x] Recolor the 35 tool icons in place. Silhouettes stay on the original alpha masks.
 - [ ] Await owner visual review. Not merged and not deployed. The inventory GUI texture still needs a specific note.
 
 ## 2026-12-05: Unified game menu redesign
