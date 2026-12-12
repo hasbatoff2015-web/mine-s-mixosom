@@ -34,6 +34,7 @@ import { TextureAtlas, type AtlasTile, BED_SHEET_KEY } from './TextureAtlas';
 import { bindEntityLightReceiver, createEntityMaterial } from './worldLighting';
 import { vegetationTextureTint, WHITE_TINT } from './vegetationTint';
 import { CHEST_TEXTURE_KEY, chestTextureKeyForBlock, createClosedChestGeometry } from './chestModel';
+import { ENCHANTING_TABLE_HEIGHT } from '../world/blockGeometry';
 
 interface AtlasSource {
   readonly texture: THREE.Texture;
@@ -564,18 +565,30 @@ export class ItemVisualFactory {
     const uvs: number[] = [];
     const colors: number[] = [];
     const indices: number[] = [];
+    const table = block.renderShape === 'enchanting_table';
+    const height = table ? ENCHANTING_TABLE_HEIGHT : 1;
+    const tableBox: LocalBox = { minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: height, maxZ: 1 };
     let vegetation = false;
     for (const face of CUBE_FACES) {
       const base = positions.length / 3;
       const tint = this.faceTint(block, face.texture);
       if (tint !== WHITE_TINT) vegetation = true;
       for (const corner of face.corners) {
-        positions.push(corner[0] - 0.5, corner[1] - 0.5, corner[2] - 0.5);
+        positions.push(corner[0] - 0.5, corner[1] * height - 0.5, corner[2] - 0.5);
         normals.push(...face.normal);
         colors.push(tint[0], tint[1], tint[2]);
       }
       const tile = this.atlas?.tile(this.textureForFace(block, face.texture)) ?? FULL_TILE;
-      uvs.push(tile.u0, tile.v0, tile.u1, tile.v0, tile.u1, tile.v1, tile.u0, tile.v1);
+      if (!table) {
+        uvs.push(tile.u0, tile.v0, tile.u1, tile.v0, tile.u1, tile.v1, tile.u0, tile.v1);
+      } else {
+        const rect = heldLocalFaceUv(face.normal, tableBox);
+        const u0 = lerp(tile.u0, tile.u1, rect[0]);
+        const v0 = lerp(tile.v0, tile.v1, rect[1]);
+        const u1 = lerp(tile.u0, tile.u1, rect[2]);
+        const v1 = lerp(tile.v0, tile.v1, rect[3]);
+        uvs.push(u0, v0, u1, v0, u1, v1, u0, v1);
+      }
       indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
     geometry = new THREE.BufferGeometry();

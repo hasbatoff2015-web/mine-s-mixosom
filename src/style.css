@@ -760,6 +760,8 @@ textarea,
 }
 
 .slot img {
+  position: relative;
+  z-index: 0;
   width: 78%;
   height: 78%;
   object-fit: contain;
@@ -769,6 +771,7 @@ textarea,
 
 .slot .count {
   position: absolute;
+  z-index: 2;
   right: 3px;
   bottom: 0;
   color: #fff;
@@ -4033,6 +4036,7 @@ textarea,
 .mc-panel .mc-slot .count,
 .mc-recipe-btn .count {
   position: absolute;
+  z-index: 2;
   right: calc(1px * var(--mc-ui-scale));
   bottom: 0;
   color: #fff;
@@ -7310,11 +7314,11 @@ textarea,
 .mc-slot.enchanted,
 .mc-enchant-preview {
   position: relative;
-  overflow: hidden;
 }
 
 .enchant-glint {
   position: absolute;
+  z-index: 1;
   left: 50%;
   top: 50%;
   width: 78%;
@@ -7330,7 +7334,6 @@ textarea,
   );
   background-size: 16px 16px;
   background-repeat: repeat;
-  mix-blend-mode: screen;
   -webkit-mask-image: var(--enchant-mask);
   mask-image: var(--enchant-mask);
   -webkit-mask-mode: alpha;

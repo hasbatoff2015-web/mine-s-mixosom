@@ -22,3 +22,14 @@ export function effectiveMaxDurability(stack: { readonly itemId: string; readonl
   if (!hasEnchantment(stack, 'durability')) return base;
   return Math.round(base * DURABILITY_MULTIPLIER);
 }
+
+/**
+ * Remaining HP after the maximum grows. `current / oldMaximum` is kept, then
+ * rounded and clamped to `1..newMaximum` so a damaged item cannot come out broken.
+ * Non-finite input is returned unchanged so `createItemStack` can reject it.
+ */
+export function scaleRemainingDurability(current: number, oldMaximum: number, newMaximum: number): number {
+  if (!(oldMaximum > 0) || !(newMaximum > 0) || !Number.isFinite(current)) return current;
+  const scaled = Math.round((current / oldMaximum) * newMaximum);
+  return Math.min(newMaximum, Math.max(1, scaled));
+}

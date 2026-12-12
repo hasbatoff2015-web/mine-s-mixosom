@@ -197,8 +197,8 @@ export function itemHeldMeshKind(itemOrId: string | ItemDefinition): ItemHeldMes
     case 'chain':
     case 'farmland':
     case 'bed':
+      return 'special_model';
     case 'enchanting_table':
-      return 'block_cube';
     case 'cube':
       return 'block_cube';
   }

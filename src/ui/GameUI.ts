@@ -8,7 +8,7 @@ import {
 } from '../inventory';
 import { creativeCatalogItems, getItemDefinition, tryGetItemDefinition, readBookContent, sanitizeBookDraft, MAX_BOOK_PAGES, type BookContent } from '../items';
 import { applyInventoryUiAction, craftSlotCount, type InventoryUiState } from '../inventory/inventoryUiAction';
-import { enchantmentDisplayName, enchantPanelView, getItemEnchantment } from '../enchanting';
+import { enchantmentTooltipHint, enchantPanelView, getItemEnchantment } from '../enchanting';
 import { stampInventoryIntent } from '../net/inventoryIntent';
 import { referralIntentCode, referralLinkFromApp, settleReferralIntent } from '../yandex/referralIntent';
 import { itemMergeIdentity, itemStackSignature, quickMoveMatchingSourceKeys, splitDestinationIndex } from '../inventory/inventoryActions';
@@ -4260,11 +4260,12 @@ export class GameUI {
 
   private enchantPreviewHtml(stack: ItemStack): string {
     const enchantment = getItemEnchantment(stack);
-    const name = enchantment
-      ? `${getItemDefinition(stack.itemId).name} — ${enchantmentDisplayName(enchantment)}`
-      : getItemDefinition(stack.itemId).name;
     const glint = enchantment ? this.enchantGlintHtml(stack.itemId) : '';
-    return `<div class="mc-enchant-preview"${this.itemHoverAttrs(stack.itemId, name)}><img src="${this.itemIcon(stack.itemId)}" alt="" />${glint}</div>`;
+    return `<div class="mc-enchant-preview"${this.itemHoverAttrs(
+      stack.itemId,
+      undefined,
+      enchantment ? enchantmentTooltipHint(enchantment) : undefined,
+    )}><img src="${this.itemIcon(stack.itemId)}" alt="" />${glint}</div>`;
   }
 
   private furnaceHtml(furnace: FurnaceState): string {
@@ -4305,26 +4306,30 @@ export class GameUI {
     if (!stack) {
       return `<button class="slot mc-slot${selected ? ' selected' : ''}" data-slot="${key}" data-sig="${sig}"${armorAttr}${offhandAttr} data-index="${key.startsWith('hotbar-') ? key.slice(7) : ''}"></button>`;
     }
-    const hoverName = enchantment
-      ? `${definition!.name} — ${enchantmentDisplayName(enchantment)}`
-      : definition!.name;
     const hover = tooltip
       ? itemHoverAttributeString(tooltip, stack.itemId, (value) => this.escape(value), hint, layout)
-      : this.itemHoverAttrs(stack.itemId, hoverName);
+      : this.itemHoverAttrs(
+        stack.itemId,
+        definition!.name,
+        enchantment ? enchantmentTooltipHint(enchantment) : undefined,
+      );
     const glint = enchantment ? this.enchantGlintHtml(stack.itemId) : '';
     return `<button class="slot mc-slot${selected ? ' selected' : ''}${enchantment ? ' enchanted' : ''}" data-slot="${key}" data-sig="${sig}"${armorAttr}${offhandAttr} data-index="${key.startsWith('hotbar-') ? key.slice(7) : ''}"${hover}><img src="${this.itemIcon(stack.itemId)}" alt="" draggable="false" />${glint}${stack.count > 1 ? `<span class="count">${stack.count}</span>` : ''}${durability}</button>`;
   }
 
   private enchantGlintHtml(itemId: string): string {
-    return `<span class="enchant-glint" style="--enchant-mask:url('${this.escape(this.itemIcon(itemId))}')"></span>`;
+    const icon = this.escape(this.itemIcon(itemId));
+    const mask = `url('${icon}')`;
+    return `<span class="enchant-glint" style="--enchant-mask:${mask};-webkit-mask-image:${mask};mask-image:${mask}"></span>`;
   }
 
-  private itemHoverAttrs(itemId: string, name = getItemDefinition(itemId).name): string {
+  private itemHoverAttrs(itemId: string, name?: string, hint?: string): string {
+    const definition = getItemDefinition(itemId);
     return itemHoverAttributeString(
-      name,
+      name ?? definition.name,
       itemId,
       (value) => this.escape(value),
-      getItemDefinition(itemId).description,
+      hint ?? definition.description,
     );
   }
 

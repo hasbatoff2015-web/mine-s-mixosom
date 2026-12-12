@@ -264,7 +264,10 @@ describe('enchant glint icon mask', () => {
   it('sizes the css mask to the icon instead of the slot', () => {
     const rule = STYLE.slice(STYLE.indexOf('.enchant-glint {'), STYLE.indexOf('@keyframes enchant-glint-shift'));
     expect(rule).toContain('mask-image: var(--enchant-mask)');
+    expect(rule).toContain('z-index: 1');
     expect(rule).toContain('mask-mode: alpha');
+    const enchanted = STYLE.slice(STYLE.indexOf('.slot.enchanted,'), STYLE.indexOf('.enchant-glint {'));
+    expect(enchanted).not.toContain('overflow');
     expect(rule).toContain('mask-size: 100% 100%');
     expect(rule).toContain('mask-repeat: no-repeat');
     expect(rule).toContain('rgba(196, 130, 255, 0.62)');

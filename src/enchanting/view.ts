@@ -48,6 +48,13 @@ export function enchantmentDisplayName(id: EnchantmentId): string {
   return ENCHANTMENT_COPY[id].name;
 }
 
+/** First letter only. The rest of the display name stays as written. */
+export function enchantmentTooltipHint(id: EnchantmentId): string {
+  const name = enchantmentDisplayName(id);
+  if (name.length === 0) return name;
+  return name.charAt(0).toLocaleUpperCase('ru-RU') + name.slice(1);
+}
+
 export function enchantPanelView(input: {
   readonly stack: ItemStack | null;
   readonly inventory: Inventory;

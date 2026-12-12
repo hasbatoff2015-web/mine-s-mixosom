@@ -5,6 +5,7 @@ import {
   canEnchantItem,
   deliverHarvestStacks,
   effectiveMaxDurability,
+  scaleRemainingDurability,
   enchantPanelView,
   enchantmentCost,
   enchantedMeleeDamage,
@@ -471,5 +472,162 @@ describe('enchanting output slot', () => {
     expect(crafted.ok).toBe(true);
     expect(crafting.cursor?.itemId).toBe('oak_planks');
     expect(crafting.craftSlots[0]).toBeNull();
+  });
+});
+
+describe('durability ratio when enchanting', () => {
+  function baseOf(itemId: string): number {
+    const definition = getItemDefinition(itemId);
+    if (!('durability' in definition) || typeof definition.durability !== 'number') {
+      throw new Error(`${itemId} has no durability`);
+    }
+    return definition.durability;
+  }
+
+  function enchant(itemId: string, enchantmentId: string, durability?: number) {
+    const inventory = new Inventory();
+    pay(inventory, 30, 20);
+    const input = createItemStack(itemId, 1, durability === undefined ? {} : { durability });
+    const result = applyEnchantmentToInput({
+      inventory,
+      inputStack: input,
+      enchantmentId,
+      gamemode: 'survival',
+      windowKind: 'enchanting-table',
+    });
+    return { inventory, input, result };
+  }
+
+  it('keeps the 1.5 ratio for the published 100-point table', () => {
+    const raised = Math.round(100 * 1.5);
+    expect(raised).toBe(150);
+    expect(scaleRemainingDurability(100, 100, raised)).toBe(150);
+    expect(scaleRemainingDurability(75, 100, raised)).toBe(113);
+    expect(scaleRemainingDurability(50, 100, raised)).toBe(75);
+    expect(scaleRemainingDurability(20, 100, raised)).toBe(30);
+    expect(scaleRemainingDurability(1, 100, raised)).toBe(2);
+    expect(scaleRemainingDurability(1, 1000, 100)).toBe(1);
+  });
+
+  it('keeps a full item full, including an explicit maximum and several real bases', () => {
+    for (const itemId of [
+      ItemId.WoodenSword,
+      ItemId.GoldenSword,
+      ItemId.IronSword,
+      ItemId.DiamondSword,
+      ItemId.TitaniumShovel,
+      ItemId.LeatherLeggings,
+      ItemId.TitaniumLeggings,
+    ]) {
+      const base = baseOf(itemId);
+      const raised = Math.round(base * 1.5);
+      const omitted = enchant(itemId, 'durability');
+      expect(omitted.result.ok, itemId).toBe(true);
+      expect(omitted.result.stack?.durability, itemId).toBeUndefined();
+      expect(effectiveMaxDurability(omitted.result.stack!), itemId).toBe(raised);
+
+      const explicit = enchant(itemId, 'durability', base);
+      expect(explicit.result.stack?.durability, itemId).toBe(raised);
+      expect(explicit.result.stack?.durability, itemId).toBe(effectiveMaxDurability(explicit.result.stack!));
+    }
+  });
+
+  it('scales damaged swords, tools, and armor, and still breaks only at zero', () => {
+    const legs = enchant(ItemId.LeatherLeggings, 'durability', 50);
+    expect(legs.result.stack?.durability).toBe(75);
+    const worn = enchant(ItemId.TitaniumLeggings, 'durability', 20);
+    const titaniumBase = baseOf(ItemId.TitaniumLeggings);
+    const titaniumMax = Math.round(titaniumBase * 1.5);
+    expect(worn.result.stack?.durability).toBe(scaleRemainingDurability(20, titaniumBase, titaniumMax));
+    const almost = enchant(ItemId.IronSword, 'durability', 1);
+    expect(almost.result.stack?.durability).toBeGreaterThanOrEqual(1);
+    expect(damageItem(almost.result.stack!, almost.result.stack!.durability! - 1)?.durability).toBe(1);
+    expect(damageItem(almost.result.stack!, almost.result.stack!.durability!)).toBeNull();
+
+    const half = enchant(ItemId.WoodenSword, 'durability', Math.round(baseOf(ItemId.WoodenSword) / 2));
+    const woodenBase = baseOf(ItemId.WoodenSword);
+    expect(half.result.stack?.durability).toBe(scaleRemainingDurability(
+      Math.round(woodenBase / 2),
+      woodenBase,
+      Math.round(woodenBase * 1.5),
+    ));
+  });
+
+  it('does not change durability for any other enchantment', () => {
+    const cases: Array<[string, string, number]> = [
+      [ItemId.IronSword, 'sharpness', 40],
+      [ItemId.IronSword, 'fire_aspect', 40],
+      [ItemId.IronPickaxe, 'efficiency', 40],
+      [ItemId.IronPickaxe, 'magnetism', 40],
+      [ItemId.LeatherLeggings, 'protection', 40],
+      [ItemId.LeatherLeggings, 'fireproofing', 40],
+    ];
+    for (const [itemId, enchantmentId, durability] of cases) {
+      const { result } = enchant(itemId, enchantmentId, durability);
+      expect(result.ok, `${itemId}:${enchantmentId}`).toBe(true);
+      expect(result.stack?.durability, `${itemId}:${enchantmentId}`).toBe(durability);
+    }
+  });
+
+  it('leaves durability and resources untouched when payment is short or the stack is rejected', () => {
+    const inventory = new Inventory();
+    inventory.add(createItemStack(ItemId.EnchantmentShard, 1));
+    const input = createItemStack(ItemId.LeatherLeggings, 1, { durability: 20 });
+    const short = applyEnchantmentToInput({
+      inventory,
+      inputStack: input,
+      enchantmentId: 'durability',
+      gamemode: 'survival',
+      windowKind: 'enchanting-table',
+    });
+    expect(short.ok).toBe(false);
+    expect(short.reason).toBe('resources');
+    expect(input.durability).toBe(20);
+    expect(countStorageItem(inventory, ItemId.EnchantmentShard)).toBe(1);
+    expect(countStorageItem(inventory, ItemId.EnchantmentFlower)).toBe(0);
+
+    pay(inventory, 30, 20);
+    const beforeShards = countStorageItem(inventory, ItemId.EnchantmentShard);
+    const beforeFlowers = countStorageItem(inventory, ItemId.EnchantmentFlower);
+    const broken = { itemId: ItemId.WoodenSword, count: 1, durability: Number.NaN } as ItemStack;
+    const rejected = applyEnchantmentToInput({
+      inventory,
+      inputStack: broken,
+      enchantmentId: 'durability',
+      gamemode: 'survival',
+      windowKind: 'enchanting-table',
+    });
+    expect(rejected.ok).toBe(false);
+    expect(rejected.reason).toBe('rejected');
+    expect(countStorageItem(inventory, ItemId.EnchantmentShard)).toBe(beforeShards);
+    expect(countStorageItem(inventory, ItemId.EnchantmentFlower)).toBe(beforeFlowers);
+  });
+
+  it('scales once through the inventory action and ignores the same request', () => {
+    const inventory = new Inventory();
+    pay(inventory, 5, 3);
+    const state = {
+      inventory,
+      cursor: null as ItemStack | null,
+      craftSlots: [createItemStack(ItemId.LeatherLeggings, 1, { durability: 50 }), null] as Array<ItemStack | null>,
+      window: { kind: 'enchanting-table' as const, x: 1, y: 2, z: 3 },
+      gamemode: 'survival' as const,
+    };
+    const message = {
+      type: 'inventory_action' as const,
+      action: 'enchant' as const,
+      enchantment: 'durability',
+      requestId: '99999999-9999-4999-8999-999999999999',
+      expectedInventoryRevision: 0,
+    };
+    expect(applyInventoryUiAction(state, message).ok).toBe(true);
+    expect(state.craftSlots[1]?.durability).toBe(75);
+    expect(countStorageItem(inventory, ItemId.EnchantmentShard)).toBe(0);
+    expect(applyInventoryUiAction(state, message).ok).toBe(false);
+    expect(state.craftSlots[1]?.durability).toBe(75);
+    expect(countStorageItem(inventory, ItemId.EnchantmentShard)).toBe(0);
+    const saved = parseSerializedItemStack(state.craftSlots[1]);
+    expect(saved?.durability).toBe(75);
+    expect(effectiveMaxDurability(saved!)).toBe(Math.round(baseOf(ItemId.LeatherLeggings) * 1.5));
   });
 });

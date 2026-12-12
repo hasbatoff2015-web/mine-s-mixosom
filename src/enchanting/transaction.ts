@@ -10,7 +10,8 @@ import {
   getItemEnchantment,
   metadataWithEnchantment,
 } from './metadata';
-import { isEnchantmentId, type EnchantmentCost, type EnchantmentId } from './types';
+import { effectiveMaxDurability, scaleRemainingDurability } from './durability';
+import { DURABILITY_MULTIPLIER, isEnchantmentId, type EnchantmentCost, type EnchantmentId } from './types';
 
 export type EnchantRejectReason =
   | 'window'
@@ -52,6 +53,19 @@ function consumeStorageItem(inventory: Inventory, itemId: string, count: number)
 }
 
 /**
+ * Durability enchantment keeps the remaining-HP ratio. An omitted `durability`
+ * stays omitted, which still means the item is fully intact at the new maximum.
+ * Every other enchantment copies the field unchanged.
+ */
+function durabilityAfterEnchantment(stack: ItemStack, enchantmentId: EnchantmentId): number | undefined {
+  if (enchantmentId !== 'durability' || stack.durability === undefined) return stack.durability;
+  const oldMaximum = effectiveMaxDurability(stack);
+  if (oldMaximum === undefined) return stack.durability;
+  const newMaximum = Math.round(oldMaximum * DURABILITY_MULTIPLIER);
+  return scaleRemainingDurability(stack.durability, oldMaximum, newMaximum);
+}
+
+/**
  * Pays from the 36 storage slots only, then writes one enchantment onto the
  * input stack. A failure returns before either side changes.
  */
@@ -78,8 +92,9 @@ export function applyEnchantmentToInput(input: {
   }
   let enchanted: ItemStack;
   try {
+    const durability = durabilityAfterEnchantment(stack, input.enchantmentId);
     enchanted = createItemStack(stack.itemId, stack.count, {
-      ...(stack.durability === undefined ? {} : { durability: stack.durability }),
+      ...(durability === undefined ? {} : { durability }),
       metadata: metadataWithEnchantment(stack.metadata, input.enchantmentId),
     });
   } catch {

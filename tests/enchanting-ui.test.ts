@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Inventory, createItemStack } from '../src/inventory';
-import { ItemId } from '../src/items';
+import { ItemId, getItemDefinition } from '../src/items';
 import { GameUI, type HudState } from '../src/ui/GameUI';
 import { patchContainerDynamic } from '../src/ui/inventoryLayout';
 import type { ClientInventoryActionMessage } from '../shared/protocol';
@@ -265,5 +265,169 @@ describe('enchanting table dynamic body', () => {
     crafting.innerHTML = '<button class="slot mc-slot" data-slot="result"></button>';
     document.body.append(crafting);
     expect(getComputedStyle(crafting.querySelector('.mc-slot')!).width).toContain('24px');
+  });
+});
+
+describe('enchanted icon glint and tooltip', () => {
+  const iconPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+  function hud(inventory: Inventory, selectedSlot = 0): HudState {
+    return { inventory, selectedSlot, health: 20, hunger: 20, miningProgress: 0 };
+  }
+
+  function mountStyle(): void {
+    const style = document.createElement('style');
+    style.textContent = STYLE;
+    document.head.append(style);
+  }
+
+  it('shows a masked glint above the icon and below the count and durability', () => {
+    mountStyle();
+    const inventory = new Inventory();
+    inventory.setSlot(0, createItemStack(ItemId.TitaniumShovel, 1, {
+      durability: 40,
+      metadata: { enchantment: 'durability' },
+    }));
+    inventory.setSlot(1, createItemStack(ItemId.Stick, 8));
+    inventory.setSlot({ section: 'offhand' }, createItemStack(ItemId.IronPickaxe, 1, {
+      metadata: { enchantment: 'efficiency' },
+    }));
+    inventory.setSlot({ section: 'armor', slot: 'legs' }, createItemStack(ItemId.LeatherLeggings, 1, {
+      durability: 20,
+      metadata: { enchantment: 'protection' },
+    }));
+    const { root, ui } = openTable(inventory);
+    const hotbar = root.querySelector('#hotbar');
+    ui.updateHud(hud(inventory));
+    expect(root.querySelector('#hotbar')).toBe(hotbar);
+
+    const slot = root.querySelector<HTMLElement>('[data-slot="hotbar-0"]')!;
+    const icon = slot.querySelector('img')!;
+    const glint = slot.querySelector<HTMLElement>('.enchant-glint')!;
+    const bar = slot.querySelector<HTMLElement>('.durability')!;
+    expect(icon.nextElementSibling).toBe(glint);
+    expect(glint.nextElementSibling).toBe(bar);
+    expect(glint.style.getPropertyValue('--enchant-mask')).toContain(icon.getAttribute('src') ?? 'missing');
+    expect(glint.style.maskImage).toContain(icon.getAttribute('src') ?? 'missing');
+    expect(getComputedStyle(slot).overflow).not.toBe('hidden');
+    expect(getComputedStyle(glint).zIndex).toBe('1');
+    expect(Number(getComputedStyle(bar).zIndex)).toBeGreaterThan(1);
+    const plain = root.querySelector<HTMLElement>('[data-slot="hotbar-1"]')!;
+    expect(plain.querySelector('.enchant-glint')).toBeNull();
+    expect(Number(getComputedStyle(plain.querySelector('.count')!).zIndex)).toBeGreaterThan(1);
+    expect(root.querySelector('[data-slot="offhand-hud"] .enchant-glint')).toBeTruthy();
+
+    inventory.setSlot(0, null);
+    inventory.setSlot(2, createItemStack(ItemId.TitaniumShovel, 1, {
+      durability: 40,
+      metadata: { enchantment: 'durability' },
+    }));
+    ui.updateHud(hud(inventory));
+    ui.applyAuthoritativeCursor(null);
+    expect(root.querySelector('#hotbar')).toBe(hotbar);
+    expect(root.querySelector('[data-slot="hotbar-0"] .enchant-glint')).toBeNull();
+    expect(root.querySelector('[data-slot="hotbar-2"] .enchant-glint')).toBeTruthy();
+    expect(root.querySelector('[data-slot="inventory-0"] .enchant-glint')).toBeNull();
+    expect(root.querySelector('[data-slot="inventory-2"] .enchant-glint')).toBeTruthy();
+  });
+
+  it('loads a data-url mask that is the same image as the slot icon', async () => {
+    const inventory = new Inventory();
+    inventory.setSlot(0, createItemStack(ItemId.IronSword, 1, { metadata: { enchantment: 'sharpness' } }));
+    const { root, ui } = openTable(inventory);
+    ui.setItemIconResolver(() => iconPng);
+    ui.updateHud(hud(inventory));
+    const glint = root.querySelector<HTMLElement>('[data-slot="hotbar-0"] .enchant-glint')!;
+    const icon = root.querySelector<HTMLImageElement>('[data-slot="hotbar-0"] img')!;
+    expect(icon.getAttribute('src')).toBe(iconPng);
+    expect(glint.style.maskImage.replace(/["']/g, '')).toContain(iconPng);
+    const loaded = await new Promise<boolean>((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(image.naturalWidth > 0);
+      image.onerror = () => resolve(false);
+      image.src = icon.getAttribute('src') ?? '';
+    });
+    expect(loaded).toBe(true);
+  });
+
+  it('puts the enchantment on a second yellow line and leaves other hints alone', () => {
+    mountStyle();
+    const inventory = new Inventory();
+    inventory.setSlot(0, createItemStack(ItemId.IronSword));
+    inventory.setSlot(1, createItemStack(ItemId.IronSword, 1, { metadata: { enchantment: 'sharpness' } }));
+    inventory.setSlot(2, createItemStack(ItemId.Painting01VillagerHmm));
+    const { root, ui } = openTable(inventory);
+    ui.updateHud(hud(inventory));
+    const plain = root.querySelector<HTMLElement>('[data-slot="inventory-0"]')!;
+    const enchanted = root.querySelector<HTMLElement>('[data-slot="inventory-1"]')!;
+    const painting = root.querySelector<HTMLElement>('[data-slot="inventory-2"]')!;
+    const swordName = getItemDefinition(ItemId.IronSword).name;
+    expect(plain.dataset.itemTooltip).toBe(swordName);
+    expect(plain.dataset.itemTooltip ?? '').not.toContain('—');
+    expect(enchanted.dataset.itemTooltip).toBe(swordName);
+    expect(enchanted.dataset.itemTooltipHint).toBe('Острота');
+    expect(enchanted.dataset.itemTooltipHint?.[0]).toBe(enchanted.dataset.itemTooltipHint?.[0]?.toLocaleUpperCase('ru-RU'));
+    expect(`${enchanted.dataset.itemTooltip} ${enchanted.dataset.itemTooltipHint}`).not.toContain('—');
+    expect(painting.dataset.itemTooltipHint).toBe('коллекционный предмет');
+    expect(painting.dataset.itemTooltip).not.toContain('—');
+
+    enchanted.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, pointerType: 'mouse', clientX: 30, clientY: 40,
+    }));
+    const hint = root.querySelector('.mc-item-tooltip-hint');
+    const body = root.querySelector('.mc-item-tooltip-body');
+    expect(body?.textContent).toBe(swordName);
+    expect(hint?.textContent).toBe('Острота');
+    expect(hint?.classList.contains('mc-item-tooltip-hint')).toBe(true);
+    expect(getComputedStyle(hint!).color.replace(/\s/g, '').toLowerCase()).toMatch(/#ffff55|rgb\(255,255,85\)/);
+    expect(root.querySelector('.mc-item-tooltip')?.textContent).not.toContain('—');
+
+    const preview = root.querySelector('.mc-enchant-preview');
+    expect(preview).toBeNull();
+  });
+
+  it('shows the glint in creative, a chest, and on the carried result', () => {
+    const stack = createItemStack(ItemId.DiamondChestplate, 1, { metadata: { enchantment: 'protection' } });
+    const creativeInventory = new Inventory();
+    creativeInventory.setSlot(0, stack);
+    creativeInventory.setSlot({ section: 'armor', slot: 'legs' }, createItemStack(ItemId.LeatherLeggings, 1, {
+      durability: 20,
+      metadata: { enchantment: 'protection' },
+    }));
+    const creativeRoot = document.createElement('div');
+    document.body.append(creativeRoot);
+    const creative = new GameUI(creativeRoot);
+    sessions.push(creative);
+    creative.openInventory({
+      kind: 'inventory',
+      mode: 'creative',
+      inventory: creativeInventory,
+      onClose() {},
+      onDrop() {},
+      onChanged() {},
+    });
+    expect(creativeRoot.querySelector('[data-player-hotbar] [data-slot="inventory-0"] .enchant-glint')).toBeTruthy();
+    const armor = creativeRoot.querySelector<HTMLElement>('[data-slot="armor-legs"]')!;
+    expect(armor.querySelector('.enchant-glint')).toBeTruthy();
+    expect(armor.querySelector('.durability')).toBeTruthy();
+    expect(armor.querySelector('img')?.nextElementSibling?.classList.contains('enchant-glint')).toBe(true);
+
+    const chestInventory = new Inventory();
+    const chestRoot = document.createElement('div');
+    document.body.append(chestRoot);
+    const chest = new GameUI(chestRoot);
+    sessions.push(chest);
+    chest.openInventory({
+      kind: 'chest',
+      mode: 'survival',
+      inventory: chestInventory,
+      chest: { slots: [stack, createItemStack(ItemId.Stick, 4)] },
+      onClose() {},
+      onDrop() {},
+      onChanged() {},
+    });
+    expect(chestRoot.querySelector('[data-slot="container-0"] .enchant-glint')).toBeTruthy();
+    expect(chestRoot.querySelector('[data-slot="container-1"] .enchant-glint')).toBeNull();
+    expect(chestRoot.querySelector('[data-slot="container-1"] .count')?.textContent).toBe('4');
   });
 });
