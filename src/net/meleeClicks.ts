@@ -63,20 +63,29 @@ export class MeleeClicks {
     this.diag.noteClick('queued');
   }
 
+  get pending(): boolean {
+    return this.queue.length > 0;
+  }
+
   /** Run before the next simulation or presentation, even on a frame with no fixed steps. */
   select(pick: (click: MeleeClick) => ClickPick): void {
     for (const entry of this.queue) entry.pick ??= pick(entry.click);
   }
 
   drain(now: number, command: number, epoch: number, slot: number, itemId: string | undefined,
-    send: (click: MeleeClick, pick: ClickPick) => void): void {
+    send: (click: MeleeClick, pick: ClickPick) => void): number {
+    let attempts = 0;
     for (const { click, pick } of this.queue) {
       if (now - click.at > CLICK_TTL_MS || now < click.at) this.diag.noteClick('expired');
       else if (!pick || click.view.epoch !== epoch || click.view.command + 1 !== command) this.diag.noteClick('invalidated');
       else if (click.slot !== slot || click.itemId !== itemId) this.diag.noteClick('slotChanged');
-      else send(click, pick);
+      else {
+        send(click, pick);
+        attempts++;
+      }
     }
     this.queue.length = 0;
+    return attempts;
   }
 
   clear(): void {

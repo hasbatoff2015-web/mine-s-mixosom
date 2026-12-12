@@ -5426,7 +5426,7 @@ export class Game {
     if (active?.online) {
       if (!playerGameplayAllowed(this.lifecycle.state, this.ui.isBlockingOverlay()) || active.survival.dead
         || this.emotes?.blocksPrimaryHand || document.hidden) this.meleeClicks.clear();
-      else this.meleeClicks.select(click => this.pickMeleeClick(active, click));
+      else if (this.meleeClicks.pending) this.meleeClicks.select(click => this.pickMeleeClick(active, click));
     }
     const rawElapsed = Math.max(0, (now - this.previousTime) / 1000);
     this.renderDeltaSeconds = Math.min(0.1, rawElapsed);
@@ -6234,10 +6234,10 @@ export class Game {
     return attack?.kind === 'minecart' ? { cartId: attack.cart.id } : {};
   }
 
-  private sendMeleeClicks(session: GameSession, oldAim: LocalAim, oldTarget?: string): void {
+  private sendMeleeClicks(session: GameSession, oldAim: LocalAim, oldTarget?: string): number {
     const online = session.online!;
     const now = performance.now();
-    this.meleeClicks.drain(now, online.inputSeq, online.movementEpoch, session.selectedSlot,
+    return this.meleeClicks.drain(now, online.inputSeq, online.movementEpoch, session.selectedSlot,
       this.selectedStack()?.itemId, (click, pick) => {
         const source = this.onlineActionSource(session);
         const { view } = click;
@@ -6277,9 +6277,13 @@ export class Game {
     const { remoteCloser, remoteTarget, attack, mobTarget, aim } = this.refreshLocalCrosshair(session);
     const attackPresses = this.input.consumeAttackPresses();
     const attackPressed = attackPresses > 0;
-    if (session.online && attackPressed) {
-      this.sendMeleeClicks(session, aim, remoteTarget?.id
-        ?? (attack?.kind === 'mob' ? mobTarget?.mob.id : attack?.kind === 'minecart' ? attack.cart.id : undefined));
+    // The raw count remains for local play and mining. Online swings follow valid events only.
+    let swings = attackPresses;
+    if (session.online) {
+      swings = this.meleeClicks.pending
+        ? this.sendMeleeClicks(session, aim, remoteTarget?.id
+          ?? (attack?.kind === 'mob' ? mobTarget?.mob.id : attack?.kind === 'minecart' ? attack.cart.id : undefined))
+        : 0;
     }
     const targetKey = session.target ? `${session.target.x},${session.target.y},${session.target.z}` : undefined;
     if (session.online && session.online.rejectedBlockKey && session.online.rejectedBlockKey !== targetKey) {
@@ -6359,7 +6363,7 @@ export class Game {
         }
       }
     }
-    for (let click = 0; click < attackPresses; click += 1) this.firstPerson?.swing();
+    for (let click = 0; click < swings; click += 1) this.firstPerson?.swing();
     this.input.dismissTapAim();
     session.combat.setHeldItem(this.selectedStack()?.itemId);
     if (session.online) {
