@@ -8010,13 +8010,9 @@ export class WorldInstance {
 
   private refreshCommandProtection(player: ServerPlayer): void {
     const seqs = new Set<number>();
-    for (const { action } of player.pendingAttacks) {
-      seqs.add(action.commandSeq);
-      if (action.eyeAlpha !== undefined) {
-        seqs.add(action.commandSeq - 1);
-        seqs.add(action.commandSeq - 2);
-      }
-    }
+    // Pin only the execution boundary. Pinning two predecessors per click stalls
+    // movement compaction under load. A missing eye bracket fails closed at resolution.
+    for (const pending of player.pendingAttacks) seqs.add(pending.action.commandSeq);
     for (const pending of player.pendingBowReleases) seqs.add(pending.action.commandSeq);
     for (const pending of player.pendingEntityUses) seqs.add(pending.action.commandSeq);
     for (const seq of player.bowReleaseCommandStates.keys()) seqs.add(seq);
