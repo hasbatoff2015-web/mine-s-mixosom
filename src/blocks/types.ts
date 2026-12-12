@@ -29,6 +29,7 @@ export type BlockRenderShape =
   | 'lantern'
   | 'chain'
   | 'farmland'
+  | 'enchanting_table'
   | 'bed'
   | 'sign'
   | 'painting'

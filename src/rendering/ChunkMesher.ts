@@ -17,6 +17,7 @@ import { biomeCode } from '../world/Generator';
 import { portalAxisFromState } from '../world/netherPortal';
 import type { VoxelWorld } from '../world/World';
 import type { TextureAtlas } from './TextureAtlas';
+import { ENCHANTING_TABLE_HEIGHT } from '../world/blockGeometry';
 import {
   blockOccludesFaces,
   defaultRailShape,
@@ -388,41 +389,23 @@ export class ChunkMesher {
           const east = x < CHUNK_SIZE - 1
             ? blocks[blockIndex + 1] as BlockId
             : (eastChunk?.blocks[yOffset + z * CHUNK_SIZE] ?? BlockId.Air) as BlockId;
-          if (this.faceVisible(east, block, worldX + 1, y, worldZ)) {
-            this.addCubeFace(target, definition, FACES[0]!, world, worldX, y, worldZ);
-            faces += 1;
-          }
+          if (this.emitSolidCubeFace(target, definition, FACES[0]!, world, worldX, y, worldZ, east, block, worldX + 1, y, worldZ, 'side')) faces += 1;
           const west = x > 0
             ? blocks[blockIndex - 1] as BlockId
             : (westChunk?.blocks[yOffset + z * CHUNK_SIZE + CHUNK_SIZE - 1] ?? BlockId.Air) as BlockId;
-          if (this.faceVisible(west, block, worldX - 1, y, worldZ)) {
-            this.addCubeFace(target, definition, FACES[1]!, world, worldX, y, worldZ);
-            faces += 1;
-          }
+          if (this.emitSolidCubeFace(target, definition, FACES[1]!, world, worldX, y, worldZ, west, block, worldX - 1, y, worldZ, 'side')) faces += 1;
           const above = y < WORLD_HEIGHT - 1 ? blocks[blockIndex + layerSize] as BlockId : BlockId.Air;
-          if (this.faceVisible(above, block, worldX, y + 1, worldZ)) {
-            this.addCubeFace(target, definition, FACES[2]!, world, worldX, y, worldZ);
-            faces += 1;
-          }
+          if (this.emitSolidCubeFace(target, definition, FACES[2]!, world, worldX, y, worldZ, above, block, worldX, y + 1, worldZ, 'up')) faces += 1;
           const below = y > 0 ? blocks[blockIndex - layerSize] as BlockId : BlockId.Bedrock;
-          if (this.faceVisible(below, block, worldX, y - 1, worldZ)) {
-            this.addCubeFace(target, definition, FACES[3]!, world, worldX, y, worldZ);
-            faces += 1;
-          }
+          if (this.emitSolidCubeFace(target, definition, FACES[3]!, world, worldX, y, worldZ, below, block, worldX, y - 1, worldZ, 'down')) faces += 1;
           const south = z < CHUNK_SIZE - 1
             ? blocks[blockIndex + CHUNK_SIZE] as BlockId
             : (southChunk?.blocks[yOffset + x] ?? BlockId.Air) as BlockId;
-          if (this.faceVisible(south, block, worldX, y, worldZ + 1)) {
-            this.addCubeFace(target, definition, FACES[4]!, world, worldX, y, worldZ);
-            faces += 1;
-          }
+          if (this.emitSolidCubeFace(target, definition, FACES[4]!, world, worldX, y, worldZ, south, block, worldX, y, worldZ + 1, 'side')) faces += 1;
           const north = z > 0
             ? blocks[blockIndex - CHUNK_SIZE] as BlockId
             : (northChunk?.blocks[yOffset + (CHUNK_SIZE - 1) * CHUNK_SIZE + x] ?? BlockId.Air) as BlockId;
-          if (this.faceVisible(north, block, worldX, y, worldZ - 1)) {
-            this.addCubeFace(target, definition, FACES[5]!, world, worldX, y, worldZ);
-            faces += 1;
-          }
+          if (this.emitSolidCubeFace(target, definition, FACES[5]!, world, worldX, y, worldZ, north, block, worldX, y, worldZ - 1, 'side')) faces += 1;
         }
       }
     }
@@ -456,6 +439,66 @@ export class ChunkMesher {
     const adjacentFull = adjacentDefinition.renderShape === 'cube'
       || (adjacentDefinition.renderShape === 'slab' && defaultSlabType(this.resolveState(ax, ay, az)) === 'double');
     return adjacent !== block || !adjacentFull;
+  }
+
+  /**
+   * A solid cube beside an enchanting table. The table covers only the lower
+   * 12/16, so a horizontal neighbour keeps the strip above that line. The cube
+   * under the table hides its top. The cube above keeps its bottom.
+   */
+  private emitSolidCubeFace(
+    buffers: GeometryBuffers,
+    definition: BlockDefinition,
+    face: Face,
+    world: VoxelWorld,
+    x: number,
+    y: number,
+    z: number,
+    adjacent: BlockId,
+    block: BlockId,
+    ax: number,
+    ay: number,
+    az: number,
+    kind: 'side' | 'up' | 'down',
+  ): boolean {
+    if (adjacent !== BlockId.Air && getBlockDefinition(adjacent).renderShape === 'enchanting_table') {
+      if (kind === 'up') return false;
+      if (kind === 'down') {
+        this.addCubeFace(buffers, definition, face, world, x, y, z);
+        return true;
+      }
+      this.addCubeVerticalCap(buffers, definition, face, world, x, y, z);
+      return true;
+    }
+    if (!this.faceVisible(adjacent, block, ax, ay, az)) return false;
+    this.addCubeFace(buffers, definition, face, world, x, y, z);
+    return true;
+  }
+
+  private addCubeVerticalCap(
+    buffers: GeometryBuffers,
+    definition: BlockDefinition,
+    face: Face,
+    world: VoxelWorld,
+    x: number,
+    y: number,
+    z: number,
+  ): void {
+    const y0 = ENCHANTING_TABLE_HEIGHT;
+    const corners = face.corners.map((corner) => [
+      x + corner[0],
+      y + y0 + corner[1] * (1 - y0),
+      z + corner[2],
+    ] as [number, number, number]);
+    const textureKey = this.cubeFaceTextureKey(definition, face, world, x, y, z);
+    this.addQuad(
+      buffers,
+      textureKey,
+      corners,
+      face.normal,
+      this.lightingFor(world, definition, textureKey, x, y, z, face.normal, face.shade),
+      [0, y0, 1, 1],
+    );
   }
 
   private buffersFor(layers: LayerBuffers, definition: BlockDefinition): GeometryBuffers {
@@ -539,6 +582,7 @@ export class ChunkMesher {
       case 'lantern': return this.addLantern(buffers, definition, state, world, x, y, z);
       case 'chain': return this.addChain(buffers, definition, world, x, y, z);
       case 'farmland': return this.addFarmland(buffers, definition, state, world, x, y, z);
+      case 'enchanting_table': return this.addEnchantingTable(buffers, definition, world, x, y, z);
       case 'bed': return this.addBed(buffers, definition, state, world, x, y, z);
       case 'sign': return this.addSign(buffers, definition, state, world, x, y, z);
       case 'painting': return 0;
@@ -625,6 +669,75 @@ export class ChunkMesher {
     return 2;
   }
 
+  private addEnchantingTable(
+    buffers: GeometryBuffers,
+    definition: BlockDefinition,
+    world: VoxelWorld,
+    x: number,
+    y: number,
+    z: number,
+  ): number {
+    const full: LocalBox = {
+      minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: ENCHANTING_TABLE_HEIGHT, maxZ: 1,
+    };
+    let faces = 0;
+    for (const face of FACES) {
+      const span = this.enchantingTableFaceSpan(face, world, x, y, z);
+      if (!span) continue;
+      const box: LocalBox = { ...full, minY: span.y0, maxY: span.y1 };
+      const texture = face.normal[1] > 0.5
+        ? definition.textures.top ?? 'block/enchanting_table_top'
+        : face.normal[1] < -0.5
+          ? definition.textures.bottom ?? 'block/enchanting_table_bottom'
+          : (face.texture === 'front' ? definition.textures.front : definition.textures.side)
+            ?? 'block/enchanting_table_side';
+      const corners = face.corners.map((corner) => [
+        x + box.minX + corner[0] * (box.maxX - box.minX),
+        y + box.minY + corner[1] * (box.maxY - box.minY),
+        z + box.minZ + corner[2] * (box.maxZ - box.minZ),
+      ] as [number, number, number]);
+      this.addQuad(
+        buffers,
+        texture,
+        corners,
+        face.normal,
+        this.lightingFor(world, definition, texture, x, y, z, face.normal, face.shade),
+        localFaceUv(face, box),
+      );
+      faces += 1;
+    }
+    return faces;
+  }
+
+  /** Visible vertical span of one table face, or null when the neighbour covers it. */
+  private enchantingTableFaceSpan(
+    face: Face,
+    world: VoxelWorld,
+    x: number,
+    y: number,
+    z: number,
+  ): { y0: number; y1: number } | null {
+    const ny = face.normal[1];
+    if (ny > 0.5) return { y0: 0, y1: ENCHANTING_TABLE_HEIGHT };
+    if (ny < -0.5) {
+      return blockOccludesFaces(world, x, y - 1, z) ? null : { y0: 0, y1: ENCHANTING_TABLE_HEIGHT };
+    }
+    const nx = face.normal[0];
+    const nz = face.normal[2];
+    const neighbor = world.getBlock(x + nx, y, z + nz, false);
+    if (neighbor === BlockId.Air) return { y0: 0, y1: ENCHANTING_TABLE_HEIGHT };
+    const adjacent = getBlockDefinition(neighbor);
+    if (adjacent.renderShape === 'enchanting_table' || adjacent.renderShape === 'cube') return null;
+    if (adjacent.renderShape === 'slab') {
+      const slab = defaultSlabType(world.getBlockState?.(x + nx, y, z + nz));
+      if (slab === 'double') return null;
+      if (slab === 'top') return { y0: 0, y1: 0.5 };
+      return ENCHANTING_TABLE_HEIGHT > 0.5 ? { y0: 0.5, y1: ENCHANTING_TABLE_HEIGHT } : null;
+    }
+    if (adjacent.occludesFaces) return null;
+    return { y0: 0, y1: ENCHANTING_TABLE_HEIGHT };
+  }
+
   private addFarmland(
     buffers: GeometryBuffers,
     definition: BlockDefinition,
@@ -637,19 +750,20 @@ export class ChunkMesher {
     const box: LocalBox = { minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 15 / 16, maxZ: 1 };
     let faces = 0;
     for (const face of FACES) {
-      if (this.localFaceCulled(box, face, world, x, y, z)) continue;
+      const draw = this.faceBoxBesideEnchantingTable(box, face, world, x, y, z);
+      if (!draw) continue;
       const texture = face.normal[1] > 0.5
         ? (state?.hydrated ? definition.textures.moist : definition.textures.top) ?? 'block/farmland'
         : face.normal[1] < -0.5
           ? definition.textures.bottom ?? 'block/dirt'
           : definition.textures.side ?? 'block/dirt';
       const corners = face.corners.map((corner) => [
-        x + box.minX + corner[0] * (box.maxX - box.minX),
-        y + box.minY + corner[1] * (box.maxY - box.minY),
-        z + box.minZ + corner[2] * (box.maxZ - box.minZ),
+        x + draw.minX + corner[0] * (draw.maxX - draw.minX),
+        y + draw.minY + corner[1] * (draw.maxY - draw.minY),
+        z + draw.minZ + corner[2] * (draw.maxZ - draw.minZ),
       ] as [number, number, number]);
       this.addQuad(buffers, texture, corners, face.normal,
-        this.lightingFor(world, definition, texture, x, y, z, face.normal, face.shade), localFaceUv(face, box));
+        this.lightingFor(world, definition, texture, x, y, z, face.normal, face.shade), localFaceUv(face, draw));
       faces += 1;
     }
     return faces;
@@ -1243,11 +1357,12 @@ export class ChunkMesher {
   ): number {
     let faces = 0;
     for (const face of FACES) {
-      if (this.localFaceCulled(box, face, world, x, y, z)) continue;
+      const draw = this.faceBoxBesideEnchantingTable(box, face, world, x, y, z);
+      if (!draw) continue;
       const corners = face.corners.map((corner) => [
-        x + box.minX + corner[0] * (box.maxX - box.minX),
-        y + box.minY + corner[1] * (box.maxY - box.minY),
-        z + box.minZ + corner[2] * (box.maxZ - box.minZ),
+        x + draw.minX + corner[0] * (draw.maxX - draw.minX),
+        y + draw.minY + corner[1] * (draw.maxY - draw.minY),
+        z + draw.minZ + corner[2] * (draw.maxZ - draw.minZ),
       ] as [number, number, number]);
       this.addQuad(
         buffers,
@@ -1255,11 +1370,41 @@ export class ChunkMesher {
         corners,
         face.normal,
         this.lightingFor(world, definition, texture, x, y, z, face.normal, face.shade),
-        localFaceUv(face, box),
+        localFaceUv(face, draw),
       );
       faces += 1;
     }
     return faces;
+  }
+
+  /**
+   * A boundary face that meets an enchanting table keeps only the part above
+   * 12/16. Null means the face is fully covered and should not be drawn.
+   */
+  private faceBoxBesideEnchantingTable(
+    box: LocalBox,
+    face: Face,
+    world: VoxelWorld,
+    x: number,
+    y: number,
+    z: number,
+  ): LocalBox | null {
+    const nx = face.normal[0];
+    const ny = face.normal[1];
+    const nz = face.normal[2];
+    const horizontal = ny === 0 && (
+      (nx > 0 && box.maxX >= 1 - 1e-6)
+      || (nx < 0 && box.minX <= 1e-6)
+      || (nz > 0 && box.maxZ >= 1 - 1e-6)
+      || (nz < 0 && box.minZ <= 1e-6)
+    );
+    if (horizontal && getBlockDefinition(world.getBlock(x + nx, y, z + nz, false)).renderShape === 'enchanting_table') {
+      const y0 = Math.max(box.minY, ENCHANTING_TABLE_HEIGHT);
+      if (box.maxY - y0 <= 1e-4) return null;
+      if (y0 > box.minY + 1e-4) return { ...box, minY: y0 };
+    }
+    if (this.localFaceCulled(box, face, world, x, y, z)) return null;
+    return box;
   }
 
   private localFaceCulled(

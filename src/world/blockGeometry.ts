@@ -245,6 +245,9 @@ export function blockOccludesFaces(world: BlockNeighborView, x: number, y: numbe
   if (id === BlockId.Air) return false;
   const definition = getBlockDefinition(id);
   if (definition.renderShape === 'slab') return defaultSlabType(world.getBlockState?.(x, y, z)) === 'double';
+  // Light still treats the cell as solid. Face culling must not, because the
+  // model only fills the lower 12/16 and leaves a gap above it.
+  if (definition.renderShape === 'enchanting_table') return false;
   return definition.occludesFaces;
 }
 
@@ -531,6 +534,11 @@ export const WIRE_BOX: LocalBox = { minX: 0.05, minY: 0, minZ: 0.05, maxX: 0.95,
 export const CACTUS_BOX: LocalBox = { minX: 1 / 16, minY: 0, minZ: 1 / 16, maxX: 15 / 16, maxY: 1, maxZ: 15 / 16 };
 export const CHEST_BOX: LocalBox = { minX: 1 / 16, minY: 0, minZ: 1 / 16, maxX: 15 / 16, maxY: 14 / 16, maxZ: 15 / 16 };
 export const FARMLAND_BOX: LocalBox = { minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 15 / 16, maxZ: 1 };
+/** Vanilla enchanting table: full footprint, twelve pixels tall. */
+export const ENCHANTING_TABLE_HEIGHT = 12 / 16;
+export const ENCHANTING_TABLE_BOX: LocalBox = {
+  minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: ENCHANTING_TABLE_HEIGHT, maxZ: 1,
+};
 
 export function isHangingLantern(state: BlockRenderState | undefined): boolean {
   return state?.attachment === 'ceiling';
@@ -809,6 +817,8 @@ export function selectionLocalBoxes(
       return [chainSelectionLocalBox()];
     case 'farmland':
       return [FARMLAND_BOX];
+    case 'enchanting_table':
+      return [ENCHANTING_TABLE_BOX];
     case 'cube':
     default:
       return [FULL_BLOCK];

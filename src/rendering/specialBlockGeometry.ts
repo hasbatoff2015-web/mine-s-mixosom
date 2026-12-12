@@ -148,6 +148,7 @@ import type {
 } from '../blocks';
 import { occupiedDoorFacing } from '../blocks';
 import {
+  ENCHANTING_TABLE_BOX,
   DOOR_THICKNESS,
   LADDER_DEPTH,
   TORCH_HEIGHT,
@@ -193,6 +194,7 @@ export {
   TORCH_WALL_INSET,
   TORCH_WIDTH,
   WIRE_BOX,
+  ENCHANTING_TABLE_BOX,
   blockOccludesFaces,
   buttonLocalBoxes,
   chainSelectionLocalBox,
@@ -607,6 +609,8 @@ export function selectionBoxesForBlock(
       return selectionBoxesFromLocal(x, y, z, [{
         minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 15 / 16, maxZ: 1,
       }]);
+    case 'enchanting_table':
+      return selectionBoxesFromLocal(x, y, z, [ENCHANTING_TABLE_BOX]);
     case 'bed':
       return selectionBoxesFromLocal(x, y, z, [{
         minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 9 / 16, maxZ: 1,

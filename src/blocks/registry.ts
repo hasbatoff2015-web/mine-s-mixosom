@@ -577,6 +577,7 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
   }),
   block(BlockId.EnchantingTable, 'enchanting_table', {
     category: 'utility', hardness: 5, tool: 'pickaxe', tier: 'wood',
+    renderShape: 'enchanting_table',
     textures: {
       top: 'block/enchanting_table_top',
       bottom: 'block/enchanting_table_bottom',

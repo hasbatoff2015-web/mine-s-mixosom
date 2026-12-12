@@ -53,16 +53,14 @@ function decodeIndexed8(bytes: Buffer): { width: number; height: number; indices
 }
 
 describe('enchanting table side texture', () => {
-  it('fills the former transparent cap without touching the painted rows or the other faces', () => {
+  it('keeps the original transparent cap and the painted lower rows', () => {
     const side = decodeIndexed8(readFileSync(SIDE));
     expect(side.width).toBe(32);
     expect(side.height).toBe(32);
     for (let y = 0; y < 8; y += 1) {
       for (let x = 0; x < side.width; x += 1) {
-        expect(side.alpha[side.indices[y * side.width + x]!]).toBe(255);
+        expect(side.alpha[side.indices[y * side.width + x]!]).toBe(0);
       }
-      expect(side.indices.subarray(y * side.width, (y + 1) * side.width))
-        .toEqual(side.indices.subarray(8 * side.width, 9 * side.width));
     }
     expect(createHash('sha256').update(side.indices.subarray(8 * side.width)).digest('hex')).toBe(KEPT_ROWS);
     expect(createHash('sha256').update(readFileSync(TOP)).digest('hex'))
@@ -71,12 +69,12 @@ describe('enchanting table side texture', () => {
       .toBe('99786c5049d698eff2bb5617be72b26c9b5aada4d54aa52705482a778b04bb81');
   });
 
-  it('keeps the table an opaque cube with the original face textures', () => {
+  it('keeps the table opaque with the original face textures', () => {
     const table = getBlockDefinition(BlockId.EnchantingTable);
     expect(table.opaque).toBe(true);
     expect(table.occludesFaces).toBe(true);
     expect(table.renderLayer).toBe('opaque');
-    expect(table.renderShape).toBe('cube');
+    expect(table.renderShape).toBe('enchanting_table');
     expect(table.textures).toEqual({
       top: 'block/enchanting_table_top',
       bottom: 'block/enchanting_table_bottom',
