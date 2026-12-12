@@ -309,12 +309,21 @@ export interface ConnectedSink {
 export interface PendingMeleeAttack {
   readonly action: AttackAction;
   readonly receivedServerTick: number;
+  readonly attackerDimension: DimensionId;
+  readonly attackerMovementEpoch: number;
+  readonly attackerConnectionId: string;
+  readonly attackerLifeEpoch: number;
+  readonly attackerGamemode: GameMode;
   readonly target?:
     | {
       readonly kind: 'player';
       readonly playerId: string;
       readonly requestedRenderTick: number;
       readonly pose: RewoundCombatPose;
+      readonly dimension: DimensionId;
+      readonly movementEpoch: number;
+      readonly connectionId: string;
+      readonly lifeEpoch: number;
     }
     | {
       readonly kind: 'mob';
@@ -407,6 +416,8 @@ export class ServerPlayer implements GameplayPlayer {
    * Pre-epoch commands must not be simulated at the destination.
    */
   movementEpoch = 0;
+  /** Increments on each respawn so pending attacks never cross a death/respawn boundary. */
+  lifeEpoch = 0;
   appliedCommandSeq = -1;
   readonly commandQueue = new PlayerCommandQueue();
   lastActionSeq = -1;
@@ -5264,10 +5275,24 @@ export class WorldInstance {
     const pending: PendingMeleeAttack = {
       action,
       receivedServerTick: this.tickNumber,
+      attackerDimension: player.dimension,
+      attackerMovementEpoch: player.movementEpoch,
+      attackerConnectionId: player.connectionId,
+      attackerLifeEpoch: player.lifeEpoch,
+      attackerGamemode: player.gamemode,
     };
     if (action.targetId === undefined || action.targetRenderTick === undefined) return pending;
     const playerTarget = this.players.get(action.targetId);
     if (playerTarget) {
+      if (playerTarget.dimension !== player.dimension) {
+        return {
+          ok: false,
+          actionSeq: action.actionSeq,
+          kind: 'attack',
+          reason: 'stale',
+          combat: this.combatStatus(pending, 'stale', 'target_dimension_changed'),
+        };
+      }
       const pose = rewindCombatPose(
         playerTarget.combatPoseHistory,
         action.targetRenderTick,
@@ -5303,6 +5328,10 @@ export class WorldInstance {
           playerId: playerTarget.id,
           requestedRenderTick: action.targetRenderTick,
           pose,
+          dimension: playerTarget.dimension,
+          movementEpoch: playerTarget.movementEpoch,
+          connectionId: playerTarget.connectionId,
+          lifeEpoch: playerTarget.lifeEpoch,
         },
       };
     }
@@ -5336,13 +5365,69 @@ export class WorldInstance {
     attackerPose: CombatPoseSample,
   ): ActionResult {
     const { action } = pending;
-    if (attackerPose.dead) {
+    if (!player.connected) {
+      return {
+        ok: false,
+        actionSeq: action.actionSeq,
+        kind: 'attack',
+        reason: 'stale',
+        combat: this.combatStatus(pending, 'stale', 'attacker_session_changed'),
+      };
+    }
+    if (player.survival.dead || attackerPose.dead || player.lifeEpoch !== pending.attackerLifeEpoch) {
       return {
         ok: false,
         actionSeq: action.actionSeq,
         kind: 'attack',
         reason: 'dead',
         combat: this.combatStatus(pending, 'stale', 'attacker_dead'),
+      };
+    }
+    if (player.connectionId !== pending.attackerConnectionId) {
+      return {
+        ok: false,
+        actionSeq: action.actionSeq,
+        kind: 'attack',
+        reason: 'stale',
+        combat: this.combatStatus(pending, 'stale', 'attacker_session_changed'),
+      };
+    }
+    if (player.dimension !== pending.attackerDimension) {
+      return {
+        ok: false,
+        actionSeq: action.actionSeq,
+        kind: 'attack',
+        reason: 'stale',
+        combat: this.combatStatus(pending, 'stale', 'attacker_dimension_changed'),
+      };
+    }
+    if (
+      player.movementEpoch !== pending.attackerMovementEpoch
+      || (attackerPose.movementEpoch ?? 0) !== pending.attackerMovementEpoch
+    ) {
+      return {
+        ok: false,
+        actionSeq: action.actionSeq,
+        kind: 'attack',
+        reason: 'stale',
+        combat: this.combatStatus(pending, 'stale', 'attacker_epoch_changed'),
+      };
+    }
+    if (player.gamemode === 'spectator' && pending.attackerGamemode !== 'spectator') {
+      return {
+        ok: false,
+        actionSeq: action.actionSeq,
+        kind: 'attack',
+        reason: 'stale',
+        combat: this.combatStatus(pending, 'stale', 'attacker_gamemode_changed'),
+      };
+    }
+    if (this.duels.blocksCombatIntent(player.id, 'melee')) {
+      return {
+        ok: false,
+        actionSeq: action.actionSeq,
+        kind: 'attack',
+        reason: 'duel',
       };
     }
     const slot = this.resolveActionSlot(player, action.commandSeq, action.selectedSlot);
@@ -5358,18 +5443,27 @@ export class WorldInstance {
     this.commitActionSelectedSlot(player, slot.value, action.commandSeq);
     if (pending.target?.kind === 'player') {
       const target = this.players.get(pending.target.playerId);
-      if (!target || target.id === player.id || !target.connected || target.survival.dead
-        || target.gamemode !== 'survival') {
-        const staleReason: CombatStaleReason = !target || !target.connected
-          ? 'target_disconnected'
-          : target.survival.dead
-            ? 'target_dead'
-            : 'target_gamemode';
+      let staleReason: CombatStaleReason | undefined;
+      if (!target || target.id === player.id || !target.connected) {
+        staleReason = 'target_disconnected';
+      } else if (target.connectionId !== pending.target.connectionId) {
+        staleReason = 'target_session_changed';
+      } else if (target.dimension !== pending.target.dimension || target.dimension !== player.dimension) {
+        staleReason = 'target_dimension_changed';
+      } else if (target.lifeEpoch !== pending.target.lifeEpoch || target.survival.dead) {
+        staleReason = target.lifeEpoch !== pending.target.lifeEpoch ? 'target_dead_or_respawned' : 'target_dead';
+      } else if (target.movementEpoch !== pending.target.movementEpoch) {
+        staleReason = 'target_epoch_changed';
+      } else if (target.gamemode !== 'survival') {
+        staleReason = 'target_gamemode';
+      }
+      if (staleReason || !target) {
         return {
-          ok: true,
+          ok: false,
           actionSeq: action.actionSeq,
           kind: 'attack',
-          combat: this.combatStatus(pending, 'stale', staleReason),
+          reason: 'stale',
+          combat: this.combatStatus(pending, 'stale', staleReason ?? 'target_disconnected'),
         };
       }
       const combat = this.gp(player).attack(player, [...this.players.values()], {
@@ -6982,6 +7076,46 @@ export class WorldInstance {
       const keep: PendingMeleeAttack[] = [];
       for (const pending of player.pendingAttacks) {
         const { action } = pending;
+        if (!player.connected || player.connectionId !== pending.attackerConnectionId) {
+          this.sendAttackActionResult(player, action, {
+            ok: false,
+            actionSeq: action.actionSeq,
+            kind: 'attack',
+            reason: 'stale',
+            combat: this.combatStatus(pending, 'stale', 'attacker_session_changed'),
+          });
+          continue;
+        }
+        if (player.survival.dead || player.lifeEpoch !== pending.attackerLifeEpoch) {
+          this.sendAttackActionResult(player, action, {
+            ok: false,
+            actionSeq: action.actionSeq,
+            kind: 'attack',
+            reason: 'dead',
+            combat: this.combatStatus(pending, 'stale', 'attacker_dead'),
+          });
+          continue;
+        }
+        if (player.dimension !== pending.attackerDimension) {
+          this.sendAttackActionResult(player, action, {
+            ok: false,
+            actionSeq: action.actionSeq,
+            kind: 'attack',
+            reason: 'stale',
+            combat: this.combatStatus(pending, 'stale', 'attacker_dimension_changed'),
+          });
+          continue;
+        }
+        if (player.movementEpoch !== pending.attackerMovementEpoch) {
+          this.sendAttackActionResult(player, action, {
+            ok: false,
+            actionSeq: action.actionSeq,
+            kind: 'attack',
+            reason: 'stale',
+            combat: this.combatStatus(pending, 'stale', 'attacker_epoch_changed'),
+          });
+          continue;
+        }
         const pendingTicks = this.tickNumber - pending.receivedServerTick;
         if (pendingTicks > MAX_PENDING_MELEE_TICKS) {
           this.sendAttackActionResult(player, action, {
@@ -7311,6 +7445,7 @@ export class WorldInstance {
     const [x, y, z] = this.spawn;
     this.enterDimension(player, 'overworld', x, y, z);
     player.survival.respawn(player.controller, this.spawn);
+    player.lifeEpoch += 1;
     player.deathLootDropped = false;
     this.flushHealth(player);
     this.snapCosmeticPet(player);
@@ -7505,6 +7640,7 @@ export class WorldInstance {
 
   private respawnDuelPlayerAtSpawn(player: ServerPlayer): boolean {
     player.survival.respawn(player.controller, this.spawn);
+    player.lifeEpoch += 1;
     player.deathLootDropped = false;
     player.restingBed = undefined;
     return this.hardRelocatePlayer(
