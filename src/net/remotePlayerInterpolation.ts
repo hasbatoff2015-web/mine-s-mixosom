@@ -1,5 +1,6 @@
 import { TICK_RATE } from '../core/constants';
 import { lerpAngle } from '../core/entityInterpolation';
+import { playerHitboxHeight } from '../player/playerHitbox';
 
 /** 20 TPS server tick length. Remote samples are keyed by this, not arrival time. */
 export const REMOTE_TICK_MS = 1000 / TICK_RATE;
@@ -78,6 +79,8 @@ export interface RemoteSampledPose {
   readonly onGround: boolean;
   readonly sprinting: boolean;
   readonly sneaking: boolean;
+  /** Combat/physical hitbox height matching the displayed historical stance (interpolated across transitions). */
+  readonly hitboxHeight: number;
   readonly flying: boolean;
   readonly invisible: boolean;
   readonly onFire: boolean;
@@ -170,6 +173,7 @@ function poseFromSample(sample: RemoteInterpSample, extras: PoseExtras): RemoteS
     onGround: sample.onGround,
     sprinting: sample.sprinting,
     sneaking: sample.sneaking,
+    hitboxHeight: playerHitboxHeight(sample.sneaking),
     flying: sample.flying,
     invisible: sample.invisible,
     onFire: sample.onFire,
@@ -194,6 +198,7 @@ function extrapolateSample(
     onGround: sample.onGround,
     sprinting: sample.sprinting,
     sneaking: sample.sneaking,
+    hitboxHeight: playerHitboxHeight(sample.sneaking),
     flying: sample.flying,
     invisible: sample.invisible,
     onFire: sample.onFire,
@@ -208,6 +213,8 @@ function lerpPose(
 ): Omit<RemoteSampledPose, 'renderTick' | 'mode' | 't' | 'extrapolationMs' | 'bufferDepth' | 'bufferDepthMs' | 'fromTick' | 'toTick'> {
   const clamped = Math.max(0, Math.min(1, t));
   const discrete = discreteFrom(previous, next, clamped);
+  const prevHeight = playerHitboxHeight(previous.sneaking);
+  const nextHeight = playerHitboxHeight(next.sneaking);
   return {
     x: previous.x + (next.x - previous.x) * clamped,
     y: previous.y + (next.y - previous.y) * clamped,
@@ -218,6 +225,7 @@ function lerpPose(
     vy: previous.vy + (next.vy - previous.vy) * clamped,
     vz: previous.vz + (next.vz - previous.vz) * clamped,
     ...discrete,
+    hitboxHeight: prevHeight + (nextHeight - prevHeight) * clamped,
   };
 }
 
@@ -524,6 +532,7 @@ export class RemoteInterpolationBuffer {
         vx: from.vx + (pose.vx - from.vx) * t,
         vy: from.vy + (pose.vy - from.vy) * t,
         vz: from.vz + (pose.vz - from.vz) * t,
+        hitboxHeight: from.hitboxHeight + (pose.hitboxHeight - from.hitboxHeight) * t,
       };
       if (linear >= 1) this.recoveryPose = undefined;
     }

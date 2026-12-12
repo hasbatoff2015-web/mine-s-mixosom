@@ -50,7 +50,6 @@ import {
   FIXED_DT,
   MAX_CATCH_UP_TICKS,
   MAX_FRAME_DELTA,
-  PLAYER_HEIGHT,
   PLAYER_REACH,
   PLAYER_WIDTH,
   TICK_RATE,
@@ -475,7 +474,8 @@ import {
   planMeshFrame,
   queueChunksMissingMesh,
 } from '../world/streamingScheduler';
-import { blockCollisionBoxes, rayAabbDistance } from '../world/collision';
+import { blockCollisionBoxes } from '../world/collision';
+import { raycastRemotePlayers } from '../player/playerHitbox';
 import {
   defaultSlabType,
 } from '../world/blockGeometry';
@@ -685,33 +685,6 @@ export interface OnlineAnarchySession {
 type RuntimeSettings = ClientSettings;
 
 const isCoarsePointer = isCoarsePointerMedia;
-
-function raycastRemotePlayers(
-  remotes: Map<string, RemotePlayerView>,
-  origin: Vec3Like,
-  direction: Vec3Like,
-  maxDistance: number,
-): { id: string; distance: number; renderTick: number } | undefined {
-  const half = PLAYER_WIDTH * 0.5;
-  let closest: { id: string; distance: number; renderTick: number } | undefined;
-  for (const [id, view] of remotes) {
-    const renderTick = view.lastRenderTick;
-    if (renderTick === undefined) continue;
-    const position = view.group.position;
-    const hit = rayAabbDistance(origin, direction, {
-      minX: position.x - half,
-      maxX: position.x + half,
-      minY: position.y,
-      maxY: position.y + PLAYER_HEIGHT,
-      minZ: position.z - half,
-      maxZ: position.z + half,
-    });
-    if (!hit || hit.distance < 0 || hit.distance > maxDistance) continue;
-    if (closest && hit.distance >= closest.distance) continue;
-    closest = { id, distance: hit.distance, renderTick };
-  }
-  return closest;
-}
 
 export class Game {
   private polishQaDispose?: () => void;

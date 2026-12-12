@@ -1,4 +1,5 @@
 import { Vec3, type Vec3Like } from '../math/vec3';
+import { playerHitboxAabbAt, playerHitboxHeight } from './playerHitbox';
 import { BlockId } from '../blocks';
 import { isLiveFire } from '../blocks/fireBlocks';
 import { applyKnockback, applyMeleeDrag } from '../combat';
@@ -12,7 +13,6 @@ import {
   PLAYER_EYE_HEIGHT,
   PLAYER_HEIGHT,
   PLAYER_SNEAK_EYE_HEIGHT,
-  PLAYER_SNEAK_HEIGHT,
   PLAYER_WIDTH,
   PLAYER_MOVE_SPEED,
   SNEAK_SPEED,
@@ -185,7 +185,7 @@ export class PlayerController {
   }
 
   get height(): number {
-    return this.sneaking ? PLAYER_SNEAK_HEIGHT : PLAYER_HEIGHT;
+    return playerHitboxHeight(this.sneaking);
   }
 
   get eyeHeight(): number {
@@ -835,14 +835,6 @@ export class PlayerController {
   }
 
   private aabbAt(position: Vec3Like, height: number): PlayerAABB {
-    const halfWidth = PLAYER_WIDTH / 2;
-    return {
-      minX: position.x - halfWidth,
-      minY: position.y,
-      minZ: position.z - halfWidth,
-      maxX: position.x + halfWidth,
-      maxY: position.y + height,
-      maxZ: position.z + halfWidth,
-    };
+    return playerHitboxAabbAt(position, height);
   }
 }

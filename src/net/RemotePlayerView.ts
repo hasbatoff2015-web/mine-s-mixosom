@@ -33,6 +33,7 @@ import {
   humanoidDeathProgress,
 } from '../entities/humanoidDeath';
 import { remotePlayerPresence } from './spectatorPresence';
+import { playerHitboxHeight } from '../player/playerHitbox';
 
 export { REMOTE_INTERP_DELAY_MS };
 
@@ -290,6 +291,11 @@ export class RemotePlayerView {
   /** Read-only timeline of the pose already applied to group.position this frame. */
   get lastRenderTick(): number | undefined {
     return this.lastRenderedPose?.renderTick;
+  }
+
+  /** Combat hitbox height of the displayed historical pose (1.8 standing, 1.5 crouching, lerped across transitions). */
+  get renderedHitboxHeight(): number {
+    return this.lastRenderedPose?.hitboxHeight ?? playerHitboxHeight(false);
   }
 
   showChatBubble(text: string, now = performance.now()): void {
