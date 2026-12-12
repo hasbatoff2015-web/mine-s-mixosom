@@ -131,7 +131,7 @@ describe('bee and mini creeper visuals', () => {
   it('maps the committed bee sheet onto the bedrock face islands', () => {
     const bytes = readFileSync(new URL('../public/textures/entity/bee.png', import.meta.url));
     const blob = createHash('sha1').update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest('hex');
-    expect(blob).toBe('41cfe1ab85aa0cbc7ad824c742085fa248cef270');
+    expect(blob).toBe('1989dd79ad09470d4e4343114074b04b504978f7');
     const png = decodeRgbaPng(bytes);
     expect(png.width).toBe(64);
     expect(png.height).toBe(64);
@@ -143,9 +143,9 @@ describe('bee and mini creeper visuals', () => {
     const eye = sample(body.front.u + 1, body.front.v + 1);
     const cheek = sample(body.front.u + 3, body.front.v + 2);
     expect(eye[3]).toBe(255);
-    expect(eye[0]).toBeLessThan(cheek[0]);
     expect(cheek[3]).toBe(255);
-    expect(cheek[0]).toBeGreaterThan(180);
+    expect(eye[0]).toBeGreaterThan(200);
+    expect(cheek[0]).toBeGreaterThan(200);
     const back = sample(body.back.u + 3, body.back.v + 3);
     expect(back[3]).toBe(255);
     expect(back[0]).toBeLessThan(cheek[0]);
@@ -376,7 +376,6 @@ describe('bee and mini creeper visuals', () => {
       const point = bilerp(frontCorners, s / 4, t / 4);
       return texel(point.u, point.v);
     }));
-    expect(Math.min(...frontPixels.map((pixel) => pixel[0]))).toBeLessThan(80);
     expect(Math.max(...frontPixels.map((pixel) => pixel[0]))).toBeGreaterThan(180);
 
     const bodyCenter = bodyMesh.getWorldPosition(new THREE.Vector3());

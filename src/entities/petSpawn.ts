@@ -1,7 +1,7 @@
 import type { Biome } from '../world/Generator';
 import type { MobKind } from './mobDefinitions';
-import { CAT_VARIANT_WEIGHTS } from './petConstants';
-import type { CatVariant } from './petTypes';
+import { CAT_VARIANT_WEIGHTS, WOLF_COAT_WEIGHTS } from './petConstants';
+import type { CatVariant, WolfCoat } from './petTypes';
 
 interface WeightedKind {
   readonly kind: MobKind;
@@ -63,4 +63,9 @@ export function pickPassiveSpawnKind(biome: Biome, random: () => number): MobKin
 export function pickCatVariant(random: () => number): CatVariant {
   const index = Math.floor(random() * CAT_VARIANT_WEIGHTS.length);
   return CAT_VARIANT_WEIGHTS[index] ?? 'black';
+}
+
+export function pickWolfCoat(random: () => number): WolfCoat {
+  const index = Math.floor(random() * WOLF_COAT_WEIGHTS.length);
+  return WOLF_COAT_WEIGHTS[index] ?? 'snowy';
 }

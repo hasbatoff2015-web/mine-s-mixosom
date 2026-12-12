@@ -20,7 +20,11 @@ import {
   mobTargetBounds,
   petTeleportCandidateCount,
   pickCatVariant,
+  pickWolfCoat,
   pickPassiveSpawnKind,
+  fallbackWolfCoat,
+  petBodyTexturePath,
+  petAppearanceKey,
   raycastMobTarget,
   resetPetTeleportSearchStats,
   resolvePetUseTarget,
@@ -741,6 +745,10 @@ describe('spawn weights and persistence', () => {
     expect(pickCatVariant(() => 0)).toBe('black');
     expect(pickCatVariant(() => 0.4)).toBe('red');
     expect(pickCatVariant(() => 0.8)).toBe('siamese');
+    expect(pickWolfCoat(() => 0)).toBe('snowy');
+    expect(pickWolfCoat(() => 0.49)).toBe('snowy');
+    expect(pickWolfCoat(() => 0.5)).toBe('ginger');
+    expect(pickWolfCoat(() => 0.99)).toBe('ginger');
   });
 
   it('round-trips owner, sit and variant and restores old cow saves', () => {
@@ -758,6 +766,38 @@ describe('spawn weights and persistence', () => {
     expect(manager.get(cat.id)?.catVariant).toBe('siamese');
     expect(manager.get(cat.id)?.sitting).toBe(true);
     expect(manager.get('cow-1')?.ownerId).toBeUndefined();
+  });
+
+  it('keeps a wolf coat through tame, anger, save, and old saves', () => {
+    const { manager } = arena();
+    const wolf = manager.spawn('wolf', new THREE.Vector3(0.5, 71, 0.5), {
+      force: true, wolfCoat: 'ginger',
+    })!;
+    expect(wolf.wolfCoat).toBe('ginger');
+    expect(petBodyTexturePath({ kind: 'wolf', variant: wolf.wolfCoat })).toBe('entity/wolf/ginger');
+    wolf.angry = true;
+    expect(petBodyTexturePath({ kind: 'wolf', variant: wolf.wolfCoat, angry: true })).toBe('entity/wolf/ginger_angry');
+    wolf.ownerId = 'owner-a';
+    wolf.angry = false;
+    expect(petBodyTexturePath({
+      kind: 'wolf', variant: wolf.wolfCoat, ownerId: wolf.ownerId,
+    })).toBe('entity/wolf/ginger_tame');
+    expect(petAppearanceKey({
+      kind: 'wolf', variant: 'ginger', ownerId: 'owner-a',
+    })).toBe('wolf:ginger:tamed:collar');
+    const saved = manager.serialize();
+    expect(saved[0]).toMatchObject({ variant: 'ginger', ownerId: 'owner-a' });
+    manager.clear();
+    expect(manager.restore(saved)).toBe(1);
+    expect(manager.get(wolf.id)?.wolfCoat).toBe('ginger');
+    manager.clear();
+    expect(manager.restore([{
+      id: 'old-wolf', kind: 'wolf', position: [2, 71, 2], velocity: [0, 0, 0],
+      health: 8, state: 'idle', ageSeconds: 1, fuseSeconds: 0,
+    }])).toBe(1);
+    expect(manager.get('old-wolf')?.wolfCoat).toBe('snowy');
+    expect(fallbackWolfCoat(undefined)).toBe('snowy');
+    expect(fallbackWolfCoat('ginger')).toBe('ginger');
   });
 
   it('round-trips partial tame progress and drops invalid values', () => {
