@@ -104,9 +104,11 @@ export function isGeneratedTransparentAlpha(alpha: number): boolean {
  * facing. Texture resolution maps into a fixed 16×16 model so a 32×32 pack
  * adds boundary detail without changing item size or thickness.
  *
- * Side-face winding is an outer shell (CCW with the outward normal). Collapsed
- * side UVs sample the opaque texel center so nearest-filter does not pick the
- * transparent neighbor.
+ * Side-face winding is an outer shell (CCW with the outward normal). Both axes
+ * of a side face sample opaque texel centers. The collapsed axis is constant;
+ * the span axis runs from the first center to the last. Vertex UVs that sit on
+ * a texel edge flip to the neighbor under nearest filtering as the item moves,
+ * which is the flickering light seam on diagonal blades.
  */
 export function createGeneratedItemGeometry(
   mask: Readonly<GeneratedItemMask>,
@@ -355,12 +357,14 @@ function addSideSpan(
   const maxExclusive = span.max + 1;
   const anchor = span.anchor;
 
-  // Along-span covers full texels (16/size). Collapsed axis samples the opaque
-  // texel center so nearest-filter cannot round into the transparent neighbor.
-  const uSpan = (texel: number): number => texel / texW;
-  const vSpan = (texel: number): number => 1 - texel / texH;
+  // Span endpoints sit on texel centers, not on the shared edge with the next
+  // texel. A one-texel span collapses to that single center.
   const uCenter = (texel: number): number => (texel + 0.5) / texW;
   const vCenter = (texel: number): number => 1 - (texel + 0.5) / texH;
+  const uLo = uCenter(min);
+  const uHi = uCenter(maxExclusive - 1);
+  const vLo = vCenter(maxExclusive - 1);
+  const vHi = vCenter(min);
 
   const x0 = localX(min, texW);
   const x1 = localX(maxExclusive, texW);
@@ -386,10 +390,10 @@ function addSideSpan(
         ],
         [0, 1, 0],
         [
-          [uSpan(min), vCenter(anchor)],
-          [uSpan(min), vCenter(anchor)],
-          [uSpan(maxExclusive), vCenter(anchor)],
-          [uSpan(maxExclusive), vCenter(anchor)],
+          [uLo, vCenter(anchor)],
+          [uLo, vCenter(anchor)],
+          [uHi, vCenter(anchor)],
+          [uHi, vCenter(anchor)],
         ],
         color,
       );
@@ -405,10 +409,10 @@ function addSideSpan(
         ],
         [0, -1, 0],
         [
-          [uSpan(min), vCenter(anchor)],
-          [uSpan(maxExclusive), vCenter(anchor)],
-          [uSpan(maxExclusive), vCenter(anchor)],
-          [uSpan(min), vCenter(anchor)],
+          [uLo, vCenter(anchor)],
+          [uHi, vCenter(anchor)],
+          [uHi, vCenter(anchor)],
+          [uLo, vCenter(anchor)],
         ],
         color,
       );
@@ -424,10 +428,10 @@ function addSideSpan(
         ],
         [-1, 0, 0],
         [
-          [uCenter(anchor), vSpan(maxExclusive)],
-          [uCenter(anchor), vSpan(maxExclusive)],
-          [uCenter(anchor), vSpan(min)],
-          [uCenter(anchor), vSpan(min)],
+          [uCenter(anchor), vLo],
+          [uCenter(anchor), vLo],
+          [uCenter(anchor), vHi],
+          [uCenter(anchor), vHi],
         ],
         color,
       );
@@ -443,10 +447,10 @@ function addSideSpan(
         ],
         [1, 0, 0],
         [
-          [uCenter(anchor), vSpan(maxExclusive)],
-          [uCenter(anchor), vSpan(maxExclusive)],
-          [uCenter(anchor), vSpan(min)],
-          [uCenter(anchor), vSpan(min)],
+          [uCenter(anchor), vLo],
+          [uCenter(anchor), vLo],
+          [uCenter(anchor), vHi],
+          [uCenter(anchor), vHi],
         ],
         color,
       );

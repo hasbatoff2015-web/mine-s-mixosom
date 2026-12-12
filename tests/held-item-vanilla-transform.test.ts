@@ -42,8 +42,8 @@ import {
 } from '../src/rendering/heldItemLandmarks';
 import { IRON_PICKAXE_SILHOUETTE, maskFromSilhouette } from './ironPickaxeSilhouette';
 
-/** djb2 of `GeneratedItemGeometry.ts` at the closed topology baseline. */
-const GENERATED_ITEM_GEOMETRY_SOURCE_DJB2 = 'be428190';
+/** djb2 of `GeneratedItemGeometry.ts`. Positions stay locked; side UVs moved to texel centers. */
+const GENERATED_ITEM_GEOMETRY_SOURCE_DJB2 = '38946cb3';
 
 const PLUS8_TOPOLOGY = Object.freeze({
   vertexCount: 56,
@@ -51,7 +51,7 @@ const PLUS8_TOPOLOGY = Object.freeze({
   sideSpans: 12,
   pos: '8ec70b95',
   nrm: '5f4a4265',
-  uv: '7b4c2a85',
+  uv: '5cb42d45',
   idx: '1e726665',
 });
 
