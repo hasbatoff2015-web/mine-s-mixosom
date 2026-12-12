@@ -13,6 +13,7 @@ import { ANARCHY_WORLD_SEED } from '../../src/world/import/anarchy';
 import { loadServerConfig } from '../../server/config';
 import {
   MAX_PENDING_MELEE_TICKS,
+  MAX_PENDING_MELEE_ACTIONS,
   MAX_PVP_REWIND_TICKS,
   combatPoseForCommand,
 } from '../../server/combatPoseHistory';
@@ -407,6 +408,12 @@ describe('sequenced melee PvP lag compensation', { timeout: 30_000 }, () => {
     world.handleSequencedAttack(attacker, action(1, 1, look, victim, 1));
     expect(victim.survival.health).toBe(20);
     expect(result(attackerSink, 1).combat?.result).toBe('blocked');
+    for (const seq of [2, 3]) recordInitial(world, attacker, victim, seq);
+    world.handleSequencedAttack(attacker, {
+      ...action(2, 3, look, victim, 3), movementEpoch: attacker.movementEpoch, eyeAlpha: 0.5,
+    });
+    expect(result(attackerSink, 2).combat?.result).toBe('blocked');
+    expect(victim.survival.health).toBe(20);
   });
 
   it('keeps sequenced mob/minecart melee and swing-on-air-miss working without a player hint', async () => {
@@ -453,5 +460,140 @@ describe('sequenced melee PvP lag compensation', { timeout: 30_000 }, () => {
     air.world.handleSequencedAttack(air.attacker, action(1, 1, airLook));
     expect(air.attacker.presentation().swingSeq).toBe(swing + 1);
     expect(result(air.attackerSink, 1).combat?.result).toBe('miss');
+  });
+
+  it('binds a framed attack to the latest command, current inventory and the frozen target only', async () => {
+    const { world, attacker, victim, attackerSink } = await boot();
+    const look = recordStationaryTimeline(world, attacker, victim, 7);
+    world.applyInput(attacker, input(8));
+    let seq = 0;
+    function send(patch: Partial<AttackAction> = {}) {
+      world.handleSequencedAttack(attacker, {
+        ...action(++seq, 8, look, victim, 7), movementEpoch: attacker.movementEpoch, eyeAlpha: 0.5, ...patch,
+      });
+    }
+    for (const patch of [
+      { commandSeq: 5 }, { commandSeq: 7 }, { commandSeq: 9 }, { selectedSlot: 1 },
+      { movementEpoch: attacker.movementEpoch + 1 }, { eyeAlpha: -0.01 }, { eyeAlpha: 1.01 },
+      { eyeAlpha: NaN }, { eyeAlpha: Infinity }, { yaw: NaN }, { pitch: Infinity },
+    ]) {
+      send(patch);
+      expect(result(attackerSink, seq)).toMatchObject({ ok: false, reason: 'invalid' });
+    }
+    send({ targetRenderTick: 7.01 });
+    expect(result(attackerSink, seq).combat?.staleReason).toBe('target_pose_future');
+    send({ targetRenderTick: 1.99 });
+    expect(result(attackerSink, seq).combat?.staleReason).toBe('target_pose_too_old');
+    send({ eyeAlpha: 0.3 });
+    expect(result(attackerSink, seq).reason).toBe('invalid');
+    send();
+    expect(attacker.pendingAttacks).toHaveLength(1);
+    world.handleSequencedAttack(attacker, { ...action(seq, 8, look, victim, 7), eyeAlpha: 0.5, movementEpoch: 0 });
+    expect(result(attackerSink, seq).reason).toBe('duplicate');
+    attacker.inventory.setSlot(0, createItemStack(ItemId.WoodenSword));
+    world.tick();
+    expect(result(attackerSink, seq).combat?.staleReason).toBe('slot_stale');
+    send({ yaw: 0 });
+    expect(result(attackerSink, seq).combat?.result).toBe('miss');
+    world.world.setBlock(20, 101, 21, BlockId.Stone);
+    send();
+    expect(result(attackerSink, seq).combat?.result).toBe('occluded');
+    expect(victim.survival.health).toBe(20);
+    world.world.setBlock(20, 101, 21, BlockId.Air);
+    world.applyInput(attacker, input(9));
+    for (let n = 0; n < MAX_PENDING_MELEE_ACTIONS + 1; n++) send({ commandSeq: 9, yaw: 0 });
+    expect(attacker.pendingAttacks).toHaveLength(MAX_PENDING_MELEE_ACTIONS);
+    expect(result(attackerSink, seq).combat?.staleReason).toBe('pending_queue_full');
+    world.tick();
+    expect(attacker.pendingAttacks).toHaveLength(0);
+    expect(victim.survival.health).toBe(20);
+    world.tick(); // sticky command 9 is no longer an admissible boundary
+    send({ commandSeq: 9 });
+    expect(result(attackerSink, seq).ok).toBe(false);
+  });
+
+  it('reconstructs the eye from consecutive commands and preserves reach and exact target identity', async () => {
+    const { world, attacker, victim, attackerSink } = await boot();
+    victim.controller.teleport([20.5, 100, 23.81]);
+    world.world.setBlock(20, 99, 23, BlockId.Stone);
+    recordStationaryTimeline(world, attacker, victim, 3);
+    const packet: AttackAction = {
+      ...action(1, 3, { yaw: Math.PI, pitch: 0 }, victim, 3),
+      eyeAlpha: 0.5, movementEpoch: attacker.movementEpoch,
+    };
+    world.handleSequencedAttack(attacker, Object.assign({}, packet, { eyeZ: 22.5 }));
+    expect(result(attackerSink, 1).combat?.result).toBe('out_of_reach');
+    expect(victim.survival.health).toBe(20);
+    const mob = world.gameplay.mobs.spawn('zombie', new THREE.Vector3(20.5, 100, 18.5), { force: true })!;
+    world.world.setBlock(20, 99, 18, BlockId.Stone);
+    world.applyInput(attacker, input(4));
+    world.tick();
+    const hp = mob.health;
+    const opposite = { ...packet, commandSeq: 4, targetRenderTick: 4, yaw: 0 };
+    world.handleSequencedAttack(attacker, { ...opposite, actionSeq: 2 });
+    expect(result(attackerSink, 2).combat?.result).toBe('miss');
+    world.handleSequencedAttack(attacker, { ...opposite, actionSeq: 3, targetId: undefined, targetRenderTick: undefined });
+    expect(result(attackerSink, 3).combat?.result).toBe('miss');
+    expect(mob.health).toBe(hp);
+    world.handleSequencedAttack(attacker, { ...opposite, actionSeq: 4, targetId: mob.id, pitch: -0.2 });
+    expect(result(attackerSink, 4).combat?.result).toBe('hit');
+    expect(mob.health).toBeLessThan(hp);
+  });
+
+  it('requires current LOS even if the displayed ray still sees past a corner', async () => {
+    const { world, attacker, victim, attackerSink } = await boot();
+    for (const x of [20.8, 21.15, 21.5]) {
+      attacker.controller.teleport([x, 100, 20.5]);
+      world.world.setBlock(Math.floor(x), 99, 20, BlockId.Stone);
+      victim.controller.teleport([20.8, 100, 22.5]);
+      recordInitial(world, attacker, victim, world.tickNumber + 1);
+    }
+    world.world.setBlock(21, 101, 21, BlockId.Stone);
+    world.handleSequencedAttack(attacker, {
+      ...action(1, 3, { yaw: Math.PI, pitch: 0 }, victim, 3),
+      eyeAlpha: 0, movementEpoch: attacker.movementEpoch,
+    });
+    expect(result(attackerSink, 1).combat?.result).toBe('occluded');
+    expect(victim.survival.health).toBe(20);
+  });
+
+  it('does not retarget an air or wrong-cart click to a newly visible minecart', async () => {
+    const { world, attacker, victim, attackerSink } = await boot();
+    world.world.setBlock(20, 99, 18, BlockId.Stone);
+    world.world.setBlock(20, 100, 18, BlockId.Rail);
+    const cart = world.gameplay.minecarts.spawn(20, 100, 18)!;
+    recordStationaryTimeline(world, attacker, victim, 3);
+    const look = lookAt(attacker, { x: cart.position.x, y: cart.position.y + 0.55, z: cart.position.z });
+    for (const [seq, cartId] of [[1, undefined], [2, 'missing'], [3, cart.id]] as const) {
+      world.handleSequencedAttack(attacker, {
+        ...action(seq, 3, look), cartId, movementEpoch: attacker.movementEpoch, eyeAlpha: 0.5,
+      });
+      expect(result(attackerSink, seq).combat?.result).toBe(seq === 3 ? 'hit' : 'miss');
+      expect(world.gameplay.minecarts.count).toBe(seq === 3 ? 0 : 1);
+    }
+  });
+
+  it('proves a lateral orbit hit that the post-physics origin misses and charges durability once', async () => {
+    const { world, attacker, victim, attackerSink } = await boot();
+    for (let x = 20; x <= 22; x++) world.world.setBlock(x, 99, 20, BlockId.Stone);
+    const look = { yaw: Math.PI, pitch: 0 };
+    for (const seq of [1, 2, 3]) {
+      attacker.controller.teleport([20.5 + (seq - 1) * 0.35, 100, 20.5]);
+      world.applyInput(attacker, input(seq));
+      world.applyInput(victim, input(seq));
+      world.tick();
+    }
+    const before = 100;
+    attacker.inventory.setSlot(0, { ...createItemStack(ItemId.DiamondSword), durability: before });
+    world.handleSequencedAttack(attacker, action(1, 3, look, victim, 3));
+    expect(result(attackerSink, 1).combat?.result).toBe('miss');
+    for (const actionSeq of [2, 3]) {
+      world.handleSequencedAttack(attacker, {
+        ...action(actionSeq, 3, look, victim, 3), eyeAlpha: 2 / 3, movementEpoch: attacker.movementEpoch,
+      });
+    }
+    expect(result(attackerSink, 2).combat?.result).toBe('hit');
+    expect(result(attackerSink, 3).combat?.result).toBe('immune');
+    expect(attacker.inventory.getSlot(0)?.durability).toBe(before - 1);
   });
 });

@@ -140,6 +140,8 @@ describe('Pending melee attack lifecycle validation (Stage 1 Task #3)', { timeou
       kind: 'attack',
       actionSeq: 1,
       commandSeq: 3,
+      eyeAlpha: 0.5,
+      movementEpoch: attacker.movementEpoch,
       selectedSlot: 0,
       yaw: look.yaw,
       pitch: look.pitch,

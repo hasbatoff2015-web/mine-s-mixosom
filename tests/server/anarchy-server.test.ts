@@ -272,10 +272,44 @@ describe('local authoritative Anarchy server', { timeout: 20_000 }, () => {
     actor.send({ type: 'attack', actionSeq: 2 });
     await actor.waitForMatch('action_result', message => message.actionSeq === 2 && !message.ok);
     expect(player.presentation().swingSeq).toBe(1);
-    actor.send({ type: 'action', kind: 'block_break_abort', actionSeq: 3, commandSeq: 1 });
+    actor.send({ type: 'action', kind: 'attack', actionSeq: 3, commandSeq: 1, selectedSlot: 0, yaw: 0, pitch: 0 });
+    await actor.waitForMatch('action_result', message => message.actionSeq === 3 && message.reason === 'invalid');
+    expect(player.presentation().swingSeq).toBe(1);
+    actor.send({ type: 'action', kind: 'block_break_abort', actionSeq: 4, commandSeq: 1 });
     await observer.waitForMatch('player_state', message => message.players.some(p => p.id === player.id && p.presentation?.mining === null));
     actor.close();
     await observer.waitForMatch('player_left', message => message.playerId === player.id);
+    observer.close();
+  });
+
+  it('binds a framed attack over WebSocket and ignores forged coordinates and bare damage', async () => {
+    const server = await boot();
+    const actor = new TestClient();
+    const observer = new TestClient();
+    const welcome = await actor.connect(server.wsUrl(), { name: 'Actor' });
+    const target = await observer.connect(server.wsUrl(), { name: 'Target' });
+    const attacker = server.world.players.get(welcome.playerId)!;
+    const victim = server.world.players.get(target.playerId)!;
+    attacker.controller.teleport([20.5, 100, 20.5]);
+    victim.controller.teleport([20.5, 100, 18.5]);
+    for (const z of [18, 20]) server.world.world.setBlock(20, 99, z, BlockId.Stone);
+    attacker.inventory.clear();
+    const hp = victim.survival.health;
+    const initial = server.world.tickNumber;
+    await actor.waitForMatch('player_state', state => state.tick > initial);
+    actor.send({ type: 'attack', actionSeq: 1 });
+    await actor.waitForMatch('action_result', r => r.actionSeq === 1 && r.reason === 'invalid');
+    expect(victim.survival.health).toBe(hp);
+    for (const seq of [1, 2, 3]) actor.send(moveInput(seq));
+    actor.send({
+      type: 'action', kind: 'attack', actionSeq: 2, commandSeq: 3, selectedSlot: 0, yaw: 0, pitch: 0,
+      targetId: target.playerId, targetRenderTick: server.world.tickNumber,
+      eyeAlpha: 0.5, movementEpoch: attacker.movementEpoch, eyeX: 97, eyeY: 97, eyeZ: 97,
+    });
+    const response = await actor.waitForMatch('action_result', r => r.actionSeq === 2);
+    expect(response.combat?.result).toBe('hit');
+    expect(victim.survival.health).toBeLessThan(hp);
+    actor.close();
     observer.close();
   });
 
