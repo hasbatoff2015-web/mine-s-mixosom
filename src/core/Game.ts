@@ -1,3 +1,4 @@
+import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
 import * as THREE from 'three';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import {
@@ -686,6 +687,25 @@ type RuntimeSettings = ClientSettings;
 
 const isCoarsePointer = isCoarsePointerMedia;
 
+function pickAim(session: GameSession, aim: LocalAim) {
+  const origin = aim.origin;
+  const direction = aim.direction;
+  const block = session.world.raycast(origin, direction, PLAYER_REACH);
+  const cartHit = session.minecarts.raycast(origin, direction, PLAYER_REACH, session.ridingCartId);
+  const mobTarget = session.mobs.raycastRendered(origin, direction, Math.min(3, PLAYER_REACH));
+  const remoteHit = session.online
+    ? raycastRemotePlayers(session.online.remotes, origin, direction, Math.min(3, PLAYER_REACH))
+    : undefined;
+  const remoteCloser = Boolean(
+    remoteHit
+    && (!mobTarget || remoteHit.distance <= mobTarget.distance)
+    && (!cartHit || remoteHit.distance <= cartHit.distance)
+    && (!block || remoteHit.distance < block.distance)
+  );
+  const attack = resolvePlayerAttackTarget(block, cartHit, mobTarget, session.ridingCartId);
+  return { block, remoteCloser, remoteHit, attack, mobTarget };
+}
+
 export class Game {
   private polishQaDispose?: () => void;
   private audioDebug?: HTMLPreElement;
@@ -863,6 +883,8 @@ export class Game {
     enabled: isPvpDiagQueryEnabled(),
     verbose: isPvpDiagVerboseQueryEnabled(),
   });
+  private readonly meleeClicks = new MeleeClicks(this.pvpDiag);
+  private meleeFrame = 0;
   private readonly litToMeshWaits = new RollingTimingWindow(64);
   private readonly requestToVisibleWaits = new RollingTimingWindow(64);
   private readonly generatedToVisibleWaits = new RollingTimingWindow(64);
@@ -906,6 +928,12 @@ export class Game {
     this.chunkGrid.setVisible(this.chunkGridVisible);
 
     this.input = new InputManager(this.canvas, {
+      onReleaseActions: () => this.meleeClicks.clear(),
+      onAttackPress: (source, look) => {
+        const session = this.session;
+        if (!session?.online) return;
+        this.meleeClicks.press(source, look, session.selectedSlot, this.selectedStack()?.itemId, performance.now());
+      },
       canCapture: () => this.lifecycle.state === 'PLAYING' && !this.ui.isBlockingOverlay(),
       toggleInventory: () => this.toggleInventory(),
       togglePause: () => this.togglePause(),
@@ -1839,6 +1867,7 @@ export class Game {
           /* keep local copy until next valid snapshot */
         }
         if (message.gamemode !== session.summary.mode) {
+          this.meleeClicks.clear();
           session.summary.mode = message.gamemode;
           this.recordLocalNetWrite('inventory-gamemode', () => {
             this.syncLocalCreativeFlight(session, message.gamemode);
@@ -2294,6 +2323,7 @@ export class Game {
       this.syncLocalCreativeFlight(session);
     } else {
       if (local.gamemode !== session.summary.mode) {
+        this.meleeClicks.clear();
         logNamedMutation({
           source: 'player_state:gamemode',
           field: 'gamemode',
@@ -2324,11 +2354,13 @@ export class Game {
 
     const forceResync = online.forceHiddenTabResync === true;
     online.forceHiddenTabResync = false;
+    if (forceResync) this.meleeClicks.clear();
     const predictedMeleeKbBefore = this.pvpDiag.enabled
       ? player.captureMovementState().meleeKnockback
       : undefined;
     let result: ReconcileResult;
     if (epochChanged) {
+      this.meleeClicks.clear();
       motionProbe.note('movement-epoch');
       const discarded = rebasePredictedPlayerAfterMovementEpoch(
         player,
@@ -2483,6 +2515,7 @@ export class Game {
       const healthChanged = session.survival.health !== local.health;
       const hungerChanged = session.survival.hunger !== local.hunger;
       const deadChanged = session.survival.dead !== snapshotDead;
+      if (deadChanged) this.meleeClicks.clear();
       if (healthChanged || hungerChanged || deadChanged) {
         logNamedMutation({
           source: 'player_state:survival',
@@ -4095,6 +4128,7 @@ export class Game {
   }
 
   private syncLocalRenderFromPlayer(): void {
+    this.meleeClicks.clear();
     const player = this.session?.player;
     if (!player) return;
     this.localRender.reset({
@@ -5387,6 +5421,13 @@ export class Game {
 
   private frame(now: number): void {
     const frameStart = performance.now();
+    // Resolve against the presented scene before physics, reconciliation or another render.
+    const active = this.session;
+    if (active?.online) {
+      if (!playerGameplayAllowed(this.lifecycle.state, this.ui.isBlockingOverlay()) || active.survival.dead
+        || this.emotes?.blocksPrimaryHand || document.hidden) this.meleeClicks.clear();
+      else this.meleeClicks.select(click => this.pickMeleeClick(active, click));
+    }
     const rawElapsed = Math.max(0, (now - this.previousTime) / 1000);
     this.renderDeltaSeconds = Math.min(0.1, rawElapsed);
     this.previousTime = now;
@@ -5681,6 +5722,7 @@ export class Game {
     session.playerVisual.setHeldItem(selected?.itemId);
     if (handsAllowed) this.updateTargetAndActions();
     else {
+      this.meleeClicks.clear();
       this.input.consumeAttackPressed();
       this.input.consumeUsePressed();
       this.input.dismissTapAim();
@@ -5969,9 +6011,10 @@ export class Game {
     const none: MobileTouchDecision = { yaw: 0, pitch: 0, intent: 'none' };
     const session = this.session;
     if (!session?.player || this.lifecycle.state !== 'PLAYING' || this.ui.isBlockingOverlay()) return none;
-    const look = this.lookFromClientPoint(session, clientX, clientY);
+    const look = this.lookFromClientPoint(session, clientX, clientY, true);
     if (!look) return none;
     const aim = localInteractionAim(session.player, look, this.touchAimOrigin, this.touchAimDirection);
+    if (look.meleeEye) aim.origin.set(look.meleeEye.x, look.meleeEye.y, look.meleeEye.z);
     const blockHit = session.world.raycast(aim.origin, aim.direction, PLAYER_REACH);
     const cartHit = session.minecarts.raycast(aim.origin, aim.direction, PLAYER_REACH, session.ridingCartId);
     const mobHit = session.mobs.raycastRendered(aim.origin, aim.direction, Math.min(3, PLAYER_REACH));
@@ -6047,7 +6090,8 @@ export class Game {
     session: GameSession,
     clientX: number,
     clientY: number,
-  ): { yaw: number; pitch: number } | undefined {
+    forDecision = false,
+  ): { yaw: number; pitch: number; meleeEye?: Vec3Like } | undefined {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width < 1 || rect.height < 1) return undefined;
     this.camera.updateMatrixWorld();
@@ -6070,6 +6114,7 @@ export class Game {
     let ty = 0;
     let tz = 0;
     let have = false;
+    let melee = false;
     if (blockHit) {
       have = true;
       tx = blockHit.point.x - blockHit.normal.x * 0.02;
@@ -6078,6 +6123,7 @@ export class Game {
     }
     const mobHit = session.mobs.raycastRendered(this.touchVisualOrigin, this.touchVisualDirection, visualReach);
     if (mobHit && mobHit.distance < best) {
+      melee = !isPetKind(mobHit.mob.kind);
       best = mobHit.distance;
       have = true;
       tx = mobHit.point.x;
@@ -6091,6 +6137,7 @@ export class Game {
       session.ridingCartId,
     );
     if (cartHit && cartHit.distance < best && (!blockHit || cartHit.distance < blockHit.distance)) {
+      melee = false;
       best = cartHit.distance;
       have = true;
       tx = cam.x + this.touchVisualDirection.x * cartHit.distance;
@@ -6102,6 +6149,7 @@ export class Game {
       : undefined;
     if (remoteHit && remoteHit.distance < best && (!blockHit || remoteHit.distance < blockHit.distance)) {
       have = true;
+      melee = true;
       tx = cam.x + this.touchVisualDirection.x * remoteHit.distance;
       ty = cam.y + this.touchVisualDirection.y * remoteHit.distance;
       tz = cam.z + this.touchVisualDirection.z * remoteHit.distance;
@@ -6113,8 +6161,9 @@ export class Game {
         this.touchVisualDirection.z,
       );
     }
-    const eye = session.player.eyePosition();
-    return lookFromDirection(tx - eye.x, ty - eye.y, tz - eye.z);
+    const meleeEye = forDecision && melee && session.online ? this.meleeClicks.view : undefined;
+    const eye = meleeEye ?? session.player.eyePosition();
+    return { ...lookFromDirection(tx - eye.x, ty - eye.y, tz - eye.z), meleeEye };
   }
 
   /** Arms jump for the next input sample only. The server sees a normal jump bit. */
@@ -6161,21 +6210,8 @@ export class Game {
     mobTarget: ReturnType<GameSession['mobs']['raycast']>;
     aim: LocalAim;
   } {
-    const origin = aim.origin;
-    const direction = aim.direction;
-    session.target = session.world.raycast(origin, direction, PLAYER_REACH);
-    const cartHit = session.minecarts.raycast(origin, direction, PLAYER_REACH, session.ridingCartId);
-    const mobTarget = session.mobs.raycastRendered(origin, direction, Math.min(3, PLAYER_REACH));
-    const remoteHit = session.online
-      ? raycastRemotePlayers(session.online.remotes, origin, direction, Math.min(3, PLAYER_REACH))
-      : undefined;
-    const remoteCloser = Boolean(
-      remoteHit
-      && (!mobTarget || remoteHit.distance <= mobTarget.distance)
-      && (!cartHit || remoteHit.distance <= cartHit.distance)
-      && (!session.target || remoteHit.distance < session.target.distance)
-    );
-    const attack = resolvePlayerAttackTarget(session.target, cartHit, mobTarget, session.ridingCartId);
+    const { block, remoteCloser, remoteHit, attack, mobTarget } = pickAim(session, aim);
+    session.target = block;
     session.worldRenderer.setTarget(attack?.kind === 'block' ? attack.hit : attack?.kind === 'minecart' ? undefined : session.target);
     return { remoteCloser, remoteTarget: remoteCloser ? remoteHit : undefined, attack, mobTarget, aim };
   }
@@ -6185,63 +6221,65 @@ export class Game {
     this.input.refreshHoldAim((clientX, clientY) => this.aimAtClientPoint(clientX, clientY));
   }
 
+  private pickMeleeClick(session: GameSession, click: MeleeClick): ClickPick {
+    const { x, y, z } = click.view;
+    const { remoteCloser, remoteHit, attack, mobTarget } = pickAim(session, {
+      origin: new Vec3(x, y, z), direction: viewDirectionFromLook(click.yaw, click.pitch),
+      yaw: click.yaw, pitch: click.pitch,
+    });
+    if (remoteCloser && remoteHit) return { target: { id: remoteHit.id, renderTick: remoteHit.renderTick } };
+    if (attack?.kind === 'mob' && mobTarget?.renderTick !== undefined) {
+      return { target: { id: mobTarget.mob.id, renderTick: mobTarget.renderTick } };
+    }
+    return attack?.kind === 'minecart' ? { cartId: attack.cart.id } : {};
+  }
+
+  private sendMeleeClicks(session: GameSession, oldAim: LocalAim, oldTarget?: string): void {
+    const online = session.online!;
+    const now = performance.now();
+    this.meleeClicks.drain(now, online.inputSeq, online.movementEpoch, session.selectedSlot,
+      this.selectedStack()?.itemId, (click, pick) => {
+        const source = this.onlineActionSource(session);
+        const { view } = click;
+        const action = captureAttack(source, click, pick.target, {
+          eyeAlpha: view.fraction, movementEpoch: view.epoch, cartId: pick.cartId,
+        });
+        this.commitOnlineActionSeq(session, source);
+        online.lastCombatDiag = {
+          actionSeq: action.actionSeq, commandSeq: action.commandSeq, result: 'pending',
+          targetId: action.targetId, requestedRenderTick: action.targetRenderTick,
+        };
+        const sent = online.client.send(attackMessageFromAttack(action));
+        if (!this.pvpDiag.enabled) return;
+        const remote = action.targetId ? online.remotes.get(action.targetId)?.diagnostics(now) : undefined;
+        if (remote) this.pvpDiag.noteRemoteInterpSample(remote);
+        const eyeOffset = this.pvpDiag.noteCameraEyeSample({
+          eye: oldAim.origin, camera: view,
+          lookDivergenceRad: angularError(view.yaw, view.pitch, click.yaw, click.pitch),
+        });
+        const target = action.targetId ?? action.cartId;
+        this.pvpDiag.noteAttackAttempt({
+          click: {
+            id: click.id, source: click.source, frame: view.frame, frameCommand: view.command,
+            fraction: view.fraction, waitMs: now - click.at, slot: click.slot, epoch: view.epoch,
+            shadow: oldTarget === target ? 'same' : !oldTarget ? 'new_only' : !target ? 'old_only' : 'different',
+          },
+          actionSeq: action.actionSeq, commandSeq: action.commandSeq, sent,
+          targetId: action.targetId, requestedRenderTick: action.targetRenderTick,
+          aimYaw: click.yaw, aimPitch: click.pitch, eyeOffset, remoteDelayMs: remote?.renderDelayMs, now,
+        });
+      });
+  }
+
   private updateTargetAndActions(): void {
     const session = this.session!;
     this.refreshHeldTouchAim();
     const { remoteCloser, remoteTarget, attack, mobTarget, aim } = this.refreshLocalCrosshair(session);
     const attackPresses = this.input.consumeAttackPresses();
     const attackPressed = attackPresses > 0;
-    if (session.online && attackPresses > 0) {
-      const diagEnabled = this.pvpDiag.enabled;
-      const diagNow = diagEnabled ? performance.now() : 0;
-      const cameraLook = diagEnabled
-        ? (this.renderCameraPerspective(session) === 'thirdPersonFront' ? this.frontCameraLook : this.input)
-        : undefined;
-      const targetRemoteDiag = diagEnabled && remoteTarget
-        ? session.online.remotes.get(remoteTarget.id)?.diagnostics(diagNow)
-        : undefined;
-      for (let click = 0; click < attackPresses; click += 1) {
-        const source = this.onlineActionSource(session);
-        const meleeTarget = remoteTarget
-          ? { id: remoteTarget.id, renderTick: remoteTarget.renderTick }
-          : attack?.kind === 'mob' && mobTarget?.renderTick !== undefined
-            ? { id: mobTarget.mob.id, renderTick: mobTarget.renderTick }
-            : undefined;
-        const action = captureAttack(
-          source,
-          { yaw: aim.yaw, pitch: aim.pitch },
-          meleeTarget,
-        );
-        this.commitOnlineActionSeq(session, source);
-        session.online.lastCombatDiag = {
-          actionSeq: action.actionSeq,
-          commandSeq: action.commandSeq,
-          result: 'pending',
-          ...(action.targetId ? { targetId: action.targetId } : {}),
-          ...(action.targetRenderTick !== undefined ? { requestedRenderTick: action.targetRenderTick } : {}),
-        };
-        const sent = session.online.client.send(attackMessageFromAttack(action));
-        if (diagEnabled) {
-          const eyeOffset = this.pvpDiag.noteCameraEyeSample({
-            eye: aim.origin,
-            camera: this.camera.position,
-            lookDivergenceRad: angularError(cameraLook!.yaw, cameraLook!.pitch, aim.yaw, aim.pitch),
-          });
-          if (targetRemoteDiag) this.pvpDiag.noteRemoteInterpSample(targetRemoteDiag);
-          this.pvpDiag.noteAttackAttempt({
-            actionSeq: action.actionSeq,
-            commandSeq: action.commandSeq,
-            sent,
-            ...(action.targetId ? { targetId: action.targetId } : {}),
-            ...(action.targetRenderTick !== undefined ? { requestedRenderTick: action.targetRenderTick } : {}),
-            aimYaw: aim.yaw,
-            aimPitch: aim.pitch,
-            eyeOffset,
-            ...(targetRemoteDiag ? { remoteDelayMs: targetRemoteDiag.renderDelayMs } : {}),
-            now: diagNow,
-          });
-        }
-      }
+    if (session.online && attackPressed) {
+      this.sendMeleeClicks(session, aim, remoteTarget?.id
+        ?? (attack?.kind === 'mob' ? mobTarget?.mob.id : attack?.kind === 'minecart' ? attack.cart.id : undefined));
     }
     const targetKey = session.target ? `${session.target.x},${session.target.y},${session.target.z}` : undefined;
     if (session.online && session.online.rejectedBlockKey && session.online.rejectedBlockKey !== targetKey) {
@@ -7548,6 +7586,16 @@ export class Game {
     this.worldBorderRenderer?.update(this.camera.position.x, this.camera.position.z);
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
+    if (session?.online && !session.survival.dead && !session.restingBed && !this.emotes?.blocksPrimaryHand
+      && playerGameplayAllowed(this.lifecycle.state, this.ui.isBlockingOverlay()) && !document.hidden) {
+      // The pivot is the interpolated player's eye in every perspective, including front view.
+      const pivot = this.cameraPivot;
+      this.meleeClicks.view = {
+        frame: ++this.meleeFrame, presentedAt: performance.now(), command: session.online.inputSeq,
+        epoch: session.online.movementEpoch, fraction: this.lastRenderAlpha,
+        x: pivot.x, y: pivot.y, z: pivot.z, yaw: this.input.yaw, pitch: this.input.pitch,
+      };
+    } else this.meleeClicks.clear();
     this.firstPerson?.render(this.renderer);
     this.characterPreview?.render(this.renderDeltaSeconds);
   }
@@ -7942,6 +7990,7 @@ export class Game {
   }
 
   private disposeSession(): void {
+    this.meleeClicks.clear();
     this.linkRequestId = '';
     this.yandexOp += 1;
     this.yandexBusy = false;

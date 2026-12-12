@@ -78,6 +78,10 @@ export interface BowActionDiagnostics {
 }
 
 export interface AttackAction extends SequencedAction {
+  /** Presented feet between commandSeq - 2 and commandSeq - 1. Never client coordinates. */
+  readonly eyeAlpha?: number;
+  readonly movementEpoch?: number;
+  readonly cartId?: string;
   readonly kind: 'attack';
   readonly yaw?: number;
   readonly pitch?: number;

@@ -516,6 +516,10 @@ export interface ClientBowReleaseMessage {
 }
 
 export interface ClientActionMessage {
+  /** Presented feet between commandSeq - 2 and commandSeq - 1. Never client coordinates. */
+  readonly eyeAlpha?: number;
+  readonly movementEpoch?: number;
+  readonly cartId?: string;
   readonly type: 'action';
   readonly actionSeq: number;
   readonly commandSeq: number;

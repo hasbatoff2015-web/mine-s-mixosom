@@ -17,6 +17,8 @@ export function attackMessageFromAttack(action: AttackAction): ClientActionMessa
   return {
     type: 'action',
     kind: 'attack',
+    ...(action.eyeAlpha !== undefined ? { eyeAlpha: action.eyeAlpha, movementEpoch: action.movementEpoch } : {}),
+    ...(action.cartId ? { cartId: action.cartId } : {}),
     actionSeq: action.actionSeq,
     commandSeq: action.commandSeq,
     selectedSlot: action.selectedSlot,
