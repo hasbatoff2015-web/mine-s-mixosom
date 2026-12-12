@@ -5,6 +5,8 @@ import { CombatSystem, applyKnockback, completeMeleeAttack, MELEE_EXTRA_VERTICAL
 import { Game } from '../src/core/Game';
 import { MobManager, MOB_HURT_FLASH_SECONDS } from '../src/entities/MobManager';
 import { InputManager, type MoveInput } from '../src/input/InputManager';
+import { MOBILE_SNEAK_IDLE } from '../src/input/mobileTouch';
+import { JUMP_LOCK_IDLE } from '../src/input/touchGesture';
 import { Inventory, createItemStack } from '../src/inventory';
 import { PlayerController } from '../src/player';
 import { FirstPersonRenderer, type FirstPersonFrameState } from '../src/rendering/FirstPersonRenderer';
@@ -48,9 +50,29 @@ function input(): InputManager {
   const result = Object.create(InputManager.prototype) as InputManager;
   result.attackPressed = false;
   result.usePressed = false;
+  result.useReleased = false;
+  result.miningReleased = false;
   result.using = false;
   result.mining = false;
   result.yaw = 0; result.pitch = 0;
+  Object.assign(result as unknown as Record<string, unknown>, {
+    keys: new Set<string>(),
+    attackPresses: 0,
+    touchForward: 0,
+    touchRight: 0,
+    touchJumpPressed: false,
+    jumpLock: JUMP_LOCK_IDLE,
+    jumpDownAt: 0,
+    jumpLockAllowed: true,
+    touchSprint: false,
+    sneak: MOBILE_SNEAK_IDLE,
+    touchLayout: false,
+    autoJumpArmed: false,
+    holdingWorldTouch: false,
+    activeHoldIntent: null,
+    interactionAim: null,
+    releaseAimPending: false,
+  });
   return result;
 }
 

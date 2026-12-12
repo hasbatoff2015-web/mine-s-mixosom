@@ -1,0 +1,339 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PVP_DIAG_ATTACK_RING_CAP,
+  PVP_DIAG_PENDING_CAP,
+  PVP_DIAG_RECONCILE_RING_CAP,
+  PvpDiagnosticsCollector,
+} from '../src/net/pvpDiagnostics';
+import {
+  classifyRewindFailure,
+  MAX_PVP_REWIND_TICKS,
+  recordCombatPose,
+  type CombatPoseSample,
+} from '../server/combatPoseHistory';
+
+function samplePose(serverTick: number, movementEpoch = 0): CombatPoseSample {
+  return {
+    serverTick,
+    commandSeq: serverTick,
+    commandBoundary: true,
+    movementEpoch,
+    eyeX: 0,
+    eyeY: 11.62,
+    eyeZ: 0,
+    positionX: 0,
+    positionY: 10,
+    positionZ: 0,
+    yaw: 0,
+    pitch: 0,
+    selectedSlot: 0,
+    dead: false,
+    fallDistance: 0,
+    onGround: true,
+    sprinting: false,
+    inWater: false,
+    onLadder: false,
+    riding: false,
+    aabb: { minX: -0.3, minY: 10, minZ: -0.3, maxX: 0.3, maxY: 11.8, maxZ: 0.3 },
+  };
+}
+
+describe('PvP session diagnostics', () => {
+  it('stays inert when disabled by default', () => {
+    const diag = new PvpDiagnosticsCollector({ enabled: false });
+    diag.noteAttackAttempt({ actionSeq: 1, commandSeq: 10, sent: true, targetId: 'victim-1', now: 100 });
+    diag.noteAttackResponse({
+      actionSeq: 1,
+      ok: true,
+      combat: { result: 'hit', rewindTicks: 2, pendingTicks: 1 },
+      now: 145,
+    });
+    diag.noteRtt(42);
+    diag.noteReconcile({
+      kind: 'corrected',
+      rejectReason: 'xz',
+      error: { xz: 0.3, y: 0, speed: 0.2, distSq: 0.09 },
+      snapshotMeleeKnockback: true,
+      now: 150,
+    });
+
+    const report = diag.snapshot(200);
+    expect(report.enabled).toBe(false);
+    expect(report.attacks.attempts).toBe(0);
+    expect(report.attacks.sent).toBe(0);
+    expect(report.attacks.responses).toBe(0);
+    expect(report.movement.corrections).toBe(0);
+    expect(report.timing.rttMs.count).toBe(0);
+    expect(report.recentAttacks).toHaveLength(0);
+    expect(report.recentReconciles).toHaveLength(0);
+  });
+
+  it('tracks cumulative attack outcomes, staleReason breakdown, and strictly local/server-tick timings', () => {
+    const diag = new PvpDiagnosticsCollector({ enabled: true });
+    diag.reset(1000);
+
+    const outcomes: Array<{
+      readonly ok: boolean;
+      readonly reason?: string;
+      readonly result?:
+        | 'hit'
+        | 'miss'
+        | 'immune'
+        | 'blocked'
+        | 'occluded'
+        | 'out_of_reach'
+        | 'stale'
+        | 'pending_timeout'
+        | 'command_overload';
+      readonly staleReason?:
+        | 'target_pose_too_old'
+        | 'command_boundary_missing'
+        | 'target_epoch_changed';
+      readonly targetId?: string;
+      readonly rewindTicks?: number;
+      readonly pendingTicks?: number;
+      readonly latencyMs: number;
+    }> = [
+      { ok: true, result: 'hit', targetId: 'victim-alpha', rewindTicks: 2.0, pendingTicks: 1, latencyMs: 35 },
+      { ok: true, result: 'miss', targetId: undefined, latencyMs: 28 },
+      { ok: true, result: 'immune', targetId: 'victim-alpha', rewindTicks: 1.5, pendingTicks: 0, latencyMs: 40 },
+      { ok: true, result: 'blocked', targetId: 'victim-alpha', rewindTicks: 2.2, pendingTicks: 1, latencyMs: 42 },
+      { ok: true, result: 'occluded', targetId: 'victim-alpha', rewindTicks: 2.0, pendingTicks: 0, latencyMs: 38 },
+      { ok: true, result: 'out_of_reach', targetId: 'victim-alpha', rewindTicks: 1.8, pendingTicks: 0, latencyMs: 39 },
+      { ok: false, reason: 'stale', result: 'stale', staleReason: 'target_pose_too_old', targetId: 'victim-alpha', latencyMs: 60 },
+      { ok: false, reason: 'stale', result: 'stale', staleReason: 'command_boundary_missing', targetId: 'victim-alpha', latencyMs: 55 },
+      { ok: false, reason: 'stale', result: 'stale', staleReason: 'target_epoch_changed', targetId: 'victim-alpha', latencyMs: 50 },
+      { ok: false, reason: 'pending_timeout', result: 'pending_timeout', targetId: 'victim-alpha', pendingTicks: 5, latencyMs: 260 },
+      { ok: false, reason: 'command_overload', result: 'command_overload', targetId: 'victim-alpha', latencyMs: 48 },
+      { ok: false, reason: 'duplicate', targetId: 'victim-alpha', latencyMs: 12 },
+    ];
+
+    let now = 1100;
+    outcomes.forEach((entry, idx) => {
+      const actionSeq = idx + 1;
+      const commandSeq = 100 + idx;
+      diag.noteAttackAttempt({
+        actionSeq,
+        commandSeq,
+        sent: true,
+        ...(entry.targetId ? { targetId: entry.targetId } : {}),
+        requestedRenderTick: 50 + idx,
+        now,
+      });
+      diag.noteAttackResponse({
+        actionSeq,
+        ok: entry.ok,
+        ...(entry.reason ? { reason: entry.reason } : {}),
+        ...(entry.result ? {
+          combat: {
+            result: entry.result,
+            ...(entry.staleReason ? { staleReason: entry.staleReason } : {}),
+            ...(entry.rewindTicks !== undefined ? { rewindTicks: entry.rewindTicks } : {}),
+            ...(entry.pendingTicks !== undefined ? { pendingTicks: entry.pendingTicks } : {}),
+            receivedServerTick: 52 + idx,
+          },
+        } : {}),
+        now: now + entry.latencyMs,
+      });
+      now += 100;
+    });
+
+    diag.noteRtt(44);
+    diag.noteRtt(52);
+    diag.noteCameraEyeSample({
+      eye: { x: 1, y: 11.62, z: 2 },
+      camera: { x: 1.05, y: 11.64, z: 2.0 },
+      lookDivergenceRad: 0.015,
+    });
+    diag.noteRemoteInterpSample({
+      snapshotsPerSecond: 20,
+      serverTick: 65,
+      bufferDepth: 4,
+      bufferDepthMs: 150,
+      bufferTargetDepth: 3,
+      sampleCount: 4,
+      interArrivalMs: 50,
+      jitterMs: 4,
+      jitterP50Ms: 3,
+      jitterP95Ms: 8,
+      lateSnapshotsPerSecond: 0,
+      maxVisualStep: 0.2,
+      velocityContinuity: 1,
+      renderDelayMs: 95,
+      recovering: false,
+      recoveryMs: 0,
+      underflowsPerSecond: 0,
+      extrapolationMs: 0,
+      extrapolationEventsPerSecond: 0,
+      staleSnapshotsPerSecond: 0,
+      renderTick: 63.1,
+      mode: 'interpolate',
+      latestReceivedAt: now,
+    });
+    diag.noteServerSessionDiag({
+      commandQueue: 3,
+      pendingMelee: 2,
+      commandQueueCompacted: 1,
+      commandQueueOverload: 0,
+    });
+
+    const report = diag.snapshot(now);
+    expect(report.attacks.attempts).toBe(outcomes.length);
+    expect(report.attacks.sent).toBe(outcomes.length);
+    expect(report.attacks.responses).toBe(outcomes.length);
+    expect(report.attacks.inFlight).toBe(0);
+    expect(report.attacks.noTarget).toBe(1);
+    expect(report.attacks.results.hit).toBe(1);
+    expect(report.attacks.results.miss).toBe(1);
+    expect(report.attacks.results.immune).toBe(1);
+    expect(report.attacks.results.blocked).toBe(1);
+    expect(report.attacks.results.occluded).toBe(1);
+    expect(report.attacks.results.out_of_reach).toBe(1);
+    expect(report.attacks.results.stale).toBe(3);
+    expect(report.attacks.results.pending_timeout).toBe(1);
+    expect(report.attacks.results.command_overload).toBe(1);
+    expect(report.attacks.results.duplicate).toBe(1);
+    expect(report.attacks.staleReasons).toEqual({
+      target_pose_too_old: 1,
+      command_boundary_missing: 1,
+      target_epoch_changed: 1,
+    });
+
+    expect(report.timing.rttMs.count).toBe(2);
+    expect(report.timing.rttMs.avg).toBeCloseTo(48, 5);
+    expect(report.timing.attackResponseMs.count).toBe(outcomes.length);
+    expect(report.timing.rewindTicks.count).toBeGreaterThanOrEqual(5);
+    expect(report.timing.pendingTicks.max).toBe(5);
+    expect(report.cameraEye.offsetXz.max).toBeCloseTo(0.05, 5);
+    expect(report.remoteInterp.renderDelayMs.last).toBe(95);
+    expect(report.serverQueue.maxDepth).toBe(3);
+    expect(report.serverQueue.maxPendingMelee).toBe(2);
+
+    const hud = diag.formatHud();
+    expect(hud).toContain('PvP ON att=12 sent=12 resp=12');
+    expect(hud).toContain('hit=1');
+    expect(hud).toContain('stale=3');
+    expect(hud).toContain('rtt=');
+
+    const json = diag.toJson(0);
+    const parsed = JSON.parse(json) as { schemaVersion: number; attacks: { results: { hit: number } } };
+    expect(parsed.schemaVersion).toBe(1);
+    expect(parsed.attacks.results.hit).toBe(1);
+    expect(json).not.toContain('sessionToken');
+    expect(json).not.toContain('Authorization');
+    expect(json).not.toContain('victim-alpha'); // sanitized to 8 chars max
+  });
+
+  it('tracks knockback impulses and post-knockback XZ corrections, and resets cleanly', () => {
+    const diag = new PvpDiagnosticsCollector({ enabled: true });
+    diag.reset(500);
+
+    // Initial KB impulse arrives on tick 10
+    diag.noteReconcile({
+      kind: 'corrected',
+      rejectReason: 'speed',
+      error: { xz: 0.0, y: 0.0, speed: 0.56, distSq: 0 },
+      serverTick: 10,
+      ackSeq: 10,
+      predictedMeleeKnockback: false,
+      snapshotMeleeKnockback: true,
+      now: 550,
+    });
+    // Subsequent post-KB XZ divergence on tick 11
+    diag.noteReconcile({
+      kind: 'corrected',
+      rejectReason: 'xz',
+      error: { xz: 0.346, y: 0.0, speed: 0.25, distSq: 0.346 * 0.346 },
+      serverTick: 11,
+      ackSeq: 11,
+      predictedMeleeKnockback: false,
+      snapshotMeleeKnockback: true,
+      now: 600,
+    });
+    // Clean tick 12
+    diag.noteReconcile({
+      kind: 'accepted',
+      rejectReason: 'none',
+      error: { xz: 0, y: 0, speed: 0, distSq: 0 },
+      serverTick: 12,
+      ackSeq: 12,
+      predictedMeleeKnockback: true,
+      snapshotMeleeKnockback: false,
+      now: 650,
+    });
+
+    const report = diag.snapshot(700);
+    expect(report.movement.knockbackImpulses).toBe(1);
+    expect(report.movement.postKnockbackCorrections).toBe(1);
+    expect(report.movement.postKnockbackXzCorrections).toBe(1);
+    expect(report.movement.maxPostKnockbackErrorXz).toBeCloseTo(0.346, 5);
+    expect(report.movement.corrections).toBe(2);
+    expect(report.movement.accepts).toBe(1);
+
+    diag.reset(800);
+    const afterReset = diag.snapshot(850);
+    expect(afterReset.movement.knockbackImpulses).toBe(0);
+    expect(afterReset.movement.postKnockbackXzCorrections).toBe(0);
+    expect(afterReset.movement.corrections).toBe(0);
+    expect(afterReset.recentReconciles).toHaveLength(0);
+  });
+
+  it('bounds memory and remains fast under high click frequency (5000 rapid clicks)', () => {
+    const diag = new PvpDiagnosticsCollector({ enabled: true });
+    diag.reset(0);
+
+    const start = performance.now();
+    for (let i = 1; i <= 5000; i += 1) {
+      diag.noteAttackAttempt({
+        actionSeq: i,
+        commandSeq: Math.floor(i / 4),
+        sent: true,
+        targetId: 'target-0001',
+        requestedRenderTick: i * 0.25,
+        now: i * 10,
+      });
+      if (i % 5 !== 0) {
+        diag.noteAttackResponse({
+          actionSeq: i,
+          ok: true,
+          combat: { result: i % 2 === 0 ? 'hit' : 'immune', rewindTicks: 1.5, pendingTicks: 0 },
+          now: i * 10 + 35,
+        });
+      }
+      if (i % 20 === 0) {
+        diag.noteReconcile({
+          kind: 'corrected',
+          rejectReason: 'xz',
+          error: { xz: 0.02, y: 0, speed: 0.01, distSq: 0.0004 },
+          serverTick: i,
+          ackSeq: i,
+          now: i * 10 + 40,
+        });
+      }
+    }
+    const elapsedMs = performance.now() - start;
+
+    const report = diag.snapshot(60_000);
+    expect(report.attacks.attempts).toBe(5000);
+    expect(report.attacks.responses).toBe(4000);
+    expect(report.attacks.inFlight).toBeLessThanOrEqual(PVP_DIAG_PENDING_CAP);
+    expect(report.attacks.unansweredEvicted).toBeGreaterThan(900);
+    expect(report.recentAttacks.length).toBeLessThanOrEqual(PVP_DIAG_ATTACK_RING_CAP);
+    expect(report.recentReconciles.length).toBeLessThanOrEqual(PVP_DIAG_RECONCILE_RING_CAP);
+    expect(elapsedMs).toBeLessThan(250);
+  });
+
+  it('classifies rewind failure causes accurately', () => {
+    const history: CombatPoseSample[] = [];
+    expect(classifyRewindFailure(history, 10, 12)).toBe('target_pose_unavailable');
+
+    recordCombatPose(history, samplePose(10, 1));
+    recordCombatPose(history, samplePose(11, 1));
+    recordCombatPose(history, samplePose(12, 2));
+
+    expect(classifyRewindFailure(history, 15, 12)).toBe('target_pose_future');
+    expect(classifyRewindFailure(history, 12 - MAX_PVP_REWIND_TICKS - 1, 12)).toBe('target_pose_too_old');
+    expect(classifyRewindFailure(history, 10.5, 12)).toBe('target_epoch_changed');
+    expect(classifyRewindFailure(history, 9, 12)).toBe('target_pose_unavailable');
+  });
+});

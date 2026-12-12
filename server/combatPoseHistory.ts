@@ -128,3 +128,32 @@ export function rewindCombatPose(
   const pose = combatPoseAtTick(history, requestedTick);
   return pose ? { ...pose, rewindTicks: currentTick - pose.resolvedTick } : undefined;
 }
+
+export type RewindFailureReason =
+  | 'target_pose_future'
+  | 'target_pose_too_old'
+  | 'target_epoch_changed'
+  | 'target_pose_unavailable';
+
+export function classifyRewindFailure(
+  history: readonly CombatPoseSample[],
+  requestedTick: number,
+  currentTick: number,
+  maxRewind = MAX_PVP_REWIND_TICKS,
+): RewindFailureReason {
+  if (!Number.isFinite(requestedTick) || !Number.isFinite(currentTick)) return 'target_pose_unavailable';
+  if (requestedTick > currentTick) return 'target_pose_future';
+  if (requestedTick < currentTick - maxRewind) return 'target_pose_too_old';
+  let before: CombatPoseSample | undefined;
+  let after: CombatPoseSample | undefined;
+  for (const sample of history) {
+    if (sample.serverTick <= requestedTick && (!before || sample.serverTick > before.serverTick)) before = sample;
+    if (sample.serverTick >= requestedTick && (!after || sample.serverTick < after.serverTick)) after = sample;
+  }
+  if (!before || !after) return 'target_pose_unavailable';
+  const latest = history[history.length - 1];
+  if (!latest || poseEpoch(before) !== poseEpoch(latest) || poseEpoch(after) !== poseEpoch(latest)) {
+    return 'target_epoch_changed';
+  }
+  return 'target_pose_unavailable';
+}

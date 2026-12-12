@@ -98,8 +98,34 @@ export type CombatActionResultKind =
   | 'pending_timeout'
   | 'command_overload';
 
+export type CombatStaleReason =
+  | 'command_boundary_missing'
+  | 'pending_queue_full'
+  | 'target_pose_too_old'
+  | 'target_pose_future'
+  | 'target_pose_unavailable'
+  | 'target_pose_dead'
+  | 'target_disconnected'
+  | 'target_dead'
+  | 'target_dead_or_respawned'
+  | 'target_gamemode'
+  | 'target_gamemode_changed'
+  | 'target_dimension'
+  | 'target_dimension_changed'
+  | 'target_epoch_changed'
+  | 'target_session_changed'
+  | 'target_mob_unavailable'
+  | 'attacker_dead'
+  | 'attacker_relocated'
+  | 'attacker_epoch_changed'
+  | 'attacker_dimension_changed'
+  | 'attacker_session_changed'
+  | 'attacker_gamemode_changed'
+  | 'slot_stale';
+
 export interface CombatActionDiagnostics {
   readonly result: CombatActionResultKind;
+  readonly staleReason?: CombatStaleReason;
   readonly targetId?: string;
   readonly requestedRenderTick?: number;
   readonly resolvedRenderTick?: number;

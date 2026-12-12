@@ -135,6 +135,7 @@ import {
   type BlockTargetIntent,
   type BowActionDiagnostics,
   type BowReleaseAction,
+  type CombatStaleReason,
   type EntityUseAction,
   type EntityUseActionDiagnostics,
 } from '../shared/playerActions';
@@ -284,6 +285,7 @@ import { logBreakAttempt } from './breakDiagnostics';
 import { sessionTokenFingerprint } from '../shared/sessionFingerprint';
 import { monitorEventLoopDelay, type IntervalHistogram } from 'node:perf_hooks';
 import {
+  classifyRewindFailure,
   combatPoseForCommand,
   MAX_PENDING_BOW_ACTIONS,
   MAX_PENDING_BOW_TICKS,
@@ -5234,7 +5236,7 @@ export class WorldInstance {
             actionSeq: action.actionSeq,
             kind: 'attack',
             reason: 'stale',
-            combat: this.combatStatus(pending, 'stale'),
+            combat: this.combatStatus(pending, 'stale', 'pending_queue_full'),
           },
         };
       }
@@ -5248,7 +5250,7 @@ export class WorldInstance {
         actionSeq: action.actionSeq,
         kind: 'attack',
         reason: 'stale',
-        combat: this.combatStatus(pending, 'stale'),
+        combat: this.combatStatus(pending, 'stale', 'command_boundary_missing'),
       },
     };
   }
@@ -5272,12 +5274,25 @@ export class WorldInstance {
       );
       if (playerTarget.id === player.id || !playerTarget.connected || playerTarget.survival.dead
         || playerTarget.gamemode !== 'survival' || !pose || pose.dead) {
+        const staleReason: CombatStaleReason = !playerTarget.connected
+          ? 'target_disconnected'
+          : playerTarget.survival.dead
+            ? 'target_dead'
+            : playerTarget.gamemode !== 'survival'
+              ? 'target_gamemode'
+              : !pose
+                ? classifyRewindFailure(
+                  playerTarget.combatPoseHistory,
+                  action.targetRenderTick,
+                  pending.receivedServerTick,
+                )
+                : 'target_pose_dead';
         return {
           ok: false,
           actionSeq: action.actionSeq,
           kind: 'attack',
           reason: 'stale',
-          combat: this.combatStatus(pending, 'stale'),
+          combat: this.combatStatus(pending, 'stale', staleReason),
         };
       }
       return {
@@ -5300,7 +5315,7 @@ export class WorldInstance {
         actionSeq: action.actionSeq,
         kind: 'attack',
         reason: 'stale',
-        combat: this.combatStatus(pending, 'stale'),
+        combat: this.combatStatus(pending, 'stale', 'target_mob_unavailable'),
       };
     }
     return {
@@ -5326,7 +5341,7 @@ export class WorldInstance {
         actionSeq: action.actionSeq,
         kind: 'attack',
         reason: 'dead',
-        combat: this.combatStatus(pending, 'stale'),
+        combat: this.combatStatus(pending, 'stale', 'attacker_dead'),
       };
     }
     const slot = this.resolveActionSlot(player, action.commandSeq, action.selectedSlot);
@@ -5336,7 +5351,7 @@ export class WorldInstance {
         actionSeq: action.actionSeq,
         kind: 'attack',
         reason: slot.reason === 'stale' ? 'stale' : 'slot',
-        combat: this.combatStatus(pending, 'stale'),
+        combat: this.combatStatus(pending, 'stale', 'slot_stale'),
       };
     }
     this.commitActionSelectedSlot(player, slot.value, action.commandSeq);
@@ -5344,11 +5359,16 @@ export class WorldInstance {
       const target = this.players.get(pending.target.playerId);
       if (!target || target.id === player.id || !target.connected || target.survival.dead
         || target.gamemode !== 'survival') {
+        const staleReason: CombatStaleReason = !target || !target.connected
+          ? 'target_disconnected'
+          : target.survival.dead
+            ? 'target_dead'
+            : 'target_gamemode';
         return {
           ok: true,
           actionSeq: action.actionSeq,
           kind: 'attack',
-          combat: this.combatStatus(pending, 'stale'),
+          combat: this.combatStatus(pending, 'stale', staleReason),
         };
       }
       const combat = this.gp(player).attack(player, [...this.players.values()], {
@@ -5378,7 +5398,7 @@ export class WorldInstance {
           ok: true,
           actionSeq: action.actionSeq,
           kind: 'attack',
-          combat: this.combatStatus(pending, 'stale'),
+          combat: this.combatStatus(pending, 'stale', 'target_mob_unavailable'),
         };
       }
       const combat = this.gp(player).attack(player, [...this.players.values()], {
@@ -5427,10 +5447,12 @@ export class WorldInstance {
   private combatStatus(
     pending: PendingMeleeAttack,
     result: 'stale' | 'pending_timeout' | 'command_overload',
+    staleReason?: CombatStaleReason,
   ) {
     const { action } = pending;
     return {
       result,
+      ...(staleReason ? { staleReason } : {}),
       ...(action.targetId !== undefined ? { targetId: action.targetId } : {}),
       ...(action.targetRenderTick !== undefined ? { requestedRenderTick: action.targetRenderTick } : {}),
       ...(pending.target ? {
@@ -6990,7 +7012,7 @@ export class WorldInstance {
           actionSeq: action.actionSeq,
           kind: 'attack',
           reason: 'stale',
-          combat: this.combatStatus(pending, 'stale'),
+          combat: this.combatStatus(pending, 'stale', 'command_boundary_missing'),
         });
       }
       player.pendingAttacks.length = 0;
@@ -7683,7 +7705,7 @@ export class WorldInstance {
         actionSeq: pending.action.actionSeq,
         kind: 'attack',
         reason: 'stale',
-        combat: this.combatStatus(pending, 'stale'),
+        combat: this.combatStatus(pending, 'stale', 'attacker_relocated'),
       });
     }
     player.pendingAttacks.length = 0;

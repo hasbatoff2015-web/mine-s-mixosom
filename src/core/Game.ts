@@ -402,6 +402,15 @@ import {
   type PredIsolationMode,
 } from '../net/predIsolation';
 import {
+  PvpDiagnosticsCollector,
+  copyPvpDiagnosticsJson,
+  downloadPvpDiagnosticsJson,
+  installPvpDiagWindowHandle,
+  isPvpDiagQueryEnabled,
+  isPvpDiagVerboseQueryEnabled,
+} from '../net/pvpDiagnostics';
+import type { CombatStaleReason } from '../../shared/playerActions';
+import {
   applyEntitySnapshots,
   applyInterpolatedEntityVisuals,
   applyNetworkEntityEvents,
@@ -613,6 +622,7 @@ export interface OnlineAnarchySession {
     actionSeq: number;
     commandSeq: number;
     result: string;
+    staleReason?: CombatStaleReason;
     targetId?: string;
     requestedRenderTick?: number;
     resolvedRenderTick?: number;
@@ -876,6 +886,10 @@ export class Game {
   private previousLifecycle: LifecycleState = 'LOADING';
   private readonly visibilityProbe = new PageVisibilityProbe();
   private readonly bowDiag = isBowDiagQueryEnabled();
+  private readonly pvpDiag = new PvpDiagnosticsCollector({
+    enabled: isPvpDiagQueryEnabled(),
+    verbose: isPvpDiagVerboseQueryEnabled(),
+  });
   private readonly litToMeshWaits = new RollingTimingWindow(64);
   private readonly requestToVisibleWaits = new RollingTimingWindow(64);
   private readonly generatedToVisibleWaits = new RollingTimingWindow(64);
@@ -972,6 +986,7 @@ export class Game {
     });
     this.bindLifecycle();
     this.bindWindowEvents();
+    installPvpDiagWindowHandle(this.pvpDiag);
     if (isDevRuntime()) this.longTasks.start();
   }
 
@@ -1520,6 +1535,7 @@ export class Game {
     motionProbe.reset();
     resetFirstCorrectionDump();
     this.visibilityProbe.resetSession();
+    this.pvpDiag.reset(performance.now());
     for (const info of welcome.players) {
       this.spawnRemotePlayer(session, info);
     }
@@ -1960,6 +1976,9 @@ export class Game {
         this.claimBoundaries?.show(message);
         return;
       case 'pong':
+        if (typeof message.t === 'number' && Number.isFinite(message.t)) {
+          this.pvpDiag.noteRtt(performance.now() - message.t);
+        }
         if (typeof message.serverNow === 'number' && Number.isFinite(message.serverNow)) {
           this.serverTimeOffsetMs = message.serverNow - Date.now();
         }
@@ -2323,6 +2342,7 @@ export class Game {
       if (typeof local.session.commandQueueCompacted === 'number') {
         online.serverQueueCompacted = local.session.commandQueueCompacted;
       }
+      this.pvpDiag.noteServerSessionDiag(local.session);
     }
     const epochChanged = typeof local.movementEpoch === 'number'
       && Number.isFinite(local.movementEpoch)
@@ -2330,6 +2350,9 @@ export class Game {
 
     const forceResync = online.forceHiddenTabResync === true;
     online.forceHiddenTabResync = false;
+    const predictedMeleeKbBefore = this.pvpDiag.enabled
+      ? player.captureMovementState().meleeKnockback
+      : undefined;
     let result: ReconcileResult;
     if (epochChanged) {
       motionProbe.note('movement-epoch');
@@ -2431,6 +2454,17 @@ export class Game {
       });
     }
     this.syncMobileSneakMode(session);
+    if (this.pvpDiag.enabled && !forceResync) {
+      this.pvpDiag.noteReconcile({
+        kind: result.kind,
+        rejectReason: result.rejectReason,
+        error: result.error,
+        serverTick: message.tick,
+        ackSeq: local.inputSeq,
+        ...(predictedMeleeKbBefore !== undefined ? { predictedMeleeKnockback: predictedMeleeKbBefore } : {}),
+        now: performance.now(),
+      });
+    }
     const afterReconcile = captureMotionFull(player);
     const reconcileChanged = diffMotionFull(before, afterReconcile);
     logMotionFieldMutations({
@@ -2682,6 +2716,13 @@ export class Game {
     const online = session.online;
     if (!online) return;
     if (message.kind === 'attack') {
+      this.pvpDiag.noteAttackResponse({
+        actionSeq: message.actionSeq,
+        ok: message.ok,
+        ...(message.reason ? { reason: message.reason } : {}),
+        ...(message.combat ? { combat: message.combat } : {}),
+        now: performance.now(),
+      });
       const pending = online.lastCombatDiag;
       if (pending?.actionSeq === message.actionSeq) {
         online.lastCombatDiag = {
@@ -6172,6 +6213,13 @@ export class Game {
     const attackPresses = this.input.consumeAttackPresses();
     const attackPressed = attackPresses > 0;
     if (session.online && attackPresses > 0) {
+      const diagNow = this.pvpDiag.enabled ? performance.now() : 0;
+      const cameraLook = this.renderCameraPerspective(session) === 'thirdPersonFront'
+        ? this.frontCameraLook
+        : this.input;
+      const targetRemoteDiag = this.pvpDiag.enabled && remoteTarget
+        ? session.online.remotes.get(remoteTarget.id)?.diagnostics(diagNow)
+        : undefined;
       for (let click = 0; click < attackPresses; click += 1) {
         const source = this.onlineActionSource(session);
         const meleeTarget = remoteTarget
@@ -6192,6 +6240,26 @@ export class Game {
           ...(action.targetId ? { targetId: action.targetId } : {}),
           ...(action.targetRenderTick !== undefined ? { requestedRenderTick: action.targetRenderTick } : {}),
         };
+        if (this.pvpDiag.enabled) {
+          const eyeOffset = this.pvpDiag.noteCameraEyeSample({
+            eye: aim.origin,
+            camera: this.camera.position,
+            lookDivergenceRad: angularError(cameraLook.yaw, cameraLook.pitch, aim.yaw, aim.pitch),
+          });
+          if (targetRemoteDiag) this.pvpDiag.noteRemoteInterpSample(targetRemoteDiag);
+          this.pvpDiag.noteAttackAttempt({
+            actionSeq: action.actionSeq,
+            commandSeq: action.commandSeq,
+            sent: true,
+            ...(action.targetId ? { targetId: action.targetId } : {}),
+            ...(action.targetRenderTick !== undefined ? { requestedRenderTick: action.targetRenderTick } : {}),
+            aimYaw: aim.yaw,
+            aimPitch: aim.pitch,
+            eyeOffset,
+            ...(targetRemoteDiag ? { remoteDelayMs: targetRemoteDiag.renderDelayMs } : {}),
+            now: diagNow,
+          });
+        }
         session.online.client.send(attackMessageFromAttack(action));
       }
     }
@@ -7806,7 +7874,11 @@ export class Game {
           }
           if (session.online.lastCombatDiag) {
             const combat = session.online.lastCombatDiag;
-            this.cachedDebugText += `\nMelee ${combat.result} a=${combat.actionSeq} c=${combat.commandSeq} target=${combat.targetId?.slice(0, 8) ?? '—'} recv=${combat.receivedServerTick ?? '—'} pending=${combat.pendingTicks ?? '—'} req=${combat.requestedRenderTick?.toFixed(2) ?? '—'} resolved=${combat.resolvedRenderTick?.toFixed(2) ?? '—'} rewind=${combat.rewindTicks?.toFixed(2) ?? '—'} dist=${combat.distance?.toFixed(3) ?? '—'}`;
+            const staleTag = combat.staleReason ? `(${combat.staleReason})` : '';
+            this.cachedDebugText += `\nMelee ${combat.result}${staleTag} a=${combat.actionSeq} c=${combat.commandSeq} target=${combat.targetId?.slice(0, 8) ?? '—'} recv=${combat.receivedServerTick ?? '—'} pending=${combat.pendingTicks ?? '—'} req=${combat.requestedRenderTick?.toFixed(2) ?? '—'} resolved=${combat.resolvedRenderTick?.toFixed(2) ?? '—'} rewind=${combat.rewindTicks?.toFixed(2) ?? '—'} dist=${combat.distance?.toFixed(3) ?? '—'}`;
+          }
+          if (this.pvpDiag.enabled) {
+            this.cachedDebugText += `\n${this.pvpDiag.formatHud()}`;
           }
           if (session.online.lastEntityUseDiag) {
             const use = session.online.lastEntityUseDiag;
@@ -7883,8 +7955,10 @@ export class Game {
       if (!nearest || distSq < nearest.distSq) nearest = { id, view, distSq };
     }
     if (!nearest) return undefined;
+    const diag = nearest.view.diagnostics(performance.now());
+    if (this.pvpDiag.enabled) this.pvpDiag.noteRemoteInterpSample(diag);
     const extra = remotes.size > 1 ? ` +${remotes.size - 1}` : '';
-    return formatRemoteInterpHud(`${nearest.id.slice(0, 8)}${extra}`, nearest.view.diagnostics(performance.now()));
+    return formatRemoteInterpHud(`${nearest.id.slice(0, 8)}${extra}`, diag);
   }
 
   private disposeSession(): void {
@@ -8239,7 +8313,36 @@ export class Game {
         if (!this.debugVisible) this.cachedDebugText = '';
         this.refreshHud();
       }
-      if (event.code === 'F9' && !event.repeat) {
+      if (event.code === 'F7' && event.shiftKey && !event.repeat) {
+        event.preventDefault();
+        this.pvpDiag.setEnabled(!this.pvpDiag.enabled);
+        this.debugNextTick = 0;
+        this.ui.toast(`PvP диагностика: ${this.pvpDiag.enabled ? 'вкл' : 'выкл'}`);
+        this.refreshHud();
+        return;
+      }
+      if (event.code === 'F8' && event.shiftKey && !event.repeat) {
+        event.preventDefault();
+        this.pvpDiag.reset(performance.now());
+        this.debugNextTick = 0;
+        this.ui.toast('PvP диагностика сброшена');
+        this.refreshHud();
+        return;
+      }
+      if (event.code === 'F9' && event.shiftKey && !event.repeat) {
+        event.preventDefault();
+        void copyPvpDiagnosticsJson(this.pvpDiag).then((copied) => {
+          this.ui.toast(copied ? 'PvP отчёт скопирован в буфер (JSON)' : 'Не удалось скопировать PvP отчёт');
+        });
+        return;
+      }
+      if (event.code === 'F10' && event.shiftKey && !event.repeat) {
+        event.preventDefault();
+        const exported = downloadPvpDiagnosticsJson(this.pvpDiag);
+        this.ui.toast(exported ? 'PvP отчёт экспортирован (JSON)' : 'Экспорт PvP отчёта недоступен');
+        return;
+      }
+      if (event.code === 'F9' && !event.shiftKey && !event.repeat) {
         event.preventDefault();
         const session = this.session;
         if (session) {
@@ -8252,14 +8355,14 @@ export class Game {
           this.updateChunkGrid();
         }
       }
-      if (event.code === 'F8' && !event.repeat) {
+      if (event.code === 'F8' && !event.shiftKey && !event.repeat) {
         event.preventDefault();
         this.chunkGridVisible = !this.chunkGridVisible;
         this.lastInspectorAt = 0;
         this.updateChunkGrid();
         this.debugNextTick = 0;
       }
-      if (event.code === 'F7' && !event.repeat) {
+      if (event.code === 'F7' && !event.shiftKey && !event.repeat) {
         event.preventDefault();
         this.cycleLightDebug();
       }

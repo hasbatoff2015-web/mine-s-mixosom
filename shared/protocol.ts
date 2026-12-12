@@ -37,7 +37,7 @@ export type { PlayerAppearance };
 
 export type { AppliedMovementStep } from './playerCommand';
 export type { ActionRejectReason, PlayerActionKind } from './playerActions';
-export type { CombatActionDiagnostics, EntityUseActionDiagnostics } from './playerActions';
+export type { CombatActionDiagnostics, CombatActionResultKind, CombatStaleReason, EntityUseActionDiagnostics } from './playerActions';
 export type { BowActionDiagnostics } from './playerActions';
 
 export type GameMode = 'survival' | 'creative' | 'spectator';
