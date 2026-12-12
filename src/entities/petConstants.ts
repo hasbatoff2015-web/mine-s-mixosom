@@ -1,5 +1,5 @@
 import { ItemId } from '../items';
-import type { CatVariant } from './petTypes';
+import type { CatVariant, WolfCoat } from './petTypes';
 
 /** Accepted feeds required to tame. Each valid feed succeeds; there is no RNG. */
 export const PET_TAME_REQUIRED_FEEDS = 3;
@@ -15,6 +15,7 @@ export const CAT_TAME_ITEMS: readonly string[] = [
 ];
 
 export const CAT_VARIANT_WEIGHTS: readonly CatVariant[] = ['black', 'red', 'siamese'];
+export const WOLF_COAT_WEIGHTS: readonly WolfCoat[] = ['snowy', 'ginger'];
 
 /** Idle around the owner at or inside this radius. */
 export const PET_FOLLOW_STOP_DISTANCE = 4;

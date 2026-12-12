@@ -1,0 +1,753 @@
+{
+  "integrated": 39,
+  "skipped": 0,
+  "records": [
+    {
+      "target": "block/coal_ore",
+      "source": "ores.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "stoneMatchingPixels": 811,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/coal_ore.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/coal_ore.png",
+      "output": "public/textures/block/coal_ore.png"
+    },
+    {
+      "target": "block/iron_ore",
+      "source": "ores.png",
+      "cell": {
+        "x": 32,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "stoneMatchingPixels": 807,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/iron_ore.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/iron_ore.png",
+      "output": "public/textures/block/iron_ore.png"
+    },
+    {
+      "target": "block/gold_ore",
+      "source": "ores.png",
+      "cell": {
+        "x": 64,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "stoneMatchingPixels": 816,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/gold_ore.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/gold_ore.png",
+      "output": "public/textures/block/gold_ore.png"
+    },
+    {
+      "target": "block/diamond_ore",
+      "source": "ores.png",
+      "cell": {
+        "x": 0,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "stoneMatchingPixels": 845,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/diamond_ore.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/diamond_ore.png",
+      "output": "public/textures/block/diamond_ore.png"
+    },
+    {
+      "target": "block/redstone_ore",
+      "source": "ores.png",
+      "cell": {
+        "x": 32,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "stoneMatchingPixels": 753,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/redstone_ore.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/redstone_ore.png",
+      "output": "public/textures/block/redstone_ore.png"
+    },
+    {
+      "target": "block/titanium_ore",
+      "source": "ores.png",
+      "cell": {
+        "x": 64,
+        "y": 32,
+        "width": 32,
+        "height": 32
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "stoneMatchingPixels": 788,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/titanium_ore.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/titanium_ore.png",
+      "output": "public/textures/block/titanium_ore.png"
+    },
+    {
+      "target": "block/melon_stem",
+      "source": "vegetation-stems-saplings.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/melon_stem.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/melon_stem.png",
+      "output": "public/textures/block/melon_stem.png"
+    },
+    {
+      "target": "block/attached_melon_stem",
+      "source": "vegetation-stems-saplings.png",
+      "cell": {
+        "x": 256,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/attached_melon_stem.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/attached_melon_stem.png",
+      "output": "public/textures/block/attached_melon_stem.png"
+    },
+    {
+      "target": "block/pumpkin_stem",
+      "source": "vegetation-stems-saplings.png",
+      "cell": {
+        "x": 512,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/pumpkin_stem.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/pumpkin_stem.png",
+      "output": "public/textures/block/pumpkin_stem.png"
+    },
+    {
+      "target": "block/attached_pumpkin_stem",
+      "source": "vegetation-stems-saplings.png",
+      "cell": {
+        "x": 768,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/attached_pumpkin_stem.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/attached_pumpkin_stem.png",
+      "output": "public/textures/block/attached_pumpkin_stem.png"
+    },
+    {
+      "target": "block/oak_sapling",
+      "source": "vegetation-stems-saplings.png",
+      "cell": {
+        "x": 1024,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/oak_sapling.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/oak_sapling.png",
+      "output": "public/textures/block/oak_sapling.png"
+    },
+    {
+      "target": "block/birch_sapling",
+      "source": "vegetation-stems-saplings.png",
+      "cell": {
+        "x": 0,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/birch_sapling.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/birch_sapling.png",
+      "output": "public/textures/block/birch_sapling.png"
+    },
+    {
+      "target": "block/spruce_sapling",
+      "source": "vegetation-stems-saplings.png",
+      "cell": {
+        "x": 256,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/spruce_sapling.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/spruce_sapling.png",
+      "output": "public/textures/block/spruce_sapling.png"
+    },
+    {
+      "target": "block/tall_grass",
+      "source": "vegetation-stems-saplings.png",
+      "cell": {
+        "x": 512,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/tall_grass.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/tall_grass.png",
+      "output": "public/textures/block/tall_grass.png"
+    },
+    {
+      "target": "block/fern",
+      "source": "vegetation-stems-saplings.png",
+      "cell": {
+        "x": 768,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/fern.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/fern.png",
+      "output": "public/textures/block/fern.png"
+    },
+    {
+      "target": "block/dead_bush",
+      "source": "vegetation-stems-saplings.png",
+      "cell": {
+        "x": 1024,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/dead_bush.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/dead_bush.png",
+      "output": "public/textures/block/dead_bush.png"
+    },
+    {
+      "target": "block/birch_leaves",
+      "source": "vegetation-extra.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/birch_leaves.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/birch_leaves.png",
+      "output": "public/textures/block/birch_leaves.png"
+    },
+    {
+      "target": "block/spruce_leaves",
+      "source": "vegetation-extra.png",
+      "cell": {
+        "x": 256,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/spruce_leaves.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/spruce_leaves.png",
+      "output": "public/textures/block/spruce_leaves.png"
+    },
+    {
+      "target": "block/poppy",
+      "source": "vegetation-extra.png",
+      "cell": {
+        "x": 512,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/poppy.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/poppy.png",
+      "output": "public/textures/block/poppy.png"
+    },
+    {
+      "target": "block/dandelion",
+      "source": "vegetation-extra.png",
+      "cell": {
+        "x": 768,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/dandelion.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/dandelion.png",
+      "output": "public/textures/block/dandelion.png"
+    },
+    {
+      "target": "block/oxeye_daisy",
+      "source": "vegetation-extra.png",
+      "cell": {
+        "x": 0,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/oxeye_daisy.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/oxeye_daisy.png",
+      "output": "public/textures/block/oxeye_daisy.png"
+    },
+    {
+      "target": "block/cactus",
+      "source": "vegetation-extra.png",
+      "cell": {
+        "x": 256,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/cactus.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/cactus.png",
+      "output": "public/textures/block/cactus.png"
+    },
+    {
+      "target": "block/cactus_top",
+      "source": "vegetation-extra.png",
+      "cell": {
+        "x": 512,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/cactus_top.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/cactus_top.png",
+      "output": "public/textures/block/cactus_top.png"
+    },
+    {
+      "target": "block/sugar_cane",
+      "source": "vegetation-extra.png",
+      "cell": {
+        "x": 768,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/sugar_cane.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/sugar_cane.png",
+      "output": "public/textures/block/sugar_cane.png"
+    },
+    {
+      "target": "block/glass",
+      "source": "utility.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/glass.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/glass.png",
+      "output": "public/textures/block/glass.png"
+    },
+    {
+      "target": "block/oak_door",
+      "source": "utility.png",
+      "cell": {
+        "x": 256,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/oak_door.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/oak_door.png",
+      "output": "public/textures/block/oak_door.png"
+    },
+    {
+      "target": "block/oak_door_upper",
+      "source": "utility.png",
+      "cell": {
+        "x": 512,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/oak_door_upper.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/oak_door_upper.png",
+      "output": "public/textures/block/oak_door_upper.png"
+    },
+    {
+      "target": "block/ladder",
+      "source": "utility.png",
+      "cell": {
+        "x": 0,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/ladder.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/ladder.png",
+      "output": "public/textures/block/ladder.png"
+    },
+    {
+      "target": "block/oak_sign",
+      "source": "utility.png",
+      "cell": {
+        "x": 256,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/oak_sign.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/oak_sign.png",
+      "output": "public/textures/block/oak_sign.png"
+    },
+    {
+      "target": "block/stone_button",
+      "source": "utility.png",
+      "cell": {
+        "x": 512,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/stone_button.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/stone_button.png",
+      "output": "public/textures/block/stone_button.png"
+    },
+    {
+      "target": "block/lever",
+      "source": "utility.png",
+      "cell": {
+        "x": 0,
+        "y": 512,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/lever.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/lever.png",
+      "output": "public/textures/block/lever.png"
+    },
+    {
+      "target": "item/oak_door",
+      "source": "utility.png",
+      "cell": {
+        "x": 256,
+        "y": 512,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/item/oak_door.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/item/oak_door.png",
+      "output": "public/textures/item/oak_door.png"
+    },
+    {
+      "target": "item/oak_sign",
+      "source": "utility.png",
+      "cell": {
+        "x": 512,
+        "y": 512,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/item/oak_sign.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/item/oak_sign.png",
+      "output": "public/textures/item/oak_sign.png"
+    },
+    {
+      "target": "entity/sign",
+      "source": "sign-uv.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 768,
+        "height": 384
+      },
+      "size": {
+        "width": 128,
+        "height": 64
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/entity/sign.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/entity/sign.png",
+      "output": "public/textures/entity/sign.png"
+    },
+    {
+      "target": "block/rail",
+      "source": "rails-redstone-torches.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/rail.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/rail.png",
+      "output": "public/textures/block/rail.png"
+    },
+    {
+      "target": "block/rail_corner",
+      "source": "rails-redstone-torches.png",
+      "cell": {
+        "x": 256,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/rail_corner.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/rail_corner.png",
+      "output": "public/textures/block/rail_corner.png"
+    },
+    {
+      "target": "block/redstone_wire",
+      "source": "rails-redstone-torches.png",
+      "cell": {
+        "x": 512,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/redstone_wire.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/redstone_wire.png",
+      "output": "public/textures/block/redstone_wire.png"
+    },
+    {
+      "target": "block/redstone_torch",
+      "source": "rails-redstone-torches.png",
+      "cell": {
+        "x": 768,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/redstone_torch.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/redstone_torch.png",
+      "output": "public/textures/block/redstone_torch.png"
+    },
+    {
+      "target": "block/torch",
+      "source": "rails-redstone-torches.png",
+      "cell": {
+        "x": 1024,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "alphaDifferentBytes": 0,
+      "mainBefore": "docs/artifacts/soft-natural-textures/before/textures/block/torch.png",
+      "part2Before": "docs/artifacts/soft-natural-textures/part2-before/textures/block/torch.png",
+      "output": "public/textures/block/torch.png"
+    }
+  ]
+}

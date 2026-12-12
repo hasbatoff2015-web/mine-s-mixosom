@@ -513,7 +513,7 @@ export class WorldRenderer {
         });
       }
     }
-    this.chests.sync(cells, dtSeconds);
+    this.chests.sync(cells, dtSeconds, this.world);
   }
 
   /** Drives the portal sheet's flow. Glass and water materials stay still. */

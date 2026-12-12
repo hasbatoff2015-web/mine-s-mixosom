@@ -30,7 +30,15 @@ export const MOB_MODEL_DESCRIPTORS: Readonly<Record<MobKind, MobModelDescriptor>
     kind: 'wolf',
     texturePath: 'entity/wolf/wolf',
     logicalTextureSize: [64, 32] as const,
-    overlayTexturePaths: Object.freeze(['entity/wolf/wolf_collar', 'entity/wolf/wolf_angry', 'entity/wolf/wolf_tame']),
+    overlayTexturePaths: Object.freeze([
+      'entity/wolf/wolf_collar',
+      'entity/wolf/snowy',
+      'entity/wolf/snowy_angry',
+      'entity/wolf/snowy_tame',
+      'entity/wolf/ginger',
+      'entity/wolf/ginger_angry',
+      'entity/wolf/ginger_tame',
+    ]),
   }),
   cat: Object.freeze({
     kind: 'cat',

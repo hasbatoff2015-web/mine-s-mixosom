@@ -1,0 +1,1778 @@
+{
+  "integrated": 71,
+  "skipped": 0,
+  "superseded": 15,
+  "records": [
+    {
+      "target": "stone",
+      "source": "natural-blocks.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 443,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/stone.png",
+      "output": "public/textures/block/stone.png"
+    },
+    {
+      "target": "cobblestone",
+      "source": "natural-blocks.png",
+      "cell": {
+        "x": 443,
+        "y": 0,
+        "width": 444,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/cobblestone.png",
+      "output": "public/textures/block/cobblestone.png"
+    },
+    {
+      "target": "dirt",
+      "source": "natural-blocks.png",
+      "cell": {
+        "x": 887,
+        "y": 0,
+        "width": 443,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/dirt.png",
+      "output": "public/textures/block/dirt.png"
+    },
+    {
+      "target": "sand",
+      "source": "natural-blocks.png",
+      "cell": {
+        "x": 1330,
+        "y": 0,
+        "width": 444,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/sand.png",
+      "output": "public/textures/block/sand.png"
+    },
+    {
+      "target": "gravel",
+      "source": "natural-blocks.png",
+      "cell": {
+        "x": 0,
+        "y": 443,
+        "width": 443,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/gravel.png",
+      "output": "public/textures/block/gravel.png"
+    },
+    {
+      "target": "sandstone",
+      "source": "natural-blocks.png",
+      "cell": {
+        "x": 443,
+        "y": 443,
+        "width": 444,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/sandstone.png",
+      "output": "public/textures/block/sandstone.png"
+    },
+    {
+      "target": "clay",
+      "source": "natural-blocks.png",
+      "cell": {
+        "x": 887,
+        "y": 443,
+        "width": 443,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/clay.png",
+      "output": "public/textures/block/clay.png"
+    },
+    {
+      "target": "bedrock",
+      "source": "natural-blocks.png",
+      "cell": {
+        "x": 1330,
+        "y": 443,
+        "width": 444,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/bedrock.png",
+      "output": "public/textures/block/bedrock.png"
+    },
+    {
+      "target": "grass_block_top",
+      "source": "grass-oak-ores.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 443,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": true,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/grass_block_top.png",
+      "output": "public/textures/block/grass_block_top.png"
+    },
+    {
+      "target": "grass_block_side",
+      "source": "grass-oak-ores.png",
+      "cell": {
+        "x": 443,
+        "y": 0,
+        "width": 444,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/grass_block_side.png",
+      "output": "public/textures/block/grass_block_side.png"
+    },
+    {
+      "target": "oak_log",
+      "source": "grass-oak-ores.png",
+      "cell": {
+        "x": 887,
+        "y": 0,
+        "width": 443,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/oak_log.png",
+      "output": "public/textures/block/oak_log.png"
+    },
+    {
+      "target": "oak_log_top",
+      "source": "grass-oak-ores.png",
+      "cell": {
+        "x": 1330,
+        "y": 0,
+        "width": 444,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/oak_log_top.png",
+      "output": "public/textures/block/oak_log_top.png"
+    },
+    {
+      "target": "oak_planks",
+      "source": "grass-oak-ores.png",
+      "cell": {
+        "x": 0,
+        "y": 443,
+        "width": 443,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/oak_planks.png",
+      "output": "public/textures/block/oak_planks.png"
+    },
+    {
+      "target": "oak_leaves",
+      "source": "grass-oak-ores.png",
+      "cell": {
+        "x": 443,
+        "y": 443,
+        "width": 444,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": true,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/oak_leaves.png",
+      "output": "public/textures/block/oak_leaves.png"
+    },
+    {
+      "target": "coal_ore",
+      "source": "grass-oak-ores.png",
+      "cell": {
+        "x": 887,
+        "y": 443,
+        "width": 443,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/coal_ore.png",
+      "output": "public/textures/block/coal_ore.png"
+    },
+    {
+      "target": "iron_ore",
+      "source": "grass-oak-ores.png",
+      "cell": {
+        "x": 1330,
+        "y": 443,
+        "width": 444,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/iron_ore.png",
+      "output": "public/textures/block/iron_ore.png"
+    },
+    {
+      "target": "birch_log",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 313,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/birch_log.png",
+      "output": "public/textures/block/birch_log.png"
+    },
+    {
+      "target": "birch_log_top",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 313,
+        "y": 0,
+        "width": 314,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/birch_log_top.png",
+      "output": "public/textures/block/birch_log_top.png"
+    },
+    {
+      "target": "birch_planks",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 627,
+        "y": 0,
+        "width": 313,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/birch_planks.png",
+      "output": "public/textures/block/birch_planks.png"
+    },
+    {
+      "target": "spruce_log",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 940,
+        "y": 0,
+        "width": 314,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/spruce_log.png",
+      "output": "public/textures/block/spruce_log.png"
+    },
+    {
+      "target": "spruce_log_top",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 0,
+        "y": 313,
+        "width": 313,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/spruce_log_top.png",
+      "output": "public/textures/block/spruce_log_top.png"
+    },
+    {
+      "target": "spruce_planks",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 313,
+        "y": 313,
+        "width": 314,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/spruce_planks.png",
+      "output": "public/textures/block/spruce_planks.png"
+    },
+    {
+      "target": "gold_ore",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 627,
+        "y": 313,
+        "width": 313,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/gold_ore.png",
+      "output": "public/textures/block/gold_ore.png"
+    },
+    {
+      "target": "diamond_ore",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 940,
+        "y": 313,
+        "width": 314,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/diamond_ore.png",
+      "output": "public/textures/block/diamond_ore.png"
+    },
+    {
+      "target": "redstone_ore",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 0,
+        "y": 627,
+        "width": 313,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/redstone_ore.png",
+      "output": "public/textures/block/redstone_ore.png"
+    },
+    {
+      "target": "obsidian",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 313,
+        "y": 627,
+        "width": 314,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/obsidian.png",
+      "output": "public/textures/block/obsidian.png"
+    },
+    {
+      "target": "bricks",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 627,
+        "y": 627,
+        "width": 313,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/bricks.png",
+      "output": "public/textures/block/bricks.png"
+    },
+    {
+      "target": "stone_bricks",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 940,
+        "y": 627,
+        "width": 314,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/stone_bricks.png",
+      "output": "public/textures/block/stone_bricks.png"
+    },
+    {
+      "target": "bookshelf",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 0,
+        "y": 940,
+        "width": 313,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/bookshelf.png",
+      "output": "public/textures/block/bookshelf.png"
+    },
+    {
+      "target": "snow_block",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 313,
+        "y": 940,
+        "width": 314,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/snow_block.png",
+      "output": "public/textures/block/snow_block.png"
+    },
+    {
+      "target": "melon_top",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 627,
+        "y": 940,
+        "width": 313,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/melon_top.png",
+      "output": "public/textures/block/melon_top.png"
+    },
+    {
+      "target": "pumpkin_top",
+      "source": "wood-ores-building.png",
+      "cell": {
+        "x": 940,
+        "y": 940,
+        "width": 314,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/pumpkin_top.png",
+      "output": "public/textures/block/pumpkin_top.png"
+    },
+    {
+      "target": "white_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 313,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/white_wool.png",
+      "output": "public/textures/block/white_wool.png"
+    },
+    {
+      "target": "orange_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 313,
+        "y": 0,
+        "width": 314,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/orange_wool.png",
+      "output": "public/textures/block/orange_wool.png"
+    },
+    {
+      "target": "magenta_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 627,
+        "y": 0,
+        "width": 313,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/magenta_wool.png",
+      "output": "public/textures/block/magenta_wool.png"
+    },
+    {
+      "target": "light_blue_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 940,
+        "y": 0,
+        "width": 314,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/light_blue_wool.png",
+      "output": "public/textures/block/light_blue_wool.png"
+    },
+    {
+      "target": "yellow_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 0,
+        "y": 313,
+        "width": 313,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/yellow_wool.png",
+      "output": "public/textures/block/yellow_wool.png"
+    },
+    {
+      "target": "lime_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 313,
+        "y": 313,
+        "width": 314,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/lime_wool.png",
+      "output": "public/textures/block/lime_wool.png"
+    },
+    {
+      "target": "pink_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 627,
+        "y": 313,
+        "width": 313,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/pink_wool.png",
+      "output": "public/textures/block/pink_wool.png"
+    },
+    {
+      "target": "gray_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 940,
+        "y": 313,
+        "width": 314,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/gray_wool.png",
+      "output": "public/textures/block/gray_wool.png"
+    },
+    {
+      "target": "light_gray_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 0,
+        "y": 627,
+        "width": 313,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/light_gray_wool.png",
+      "output": "public/textures/block/light_gray_wool.png"
+    },
+    {
+      "target": "cyan_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 313,
+        "y": 627,
+        "width": 314,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/cyan_wool.png",
+      "output": "public/textures/block/cyan_wool.png"
+    },
+    {
+      "target": "purple_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 627,
+        "y": 627,
+        "width": 313,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/purple_wool.png",
+      "output": "public/textures/block/purple_wool.png"
+    },
+    {
+      "target": "blue_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 940,
+        "y": 627,
+        "width": 314,
+        "height": 313
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/blue_wool.png",
+      "output": "public/textures/block/blue_wool.png"
+    },
+    {
+      "target": "brown_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 0,
+        "y": 940,
+        "width": 313,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/brown_wool.png",
+      "output": "public/textures/block/brown_wool.png"
+    },
+    {
+      "target": "green_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 313,
+        "y": 940,
+        "width": 314,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/green_wool.png",
+      "output": "public/textures/block/green_wool.png"
+    },
+    {
+      "target": "red_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 627,
+        "y": 940,
+        "width": 313,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/red_wool.png",
+      "output": "public/textures/block/red_wool.png"
+    },
+    {
+      "target": "black_wool",
+      "source": "wool.png",
+      "cell": {
+        "x": 940,
+        "y": 940,
+        "width": 314,
+        "height": 314
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/black_wool.png",
+      "output": "public/textures/block/black_wool.png"
+    },
+    {
+      "target": "farmland",
+      "source": "farmland-gourds.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 627,
+        "height": 627
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/farmland.png",
+      "output": "public/textures/block/farmland.png"
+    },
+    {
+      "target": "farmland_moist",
+      "source": "farmland-gourds.png",
+      "cell": {
+        "x": 627,
+        "y": 0,
+        "width": 627,
+        "height": 627
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/farmland_moist.png",
+      "output": "public/textures/block/farmland_moist.png"
+    },
+    {
+      "target": "melon",
+      "source": "farmland-gourds.png",
+      "cell": {
+        "x": 0,
+        "y": 627,
+        "width": 627,
+        "height": 627
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/melon.png",
+      "output": "public/textures/block/melon.png"
+    },
+    {
+      "target": "pumpkin",
+      "source": "farmland-gourds.png",
+      "cell": {
+        "x": 627,
+        "y": 627,
+        "width": 627,
+        "height": 627
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/pumpkin.png",
+      "output": "public/textures/block/pumpkin.png"
+    },
+    {
+      "target": "crafting_table_top",
+      "source": "utility-blocks.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 443,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/crafting_table_top.png",
+      "output": "public/textures/block/crafting_table_top.png"
+    },
+    {
+      "target": "crafting_table_side",
+      "source": "utility-blocks.png",
+      "cell": {
+        "x": 443,
+        "y": 0,
+        "width": 444,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/crafting_table_side.png",
+      "output": "public/textures/block/crafting_table_side.png"
+    },
+    {
+      "target": "crafting_table",
+      "source": "utility-blocks.png",
+      "cell": {
+        "x": 887,
+        "y": 0,
+        "width": 443,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/crafting_table.png",
+      "output": "public/textures/block/crafting_table.png"
+    },
+    {
+      "target": "tnt",
+      "source": "utility-blocks.png",
+      "cell": {
+        "x": 1330,
+        "y": 0,
+        "width": 444,
+        "height": 443
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/tnt.png",
+      "output": "public/textures/block/tnt.png"
+    },
+    {
+      "target": "furnace_top",
+      "source": "utility-blocks.png",
+      "cell": {
+        "x": 0,
+        "y": 443,
+        "width": 443,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/furnace_top.png",
+      "output": "public/textures/block/furnace_top.png"
+    },
+    {
+      "target": "furnace_side",
+      "source": "utility-blocks.png",
+      "cell": {
+        "x": 443,
+        "y": 443,
+        "width": 444,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/furnace_side.png",
+      "output": "public/textures/block/furnace_side.png"
+    },
+    {
+      "target": "furnace_front",
+      "source": "utility-blocks.png",
+      "cell": {
+        "x": 887,
+        "y": 443,
+        "width": 443,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/furnace_front.png",
+      "output": "public/textures/block/furnace_front.png"
+    },
+    {
+      "target": "furnace_front_on",
+      "source": "utility-blocks.png",
+      "cell": {
+        "x": 1330,
+        "y": 443,
+        "width": 444,
+        "height": 444
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/furnace_front_on.png",
+      "output": "public/textures/block/furnace_front_on.png"
+    },
+    {
+      "target": "wheat_stage0",
+      "source": "wheat.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 27,
+        "sourceVisible": 27,
+        "intersection": 27,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/wheat_stage0.png",
+      "output": "public/textures/block/wheat_stage0.png"
+    },
+    {
+      "target": "wheat_stage1",
+      "source": "wheat.png",
+      "cell": {
+        "x": 256,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 56,
+        "sourceVisible": 56,
+        "intersection": 56,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/wheat_stage1.png",
+      "output": "public/textures/block/wheat_stage1.png"
+    },
+    {
+      "target": "wheat_stage2",
+      "source": "wheat.png",
+      "cell": {
+        "x": 512,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 117,
+        "sourceVisible": 117,
+        "intersection": 117,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/wheat_stage2.png",
+      "output": "public/textures/block/wheat_stage2.png"
+    },
+    {
+      "target": "wheat_stage3",
+      "source": "wheat.png",
+      "cell": {
+        "x": 768,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 164,
+        "sourceVisible": 164,
+        "intersection": 164,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/wheat_stage3.png",
+      "output": "public/textures/block/wheat_stage3.png"
+    },
+    {
+      "target": "wheat_stage4",
+      "source": "wheat.png",
+      "cell": {
+        "x": 0,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 234,
+        "sourceVisible": 234,
+        "intersection": 234,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/wheat_stage4.png",
+      "output": "public/textures/block/wheat_stage4.png"
+    },
+    {
+      "target": "wheat_stage5",
+      "source": "wheat.png",
+      "cell": {
+        "x": 256,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 325,
+        "sourceVisible": 325,
+        "intersection": 325,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/wheat_stage5.png",
+      "output": "public/textures/block/wheat_stage5.png"
+    },
+    {
+      "target": "wheat_stage6",
+      "source": "wheat.png",
+      "cell": {
+        "x": 512,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 332,
+        "sourceVisible": 332,
+        "intersection": 332,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/wheat_stage6.png",
+      "output": "public/textures/block/wheat_stage6.png"
+    },
+    {
+      "target": "wheat_stage7",
+      "source": "wheat.png",
+      "cell": {
+        "x": 768,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 409,
+        "sourceVisible": 409,
+        "intersection": 409,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/wheat_stage7.png",
+      "output": "public/textures/block/wheat_stage7.png"
+    },
+    {
+      "target": "carrots_stage0",
+      "source": "crops.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 63,
+        "sourceVisible": 63,
+        "intersection": 63,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/carrots_stage0.png",
+      "output": "public/textures/block/carrots_stage0.png"
+    },
+    {
+      "target": "carrots_stage1",
+      "source": "crops.png",
+      "cell": {
+        "x": 256,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 120,
+        "sourceVisible": 120,
+        "intersection": 120,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/carrots_stage1.png",
+      "output": "public/textures/block/carrots_stage1.png"
+    },
+    {
+      "target": "carrots_stage2",
+      "source": "crops.png",
+      "cell": {
+        "x": 512,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 285,
+        "sourceVisible": 285,
+        "intersection": 285,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/carrots_stage2.png",
+      "output": "public/textures/block/carrots_stage2.png"
+    },
+    {
+      "target": "carrots_stage3",
+      "source": "crops.png",
+      "cell": {
+        "x": 768,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 381,
+        "sourceVisible": 381,
+        "intersection": 381,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/carrots_stage3.png",
+      "output": "public/textures/block/carrots_stage3.png"
+    },
+    {
+      "target": "potatoes_stage0",
+      "source": "crops.png",
+      "cell": {
+        "x": 0,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 49,
+        "sourceVisible": 49,
+        "intersection": 49,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/potatoes_stage0.png",
+      "output": "public/textures/block/potatoes_stage0.png"
+    },
+    {
+      "target": "potatoes_stage1",
+      "source": "crops.png",
+      "cell": {
+        "x": 256,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 90,
+        "sourceVisible": 90,
+        "intersection": 90,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/potatoes_stage1.png",
+      "output": "public/textures/block/potatoes_stage1.png"
+    },
+    {
+      "target": "potatoes_stage2",
+      "source": "crops.png",
+      "cell": {
+        "x": 512,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 158,
+        "sourceVisible": 158,
+        "intersection": 158,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/potatoes_stage2.png",
+      "output": "public/textures/block/potatoes_stage2.png"
+    },
+    {
+      "target": "potatoes_stage3",
+      "source": "crops.png",
+      "cell": {
+        "x": 768,
+        "y": 256,
+        "width": 256,
+        "height": 256
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "integrated",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 0,
+        "originalVisible": 276,
+        "sourceVisible": 276,
+        "intersection": 276,
+        "originalMissingPercent": 0,
+        "sourceExtraPercent": 0
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/potatoes_stage3.png",
+      "output": "public/textures/block/potatoes_stage3.png"
+    },
+    {
+      "target": "melon_stem",
+      "source": "vegetation.png",
+      "cell": {
+        "x": 0,
+        "y": 0,
+        "width": 396,
+        "height": 396
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 240,
+        "originalVisible": 81,
+        "sourceVisible": 197,
+        "intersection": 38,
+        "originalMissingPercent": 53.1,
+        "sourceExtraPercent": 80.7
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/melon_stem.png",
+      "output": "public/textures/block/melon_stem.png"
+    },
+    {
+      "target": "attached_melon_stem",
+      "source": "vegetation.png",
+      "cell": {
+        "x": 396,
+        "y": 0,
+        "width": 397,
+        "height": 396
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 472,
+        "originalVisible": 79,
+        "sourceVisible": 455,
+        "intersection": 62,
+        "originalMissingPercent": 21.5,
+        "sourceExtraPercent": 86.4
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/attached_melon_stem.png",
+      "output": "public/textures/block/attached_melon_stem.png"
+    },
+    {
+      "target": "pumpkin_stem",
+      "source": "vegetation.png",
+      "cell": {
+        "x": 793,
+        "y": 0,
+        "width": 396,
+        "height": 396
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 213,
+        "originalVisible": 81,
+        "sourceVisible": 176,
+        "intersection": 44,
+        "originalMissingPercent": 45.7,
+        "sourceExtraPercent": 75
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/pumpkin_stem.png",
+      "output": "public/textures/block/pumpkin_stem.png"
+    },
+    {
+      "target": "attached_pumpkin_stem",
+      "source": "vegetation.png",
+      "cell": {
+        "x": 1189,
+        "y": 0,
+        "width": 397,
+        "height": 396
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 562,
+        "originalVisible": 79,
+        "sourceVisible": 543,
+        "intersection": 60,
+        "originalMissingPercent": 24.1,
+        "sourceExtraPercent": 89
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/attached_pumpkin_stem.png",
+      "output": "public/textures/block/attached_pumpkin_stem.png"
+    },
+    {
+      "target": "oak_sapling",
+      "source": "vegetation.png",
+      "cell": {
+        "x": 1586,
+        "y": 0,
+        "width": 397,
+        "height": 396
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 469,
+        "originalVisible": 350,
+        "sourceVisible": 326,
+        "intersection": 207,
+        "originalMissingPercent": 40.9,
+        "sourceExtraPercent": 36.5
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/oak_sapling.png",
+      "output": "public/textures/block/oak_sapling.png"
+    },
+    {
+      "target": "birch_sapling",
+      "source": "vegetation.png",
+      "cell": {
+        "x": 0,
+        "y": 396,
+        "width": 396,
+        "height": 397
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 429,
+        "originalVisible": 362,
+        "sourceVisible": 316,
+        "intersection": 249,
+        "originalMissingPercent": 31.2,
+        "sourceExtraPercent": 21.2
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/birch_sapling.png",
+      "output": "public/textures/block/birch_sapling.png"
+    },
+    {
+      "target": "spruce_sapling",
+      "source": "vegetation.png",
+      "cell": {
+        "x": 396,
+        "y": 396,
+        "width": 397,
+        "height": 397
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 395,
+        "originalVisible": 301,
+        "sourceVisible": 333,
+        "intersection": 237,
+        "originalMissingPercent": 21.3,
+        "sourceExtraPercent": 28.8
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/spruce_sapling.png",
+      "output": "public/textures/block/spruce_sapling.png"
+    },
+    {
+      "target": "tall_grass",
+      "source": "vegetation.png",
+      "cell": {
+        "x": 793,
+        "y": 396,
+        "width": 396,
+        "height": 397
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 606,
+        "originalVisible": 478,
+        "sourceVisible": 378,
+        "intersection": 249,
+        "originalMissingPercent": 47.9,
+        "sourceExtraPercent": 34.1
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/tall_grass.png",
+      "output": "public/textures/block/tall_grass.png"
+    },
+    {
+      "target": "fern",
+      "source": "vegetation.png",
+      "cell": {
+        "x": 1189,
+        "y": 396,
+        "width": 397,
+        "height": 397
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 449,
+        "originalVisible": 297,
+        "sourceVisible": 363,
+        "intersection": 211,
+        "originalMissingPercent": 29,
+        "sourceExtraPercent": 41.9
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/fern.png",
+      "output": "public/textures/block/fern.png"
+    },
+    {
+      "target": "dead_bush",
+      "source": "vegetation.png",
+      "cell": {
+        "x": 1586,
+        "y": 396,
+        "width": 397,
+        "height": 397
+      },
+      "size": {
+        "width": 32,
+        "height": 32
+      },
+      "status": "superseded",
+      "reason": "superseded by the prepared Soft Natural part-two replacement",
+      "grayscaleForBiomeTint": false,
+      "sourceAlpha": {
+        "different": 410,
+        "originalVisible": 252,
+        "sourceVisible": 305,
+        "intersection": 147,
+        "originalMissingPercent": 41.7,
+        "sourceExtraPercent": 51.8
+      },
+      "before": "docs/artifacts/soft-natural-textures/before/textures/block/dead_bush.png",
+      "output": "public/textures/block/dead_bush.png"
+    }
+  ]
+}

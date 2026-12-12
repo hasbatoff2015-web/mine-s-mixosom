@@ -54,7 +54,7 @@ import { isEntityHost } from './EntityHost';
 import { resolveEntityHost } from './resolveEntityHost';
 import { rayAabbDistance } from '../world/collision';
 import { HUMANOID_DEATH_ANIMATION_SECONDS } from './humanoidDeath';
-import { pickCatVariant, pickPassiveSpawnKind } from './petSpawn';
+import { pickCatVariant, pickPassiveSpawnKind, pickWolfCoat } from './petSpawn';
 import {
   CAT_FEAR_DISTANCE_SQ,
   CAT_FEAR_SECONDS,
@@ -73,7 +73,7 @@ import {
 import { COSMETIC_PET_WORLD_CAP, isCosmeticPetKind } from './cosmeticPets';
 import { stepBeeFlight, stepMiniCreeperFollow } from './cosmeticPetMotion';
 import { advanceBeeAnimSeconds } from './beeVisual';
-import { fallbackCatVariant, isPetKind, samePetOwner, type CatVariant, type PetCombatPriority, type PetCombatTargetKind } from './petTypes';
+import { fallbackCatVariant, fallbackWolfCoat, isPetKind, samePetOwner, type CatVariant, type PetCombatPriority, type PetCombatTargetKind, type WolfCoat } from './petTypes';
 import { petBodyTexturePath } from './petAppearance';
 import { findSafePetTeleport, lastPetTeleportSearchStats, resetPetTeleportSearchStats } from './petTeleport';
 import { isCatFearSuppressed, resolvePetInteract, sanitizeTameProgress, type PetInteractResult } from './petTaming';
@@ -152,6 +152,7 @@ export interface MobSpawnOptions {
   readonly ownerId?: string;
   readonly sitting?: boolean;
   readonly catVariant?: CatVariant;
+  readonly wolfCoat?: WolfCoat;
   readonly angry?: boolean;
   readonly tameProgress?: number;
   readonly tameProgressPlayerId?: string;
@@ -425,6 +426,7 @@ export class MobEntity {
   tameProgress = 0;
   tameProgressPlayerId?: string;
   catVariant?: CatVariant;
+  wolfCoat?: WolfCoat;
   angry = false;
   angrySeconds = 0;
   /** Server-only mega zombie combat memory. Not serialized. */
@@ -771,11 +773,16 @@ export class MobManager {
     const catVariant = kind === 'cat'
       ? fallbackCatVariant(spawnOptions.catVariant ?? pickCatVariant(this.random))
       : undefined;
+    const wolfCoat = kind === 'wolf'
+      ? (spawnOptions.wolfCoat !== undefined
+        ? fallbackWolfCoat(spawnOptions.wolfCoat)
+        : pickWolfCoat(this.random))
+      : undefined;
     const texturePath = petBodyTexturePath({
       kind,
       ownerId: spawnOptions.ownerId,
       angry: spawnOptions.angry,
-      variant: catVariant,
+      variant: catVariant ?? wolfCoat,
     });
     const created = this.host.createMob(kind, texturePath ? { texturePath } : undefined);
     const visual = created?.visual as EntityVisual | undefined;
@@ -814,6 +821,7 @@ export class MobManager {
     mob.tameProgress = progress.progress;
     mob.tameProgressPlayerId = progress.playerId;
     if (catVariant) mob.catVariant = catVariant;
+    if (wolfCoat) mob.wolfCoat = wolfCoat;
     mob.angry = spawnOptions.angry === true;
     if (mob.sitting) {
       mob.velocity.x = 0;
@@ -1179,6 +1187,7 @@ export class MobManager {
     mob.ownerId = state.ownerId;
     mob.sitting = state.sitting === true;
     if (mob.kind === 'cat') mob.catVariant = fallbackCatVariant(state.variant);
+    if (mob.kind === 'wolf') mob.wolfCoat = fallbackWolfCoat(state.variant);
     mob.angry = state.angry === true;
     if (mob.sitting) {
       mob.velocity.x = 0;
@@ -1303,6 +1312,7 @@ export class MobManager {
       ...(mob.ownerId ? { ownerId: mob.ownerId } : {}),
       ...(mob.sitting ? { sitting: true } : {}),
       ...(mob.kind === 'cat' ? { variant: fallbackCatVariant(mob.catVariant) } : {}),
+      ...(mob.kind === 'wolf' ? { variant: fallbackWolfCoat(mob.wolfCoat) } : {}),
       ...(mob.angry ? { angry: true } : {}),
       ...(!mob.ownerId && mob.tameProgress > 0 ? { tameProgress: mob.tameProgress } : {}),
       ...(!mob.ownerId && mob.tameProgressPlayerId ? { tameProgressPlayerId: mob.tameProgressPlayerId } : {}),
@@ -1345,6 +1355,7 @@ export class MobManager {
       ownerId: entry.ownerId,
       sitting: entry.sitting === true,
       catVariant: entry.kind === 'cat' ? fallbackCatVariant(entry.variant) : undefined,
+      wolfCoat: entry.kind === 'wolf' ? fallbackWolfCoat(entry.variant) : undefined,
       angry: entry.angry === true,
       tameProgress: entry.tameProgress,
       tameProgressPlayerId: entry.tameProgressPlayerId,
@@ -2055,7 +2066,7 @@ export class MobManager {
       hurtFlashSeconds: mob.hurtFlashSeconds,
       sitting: mob.sitting,
       ownerId: mob.ownerId,
-      variant: mob.catVariant,
+      variant: mob.kind === 'wolf' ? mob.wolfCoat : mob.catVariant,
       angry: mob.angry,
       health: mob.health,
       maxHealth: mob.definition.maxHealth,

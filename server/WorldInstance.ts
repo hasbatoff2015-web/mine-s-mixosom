@@ -7164,6 +7164,7 @@ export class WorldInstance {
         force: true,
         economyInstanceId: mob.economyInstanceId,
         catVariant: mob.catVariant,
+        wolfCoat: mob.wolfCoat,
       });
       if (spawned) source.mobs.remove(mob.id);
     });
