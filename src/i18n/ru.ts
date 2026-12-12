@@ -261,6 +261,7 @@ export const RU_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   titanium_chestplate: 'Титановый нагрудник',
   titanium_leggings: 'Титановые поножи',
   titanium_boots: 'Титановые ботинки',
+  announcement_board: 'Картина объявлений',
   collectible_painting: 'Картина',
   painting_01_villager_hmm: 'Коллекционная картина #1',
   painting_02_night_guardian: 'Коллекционная картина #2',
@@ -288,6 +289,7 @@ export const RU_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
 export const RU_ITEM_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
   potion_repair: 'Восстанавливает 50% максимальной прочности всех повреждённых предметов',
   god_sword: 'Смертельный удар. Спасает только тотем бессмертия. Одноразовый.',
+  announcement_board: 'Только для оператора сервера',
   painting_01_villager_hmm: 'коллекционный предмет',
   painting_02_night_guardian: 'коллекционный предмет',
   painting_03_sunset_cat: 'коллекционный предмет',

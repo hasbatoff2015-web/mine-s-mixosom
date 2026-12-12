@@ -6,7 +6,7 @@ import { CHUNK_SIZE, positiveMod } from '../src/core/constants.ts';
 import { itemIconDescriptor } from '../src/items/itemIcons.ts';
 import { FIRST_PERSON_SPRITE_POSE, generatedHeldTexturePath } from '../src/items/itemRenderProfiles.ts';
 import { ChunkMesher } from '../src/rendering/ChunkMesher.ts';
-import { biomeGrassTint } from '../src/rendering/vegetationTint.ts';
+import { biomeFoliageTint, biomeGrassTint } from '../src/rendering/vegetationTint.ts';
 import { VoxelWorld } from '../src/world/World.ts';
 import { decodePng } from '../scripts/import-soft-natural-textures-part4.mjs';
 import {
@@ -60,7 +60,8 @@ describe('soft natural texture pack part six', () => {
 
   it('stores grayscale grass for one biome tint and plants the tall grass on the ground', () => {
     const plains = biomeGrassTint(0);
-    expect(plains).toEqual([0.62, 0.94, 0.30]);
+    expect(plains).toEqual([0.5394, 0.846, 0.24]);
+    expect(biomeFoliageTint(0)).toEqual([0.62, 0.94, 0.30]);
     expect(plains[2]).toBeLessThan(plains[0]);
     const top = image('block/grass_block_top');
     expect(top.width).toBe(32);
@@ -152,8 +153,11 @@ describe('soft natural texture pack part six', () => {
 
   it('imports the same bytes again and leaves them in place when part five reruns', () => {
     const before = Object.fromEntries(REPORT.records.map((record) => [record.id, sha(record.output)]));
+    const sideBefore = sha('public/textures/block/grass_block_side.png');
     const again = importSoftNaturalTexturesPart6();
     expect(again.integrated).toBe(13);
+    expect(again.grassSideFringeRetuned).toBe(true);
+    expect(sha('public/textures/block/grass_block_side.png')).toBe(sideBefore);
     for (const record of again.records) {
       expect(record.sha256, record.id).toBe(before[record.id]);
       expect(sha(record.output), record.id).toBe(before[record.id]);

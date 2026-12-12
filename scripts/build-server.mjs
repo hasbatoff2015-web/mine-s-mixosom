@@ -7,6 +7,20 @@ import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 const outfile = 'dist/server/index.mjs';
+const workerOutfile = 'dist/server/announcement-image-worker.mjs';
+
+await build({
+  entryPoints: ['server/announcements/imageWorker.ts'],
+  outfile: workerOutfile,
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  packages: 'external',
+  sourcemap: false,
+  legalComments: 'none',
+  logLevel: 'info',
+});
 
 await build({
   entryPoints: ['server/index.ts'],
@@ -50,6 +64,18 @@ if (!/from\s+["']pg["']|import\s*\(\s*["']pg["']\s*\)/.test(source)) {
 }
 if (source.includes('class ConnectionParameters')) {
   throw new Error('pg was inlined into the server bundle. It must stay external.');
+}
+if (/import\s*\(\s*["']esbuild["']\s*\)/.test(source) || /from\s+["']esbuild["']/.test(source)) {
+  throw new Error('Production bundle imports esbuild. The dev worker compiler must stay off the release allowlist.');
+}
+if (!source.includes('./announcement-image-worker.mjs')) {
+  throw new Error('Production bundle does not reference announcement-image-worker.mjs.');
+}
+const workerSource = await readFile(workerOutfile, 'utf8');
+for (const pkg of ['pngjs', 'jpeg-js']) {
+  if (!new RegExp(`from\\s+["']${pkg}["']`).test(workerSource)) {
+    throw new Error(`Announcement worker does not import ${pkg} as an external package.`);
+  }
 }
 for (const marker of ['admin_audit_log', 'idempotency_requests', 'schema_migrations', 'pg_advisory_lock']) {
   if (!source.includes(marker)) {

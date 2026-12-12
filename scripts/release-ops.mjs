@@ -110,8 +110,25 @@ export function externalPackageNames(source) {
   return [...names].sort();
 }
 
-export function runtimePackageRoots(bundleSource) {
-  return [...new Set([...REQUIRED_RUNTIME_PACKAGES, ...externalPackageNames(bundleSource)])].sort();
+/**
+ * Sibling bundles the server starts at runtime, such as
+ * `./announcement-image-worker.mjs`. Only a same-directory `./name.mjs`
+ * counts. Dev paths like `../../node_modules/.cache/...` stay out of the release.
+ */
+export function siblingServerBundles(bundleSource) {
+  const names = new Set();
+  for (const match of bundleSource.matchAll(/["'](\.\/[A-Za-z0-9._-]+\.mjs)["']/g)) {
+    names.add(match[1].slice(2));
+  }
+  return [...names].sort();
+}
+
+export function runtimePackageRoots(bundleSource, extraSources = []) {
+  const names = new Set(REQUIRED_RUNTIME_PACKAGES);
+  for (const source of [bundleSource, ...extraSources]) {
+    for (const name of externalPackageNames(source)) names.add(name);
+  }
+  return [...names].sort();
 }
 
 /**
@@ -204,16 +221,29 @@ async function assertPackageClosure(root, name, seen) {
   }
 }
 
-export async function assertReleaseBundle(source) {
-  const root = await resolveReleaseSource(source);
+async function readServerBundles(root) {
   const bundlePath = join(root, BUNDLE_RELATIVE);
   if (!await exists(bundlePath)) throw new Error(`missing ${bundlePath}`);
+  const bundle = await readFile(bundlePath, 'utf8');
+  const extras = [];
+  for (const name of siblingServerBundles(bundle)) {
+    const sibling = join(root, 'dist/server', name);
+    if (!await exists(sibling)) {
+      throw new Error(`missing ${sibling}. The server bundle loads this file at runtime.`);
+    }
+    extras.push(await readFile(sibling, 'utf8'));
+  }
+  return { bundle, extras };
+}
+
+export async function assertReleaseBundle(source) {
+  const root = await resolveReleaseSource(source);
   if (!await exists(join(root, 'dist/admin/index.html'))) {
     throw new Error('missing dist/admin/index.html');
   }
-  const bundle = await readFile(bundlePath, 'utf8');
+  const { bundle, extras } = await readServerBundles(root);
   const seen = new Set();
-  for (const name of runtimePackageRoots(bundle)) {
+  for (const name of runtimePackageRoots(bundle, extras)) {
     await assertPackageClosure(root, name, seen);
   }
   return root;
@@ -225,8 +255,11 @@ async function copyAllowlist(source, dest, releaseId) {
   await mkdir(join(dest, 'node_modules'), { recursive: true });
   await cp(join(source, BUNDLE_RELATIVE), join(dest, BUNDLE_RELATIVE));
   await cp(join(source, 'dist/admin'), join(dest, 'dist/admin'), { recursive: true });
-  const bundle = await readFile(join(source, BUNDLE_RELATIVE), 'utf8');
-  await copyRuntimePackages(source, dest, runtimePackageRoots(bundle));
+  const { bundle, extras } = await readServerBundles(source);
+  for (const name of siblingServerBundles(bundle)) {
+    await cp(join(source, 'dist/server', name), join(dest, 'dist/server', name));
+  }
+  await copyRuntimePackages(source, dest, runtimePackageRoots(bundle, extras));
   const manifest = {
     name: 'frontier-cubes-server',
     private: true,

@@ -278,6 +278,8 @@ export class VoxelWorld {
   signVersion = 0;
   /** Bumped only when a painting cell or its state changes. Fluids do not touch it. */
   paintingVersion = 0;
+  /** Bumps when announcement occupancy changes. Image swaps do not touch this. */
+  announcementVersion = 0;
   readonly blockStates = new Map<string, BlockRenderState>();
   /** Planted-sapling timestamps. Restored with block states; not a second save file. */
   readonly saplingPlantedAt = new Map<string, number>();
@@ -428,6 +430,7 @@ export class VoxelWorld {
     }
     this.signVersion += 1;
     this.paintingVersion += 1;
+    this.announcementVersion += 1;
   }
 
   setSignText(x: number, y: number, z: number, lines: SignLines): boolean {
@@ -631,6 +634,18 @@ export class VoxelWorld {
     return this.blockStates.get(blockKey(x, y, z));
   }
 
+  private noteAnnouncementVersion(
+    block: BlockId,
+    previous: BlockRenderState | undefined,
+    next: BlockRenderState | undefined,
+  ): void {
+    if (block === BlockId.AnnouncementBoard
+      || previous?.announcementBoardId !== undefined
+      || next?.announcementBoardId !== undefined) {
+      this.announcementVersion += 1;
+    }
+  }
+
   private notePaintingVersion(
     block: BlockId,
     previous: BlockRenderState | undefined,
@@ -667,6 +682,7 @@ export class VoxelWorld {
     }
     const block = this.getBlock(x, y, z, false);
     this.notePaintingVersion(block, previous, clean);
+    this.noteAnnouncementVersion(block, previous, clean);
     this.onCommittedBlockState?.({
       x, y, z,
       block,
@@ -692,6 +708,7 @@ export class VoxelWorld {
       syncSaplingClock(this.saplingPlantedAt, key, clean);
     }
     this.notePaintingVersion(this.getBlock(x, y, z, false), previous, clean);
+    this.noteAnnouncementVersion(this.getBlock(x, y, z, false), previous, clean);
     this.markBlockDirty(x, z);
   }
 
@@ -1019,6 +1036,10 @@ export class VoxelWorld {
       && this.signs.delete(blockKey(x, y, z))) this.signVersion += 1;
     if (previous === BlockId.CollectiblePainting || block === BlockId.CollectiblePainting) {
       this.paintingVersion += 1;
+    }
+    if (previous === BlockId.AnnouncementBoard || block === BlockId.AnnouncementBoard
+      || previousState?.announcementBoardId !== undefined) {
+      this.announcementVersion += 1;
     }
     if (!skipSupport) this.queueSupportAround(x, y, z);
     if ((block === BlockId.Water || block === BlockId.Lava)

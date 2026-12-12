@@ -42,26 +42,29 @@ function rewriteSideFringe() {
     const g = data[i + 1];
     const b = data[i + 2];
     if (!(g > r + 8 && g > b + 8 && g > 70)) continue;
-    data[i] = Math.min(255, Math.round(r * 1.12 + 8));
-    data[i + 1] = Math.min(255, Math.round(g * 1.28 + 6));
-    data[i + 2] = Math.min(255, Math.round(b * 1.15));
+    data[i] = Math.min(255, Math.round(r + 2));
+    data[i + 1] = Math.min(255, Math.round(g * 1.15 + 3));
+    data[i + 2] = Math.min(255, Math.round(b * 0.92));
   }
   const next = { width: before.width, height: before.height, data };
   if (!alpha(next).equals(alpha(before))) throw new Error('grass side alpha');
   writeFileSync(join(ROOT, 'public/textures', relativePath), encodeRgbaPng(next));
 }
 
-export function lightenSoftNaturalGrass() {
+export function tuneSoftNaturalGrass() {
   rewriteGray('block/grass_block_top.png', 92, 138, 175, 240);
   rewriteGray('block/tall_grass.png', 55, 188, 140, 240);
   rewriteSideFringe();
 }
 
+/** Backwards-compatible name used by the original correction workflow. */
+export const lightenSoftNaturalGrass = tuneSoftNaturalGrass;
+
 const invokedDirectly = process.argv[1]
   && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (invokedDirectly) {
-  lightenSoftNaturalGrass();
-  console.log('Lightened grass top, tall grass, and the side fringe.');
+  tuneSoftNaturalGrass();
+  console.log('Retuned grass top, tall grass, and the side fringe.');
 }
 
 export function snapshotGrassBefore(files) {

@@ -6,6 +6,7 @@ import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { encodeRgbaPng } from './png-rgba.mjs';
 import { decodePng } from './import-soft-natural-textures-part4.mjs';
+import { tuneSoftNaturalGrass } from './lighten-soft-natural-grass.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const SOURCE_ROOT = join(ROOT, 'assets/texture-packs/soft-natural/part6');
@@ -439,6 +440,9 @@ export function importSoftNaturalTexturesPart6() {
       afterImage: sprite,
     });
   }
+  // Part six owns the grayscale grass sprites. Reapply the accepted final tone
+  // here as well so a later import cannot restore the over-bright side fringe.
+  tuneSoftNaturalGrass();
   mkdirSync(ARTIFACT_ROOT, { recursive: true });
   writeFileSync(join(ARTIFACT_ROOT, 'part6-before-after.png'), buildContactSheet(records));
   const report = {
@@ -447,6 +451,7 @@ export function importSoftNaturalTexturesPart6() {
     potionCellsCopiedWithoutRefit: true,
     grassTopGrayscaleForBiomeTint: true,
     tallGrassGrayscaleForBiomeTint: true,
+    grassSideFringeRetuned: true,
     cobwebFullCellCross: true,
     chestLightUnchanged: true,
     rendererPoseUnchanged: true,

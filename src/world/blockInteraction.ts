@@ -11,5 +11,6 @@ export function isUseTargetBlock(block: BlockId): boolean {
     || block === BlockId.StoneButton
     || block === BlockId.OakDoor
     || block === BlockId.WhiteBed
-    || block === BlockId.OakSign;
+    || block === BlockId.OakSign
+    || block === BlockId.AnnouncementBoard;
 }

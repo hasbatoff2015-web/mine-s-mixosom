@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodePng } from '../scripts/import-soft-natural-textures-part9.mjs';
+import { biomeGrassTint } from '../src/rendering/vegetationTint.ts';
 
 function darkEyes(image, x, y, width, height) {
   let count = 0;
@@ -30,7 +31,7 @@ describe('chicken face and grass tone', () => {
     expect(darkEyes(current, 14, 6, 6, 12)).toBe(0);
   });
 
-  it('keeps grass size and alpha while lifting the gray tone', () => {
+  it('keeps grass size and alpha while applying the final natural-green tone', () => {
     for (const name of ['grass_block_top.png', 'tall_grass.png', 'grass_block_side.png']) {
       const current = decodePng(readFileSync(`public/textures/block/${name}`));
       const before = decodePng(readFileSync(`docs/artifacts/soft-natural-textures/grass-tone-before/block/${name}`));
@@ -57,5 +58,28 @@ describe('chicken face and grass tone', () => {
     }
     expect(topSum / (32 * 32)).toBeGreaterThan(170);
     expect(tallSum / tallCount).toBeGreaterThan(150);
+    const rendered = biomeGrassTint(0).map((channel) => Math.round(channel * topSum / (32 * 32)));
+    expect(rendered).toEqual([107, 169, 48]);
+
+    const side = decodePng(readFileSync('public/textures/block/grass_block_side.png'));
+    const sideBefore = decodePng(readFileSync(
+      'docs/artifacts/soft-natural-textures/grass-tone-before/block/grass_block_side.png',
+    ));
+    let fringePixels = 0;
+    for (let i = 0; i < side.data.length; i += 4) {
+      const r = sideBefore.data[i];
+      const g = sideBefore.data[i + 1];
+      const b = sideBefore.data[i + 2];
+      const fringe = g > r + 8 && g > b + 8 && g > 70;
+      if (!fringe) {
+        expect(side.data.subarray(i, i + 4).equals(sideBefore.data.subarray(i, i + 4))).toBe(true);
+        continue;
+      }
+      fringePixels += 1;
+      expect(side.data[i]).toBe(Math.min(255, Math.round(r + 2)));
+      expect(side.data[i + 1]).toBe(Math.min(255, Math.round(g * 1.15 + 3)));
+      expect(side.data[i + 2]).toBe(Math.min(255, Math.round(b * 0.92)));
+    }
+    expect(fringePixels).toBeGreaterThan(0);
   });
 });

@@ -185,6 +185,7 @@ export function itemHeldMeshKind(itemOrId: string | ItemDefinition): ItemHeldMes
     case 'wire':
     case 'sign':
     case 'painting':
+    case 'announcement':
       return 'generated';
     case 'button':
     case 'pressure_plate':

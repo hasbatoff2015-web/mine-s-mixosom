@@ -2,6 +2,11 @@ import type { BlockRenderState, HorizontalFacing } from '../blocks';
 import { horizontalFacingNormal } from '../blocks/placement';
 import { isItemInstanceId } from '../inventory/itemInstance';
 import { isCollectiblePaintingItemId } from '../items/collectiblePaintings';
+import {
+  ANNOUNCEMENT_HEIGHT,
+  ANNOUNCEMENT_WIDTH,
+  isAnnouncementBoardId,
+} from '../../shared/announcementBoard';
 
 /**
  * Shared 1×1 wall frame. Art is a separate renderer, not a chunk-atlas face.
@@ -101,11 +106,21 @@ export function paintingSelectionLocalBox(facing: HorizontalFacing = 'south'): P
   return { minX, maxX, minY: inset, maxY: 1 - inset, minZ, maxZ };
 }
 
-/** Drop unknown painting ids. Other state fields stay so old saves keep loading. */
+/** Drop unknown painting and announcement ids. Other state fields stay so old saves keep loading. */
 export function sanitizeBlockRenderState(state: BlockRenderState): BlockRenderState {
   let next: BlockRenderState = state;
-  if (state.paintingItemId !== undefined && !isCollectiblePaintingItemId(state.paintingItemId)) {
-    const { paintingItemId: _ignored, paintingInstanceId: _instance, ...rest } = state;
+  const boardId = state.announcementBoardId;
+  const boardU = state.boardU;
+  const boardV = state.boardV;
+  const boardIdOk = boardId === undefined || isAnnouncementBoardId(boardId);
+  const boardUOk = boardU === undefined || (Number.isInteger(boardU) && boardU >= 0 && boardU < ANNOUNCEMENT_WIDTH);
+  const boardVOk = boardV === undefined || (Number.isInteger(boardV) && boardV >= 0 && boardV < ANNOUNCEMENT_HEIGHT);
+  if (!boardIdOk || !boardUOk || !boardVOk || (boardId !== undefined && (boardU === undefined || boardV === undefined))) {
+    const { announcementBoardId: _id, boardU: _u, boardV: _v, ...rest } = next;
+    next = rest;
+  }
+  if (next.paintingItemId !== undefined && !isCollectiblePaintingItemId(next.paintingItemId)) {
+    const { paintingItemId: _ignored, paintingInstanceId: _instance, ...rest } = next;
     next = rest;
   }
   if (next.paintingInstanceId !== undefined && !isItemInstanceId(next.paintingInstanceId)) {

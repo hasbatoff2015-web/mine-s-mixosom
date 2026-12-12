@@ -41,6 +41,7 @@ import {
   isValidWorldY,
 } from '../src/core/constants';
 import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld } from '../src/world/worldBorder';
+import { clearAnnouncementOccupancy } from '../src/world/announcementBoard';
 import {
   applesForBrokenLeaves,
   clearDoorBlocks,
@@ -198,6 +199,7 @@ export interface GameplayPlayer {
    */
   leafBreaksTowardApple?: number;
   pendingSignEdit?: { x: number; y: number; z: number };
+  pendingAnnouncement?: { x: number; y: number; z: number };
 }
 
 export interface BowReleaseBoundary {
@@ -264,6 +266,13 @@ export class ServerGameplay {
   readonly random = systemRandomFn;
   /** Authoritative rules for this process. Default keeps existing Anarchy behavior. */
   serverMode: ServerMode = 'anarchy';
+  /** WorldInstance binds operator rights and the per-world board cap. Missing denies placement. */
+  allowAnnouncement?: (playerId: string, dimension: DimensionId) => 'ok' | 'denied' | 'limit';
+  mayOpenAnnouncement?: (playerId: string) => boolean;
+  onAnnouncementPlaced?: (
+    board: { id: string; x: number; y: number; z: number; facing: import('../src/blocks').HorizontalFacing },
+    dimension: DimensionId,
+  ) => void;
   /** This gameplay instance is bound to one world. Spatial events carry that world. */
   readonly dimension: DimensionId;
   /** Regular /claim volumes; block-claims are filtered by TNT profile instead. */
@@ -959,7 +968,11 @@ export class ServerGameplay {
     const harvestable = player.gamemode !== 'survival'
       || canHarvestBlock(definition, miningToolFromItemId(player.inventory.getSlot(player.selectedSlot)?.itemId));
     this.releaseContents(player, x, y, z, block);
-    if (block === BlockId.OakDoor) this.removeDoor(x, y, z);
+    if (block === BlockId.AnnouncementBoard) {
+      if (!clearAnnouncementOccupancy(this.world, x, y, z) && !this.world.setBlock(x, y, z, BlockId.Air)) {
+        return { ok: false, reason: 'rejected' };
+      }
+    } else if (block === BlockId.OakDoor) this.removeDoor(x, y, z);
     else if (block === BlockId.WhiteBed) clearBedBlocks(this.world, x, y, z);
     else if (!this.world.setBlock(x, y, z, BlockId.Air)) return { ok: false, reason: 'rejected' };
     const rewardEventId = globalThis.crypto.randomUUID();
@@ -1305,6 +1318,9 @@ export class ServerGameplay {
         if (event.cancelled) gameplay.pendingUseReject = 'protected';
         return !event.cancelled;
       },
+      mayPlaceAnnouncement: () => gameplay.allowAnnouncement?.(player.id, player.dimension ?? 'overworld') ?? 'denied',
+      mayOpenAnnouncement: () => gameplay.mayOpenAnnouncement?.(player.id) === true,
+      mintAnnouncementId: () => globalThis.crypto.randomUUID(),
       allowPlace: (x, y, z, block) => {
         const event = gameplay.events.createBlockPlace(player.id, x, y, z, block, attemptId);
         gameplay.events.emit('blockPlace', event);
@@ -1330,6 +1346,7 @@ export class ServerGameplay {
           player.presentSwing?.();
         },
         onSignUsed: (x, y, z) => { player.pendingSignEdit = { x, y, z }; },
+        onAnnouncementUsed: (x, y, z) => { player.pendingAnnouncement = { x, y, z }; },
         onFlintIgnite: () => {
           player.presentSwing?.();
           const pos = player.controller.position;
@@ -1357,6 +1374,9 @@ export class ServerGameplay {
         onPlaced: (x, y, z, blockId) => {
           if (blockId === BlockId.OakSign) player.pendingSignEdit = { x, y, z };
           gameplay.events.emit('blockPlaced', { playerId: player.id, x, y, z, blockId });
+        },
+        onAnnouncementPlaced: (board) => {
+          gameplay.onAnnouncementPlaced?.(board, player.dimension ?? 'overworld');
         },
       },
     };

@@ -22,6 +22,8 @@ import { createWorldChunkMaterial, setWorldDaylight } from './worldLighting';
 import { createPortalSheetMaterial, setPortalSheetTime } from './portalSheet';
 import { SharedFireTexture } from './fireTexture';
 import { PaintingRenderer } from './PaintingRenderer';
+import { AnnouncementBoardRenderer } from './AnnouncementBoardRenderer';
+import type { AnnouncementBoardNet } from '../../shared/announcementBoard';
 import { SignRenderer } from './SignRenderer';
 
 interface ChunkVisual {
@@ -53,6 +55,7 @@ export class WorldRenderer {
   readonly chests = new ChestRenderer();
   readonly signs: SignRenderer;
   readonly paintings: PaintingRenderer;
+  readonly announcements: AnnouncementBoardRenderer;
   private readonly chunks = new Map<string, ChunkVisual>();
   private readonly mesher: ChunkMesher;
   private readonly resolveState: BlockRenderStateResolver;
@@ -83,6 +86,7 @@ export class WorldRenderer {
     this.resolveState = resolveState;
     this.signs = new SignRenderer(world, (key) => this.chunks.has(key));
     this.paintings = new PaintingRenderer(world, (key) => this.chunks.has(key));
+    this.announcements = new AnnouncementBoardRenderer(world, (key) => this.chunks.has(key));
     this.mesher = new ChunkMesher(atlas, resolveState);
     this.opaqueMaterial = createWorldChunkMaterial(atlas);
     this.cutoutMaterial = createWorldChunkMaterial(atlas, {
@@ -134,6 +138,7 @@ export class WorldRenderer {
     this.group.add(this.chests.group);
     this.group.add(this.signs.group);
     this.group.add(this.paintings.group);
+    this.group.add(this.announcements.group);
   }
 
   get cutoutSide(): THREE.Side {
@@ -430,6 +435,26 @@ export class WorldRenderer {
     setWorldDaylight(daylight);
   }
 
+  setAnnouncementViewpoint(x: number, y: number, z: number, renderDistance: number): void {
+    this.announcements.setViewpoint(x, y, z, renderDistance);
+  }
+
+  setAnnouncementOrigin(origin: string): void {
+    this.announcements.setOrigin(origin);
+  }
+
+  replaceAnnouncementBoards(boards: readonly AnnouncementBoardNet[]): void {
+    this.announcements.replaceCatalog(boards);
+  }
+
+  upsertAnnouncementBoard(board: AnnouncementBoardNet): void {
+    this.announcements.upsertCatalog(board);
+  }
+
+  removeAnnouncementBoard(id: string): void {
+    this.announcements.removeCatalog(id);
+  }
+
   setTarget(hit?: VoxelHit): void {
     if (!hit) {
       this.selection.visible = false;
@@ -477,6 +502,7 @@ export class WorldRenderer {
   updateChests(dtSeconds: number): void {
     this.signs.sync();
     this.paintings.sync();
+    this.announcements.sync();
     const cells: ChestRenderCell[] = [];
     for (const visual of this.chunks.values()) {
       for (const chest of visual.chests) {
@@ -532,6 +558,7 @@ export class WorldRenderer {
     this.chests.dispose();
     this.signs.dispose();
     this.paintings.dispose();
+    this.announcements.dispose();
   }
 
   private removeChunk(key: string): void {

@@ -1,5 +1,10 @@
 import { isItemInstanceId } from '../src/inventory/itemInstance';
 import { isCollectiblePaintingItemId } from '../src/items/collectiblePaintings';
+import {
+  isAnnouncementBoardId,
+  parseAnnouncementBoardNet,
+  type AnnouncementBoardNet,
+} from './announcementBoard';
 import { MAX_CHAT_LENGTH, PROTOCOL_VERSION } from './config';
 import { isChatChannel, type ChatChannel, type ChatMessageStyle } from './chat';
 import type { PlayerNameStyle } from './donationRanks';
@@ -318,6 +323,9 @@ export interface NetworkBlockState {
   readonly paintingItemId?: string;
   /** Server-minted physical instance. Clients cannot choose this value. */
   readonly paintingInstanceId?: string;
+  readonly announcementBoardId?: string;
+  readonly boardU?: number;
+  readonly boardV?: number;
 }
 
 export interface BlockChange {
@@ -540,6 +548,11 @@ export interface ClientBookUpdateMessage {
   readonly title?: string;
   /** Finalize using the authenticated server player as author. */
   readonly sign?: boolean;
+}
+
+export interface ClientAnnouncementClearMessage {
+  readonly type: 'announcement_clear';
+  readonly boardId: string;
 }
 
 export interface ClientSignUpdateMessage {
@@ -884,6 +897,7 @@ export type ClientMessage =
   | ClientPickupMessage
   | ClientBookUpdateMessage
   | ClientSignUpdateMessage
+  | ClientAnnouncementClearMessage
   | ClientRespawnMessage
   | ClientHologramInteractMessage
   | ClientHologramUpdateMessage
@@ -1103,6 +1117,26 @@ export interface ServerSignEditorMessage {
   readonly y: number;
   readonly z: number;
   readonly lines: readonly string[];
+}
+
+export interface ServerAnnouncementBoardsMessage {
+  readonly type: 'announcement_boards';
+  readonly boards: readonly AnnouncementBoardNet[];
+}
+
+export interface ServerAnnouncementBoardMessage {
+  readonly type: 'announcement_board';
+  readonly board?: AnnouncementBoardNet;
+  readonly id?: string;
+  readonly removed?: boolean;
+}
+
+export interface ServerAnnouncementViewMessage {
+  readonly type: 'announcement_view';
+  readonly boardId: string;
+  readonly mode: 'edit' | 'read';
+  readonly version: number;
+  readonly image: string | null;
 }
 
 export interface ServerUnloadChunkMessage {
@@ -1884,6 +1918,9 @@ export type ServerMessage =
   | ServerFurnaceLitMessage
   | ServerSignDataMessage
   | ServerSignEditorMessage
+  | ServerAnnouncementBoardsMessage
+  | ServerAnnouncementBoardMessage
+  | ServerAnnouncementViewMessage
   | ServerUnloadChunkMessage
   | ServerChatMessage
   | ServerPvpTimerMessage
@@ -1932,6 +1969,7 @@ export const CLIENT_MESSAGE_TYPES = [
   'pickup',
   'book_update',
   'sign_update',
+  'announcement_clear',
   'respawn',
   'hologram_interact',
   'hologram_update',
@@ -1961,6 +1999,9 @@ export const SERVER_MESSAGE_TYPES = [
   'furnace_lit',
   'sign_data',
   'sign_editor',
+  'announcement_boards',
+  'announcement_board',
+  'announcement_view',
   'unload_chunk',
   'chat',
   'pvp_timer',
@@ -2303,6 +2344,9 @@ export function parseNetworkBlockState(raw: unknown): NetworkBlockState | undefi
     signRotation?: number;
     paintingItemId?: string;
     paintingInstanceId?: string;
+    announcementBoardId?: string;
+    boardU?: number;
+    boardV?: number;
   } = {};
   if (typeof raw.powered === 'boolean') state.powered = raw.powered;
   if (Number.isInteger(raw.power) && finite(raw.power)) {
@@ -2337,6 +2381,16 @@ export function parseNetworkBlockState(raw: unknown): NetworkBlockState | undefi
   const paintingItemId = typeof raw.paintingItemId === 'string' ? raw.paintingItemId : undefined;
   if (isCollectiblePaintingItemId(paintingItemId)) state.paintingItemId = paintingItemId;
   if (isItemInstanceId(raw.paintingInstanceId)) state.paintingInstanceId = raw.paintingInstanceId.toLowerCase();
+  const announcementBoardId = typeof raw.announcementBoardId === 'string' ? raw.announcementBoardId : undefined;
+  if (isAnnouncementBoardId(announcementBoardId)) {
+    state.announcementBoardId = announcementBoardId.toLowerCase();
+  }
+  if (Number.isInteger(raw.boardU) && (raw.boardU as number) >= 0 && (raw.boardU as number) <= 3) {
+    state.boardU = raw.boardU as number;
+  }
+  if (Number.isInteger(raw.boardV) && (raw.boardV as number) >= 0 && (raw.boardV as number) <= 2) {
+    state.boardV = raw.boardV as number;
+  }
   return Object.keys(state).length > 0 ? state : undefined;
 }
 
@@ -2786,6 +2840,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         ...(raw.title === undefined ? {} : { title: raw.title as string }),
         ...(raw.sign === undefined ? {} : { sign: raw.sign as boolean }),
       };
+    }
+    case 'announcement_clear': {
+      const boardId = typeof raw.boardId === 'string' ? raw.boardId : undefined;
+      if (!isAnnouncementBoardId(boardId)) {
+        return { error: 'announcement_clear.boardId invalid' };
+      }
+      return { type: 'announcement_clear', boardId: boardId.toLowerCase() };
     }
     case 'sign_update': {
       if (!Number.isInteger(raw.x) || !Number.isInteger(raw.y) || !Number.isInteger(raw.z)
@@ -3419,6 +3480,47 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
       const cell = parseFurnaceLitCell(raw);
       if (!cell) return { error: 'furnace_lit invalid' };
       return { type: 'furnace_lit', x: cell.x, y: cell.y, z: cell.z, burning: cell.burning };
+    }
+    case 'announcement_boards': {
+      if (!Array.isArray(raw.boards) || raw.boards.length > 64) return { error: 'announcement_boards invalid' };
+      const boards: AnnouncementBoardNet[] = [];
+      for (const entry of raw.boards) {
+        const board = parseAnnouncementBoardNet(entry);
+        if (!board) return { error: 'announcement_boards invalid' };
+        boards.push(board);
+      }
+      return { type: 'announcement_boards', boards };
+    }
+    case 'announcement_board': {
+      if (raw.removed === true) {
+        const removedId = typeof raw.id === 'string' ? raw.id : undefined;
+        if (!isAnnouncementBoardId(removedId)) {
+          return { error: 'announcement_board invalid' };
+        }
+        return { type: 'announcement_board', id: removedId.toLowerCase(), removed: true };
+      }
+      const board = parseAnnouncementBoardNet(raw.board);
+      if (!board) return { error: 'announcement_board invalid' };
+      return { type: 'announcement_board', board };
+    }
+    case 'announcement_view': {
+      const boardId = typeof raw.boardId === 'string' ? raw.boardId : undefined;
+      if (!isAnnouncementBoardId(boardId)) {
+        return { error: 'announcement_view invalid' };
+      }
+      if (raw.mode !== 'edit' && raw.mode !== 'read') return { error: 'announcement_view invalid' };
+      if (!Number.isInteger(raw.version) || (raw.version as number) < 0) return { error: 'announcement_view invalid' };
+      const image = raw.image === null ? null : typeof raw.image === 'string' ? raw.image : undefined;
+      if (image === undefined || (image !== null && !/^[a-f0-9]{64}$/.test(image))) {
+        return { error: 'announcement_view invalid' };
+      }
+      return {
+        type: 'announcement_view',
+        boardId: boardId.toLowerCase(),
+        mode: raw.mode,
+        version: raw.version as number,
+        image,
+      };
     }
     case 'welcome': {
       const yandexSync = raw.yandexSync === 'linked' || raw.yandexSync === 'restored'

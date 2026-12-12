@@ -350,12 +350,27 @@ const collectiblePaintings: readonly ResourceItemDefinition[] = COLLECTIBLE_PAIN
   });
 });
 
+const announcementBoard = Object.freeze({
+  id: ItemId.AnnouncementBoard,
+  name: requiredDisplayName(ItemId.AnnouncementBoard),
+  kind: 'resource' as const,
+  maxStack: 1,
+  texture: 'item/announcement_board',
+  tags: Object.freeze(['announcement_board']),
+  placesBlockId: BlockId.AnnouncementBoard,
+  hiddenFromGameplay: true,
+  ...(itemDescriptionFor(ItemId.AnnouncementBoard) === undefined
+    ? {}
+    : { description: itemDescriptionFor(ItemId.AnnouncementBoard) }),
+});
+
 export const ITEMS: readonly ItemDefinition[] = Object.freeze([
   ...blockItems,
   ...resources,
   ...foods,
   ...equipment,
   ...collectiblePaintings,
+  announcementBoard,
 ]);
 
 const itemRegistry = new Map<string, ItemDefinition>();

@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
 import { prepareSpecialIconPreview, specialIconFaceShade } from '../src/rendering/itemIconPreview';
-import { biomeGrassTint, vegetationTextureTint, WHITE_TINT } from '../src/rendering/vegetationTint';
+import {
+  biomeFoliageTint,
+  biomeGrassTint,
+  vegetationTextureTint,
+  WHITE_TINT,
+} from '../src/rendering/vegetationTint';
 
 function meshOf(model: THREE.Object3D): THREE.Mesh {
   const mesh = model.children[0];
@@ -21,11 +26,14 @@ function expectVertex(
 }
 
 describe('inventory vegetation tint', () => {
-  it('uses the plains grass tint only on leaf faces and the grass-block top', () => {
+  it('keeps foliage on its old tint and applies the darker tint only to grass', () => {
     const plains = biomeGrassTint(0);
-    expect(vegetationTextureTint(undefined, 'block/oak_leaves')).toEqual(plains);
-    expect(vegetationTextureTint(undefined, 'block/birch_leaves')).toEqual(plains);
-    expect(vegetationTextureTint(undefined, 'block/spruce_leaves')).toEqual(plains);
+    const foliage = biomeFoliageTint(0);
+    expect(foliage).toEqual([0.62, 0.94, 0.30]);
+    expect(plains).toEqual([0.5394, 0.846, 0.24]);
+    expect(vegetationTextureTint(undefined, 'block/oak_leaves')).toEqual(foliage);
+    expect(vegetationTextureTint(undefined, 'block/birch_leaves')).toEqual(foliage);
+    expect(vegetationTextureTint(undefined, 'block/spruce_leaves')).toEqual(foliage);
     expect(vegetationTextureTint(undefined, 'block/grass_block_top')).toEqual(plains);
     expect(vegetationTextureTint(undefined, 'block/grass_block_side')).toBe(WHITE_TINT);
     expect(vegetationTextureTint(undefined, 'block/dirt')).toBe(WHITE_TINT);
@@ -43,6 +51,7 @@ describe('inventory vegetation tint', () => {
     const birch = meshOf(grassFirst.createItemModel('birch_leaves'));
     const spruce = meshOf(grassFirst.createItemModel('spruce_leaves'));
     const plains = biomeGrassTint(0);
+    const foliage = biomeFoliageTint(0);
 
     const grassColor = grass.geometry.getAttribute('color');
     expect(grassColor).toBeDefined();
@@ -54,9 +63,9 @@ describe('inventory vegetation tint', () => {
     for (const leaves of [oak, birch, spruce]) {
       const color = leaves.geometry.getAttribute('color');
       expect(color).toBeDefined();
-      expectVertex(color!, 0, plains);
-      expectVertex(color!, 8, plains);
-      expectVertex(color!, 12, plains);
+      expectVertex(color!, 0, foliage);
+      expectVertex(color!, 8, foliage);
+      expectVertex(color!, 12, foliage);
     }
 
     expect(stone.geometry.getAttribute('color')).toBeUndefined();
@@ -93,6 +102,7 @@ describe('inventory vegetation tint', () => {
   it('keeps the icon preview green on leaves and only the grass top', () => {
     const factory = new ItemVisualFactory();
     const plains = biomeGrassTint(0);
+    const foliage = biomeFoliageTint(0);
     const grassModel = factory.createItemModel('grass_block');
     const oakModel = factory.createItemModel('oak_leaves');
     const stoneModel = factory.createItemModel('stone');
@@ -118,8 +128,8 @@ describe('inventory vegetation tint', () => {
     expect(grassPreview!.getY(8)).toBeGreaterThan(grassPreview!.getX(8));
     expect(grassPreview!.getX(0)).toBeCloseTo(grassPreview!.getY(0));
 
-    expectVertex(oakPreview!, 0, [plains[0] * sideShade, plains[1] * sideShade, plains[2] * sideShade]);
-    expectVertex(oakPreview!, 8, [plains[0] * topShade, plains[1] * topShade, plains[2] * topShade]);
+    expectVertex(oakPreview!, 0, [foliage[0] * sideShade, foliage[1] * sideShade, foliage[2] * sideShade]);
+    expectVertex(oakPreview!, 8, [foliage[0] * topShade, foliage[1] * topShade, foliage[2] * topShade]);
     expect(oakPreview!.getY(0)).toBeGreaterThan(oakPreview!.getX(0));
 
     expectVertex(stonePreview!, 0, [sideShade, sideShade, sideShade]);

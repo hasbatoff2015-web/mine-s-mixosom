@@ -175,6 +175,7 @@ import {
   type LocalBox,
 } from '../world/blockGeometry';
 import { paintingSelectionLocalBox } from '../world/painting';
+import { announcementOutlineLocalBox } from '../world/announcementGeometry';
 
 export type { BlockNeighborView, GeometryVec3, LocalBox } from '../world/blockGeometry';
 
@@ -615,6 +616,12 @@ export function selectionBoxesForBlock(
       return selectionBoxesFromLocal(x, y, z, signLocalBoxes(state));
     case 'painting':
       return selectionBoxesFromLocal(x, y, z, [paintingSelectionLocalBox(state?.facing ?? 'south')]);
+    case 'announcement':
+      return selectionBoxesFromLocal(x, y, z, [announcementOutlineLocalBox(
+        state?.facing ?? 'south',
+        state?.boardU ?? 0,
+        state?.boardV ?? 0,
+      )]);
     case 'cube': return [cubeSelectionBox(x, y, z)];
   }
 }

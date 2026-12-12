@@ -153,7 +153,7 @@ export function resolveExplosion(
         if (distanceSq > radiusSq) continue;
         const block = world.getBlock(x, y, z);
         const definition = getBlockDefinition(block);
-        if (block === BlockId.Air || definition.breakable === false) continue;
+        if (block === BlockId.Air || definition.breakable === false || block === BlockId.AnnouncementBoard) continue;
         if (!profile.canBreakObsidian && obsidianOccludesCell(world, job.x, job.y, job.z, x, y, z)) {
           continue;
         }

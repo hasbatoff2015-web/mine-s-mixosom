@@ -4,6 +4,7 @@
   "potionCellsCopiedWithoutRefit": true,
   "grassTopGrayscaleForBiomeTint": true,
   "tallGrassGrayscaleForBiomeTint": true,
+  "grassSideFringeRetuned": true,
   "cobwebFullCellCross": true,
   "chestLightUnchanged": true,
   "rendererPoseUnchanged": true,

@@ -28,6 +28,7 @@ import {
   oppositeFacing,
 } from '../blocks';
 import { paintingSelectionLocalBox } from './painting';
+import { announcementCellHitLocalBox } from './announcementGeometry';
 
 /** Vanilla ladder.json plane at 15.2/16 from the opposite face = 0.8/16 from support. */
 export const LADDER_PLANE = 0.8 / 16;
@@ -783,6 +784,7 @@ export function selectionLocalBoxes(
     case 'bed': return [{ minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 9 / 16, maxZ: 1 }];
     case 'sign': return signLocalBoxes(state);
     case 'painting': return [paintingSelectionLocalBox(state?.facing ?? 'south')];
+    case 'announcement': return [announcementCellHitLocalBox(state?.facing ?? 'south')];
     case 'fire':
     case 'portal': return [FIRE_BOX];
     case 'stairs':
@@ -835,5 +837,7 @@ export function selectionShapeKey(
     String(state?.age ?? ''),
     stairShape,
     String(state?.power ?? ''),
+    String(state?.boardU ?? ''),
+    String(state?.boardV ?? ''),
   ].join('|');
 }
