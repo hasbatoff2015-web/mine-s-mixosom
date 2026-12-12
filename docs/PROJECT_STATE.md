@@ -1,5 +1,13 @@
 # Состояние проекта
 
+## Модернизация PvP — Этап 1 (knockback prediction, crouch hitbox, pending melee lifecycle, PvP-диагностика) — 2026-12-13
+
+- **Knockback prediction**: серверный флаг `PlayerController.inMeleeKnockback` теперь сериализуется в опциональное поле `PlayerSnapshot.meleeKnockback` и `AppliedMovementStep.meleeKnockback`, сбрасывается при смерти, сне, дуэльном фризе и респавне/телепорте. Клиент (`movementStateFromSnapshot`, `rebasePredictedPlayerAfterMovementEpoch`, `ackRejectReason`, `firstDivergedMovementField`) восстанавливает и сравнивает этот флаг, сохраняя обратную совместимость с отсутствующим полем. В контрольном сценарии `kb` исчезают 8 лишних XZ-коррекций (9 → 1, смещение первого тика 0,054 → 0,400 блока, совпадает с сервером).
+- **Хитбокс приседающего игрока**: добавлен общий Node-safe модуль `src/player/playerHitbox.ts` (`playerHitboxHeight`, `playerHitboxAabbAt`, `raycastRemotePlayers`). `RemoteSampledPose` интерполирует `hitboxHeight` между `1.8` и `1.5` линейно, бит-в-бит совпадая с серверным `lerpAabb` в `rewindCombatPose`. `Game.ts` и `localPlayerNetTrace.ts` используют единый источник истины; луч над головой приседающего игрока (`y + 1.65`) больше не выбирает его на клиенте.
+- **Жизненный цикл `PendingMeleeAttack`**: воспроизведены и закрыты серверные дефекты (попадание по телепортированной, сменившей измерение, умершей/возродившейся, переподключившейся или сменившей `movementEpoch` цели из сохранённой позы). `PendingMeleeAttack` сохраняет метки `dimension`, `movementEpoch`, `connectionId`, `lifeEpoch`, `gamemode` атакующего и цели и проверяет их на захвате и при исполнении.
+- **Сессионная PvP-диагностика**: `src/net/pvpDiagnostics.ts` (`PvpDiagnosticsCollector`) с накопительными счётчиками, детализацией `staleReason`, локальным RTT/латентностью ответа/возрастом позы/ожиданием в очереди/пост-KB коррекциями/расхождением глаз и камеры/задержкой интерполяции, ограниченными кольцевыми буферами, горячими клавишами `Shift+F7/F8/F9/F10` и `window.__fcPvpDiag`. По умолчанию выключена.
+- **Тестовая база**: починена фикстура `InputManager` в `tests/classic-combat-integration.test.ts` (18/18 pass). Добавлены регрессионные и интеграционные тесты (`pvp-diagnostics`, `knockback-prediction`, `server/knockback-snapshot-sync`, `crouch-hitbox-alignment`, `server/pending-melee-lifecycle`). Подробности: `docs/reports/2026-12-13_pvp-movement-overhaul-stage1.md`.
+
 ## Картина объявлений — 2026-12-11
 
 - Операторский предмет `announcement_board` («Картина объявлений» / Announcement Board). Его нет в крафте, торговле и творческом каталоге. Выдаёт существующая команда `/give announcement_board`.
