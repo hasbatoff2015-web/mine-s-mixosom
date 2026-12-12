@@ -86,6 +86,8 @@ export const DESKTOP_FLY_SPRINT_CODES = ['ControlLeft', 'ControlRight'] as const
 
 export interface InputCallbacks {
   canCapture(): boolean;
+  onAttackPress?(source: 'mouse' | 'touch', look: { yaw: number; pitch: number }): void;
+  onReleaseActions?(): void;
   toggleInventory(): void;
   togglePause(): void;
   openChat(prefix?: string): void;
@@ -348,6 +350,7 @@ export class InputManager {
   }
 
   releaseActions(): void {
+    this.callbacks?.onReleaseActions?.();
     this.cancelWorldTouch();
     this.mining = false;
     this.using = false;
@@ -537,6 +540,7 @@ export class InputManager {
       if (event.button === 0) {
         this.mining = true;
         this.attackPressed = true;
+        this.callbacks.onAttackPress?.('mouse', this);
       }
       if (event.button === 2) {
         this.using = true;
@@ -806,14 +810,14 @@ export class InputManager {
     this.interactionAim = decision.intent === 'bow-hold'
       ? null
       : { yaw: decision.yaw, pitch: decision.pitch };
-    if (decision.intent === 'attack') this.attackPressed = true;
-    else if (decision.intent === 'use') this.usePressed = true;
+    if (decision.intent === 'attack' || decision.intent === 'mine') {
+      this.attackPressed = true;
+      if (decision.intent === 'mine') this.mining = true;
+      this.callbacks?.onAttackPress?.('touch', decision);
+    } else if (decision.intent === 'use') this.usePressed = true;
     else if (decision.intent === 'use-hold' || decision.intent === 'bow-hold') {
       this.using = true;
       this.usePressed = true;
-    } else if (decision.intent === 'mine') {
-      this.mining = true;
-      this.attackPressed = true;
     }
   }
 

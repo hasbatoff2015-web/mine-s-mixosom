@@ -1,0 +1,87 @@
+import type { AimLook } from '../player/localAim';
+import type { PvpDiagnosticsCollector } from './pvpDiagnostics';
+
+export const MAX_MELEE_CLICKS = 16;
+export const CLICK_TTL_MS = 150;
+
+export interface MeleeFrame extends AimLook {
+  readonly frame: number;
+  readonly presentedAt: number;
+  readonly command: number;
+  readonly epoch: number;
+  readonly fraction: number;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+export interface MeleeClick extends AimLook {
+  readonly id: number;
+  readonly source: 'mouse' | 'touch';
+  readonly at: number;
+  readonly view: MeleeFrame;
+  readonly slot: number;
+  readonly itemId?: string;
+}
+
+export interface ClickTarget {
+  readonly id: string;
+  readonly renderTick: number;
+}
+
+export interface ClickPick {
+  readonly target?: ClickTarget;
+  readonly cartId?: string;
+}
+
+interface Entry {
+  readonly click: MeleeClick;
+  pick?: ClickPick;
+}
+
+/** Each view is a new scalar-only value. Never retain camera, input, entity or inventory objects. */
+export class MeleeClicks {
+  private serial = 0;
+  private readonly queue: Entry[] = [];
+  view?: MeleeFrame;
+
+  constructor(private readonly diag: PvpDiagnosticsCollector) {}
+
+  press(source: MeleeClick['source'], look: AimLook, slot: number, itemId: string | undefined, at: number): void {
+    const view = this.view;
+    if (!view || at - view.presentedAt > CLICK_TTL_MS || at < view.presentedAt) {
+      this.diag.noteClick('noFrame');
+      return;
+    }
+    if (this.queue.length >= MAX_MELEE_CLICKS) {
+      this.diag.noteClick('overflow');
+      return;
+    }
+    this.queue.push({ click: {
+      id: ++this.serial, source, at, view, slot, itemId, yaw: look.yaw, pitch: look.pitch,
+    } });
+    this.diag.noteClick('queued');
+  }
+
+  /** Run before the next simulation or presentation, even on a frame with no fixed steps. */
+  select(pick: (click: MeleeClick) => ClickPick): void {
+    for (const entry of this.queue) entry.pick ??= pick(entry.click);
+  }
+
+  drain(now: number, command: number, epoch: number, slot: number, itemId: string | undefined,
+    send: (click: MeleeClick, pick: ClickPick) => void): void {
+    for (const { click, pick } of this.queue) {
+      if (now - click.at > CLICK_TTL_MS || now < click.at) this.diag.noteClick('expired');
+      else if (!pick || click.view.epoch !== epoch || click.view.command + 1 !== command) this.diag.noteClick('invalidated');
+      else if (click.slot !== slot || click.itemId !== itemId) this.diag.noteClick('slotChanged');
+      else send(click, pick);
+    }
+    this.queue.length = 0;
+  }
+
+  clear(): void {
+    for (const _ of this.queue) this.diag.noteClick('invalidated');
+    this.queue.length = 0;
+    this.view = undefined;
+  }
+}
