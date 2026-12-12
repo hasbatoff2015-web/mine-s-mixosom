@@ -101,7 +101,26 @@ class BoundedMetricSeries {
   }
 }
 
+export interface ClickTrace {
+  readonly id: number;
+  readonly source: 'mouse' | 'touch';
+  readonly frame: number;
+  readonly frameCommand: number;
+  readonly fraction: number;
+  readonly waitMs: number;
+  readonly slot: number;
+  readonly epoch: number;
+  readonly shadow: 'same' | 'new_only' | 'old_only' | 'different';
+}
+
+export type ClickDisposition = 'queued' | 'overflow' | 'expired' | 'invalidated' | 'noFrame' | 'slotChanged';
+
+function emptyClicks() {
+  return { physical: 0, queued: 0, overflow: 0, expired: 0, invalidated: 0, noFrame: 0, slotChanged: 0 };
+}
+
 export interface PvpAttackEventRecord {
+  readonly click?: ClickTrace;
   readonly actionSeq: number;
   readonly commandSeq: number;
   readonly sentAtMs: number;
@@ -165,6 +184,7 @@ export interface PvpDiagnosticsReport {
   readonly sessionDurationMs: number;
   readonly enabled: boolean;
   readonly verbose: boolean;
+  readonly clicks: Readonly<ReturnType<typeof emptyClicks>>;
   readonly attacks: {
     readonly attempts: number;
     readonly sent: number;
@@ -236,6 +256,7 @@ export interface PvpDiagnosticsReport {
 }
 
 interface PendingAttackEntry {
+  readonly click?: ClickTrace;
   readonly actionSeq: number;
   readonly commandSeq: number;
   readonly sentAtLocalMs: number;
@@ -330,6 +351,7 @@ export class PvpDiagnosticsCollector {
   private _verbose: boolean;
   private sessionStartedAt = nowMs();
 
+  private clicks = emptyClicks();
   private attempts = 0;
   private sent = 0;
   private notSent = 0;
@@ -416,6 +438,7 @@ export class PvpDiagnosticsCollector {
 
   reset(now = nowMs()): void {
     this.sessionStartedAt = now;
+    this.clicks = emptyClicks();
     this.attempts = 0;
     this.sent = 0;
     this.notSent = 0;
@@ -468,7 +491,14 @@ export class PvpDiagnosticsCollector {
     this.lastQueueOverload = null;
   }
 
+  noteClick(disposition: ClickDisposition): void {
+    if (!this._enabled) return;
+    if (disposition === 'queued' || disposition === 'overflow' || disposition === 'noFrame') this.clicks.physical++;
+    this.clicks[disposition]++;
+  }
+
   noteAttackAttempt(input: {
+    readonly click?: ClickTrace;
     readonly actionSeq: number;
     readonly commandSeq: number;
     readonly sent: boolean;
@@ -487,6 +517,7 @@ export class PvpDiagnosticsCollector {
     if (!input.sent) {
       this.notSent += 1;
       pushBoundedRing(this.attackRing, {
+        click: input.click,
         actionSeq: input.actionSeq,
         commandSeq: input.commandSeq,
         sentAtMs: Math.max(0, at - this.sessionStartedAt),
@@ -507,6 +538,7 @@ export class PvpDiagnosticsCollector {
         this.unansweredEvicted += 1;
         if (evicted) {
           pushBoundedRing(this.attackRing, {
+            click: evicted.click,
             actionSeq: evicted.actionSeq,
             commandSeq: evicted.commandSeq,
             sentAtMs: evicted.sessionOffsetMs,
@@ -519,6 +551,7 @@ export class PvpDiagnosticsCollector {
       }
     }
     this.pendingBySeq.set(input.actionSeq, {
+      click: input.click,
       actionSeq: input.actionSeq,
       commandSeq: input.commandSeq,
       sentAtLocalMs: at,
@@ -541,6 +574,7 @@ export class PvpDiagnosticsCollector {
     for (const pending of this.pendingBySeq.values()) {
       this.disconnectedPending += 1;
       pushBoundedRing(this.attackRing, {
+        click: pending.click,
         actionSeq: pending.actionSeq,
         commandSeq: pending.commandSeq,
         sentAtMs: pending.sessionOffsetMs,
@@ -599,6 +633,7 @@ export class PvpDiagnosticsCollector {
     }
 
     const record: PvpAttackEventRecord = {
+      click: pending?.click,
       actionSeq: input.actionSeq,
       commandSeq: pending?.commandSeq ?? -1,
       sentAtMs: pending?.sessionOffsetMs ?? Math.max(0, at - this.sessionStartedAt),
@@ -814,6 +849,7 @@ export class PvpDiagnosticsCollector {
       sessionDurationMs: Math.max(0, Math.round(now - this.sessionStartedAt)),
       enabled: this._enabled,
       verbose: this._verbose,
+      clicks: { ...this.clicks },
       attacks: {
         attempts: this.attempts,
         sent: this.sent,

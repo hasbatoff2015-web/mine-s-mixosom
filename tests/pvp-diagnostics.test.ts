@@ -522,3 +522,22 @@ describe('PvP session diagnostics', () => {
     expect(elapsedMs).toBeLessThan(100);
   });
 });
+
+it('links a physical click to its own ack, counting queue loss separately from network loss', () => {
+  const diag = new PvpDiagnosticsCollector({ enabled: true });
+  const click = {
+    id: 8, source: 'touch', frame: 72, frameCommand: 19, fraction: 0.6,
+    waitMs: 21, slot: 2, epoch: 1, shadow: 'new_only',
+  } as const;
+  diag.noteClick('queued');
+  diag.noteClick('overflow');
+  diag.noteClick('queued');
+  diag.noteClick('expired');
+  diag.noteAttackAttempt({ click, actionSeq: 13, commandSeq: 20, sent: true, targetId: 'target' });
+  diag.noteAttackResponse({ actionSeq: 13, ok: true, combat: { result: 'immune' } });
+  const report = diag.snapshot();
+  expect(report.clicks).toMatchObject({ physical: 3, queued: 2, overflow: 1, expired: 1 });
+  expect(report.recentAttacks[0]).toMatchObject({ click, actionSeq: 13, commandSeq: 20, result: 'immune' });
+  diag.reset();
+  expect(diag.snapshot().clicks.physical).toBe(0);
+});
