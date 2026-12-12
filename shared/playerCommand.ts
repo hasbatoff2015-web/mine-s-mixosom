@@ -49,6 +49,7 @@ export interface AppliedMovementStep {
   readonly flying: boolean;
   readonly sneaking: boolean;
   readonly sprinting: boolean;
+  readonly meleeKnockback?: boolean;
 }
 
 /** Exact ±X/±Y/±Z. No snapping. Used for Online block intent. */

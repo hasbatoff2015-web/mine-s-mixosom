@@ -12,7 +12,8 @@ type AckRejectReason =
   | 'y'
   | 'speed'
   | 'onGround'
-  | 'flying';
+  | 'flying'
+  | 'meleeKnockback';
 
 const RATE_WINDOW_MS = 1000;
 const MUTATION_CAP = 64;

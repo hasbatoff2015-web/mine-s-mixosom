@@ -2462,6 +2462,7 @@ export class Game {
         serverTick: message.tick,
         ackSeq: local.inputSeq,
         ...(predictedMeleeKbBefore !== undefined ? { predictedMeleeKnockback: predictedMeleeKbBefore } : {}),
+        ...(typeof local.meleeKnockback === 'boolean' ? { snapshotMeleeKnockback: local.meleeKnockback } : {}),
         now: performance.now(),
       });
     }

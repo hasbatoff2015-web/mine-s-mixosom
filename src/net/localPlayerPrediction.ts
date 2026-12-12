@@ -545,7 +545,7 @@ export function rebasePredictedPlayerAfterMovementEpoch(
     flyIgnoreGroundTicks: 0,
     onLadder: false,
     fallDistance: 0,
-    meleeKnockback: false,
+    meleeKnockback: snapshot.meleeKnockback === true,
   });
   player.previousPosition.set(snapshot.x, snapshot.y, snapshot.z);
   buffer.entries.length = 0;
@@ -627,6 +627,9 @@ export function ackRejectReason(
   if (error.speed > PREDICTION_EQUIV_SPEED) return 'speed';
   if (predicted.onGround !== snapshot.onGround) return 'onGround';
   if (snapshot.flying !== undefined && predicted.isFlying !== snapshot.flying) return 'flying';
+  if (snapshot.meleeKnockback !== undefined && predicted.meleeKnockback !== snapshot.meleeKnockback) {
+    return 'meleeKnockback';
+  }
   return 'none';
 }
 
@@ -655,6 +658,9 @@ export function firstDivergedMovementField(
   if (predicted.sneaking !== snapshot.sneaking) return 'sneaking';
   if (predicted.sprinting !== snapshot.sprinting) return 'sprinting';
   if (snapshot.flying !== undefined && predicted.isFlying !== snapshot.flying) return 'flying';
+  if (snapshot.meleeKnockback !== undefined && predicted.meleeKnockback !== snapshot.meleeKnockback) {
+    return 'meleeKnockback';
+  }
   return undefined;
 }
 
@@ -684,7 +690,7 @@ export function isAcceptableAckError(
   return ackRejectReason(predicted, snapshot, error) === 'none';
 }
 
-function movementStateFromSnapshot(
+export function movementStateFromSnapshot(
   snapshot: PlayerSnapshot,
   predictedAtAck: PlayerMovementState | undefined,
   player: PlayerController,
@@ -707,7 +713,7 @@ function movementStateFromSnapshot(
     flyIgnoreGroundTicks: base.flyIgnoreGroundTicks,
     onLadder: base.onLadder,
     fallDistance: base.fallDistance,
-    meleeKnockback: false,
+    meleeKnockback: typeof snapshot.meleeKnockback === 'boolean' ? snapshot.meleeKnockback : false,
   };
 }
 

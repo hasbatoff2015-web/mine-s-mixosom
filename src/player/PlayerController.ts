@@ -253,6 +253,14 @@ export class PlayerController {
     this.teleport(position);
   }
 
+  get inMeleeKnockback(): boolean {
+    return this.meleeKnockback;
+  }
+
+  clearMeleeKnockback(): void {
+    this.meleeKnockback = false;
+  }
+
   receiveMeleeKnockback(away: Readonly<{ x: number; z: number }>): void {
     applyKnockback(this.velocity, away);
     this.meleeKnockback = true;

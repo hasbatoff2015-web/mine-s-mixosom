@@ -1701,6 +1701,7 @@ export class ServerGameplay {
     player.lastUse = false;
     player.lastSprint = false;
     player.controller.velocity.set(0, 0, 0);
+    player.controller.clearMeleeKnockback();
     if (player.lastInput) {
       player.lastInput = {
         ...player.lastInput,

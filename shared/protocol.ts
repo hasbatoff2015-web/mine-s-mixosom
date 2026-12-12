@@ -137,6 +137,11 @@ export interface PlayerSnapshot {
   /** Creative flight. Omitted by older servers; prediction keeps local isFlying. */
   readonly flying?: boolean;
   /**
+   * Authoritative melee knockback physics mode (`PlayerController.inMeleeKnockback`).
+   * Omitted by older servers; prediction defaults missing values safely to false.
+   */
+  readonly meleeKnockback?: boolean;
+  /**
    * Authoritative movement epoch. A change is a teleport/respawn discontinuity:
    * do not reconcile or interpolate across it.
    */

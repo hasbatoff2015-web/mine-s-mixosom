@@ -598,6 +598,7 @@ export class ServerPlayer implements GameplayPlayer {
       inputSeq: this.appliedCommandSeq >= 0 ? this.appliedCommandSeq : this.lastInputSeq,
       ackCommandSeq: this.appliedCommandSeq >= 0 ? this.appliedCommandSeq : this.lastInputSeq,
       flying: this.controller.isFlying,
+      meleeKnockback: this.controller.inMeleeKnockback,
       movementEpoch: this.movementEpoch,
       appliedTicks: this.appliedInputTrace.slice(),
       appliedSteps: this.appliedStepsThisLoop.slice(),
@@ -6733,6 +6734,7 @@ export class WorldInstance {
         player.restingBed = undefined;
         this.clearPlayerEmote(player);
         player.controller.velocity.set(0, 0, 0);
+        player.controller.clearMeleeKnockback();
         this.flushHealthIfDeadThenRespawn(player);
         const position = player.controller.position;
         player.appliedStepsThisLoop.push({
@@ -6748,6 +6750,7 @@ export class WorldInstance {
           flying: player.controller.isFlying,
           sneaking: player.controller.sneaking,
           sprinting: false,
+          meleeKnockback: false,
         });
         continue;
       }
@@ -6763,6 +6766,7 @@ export class WorldInstance {
           player.lastInput = { ...player.lastInput, jump: false, manualJump: false };
         } else {
           player.controller.velocity.set(0, 0, 0);
+          player.controller.clearMeleeKnockback();
         }
       }
       this.tickPlayerEmote(player, command);
@@ -6872,6 +6876,7 @@ export class WorldInstance {
         flying: player.controller.isFlying,
         sneaking: player.controller.sneaking,
         sprinting: player.controller.sprinting,
+        meleeKnockback: player.controller.inMeleeKnockback,
       });
       if (player.appliedStepsThisLoop.length > APPLIED_STEPS_MAX) {
         player.appliedStepsThisLoop.splice(0, player.appliedStepsThisLoop.length - APPLIED_STEPS_MAX);
@@ -7484,6 +7489,7 @@ export class WorldInstance {
     player.survival.hurtResistance.reset();
     player.combat.swordBlocking = false;
     player.controller.velocity.set(0, 0, 0);
+    player.controller.clearMeleeKnockback();
     clearMiningLock(player);
     player.bowUseTicks = 0;
     player.foodUseTicks = 0;
@@ -7545,6 +7551,7 @@ export class WorldInstance {
     player.pendingAttacks.length = 0;
     player.pendingBowReleases.length = 0;
     player.controller.velocity.set(0, 0, 0);
+    player.controller.clearMeleeKnockback();
     this.teleports.cancel(player.id, DUEL_TELEPORT_DENIED);
     this.rtpSessions.cancel(player.id);
     if (tradeResult.affected) {
@@ -7604,6 +7611,7 @@ export class WorldInstance {
   private freezeDuelMovement(player: ServerPlayer): void {
     if (!this.duels.movementLock(player.id)) return;
     player.controller.velocity.set(0, 0, 0);
+    player.controller.clearMeleeKnockback();
     player.lastInput = {
       ...player.lastInput,
       forward: 0,
