@@ -268,6 +268,7 @@ describe('enchant glint icon mask', () => {
     expect(rule).toContain('mask-mode: alpha');
     const enchanted = STYLE.slice(STYLE.indexOf('.slot.enchanted,'), STYLE.indexOf('.enchant-glint {'));
     expect(enchanted).not.toContain('overflow');
+    expect(STYLE).toMatch(/\.slot \{\s*position:\s*relative;[\s\S]*?padding:\s*0;/);
     expect(rule).toContain('mask-size: 100% 100%');
     expect(rule).toContain('mask-repeat: no-repeat');
     expect(rule).toContain('rgba(196, 130, 255, 0.62)');

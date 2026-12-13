@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { itemHeldMeshKind } from '../src/items';
+import { BLOCKS } from '../src/blocks';
+import { itemHeldMeshKind, tryGetItemDefinition } from '../src/items';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
 import type { AtlasTile } from '../src/rendering/TextureAtlas';
 import { ENCHANTING_TABLE_BOX, ENCHANTING_TABLE_HEIGHT } from '../src/world/blockGeometry';
@@ -55,6 +56,24 @@ describe('enchanting table inventory icon', () => {
     expect(itemHeldMeshKind('chest')).toBe('special_model');
     expect(itemHeldMeshKind('enchanting_table')).toBe('block_cube');
     expect(itemHeldMeshKind('stone')).toBe('block_cube');
+    expect(itemHeldMeshKind('stone_button')).toBe('special_model');
+    expect(itemHeldMeshKind('oak_pressure_plate')).toBe('special_model');
+    expect(itemHeldMeshKind('oak_fence')).toBe('special_model');
+    expect(itemHeldMeshKind('rail')).toBe('special_model');
+    expect(itemHeldMeshKind('lantern')).toBe('special_model');
+    expect(itemHeldMeshKind('chain')).toBe('special_model');
+    expect(itemHeldMeshKind('farmland')).toBe('special_model');
+    expect(itemHeldMeshKind('white_bed')).toBe('special_model');
+    const generated = new Set(['torch', 'lever', 'ladder', 'door', 'cross', 'fire', 'portal', 'wire', 'sign', 'painting']);
+    for (const block of BLOCKS) {
+      const item = tryGetItemDefinition(block.key);
+      if (!item || item.kind !== 'block') continue;
+      const kind = itemHeldMeshKind(item);
+      const expected = block.renderShape === 'cube' || block.renderShape === 'enchanting_table'
+        ? 'block_cube'
+        : generated.has(block.renderShape) ? 'generated' : 'special_model';
+      expect(kind, block.key).toBe(expected);
+    }
     expect(ENCHANTING_TABLE_BOX).toMatchObject({
       minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: ENCHANTING_TABLE_HEIGHT, maxZ: 1,
     });

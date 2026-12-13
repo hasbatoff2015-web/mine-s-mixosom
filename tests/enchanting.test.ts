@@ -540,6 +540,9 @@ describe('durability ratio when enchanting', () => {
     const titaniumMax = Math.round(titaniumBase * 1.5);
     expect(worn.result.stack?.durability).toBe(scaleRemainingDurability(20, titaniumBase, titaniumMax));
     const almost = enchant(ItemId.IronSword, 'durability', 1);
+    const ironBase = baseOf(ItemId.IronSword);
+    const ironMax = Math.round(ironBase * 1.5);
+    expect(almost.result.stack?.durability).toBe(scaleRemainingDurability(1, ironBase, ironMax));
     expect(almost.result.stack?.durability).toBeGreaterThanOrEqual(1);
     expect(damageItem(almost.result.stack!, almost.result.stack!.durability! - 1)?.durability).toBe(1);
     expect(damageItem(almost.result.stack!, almost.result.stack!.durability!)).toBeNull();

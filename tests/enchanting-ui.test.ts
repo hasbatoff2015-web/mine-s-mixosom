@@ -386,6 +386,41 @@ describe('enchanted icon glint and tooltip', () => {
     expect(preview).toBeNull();
   });
 
+  it('keeps glint and the enchantment hint when a player slot is patched in place', () => {
+    const inventory = new Inventory();
+    inventory.setSlot(0, createItemStack(ItemId.IronSword));
+    inventory.setSlot(1, createItemStack(ItemId.Painting01VillagerHmm));
+    const { root, ui } = openTable(inventory);
+    const slot = root.querySelector<HTMLElement>('[data-slot="inventory-0"]')!;
+    const painting = root.querySelector<HTMLElement>('[data-slot="inventory-1"]')!;
+    const swordName = getItemDefinition(ItemId.IronSword).name;
+    const swordDescription = getItemDefinition(ItemId.IronSword).description;
+    expect(slot.dataset.itemTooltip).toBe(swordName);
+    expect(slot.dataset.itemTooltipHint).toBe(swordDescription);
+    expect(slot.querySelector('.enchant-glint')).toBeNull();
+    expect(painting.dataset.itemTooltipHint).toBe('коллекционный предмет');
+
+    inventory.setSlot(0, createItemStack(ItemId.IronSword, 1, { metadata: { enchantment: 'sharpness' } }));
+    ui.refreshOpenInventory();
+    expect(root.querySelector('[data-slot="inventory-0"]')).toBe(slot);
+    expect(slot.querySelector('.enchant-glint')).toBeTruthy();
+    expect(slot.querySelector('img')?.getAttribute('src')).toBeTruthy();
+    expect(slot.querySelector('.enchant-glint')?.getAttribute('style')).toContain(slot.querySelector('img')?.getAttribute('src') ?? 'missing');
+    expect(slot.dataset.itemTooltip).toBe(swordName);
+    expect(slot.dataset.itemTooltipHint).toBe('Острота');
+    expect(slot.dataset.itemTooltip).not.toContain('—');
+    expect(painting.dataset.itemTooltipHint).toBe('коллекционный предмет');
+
+    inventory.setSlot(0, createItemStack(ItemId.Stick, 4));
+    ui.refreshOpenInventory();
+    expect(root.querySelector('[data-slot="inventory-0"]')).toBe(slot);
+    expect(slot.querySelector('.enchant-glint')).toBeNull();
+    expect(slot.dataset.itemTooltip).toBe(getItemDefinition(ItemId.Stick).name);
+    expect(slot.dataset.itemTooltipHint).toBe(getItemDefinition(ItemId.Stick).description);
+    expect(slot.dataset.itemTooltipHint).not.toBe('Острота');
+    expect(slot.querySelector('.count')?.textContent).toBe('4');
+  });
+
   it('shows the glint in creative, a chest, and on the carried result', () => {
     const stack = createItemStack(ItemId.DiamondChestplate, 1, { metadata: { enchantment: 'protection' } });
     const creativeInventory = new Inventory();
