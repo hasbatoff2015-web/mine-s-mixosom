@@ -13,6 +13,7 @@ import { PerformanceObserver, monitorEventLoopDelay } from 'node:perf_hooks';
 import WebSocket from 'ws';
 import { AnarchyServer } from '../../server/AnarchyServer';
 import { loadServerConfig } from '../../server/config';
+import type { PlayerSnapshot } from '../../shared/protocol';
 import { PROTOCOL_VERSION } from '../../shared/config';
 import { Vec3 } from '../../src/math/vec3';
 import { createItemStack } from '../../src/inventory';
@@ -110,6 +111,11 @@ function clients(port: number) {
     ws.on('message', (raw) => {
       const t = now();
       let m;
+      // ws delivers text messages as a Buffer in the Node client.
+      if (!Buffer.isBuffer(raw)) {
+        invalid++;
+        return;
+      }
       try {
         m = JSON.parse(String(raw));
       } catch {
@@ -151,13 +157,13 @@ function clients(port: number) {
       }
       if (m.type !== 'player_state') return;
       sample(decode, now() - t);
-      const local = m.players.find((p) => p.id === b.id);
+      const local = m.players.find((p: PlayerSnapshot) => p.id === b.id);
       if (!local || m.tick <= b.tick || !Number.isFinite(local.x + local.y + local.z)) {
         invalid++;
         return;
       }
       if (m.holdRemotes) held++;
-      else b.other = m.players.find((p) => p.name === 'Load' + (i ^ 1));
+      else b.other = m.players.find((p: PlayerSnapshot) => p.name === 'Load' + (i ^ 1));
       b.tick = m.tick;
       b.local = local;
       b.states++;
@@ -287,7 +293,7 @@ function clients(port: number) {
       else transmit();
     }
   }
-  let timer;
+  let timer: ReturnType<typeof setInterval> | undefined;
   process.on('message', (m) => {
     if (m === 'begin') {
       measuring = true;
@@ -452,7 +458,7 @@ async function run() {
       const timer = setTimeout(() => reject(Error(key + ' timeout')), limit);
       child.once('message', (m) => {
         clearTimeout(timer);
-        if (m[key]) resolve(m);
+        if (m && typeof m === 'object' && key in m && (m as Record<string, unknown>)[key]) resolve(m);
         else reject(Error('bad IPC'));
       });
     });
@@ -462,7 +468,8 @@ async function run() {
     const arena = ['farm', 'spread', 'mixed', 'pvp', 'stress', 'explore'].includes(profile);
     if (arena) {
       const floor = new Map(),
-        add = (x, y, z) => floor.set([x, y, z].join(','), { x, y, z, block: BlockId.Stone });
+        add = (x: number, y: number, z: number) =>
+          floor.set([x, y, z].join(','), { x, y, z, block: BlockId.Stone });
       for (const p of w.connectedPlayers()) {
         const i = Number(p.name.slice(4)),
           pair = i >> 1;

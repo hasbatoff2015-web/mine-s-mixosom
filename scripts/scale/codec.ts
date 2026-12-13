@@ -21,7 +21,9 @@ const out: any[] = [];
 await w.initialize();
 try {
   const people = Array.from({ length: 100 }, (_, i) => {
-    const player = w.join({ name: 'Lab' + i, sink: { send() {} } }).player!;
+    const joined = w.join({ name: 'Lab' + i, sink: { send() {} } });
+    if ('error' in joined) throw Error(joined.error);
+    const player = joined.player;
     player.controller.teleport([10 + (i % 10), 100, 10 + Math.floor(i / 10)]);
     return player;
   });
