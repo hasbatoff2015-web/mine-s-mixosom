@@ -15,7 +15,7 @@ export function auctionBackParent(
   if (screen === 'buy') return 'browse';
   if (screen === 'sell-confirm') return 'sell-pick';
   if (screen === 'manage' || screen === 'claim' || screen === 'relist') return 'mine';
-  if (source === 'menu' && (screen === 'browse' || screen === 'sell-pick' || screen === 'mine')) return 'menu';
+  if (source === 'menu' && (screen === 'browse' || screen === 'sell-pick' || screen === 'mine' || screen === 'history')) return 'menu';
   return null;
 }
 
@@ -44,8 +44,8 @@ export function auctionFormContext(state: Pick<ServerAuctionMessage, 'screen' | 
 
 export function auctionLogicalHeight(screen: string): number {
   if (screen === 'sell-pick') return 222;
-  if (screen === 'browse') return 216;
-  if (screen === 'mine') return 200;
+  if (screen === 'browse' || screen === 'history') return 280;
+  if (screen === 'mine') return 260;
   if (screen === 'manage') return 236;
   if (screen === 'sell-confirm') return 204;
   return 218;

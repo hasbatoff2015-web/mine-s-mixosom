@@ -3204,6 +3204,30 @@ export class WorldInstance {
       this.flushAuction(player);
       return;
     }
+    if (action === 'category') {
+      this.auction.setCategory(player.id, message.category ?? 'all');
+      this.flushAuction(player);
+      return;
+    }
+    if (action === 'sort') {
+      this.auction.setSort(player.id, message.sort ?? 'newest');
+      this.flushAuction(player);
+      return;
+    }
+    if (action === 'history_filter') {
+      this.auction.setHistoryFilter(player.id, message.historyFilter ?? 'all');
+      this.flushAuction(player);
+      return;
+    }
+    if (action === 'tab') {
+      const view = message.view;
+      if (view === 'mine') this.auction.openMine(player.id);
+      else if (view === 'history') this.auction.openHistory(player.id);
+      else if (view === 'sell') this.auction.openSell(player.id);
+      else this.auction.openBrowse(player.id, session.search);
+      this.flushAuction(player);
+      return;
+    }
     if (action === 'refresh') {
       session.message = undefined;
       this.flushAuction(player);
@@ -3517,6 +3541,7 @@ export class WorldInstance {
   }
 
   private flushAuction(player: ServerPlayer): void {
+    this.auction.noteListingLimit(player.id, this.auctionLimitFor(player));
     this.sendTo(player, this.auction.buildMessage(player.id, player.inventory));
   }
 

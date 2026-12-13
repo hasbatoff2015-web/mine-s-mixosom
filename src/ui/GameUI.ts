@@ -7,6 +7,7 @@ import {
   type ItemStack,
 } from '../inventory';
 import { creativeCatalogItems, getItemDefinition, tryGetItemDefinition, readBookContent, sanitizeBookDraft, MAX_BOOK_PAGES, type BookContent } from '../items';
+import { AUCTION_CATEGORIES, auctionSorts, auctionUnitPrice } from '../items/auctionCategories';
 import { applyInventoryUiAction, type InventoryUiState } from '../inventory/inventoryUiAction';
 import { stampInventoryIntent } from '../net/inventoryIntent';
 import { referralIntentCode, referralLinkFromApp, settleReferralIntent } from '../yandex/referralIntent';
@@ -122,6 +123,7 @@ import {
   menuBackHtml,
   menuChromeHtml,
   menuBodyHtml,
+  menuAssetUrl,
   overlayStageStyle,
 } from './gameMenuGui';
 import { applyDonatePlayerFilter } from './donateMenuGui';
@@ -4516,6 +4518,69 @@ export class GameUI {
     }
   }
 
+  private formatCoins(value: number): string {
+    const amount = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+    return amount.toLocaleString('ru-RU');
+  }
+
+  private auctionTabsHtml(state: ServerAuctionMessage, active: 'browse' | 'mine' | 'history'): string {
+    const used = state.activeListingCount ?? 0;
+    const limit = state.listingLimit && state.listingLimit > 0 ? state.listingLimit : '—';
+    const tab = (id: 'browse' | 'mine' | 'history', label: string) =>
+      `<button type="button" class="mc-ah-tab${active === id ? ' is-on' : ''}" data-ah-tab="${id}" aria-selected="${active === id}">${label}</button>`;
+    return `<div class="mc-ah-tabs">
+      ${tab('browse', 'Каталог')}
+      ${tab('mine', `Мои лоты ${used}/${limit}`)}
+      ${tab('history', 'История')}
+    </div>`;
+  }
+
+  private auctionSidebarHtml(state: ServerAuctionMessage): string {
+    const counts = new Map((state.categories ?? []).map((entry) => [entry.id, entry.count]));
+    const selected = state.category ?? 'all';
+    const rows = AUCTION_CATEGORIES.map((entry) => {
+      const count = counts.get(entry.id) ?? 0;
+      return `<button type="button" class="mc-ah-cat${selected === entry.id ? ' is-on' : ''}" data-ah-category="${entry.id}">
+        <img src="${this.itemIcon(entry.iconItemId)}" alt="" draggable="false" />
+        <span>${entry.label}</span>
+        <b>${count}</b>
+      </button>`;
+    }).join('');
+    return `<aside class="mc-ah-side">
+      <div class="mc-ah-balance">
+        <img src="${menuAssetUrl('icon_coin.png')}" alt="" draggable="false" />
+        <span>${this.formatCoins(state.balance ?? 0)}</span>
+      </div>
+      <div class="mc-ah-cats">${rows}</div>
+    </aside>`;
+  }
+
+  private auctionCardsHtml(state: ServerAuctionMessage): string {
+    return state.listings.map((listing) => {
+      const stack = this.auctionStack(listing.item);
+      const count = stack?.count ?? 1;
+      const unit = auctionUnitPrice(listing.price, count);
+      const name = stack ? (tryGetItemDefinition(stack.itemId)?.name ?? listing.itemName) : listing.itemName;
+      const remain = listing.remainingMs <= 0 ? 'Срок истёк' : this.formatRemain(listing.remainingMs);
+      return `<button type="button" class="mc-ah-card" data-ah-listing="${this.escape(listing.listingId)}">
+        <span class="mc-ah-card-icon">${stack ? `<img src="${this.itemIcon(stack.itemId)}" alt="" draggable="false" />` : ''}<span class="count">${count}</span></span>
+        <span class="mc-ah-card-name">${this.escape(name)}</span>
+        <span class="mc-ah-card-price"><img src="${menuAssetUrl('icon_coin.png')}" alt="" draggable="false" />${this.formatCoins(unit)} / шт</span>
+        <span class="mc-ah-card-time">${this.escape(remain)}</span>
+      </button>`;
+    }).join('');
+  }
+
+  private formatRemain(ms: number): string {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    if (hours >= 24) return `${Math.floor(hours / 24)} д`;
+    if (hours > 0) return `${hours} ч`;
+    if (minutes > 0) return `${minutes} мин`;
+    return `${Math.max(1, total)} с`;
+  }
+
   private auctionListingCells(state: ServerAuctionMessage): string {
     return Array.from({ length: 27 }, (_unused, index) => {
       const listing = state.listings[index];
@@ -4649,7 +4714,9 @@ export class GameUI {
       && (liveAuction.dataset.ahContext ?? '') === auctionFormContext(state);
     const keep = sameAuction ? this.captureAuctionInputFocus() : undefined;
     const logicalHeight = auctionLogicalHeight(state.screen);
-    const scale = this.containerScale(176, logicalHeight);
+    const wide = state.screen === 'browse' || state.screen === 'mine' || state.screen === 'history';
+    const logicalWidth = wide ? 460 : 176;
+    const scale = this.containerScale(logicalWidth, logicalHeight);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     this.resetOverlayModal();
@@ -4657,8 +4724,8 @@ export class GameUI {
       ? `<div class="mc-ah-back-row">${auctionBackButtonHtml()}</div>`
       : '';
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, 176)}">
-        <div class="mc-panel" data-container-kind="chest">
+      <div class="mc-stage" style="${overlayStageStyle(scale, logicalWidth)}">
+        <div class="mc-panel${wide ? ' mc-ah-wide' : ''}" data-container-kind="chest">
           ${back}
           ${this.presentAuctionBody(state)}
         </div>
@@ -4674,20 +4741,25 @@ export class GameUI {
   private auctionBodyHtml(state: ServerAuctionMessage): string {
     const message = this.auctionMessageHtml(state.message);
     if (state.screen === 'browse') {
-      return `<div class="mc-ah-body" data-ah-screen="browse">
-        <div class="mc-label">${this.escape(state.title)}</div>
-        <div class="mc-ah-toolbar">
-          <label class="mc-ah-search"><input data-ah-search type="text" maxlength="64" placeholder="${CONTAINER_STRINGS.search}" value="${this.escape(state.search)}" autocomplete="off" spellcheck="false" name="ah-search" aria-label="${CONTAINER_STRINGS.search}" /></label>
-          <button type="button" class="mc-ah-btn" data-ah-action="refresh" aria-label="Обновить">Обновить</button>
+      return `<div class="mc-ah-body mc-ah-market" data-ah-screen="browse">
+        ${this.auctionTabsHtml(state, 'browse')}
+        <div class="mc-ah-layout">
+          ${this.auctionSidebarHtml(state)}
+          <div class="mc-ah-main">
+            <div class="mc-ah-toolbar">
+              <label class="mc-ah-search"><input data-ah-search type="text" maxlength="64" placeholder="Название предмета" value="${this.escape(state.search)}" autocomplete="off" spellcheck="false" name="ah-search" aria-label="Название предмета" /></label>
+              <select class="mc-ah-sort" data-ah-sort aria-label="Сортировка">
+                ${auctionSorts().map((entry) => `<option value="${entry.id}"${state.sort === entry.id || (!state.sort && entry.id === 'newest') ? ' selected' : ''}>${entry.label}</option>`).join('')}
+              </select>
+              <button type="button" class="mc-slot mc-ah-icon" data-ah-page="prev" ${state.page <= 1 ? 'disabled' : ''} aria-label="Предыдущая страница">←</button>
+              <span class="mc-ah-page" data-ah-page-label>${state.page}/${state.totalPages}</span>
+              <button type="button" class="mc-slot mc-ah-icon" data-ah-page="next" ${state.page >= state.totalPages ? 'disabled' : ''} aria-label="Следующая страница">→</button>
+            </div>
+            <div class="mc-ah-cards" data-ah-listings>${this.auctionCardsHtml(state)}</div>
+            <div class="mc-ah-empty" data-ah-empty${state.totalCount === 0 ? '' : ' hidden'}>${state.category && state.category !== 'all' ? 'В этой категории нет лотов.' : 'На аукционе пока нет товаров.'}</div>
+            ${message}
+          </div>
         </div>
-        <div class="mc-grid mc-grid-9" data-ah-listings>${this.auctionListingCells(state)}</div>
-        <div class="mc-ah-nav">
-          <button type="button" class="mc-slot mc-ah-icon" data-ah-page="prev" ${state.page <= 1 ? 'disabled' : ''}>←</button>
-          <span class="mc-ah-page" data-ah-page-label>Страница ${state.page} из ${state.totalPages}</span>
-          <button type="button" class="mc-slot mc-ah-icon" data-ah-page="next" ${state.page >= state.totalPages ? 'disabled' : ''}>→</button>
-        </div>
-        <div class="mc-ah-empty" data-ah-empty${state.totalCount === 0 ? '' : ' hidden'}>На аукционе пока нет товаров.</div>
-        ${message}
       </div>`;
     }
     if (state.screen === 'sell-pick') {
@@ -4737,15 +4809,54 @@ export class GameUI {
       </div>`;
     }
     if (state.screen === 'mine') {
-      return `<div class="mc-ah-body" data-ah-screen="mine">
-        <div class="mc-label">${this.escape(state.title)}</div>
-        <div class="mc-grid mc-grid-9" data-ah-listings>${this.auctionListingCells(state)}</div>
-        <div class="mc-ah-nav">
-          <button type="button" class="mc-slot mc-ah-icon" data-ah-page="prev" ${state.page <= 1 ? 'disabled' : ''}>←</button>
-          <span class="mc-ah-page" data-ah-page-label>Страница ${state.page} из ${state.totalPages}</span>
-          <button type="button" class="mc-slot mc-ah-icon" data-ah-page="next" ${state.page >= state.totalPages ? 'disabled' : ''}>→</button>
+      const used = state.activeListingCount ?? 0;
+      const limit = state.listingLimit && state.listingLimit > 0 ? state.listingLimit : used;
+      return `<div class="mc-ah-body mc-ah-market" data-ah-screen="mine">
+        ${this.auctionTabsHtml(state, 'mine')}
+        <div class="mc-ah-main">
+          <div class="mc-ah-toolbar">
+            <button type="button" class="mc-ah-btn mc-btn-positive" data-ah-tab="sell">Выставить предмет</button>
+            <span class="mc-ah-page">Занято ${used}/${limit}</span>
+          </div>
+          <div class="mc-ah-cards" data-ah-listings>${this.auctionCardsHtml(state)}</div>
+          <div class="mc-ah-nav">
+            <button type="button" class="mc-slot mc-ah-icon" data-ah-page="prev" ${state.page <= 1 ? 'disabled' : ''}>←</button>
+            <span class="mc-ah-page" data-ah-page-label>${state.page}/${state.totalPages}</span>
+            <button type="button" class="mc-slot mc-ah-icon" data-ah-page="next" ${state.page >= state.totalPages ? 'disabled' : ''}>→</button>
+          </div>
+          <div class="mc-ah-empty" data-ah-empty${state.totalCount === 0 ? '' : ' hidden'}>У вас нет лотов.</div>
+          ${message}
         </div>
-        <div class="mc-ah-empty" data-ah-empty${state.totalCount === 0 ? '' : ' hidden'}>У вас нет лотов.</div>
+      </div>`;
+    }
+    if (state.screen === 'history') {
+      const filter = state.historyFilter ?? 'all';
+      const rows = state.history ?? [];
+      const body = rows.length === 0
+        ? '<div class="mc-ah-empty">История сделок пуста.</div>'
+        : rows.map((row) => {
+          const icon = row.itemId ? `<img src="${this.itemIcon(row.itemId)}" alt="" draggable="false" />` : '';
+          const tone = row.kind === 'sell' ? 'is-sell' : 'is-buy';
+          const unit = row.unitPrice ?? 0;
+          const total = row.totalPrice ?? 0;
+          return `<article class="mc-ah-history ${tone}">
+            <span class="mc-ah-card-icon">${icon}<span class="count">${row.quantity ?? ''}</span></span>
+            <span>
+              <strong>${row.kind === 'sell' ? 'Продажа' : 'Покупка'}</strong>
+              <span>${this.escape(row.title)}</span>
+            </span>
+            <span class="mc-ah-card-price">${this.formatCoins(unit)} / шт · ${this.formatCoins(total)}</span>
+            <time>${this.escape(row.ago)}</time>
+          </article>`;
+        }).join('');
+      return `<div class="mc-ah-body mc-ah-market" data-ah-screen="history">
+        ${this.auctionTabsHtml(state, 'history')}
+        <div class="mc-ah-toolbar">
+          <button type="button" class="mc-ah-btn${filter === 'all' ? ' is-on' : ''}" data-ah-history="all">Все операции</button>
+          <button type="button" class="mc-ah-btn${filter === 'buy' ? ' is-on' : ''}" data-ah-history="buy">Покупки</button>
+          <button type="button" class="mc-ah-btn${filter === 'sell' ? ' is-on' : ''}" data-ah-history="sell">Продажи</button>
+        </div>
+        <div class="mc-ah-history-list">${body}</div>
         ${message}
       </div>`;
     }
@@ -4801,6 +4912,10 @@ export class GameUI {
         this.auctionActions?.send({ type: 'auction_action', action: 'search', search: search.value });
       }, 160);
     });
+    this.modal!.querySelector<HTMLSelectElement>('[data-ah-sort]')?.addEventListener('change', (event) => {
+      const value = (event.target as HTMLSelectElement).value;
+      this.auctionActions?.send({ type: 'auction_action', action: 'sort', sort: value });
+    });
     const price = this.modal!.querySelector<HTMLInputElement>('[data-ah-price]');
     if (price) watchFieldComposition(price);
     price?.addEventListener('pointerdown', (event) => event.stopPropagation());
@@ -4820,6 +4935,21 @@ export class GameUI {
       const listing = target.closest<HTMLElement>('[data-ah-listing]');
       if (listing?.dataset.ahListing) {
         actions.send({ type: 'auction_action', action: 'select', listingId: listing.dataset.ahListing });
+        return;
+      }
+      const tab = target.closest<HTMLElement>('[data-ah-tab]');
+      if (tab?.dataset.ahTab) {
+        actions.send({ type: 'auction_action', action: 'tab', view: tab.dataset.ahTab });
+        return;
+      }
+      const category = target.closest<HTMLElement>('[data-ah-category]');
+      if (category?.dataset.ahCategory) {
+        actions.send({ type: 'auction_action', action: 'category', category: category.dataset.ahCategory });
+        return;
+      }
+      const historyFilter = target.closest<HTMLElement>('[data-ah-history]');
+      if (historyFilter?.dataset.ahHistory) {
+        actions.send({ type: 'auction_action', action: 'history_filter', historyFilter: historyFilter.dataset.ahHistory });
         return;
       }
       const slot = target.closest<HTMLElement>('[data-ah-slot]');

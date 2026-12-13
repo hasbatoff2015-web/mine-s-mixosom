@@ -608,7 +608,11 @@ export type AuctionActionKind =
   | 'create'
   | 'cancel'
   | 'relist'
-  | 'claim';
+  | 'claim'
+  | 'category'
+  | 'sort'
+  | 'tab'
+  | 'history_filter';
 
 export interface ClientAuctionActionMessage {
   readonly type: 'auction_action';
@@ -620,6 +624,10 @@ export interface ClientAuctionActionMessage {
   readonly amount?: number;
   readonly price?: string | number;
   readonly clientRequestId?: string;
+  readonly category?: string;
+  readonly sort?: string;
+  readonly view?: string;
+  readonly historyFilter?: string;
 }
 
 export type ClanActionKind =
@@ -1360,6 +1368,7 @@ export type AuctionScreenKind =
   | 'manage'
   | 'claim'
   | 'relist'
+  | 'history'
   | 'closed';
 
 export interface NetworkAuctionListing {
@@ -1388,6 +1397,14 @@ export interface ServerAuctionMessage {
   readonly listings: readonly NetworkAuctionListing[];
   readonly inventorySlots?: readonly unknown[];
   readonly message?: string;
+  readonly balance?: number;
+  readonly listingLimit?: number;
+  readonly activeListingCount?: number;
+  readonly category?: string;
+  readonly sort?: string;
+  readonly categories?: readonly { id: string; count: number }[];
+  readonly history?: readonly NetworkAuctionHistoryRow[];
+  readonly historyFilter?: 'all' | 'buy' | 'sell';
   readonly selected?: {
     readonly listingId?: string;
     readonly slot?: number;
@@ -1855,6 +1872,10 @@ export interface NetworkAuctionHistoryRow {
   readonly title: string;
   readonly ago: string;
   readonly timestamp: number;
+  readonly itemId?: string;
+  readonly quantity?: number;
+  readonly unitPrice?: number;
+  readonly totalPrice?: number;
 }
 
 export interface NetworkRankingRow {
@@ -2083,6 +2104,7 @@ const CONTAINER_KINDS: readonly ContainerKind[] = [
 const AUCTION_ACTIONS: readonly AuctionActionKind[] = [
   'close', 'search', 'page', 'refresh', 'select', 'buy', 'back',
   'select_slot', 'set_amount', 'set_price', 'create', 'cancel', 'relist', 'claim',
+  'category', 'sort', 'tab', 'history_filter',
 ];
 
 const BUYER_ACTIONS: readonly BuyerActionKind[] = [
@@ -2917,6 +2939,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       const amount = raw.amount === undefined ? undefined : finite(raw.amount) ? Math.floor(raw.amount) : undefined;
       if (raw.amount !== undefined && amount === undefined) return { error: 'auction_action.amount invalid' };
       const price = typeof raw.price === 'string' || typeof raw.price === 'number' ? raw.price : undefined;
+      const category = optionalString(raw.category, 32);
+      const sort = optionalString(raw.sort, 16);
+      const view = optionalString(raw.view, 16);
+      const historyFilter = optionalString(raw.historyFilter, 8);
       const clientRequestId = parseEconomyRequestId(raw.clientRequestId, 'auction_action.clientRequestId invalid');
       if (clientRequestId && typeof clientRequestId === 'object') return clientRequestId;
       return {
@@ -2928,6 +2954,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         ...(slot !== undefined ? { slot } : {}),
         ...(amount !== undefined ? { amount } : {}),
         ...(price !== undefined ? { price } : {}),
+        ...(category ? { category } : {}),
+        ...(sort ? { sort } : {}),
+        ...(view ? { view } : {}),
+        ...(historyFilter ? { historyFilter } : {}),
         ...(clientRequestId ? { clientRequestId } : {}),
       };
     }
