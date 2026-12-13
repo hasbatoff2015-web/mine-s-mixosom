@@ -132,6 +132,7 @@ export interface PvpAttackEventRecord {
   readonly requestedRenderTick?: number;
   readonly resolvedRenderTick?: number;
   readonly receivedServerTick?: number;
+  readonly resolvedServerTick?: number;
   readonly rewindTicks?: number;
   readonly pendingTicks?: number;
   readonly ok?: boolean;
@@ -139,6 +140,14 @@ export interface PvpAttackEventRecord {
   readonly reason?: string;
   readonly staleReason?: CombatStaleReason;
   readonly distance?: number;
+  readonly damageDealt?: number;
+  readonly fullHurt?: boolean;
+  readonly critical?: boolean;
+  readonly swordBlocked?: boolean;
+  readonly killed?: boolean;
+  readonly targetHurtSeq?: number;
+  readonly feedbackKind?: string;
+  readonly feedbackLatencyMs?: number;
   readonly aimYaw?: number;
   readonly aimPitch?: number;
   readonly eyeOffsetDist?: number;
@@ -251,6 +260,29 @@ export interface PvpDiagnosticsReport {
     readonly maxPendingMelee: number;
     readonly lastCompacted: number | null;
     readonly lastOverload: number | null;
+  };
+  readonly feel: {
+    readonly clickToSwingMs: MetricSummary;
+    readonly clickToSendMs: MetricSummary;
+    readonly clickToConfirmMs: MetricSummary;
+    readonly confirmToFeedbackMs: MetricSummary;
+    readonly hurtFlashVsKnockbackMs: MetricSummary;
+    readonly hurtFlashAbsOffsetMs: MetricSummary;
+    readonly duplicateEffects: {
+      readonly sound: number;
+      readonly hurtFlash: number;
+      readonly swing: number;
+    };
+    readonly falseConfirms: number;
+    readonly lostConfirms: number;
+    readonly confirmations: {
+      readonly fullDamage: number;
+      readonly partialDamage: number;
+      readonly swordBlocked: number;
+      readonly critical: number;
+      readonly kills: number;
+      readonly noDamage: number;
+    };
   };
   readonly recentAttacks: readonly PvpAttackEventRecord[];
   readonly recentReconciles: readonly PvpReconcileEventRecord[];
@@ -411,6 +443,24 @@ export class PvpDiagnosticsCollector {
   private lastQueueCompacted: number | null = null;
   private lastQueueOverload: number | null = null;
 
+  private readonly clickToSwingMs = new BoundedMetricSeries();
+  private readonly clickToSendMs = new BoundedMetricSeries();
+  private readonly clickToConfirmMs = new BoundedMetricSeries();
+  private readonly confirmToFeedbackMs = new BoundedMetricSeries();
+  private readonly hurtFlashVsKnockbackMs = new BoundedMetricSeries();
+  private readonly hurtFlashAbsOffsetMs = new BoundedMetricSeries();
+  private duplicateSound = 0;
+  private duplicateHurtFlash = 0;
+  private duplicateSwing = 0;
+  private falseConfirms = 0;
+  private lostConfirms = 0;
+  private confirmFullDamage = 0;
+  private confirmPartialDamage = 0;
+  private confirmSwordBlocked = 0;
+  private confirmCritical = 0;
+  private confirmKills = 0;
+  private confirmNoDamage = 0;
+
   constructor(options?: { readonly enabled?: boolean; readonly verbose?: boolean }) {
     this._enabled = options?.enabled ?? isPvpDiagQueryEnabled();
     this._verbose = options?.verbose ?? isPvpDiagVerboseQueryEnabled();
@@ -490,6 +540,23 @@ export class PvpDiagnosticsCollector {
     this.maxPendingMelee = 0;
     this.lastQueueCompacted = null;
     this.lastQueueOverload = null;
+    this.clickToSwingMs.reset();
+    this.clickToSendMs.reset();
+    this.clickToConfirmMs.reset();
+    this.confirmToFeedbackMs.reset();
+    this.hurtFlashVsKnockbackMs.reset();
+    this.hurtFlashAbsOffsetMs.reset();
+    this.duplicateSound = 0;
+    this.duplicateHurtFlash = 0;
+    this.duplicateSwing = 0;
+    this.falseConfirms = 0;
+    this.lostConfirms = 0;
+    this.confirmFullDamage = 0;
+    this.confirmPartialDamage = 0;
+    this.confirmSwordBlocked = 0;
+    this.confirmCritical = 0;
+    this.confirmKills = 0;
+    this.confirmNoDamage = 0;
   }
 
   noteClick(disposition: ClickDisposition): void {
@@ -530,6 +597,9 @@ export class PvpDiagnosticsCollector {
       return;
     }
     this.sent += 1;
+    if (input.click && Number.isFinite(input.click.waitMs) && input.click.waitMs >= 0) {
+      this.clickToSendMs.push(input.click.waitMs);
+    }
     if (!hasTarget) this.noTarget += 1;
     if (this.pendingBySeq.size >= PVP_DIAG_PENDING_CAP) {
       const oldestKey = this.pendingBySeq.keys().next().value;
@@ -594,6 +664,17 @@ export class PvpDiagnosticsCollector {
     readonly ok: boolean;
     readonly reason?: string;
     readonly combat?: CombatActionDiagnostics;
+    readonly feedback?: {
+      readonly kind?: string;
+      readonly latencyMs?: number;
+      readonly resolvedServerTick?: number;
+      readonly targetHurtSeq?: number;
+      readonly damageDealt?: number;
+      readonly fullHurt?: boolean;
+      readonly critical?: boolean;
+      readonly swordBlocked?: boolean;
+      readonly killed?: boolean;
+    };
     readonly now?: number;
   }): void {
     if (!this._enabled) return;
@@ -604,7 +685,15 @@ export class PvpDiagnosticsCollector {
     else this.unmatchedResponses += 1;
 
     const responseLatencyMs = pending ? Math.max(0, at - pending.sentAtLocalMs) : undefined;
-    if (responseLatencyMs !== undefined) this.attackResponseMs.push(responseLatencyMs);
+    if (responseLatencyMs !== undefined) {
+      this.attackResponseMs.push(responseLatencyMs);
+      if (pending?.click && Number.isFinite(pending.click.waitMs) && pending.click.waitMs >= 0) {
+        this.clickToConfirmMs.push(pending.click.waitMs + responseLatencyMs);
+      }
+    }
+    if (input.feedback?.latencyMs !== undefined && Number.isFinite(input.feedback.latencyMs) && input.feedback.latencyMs >= 0) {
+      this.confirmToFeedbackMs.push(input.feedback.latencyMs);
+    }
 
     const combat = input.combat;
     if (combat?.rewindTicks !== undefined && Number.isFinite(combat.rewindTicks)) {
@@ -651,6 +740,7 @@ export class PvpDiagnosticsCollector {
           : {}),
       ...(combat?.resolvedRenderTick !== undefined ? { resolvedRenderTick: combat.resolvedRenderTick } : {}),
       ...(combat?.receivedServerTick !== undefined ? { receivedServerTick: combat.receivedServerTick } : {}),
+      ...(input.feedback?.resolvedServerTick !== undefined ? { resolvedServerTick: input.feedback.resolvedServerTick } : {}),
       ...(combat?.rewindTicks !== undefined ? { rewindTicks: combat.rewindTicks } : {}),
       ...(combat?.pendingTicks !== undefined ? { pendingTicks: combat.pendingTicks } : {}),
       ok: input.ok,
@@ -658,6 +748,14 @@ export class PvpDiagnosticsCollector {
       ...(input.reason ? { reason: input.reason } : {}),
       ...(combat?.staleReason ? { staleReason: combat.staleReason } : {}),
       ...(combat?.distance !== undefined ? { distance: combat.distance } : {}),
+      ...(input.feedback?.damageDealt !== undefined ? { damageDealt: input.feedback.damageDealt } : {}),
+      ...(input.feedback?.fullHurt !== undefined ? { fullHurt: input.feedback.fullHurt } : {}),
+      ...(input.feedback?.critical !== undefined ? { critical: input.feedback.critical } : {}),
+      ...(input.feedback?.swordBlocked !== undefined ? { swordBlocked: input.feedback.swordBlocked } : {}),
+      ...(input.feedback?.killed !== undefined ? { killed: input.feedback.killed } : {}),
+      ...(input.feedback?.targetHurtSeq !== undefined ? { targetHurtSeq: input.feedback.targetHurtSeq } : {}),
+      ...(input.feedback?.kind ? { feedbackKind: input.feedback.kind } : {}),
+      ...(input.feedback?.latencyMs !== undefined ? { feedbackLatencyMs: input.feedback.latencyMs } : {}),
       ...(pending?.aimYaw !== undefined ? { aimYaw: pending.aimYaw } : {}),
       ...(pending?.aimPitch !== undefined ? { aimPitch: pending.aimPitch } : {}),
       ...(pending?.eyeOffsetDist !== undefined ? { eyeOffsetDist: pending.eyeOffsetDist } : {}),
@@ -681,6 +779,51 @@ export class PvpDiagnosticsCollector {
   noteRtt(rttMs: number): void {
     if (!this._enabled || !Number.isFinite(rttMs) || rttMs < 0) return;
     this.rttMs.push(rttMs);
+  }
+
+  noteClickToSwing(ms: number): void {
+    if (!this._enabled || !Number.isFinite(ms) || ms < 0) return;
+    this.clickToSwingMs.push(ms);
+  }
+
+  noteConfirmToFeedback(ms: number): void {
+    if (!this._enabled || !Number.isFinite(ms) || ms < 0) return;
+    this.confirmToFeedbackMs.push(ms);
+  }
+
+  noteHurtFlashAlignment(signedDeltaMs: number): void {
+    if (!this._enabled || !Number.isFinite(signedDeltaMs)) return;
+    this.hurtFlashVsKnockbackMs.push(signedDeltaMs);
+    this.hurtFlashAbsOffsetMs.push(Math.abs(signedDeltaMs));
+  }
+
+  noteDuplicateEffect(kind: 'sound' | 'hurtFlash' | 'swing'): void {
+    if (!this._enabled) return;
+    if (kind === 'sound') this.duplicateSound += 1;
+    else if (kind === 'hurtFlash') this.duplicateHurtFlash += 1;
+    else this.duplicateSwing += 1;
+  }
+
+  noteFalseConfirm(): void {
+    if (!this._enabled) return;
+    this.falseConfirms += 1;
+  }
+
+  noteLostConfirm(): void {
+    if (!this._enabled) return;
+    this.lostConfirms += 1;
+  }
+
+  noteHitConfirmation(
+    kind: 'fullDamage' | 'partialDamage' | 'swordBlocked' | 'critical' | 'kill' | 'noDamage',
+  ): void {
+    if (!this._enabled) return;
+    if (kind === 'fullDamage') this.confirmFullDamage += 1;
+    else if (kind === 'partialDamage') this.confirmPartialDamage += 1;
+    else if (kind === 'swordBlocked') this.confirmSwordBlocked += 1;
+    else if (kind === 'critical') this.confirmCritical += 1;
+    else if (kind === 'kill') this.confirmKills += 1;
+    else this.confirmNoDamage += 1;
   }
 
   noteReconcile(input: {
@@ -910,6 +1053,29 @@ export class PvpDiagnosticsCollector {
         lastCompacted: this.lastQueueCompacted,
         lastOverload: this.lastQueueOverload,
       },
+      feel: {
+        clickToSwingMs: this.clickToSwingMs.summary(),
+        clickToSendMs: this.clickToSendMs.summary(),
+        clickToConfirmMs: this.clickToConfirmMs.summary(),
+        confirmToFeedbackMs: this.confirmToFeedbackMs.summary(),
+        hurtFlashVsKnockbackMs: this.hurtFlashVsKnockbackMs.summary(),
+        hurtFlashAbsOffsetMs: this.hurtFlashAbsOffsetMs.summary(),
+        duplicateEffects: {
+          sound: this.duplicateSound,
+          hurtFlash: this.duplicateHurtFlash,
+          swing: this.duplicateSwing,
+        },
+        falseConfirms: this.falseConfirms,
+        lostConfirms: this.lostConfirms,
+        confirmations: {
+          fullDamage: this.confirmFullDamage,
+          partialDamage: this.confirmPartialDamage,
+          swordBlocked: this.confirmSwordBlocked,
+          critical: this.confirmCritical,
+          kills: this.confirmKills,
+          noDamage: this.confirmNoDamage,
+        },
+      },
       recentAttacks: this.attackRing.slice(),
       recentReconciles: this.reconcileRing.slice(),
     };
@@ -947,7 +1113,19 @@ export class PvpDiagnosticsCollector {
       + `postKb=${rep.movement.postKnockbackCorrections}(xz:${rep.movement.postKnockbackXzCorrections}) `
       + `qMax=${rep.serverQueue.maxDepth} [Shift+F7:toggle F8:reset F9:copy F10:json]`
     );
-    return `${line1}\n${line2}\n${line3}`;
+    const f = rep.feel;
+    const hasFeel = f.clickToSwingMs.count > 0 || f.confirmToFeedbackMs.count > 0
+      || f.hurtFlashVsKnockbackMs.count > 0 || f.duplicateEffects.sound > 0
+      || f.duplicateEffects.hurtFlash > 0 || f.falseConfirms > 0 || f.lostConfirms > 0;
+    if (!hasFeel) return `${line1}\n${line2}\n${line3}`;
+    const line4 = (
+      `PvP feel swing=${fmtOpt(f.clickToSwingMs.p50)}/p95:${fmtOpt(f.clickToSwingMs.p95)}ms `
+      + `send=${fmtOpt(f.clickToSendMs.p50)}ms fb=${fmtOpt(f.confirmToFeedbackMs.p50)}ms `
+      + `flashΔ=${fmtOpt(f.hurtFlashVsKnockbackMs.p50)}ms `
+      + `dup(s:${f.duplicateEffects.sound},f:${f.duplicateEffects.hurtFlash},w:${f.duplicateEffects.swing}) `
+      + `false=${f.falseConfirms} lost=${f.lostConfirms}`
+    );
+    return `${line1}\n${line2}\n${line3}\n${line4}`;
   }
 }
 
