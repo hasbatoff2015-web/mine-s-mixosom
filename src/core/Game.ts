@@ -1,5 +1,5 @@
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
-import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, type CombatFeedbackDecision } from '../net/combatFeedback';
+import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, spatialPlayerFeedbackAllowed, type CombatFeedbackDecision } from '../net/combatFeedback';
 import { planarLocalMotion } from '../rendering/player/locomotionPose';
 import * as THREE from 'three';
 import { Vec3, type Vec3Like } from '../math/vec3';
@@ -298,6 +298,8 @@ import {
   yandexCredentialEndpointTrusted,
 } from '../net';
 import type { LocalServerName } from '../../shared/config';
+import { CLIENT_OUTDATED_MESSAGE, PROTOCOL_VERSION, SIMULATION_REVISION, currentBuildId } from '../../shared/compatibility';
+import { shouldHoldMovementCommand } from '../../shared/playerCommand';
 import { yandexLinkResultApplies } from '../net/yandexLinkCorrelation';
 import {
   YandexConnectChoices,
@@ -562,8 +564,12 @@ export interface OnlineAnarchySession {
   inputSeq: number;
   /** Last authoritative movement epoch. A change snaps prediction. */
   movementEpoch: number;
-  /** Last applied health.hurtSeq. The first sample is a baseline, not a hit. */
+  /** Last applied health.hurtSeq. Welcome supplies the baseline so the first hit is heard. */
   victimHurtSeq?: number;
+  serverBuildId?: string;
+  simulationRevision?: number;
+  /** Previous tick's jump level, so queue relief sees only a new press. */
+  jumpWasDown?: boolean;
   /** Latest server queue depth from the player snapshot, for DEV F3. */
   serverQueueDepth?: number;
   serverPendingMelee?: number;
@@ -696,7 +702,7 @@ type RuntimeSettings = ClientSettings;
 
 const isCoarsePointer = isCoarsePointerMedia;
 
-function pickAim(session: GameSession, aim: LocalAim) {
+export function pickAim(session: GameSession, aim: LocalAim) {
   const origin = aim.origin;
   const direction = aim.direction;
   const block = session.world.raycast(origin, direction, PLAYER_REACH);
@@ -1368,6 +1374,12 @@ export class Game {
         ? String((error as { code?: string }).code ?? '')
         : '';
       if (code === 'cancelled' || generation !== this.connectGeneration) return;
+      if (code === 'client_outdated') {
+        this.ui.showLoading(CLIENT_OUTDATED_MESSAGE, 100);
+        this.ui.toast(CLIENT_OUTDATED_MESSAGE, 8000);
+        await this.showOnlineServerList(id, nicknameDraft);
+        return;
+      }
       client.disconnect();
       if (code === 'yandex_character_conflict' && yandex?.kind === 'yandex' && !yandex.confirmOtherCharacter) {
         const choice = await this.ui.chooseSavedCharacter();
@@ -1514,6 +1526,9 @@ export class Game {
         interpolator: new EntityInterpolationBuffer(),
         inputSeq: 0,
         movementEpoch: welcome.you.movementEpoch ?? 0,
+        serverBuildId: welcome.buildId,
+        simulationRevision: welcome.simulationRevision,
+        victimHurtSeq: welcome.hurtSeq,
         lastSentInputSeq: 0,
         lastSentUse: false,
         actionSeq: 0,
@@ -2503,6 +2518,7 @@ export class Game {
         ackSeq: local.inputSeq,
         ...(predictedMeleeKbBefore !== undefined ? { predictedMeleeKnockback: predictedMeleeKbBefore } : {}),
         ...(typeof local.meleeKnockback === 'boolean' ? { snapshotMeleeKnockback: local.meleeKnockback } : {}),
+        ...(typeof local.meleeKnockbackSeq === 'number' ? { snapshotMeleeKnockbackSeq: local.meleeKnockbackSeq } : {}),
         ...(hurtSeq !== undefined ? { hurtSeq } : {}),
         now: performance.now(),
       });
@@ -5754,6 +5770,17 @@ export class Game {
     }
     this.lastOnlineUsing = using;
     this.syncLocalCreativeFlight(session);
+    const jumpEdge = movement.jump && online.jumpWasDown !== true;
+    online.jumpWasDown = movement.jump;
+    const holdMovement = shouldHoldMovementCommand({
+      serverQueueDepth: online.serverQueueDepth ?? 0,
+      jumpEdge,
+      useEdge: using !== online.lastSentUse,
+      slotChanged: online.lastSentMeleeSlot !== undefined && session.selectedSlot !== online.lastSentMeleeSlot,
+    });
+    const prevX = session.player.position.x;
+    const prevZ = session.player.position.z;
+    if (!holdMovement) {
     online.inputSeq += 1;
     const inputIntent = predictedMoveFromInput(
       online.inputSeq,
@@ -5800,10 +5827,9 @@ export class Game {
       motionProbe.noteSend(online.inputSeq);
       this.visibilityProbe.noteInputSent();
     }
-    const prevX = session.player.position.x;
-    const prevZ = session.player.position.z;
     predictLocalMove(session.player, session.world, online.prediction,
       session.restingBed ? { ...predicted, resting: true } : predicted);
+    }
     this.syncMobileSneakMode(session);
     if (gameplayAllowed) {
       this.updateFootsteps(session, Math.hypot(
@@ -6370,11 +6396,13 @@ export class Game {
         };
         const sent = online.client.send(attackMessageFromAttack(action));
         if (sent) {
+          const targetView = action.targetId ? online.remotes.get(action.targetId) : undefined;
           this.attackFeedback?.trackSent({
             actionSeq: action.actionSeq,
             clickId: click.id,
             sentAtMs: now,
             ...(action.targetId ? { targetId: action.targetId } : {}),
+            ...(targetView?.movementEpoch !== undefined ? { targetEpoch: targetView.movementEpoch } : {}),
           });
         }
         if (!this.pvpDiag.enabled) return;
@@ -6522,7 +6550,7 @@ export class Game {
     if (!decision.targetId) return undefined;
     if (decision.targetKind === 'player') {
       const remote = session.online?.remotes.get(decision.targetId);
-      if (!remote?.showsSpatialCombatFeedback) return undefined;
+      if (!remote || !spatialPlayerFeedbackAllowed(decision, remote)) return undefined;
       return {
         x: remote.group.position.x,
         y: remote.group.position.y + 0.9,
@@ -6560,10 +6588,6 @@ export class Game {
     }
     if (decision.shouldSpawnCritParticles && targetPos) {
       session.combatParticles?.burst(targetPos.x, targetPos.y + 0.15, targetPos.z);
-    }
-    if (this.pvpDiag.enabled) {
-      const doneMs = typeof performance !== 'undefined' ? performance.now() : nowMs;
-      this.pvpDiag.noteConfirmToFeedback(Math.max(0, doneMs - nowMs));
     }
   }
 
@@ -8096,6 +8120,7 @@ export class Game {
         if (session.online) {
           this.cachedDebugText += `\n${formatPredictionDebug(session.online.prediction.debug)}`;
           this.cachedDebugText += `\nAck cmd=${session.online.prediction.lastAckedSeq} srvTick=${session.online.prediction.lastAckedServerTick} seq=${session.online.inputSeq} act=${session.online.actionSeq}`;
+          this.cachedDebugText += `\nBuild client=${currentBuildId()} server=${session.online.serverBuildId ?? '—'} wire=${PROTOCOL_VERSION} sim=${session.online.simulationRevision ?? SIMULATION_REVISION} mode=${session.summary.mode}`;
           this.cachedDebugText += `\nEpoch ${session.online.movementEpoch} q=${session.online.serverQueueDepth ?? '—'} compact=${session.online.serverQueueCompacted ?? '—'} overload=${session.online.serverQueueOverload ?? '—'} pendingMelee=${session.online.serverPendingMelee ?? '—'}`;
           if (session.online.lastBlockDiag) {
             const block = session.online.lastBlockDiag;

@@ -14,6 +14,7 @@ import {
   AttackFeedbackTracker,
   classifyCombatActionResult,
   shouldPlayAuthoritativeHurt,
+  spatialPlayerFeedbackAllowed,
 } from '../src/net/combatFeedback';
 import { SurvivalSystem } from '../src/survival/SurvivalSystem';
 
@@ -68,6 +69,43 @@ function testConfig(dataDir: string, mode: 'anarchy' | 'survival' | 'peaceful' =
     loadBuiltinPlugins: false,
   };
 }
+
+describe('late and duplicate attack feedback', () => {
+  it('keeps the pending attack when a provisional duplicate arrives first', () => {
+    const tracker = new AttackFeedbackTracker();
+    tracker.trackSent({ actionSeq: 4, clickId: 9, sentAtMs: 10, targetId: 'v', targetEpoch: 2 });
+    const early = tracker.resolve({ ok: false, actionSeq: 4, reason: 'duplicate' });
+    expect(early.provisional).toBe(true);
+    expect(early.shouldPlayHitSound).toBe(false);
+    expect(tracker.pendingCount).toBe(1);
+    const hit = tracker.resolve({
+      ok: true,
+      actionSeq: 4,
+      combat: { result: 'hit', targetKind: 'player', targetId: 'v', damageDealt: 4, fullHurt: true },
+    });
+    expect(hit.confirmedDamage).toBe(true);
+    expect(hit.targetEpoch).toBe(2);
+    expect(hit.shouldPlayHitSound).toBe(true);
+    const again = tracker.resolve({
+      ok: true,
+      actionSeq: 4,
+      combat: { result: 'hit', targetKind: 'player', targetId: 'v', damageDealt: 4, fullHurt: true },
+    });
+    expect(again.duplicate).toBe(true);
+    expect(again.shouldPlayHitSound).toBe(false);
+  });
+
+  it('refuses spatial feedback when the target epoch changed', () => {
+    const visible = { showsSpatialCombatFeedback: true, movementEpoch: 4 };
+    expect(spatialPlayerFeedbackAllowed({ targetEpoch: 4 }, visible)).toBe(true);
+    expect(spatialPlayerFeedbackAllowed({ targetEpoch: 2 }, visible)).toBe(false);
+    expect(spatialPlayerFeedbackAllowed({ targetEpoch: 4 }, undefined)).toBe(false);
+    expect(spatialPlayerFeedbackAllowed({ targetEpoch: 4 }, {
+      showsSpatialCombatFeedback: false,
+      movementEpoch: 4,
+    })).toBe(false);
+  });
+});
 
 describe('Authoritative hurt counter ignores non-damage absorption changes', () => {
   it('advances only on accepted damage, including absorption, and not on expiry, replacement, or respawn', () => {

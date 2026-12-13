@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -78,7 +79,7 @@ class TestClient {
     });
     this.send({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION,
       ...(extra?.name ? { name: extra.name } : {}),
       ...(extra?.sessionToken ? { sessionToken: extra.sessionToken } : {}),
       ...(extra?.appearance ? { appearance: extra.appearance } : {}),

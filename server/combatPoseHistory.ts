@@ -65,8 +65,9 @@ export function recordCombatPose(
   max = COMBAT_HISTORY_TICKS,
 ): void {
   const last = history[history.length - 1];
-  if (last?.serverTick === sample.serverTick) history[history.length - 1] = sample;
-  else history.push(sample);
+  if (last?.serverTick === sample.serverTick && last.commandSeq === sample.commandSeq) {
+    history[history.length - 1] = sample;
+  } else history.push(sample);
   if (history.length > max) history.splice(0, history.length - max);
 }
 

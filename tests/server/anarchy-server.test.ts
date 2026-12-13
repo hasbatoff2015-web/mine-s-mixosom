@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -60,7 +61,7 @@ class TestClient {
     });
     this.send({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION,
       ...(extra?.name ? { name: extra.name } : {}),
       ...(extra?.sessionToken ? { sessionToken: extra.sessionToken } : {}),
     });
@@ -154,17 +155,17 @@ class MemorySink {
 describe('protocol validation', () => {
   it('rejects a stale protocol join', () => {
     expect(parseClientMessage({ type: 'join', protocol: 1, name: 'old' })).toEqual({
-      error: 'unsupported protocol 1',
+      error: 'incompatible_build',
     });
     expect(parseClientMessage({ type: 'join', protocol: 2, name: 'v2' })).toEqual({
-      error: 'unsupported protocol 2',
+      error: 'incompatible_build',
     });
     expect(parseClientMessage({ type: 'join', protocol: 3, name: 'v3' })).toEqual({
-      error: 'unsupported protocol 3',
+      error: 'incompatible_build',
     });
-    expect(parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, name: 'ok' })).toMatchObject({
+    expect(parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, name: 'ok' })).toMatchObject({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION,
     });
   });
   it('rejects unknown message types and non-integer block coords', () => {

@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION, joinIsCompatible } from '../../shared/compatibility';
 import { PlayerStreamDecoder } from '../../shared/playerStream';
 // Only runs against the temporary, loopback-only server in this process.
 import { fork } from 'node:child_process';
@@ -41,7 +42,7 @@ function clients(port:number) {
     bots.push(b);
     ws.on('error',()=>invalid++);
     ws.on('close',()=>closed++);
-    ws.on('open',()=>ws.send(JSON.stringify({type:'join',protocol:PROTOCOL_VERSION,name:'Load'+i,stateStream:env.LEGACY?undefined:1})));
+    ws.on('open',()=>ws.send(JSON.stringify({type:'join',protocol:PROTOCOL_VERSION,simulationRevision:SIMULATION_REVISION,buildId:'lab',name:'Load'+i,stateStream:env.LEGACY?undefined:1})));
     ws.on('message',raw=>{
       const t=now();
       let m;
@@ -51,7 +52,7 @@ function clients(port:number) {
         if(!m||m.players.some(p=>p.id!==b.id&&(p.session||p.appliedTicks||p.ackCommandSeq!==undefined))){invalid++;return;}
       }
       if(m.type==='welcome'){
-        connected++;joinMs.push(now()-start);b.id=m.playerId;b.local=m.you;
+        if(!joinIsCompatible(m)){invalid++;return;} connected++;joinMs.push(now()-start);b.id=m.playerId;b.local=m.you;
         if(connected===n)process.send!({ready:true,joinMs:stats(joinMs),elapsed:now()-started});
       }
       if(!measuring)return;

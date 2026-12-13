@@ -460,3 +460,29 @@ describe('Knockback movement prediction (Stage 1 Task #1)', () => {
     expect(player.captureMovementState().meleeKnockback).toBe(false);
   });
 });
+
+describe('side knockback before a queued attack is resolved', () => {
+  function eyeDistanceAfter(integrations: number): number {
+    const world = flatWorld();
+    const player = new PlayerController({ position: [20.5, 1, 0.5], yaw: 0, pitch: 0 });
+    for (let i = 0; i < 4; i += 1) {
+      player.tick(world as never, { yaw: 0, pitch: 0, movement: () => IDLE }, FIXED_DT);
+    }
+    const origin = player.eyePosition();
+    player.receiveMeleeKnockback({ x: 0, z: 1 });
+    expect(player.meleeKnockbackSeq).toBe(1);
+    for (let i = 0; i < integrations; i += 1) {
+      player.tick(world as never, { yaw: 0, pitch: 0, movement: () => IDLE }, FIXED_DT);
+    }
+    const eye = player.eyePosition();
+    return Math.hypot(eye.x - (origin.x + 2.9), eye.y - origin.y, eye.z - origin.z);
+  }
+
+  it('keeps a near-reach target hittable after one integration and records the impulse', () => {
+    const meleeReach = 3;
+    const one = eyeDistanceAfter(1);
+    const three = eyeDistanceAfter(3);
+    expect(one).toBeLessThanOrEqual(meleeReach);
+    expect(three).toBeGreaterThan(meleeReach);
+  });
+});

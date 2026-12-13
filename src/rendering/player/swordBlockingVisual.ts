@@ -23,8 +23,8 @@ export const FIRST_PERSON_SWORD_BLOCKING_OFFSET = Object.freeze({
 /** Fully-raised third-person right-arm pose while blocking. */
 export const THIRD_PERSON_SWORD_BLOCKING_ARM = Object.freeze({
   x: 0.86,
-  y: -0.62,
-  z: 0.42,
+  y: 0.62,
+  z: -0.42,
 });
 
 export function advanceSwordBlockingProgress(

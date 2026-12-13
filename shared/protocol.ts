@@ -5,6 +5,7 @@ import {
   parseAnnouncementBoardNet,
   type AnnouncementBoardNet,
 } from './announcementBoard';
+import { SIMULATION_REVISION, joinIsCompatible } from './compatibility';
 import { MAX_CHAT_LENGTH, PROTOCOL_VERSION } from './config';
 import { isChatChannel, type ChatChannel, type ChatMessageStyle } from './chat';
 import type { PlayerNameStyle } from './donationRanks';
@@ -141,6 +142,8 @@ export interface PlayerSnapshot {
    * Omitted by older servers; prediction defaults missing values safely to false.
    */
   readonly meleeKnockback?: boolean;
+  /** Monotonic count of applied melee impulses. Omitted by older servers. */
+  readonly meleeKnockbackSeq?: number;
   /**
    * Authoritative movement epoch. A change is a teleport/respawn discontinuity:
    * do not reconcile or interpolate across it.
@@ -345,6 +348,9 @@ export interface ClientJoinMessage {
   readonly type: 'join';
   readonly stateStream?: 1;
   readonly protocol: typeof PROTOCOL_VERSION;
+  readonly simulationRevision: typeof SIMULATION_REVISION;
+  /** Diagnostic only. A different build id does not block a compatible simulation. */
+  readonly buildId?: string;
   readonly name?: string;
   readonly sessionToken?: string;
   /** Explicit new-guest request. Does not reuse or erase a stored credential by itself. */
@@ -930,6 +936,10 @@ export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
 export interface ServerWelcomeMessage {
   readonly type: 'welcome';
   readonly protocol: typeof PROTOCOL_VERSION;
+  readonly simulationRevision: typeof SIMULATION_REVISION;
+  readonly buildId: string;
+  /** Accepted-damage counter for this life. The first health packet is not a baseline. */
+  readonly hurtSeq?: number;
   readonly playerId: string;
   readonly sessionToken: string;
   readonly name: string;
@@ -2478,9 +2488,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
   }
   switch (raw.type) {
     case 'join': {
-      if (raw.protocol !== PROTOCOL_VERSION) {
-        return { error: `unsupported protocol ${String(raw.protocol)}` };
+      if (!joinIsCompatible({ protocol: raw.protocol, simulationRevision: raw.simulationRevision })) {
+        return { error: 'incompatible_build' };
       }
+      const buildId = typeof raw.buildId === 'string' ? raw.buildId.slice(0, 64) : undefined;
       const name = sanitizeName(raw.name);
       const sessionToken = typeof raw.sessionToken === 'string' ? raw.sessionToken.slice(0, 80) : undefined;
       const freshGuest = raw.freshGuest === true;
@@ -2497,6 +2508,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         type: 'join',
         protocol: PROTOCOL_VERSION,
         ...(raw.stateStream === 1 ? { stateStream: 1 as const } : {}),
+        simulationRevision: SIMULATION_REVISION,
+        ...(buildId ? { buildId } : {}),
         ...(name ? { name } : {}),
         ...(sessionToken ? { sessionToken } : {}),
         ...(freshGuest ? { freshGuest } : {}),

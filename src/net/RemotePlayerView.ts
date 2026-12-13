@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { isEmoteId, type EmoteId } from '../../shared/emotes';
-import type { PlayerSnapshot, RemotePlayerInfo } from '../../shared/protocol';
+import type { PlayerEquipmentState, PlayerSnapshot, RemotePlayerInfo } from '../../shared/protocol';
 import {
   IDLE_PLAYER_PRESENTATION,
   REMOTE_ACTION_STALE_MS,
@@ -104,6 +104,14 @@ export class RemotePlayerView {
   private trackedDead = false;
   private hasTrackedSample = false;
   private knocked = false;
+  private forcePrivate = false;
+  private readonly pendingPresentation: Array<{
+    tick: number;
+    held?: string;
+    offhand?: string;
+    knocked: boolean;
+    armor: PlayerEquipmentState;
+  }> = [];
   private emoteId: EmoteId | null = null;
   private emoteSeq = 0;
   private emoteElapsed = 0;
@@ -169,6 +177,9 @@ export class RemotePlayerView {
     this.trackedDead = info.dead === true;
     this.hasTrackedSample = true;
     this.knocked = false;
+    this.forcePrivate = info.gamemode === 'spectator'
+      || ('invisible' in info && (info as { invisible?: boolean }).invisible === true);
+    this.pendingPresentation.length = 0;
     this.emoteId = isEmoteId(this.presentation.emote) ? this.presentation.emote : null;
     this.emoteSeq = this.presentation.emoteSeq ?? 0;
     this.emoteElapsed = 0;
@@ -219,6 +230,24 @@ export class RemotePlayerView {
     this.pendingHurts.length = 0;
     this.pendingSwings.length = 0;
     this.pendingDeathTick = null;
+    this.pendingPresentation.length = 0;
+    this.visual.cancelSwing?.();
+  }
+
+  private applyDuePresentation(renderTick: number): void {
+    let due: (typeof this.pendingPresentation)[number] | undefined;
+    while (this.pendingPresentation.length > 0 && this.pendingPresentation[0]!.tick <= renderTick + 1e-4) {
+      due = this.pendingPresentation.shift();
+    }
+    if (!due) return;
+    this.knocked = due.knocked;
+    this.visual.setHeldItem(due.held);
+    this.visual.setOffhandItem(due.offhand);
+    this.visual.setArmor(due.armor);
+  }
+
+  get movementEpoch(): number | undefined {
+    return this.trackedEpoch;
   }
 
   get showsSpatialCombatFeedback(): boolean {
@@ -277,7 +306,8 @@ export class RemotePlayerView {
     this.trackedZ = snapshot.z;
     this.trackedDead = deadNow;
     this.hasTrackedSample = true;
-    this.knocked = 'meleeKnockback' in snapshot && snapshot.meleeKnockback === true;
+    this.forcePrivate = this.spectator || ('invisible' in snapshot && snapshot.invisible === true);
+    const knockedNow = 'meleeKnockback' in snapshot && snapshot.meleeKnockback === true;
     this.buffer.push(remoteSampleFromSnapshot(snapshot, tick, now));
     if (tick <= this.presentationTick) return;
     this.presentationTick = tick;
@@ -334,9 +364,20 @@ export class RemotePlayerView {
         hurtSeq: this.hurtSeq,
       }
       : next;
-    this.visual.setHeldItem(this.presentation.heldItemId ?? undefined);
-    this.visual.setOffhandItem(this.presentation.offhandItemId ?? undefined);
-    this.visual.setArmor(dead ? EMPTY_PLAYER_EQUIPMENT : snapshot.equipment ?? EMPTY_PLAYER_EQUIPMENT);
+    const heldNow = this.presentation.heldItemId ?? undefined;
+    const offhandNow = this.presentation.offhandItemId ?? undefined;
+    const armorNow = dead ? EMPTY_PLAYER_EQUIPMENT : snapshot.equipment ?? EMPTY_PLAYER_EQUIPMENT;
+    if (deferToRenderTimeline) {
+      if (this.pendingPresentation.length >= MAX_PENDING_REMOTE_EVENTS) this.pendingPresentation.shift();
+      this.pendingPresentation.push({
+        tick, held: heldNow, offhand: offhandNow, knocked: knockedNow, armor: armorNow,
+      });
+    } else {
+      this.knocked = knockedNow;
+      this.visual.setHeldItem(heldNow);
+      this.visual.setOffhandItem(offhandNow);
+      this.visual.setArmor(armorNow);
+    }
     this.seated = !dead && Boolean('ridingEntityId' in snapshot && snapshot.ridingEntityId);
     const plateStyle = nameplateStyleFrom('nameStyle' in snapshot ? snapshot.nameStyle : undefined);
     if ('health' in snapshot && typeof snapshot.health === 'number') {
@@ -408,7 +449,7 @@ export class RemotePlayerView {
         seated,
         emote,
         emoteTime,
-        invisible: presence.hideModel,
+        invisible: presence.hideModel || this.forcePrivate,
         spectator: this.spectator,
         hurtFlash: 0,
         deathProgress,
@@ -419,15 +460,24 @@ export class RemotePlayerView {
       this.lastInvisible = presence.hideNameplate;
       return undefined;
     }
+    const previousX = this.group.position.x;
+    const previousZ = this.group.position.z;
+    const moved = Math.hypot(pose.x - previousX, pose.z - previousZ);
+    const networkSpeed = Math.hypot(pose.vx, pose.vz);
+    const visualSpeed = moved > 1.5 || deltaSeconds <= 0
+      ? 0
+      : Math.min(networkSpeed, moved / deltaSeconds);
+    const visualScale = networkSpeed > 0.05 ? visualSpeed / networkSpeed : 0;
+    this.applyDuePresentation(pose.renderTick);
     this.group.position.set(pose.x, pose.y, pose.z);
     this.lastRenderedPose = pose;
     const seated = this.seated && !dying;
     const visualPose = this.visual.update(deltaSeconds, {
       viewYaw: pose.yaw,
       viewPitch: pose.pitch,
-      movementSpeed: dying || actionFrame.bedRest ? 0 : Math.hypot(pose.vx, pose.vz),
-      velocityX: dying || actionFrame.bedRest ? 0 : pose.vx,
-      velocityZ: dying || actionFrame.bedRest ? 0 : pose.vz,
+      movementSpeed: dying || actionFrame.bedRest ? 0 : visualSpeed,
+      velocityX: dying || actionFrame.bedRest ? 0 : pose.vx * visualScale,
+      velocityZ: dying || actionFrame.bedRest ? 0 : pose.vz * visualScale,
       knocked: !dying && this.knocked,
       onGround: pose.onGround,
       sneaking: dying ? false : pose.sneaking,
@@ -437,7 +487,7 @@ export class RemotePlayerView {
       seated,
       emote,
       emoteTime,
-      invisible: presence.hideModel,
+      invisible: presence.hideModel || this.forcePrivate,
       spectator: this.spectator,
       hurtFlash: 0,
       deathProgress,

@@ -1,4 +1,5 @@
 import { TICK_RATE } from '../core/constants';
+import { PROTOCOL_VERSION, SIMULATION_REVISION, currentBuildId } from '../../shared/compatibility';
 import type {
   CombatActionDiagnostics,
   CombatStaleReason,
@@ -7,7 +8,7 @@ import type {
 import type { AckRejectReason, ReconcileKind } from './localMotionDiagnostics';
 import type { RemoteInterpDiagnostics } from './remotePlayerInterpolation';
 
-export const PVP_DIAG_SCHEMA_VERSION = 1;
+export const PVP_DIAG_SCHEMA_VERSION = 3;
 export const PVP_DIAG_ATTACK_RING_CAP = 128;
 export const PVP_DIAG_RECONCILE_RING_CAP = 64;
 export const PVP_DIAG_PENDING_CAP = 64;
@@ -190,6 +191,9 @@ export interface PvpOutcomeCounts {
 
 export interface PvpDiagnosticsReport {
   readonly schemaVersion: number;
+  readonly clientBuildId?: string;
+  readonly protocol?: number;
+  readonly simulationRevision?: number;
   readonly generatedAtIso: string;
   readonly sessionDurationMs: number;
   readonly enabled: boolean;
@@ -213,6 +217,8 @@ export interface PvpDiagnosticsReport {
     readonly rttMs: MetricSummary;
     readonly rewindTicks: MetricSummary;
     readonly rewindMs: MetricSummary;
+    /** Age of a rejected pose. Not an applied rewind. */
+    readonly requestedAgeTicks: MetricSummary;
     readonly pendingTicks: MetricSummary;
     readonly pendingMs: MetricSummary;
   };
@@ -233,7 +239,7 @@ export interface PvpDiagnosticsReport {
      * mode rather than a dedicated knockback sequence counter, coalesced hits in a
      * single dropped snapshot or a non-melee `fullHurt` during knockback can differ by ±1.
      */
-    readonly knockbackImpulsesBasis: 'edge_plus_hurt_seq';
+    readonly knockbackImpulsesBasis: 'edge_plus_hurt_seq' | 'melee_knockback_seq';
     readonly postKnockbackCorrections: number;
     readonly postKnockbackXzCorrections: number;
     readonly maxPostKnockbackErrorXz: number;
@@ -403,6 +409,7 @@ export class PvpDiagnosticsCollector {
   private readonly attackResponseMs = new BoundedMetricSeries();
   private readonly rttMs = new BoundedMetricSeries();
   private readonly rewindTicks = new BoundedMetricSeries();
+  private readonly requestedAgeTicks = new BoundedMetricSeries();
   private readonly rewindMs = new BoundedMetricSeries();
   private readonly pendingTicks = new BoundedMetricSeries();
   private readonly pendingMs = new BoundedMetricSeries();
@@ -418,6 +425,7 @@ export class PvpDiagnosticsCollector {
 
   private kbTrackingActive = false;
   private lastSeenHurtSeq: number | undefined = undefined;
+  private lastKnockbackSeq: number | undefined = undefined;
   private kbImpulses = 0;
   private postKbCorrections = 0;
   private postKbXzCorrections = 0;
@@ -506,6 +514,7 @@ export class PvpDiagnosticsCollector {
     this.attackResponseMs.reset();
     this.rttMs.reset();
     this.rewindTicks.reset();
+    this.requestedAgeTicks.reset();
     this.rewindMs.reset();
     this.pendingTicks.reset();
     this.pendingMs.reset();
@@ -519,6 +528,7 @@ export class PvpDiagnosticsCollector {
     this.recErrorDist.reset();
     this.kbTrackingActive = false;
     this.lastSeenHurtSeq = undefined;
+    this.lastKnockbackSeq = undefined;
     this.kbImpulses = 0;
     this.postKbCorrections = 0;
     this.postKbXzCorrections = 0;
@@ -696,11 +706,18 @@ export class PvpDiagnosticsCollector {
     }
 
     const combat = input.combat;
-    if (combat?.rewindTicks !== undefined && Number.isFinite(combat.rewindTicks)) {
+    const geometryApplied = combat?.result === 'hit'
+      || combat?.result === 'immune'
+      || combat?.result === 'miss'
+      || combat?.result === 'blocked'
+      || combat?.result === 'occluded'
+      || combat?.result === 'out_of_reach';
+    if (geometryApplied && combat?.rewindTicks !== undefined && Number.isFinite(combat.rewindTicks)) {
       this.rewindTicks.push(combat.rewindTicks);
       this.rewindMs.push(combat.rewindTicks * TICK_MS);
     } else if (
-      combat?.receivedServerTick !== undefined
+      geometryApplied
+      && combat?.receivedServerTick !== undefined
       && combat?.requestedRenderTick !== undefined
       && Number.isFinite(combat.receivedServerTick)
       && Number.isFinite(combat.requestedRenderTick)
@@ -708,6 +725,14 @@ export class PvpDiagnosticsCollector {
       const age = combat.receivedServerTick - combat.requestedRenderTick;
       this.rewindTicks.push(age);
       this.rewindMs.push(age * TICK_MS);
+    } else if (
+      !geometryApplied
+      && combat?.receivedServerTick !== undefined
+      && combat.requestedRenderTick !== undefined
+      && Number.isFinite(combat.receivedServerTick)
+      && Number.isFinite(combat.requestedRenderTick)
+    ) {
+      this.requestedAgeTicks.push(combat.receivedServerTick - combat.requestedRenderTick);
     }
 
     if (combat?.pendingTicks !== undefined && Number.isFinite(combat.pendingTicks)) {
@@ -834,6 +859,7 @@ export class PvpDiagnosticsCollector {
     readonly ackSeq?: number;
     readonly predictedMeleeKnockback?: boolean;
     readonly snapshotMeleeKnockback?: boolean;
+    readonly snapshotMeleeKnockbackSeq?: number;
     readonly hurtSeq?: number;
     readonly now?: number;
   }): void {
@@ -856,13 +882,28 @@ export class PvpDiagnosticsCollector {
 
     const snapKb = input.snapshotMeleeKnockback;
     const predKb = input.predictedMeleeKnockback;
+    const knockbackSeq = input.snapshotMeleeKnockbackSeq;
+    const countedBySeq = typeof knockbackSeq === 'number' && Number.isFinite(knockbackSeq);
+    const seqAdvanced = countedBySeq
+      && this.lastKnockbackSeq !== undefined
+      && knockbackSeq! > this.lastKnockbackSeq;
+    if (countedBySeq) {
+      if (seqAdvanced) {
+        this.kbImpulses += knockbackSeq! - this.lastKnockbackSeq!;
+        this.kbTrackingActive = true;
+      }
+      this.lastKnockbackSeq = knockbackSeq;
+    }
     const hasHurtSeq = typeof input.hurtSeq === 'number' && Number.isFinite(input.hurtSeq);
     const hurtSeqAdvanced = hasHurtSeq
       && this.lastSeenHurtSeq !== undefined
       && input.hurtSeq! > this.lastSeenHurtSeq;
     let isPostKb = false;
 
-    if (snapKb === true) {
+    if (countedBySeq) {
+      if (!seqAdvanced && isCorrection && this.kbTrackingActive) isPostKb = true;
+      if (snapKb === false) this.kbTrackingActive = false;
+    } else if (snapKb === true) {
       const pureVelocityReimpulseFallback = !hasHurtSeq
         && this.kbTrackingActive
         && isCorrection
@@ -989,6 +1030,9 @@ export class PvpDiagnosticsCollector {
     for (const [key, count] of this.recByReject) byRejectReason[key] = count;
     return {
       schemaVersion: PVP_DIAG_SCHEMA_VERSION,
+      clientBuildId: currentBuildId(),
+      protocol: PROTOCOL_VERSION,
+      simulationRevision: SIMULATION_REVISION,
       generatedAtIso: new Date().toISOString(),
       sessionDurationMs: Math.max(0, Math.round(now - this.sessionStartedAt)),
       enabled: this._enabled,
@@ -1012,6 +1056,7 @@ export class PvpDiagnosticsCollector {
         rttMs: this.rttMs.summary(),
         rewindTicks: this.rewindTicks.summary(),
         rewindMs: this.rewindMs.summary(),
+        requestedAgeTicks: this.requestedAgeTicks.summary(),
         pendingTicks: this.pendingTicks.summary(),
         pendingMs: this.pendingMs.summary(),
       },
@@ -1025,7 +1070,7 @@ export class PvpDiagnosticsCollector {
         errorY: this.recErrorY.summary(),
         errorDist: this.recErrorDist.summary(),
         knockbackImpulses: this.kbImpulses,
-        knockbackImpulsesBasis: 'edge_plus_hurt_seq',
+        knockbackImpulsesBasis: this.lastKnockbackSeq !== undefined ? 'melee_knockback_seq' : 'edge_plus_hurt_seq',
         postKnockbackCorrections: this.postKbCorrections,
         postKnockbackXzCorrections: this.postKbXzCorrections,
         maxPostKnockbackErrorXz: this.maxPostKbErrorXz,

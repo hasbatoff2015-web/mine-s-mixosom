@@ -407,7 +407,7 @@ export class PlayerArmorVisual {
     else if (part === 'body') y = 6 * PLAYER_MODEL_PIXEL;
     else if (part === 'rightLeg' || part === 'leftLeg') y = -6 * PLAYER_MODEL_PIXEL;
     else {
-      x = (part === 'rightArm' ? -1 : 1) * (this.model === 'slim' ? 0.5 : 1) * PLAYER_MODEL_PIXEL;
+      x = (part === 'rightArm' ? 1 : -1) * (this.model === 'slim' ? 0.5 : 1) * PLAYER_MODEL_PIXEL;
       y = -4 * PLAYER_MODEL_PIXEL;
     }
     pair.base.position.set(x, y, 0);

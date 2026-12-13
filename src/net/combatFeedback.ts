@@ -1,5 +1,14 @@
 import type { CombatActionDiagnostics, ServerActionResultMessage } from '../../shared/protocol';
 
+/** Spatial hit effects stay on the life the click saw. A new epoch, death, or hide gets local sound only. */
+export function spatialPlayerFeedbackAllowed(
+  decision: { readonly targetEpoch?: number },
+  remote: { readonly showsSpatialCombatFeedback: boolean; readonly movementEpoch?: number } | undefined,
+): boolean {
+  if (!remote?.showsSpatialCombatFeedback) return false;
+  return decision.targetEpoch === undefined || remote.movementEpoch === decision.targetEpoch;
+}
+
 export const ATTACK_FEEDBACK_PENDING_CAP = 64;
 export const ATTACK_FEEDBACK_RESOLVED_CAP = 128;
 
@@ -23,6 +32,7 @@ export interface PendingAttackFeedbackEntry {
   readonly clickId?: number;
   readonly sentAtMs: number;
   readonly targetId?: string;
+  readonly targetEpoch?: number;
 }
 
 export interface CombatFeedbackDecision {
@@ -43,6 +53,9 @@ export interface CombatFeedbackDecision {
   readonly killed: boolean;
   readonly targetHurtSeq?: number;
   readonly resolvedServerTick?: number;
+  readonly targetEpoch?: number;
+  /** Provisional replies must not consume the pending attack. */
+  readonly provisional?: boolean;
   readonly duplicate: boolean;
   readonly unmatched: boolean;
 }
@@ -194,6 +207,25 @@ export class AttackFeedbackTracker {
   resolve(
     message: Pick<ServerActionResultMessage, 'actionSeq' | 'ok' | 'reason' | 'combat'>,
   ): CombatFeedbackDecision {
+    if (message.ok === false && (message.reason === 'duplicate' || message.reason === 'pending')) {
+      const pending = this.pending.get(message.actionSeq);
+      return {
+        actionSeq: message.actionSeq,
+        ...(pending?.clickId !== undefined ? { clickId: pending.clickId } : {}),
+        ...(message.combat?.targetId ?? pending?.targetId ? { targetId: message.combat?.targetId ?? pending?.targetId } : {}),
+        kind: 'duplicate_response',
+        confirmedDamage: false,
+        shouldPlayHitSound: false,
+        shouldSpawnCritParticles: false,
+        critical: false,
+        swordBlocked: false,
+        killed: false,
+        duplicate: true,
+        provisional: true,
+        unmatched: false,
+      };
+    }
+
     if (this.resolvedSet.has(message.actionSeq)) {
       return {
         actionSeq: message.actionSeq,
@@ -215,7 +247,10 @@ export class AttackFeedbackTracker {
     if (pending) {
       this.pending.delete(message.actionSeq);
       this.markResolved(message.actionSeq);
-      return classifyCombatActionResult(message, pending);
+      return {
+        ...classifyCombatActionResult(message, pending),
+        ...(pending.targetEpoch !== undefined ? { targetEpoch: pending.targetEpoch } : {}),
+      };
     }
 
     // Response does not match any sent attack in this session (e.g., stale packet from previous session).

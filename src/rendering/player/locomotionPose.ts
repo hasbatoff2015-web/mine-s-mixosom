@@ -85,7 +85,8 @@ export class LocomotionCycle {
     const target = cycling ? speedScale * gait * crouch : 0;
     this.strength += (target - this.strength) * Math.min(1, delta * 12);
 
-    const travel = motion.speed > 0.2 ? Math.atan2(motion.strafe, motion.forward) : 0;
+    // Positive Three.js yaw turns the −Z forward vector toward −X (left).
+    const travel = motion.speed > 0.2 ? Math.atan2(-motion.strafe, motion.forward) : 0;
     const desiredBias = cycling ? clamp(travel, -LOCOMOTION_BODY_BIAS_LIMIT, LOCOMOTION_BODY_BIAS_LIMIT) : 0;
     this.bodyBias += wrapRadians(desiredBias - this.bodyBias) * (1 - Math.exp(-delta * 7));
 

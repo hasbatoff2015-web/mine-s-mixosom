@@ -64,7 +64,7 @@ function writeIdle(out: EmotePose): EmotePose {
 /**
  * Procedural pose for the existing arm and torso pivots.
  * +X on an arm reaches forward. Negative torso pitch leans forward.
- * Right-arm −Z and left-arm +Z swing outward.
+ * Right-arm +Z and left-arm −Z swing outward.
  */
 export function writeEmotePose(id: EmoteId, timeSeconds: number, out: EmotePose): EmotePose {
   const duration = emoteDurationSeconds(id);
@@ -92,8 +92,8 @@ export function writeEmotePose(id: EmoteId, timeSeconds: number, out: EmotePose)
     out.leftArmX = (2.25 + pulse * 0.16) * amount;
     out.rightArmY = bounce * 0.08 * amount;
     out.leftArmY = -bounce * 0.08 * amount;
-    out.rightArmZ = (-0.5 - pulse * 0.12) * amount;
-    out.leftArmZ = (0.5 + pulse * 0.12) * amount;
+    out.rightArmZ = (0.5 + pulse * 0.12) * amount;
+    out.leftArmZ = (-0.5 - pulse * 0.12) * amount;
     out.bodyPitch = (-0.06 + bounce * 0.05) * amount;
     out.bodyYawOffset = Math.sin(time * 6) * 0.06 * amount;
     out.bodyYOffset = Math.max(0, bounce) * 0.055 * amount;
@@ -102,23 +102,23 @@ export function writeEmotePose(id: EmoteId, timeSeconds: number, out: EmotePose)
   if (id === 'point') {
     const amount = envelope(time, duration, 0.2, 0.32);
     out.rightArmX = (Math.PI / 2) * amount;
-    out.rightArmY = -0.12 * amount;
-    out.rightArmZ = -0.08 * amount;
+    out.rightArmY = 0.12 * amount;
+    out.rightArmZ = 0.08 * amount;
     out.leftArmX = 0.04 * amount;
     out.leftArmY = 0;
-    out.leftArmZ = 0.06 * amount;
+    out.leftArmZ = -0.06 * amount;
     out.bodyPitch = 0.05 * amount;
-    out.bodyYawOffset = -0.16 * amount;
+    out.bodyYawOffset = 0.16 * amount;
     out.bodyYOffset = 0;
     return out;
   }
   const amount = envelope(time, duration, 0.22, 0.36);
   out.rightArmX = -0.42 * amount;
   out.leftArmX = -0.42 * amount;
-  out.rightArmY = 0.08 * amount;
-  out.leftArmY = -0.08 * amount;
-  out.rightArmZ = -0.22 * amount;
-  out.leftArmZ = 0.22 * amount;
+  out.rightArmY = -0.08 * amount;
+  out.leftArmY = 0.08 * amount;
+  out.rightArmZ = 0.22 * amount;
+  out.leftArmZ = -0.22 * amount;
   out.bodyPitch = -0.72 * amount;
   out.bodyYawOffset = 0;
   out.bodyYOffset = -0.02 * amount;

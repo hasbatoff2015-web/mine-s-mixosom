@@ -1,6 +1,6 @@
 import type { PlayerSnapshot, ServerPlayerStateMessage } from './protocol';
 
-// Opt-in subformat of the ordered v4 stream. Never change column order in place.
+// Opt-in subformat of the ordered v5 stream. Never change column order in place.
 export const PLAYER_STREAM = 1;
 export const poseColumns = [
   'x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'health', 'gamemode',

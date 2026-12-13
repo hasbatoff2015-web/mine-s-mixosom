@@ -38,10 +38,17 @@ describe('remote player view presentation', () => {
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
     const view = new RemotePlayerView(remoteInfo, { visual, world: new VoxelWorld('remote-totem') });
-    view.applySnapshot(snapshot({ invisible: false, presentation: {
+    const show = (tick: number, presentation: typeof IDLE_PLAYER_PRESENTATION): void => {
+      view.applySnapshot(snapshot({
+        invisible: false,
+        presentation,
+      }), tick * REMOTE_TICK_MS, tick);
+      view.interpolate(tick * REMOTE_TICK_MS, 1 / 60);
+    };
+    const sword = {
       ...IDLE_PLAYER_PRESENTATION, heldItemId: ItemId.DiamondSword, offhandItemId: ItemId.TotemOfUndying,
-    } }), 50, 1);
-    view.interpolate(50, 1 / 60);
+    };
+    for (let tick = 1; tick <= 8; tick += 1) show(tick, sword);
     expect(visual.heldItem).toBe(ItemId.DiamondSword);
     expect(visual.offhandItem).toBe(ItemId.TotemOfUndying);
     expect(visual.rig.heldItem.parent).toBe(visual.rig.rightArm);
@@ -50,23 +57,23 @@ describe('remote player view presentation', () => {
     expect(visual.rig.offhandItem.position.x).toBeGreaterThan(0);
     visual.setAppearance({ ...DEFAULT_PLAYER_APPEARANCE, model: 'slim' });
     expect(visual.rig.offhandItem.position.x).toBeGreaterThan(0);
-    view.applySnapshot(snapshot({ invisible: false, presentation: {
+    const totem = {
       ...IDLE_PLAYER_PRESENTATION, heldItemId: ItemId.TotemOfUndying, offhandItemId: null,
-    } }), 100, 2);
-    view.interpolate(100, 1 / 60);
+    };
+    show(9, totem);
+    expect(visual.heldItem).toBe(ItemId.DiamondSword);
+    for (let tick = 10; tick <= 12; tick += 1) show(tick, totem);
     expect(visual.heldItem).toBe(ItemId.TotemOfUndying);
     expect(visual.offhandItem).toBeUndefined();
     expect(visual.rig.heldItem.children).toHaveLength(1);
-    view.applySnapshot(snapshot({ invisible: false, presentation: {
+    const both = {
       ...IDLE_PLAYER_PRESENTATION, heldItemId: ItemId.TotemOfUndying, offhandItemId: ItemId.TotemOfUndying,
-    } }), 150, 3);
-    view.interpolate(150, 1 / 60);
+    };
+    for (let tick = 13; tick <= 16; tick += 1) show(tick, both);
     expect(visual.rig.heldItem.children).toHaveLength(1);
     expect(visual.rig.offhandItem.children).toHaveLength(1);
-    view.applySnapshot(snapshot({ presentation: {
-      ...IDLE_PLAYER_PRESENTATION, heldItemId: ItemId.Bow, offhandItemId: null,
-    } }), 200, 4);
-    view.interpolate(200, 1 / 60);
+    const bow = { ...IDLE_PLAYER_PRESENTATION, heldItemId: ItemId.Bow, offhandItemId: null };
+    for (let tick = 17; tick <= 20; tick += 1) show(tick, bow);
     expect(visual.heldItem).toBe(ItemId.Bow);
     expect(visual.offhandItem).toBeUndefined();
     expect(visual.rig.offhandItem.children).toHaveLength(0);
