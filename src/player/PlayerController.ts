@@ -253,8 +253,15 @@ export class PlayerController {
     this.teleport(position);
   }
 
+  private meleeImpulseSeq = 0;
+
   get inMeleeKnockback(): boolean {
     return this.meleeKnockback;
+  }
+
+  /** How many melee impulses this controller has actually applied. */
+  get meleeKnockbackSeq(): number {
+    return this.meleeImpulseSeq;
   }
 
   clearMeleeKnockback(): void {
@@ -264,6 +271,7 @@ export class PlayerController {
   receiveMeleeKnockback(away: Readonly<{ x: number; z: number }>): void {
     applyKnockback(this.velocity, away);
     this.meleeKnockback = true;
+    this.meleeImpulseSeq += 1;
   }
 
   tick(

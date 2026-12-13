@@ -142,6 +142,8 @@ export interface PlayerSnapshot {
    * Omitted by older servers; prediction defaults missing values safely to false.
    */
   readonly meleeKnockback?: boolean;
+  /** Monotonic count of applied melee impulses. Omitted by older servers. */
+  readonly meleeKnockbackSeq?: number;
   /**
    * Authoritative movement epoch. A change is a teleport/respawn discontinuity:
    * do not reconcile or interpolate across it.

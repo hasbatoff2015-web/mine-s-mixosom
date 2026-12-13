@@ -624,6 +624,7 @@ export class ServerPlayer implements GameplayPlayer {
       ackCommandSeq: this.appliedCommandSeq >= 0 ? this.appliedCommandSeq : this.lastInputSeq,
       flying: this.controller.isFlying,
       meleeKnockback: this.controller.inMeleeKnockback,
+      meleeKnockbackSeq: this.controller.meleeKnockbackSeq,
       movementEpoch: this.movementEpoch,
       appliedTicks: this.appliedInputTrace.slice(),
       appliedSteps: this.appliedStepsThisLoop.slice(),
