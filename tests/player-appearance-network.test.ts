@@ -23,6 +23,7 @@ describe('player appearance network metadata', () => {
     const join = buildAnarchyJoinMessage('Misha', undefined, slim);
     expect(join).toEqual({
       type: 'join',
+      stateStream: 1,
       protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
       name: 'Misha',
       appearance: {
