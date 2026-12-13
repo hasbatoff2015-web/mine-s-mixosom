@@ -1,3 +1,4 @@
+import { lookFromDirection } from '../../src/player/localAim';
 import { shouldHoldMovementCommand } from '../../shared/playerCommand';
 import { SIMULATION_REVISION, joinIsCompatible } from '../../shared/compatibility';
 import { PlayerStreamDecoder } from '../../shared/playerStream';
@@ -87,21 +88,24 @@ function clients(port:number) {
       if(shouldHoldMovementCommand({serverQueueDepth:a.session?.commandQueue??0,jumpEdge:jump,useEdge:false,slotChanged:false}))continue;
       const seq=++b.seq;
       if(slow&&steps%100===10){b.ws.pause();setTimeout(()=>b.ws.resume(),1800);}
-      const fight=['pvp','stress','mixed'].includes(profile);
-      const yaw=fight?(i%2?Math.PI:0):i*2.4;
+      const builder=['mixed','spread'].includes(profile)&&Math.floor(i/2)%10===0;
+      const fight=!builder&&['pvp','stress','mixed'].includes(profile);
+      const target=builder?{x:10+Math.floor(i/2)%10*24+(i%2?1:-1),y:101,z:10+Math.floor(i/20)*24+(i%2?0:2)}:null;
+      const {yaw,pitch}=target?lookFromDirection(target.x+.5-a.x,target.y+.5-a.y-1.62,target.z+.5-a.z)
+        :fight&&b.other?lookFromDirection(b.other.x-a.x,b.other.y-.67-a.y,b.other.z-a.z):{yaw:i*2.4,pitch:0};
       const moving=profile==='explore';
       const batch:any[]=[{type:'input',clientTick:seq,seq,selectedSlot:0,forward:moving?1:0,
-        right:((seq+i)%20<10?1:-1),yaw,pitch:0,jump,sprint:false,descend:false,
+        right:builder?0:((seq+i)%20<10?1:-1),yaw,pitch,jump:!builder&&jump,sprint:false,descend:false,
         sneak:false,flySprint:false,movementEpoch:a.movementEpoch}];
       if(seq%10===1)batch.push({type:'view',cx:Math.floor(a.x/16),cz:Math.floor(a.z/16),radius});
       if(fight&&b.other&&(seq+i)%period===0){
-        batch.push({type:'action',kind:'attack',actionSeq:seq,commandSeq:seq,selectedSlot:0,yaw,pitch:0,
+        batch.push({type:'action',kind:'attack',actionSeq:seq,commandSeq:seq,selectedSlot:0,yaw,pitch,
           targetId:b.other.id,targetRenderTick:b.tick,eyeAlpha:.5,movementEpoch:a.movementEpoch});
         sent++;b.attacks.set(seq,now());
       }
       if(profile==='spawn'&&seq%100===i%100)batch.push({type:'chat',text:'Hi '+i});
-      if(['spread','mixed'].includes(profile)&&seq%20===i%20)batch.push({
-        type:seq%40<20?'break_block':'place_block',x:Math.floor(a.x),y:Math.floor(a.y)-1,z:Math.floor(a.z),blockId:BlockId.Stone});
+      if(target&&(seq+i)%20===0)batch.push({
+        type:Math.floor((seq+i)/20)%2?'place_block':'break_block',...target,blockId:BlockId.Dirt});
       b.clock.set(seq,now()); b.clock.delete(seq-256);b.attacks.delete(seq-256);
       const transmit=()=>{if(b.ws.readyState!==1)return;for(const m of batch){const s=JSON.stringify(m);up+=Buffer.byteLength(s);b.ws.send(s);}};
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
@@ -177,7 +181,9 @@ async function run(){
         const x=10+(pair%10)*(dense?4:24),z=10+Math.floor(pair/10)*(dense?6:24);
         for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=4;dz++)add(x+dx,99,z+dz);
         if(profile!=='explore')for(let dx=-2;dx<=2;dx++)for(const dz of [-1,3])for(let y=100;y<=102;y++)add(x+dx,y,z+dz);
-        w.hardRelocatePlayer(p,x+.5,100,z+(i%2?.31:2.69));
+        if(['mixed','spread'].includes(profile)&&pair%10===0)w.setGameMode(p,'creative');
+        if(profile!=='explore')for(const dx of [-2,2])for(let dz=0;dz<3;dz++)for(let y=100;y<=102;y++)add(x+dx,y,z+dz);
+        if(!w.hardRelocatePlayer(p,x+.5,100,z+(i%2?.31:2.69)))throw Error('arena out of bounds');
         w.setView(p,Math.floor(x/16),Math.floor(z/16),radius);
       }
       w.world.applyBlockBatch([...floor.values()],{updateLighting:false});
