@@ -1,3 +1,4 @@
+import { shouldHoldMovementCommand } from '../../shared/playerCommand';
 import { SIMULATION_REVISION, joinIsCompatible } from '../../shared/compatibility';
 import { PlayerStreamDecoder } from '../../shared/playerStream';
 // Only runs against the temporary, loopback-only server in this process.
@@ -81,13 +82,16 @@ function clients(port:number) {
     steps++;
     for(const b of bots){
       if(!b.local||b.ws.readyState!==1||b.ws.bufferedAmount>1048576)continue;
-      const i=b.i, slow=profile==='slow'&&i%10===0, seq=++b.seq, a=b.local;
+      const i=b.i, slow=profile==='slow'&&i%10===0, a=b.local;
+      const jump=(steps+i)%53===0;
+      if(shouldHoldMovementCommand({serverQueueDepth:a.session?.commandQueue??0,jumpEdge:jump,useEdge:false,slotChanged:false}))continue;
+      const seq=++b.seq;
       if(slow&&steps%100===10){b.ws.pause();setTimeout(()=>b.ws.resume(),1800);}
       const fight=['pvp','stress','mixed'].includes(profile);
       const yaw=fight?(i%2?Math.PI:0):i*2.4;
       const moving=profile==='explore';
       const batch:any[]=[{type:'input',clientTick:seq,seq,selectedSlot:0,forward:moving?1:0,
-        right:((seq+i)%20<10?1:-1),yaw,pitch:0,jump:(i+seq)%53===0,sprint:false,descend:false,
+        right:((seq+i)%20<10?1:-1),yaw,pitch:0,jump,sprint:false,descend:false,
         sneak:false,flySprint:false,movementEpoch:a.movementEpoch}];
       if(seq%10===1)batch.push({type:'view',cx:Math.floor(a.x/16),cz:Math.floor(a.z/16),radius});
       if(fight&&b.other&&(seq+i)%period===0){
@@ -123,6 +127,7 @@ async function run(){
     MAX_PLAYERS:String(n),CHUNK_VIEW_RADIUS:String(radius),PERSIST_INTERVAL_MS:'60000'},process.cwd()),port:0,dataDir};
   const server=new AnarchyServer(config), w:any=server.world;
   const hist=monitorEventLoopDelay({resolution:10}), gc:number[]=[], rows:any[]=[], trend:any[]=[];
+  const costs:Record<string,number>={};
   let metrics:Record<string,number>={}, high=0,q=0,pending=0,measuring=false;
   new PerformanceObserver(list=>{if(measuring)for(const e of list.getEntries())gc.push(e.duration);}).observe({entryTypes:['gc']});
   function wrap(o:any,key:string){
@@ -131,13 +136,17 @@ async function run(){
     o[key]=function(...args:any[]){
       if(!measuring)return orig.apply(this,args);
       const t=now();
-      try{return orig.apply(this,args);}finally{metrics[key]=(metrics[key]??0)+now()-t;}
+      try{return orig.apply(this,args);}finally{costs[key]=(costs[key]??0)+1;metrics[key]=(metrics[key]??0)+now()-t;}
     };
   }
   await server.start();
   for(const key of ['tickConnectedPlayers','simulateGameplayTick','flushTickNetwork','syncChunksFor','ensureChunk',
     'resolveSequencedAttack','handleSequencedAttack','flushBlockChanges','recordCombatPoses','flushPlayerInventory'])wrap(w,key);
   wrap(w.gameplay,'snapshotsNear');
+  wrap(w.gameplay.mobs,'update');
+  wrap(w.gameplay.farming,'tick');
+
+  wrap(w,'save');
   for(const key of ['tick','tickCatchUp']){
     const orig=w[key];
     w[key]=function(ticks=1){
@@ -177,7 +186,8 @@ async function run(){
     const cpu=process.cpuUsage(), start=now(),drops=w.droppedTicksTotal;
     hist.enable();measuring=true;child.send('begin');
     function record(){
-      trend.push({ms:now()-start,...process.memoryUsage(),online:w.onlineCount(),high,q,pending,rows:rows.length,gc:gc.length});
+      trend.push({ms:now()-start,tick:w.tickNumber,dropped:w.droppedTicksTotal,...process.memoryUsage(),online:w.onlineCount(),high,q,pending,rows:rows.length,gc:gc.length});
+      if(duration>60000)console.log('PROGRESS', JSON.stringify(trend[trend.length-1]));
       high=q=pending=0;
     }
     const timer=setInterval(record,5000);
@@ -186,7 +196,7 @@ async function run(){
     hist.disable();measuring=false;
     const end=result('done',30000);child.send('end');
     const ticks=rows.reduce((s,r)=>s+r[2],0);
-    const output={profile,n,mode,radius,seed:config.worldSeed,rtt,jitter,period,ms,joins,cpu:usage,model:cpus()[0]?.model,node:process.version,
+    const output={profile,n,mode,costs,protocol:PROTOCOL_VERSION,simulationRevision:SIMULATION_REVISION,radius,seed:config.worldSeed,rtt,jitter,period,ms,joins,cpu:usage,model:cpus()[0]?.model,node:process.version,
       ticks,tps:ticks*1000/ms,dropped:w.droppedTicksTotal-drops,step:stats(rows.map(r=>r[1])),metrics,trend,
       gc:stats(gc),eld:[50,95,99,100].map(p=>hist.percentile(p)/1e6),rows,client:await end};
     writeFileSync(file,JSON.stringify(output));
@@ -194,5 +204,5 @@ async function run(){
     if(output.client.active!==n||output.client.invalid||output.client.closed)process.exitCode=2;
   }finally{child.kill();await server.stop();rmSync(dataDir,{recursive:true,force:true});}
 }
-if(env.LAB_CHILD)clients(Number(env.LAB_CHILD));
+if(process.send && env.LAB_CHILD)clients(Number(env.LAB_CHILD));
 else await run();
