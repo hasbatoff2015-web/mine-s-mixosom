@@ -48,12 +48,58 @@ describe('PlayerCommandQueue FIFO', () => {
     expect(queue.enqueue(cmd(2))).toBe('stale');
   });
 
+  it('a paced sender clears a burst debt while an unpaced sender keeps it', () => {
+    function run(paced: boolean): number[] {
+      const queue = new PlayerCommandQueue();
+      let seq = 1;
+      for (; seq <= 6; seq += 1) queue.enqueue(cmd(seq, { forward: 1 }));
+      let reported = queue.length;
+      const samples: number[] = [];
+      for (let tick = 0; tick < 12; tick += 1) {
+        queue.takeForTick();
+        const hold = paced && shouldHoldMovementCommand({
+          serverQueueDepth: reported, jumpEdge: false, useEdge: false, slotChanged: false,
+        });
+        if (!hold) queue.enqueue(cmd(seq, { forward: 1 }));
+        if (!hold) seq += 1;
+        reported = queue.length;
+        samples.push(queue.length);
+      }
+      return samples;
+    }
+    const paced = run(true);
+    const unpaced = run(false);
+    expect(paced[paced.length - 1]).toBeLessThanOrEqual(1);
+    expect(Math.max(...paced.slice(6))).toBeLessThanOrEqual(2);
+    expect(unpaced[unpaced.length - 1]).toBeGreaterThan(1);
+  });
+
+  it('a two-tick-late depth report still drains and then stays unpaused', () => {
+    const queue = new PlayerCommandQueue();
+    let seq = 1;
+    for (; seq <= 6; seq += 1) queue.enqueue(cmd(seq, { forward: 1 }));
+    const depths = [queue.length];
+    const holds: boolean[] = [];
+    for (let tick = 0; tick < 20; tick += 1) {
+      queue.takeForTick();
+      const reported = depths[Math.max(0, depths.length - 3)] ?? 0;
+      const hold = shouldHoldMovementCommand({
+        serverQueueDepth: reported, jumpEdge: false, useEdge: false, slotChanged: false,
+      });
+      holds.push(hold);
+      if (!hold) queue.enqueue(cmd(seq++, { forward: 1 }));
+      depths.push(queue.length);
+    }
+    expect(depths[depths.length - 1]).toBeLessThanOrEqual(1);
+    expect(holds.slice(-6).some(Boolean)).toBe(false);
+  });
+
   it('stops ordinary movement while a server queue debt remains, and still sends edges', () => {
-    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jump: false, useEdge: false, slotChanged: false })).toBe(true);
-    expect(shouldHoldMovementCommand({ serverQueueDepth: 1, jump: false, useEdge: false, slotChanged: false })).toBe(false);
-    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jump: true, useEdge: false, slotChanged: false })).toBe(false);
-    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jump: false, useEdge: true, slotChanged: false })).toBe(false);
-    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jump: false, useEdge: false, slotChanged: true })).toBe(false);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jumpEdge: false, useEdge: false, slotChanged: false })).toBe(true);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 1, jumpEdge: false, useEdge: false, slotChanged: false })).toBe(false);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jumpEdge: true, useEdge: false, slotChanged: false })).toBe(false);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jumpEdge: false, useEdge: true, slotChanged: false })).toBe(false);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jumpEdge: false, useEdge: false, slotChanged: true })).toBe(false);
   });
 
   it('compacts a continuous burst down to the latency budget, not the hard cap', () => {

@@ -22,11 +22,12 @@ export const COMMAND_QUEUE_LATENCY_BUDGET = 4;
  */
 export function shouldHoldMovementCommand(input: {
   readonly serverQueueDepth: number;
-  readonly jump: boolean;
+  /** Rising edge only. Holding jump must not keep the queue in debt. */
+  readonly jumpEdge: boolean;
   readonly useEdge: boolean;
   readonly slotChanged: boolean;
 }): boolean {
-  if (input.jump || input.useEdge || input.slotChanged) return false;
+  if (input.jumpEdge || input.useEdge || input.slotChanged) return false;
   return input.serverQueueDepth > 1;
 }
 export const APPLIED_STEPS_MAX = 4;
