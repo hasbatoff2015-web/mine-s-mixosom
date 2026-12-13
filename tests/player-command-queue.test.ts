@@ -505,7 +505,7 @@ describe('multiple local states between two fixed steps', () => {
       local = coalesceLocalSnapshot(buffer, local, {
         movementEpoch: 4, queueSkippedRanges: [{ fromCommandSeq: seq, toCommandSeq: seq }],
         queueSkippedOverflow: { fromCommandSeq: 30, toCommandSeq: 35 },
-      } as PlayerSnapshot);
+      } as unknown as PlayerSnapshot);
     }
     const newest = { movementEpoch: 4, meleeKnockback: true } as PlayerSnapshot;
     local = coalesceLocalSnapshot(buffer, local, newest);
