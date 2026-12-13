@@ -6547,7 +6547,7 @@ export class Game {
     if (!decision.targetId) return undefined;
     if (decision.targetKind === 'player') {
       const remote = session.online?.remotes.get(decision.targetId);
-      if (!spatialPlayerFeedbackAllowed(decision, remote)) return undefined;
+      if (!remote || !spatialPlayerFeedbackAllowed(decision, remote)) return undefined;
       return {
         x: remote.group.position.x,
         y: remote.group.position.y + 0.9,

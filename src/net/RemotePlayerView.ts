@@ -177,7 +177,8 @@ export class RemotePlayerView {
     this.trackedDead = info.dead === true;
     this.hasTrackedSample = true;
     this.knocked = false;
-    this.forcePrivate = info.gamemode === 'spectator' || info.invisible === true;
+    this.forcePrivate = info.gamemode === 'spectator'
+      || ('invisible' in info && (info as { invisible?: boolean }).invisible === true);
     this.pendingPresentation.length = 0;
     this.emoteId = isEmoteId(this.presentation.emote) ? this.presentation.emote : null;
     this.emoteSeq = this.presentation.emoteSeq ?? 0;
