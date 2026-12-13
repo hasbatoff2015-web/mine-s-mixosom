@@ -1,3 +1,4 @@
+import { sendText, POSE_WATERMARK } from './socketPressure';
 import { canObserve } from './playerInterest';
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
 import {
@@ -54,13 +55,17 @@ function readyLabel(mode: ServerConfig['serverMode']): string {
 class WsSink implements ConnectedSink {
   constructor(private readonly socket: WebSocket, readonly stateStream?: 1) {}
 
+  get congested(): boolean {
+    return this.socket.bufferedAmount >= POSE_WATERMARK;
+  }
+
   sendEncoded(text: string): void {
-    if (this.socket.readyState === WebSocket.OPEN) this.socket.send(text);
+    sendText(this.socket, text);
   }
 
   send(payload: unknown): void {
     if (this.socket.readyState !== WebSocket.OPEN) return;
-    this.socket.send(encodeMessage(payload as ServerMessage));
+    sendText(this.socket, encodeMessage(payload as ServerMessage));
   }
 }
 
@@ -597,7 +602,7 @@ export class AnarchyServer {
         'warn',
       );
     }
-    if (socket.readyState === WebSocket.OPEN) socket.send(encoded);
+    sendText(socket, encoded);
     this.send(socket, { type: 'holograms', holograms: [...this.world.hologramsForDimension(player.dimension)] });
     this.world.sendAnnouncementBoards(player);
     this.send(socket, { type: 'buyers', buyers: this.world.buyer.networkBuyers() });
@@ -1058,7 +1063,7 @@ export class AnarchyServer {
 
   private send(socket: WebSocket, payload: ServerMessage): void {
     if (socket.readyState !== WebSocket.OPEN) return;
-    socket.send(encodeMessage(payload));
+    sendText(socket, encodeMessage(payload));
   }
 }
 

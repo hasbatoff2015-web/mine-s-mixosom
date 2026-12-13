@@ -19,7 +19,7 @@ export function publicPose(s: PlayerSnapshot): PlayerSnapshot {
   };
 }
 
-const subscriptions = new WeakMap<object, { tick: number; visible: Set<string>; age: number }>();
+const subscriptions = new WeakMap<object, { tick: number; visible: Set<string>; age: number; held?: boolean }>();
 const history = new WeakMap<ServerPlayer, { slot: number; tick: number; pose: PlayerSnapshot }>();
 let nextSlot = 0;
 
@@ -32,9 +32,12 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
     const entry = { ...pose, appearance: toNetworkAppearance(player.appearance) };
     const previous = history.get(player);
     const slot = previous?.slot ?? ++nextSlot;
-    const delta = previous ? JSON.stringify(poseDelta(slot, previous.pose, entry)) : '';
+    const diff = previous ? poseDelta(slot, previous.pose, entry) : undefined;
+    // Only the first eight columns (continuous transform and velocity) may be coalesced.
+    const motionOnly = diff !== undefined && Number(diff[1]) < 256;
+    const delta = diff ? JSON.stringify(diff) : '';
     history.set(player, { slot, tick: header.tick, pose: entry });
-    return { player, own, pose, entry, slot, before: previous?.tick, delta,
+    return { player, own, pose, entry, slot, before: previous?.tick, delta, motionOnly,
       full: '', encoded: '', initial: '' };
   });
   const grid = new InterestGrid(rows);
@@ -44,7 +47,15 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
     const last = subscriptions.get(sink);
     const previous = last?.visible ?? new Set<string>();
     const nearby = grid.around(self.player, previous);
-    const reset = !last || last.age >= 39;
+    if (sink.stateStream === PLAYER_STREAM && sink.congested && last && nearby.length === previous.size &&
+        nearby.every(row => row === self || (row.motionOnly && previous.has(row.own.id)))) {
+      // Retain zero pending payloads. The next transmitted frame is self-contained.
+      sink.send({ ...header, holdRemotes: true, players: [self.own] });
+      last.held = true;
+      self.player.commandQueue.clearNotifiedSkips();
+      continue;
+    }
+    const reset = !last || last.held || last.age >= 39;
     if (sink.sendEncoded && sink.stateStream === PLAYER_STREAM) {
       const parts: string[] = [];
       for (const row of nearby) {

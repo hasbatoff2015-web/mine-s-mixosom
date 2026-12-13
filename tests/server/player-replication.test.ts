@@ -93,3 +93,33 @@ describe('protocol 5, simulation 2 player replication', () => {
     expect(d.decode(frame)?.players[1]).toEqual(pose);
   });
 });
+
+it('coalesces only continuous motion under pressure and resumes with a keyframe', () => {
+  const a=actor('a',0), b=actor('b',1);
+  Object.assign(a.sink, {send:(m:unknown)=>a.packets.push(m), congested:true});
+  flush(1,a,b);
+  b.controller.position.x=2;
+  flush(2,a,b);
+  expect(a.packets[1]).toMatchObject({holdRemotes:true,players:[{id:'a',ackCommandSeq:13}]});
+  b.fields.presentation={swingSeq:2,hurtSeq:1};
+  flush(3,a,b);
+  expect(a.packets[2].base).toBeNull();
+  expect(a.packets[2].rows[0][1].presentation.swingSeq).toBe(2);
+  flush(4,a,b);
+  Object.assign(a.sink,{congested:false});
+  flush(5,a,b);
+  expect(a.packets[4].base).toBeNull();
+});
+
+it('preserves reliable ordering below the hard limit and closes stalled transports', async () => {
+  const {sendText, SOCKET_CEILING, POSE_WATERMARK}=await import('../../server/socketPressure');
+  const sent:string[]=[];
+  const socket:any={readyState:1,bufferedAmount:POSE_WATERMARK,terminate(){this.readyState=3;},send(text:string){sent.push(text);}};
+  sendText(socket,'inventory');
+  sendText(socket,'action_result');
+  expect(sent).toEqual(['inventory','action_result']);
+  socket.bufferedAmount=SOCKET_CEILING;
+  sendText(socket,'unwritable');
+  expect(socket.readyState).toBe(3);
+  expect(sent.length).toBe(2);
+});

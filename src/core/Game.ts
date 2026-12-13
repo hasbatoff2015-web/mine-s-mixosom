@@ -2181,6 +2181,7 @@ export class Game {
     } else {
       motionProbe.noteSnapshotDrop('no-local');
     }
+    if (message.holdRemotes) return;
     for (const snap of remotes) {
       seen.add(snap.id);
       let remote = online.remotes.get(snap.id);

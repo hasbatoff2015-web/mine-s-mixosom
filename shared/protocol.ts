@@ -1041,6 +1041,8 @@ export interface ServerTickClock {
 
 export interface ServerPlayerStateMessage {
   readonly type: 'player_state';
+  /** Owner checkpoint only. Keep the existing remote set until the next complete frame. */
+  readonly holdRemotes?: boolean;
   readonly tick: number;
   /** Physics ticks simulated since the previous snapshot flush (1 unless catch-up). */
   readonly physicsTicks?: number;
