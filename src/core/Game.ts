@@ -6579,10 +6579,6 @@ export class Game {
     if (decision.shouldSpawnCritParticles && targetPos) {
       session.combatParticles?.burst(targetPos.x, targetPos.y + 0.15, targetPos.z);
     }
-    if (this.pvpDiag.enabled) {
-      const doneMs = typeof performance !== 'undefined' ? performance.now() : nowMs;
-      this.pvpDiag.noteConfirmToFeedback(Math.max(0, doneMs - nowMs));
-    }
   }
 
   private triggerLocalSwing(session: GameSession): void {

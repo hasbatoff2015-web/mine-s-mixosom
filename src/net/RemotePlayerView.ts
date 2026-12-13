@@ -219,7 +219,7 @@ export class RemotePlayerView {
     this.pendingHurts.length = 0;
     this.pendingSwings.length = 0;
     this.pendingDeathTick = null;
-    this.visual.cancelSwing();
+    this.visual.cancelSwing?.();
   }
 
   get showsSpatialCombatFeedback(): boolean {

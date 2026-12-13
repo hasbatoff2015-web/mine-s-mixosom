@@ -693,6 +693,10 @@ export class PvpDiagnosticsCollector {
         this.clickToConfirmMs.push(pending.click.waitMs + responseLatencyMs);
       }
     }
+    if (input.feedback?.latencyMs !== undefined && Number.isFinite(input.feedback.latencyMs) && input.feedback.latencyMs >= 0) {
+      this.confirmToFeedbackMs.push(input.feedback.latencyMs);
+    }
+
     const combat = input.combat;
     const geometryApplied = combat?.result === 'hit'
       || combat?.result === 'immune'
