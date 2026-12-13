@@ -1,5 +1,6 @@
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
 import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, type CombatFeedbackDecision } from '../net/combatFeedback';
+import { planarLocalMotion } from '../rendering/player/locomotionPose';
 import * as THREE from 'three';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import {
@@ -7818,6 +7819,9 @@ export class Game {
       viewYaw: this.input.yaw,
       viewPitch: this.input.pitch,
       movementSpeed: Math.hypot(session.player.velocity.x, session.player.velocity.z),
+      velocityX: session.player.velocity.x,
+      velocityZ: session.player.velocity.z,
+      knocked: session.player.inMeleeKnockback,
       onGround: session.player.onGround,
       sneaking: session.player.sneaking,
       sprinting: session.player.sprinting,
@@ -7930,6 +7934,8 @@ export class Game {
       && this.renderCameraPerspective(session) === 'firstPerson';
     if (session) {
       state.movementSpeed = Math.hypot(session.player.velocity.x, session.player.velocity.z);
+      state.strafe = planarLocalMotion(this.input.yaw, session.player.velocity.x, session.player.velocity.z).strafe;
+      state.knocked = session.player.inMeleeKnockback;
       state.onGround = session.player.onGround;
       state.sprinting = session.player.sprinting;
       state.mining = this.input.mining && session.target !== undefined;

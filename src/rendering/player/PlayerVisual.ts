@@ -339,7 +339,7 @@ export class PlayerVisual {
     this.applyPose(resting ? {
       ...pose, bodyYaw: 0, headYaw: 0, headPitch: 0, bodyPitch: 0, bodyYOffset: 0, bodyZOffset: 0,
       rightArmX: 0, rightArmY: 0, rightArmZ: 0, leftArmX: 0, leftArmY: 0, leftArmZ: 0,
-      rightLegX: 0, leftLegX: 0, swingProgress: 0, blockingProgress: 0,
+      rightLegX: 0, leftLegX: 0, rightLegZ: 0, leftLegZ: 0, swingProgress: 0, blockingProgress: 0,
     } : pose);
     const restYaw = state.bedRest?.facing === 'east' ? -Math.PI / 2
       : state.bedRest?.facing === 'south' ? Math.PI
@@ -544,6 +544,8 @@ export class PlayerVisual {
     this.rig.leftArm.rotation.set(pose.leftArmX, pose.leftArmY, pose.leftArmZ, 'YXZ');
     this.rig.rightLeg.rotation.x = pose.rightLegX;
     this.rig.leftLeg.rotation.x = pose.leftLegX;
+    this.rig.rightLeg.rotation.z = pose.rightLegZ;
+    this.rig.leftLeg.rotation.z = pose.leftLegZ;
   }
 
   private applyHeldItemVisual(): void {

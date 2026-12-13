@@ -103,6 +103,7 @@ export class RemotePlayerView {
   private trackedZ = 0;
   private trackedDead = false;
   private hasTrackedSample = false;
+  private knocked = false;
   private emoteId: EmoteId | null = null;
   private emoteSeq = 0;
   private emoteElapsed = 0;
@@ -167,6 +168,7 @@ export class RemotePlayerView {
     this.trackedZ = info.z;
     this.trackedDead = info.dead === true;
     this.hasTrackedSample = true;
+    this.knocked = false;
     this.emoteId = isEmoteId(this.presentation.emote) ? this.presentation.emote : null;
     this.emoteSeq = this.presentation.emoteSeq ?? 0;
     this.emoteElapsed = 0;
@@ -275,6 +277,7 @@ export class RemotePlayerView {
     this.trackedZ = snapshot.z;
     this.trackedDead = deadNow;
     this.hasTrackedSample = true;
+    this.knocked = 'meleeKnockback' in snapshot && snapshot.meleeKnockback === true;
     this.buffer.push(remoteSampleFromSnapshot(snapshot, tick, now));
     if (tick <= this.presentationTick) return;
     this.presentationTick = tick;
@@ -394,6 +397,9 @@ export class RemotePlayerView {
         viewYaw: this.spawnYaw,
         viewPitch: this.spawnPitch,
         movementSpeed: 0,
+        velocityX: 0,
+        velocityZ: 0,
+        knocked: false,
         onGround: true,
         sneaking: false,
         sprinting: false,
@@ -420,6 +426,9 @@ export class RemotePlayerView {
       viewYaw: pose.yaw,
       viewPitch: pose.pitch,
       movementSpeed: dying || actionFrame.bedRest ? 0 : Math.hypot(pose.vx, pose.vz),
+      velocityX: dying || actionFrame.bedRest ? 0 : pose.vx,
+      velocityZ: dying || actionFrame.bedRest ? 0 : pose.vz,
+      knocked: !dying && this.knocked,
       onGround: pose.onGround,
       sneaking: dying ? false : pose.sneaking,
       sprinting: dying ? false : pose.sprinting,

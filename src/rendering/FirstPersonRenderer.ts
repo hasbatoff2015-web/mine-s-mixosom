@@ -56,6 +56,9 @@ import {
 export interface FirstPersonFrameState {
   visible: boolean;
   movementSpeed: number;
+  /** Signed strafe in view space. Viewmodel only; the camera is not shifted. */
+  strafe?: number;
+  knocked?: boolean;
   onGround: boolean;
   sprinting: boolean;
   mining: boolean;
@@ -248,12 +251,15 @@ export class FirstPersonRenderer {
     this.blockingProgress = advanceSwordBlockingProgress(this.blockingProgress, blocking, delta);
     if (!state.visible) return;
 
-    const targetWalk = state.onGround ? THREE.MathUtils.clamp(state.movementSpeed / 4.3, 0, 1) : 0;
-    this.walkStrength += (targetWalk - this.walkStrength) * Math.min(1, delta * 10);
-    this.walkPhase += delta * (5.5 + state.movementSpeed * 1.25);
-    const sprintFactor = state.sprinting ? 1.22 : 1;
-    const bobX = Math.sin(this.walkPhase) * 0.025 * this.walkStrength * sprintFactor;
-    const bobY = -Math.abs(Math.cos(this.walkPhase)) * 0.018 * this.walkStrength * sprintFactor;
+    const bobbing = state.onGround && state.knocked !== true;
+    const targetWalk = bobbing ? THREE.MathUtils.clamp(state.movementSpeed / 4.3, 0, 1) : 0;
+    this.walkStrength += (targetWalk - this.walkStrength) * Math.min(1, delta * 12);
+    const step = Math.min(Math.max(0, state.movementSpeed) * delta, 0.6);
+    if (bobbing) this.walkPhase += step * 5.1;
+    const sprintFactor = state.sprinting ? 1.15 : 1;
+    const strafe = THREE.MathUtils.clamp(state.strafe ?? 0, -1, 1);
+    const bobX = Math.sin(this.walkPhase) * 0.022 * this.walkStrength * sprintFactor + strafe * 0.012 * this.walkStrength;
+    const bobY = -Math.abs(Math.cos(this.walkPhase)) * 0.016 * this.walkStrength * sprintFactor;
     const idle = this.freezeIdleMotion ? 0 : Math.sin(this.elapsedSeconds * 1.35) * 0.004;
 
     const swingSample = this.freezeIdleMotion

@@ -325,7 +325,7 @@ describe('player visual rig hierarchy', () => {
     visual.rig.upperBody.getWorldPosition(standHip);
     visual.rig.rightLeg.getWorldPosition(standFoot);
 
-    visual.update(1 / 60, { ...visualFrame, sneaking: true });
+    for (let frame = 0; frame < 8; frame += 1) visual.update(1 / 60, { ...visualFrame, sneaking: true });
     visual.root.updateMatrixWorld(true);
     expect(visual.rig.upperBody.rotation.x).toBeLessThan(0);
     expect(visual.rig.upperBody.position.x).toBe(0);
