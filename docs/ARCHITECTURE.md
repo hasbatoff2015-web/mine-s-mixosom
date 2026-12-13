@@ -1,5 +1,9 @@
 # Архитектура
 
+## Очередь, эффект удара и показ удалённого игрока · 2026-12-13
+
+`shouldHoldMovementCommand` получает только фронт прыжка. Пока снимок сообщает глубину больше 1, обычный шаг не уходит. `AttackFeedbackTracker` оставляет pending на служебном `duplicate`. `spatialPlayerFeedbackAllowed` сверяет эпоху цели. `RemotePlayerView` откладывает предмет, броню и флаг knockback до `pose.renderTick`; невидимость и spectator скрывают модель сразу. `meleeKnockbackSeq` растёт в `receiveMeleeKnockback` и не меняет импульс. Диагностика схемы 3 отделяет `requestedAgeTicks` от применённого rewind. [Отчёт](reports/2026-12-13_pvp-final-fixes-stage7-1.md).
+
 ## Совместимость клиента и сервера · 2026-12-13
 
 `PROTOCOL_VERSION` теперь 5, `SIMULATION_REVISION` равен 1. Join без этой пары не создаёт игрока. `buildId` только для диагностики. Пока снимок сообщает `commandQueue > 1`, `tickOnline` не добавляет обычный шаг. [Отчёт](reports/2026-12-13_pvp-audit-fixes-stage7.md).
