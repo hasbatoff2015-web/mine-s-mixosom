@@ -13,7 +13,9 @@ import type { ClientInputMessage, ServerActionResultMessage } from '../shared/pr
 import {
   AttackFeedbackTracker,
   classifyCombatActionResult,
+  shouldPlayAuthoritativeHurt,
 } from '../src/net/combatFeedback';
+import { SurvivalSystem } from '../src/survival/SurvivalSystem';
 
 class MemorySink implements ConnectedSink {
   readonly payloads: unknown[] = [];
@@ -67,6 +69,35 @@ function testConfig(dataDir: string, mode: 'anarchy' | 'survival' | 'peaceful' =
   };
 }
 
+describe('Authoritative hurt counter ignores non-damage absorption changes', () => {
+  it('advances only on accepted damage, including absorption, and not on expiry, replacement, or respawn', () => {
+    const survival = new SurvivalSystem();
+    expect(shouldPlayAuthoritativeHurt(undefined, 0)).toBe(false);
+    expect(shouldPlayAuthoritativeHurt(0, 0)).toBe(false);
+    survival.applyEffect({ id: 'absorption', amplifier: 1, durationTicks: 40 });
+    expect(survival.absorption).toBe(8);
+    expect(survival.hurtSeq).toBe(0);
+    const hit = survival.damage(4, 'melee');
+    expect(hit.accepted).toBe(true);
+    expect(hit.absorbed).toBeGreaterThan(0);
+    expect(survival.health).toBe(20);
+    expect(survival.hurtSeq).toBe(1);
+    expect(shouldPlayAuthoritativeHurt(0, survival.hurtSeq)).toBe(true);
+    survival.applyEffect({ id: 'absorption', amplifier: 0, durationTicks: 1 });
+    expect(survival.absorption).toBe(4);
+    expect(survival.hurtSeq).toBe(1);
+    survival.tick(0.05);
+    survival.tick(0.05);
+    expect(survival.absorption).toBe(0);
+    expect(survival.hurtSeq).toBe(1);
+    expect(shouldPlayAuthoritativeHurt(1, survival.hurtSeq)).toBe(false);
+    survival.respawn();
+    expect(survival.health).toBe(20);
+    expect(survival.hurtSeq).toBe(1);
+    expect(shouldPlayAuthoritativeHurt(1, survival.hurtSeq)).toBe(false);
+  });
+});
+
 describe('Authoritative combat damage confirmation (Stage 4)', () => {
   it('distinguishes all combat result semantics without treating ok:true as unconditional damage', () => {
     const base = { actionSeq: 1, ok: true };
@@ -98,7 +129,12 @@ describe('Authoritative combat damage confirmation (Stage 4)', () => {
     expect(swordBlocked.confirmedDamage).toBe(true);
     expect(swordBlocked.kind).toBe('sword_blocked_hit');
     expect(swordBlocked.shouldPlayHitSound).toBe(true);
-    expect(swordBlocked.soundPitch).toBeLessThan(1);
+    expect(swordBlocked.soundPitch).toBe(0.86);
+    expect(swordBlocked.soundVolume).toBe(0.85);
+    expect(fullHit.soundPitch).toBe(1);
+    expect(fullHit.soundVolume).toBe(1);
+    expect(critHit.soundPitch).toBe(1.12);
+    expect(critHit.soundVolume).toBe(1.05);
 
     const partial = classifyCombatActionResult({
       ...base,
@@ -107,7 +143,38 @@ describe('Authoritative combat damage confirmation (Stage 4)', () => {
     expect(partial.confirmedDamage).toBe(true);
     expect(partial.kind).toBe('partial_hit');
     expect(partial.shouldPlayHitSound).toBe(true);
-    expect(partial.soundVolume).toBeLessThan(0.5);
+    expect(partial.soundPitch).toBe(0.95);
+    expect(partial.soundVolume).toBe(0.78);
+    expect(partial.shouldSpawnCritParticles).toBe(false);
+
+    const partialCrit = classifyCombatActionResult({
+      ...base,
+      combat: { result: 'hit', targetKind: 'player', damageDealt: 1.5, fullHurt: false, critical: true },
+    }, pending);
+    expect(partialCrit.kind).toBe('partial_hit');
+    expect(partialCrit.confirmedDamage).toBe(true);
+    expect(partialCrit.shouldSpawnCritParticles).toBe(false);
+
+    for (const damageDealt of [0, -1, Number.NaN, Number.POSITIVE_INFINITY] as const) {
+      const rejected = classifyCombatActionResult({
+        ...base,
+        combat: { result: 'hit', targetKind: 'player', damageDealt, fullHurt: true, critical: true, killed: true },
+      }, pending);
+      expect(rejected.confirmedDamage).toBe(false);
+      expect(rejected.shouldPlayHitSound).toBe(false);
+      expect(rejected.shouldSpawnCritParticles).toBe(false);
+    }
+    const missing = classifyCombatActionResult({
+      ...base,
+      combat: { result: 'hit', targetKind: 'player', fullHurt: true, critical: true, killed: true },
+    }, pending);
+    expect(missing.confirmedDamage).toBe(false);
+    expect(missing.shouldSpawnCritParticles).toBe(false);
+    const absorbed = classifyCombatActionResult({
+      ...base,
+      combat: { result: 'hit', targetKind: 'player', damageDealt: 4, fullHurt: true },
+    }, pending);
+    expect(absorbed.confirmedDamage).toBe(true);
 
     const minecart = classifyCombatActionResult({
       ...base,

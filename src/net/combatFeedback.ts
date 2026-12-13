@@ -97,15 +97,10 @@ export function classifyCombatActionResult(
         shouldSpawnCritParticles: false,
       };
     }
-    // Require authoritative proof of damage when server sends damageDealt/fullHurt/killed.
-    // Backward-compatible with legacy tests that omit damageDealt on a player/mob hit.
-    const hasExplicitDamageFields = combat?.damageDealt !== undefined
-      || combat?.fullHurt !== undefined
-      || combat?.killed !== undefined;
-    const damageApplied = !hasExplicitDamageFields
-      || (combat?.damageDealt !== undefined && combat.damageDealt > 0)
-      || combat?.fullHurt === true
-      || combat?.killed === true;
+    // A full hurt event or a kill flag is not damage. Confirmation requires a
+    // finite, strictly positive authoritative amount (hearts and absorption).
+    const dealt = combat?.damageDealt;
+    const damageApplied = typeof dealt === 'number' && Number.isFinite(dealt) && dealt > 0;
     if (!damageApplied) {
       return {
         ...base,
@@ -125,28 +120,16 @@ export function classifyCombatActionResult(
         : swordBlocked
           ? 'sword_blocked_hit'
           : 'full_hit';
-    const soundPitch = partial
-      ? 1.16
-      : critical
-        ? 1.12
-        : swordBlocked
-          ? 0.80
-          : undefined;
-    const soundVolume = partial
-      ? 0.42
-      : critical
-        ? 0.72
-        : swordBlocked
-          ? 0.50
-          : undefined;
+    const soundPitch = partial ? 0.95 : critical ? 1.12 : swordBlocked ? 0.86 : 1;
+    const soundVolume = partial ? 0.78 : critical ? 1.05 : swordBlocked ? 0.85 : 1;
     return {
       ...base,
       kind,
       confirmedDamage: true,
       shouldPlayHitSound: true,
-      shouldSpawnCritParticles: critical,
-      ...(soundPitch !== undefined ? { soundPitch } : {}),
-      ...(soundVolume !== undefined ? { soundVolume } : {}),
+      shouldSpawnCritParticles: critical && !partial,
+      soundPitch,
+      soundVolume,
     };
   }
 
@@ -166,6 +149,18 @@ export function classifyCombatActionResult(
     return { ...base, kind: 'out_of_reach', confirmedDamage: false, shouldPlayHitSound: false, shouldSpawnCritParticles: false };
   }
   return { ...base, kind: 'network_denied', confirmedDamage: false, shouldPlayHitSound: false, shouldSpawnCritParticles: false };
+}
+
+/** True only when an authoritative hurt counter advances. The first sample is a baseline. */
+export function shouldPlayAuthoritativeHurt(
+  previous: number | undefined,
+  next: number | undefined,
+): boolean {
+  return previous !== undefined
+    && next !== undefined
+    && Number.isFinite(previous)
+    && Number.isFinite(next)
+    && next > previous;
 }
 
 /**

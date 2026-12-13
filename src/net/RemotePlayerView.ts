@@ -17,6 +17,7 @@ import {
 } from './remoteInterpDiagnostics';
 import {
   REMOTE_INTERP_DELAY_MS,
+  REMOTE_TELEPORT_DISTANCE,
   RemoteInterpolationBuffer,
   remoteSampleFromSnapshot,
   type RemoteInterpDiagnostics,
@@ -96,6 +97,12 @@ export class RemotePlayerView {
   private readonly pendingHurts: PendingRemoteHurt[] = [];
   private readonly pendingSwings: PendingRemoteSwing[] = [];
   private pendingDeathTick: number | null = null;
+  private trackedEpoch?: number;
+  private trackedX = 0;
+  private trackedY = 0;
+  private trackedZ = 0;
+  private trackedDead = false;
+  private hasTrackedSample = false;
   private emoteId: EmoteId | null = null;
   private emoteSeq = 0;
   private emoteElapsed = 0;
@@ -154,6 +161,12 @@ export class RemotePlayerView {
     this.triggeredHurtSeq = this.hurtSeq;
     this.pendingHurts.length = 0;
     this.pendingSwings.length = 0;
+    this.trackedEpoch = info.movementEpoch;
+    this.trackedX = info.x;
+    this.trackedY = info.y;
+    this.trackedZ = info.z;
+    this.trackedDead = info.dead === true;
+    this.hasTrackedSample = true;
     this.emoteId = isEmoteId(this.presentation.emote) ? this.presentation.emote : null;
     this.emoteSeq = this.presentation.emoteSeq ?? 0;
     this.emoteElapsed = 0;
@@ -199,6 +212,17 @@ export class RemotePlayerView {
     });
   }
 
+  /** Drop deferred presentation from the previous epoch, teleport, or respawn. */
+  private discardDeferredPresentation(): void {
+    this.pendingHurts.length = 0;
+    this.pendingSwings.length = 0;
+    this.pendingDeathTick = null;
+  }
+
+  get showsSpatialCombatFeedback(): boolean {
+    return this.lastRenderedPose !== undefined && !this.lastInvisible && !this.spectator;
+  }
+
   private triggerRemoteSwing(swingSeq: number): void {
     if (swingSeq <= this.triggeredSwingSeq) return;
     this.triggeredSwingSeq = swingSeq;
@@ -220,6 +244,37 @@ export class RemotePlayerView {
   applySnapshot(snapshot: PlayerSnapshot | RemotePlayerInfo, now = 0, tick?: number): void {
     this.spectator = 'gamemode' in snapshot && snapshot.gamemode === 'spectator';
     if (tick === undefined || !Number.isInteger(tick)) return;
+    const epoch = 'movementEpoch' in snapshot ? snapshot.movementEpoch : undefined;
+    const deadNow = 'dead' in snapshot && snapshot.dead === true;
+    const jumped = this.hasTrackedSample && Math.hypot(
+      snapshot.x - this.trackedX,
+      snapshot.y - this.trackedY,
+      snapshot.z - this.trackedZ,
+    ) >= REMOTE_TELEPORT_DISTANCE;
+    const epochChanged = this.hasTrackedSample
+      && this.trackedEpoch !== undefined
+      && epoch !== undefined
+      && epoch !== this.trackedEpoch;
+    const respawned = this.hasTrackedSample && this.trackedDead && !deadNow;
+    if (jumped || epochChanged || respawned) {
+      this.discardDeferredPresentation();
+      const incoming = snapshot.presentation ?? IDLE_PLAYER_PRESENTATION;
+      const incomingHurt = presentationHurtSeq(incoming);
+      this.hurtSeq = Math.max(this.hurtSeq, incomingHurt);
+      this.triggeredHurtSeq = this.hurtSeq;
+      this.swingSeq = Math.max(this.swingSeq, incoming.swingSeq);
+      this.triggeredSwingSeq = this.swingSeq;
+      if (respawned || !deadNow) {
+        this.deathSeconds = -1;
+        this.pendingDeathTick = null;
+      }
+    }
+    this.trackedEpoch = epoch ?? this.trackedEpoch;
+    this.trackedX = snapshot.x;
+    this.trackedY = snapshot.y;
+    this.trackedZ = snapshot.z;
+    this.trackedDead = deadNow;
+    this.hasTrackedSample = true;
     this.buffer.push(remoteSampleFromSnapshot(snapshot, tick, now));
     if (tick <= this.presentationTick) return;
     this.presentationTick = tick;

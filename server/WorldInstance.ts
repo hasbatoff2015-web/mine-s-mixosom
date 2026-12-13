@@ -8085,6 +8085,7 @@ export class WorldInstance {
       fire: player.survival.isOnFire,
       dead: player.survival.dead,
       pvpUntil: this.playerRules.pvpUntil(player.id, Date.now()),
+      hurtSeq: player.survival.hurtSeq,
     };
     const signature = JSON.stringify(health);
     if (signature !== player.healthSignature) {

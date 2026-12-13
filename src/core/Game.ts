@@ -1,5 +1,5 @@
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
-import { AttackFeedbackTracker, type CombatFeedbackDecision } from '../net/combatFeedback';
+import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, type CombatFeedbackDecision } from '../net/combatFeedback';
 import * as THREE from 'three';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import {
@@ -560,6 +560,8 @@ export interface OnlineAnarchySession {
   inputSeq: number;
   /** Last authoritative movement epoch. A change snaps prediction. */
   movementEpoch: number;
+  /** Last applied health.hurtSeq. The first sample is a baseline, not a hit. */
+  victimHurtSeq?: number;
   /** Latest server queue depth from the player snapshot, for DEV F3. */
   serverQueueDepth?: number;
   serverPendingMelee?: number;
@@ -1750,11 +1752,12 @@ export class Game {
             );
           }
         }
-        const prevEffectiveHealth = previous.health + previous.absorption;
-        const nextEffectiveHealth = message.health + message.absorption;
-        if (nextEffectiveHealth < prevEffectiveHealth - 0.01) {
+        if (session.online && shouldPlayAuthoritativeHurt(session.online.victimHurtSeq, message.hurtSeq)) {
           this.hurt.trigger(performance.now(), { periodic: false });
           this.playLocal('player.hurt');
+        }
+        if (session.online && message.hurtSeq !== undefined && Number.isFinite(message.hurtSeq)) {
+          session.online.victimHurtSeq = message.hurtSeq;
         }
         if (typeof message.pvpUntil === 'number') {
           this.ui.setPvpDeadline(clientPvpDeadline(message.pvpUntil, this.serverTimeOffsetMs));
@@ -1885,6 +1888,7 @@ export class Game {
         }
         if (message.gamemode !== session.summary.mode) {
           this.meleeClicks.clear();
+          this.attackFeedback.reset();
           session.summary.mode = message.gamemode;
           this.recordLocalNetWrite('inventory-gamemode', () => {
             this.syncLocalCreativeFlight(session, message.gamemode);
@@ -2070,6 +2074,8 @@ export class Game {
     this.syncLocalRenderFromPlayer();
     online.pendingLocalSnapshot = undefined;
     online.movementEpoch = message.movementEpoch;
+    this.attackFeedback.reset();
+    session.combatParticles?.clear();
     resetPredictionBuffer(online.prediction);
     seedPredictionCheckpoint(online.prediction, session.player.captureMovementState(), -1);
     this.ui.setPortalCountdown(null);
@@ -2344,6 +2350,7 @@ export class Game {
     } else {
       if (local.gamemode !== session.summary.mode) {
         this.meleeClicks.clear();
+        this.attackFeedback.reset();
         logNamedMutation({
           source: 'player_state:gamemode',
           field: 'gamemode',
@@ -2381,6 +2388,8 @@ export class Game {
     let result: ReconcileResult;
     if (epochChanged) {
       this.meleeClicks.clear();
+      this.attackFeedback.reset();
+      session.combatParticles?.clear();
       motionProbe.note('movement-epoch');
       const discarded = rebasePredictedPlayerAfterMovementEpoch(
         player,
@@ -2535,7 +2544,11 @@ export class Game {
       const healthChanged = session.survival.health !== local.health;
       const hungerChanged = session.survival.hunger !== local.hunger;
       const deadChanged = session.survival.dead !== snapshotDead;
-      if (deadChanged) this.meleeClicks.clear();
+      if (deadChanged) {
+        this.meleeClicks.clear();
+        this.attackFeedback.reset();
+        session.combatParticles?.clear();
+      }
       if (healthChanged || hungerChanged || deadChanged) {
         logNamedMutation({
           source: 'player_state:survival',
@@ -6501,37 +6514,27 @@ export class Game {
   private resolveFeedbackPosition(
     session: GameSession,
     decision: CombatFeedbackDecision,
-  ): { readonly x: number; readonly y: number; readonly z: number } {
-    if (decision.targetId) {
-      if (decision.targetKind === 'player') {
-        const remote = session.online?.remotes.get(decision.targetId);
-        if (remote) {
-          return {
-            x: remote.group.position.x,
-            y: remote.group.position.y + 0.9,
-            z: remote.group.position.z,
-          };
-        }
-      } else if (decision.targetKind === 'mob') {
-        const mob = session.mobs.get(decision.targetId);
-        if (mob) {
-          return {
-            x: mob.position.x,
-            y: mob.position.y + 0.9,
-            z: mob.position.z,
-          };
-        }
-      }
+  ): { readonly x: number; readonly y: number; readonly z: number } | undefined {
+    if (!decision.targetId) return undefined;
+    if (decision.targetKind === 'player') {
+      const remote = session.online?.remotes.get(decision.targetId);
+      if (!remote?.showsSpatialCombatFeedback) return undefined;
+      return {
+        x: remote.group.position.x,
+        y: remote.group.position.y + 0.9,
+        z: remote.group.position.z,
+      };
     }
-    const eye = session.player.eyePosition();
-    const yaw = this.input?.yaw ?? session.player.yaw;
-    const pitch = this.input?.pitch ?? session.player.pitch;
-    const cosPitch = Math.cos(pitch);
-    return {
-      x: eye.x - Math.sin(yaw) * cosPitch * 1.5,
-      y: eye.y + Math.sin(pitch) * 1.5,
-      z: eye.z - Math.cos(yaw) * cosPitch * 1.5,
-    };
+    if (decision.targetKind === 'mob') {
+      const mob = session.mobs.get(decision.targetId);
+      if (!mob?.alive) return undefined;
+      return {
+        x: mob.position.x,
+        y: mob.position.y + 0.9,
+        z: mob.position.z,
+      };
+    }
+    return undefined;
   }
 
   private applyCombatFeedback(
@@ -6542,12 +6545,16 @@ export class Game {
     if (!decision.shouldPlayHitSound && !decision.shouldSpawnCritParticles) return;
     const targetPos = this.resolveFeedbackPosition(session, decision);
     if (decision.shouldPlayHitSound) {
-      this.playWorld('combat.hit', targetPos.x, targetPos.y, targetPos.z, {
-        pitch: decision.soundPitch,
-        volume: decision.soundVolume,
-      });
+      if (targetPos) {
+        this.playWorld('combat.hit', targetPos.x, targetPos.y, targetPos.z, {
+          pitch: decision.soundPitch,
+          volume: decision.soundVolume,
+        });
+      } else {
+        this.playLocal('combat.hit', { pitch: decision.soundPitch, volume: decision.soundVolume });
+      }
     }
-    if (decision.shouldSpawnCritParticles) {
+    if (decision.shouldSpawnCritParticles && targetPos) {
       session.combatParticles?.burst(targetPos.x, targetPos.y + 0.15, targetPos.z);
     }
     if (this.pvpDiag.enabled) {

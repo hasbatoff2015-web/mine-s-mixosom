@@ -225,6 +225,52 @@ describe('Combat visual & audio feedback coordination (Stage 4)', () => {
       expect(visual.swing).toHaveBeenCalledTimes(1);
       view.dispose();
     });
+
+    it('drops deferred swings and hurt flashes after a teleport, epoch change, or respawn', () => {
+      const { view, visual } = remoteViewHarness(baseInfo);
+      for (let tick = 1; tick <= 4; tick += 1) {
+        view.applySnapshot({
+          ...baseInfo,
+          movementEpoch: 1,
+          presentation: IDLE_PLAYER_PRESENTATION,
+        }, tick * 50, tick);
+        view.interpolate(tick * 50, 0.05);
+      }
+      view.applySnapshot({
+        ...baseInfo,
+        movementEpoch: 1,
+        presentation: { ...IDLE_PLAYER_PRESENTATION, hurtSeq: 1, swingSeq: 1 },
+      }, 250, 5);
+      expect(visual.triggerHurtFlash).not.toHaveBeenCalled();
+      expect(visual.swing).not.toHaveBeenCalled();
+      view.applySnapshot({
+        ...baseInfo,
+        x: 40,
+        movementEpoch: 2,
+        presentation: { ...IDLE_PLAYER_PRESENTATION, hurtSeq: 1, swingSeq: 1 },
+      }, 300, 6);
+      for (let now = 316; now <= 700; now += 16) view.interpolate(now, 0.016);
+      expect(visual.triggerHurtFlash).not.toHaveBeenCalled();
+      expect(visual.swing).not.toHaveBeenCalled();
+      view.applySnapshot({
+        ...baseInfo,
+        x: 40,
+        movementEpoch: 2,
+        dead: true,
+        presentation: { ...IDLE_PLAYER_PRESENTATION, hurtSeq: 2, swingSeq: 1 },
+      } as never, 360, 7);
+      view.applySnapshot({
+        ...baseInfo,
+        x: 40,
+        movementEpoch: 3,
+        dead: false,
+        presentation: { ...IDLE_PLAYER_PRESENTATION, hurtSeq: 2, swingSeq: 2 },
+      } as never, 410, 8);
+      for (let now = 426; now <= 900; now += 16) view.interpolate(now, 0.016);
+      expect(visual.triggerHurtFlash).not.toHaveBeenCalled();
+      expect(visual.swing).not.toHaveBeenCalled();
+      view.dispose();
+    });
   });
 
   describe('CombatHitParticles bounded crit burst lifecycle', () => {

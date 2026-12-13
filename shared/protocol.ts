@@ -1243,6 +1243,11 @@ export interface ServerHealthMessage {
   readonly dead: boolean;
   /** Absolute server ms. 0 means this player is not in PvP. Omitted by older servers. */
   readonly pvpUntil?: number;
+  /**
+   * Accepted-damage counter. Advances on real damage (including absorption).
+   * Omitted by older servers. A decrease or a first sample is not a new hit.
+   */
+  readonly hurtSeq?: number;
 }
 
 export interface ServerEffectsMessage {
