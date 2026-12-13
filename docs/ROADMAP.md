@@ -1,5 +1,17 @@
 # Roadmap
 
+## 2026-12-13: Gameplay fixes and auction marketplace
+
+- [x] Hostile mobs acquire a target only with line of sight, keep a short last-seen memory, and drop a chase that makes no progress.
+- [x] Ground mobs and pets avoid lava and pits deeper than one block. Route probes are cached and do not generate chunks.
+- [x] Pressure plates use a hitbox intersection. A player standing on the block above no longer triggers the plate.
+- [x] Oak doors follow levers, buttons, plates, and adjacent redstone dust. Both halves stay together. Manual use remains.
+- [x] Dropped items spin and bob on the client only.
+- [x] Default FOV is 85. Saved values stay.
+- [x] Active water climb settles at 1.32 m/s. Lava and horizontal swim stay.
+- [x] `/ah` catalog, my lots, and personal history use server-side filters. The existing anti-dupe path is unchanged.
+- [ ] Live manual pass of the new mob behavior, doors, swim, and auction screens. Not deployed. PR #156 was not modified.
+
 ## 2026-12-11: Announcement boards
 
 - [x] Operator-only `announcement_board`, 4×3 wall object, HTTP image publish, live socket invalidation, per-world files.
