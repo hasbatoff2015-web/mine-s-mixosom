@@ -51,7 +51,7 @@ function readyLabel(mode: ServerConfig['serverMode']): string {
 }
 
 class WsSink implements ConnectedSink {
-  constructor(private readonly socket: WebSocket) {}
+  constructor(private readonly socket: WebSocket, readonly stateStream?: 1) {}
 
   sendEncoded(text: string): void {
     if (this.socket.readyState === WebSocket.OPEN) this.socket.send(text);
@@ -454,7 +454,7 @@ export class AnarchyServer {
     }
     const flight: JoinFlight = { id: this.nextJoinFlight++ };
     this.pendingJoins.set(socket, flight);
-    const sink = new WsSink(socket);
+    const sink = new WsSink(socket, message.stateStream);
     const subjectRate = (identity: { providerUserId: string; proofHash: string }): boolean => {
       const subjectOk = this.authLimiter.allowVerifiedSubject(identity.providerUserId);
       const proofOk = this.authLimiter.allowProof(identity.proofHash);

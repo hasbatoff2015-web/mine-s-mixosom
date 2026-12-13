@@ -1,3 +1,4 @@
+import { PlayerStreamDecoder } from '../../shared/playerStream';
 // Only runs against the temporary, loopback-only server in this process.
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -35,15 +36,20 @@ function clients(port:number) {
   }
   function launch(i:number) {
     const start=now(), ws=new WebSocket('ws://127.0.0.1:'+port);
+    const stream=new PlayerStreamDecoder();
     const b={ws,i,seq:0,id:'',tick:-1,clock:new Map(),attacks:new Map(),local:null,other:null,last:0,states:0};
     bots.push(b);
     ws.on('error',()=>invalid++);
     ws.on('close',()=>closed++);
-    ws.on('open',()=>ws.send(JSON.stringify({type:'join',protocol:PROTOCOL_VERSION,name:'Load'+i,stateStream:1})));
+    ws.on('open',()=>ws.send(JSON.stringify({type:'join',protocol:PROTOCOL_VERSION,name:'Load'+i,stateStream:env.LEGACY?undefined:1})));
     ws.on('message',raw=>{
       const t=now();
       let m;
       try {m=JSON.parse(String(raw));}catch{invalid++;return;}
+      if(m.type==='player_patch'){
+        m=stream.decode(m);
+        if(!m||m.players.some(p=>p.id!==b.id&&(p.session||p.appliedTicks||p.ackCommandSeq!==undefined))){invalid++;return;}
+      }
       if(m.type==='welcome'){
         connected++;joinMs.push(now()-start);b.id=m.playerId;b.local=m.you;
         if(connected===n)process.send!({ready:true,joinMs:stats(joinMs),elapsed:now()-started});

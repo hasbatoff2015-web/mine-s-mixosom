@@ -343,6 +343,7 @@ export interface BlockChange {
 
 export interface ClientJoinMessage {
   readonly type: 'join';
+  readonly stateStream?: 1;
   readonly protocol: typeof PROTOCOL_VERSION;
   readonly name?: string;
   readonly sessionToken?: string;
@@ -2495,6 +2496,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       return {
         type: 'join',
         protocol: PROTOCOL_VERSION,
+        ...(raw.stateStream === 1 ? { stateStream: 1 as const } : {}),
         ...(name ? { name } : {}),
         ...(sessionToken ? { sessionToken } : {}),
         ...(freshGuest ? { freshGuest } : {}),

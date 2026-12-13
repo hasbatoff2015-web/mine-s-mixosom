@@ -1,3 +1,4 @@
+import { PLAYER_STREAM, PlayerStreamDecoder } from '../../shared/playerStream';
 import {
   DEFAULT_SERVER_HOST,
   DEFAULT_SERVER_PORT,
@@ -631,6 +632,7 @@ export class AnarchyClient {
     }
     const generation = attempt.generation;
     const socket = new WebSocket(url);
+    const stream = new PlayerStreamDecoder();
     attempt.socket = socket;
     this.socket = socket;
     attempt.timer = setTimeout(() => {
@@ -674,7 +676,10 @@ export class AnarchyClient {
       const rawText = String(event.data);
       let payload: ServerMessage;
       try {
-        const parsed = parseServerMessage(decodeJson(rawText));
+        const wire = decodeJson(rawText);
+        const expanded = (wire as { type?: string })?.type === 'player_patch' ? stream.decode(wire) : wire;
+        if (!expanded) return; // A missing baseline recovers at the next keyframe.
+        const parsed = parseServerMessage(expanded);
         if ('error' in parsed) {
           console.warn('[anarchy] invalid server message:', parsed.error);
           return;
@@ -962,6 +967,7 @@ export function buildAnarchyJoinMessage(
   const sanitized = sanitizePlayerName(name);
   return {
     type: 'join',
+    stateStream: PLAYER_STREAM,
     protocol: PROTOCOL_VERSION,
     ...(sanitized ? { name: sanitized } : {}),
     ...(freshGuest ? { freshGuest: true } : {}),

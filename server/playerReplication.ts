@@ -1,6 +1,6 @@
 import { InterestGrid } from './playerInterest';
 import { toNetworkAppearance } from '../src/player/appearance/PlayerAppearance';
-const interest = new WeakMap<object, Set<string>>();
+import { PLAYER_STREAM, poseDelta } from '../shared/playerStream';
 import type { PlayerSnapshot, ServerPlayerStateMessage } from '../shared/protocol';
 import type { ServerPlayer } from './WorldInstance';
 
@@ -19,27 +19,54 @@ export function publicPose(s: PlayerSnapshot): PlayerSnapshot {
   };
 }
 
+const subscriptions = new WeakMap<object, { tick: number; visible: Set<string>; age: number }>();
+const history = new WeakMap<ServerPlayer, { slot: number; tick: number; pose: PlayerSnapshot }>();
+let nextSlot = 0;
+
 export function replicatePlayers(group: ServerPlayer[], header: Header): void {
   const prefix = JSON.stringify(header).slice(0, -1) + ',"players":[';
+  const patch = JSON.stringify({ ...header, type: 'player_patch', version: PLAYER_STREAM }).slice(0, -1);
   const rows = group.map(player => {
     const own = player.snapshot();
     const pose = publicPose(own);
     const entry = { ...pose, appearance: toNetworkAppearance(player.appearance) };
-    return { player, own, pose, entry, full: JSON.stringify(entry), encoded: JSON.stringify(pose) };
+    const previous = history.get(player);
+    const slot = previous?.slot ?? ++nextSlot;
+    const delta = previous ? JSON.stringify(poseDelta(slot, previous.pose, entry)) : '';
+    history.set(player, { slot, tick: header.tick, pose: entry });
+    return { player, own, pose, entry, slot, before: previous?.tick, delta,
+      full: '', encoded: '', initial: '' };
   });
   const grid = new InterestGrid(rows);
   for (const self of rows) {
     const sink = self.player.sink;
     if (!sink) continue;
-    const previous = interest.get(sink) ?? new Set<string>();
+    const last = subscriptions.get(sink);
+    const previous = last?.visible ?? new Set<string>();
     const nearby = grid.around(self.player, previous);
-    interest.set(sink, new Set(nearby.map(row => row.own.id)));
-    if (sink.sendEncoded) {
-      const parts = nearby.map(row => row === self ? JSON.stringify(self.own) : previous.has(row.own.id) ? row.encoded : row.full);
+    const reset = !last || last.age >= 39;
+    if (sink.sendEncoded && sink.stateStream === PLAYER_STREAM) {
+      const parts: string[] = [];
+      for (const row of nearby) {
+        if (row === self) continue;
+        if (!reset && row.before === last.tick && previous.has(row.own.id)) parts.push(row.delta);
+        else parts.push(row.initial ||= JSON.stringify([row.slot, row.entry]));
+      }
+      const base = reset ? null : last.tick;
+      sink.sendEncoded(patch + ',"base":' + base + ',"local":' + JSON.stringify(self.own)
+        + ',"rows":[' + parts.join(',') + ']}');
+    } else if (sink.sendEncoded) {
+      const parts = nearby.map(row => {
+        if (row === self) return JSON.stringify(self.own);
+        if (previous.has(row.own.id)) return row.encoded ||= JSON.stringify(row.pose);
+        return row.full ||= JSON.stringify(row.entry);
+      });
       sink.sendEncoded(prefix + parts.join(',') + ']}');
     } else {
       sink.send({ ...header, players: nearby.map(row => row === self ? self.own : previous.has(row.own.id) ? row.pose : row.entry) });
     }
+    subscriptions.set(sink, { tick: header.tick, visible: new Set(nearby.map(row => row.own.id)),
+      age: !last ? self.slot % 40 : reset ? 0 : last.age + 1 });
     self.player.commandQueue.clearNotifiedSkips();
   }
 }
