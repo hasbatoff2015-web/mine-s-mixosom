@@ -5,7 +5,8 @@
  */
 
 export const LOCOMOTION_MAX_STEP_BLOCKS = 0.6;
-export const LOCOMOTION_RADIANS_PER_BLOCK = 5.1;
+/** About 2.14 full step cycles per second at 5.612 blocks/s. */
+export const LOCOMOTION_RADIANS_PER_BLOCK = 2.4;
 export const LOCOMOTION_BODY_BIAS_LIMIT = 0.42;
 
 export interface PlanarMotion {

@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { PlayerVisualAnimator } from '../src/rendering/player/PlayerVisualAnimator';
 import {
   LOCOMOTION_MAX_STEP_BLOCKS,
+  LOCOMOTION_RADIANS_PER_BLOCK,
   LocomotionCycle,
   planarLocalMotion,
 } from '../src/rendering/player/locomotionPose';
+import { FIRST_PERSON_SWING_DURATION } from '../src/rendering/swingAnimation';
+import { PLAYER_MOVE_SPEED } from '../src/core/constants';
 
 const idle = {
   viewYaw: 0,
@@ -107,14 +110,20 @@ describe('locomotion gait', () => {
   it('flips the stride when moving backward and adds a readable strafe', () => {
     const ahead = new PlayerVisualAnimator();
     const back = new PlayerVisualAnimator();
-    let forwardPose = ahead.advance(1 / 60, { ...idle, ...forwardVelocity(0, 4), movementSpeed: 4 });
-    let backPose = back.advance(1 / 60, { ...idle, velocityX: 0, velocityZ: 4, movementSpeed: 4 });
-    for (let i = 0; i < 18; i += 1) {
-      forwardPose = ahead.advance(1 / 60, { ...idle, ...forwardVelocity(0, 4), movementSpeed: 4 });
-      backPose = back.advance(1 / 60, { ...idle, velocityX: 0, velocityZ: 4, movementSpeed: 4 });
+    let peakForward = 0;
+    let forwardAtPeak = 0;
+    let backAtPeak = 0;
+    for (let i = 0; i < 90; i += 1) {
+      const forwardPose = ahead.advance(1 / 60, { ...idle, ...forwardVelocity(0, 4), movementSpeed: 4 });
+      const backPose = back.advance(1 / 60, { ...idle, velocityX: 0, velocityZ: 4, movementSpeed: 4 });
+      if (Math.abs(forwardPose.rightLegX) > Math.abs(peakForward)) {
+        peakForward = forwardPose.rightLegX;
+        forwardAtPeak = forwardPose.rightLegX;
+        backAtPeak = backPose.rightLegX;
+      }
     }
-    expect(Math.abs(forwardPose.rightLegX)).toBeGreaterThan(0.15);
-    expect(Math.sign(forwardPose.rightLegX)).toBe(-Math.sign(backPose.rightLegX));
+    expect(Math.abs(peakForward)).toBeGreaterThan(0.45);
+    expect(Math.sign(forwardAtPeak)).toBe(-Math.sign(backAtPeak));
     const strafe = new PlayerVisualAnimator();
     let side = strafe.advance(1 / 60, { ...idle, velocityX: 4, velocityZ: 0, movementSpeed: 4 });
     for (let i = 0; i < 18; i += 1) {
@@ -135,6 +144,40 @@ describe('locomotion gait', () => {
     expect(Math.abs(pose.bodyYaw)).toBeGreaterThan(0.2);
     expect(Math.abs(pose.bodyYaw)).toBeLessThan(Math.PI);
     expect(Math.abs(pose.headYaw)).toBeLessThanOrEqual(72 * Math.PI / 180 + 1e-6);
+  });
+
+  it('keeps about 2.14 step cycles per second at the new ground speed across frame rates', () => {
+    expect(LOCOMOTION_RADIANS_PER_BLOCK).toBe(2.4);
+    const expected = (PLAYER_MOVE_SPEED * LOCOMOTION_RADIANS_PER_BLOCK) / (Math.PI * 2);
+    expect(expected).toBeGreaterThan(2.05);
+    expect(expected).toBeLessThan(2.25);
+    for (const fps of [12, 30, 60, 144]) {
+      const cycle = new LocomotionCycle();
+      const dt = 1 / fps;
+      let previous = 0;
+      let rises = 0;
+      const seconds = 3;
+      for (let frame = 0; frame < fps * seconds; frame += 1) {
+        const pose = cycle.advance({
+          deltaSeconds: dt,
+          yaw: 0,
+          vx: 0,
+          vz: -PLAYER_MOVE_SPEED,
+          onGround: true,
+          sneaking: false,
+          sprinting: false,
+          verticalVelocity: 0,
+          knocked: false,
+          seated: false,
+        });
+        if (frame > fps && previous <= 0 && pose.rightLegX > 0) rises += 1;
+        previous = pose.rightLegX;
+      }
+      const measured = rises / (seconds - 1);
+      expect(measured).toBeGreaterThan(1.9);
+      expect(measured).toBeLessThan(2.4);
+    }
+    expect(FIRST_PERSON_SWING_DURATION).toBe(0.3);
   });
 
   it('updates 100 models for one second of frames without depending on a network packet', () => {

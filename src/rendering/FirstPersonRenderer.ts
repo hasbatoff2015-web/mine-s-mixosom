@@ -52,6 +52,7 @@ import {
   FIRST_PERSON_SWING_DURATION,
   SwingAnimationState,
 } from './swingAnimation';
+import { LOCOMOTION_RADIANS_PER_BLOCK } from './player/locomotionPose';
 
 export interface FirstPersonFrameState {
   visible: boolean;
@@ -255,7 +256,7 @@ export class FirstPersonRenderer {
     const targetWalk = bobbing ? THREE.MathUtils.clamp(state.movementSpeed / 4.3, 0, 1) : 0;
     this.walkStrength += (targetWalk - this.walkStrength) * Math.min(1, delta * 12);
     const step = Math.min(Math.max(0, state.movementSpeed) * delta, 0.6);
-    if (bobbing) this.walkPhase += step * 5.1;
+    if (bobbing) this.walkPhase += step * LOCOMOTION_RADIANS_PER_BLOCK;
     const sprintFactor = state.sprinting ? 1.15 : 1;
     const strafe = THREE.MathUtils.clamp(state.strafe ?? 0, -1, 1);
     const bobX = Math.sin(this.walkPhase) * 0.022 * this.walkStrength * sprintFactor + strafe * 0.012 * this.walkStrength;
