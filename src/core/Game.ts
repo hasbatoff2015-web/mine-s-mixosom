@@ -713,7 +713,7 @@ export class Game {
   private readonly ui: GameUI;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(75, 1, 0.05, 650);
+  private readonly camera = new THREE.PerspectiveCamera(85, 1, 0.05, 650);
   private readonly lifecycle = new GameLifecycleManager();
   private readonly audio = new AudioManager();
   private readonly worldStore = new IdbWorldStore();

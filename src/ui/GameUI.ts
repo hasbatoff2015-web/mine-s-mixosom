@@ -558,7 +558,7 @@ export class GameUI {
   private effectsHtml = '';
   private playInfoText = '';
   private playInfo: HTMLElement;
-  private settings = { volume: 0.7, sensitivity: 0.0022, renderDistance: 4, fov: 75, clouds: true };
+  private settings = { volume: 0.7, sensitivity: 0.0022, renderDistance: 4, fov: 85, clouds: true };
   private itemIconResolver?: (itemId: string) => string;
   private onScreenEscape?: () => void;
   private onlineActions?: OnlineServersActions;
