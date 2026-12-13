@@ -40,7 +40,9 @@ describe('authoritative remote action presentation', () => {
     expect(view.lastRenderTick).toBeUndefined();
     view.applySnapshot(info, 150, 12);
     const pose = view.interpolate(150, 0.016);
-    expect(pose?.renderTick).toBe(10);
+    expect(pose?.clockTick).toBe(10);
+    expect(pose?.mode).toBe('hold');
+    expect(pose?.renderTick).toBe(12);
     expect(view.lastRenderTick).toBe(pose?.renderTick);
     view.reset(info, 200);
     expect(view.lastRenderTick).toBeUndefined();
