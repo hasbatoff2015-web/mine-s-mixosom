@@ -48,12 +48,34 @@ function nameplateStyleFrom(value: unknown): { prefix?: string; prefixColor?: st
   };
 }
 
+export interface RemoteHurtFlashEvent {
+  readonly hurtSeq: number;
+  readonly serverTick: number;
+  readonly renderTick: number;
+  /** Positive = fired slightly after the knockback tick; negative = fired early. */
+  readonly alignmentMs: number;
+}
+
 export interface RemotePlayerViewOptions {
   readonly visual: PlayerVisual;
   readonly world: VoxelWorld;
   readonly onMining?: (id: string, mining: PlayerPresentationState['mining'], now: number) => void;
   readonly onRemove?: (id: string) => void;
+  readonly onHurtFlash?: (id: string, event: RemoteHurtFlashEvent) => void;
 }
+
+interface PendingRemoteHurt {
+  readonly tick: number;
+  readonly hurtSeq: number;
+}
+
+interface PendingRemoteSwing {
+  readonly tick: number;
+  readonly swingSeq: number;
+}
+
+const MAX_PENDING_REMOTE_EVENTS = 16;
+const TICK_DURATION_MS = 50;
 
 export class RemotePlayerView {
   readonly group = new THREE.Group();
@@ -68,7 +90,12 @@ export class RemotePlayerView {
   private presentationTick = -1;
   private presentationReceivedAt = 0;
   private swingSeq = 0;
+  private triggeredSwingSeq = 0;
   private hurtSeq = 0;
+  private triggeredHurtSeq = 0;
+  private readonly pendingHurts: PendingRemoteHurt[] = [];
+  private readonly pendingSwings: PendingRemoteSwing[] = [];
+  private pendingDeathTick: number | null = null;
   private emoteId: EmoteId | null = null;
   private emoteSeq = 0;
   private emoteElapsed = 0;
@@ -117,11 +144,16 @@ export class RemotePlayerView {
     this.group.position.set(info.x, info.y, info.z);
     this.visual.animator.reset(info.yaw);
     this.deathSeconds = info.dead === true ? 0 : -1;
+    this.pendingDeathTick = null;
     this.presentationTick = -1;
     this.presentation = info.presentation ?? IDLE_PLAYER_PRESENTATION;
     this.presentationReceivedAt = _now;
     this.swingSeq = this.presentation.swingSeq;
+    this.triggeredSwingSeq = this.swingSeq;
     this.hurtSeq = presentationHurtSeq(this.presentation);
+    this.triggeredHurtSeq = this.hurtSeq;
+    this.pendingHurts.length = 0;
+    this.pendingSwings.length = 0;
     this.emoteId = isEmoteId(this.presentation.emote) ? this.presentation.emote : null;
     this.emoteSeq = this.presentation.emoteSeq ?? 0;
     this.emoteElapsed = 0;
@@ -167,6 +199,24 @@ export class RemotePlayerView {
     });
   }
 
+  private triggerRemoteSwing(swingSeq: number): void {
+    if (swingSeq <= this.triggeredSwingSeq) return;
+    this.triggeredSwingSeq = swingSeq;
+    this.visual.swing();
+  }
+
+  private triggerRemoteHurtFlash(hurtSeq: number, serverTick: number, renderTick: number): void {
+    if (hurtSeq <= this.triggeredHurtSeq) return;
+    this.triggeredHurtSeq = hurtSeq;
+    this.visual.triggerHurtFlash();
+    this.options.onHurtFlash?.(this.id, {
+      hurtSeq,
+      serverTick,
+      renderTick,
+      alignmentMs: (renderTick - serverTick) * TICK_DURATION_MS,
+    });
+  }
+
   applySnapshot(snapshot: PlayerSnapshot | RemotePlayerInfo, now = 0, tick?: number): void {
     this.spectator = 'gamemode' in snapshot && snapshot.gamemode === 'spectator';
     if (tick === undefined || !Number.isInteger(tick)) return;
@@ -176,14 +226,40 @@ export class RemotePlayerView {
     this.presentationReceivedAt = now;
     const dead = 'dead' in snapshot && snapshot.dead === true;
     const next = snapshot.presentation ?? IDLE_PLAYER_PRESENTATION;
+    const deferToRenderTimeline = this.lastRenderedPose !== undefined
+      && tick > this.lastRenderedPose.renderTick + 1e-4;
     if (dead) {
-      if (this.deathSeconds < 0) this.deathSeconds = 0;
+      if (this.deathSeconds < 0) {
+        if (deferToRenderTimeline) {
+          this.pendingDeathTick = this.pendingDeathTick === null
+            ? tick
+            : Math.min(this.pendingDeathTick, tick);
+        } else {
+          this.deathSeconds = 0;
+          this.pendingDeathTick = null;
+        }
+      }
     } else {
       this.deathSeconds = -1;
-      if (next.swingSeq > this.swingSeq) this.visual.swing();
+      this.pendingDeathTick = null;
+      if (next.swingSeq > this.swingSeq) {
+        if (deferToRenderTimeline) {
+          if (this.pendingSwings.length >= MAX_PENDING_REMOTE_EVENTS) this.pendingSwings.shift();
+          this.pendingSwings.push({ tick, swingSeq: next.swingSeq });
+        } else {
+          this.triggerRemoteSwing(next.swingSeq);
+        }
+      }
     }
     const nextHurt = presentationHurtSeq(next);
-    if (nextHurt > this.hurtSeq) this.visual.triggerHurtFlash();
+    if (nextHurt > this.hurtSeq) {
+      if (deferToRenderTimeline) {
+        if (this.pendingHurts.length >= MAX_PENDING_REMOTE_EVENTS) this.pendingHurts.shift();
+        this.pendingHurts.push({ tick, hurtSeq: nextHurt });
+      } else {
+        this.triggerRemoteHurtFlash(nextHurt, tick, this.lastRenderedPose?.renderTick ?? tick);
+      }
+    }
     this.swingSeq = Math.max(this.swingSeq, next.swingSeq);
     this.hurtSeq = Math.max(this.hurtSeq, nextHurt);
     const nextEmote = !dead && isEmoteId(next.emote) ? next.emote : null;
@@ -225,6 +301,28 @@ export class RemotePlayerView {
       foodUseProgress: actions.foodUseProgress,
     };
     const pose = this.buffer.sample(now);
+    if (pose) {
+      if (this.pendingDeathTick !== null && pose.renderTick >= this.pendingDeathTick) {
+        if (this.deathSeconds < 0) this.deathSeconds = 0;
+        this.pendingDeathTick = null;
+      }
+      let dueSwingSeq = -1;
+      while (this.pendingSwings.length > 0 && this.pendingSwings[0]!.tick <= pose.renderTick) {
+        const entry = this.pendingSwings.shift()!;
+        if (entry.swingSeq > dueSwingSeq) dueSwingSeq = entry.swingSeq;
+      }
+      if (dueSwingSeq > this.triggeredSwingSeq && this.deathSeconds < 0) {
+        this.triggerRemoteSwing(dueSwingSeq);
+      }
+      let dueHurt: PendingRemoteHurt | undefined;
+      while (this.pendingHurts.length > 0 && this.pendingHurts[0]!.tick <= pose.renderTick) {
+        const entry = this.pendingHurts.shift()!;
+        if (!dueHurt || entry.hurtSeq > dueHurt.hurtSeq) dueHurt = entry;
+      }
+      if (dueHurt) {
+        this.triggerRemoteHurtFlash(dueHurt.hurtSeq, dueHurt.tick, pose.renderTick);
+      }
+    }
     const dying = this.deathSeconds >= 0;
     if (dying) this.deathSeconds += Math.max(0, deltaSeconds);
     const deathProgress = dying ? humanoidDeathProgress(this.deathSeconds) : 0;
@@ -321,6 +419,9 @@ export class RemotePlayerView {
 
   dispose(): void {
     this.options.onRemove?.(this.id);
+    this.pendingHurts.length = 0;
+    this.pendingSwings.length = 0;
+    this.pendingDeathTick = null;
     this.buffer.reset();
     this.chatBubble.dispose();
     this.nameplate.dispose();

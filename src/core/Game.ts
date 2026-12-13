@@ -455,6 +455,7 @@ import { FireworkVisuals } from '../rendering/FireworkVisuals';
 import { DUEL_BURST_LIFE_SCALE, DUEL_BURST_PARTICLE_SIZE, DUEL_BURST_VELOCITY_SCALE } from '../../shared/duels';
 import { applyDuelStartLook } from '../net/duelStartLook';
 import { TotemParticles } from '../rendering/TotemParticles';
+import { CombatHitParticles } from '../rendering/CombatHitParticles';
 import { NetherAshParticles } from '../rendering/NetherAshParticles';
 import { applyNetworkBlockChanges, URGENT_MUTATION_MESH_BUDGET_MS, URGENT_MUTATION_MESH_LIMIT } from '../world/networkBlockUpdates';
 import { shouldClearLocalFoodUseFromSnapshot } from '../net/onlineConsumableUse';
@@ -508,6 +509,7 @@ export interface GameSession {
   fireworks: FireworkManager;
   fireworkVisuals: FireworkVisuals;
   totemParticles: TotemParticles;
+  combatParticles: CombatHitParticles;
   minecarts: MinecartManager;
   entityHost: ThreeEntityHost;
   ridingCartId?: string;
@@ -1599,6 +1601,9 @@ export class Game {
       world: session.world,
       onMining: (id, mining, now) => session.worldRenderer.remoteBreaking.setBreaker(id, mining, now),
       onRemove: (id) => session.worldRenderer.remoteBreaking.removeBreaker(id),
+      onHurtFlash: (_id, event) => {
+        if (this.pvpDiag.enabled) this.pvpDiag.noteHurtFlashAlignment(event.alignmentMs);
+      },
     }, performance.now());
     session.online.remotes.set(info.id, view);
     this.scene.add(view.group);
@@ -1718,6 +1723,7 @@ export class Game {
       case 'health': {
         const previous = {
           health: session.survival.health,
+          absorption: session.survival.absorption,
           dead: session.survival.dead,
         };
         session.survival.restore({
@@ -1744,7 +1750,9 @@ export class Game {
             );
           }
         }
-        if (message.health < previous.health - 0.01) {
+        const prevEffectiveHealth = previous.health + previous.absorption;
+        const nextEffectiveHealth = message.health + message.absorption;
+        if (nextEffectiveHealth < prevEffectiveHealth - 0.01) {
           this.hurt.trigger(performance.now(), { periodic: false });
           this.playLocal('player.hurt');
         }
@@ -4102,6 +4110,8 @@ export class Game {
     this.scene.add(fireworkVisuals.group);
     const totemParticles = new TotemParticles();
     this.scene.add(totemParticles.group);
+    const combatParticles = new CombatHitParticles();
+    this.scene.add(combatParticles.group);
     const playerVisual = new PlayerVisual(
       this.playerSkins,
       this.playerSkinGeometries,
@@ -4139,6 +4149,7 @@ export class Game {
       fireworks,
       fireworkVisuals,
       totemParticles,
+      combatParticles,
       minecarts,
       entityHost,
       redstone,
@@ -5558,6 +5569,7 @@ export class Game {
         performance.now(),
       );
       this.session.totemParticles.update(rawElapsed);
+      this.session.combatParticles.update(rawElapsed);
       updateSharedFireAnimation(rawElapsed);
       this.session.mobs.advanceDeathVisuals(rawElapsed);
       const eye = this.session.player.eyePosition();
@@ -6431,7 +6443,18 @@ export class Game {
             }
             session.survival.recordAttack();
           }
-          if (accepted) this.playWorld('combat.hit', mobTarget.mob.position.x, mobTarget.mob.position.y + 0.9, mobTarget.mob.position.z);
+          if (accepted) {
+            this.playWorld('combat.hit', mobTarget.mob.position.x, mobTarget.mob.position.y + 0.9, mobTarget.mob.position.z, {
+              pitch: result.critical ? 1.12 : 1.0,
+            });
+            if (result.critical) {
+              session.combatParticles.burst(
+                mobTarget.mob.position.x,
+                mobTarget.mob.position.y + 1.05,
+                mobTarget.mob.position.z,
+              );
+            }
+          }
         }
       }
     } else if (attack?.kind === 'minecart') {
@@ -6475,12 +6498,62 @@ export class Game {
     }
   }
 
+  private resolveFeedbackPosition(
+    session: GameSession,
+    decision: CombatFeedbackDecision,
+  ): { readonly x: number; readonly y: number; readonly z: number } {
+    if (decision.targetId) {
+      if (decision.targetKind === 'player') {
+        const remote = session.online?.remotes.get(decision.targetId);
+        if (remote) {
+          return {
+            x: remote.group.position.x,
+            y: remote.group.position.y + 0.9,
+            z: remote.group.position.z,
+          };
+        }
+      } else if (decision.targetKind === 'mob') {
+        const mob = session.mobs.get(decision.targetId);
+        if (mob) {
+          return {
+            x: mob.position.x,
+            y: mob.position.y + 0.9,
+            z: mob.position.z,
+          };
+        }
+      }
+    }
+    const eye = session.player.eyePosition();
+    const yaw = this.input?.yaw ?? session.player.yaw;
+    const pitch = this.input?.pitch ?? session.player.pitch;
+    const cosPitch = Math.cos(pitch);
+    return {
+      x: eye.x - Math.sin(yaw) * cosPitch * 1.5,
+      y: eye.y + Math.sin(pitch) * 1.5,
+      z: eye.z - Math.cos(yaw) * cosPitch * 1.5,
+    };
+  }
+
   private applyCombatFeedback(
-    _session: GameSession,
-    _decision: CombatFeedbackDecision,
-    _nowMs: number,
+    session: GameSession,
+    decision: CombatFeedbackDecision,
+    nowMs: number,
   ): void {
-    // Wired to audio + crit particles in the visual/audio coordination pass.
+    if (!decision.shouldPlayHitSound && !decision.shouldSpawnCritParticles) return;
+    const targetPos = this.resolveFeedbackPosition(session, decision);
+    if (decision.shouldPlayHitSound) {
+      this.playWorld('combat.hit', targetPos.x, targetPos.y, targetPos.z, {
+        pitch: decision.soundPitch,
+        volume: decision.soundVolume,
+      });
+    }
+    if (decision.shouldSpawnCritParticles) {
+      session.combatParticles?.burst(targetPos.x, targetPos.y + 0.15, targetPos.z);
+    }
+    if (this.pvpDiag.enabled) {
+      const doneMs = typeof performance !== 'undefined' ? performance.now() : nowMs;
+      this.pvpDiag.noteConfirmToFeedback(Math.max(0, doneMs - nowMs));
+    }
   }
 
   private triggerLocalSwing(session: GameSession): void {
@@ -8149,6 +8222,7 @@ export class Game {
     this.session.arrows.dispose();
     this.session.fireworkVisuals.dispose();
     this.session.totemParticles.dispose();
+    this.session.combatParticles.dispose();
     this.session.fireworks.clear();
     this.session.minecarts.dispose();
     this.session.mobs.dispose();

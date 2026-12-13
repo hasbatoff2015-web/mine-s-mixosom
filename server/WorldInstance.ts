@@ -120,6 +120,7 @@ import type {
   WorldModifications,
   ServerChatMessage,
   NetworkHologram,
+  WorldSoundEvent,
 } from '../shared/protocol';
 import { MAX_CHAT_LENGTH } from '../shared/config';
 import {
@@ -5559,6 +5560,7 @@ export class WorldInstance {
         presentedEye: action.eyeAlpha !== undefined,
         clickLook: clickLookFromAction(action, attackerPose),
         itemSlot: slot.value,
+        suppressAttackerWorldSound: true,
         target: {
           kind: 'player',
           player: target,
@@ -5590,6 +5592,7 @@ export class WorldInstance {
         presentedEye: action.eyeAlpha !== undefined,
         clickLook: clickLookFromAction(action, attackerPose),
         itemSlot: slot.value,
+        suppressAttackerWorldSound: true,
         target: {
           kind: 'mob',
           mob,
@@ -5610,6 +5613,7 @@ export class WorldInstance {
       attackerPose,
       clickLook: clickLookFromAction(action, attackerPose),
       itemSlot: slot.value,
+      suppressAttackerWorldSound: true,
       allowCurrentPlayerTargets: false,
       presentedEye: action.eyeAlpha !== undefined,
       cartId: action.cartId,
@@ -6749,11 +6753,23 @@ export class WorldInstance {
       }
       const worldSounds = gameplay.consumeWorldSounds();
       for (const player of listeners) {
-        const hearable = worldSounds.filter((sound) => listenerHearsWorldSound(
-          player.controller.position,
-          sound,
-          worldSoundMaxDistance(sound.event),
-        ));
+        const hearable: WorldSoundEvent[] = [];
+        for (const sound of worldSounds) {
+          if (sound.excludePlayerIds?.includes(player.id)) continue;
+          if (!listenerHearsWorldSound(
+            player.controller.position,
+            sound,
+            worldSoundMaxDistance(sound.event),
+          )) continue;
+          hearable.push({
+            event: sound.event,
+            x: sound.x,
+            y: sound.y,
+            z: sound.z,
+            ...(sound.pitch !== undefined ? { pitch: sound.pitch } : {}),
+            ...(sound.volume !== undefined ? { volume: sound.volume } : {}),
+          });
+        }
         if (hearable.length > 0) this.sendTo(player, { type: 'world_sound', sounds: hearable });
       }
     }

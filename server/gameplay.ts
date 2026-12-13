@@ -250,6 +250,16 @@ export interface SequencedMeleeOptions {
    * Geometry stays on `attackerPose`; this does not trust a client item id.
    */
   readonly itemSlot?: number;
+  /**
+   * When true, the attacker plays authoritative melee feedback directly from
+   * `action_result`, so omit the attacker from the broadcast `combat.hit`
+   * world sound to eliminate duplicate audio.
+   */
+  readonly suppressAttackerWorldSound?: boolean;
+}
+
+export interface ServerWorldSoundEvent extends WorldSoundEvent {
+  readonly excludePlayerIds?: readonly string[];
 }
 
 export class ServerGameplay {
@@ -313,7 +323,7 @@ export class ServerGameplay {
   private readonly tmpEye = new Vec3();
   private readonly tmpDir = new Vec3();
   private readonly pendingEntityEvents: NetworkEntityEvent[] = [];
-  private readonly pendingWorldSounds: WorldSoundEvent[] = [];
+  private readonly pendingWorldSounds: ServerWorldSoundEvent[] = [];
 
   constructor(
     readonly world: VoxelWorld,
@@ -421,7 +431,7 @@ export class ServerGameplay {
     return events;
   }
 
-  consumeWorldSounds(): WorldSoundEvent[] {
+  consumeWorldSounds(): ServerWorldSoundEvent[] {
     return this.pendingWorldSounds.splice(0);
   }
 
@@ -430,7 +440,11 @@ export class ServerGameplay {
     x: number,
     y: number,
     z: number,
-    options?: { readonly pitch?: number; readonly volume?: number },
+    options?: {
+      readonly pitch?: number;
+      readonly volume?: number;
+      readonly excludePlayerIds?: readonly string[];
+    },
   ): void {
     if (this.pendingWorldSounds.length >= 32) return;
     this.pendingWorldSounds.push({
@@ -440,6 +454,9 @@ export class ServerGameplay {
       z,
       ...(options?.pitch !== undefined ? { pitch: options.pitch } : {}),
       ...(options?.volume !== undefined ? { volume: options.volume } : {}),
+      ...(options?.excludePlayerIds && options.excludePlayerIds.length > 0
+        ? { excludePlayerIds: options.excludePlayerIds }
+        : {}),
     });
   }
 
@@ -1445,7 +1462,13 @@ export class ServerGameplay {
       if (occluded(distance)) {
         return { result: 'occluded', distance, ...timeline };
       }
-      const outcome = this.meleePlayerDetailed(player, target, options.attackerPose, options.itemSlot);
+      const outcome = this.meleePlayerDetailed(
+        player,
+        target,
+        options.attackerPose,
+        options.itemSlot,
+        options.suppressAttackerWorldSound,
+      );
       return { ...outcome, distance, ...timeline };
     }
 
@@ -1459,7 +1482,17 @@ export class ServerGameplay {
       if (occluded(distance)) {
         return { result: 'occluded', distance, ...timeline };
       }
-      return { ...this.meleeMobDetailed(player, targetMob, options.attackerPose, options.itemSlot), distance, ...timeline };
+      return {
+        ...this.meleeMobDetailed(
+          player,
+          targetMob,
+          options.attackerPose,
+          options.itemSlot,
+          options.suppressAttackerWorldSound,
+        ),
+        distance,
+        ...timeline,
+      };
     }
 
     if (options?.presentedEye && !options.cartId) return { result: 'miss' };
@@ -1474,7 +1507,17 @@ export class ServerGameplay {
       && (!cartHit || playerHit.distance <= cartHit.distance)
       && (!blockHit || playerHit.distance < blockHit.distance);
     if (playerCloser && playerHit) {
-      return { ...this.meleePlayerDetailed(player, playerHit.player), targetId: playerHit.player.id, distance: playerHit.distance };
+      return {
+        ...this.meleePlayerDetailed(
+          player,
+          playerHit.player,
+          options?.attackerPose,
+          options?.itemSlot,
+          options?.suppressAttackerWorldSound,
+        ),
+        targetId: playerHit.player.id,
+        distance: playerHit.distance,
+      };
     }
     const attack = resolvePlayerAttackTarget(blockHit, cartHit, mobHit, player.ridingCartId);
     if (options?.presentedEye) {
@@ -1482,7 +1525,17 @@ export class ServerGameplay {
       if (occluded(attack.distance)) return { result: 'occluded', distance: attack.distance };
     }
     if (attack?.kind === 'mob' && mobHit) {
-      return { ...this.meleeMobDetailed(player, mobHit.mob, options?.attackerPose), targetId: mobHit.mob.id, distance: mobHit.distance };
+      return {
+        ...this.meleeMobDetailed(
+          player,
+          mobHit.mob,
+          options?.attackerPose,
+          options?.itemSlot,
+          options?.suppressAttackerWorldSound,
+        ),
+        targetId: mobHit.mob.id,
+        distance: mobHit.distance,
+      };
     }
     if (attack?.kind === 'minecart') {
       const cartId = attack.cart.id;
@@ -2131,6 +2184,7 @@ export class ServerGameplay {
     mob: MobEntity,
     pose?: CombatPoseSample,
     itemSlot?: number,
+    suppressAttackerWorldSound = false,
   ): Omit<CombatActionDiagnostics, 'distance' | 'targetId' | 'requestedRenderTick' | 'resolvedRenderTick' | 'rewindTicks'> {
     const selectedSlot = itemSlot ?? pose?.selectedSlot ?? attacker.selectedSlot;
     const stack = attacker.inventory.getSlot(selectedSlot);
@@ -2167,7 +2221,13 @@ export class ServerGameplay {
     }
     completeMeleeAttack(result, accepted, attacker.controller);
     if (accepted) {
-      this.emitWorldSound('combat.hit', mob.position.x, mob.position.y + 0.9, mob.position.z);
+      this.emitWorldSound(
+        'combat.hit',
+        mob.position.x,
+        mob.position.y + 0.9,
+        mob.position.z,
+        suppressAttackerWorldSound ? { excludePlayerIds: [attacker.id] } : undefined,
+      );
     }
     if (accepted && attacker.gamemode === 'survival') {
       if (stack && result.profile.durabilityCost > 0) {
@@ -2202,6 +2262,7 @@ export class ServerGameplay {
     victim: GameplayPlayer,
     pose?: CombatPoseSample,
     itemSlot?: number,
+    suppressAttackerWorldSound = false,
   ): Omit<CombatActionDiagnostics, 'distance' | 'targetId' | 'requestedRenderTick' | 'resolvedRenderTick' | 'rewindTicks'> {
     const selectedSlot = itemSlot ?? pose?.selectedSlot ?? attacker.selectedSlot;
     const stack = attacker.inventory.getSlot(selectedSlot);
@@ -2232,7 +2293,10 @@ export class ServerGameplay {
     completeMeleeAttack(result, accepted, attacker.controller);
     if (accepted) {
       const pos = victim.controller.position;
-      this.emitWorldSound('combat.hit', pos.x, pos.y + 0.9, pos.z);
+      const excludePlayerIds = suppressAttackerWorldSound
+        ? [attacker.id, victim.id]
+        : [victim.id];
+      this.emitWorldSound('combat.hit', pos.x, pos.y + 0.9, pos.z, { excludePlayerIds });
     }
     if (accepted && attacker.gamemode === 'survival') {
       if (stack && result.profile.durabilityCost > 0) {
