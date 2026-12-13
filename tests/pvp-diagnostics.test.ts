@@ -218,7 +218,7 @@ describe('PvP session diagnostics', () => {
 
     const json = diag.toJson(0);
     const parsed = JSON.parse(json) as { schemaVersion: number; attacks: { results: { hit: number } } };
-    expect(parsed.schemaVersion).toBe(2);
+    expect(parsed.schemaVersion).toBe(3);
     expect(parsed.attacks.results.hit).toBe(1);
     expect(json).not.toContain('sessionToken');
     expect(json).not.toContain('Authorization');
@@ -277,6 +277,23 @@ describe('PvP session diagnostics', () => {
     expect(afterReset.movement.postKnockbackXzCorrections).toBe(0);
     expect(afterReset.movement.corrections).toBe(0);
     expect(afterReset.recentReconciles).toHaveLength(0);
+  });
+
+  it('counts each melee knockback sequence even while the boolean stays true', () => {
+    const diag = new PvpDiagnosticsCollector({ enabled: true });
+    diag.reset(0);
+    const base = {
+      kind: 'accepted' as const,
+      rejectReason: 'none' as const,
+      error: { xz: 0, y: 0, speed: 0, distSq: 0 },
+      snapshotMeleeKnockback: true,
+    };
+    diag.noteReconcile({ ...base, snapshotMeleeKnockbackSeq: 1, serverTick: 1 });
+    diag.noteReconcile({ ...base, snapshotMeleeKnockbackSeq: 1, serverTick: 2 });
+    diag.noteReconcile({ ...base, snapshotMeleeKnockbackSeq: 3, serverTick: 3 });
+    const report = diag.snapshot(10);
+    expect(report.movement.knockbackImpulses).toBe(2);
+    expect(report.movement.knockbackImpulsesBasis).toBe('melee_knockback_seq');
   });
 
   it('bounds memory and remains fast under high click frequency (5000 rapid clicks)', () => {
