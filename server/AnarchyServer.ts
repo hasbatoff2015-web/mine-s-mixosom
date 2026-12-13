@@ -1,3 +1,4 @@
+import { canObserve } from './playerInterest';
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
 import {
   AnnouncementUploadGate,
@@ -541,7 +542,7 @@ export class AnarchyServer {
     this.supersedeOtherSockets(player.id, socket);
     this.refreshActiveSocketCount(player.id);
     const others = this.world.connectedPlayers()
-      .filter((other) => other.id !== player.id && other.dimension === player.dimension)
+      .filter((other) => other.id !== player.id && canObserve(player, other))
       .map((other) => other.remoteInfo());
     const welcomeStarted = performance.now();
     const welcome: ServerWelcomeMessage = {
@@ -590,9 +591,10 @@ export class AnarchyServer {
     // Resume after disconnect still needs a full remoteInfo (appearance, fire,
     // pose). `player_appearance` alone no-ops on clients that already ran
     // player_left and would then spawn from player_state with the default skin.
+    const joined = player.remoteInfo();
     for (const other of this.world.connectedPlayers()) {
-      if (other.id !== player.id && other.dimension === player.dimension) {
-        this.world.sendTo(other, { type: 'player_joined', player: player.remoteInfo() });
+      if (other.id !== player.id && canObserve(other, player)) {
+        this.world.sendTo(other, { type: 'player_joined', player: joined });
       }
     }
     this.world.broadcast({

@@ -554,6 +554,7 @@ interface ParkedDimension {
 
 export interface OnlineAnarchySession {
   client: AnarchyClient;
+  population?: number;
   playerId: string;
   remotes: Map<string, RemotePlayerView>;
   buyers: Map<string, BuyerNpcView>;
@@ -1507,6 +1508,7 @@ export class Game {
       online: {
         client,
         playerId: welcome.playerId,
+        population: welcome.online,
         remotes,
         buyers,
         interpolator: new EntityInterpolationBuffer(),
@@ -2009,6 +2011,7 @@ export class Game {
         }
         return;
       case 'status':
+        session.online.population = message.online;
         return;
       default:
         return;
@@ -8140,7 +8143,7 @@ export class Game {
       ...(debug ? { debug } : {}),
       boss: this.megaZombieHud(session),
       playInfo: formatPlayInfo(
-        session.online ? session.online.remotes.size + 1 : 1,
+        session.online?.population ?? 1,
         session.player.position.x,
         session.player.position.y,
         session.player.position.z,

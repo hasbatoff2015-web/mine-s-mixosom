@@ -1,3 +1,4 @@
+import { canObserve } from './playerInterest';
 import { replicatePlayers } from './playerReplication';
 import { join } from 'node:path';
 import { AnnouncementLibrary } from './announcements/library';
@@ -4489,6 +4490,7 @@ export class WorldInstance {
     this.closeInvseeInvolving(player.id);
     this.events.emit('playerQuit', { playerId: player.id, name: player.name });
     this.broadcast({ type: 'player_left', playerId: player.id }, playerId);
+    this.broadcast({ type: 'status', online: this.onlineCount(), maxPlayers: this.config.maxPlayers });
     this.notifyFriendsOfPresence(player, 'left');
     if (persist) {
       this.storedPlayers[player.id] = this.toStored(player);
@@ -7503,9 +7505,14 @@ export class WorldInstance {
       player.portalChannelStartedAt = undefined;
       player.portalCountdown = null;
       player.restingBed = undefined;
-      this.broadcastDimension(dimension, { type: 'player_joined', player: player.remoteInfo() }, player.id);
     }
     const moved = this.hardRelocatePlayer(player, x, y, z, look);
+    if (from !== dimension) {
+      const joined = player.remoteInfo();
+      for (const other of this.connectedPlayers()) {
+        if (other !== player && canObserve(other, player)) this.sendTo(other, { type: 'player_joined', player: joined });
+      }
+    }
     this.sendDimensionState(player);
     this.sendPlayerHolograms(player);
     this.sendAnnouncementBoards(player);
