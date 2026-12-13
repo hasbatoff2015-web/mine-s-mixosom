@@ -6,6 +6,7 @@ import { MAX_SKIPPED_RANGES_PER_SNAPSHOT, recordDroppedRange } from '../shared/c
 import type { PlayerSnapshot } from '../shared/protocol';
 import {
   createPredictionBuffer,
+  coalesceLocalSnapshot,
   discardCompactedPrediction,
   discardSkippedPredictions,
   inspectPredictedPlayer,
@@ -493,5 +494,35 @@ describe('skipped-range overflow suffix', () => {
     for (let seq = overflow!.fromCommandSeq; seq <= overflow!.toCommandSeq; seq += 1) {
       expect(queue.isQueued(seq)).toBe(false);
     }
+  });
+});
+
+describe('multiple local states between two fixed steps', () => {
+  it('coalesces exact one-shot skips including overflow while keeping the jump and latest KB state', () => {
+    const buffer = predictionEntries(1, 40, 18);
+    let local: PlayerSnapshot | undefined;
+    for (let seq = 1; seq <= 23; seq += 2) {
+      local = coalesceLocalSnapshot(buffer, local, {
+        movementEpoch: 4, queueSkippedRanges: [{ fromCommandSeq: seq, toCommandSeq: seq }],
+        queueSkippedOverflow: { fromCommandSeq: 30, toCommandSeq: 35 },
+      } as PlayerSnapshot);
+    }
+    const newest = { movementEpoch: 4, meleeKnockback: true } as PlayerSnapshot;
+    local = coalesceLocalSnapshot(buffer, local, newest);
+    inspectPredictedPlayer(buffer, local);
+    expect(buffer.entries.map(e => e.seq)).toEqual([
+      2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 25, 26, 27, 28, 29, 36, 37, 38, 39, 40,
+    ]);
+    expect(buffer.entries.find(e => e.seq === 18)?.input.jump).toBe(true);
+    expect(local.meleeKnockback).toBe(true);
+    expect(newest.queueSkippedRanges).toBeUndefined();
+  });
+
+  it('drops earlier skips on epoch change and never carries an old ACK or impulse', () => {
+    const buffer = predictionEntries(1, 10, 4);
+    const old = { movementEpoch: 1, ackCommandSeq: 1, meleeKnockback: true,
+      queueCompacted: { fromCommandSeq: 2, toCommandSeq: 3 } } as PlayerSnapshot;
+    const latest = { movementEpoch: 2, ackCommandSeq: 7, meleeKnockback: false } as PlayerSnapshot;
+    expect(coalesceLocalSnapshot(buffer, old, latest)).toBe(latest);
   });
 });

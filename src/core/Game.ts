@@ -374,6 +374,7 @@ import {
   reconcilePredictedPlayer,
   resetPredictionBuffer,
   seedPredictionCheckpoint,
+  coalesceLocalSnapshot,
   overwriteLatestSlot,
   type PredictionBuffer,
   type ReconcileResult,
@@ -2051,6 +2052,7 @@ export class Game {
     this.input.yaw = message.yaw;
     this.input.pitch = message.pitch;
     this.syncLocalRenderFromPlayer();
+    online.pendingLocalSnapshot = undefined;
     online.movementEpoch = message.movementEpoch;
     resetPredictionBuffer(online.prediction);
     seedPredictionCheckpoint(online.prediction, session.player.captureMovementState(), -1);
@@ -2129,7 +2131,9 @@ export class Game {
       } else if (online.ignoreNetworkState) {
         motionProbe.note('skip:local-state');
       } else {
-        const queued = overwriteLatestSlot(online.pendingLocalSnapshot, { message, local });
+        const queued = overwriteLatestSlot(online.pendingLocalSnapshot, {
+          message, local: coalesceLocalSnapshot(online.prediction, online.pendingLocalSnapshot?.local, local),
+        });
         if (queued.overwritten) motionProbe.notePendingOverwrite();
         online.pendingLocalSnapshot = queued.value;
       }

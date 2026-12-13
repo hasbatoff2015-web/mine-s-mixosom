@@ -49,6 +49,7 @@ export {
   discardSkippedPredictions,
   consumeOldestPredTicks,
   extraAssignSite,
+  coalesceLocalSnapshot,
   overwriteLatestSlot,
   snapshotComparePath,
 } from './localPlayerPrediction';
