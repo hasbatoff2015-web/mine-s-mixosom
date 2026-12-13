@@ -50,7 +50,9 @@ function clients(port: number) {
     bots: any[] = [],
     outcomes: Record<string, number> = {},
     types: Record<string, number> = {};
-  const ack: number[] = [],
+  const regularAck: number[] = [],
+    delayedAck: number[] = [],
+    ack: number[] = [],
     action: number[] = [],
     joinMs: number[] = [],
     decode: number[] = [];
@@ -87,6 +89,8 @@ function clients(port: number) {
       other: null,
       last: 0,
       states: 0,
+      lastAck: 0,
+      requestedRespawn: false,
     };
     bots.push(b);
     ws.on('error', () => invalid++);
@@ -160,7 +164,10 @@ function clients(port: number) {
       states++;
       const seq = local.ackCommandSeq;
       if (b.clock.has(seq)) {
-        sample(ack, now() - b.clock.get(seq));
+        b.lastAck = now();
+        const latency = b.lastAck - b.clock.get(seq);
+        sample(ack, latency);
+        if (profile === 'slow') sample(i % 10 === 0 ? delayedAck : regularAck, latency);
         b.clock.delete(seq);
       }
     });
@@ -178,6 +185,16 @@ function clients(port: number) {
       const i = b.i,
         slow = profile === 'slow' && i % 10 === 0,
         a = b.local;
+      if (a.dead) {
+        if (!b.requestedRespawn) {
+          const message = JSON.stringify({ type: 'respawn' });
+          b.ws.send(message);
+          up += Buffer.byteLength(message);
+          b.requestedRespawn = true;
+        }
+        continue;
+      }
+      b.requestedRespawn = false;
       const jump = (steps + i) % 53 === 0;
       if (
         shouldHoldMovementCommand({
@@ -289,6 +306,8 @@ function clients(port: number) {
           invalid,
           states,
           active: bots.filter((b) => b.states > 0 && b.seq > 0 && b.local?.ackCommandSeq > 0).length,
+          recentAck: bots.filter((b) => b.lastAck > 0 && now() - b.lastAck <= 2000).length,
+          ...(profile === 'slow' ? { regularAck: stats(regularAck), delayedAck: stats(delayedAck) } : {}),
           ack: stats(ack),
           action: stats(action),
           decode: stats(decode),
@@ -371,6 +390,18 @@ async function run() {
   wrap(w.gameplay.farming, 'tick');
 
   wrap(w.gameplay, 'updateRedstone');
+  for (const name of ['processLighting', 'ensureChunkLighting', 'takeDueFluids']) wrap(w.world, name);
+  const lanes = new Map<string, [number, number, number]>();
+  let respawns = 0;
+  // Restart another round on the same training lane only AFTER normal client respawn.
+  const respawn = w.respawn.bind(w);
+  w.respawn = (p: any) => {
+    if (!respawn(p)) return false;
+    respawns++;
+    const lane = lanes.get(p.id);
+    if (lane && !w.hardRelocatePlayer(p, ...lane)) throw Error('cannot re-enter arena');
+    return true;
+  };
   const saveMs: number[] = [];
   const save = w.save.bind(w);
   w.save = async () => {
@@ -446,8 +477,9 @@ async function run() {
         if (profile !== 'explore')
           for (const dx of [-2, 2])
             for (let dz = 0; dz < 3; dz++) for (let y = 100; y <= 102; y++) add(x + dx, y, z + dz);
-        if (!w.hardRelocatePlayer(p, x + 0.5, 100, z + (i % 2 ? 0.31 : 2.69)))
-          throw Error('arena out of bounds');
+        const lane: [number, number, number] = [x + 0.5, 100, z + (i % 2 ? 0.31 : 2.69)];
+        if (dense || profile === 'mixed') lanes.set(p.id, lane);
+        if (!w.hardRelocatePlayer(p, ...lane)) throw Error('arena out of bounds');
         w.setView(p, Math.floor(x / 16), Math.floor(z / 16), radius);
       }
       w.world.applyBlockBatch([...floor.values()], { updateLighting: false });
@@ -477,13 +509,31 @@ async function run() {
     hist.enable();
     measuring = true;
     child.send('begin');
+    const previous = new Map<string, number>();
     function record() {
+      let advanced = 0,
+        living = 0,
+        poses = 0,
+        compacted = 0;
+      for (const p of w.connectedPlayers()) {
+        if (p.appliedCommandSeq > (previous.get(p.id) ?? 0)) advanced++;
+        previous.set(p.id, p.appliedCommandSeq);
+        if (!p.survival.dead) living++;
+        poses += p.combatPoseHistory.length;
+        compacted += p.commandQueue.compactedCommands;
+      }
       trend.push({
         ms: now() - start,
         tick: w.tickNumber,
         dropped: w.droppedTicksTotal,
         ...process.memoryUsage(),
         online: w.onlineCount(),
+        living,
+        advanced,
+        poses,
+        compacted,
+        respawns,
+        columns: w.chunkMemory('overworld').size,
         high,
         q,
         pending,
