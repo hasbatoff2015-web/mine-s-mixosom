@@ -123,3 +123,24 @@ it('preserves reliable ordering below the hard limit and closes stalled transpor
   expect(socket.readyState).toBe(3);
   expect(sent.length).toBe(2);
 });
+
+it('omits the owner at every offset in a shared crowd frame, including after a replacement', () => {
+  const crowd=Array.from({length:30},(_,i)=>actor('crowd'+i,i));
+  const decoders=new Map(crowd.map(a=>[a,new PlayerStreamDecoder()]));
+  for(let tick=1;tick<=5;tick++){
+    if(tick===4){
+      const guest=actor('new',4);
+      crowd[4]=guest;
+      decoders.set(guest,new PlayerStreamDecoder());
+    }
+    for(const a of crowd)a.controller.position.z=tick;
+    if(tick===5)crowd[3]!.gamemode='spectator';
+    flush(tick,...crowd);
+    for(const owner of crowd){
+      const message=decoders.get(owner)!.decode(owner.packets.pop())!;
+      expect(message.players.map(p=>p.id).sort()).toEqual(crowd.filter(p=>p===owner||p.gamemode!=='spectator').map(p=>p.id).sort());
+      expect(message.players.every(p=>p.z===tick)).toBe(true);
+      expect(message.players.filter(p=>p.session).map(p=>p.id)).toEqual([owner.id]);
+    }
+  }
+});
