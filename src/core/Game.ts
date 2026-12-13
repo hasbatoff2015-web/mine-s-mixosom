@@ -564,6 +564,7 @@ export interface OnlineAnarchySession {
   serverQueueCompacted?: number;
   /** Wire state of the last input packet actually handed to AnarchyClient. */
   lastSentInputSeq: number;
+  lastSentMeleeSlot?: number;
   lastSentUse: boolean;
   actionSeq: number;
   pendingHotbar?: PendingHotbarSelect;
@@ -3688,6 +3689,7 @@ export class Game {
         ...(clientSentAt !== undefined ? { clientSentAt } : {}),
       });
       online.lastSentInputSeq = online.inputSeq;
+      online.lastSentMeleeSlot = undefined;
       online.lastSentUse = false;
       motionProbe.noteSend(online.inputSeq);
       this.visibilityProbe.noteInputSent();
@@ -5463,6 +5465,7 @@ export class Game {
       this.simParts.combat = 0;
       this.simParts.entities = 0;
       this.simParts.other = 0;
+      if (!stepped.ticks && active?.online && this.meleeClicks.pending) this.sendEarlyMelee(active);
       const tickStart = performance.now();
       for (let tick = 0; tick < stepped.ticks; tick += 1) {
         this.tick();
@@ -5680,7 +5683,7 @@ export class Game {
     );
     if (!online.ignoreNetworkSend) {
       const clientSentAt = isDevRuntime() ? performance.now() : undefined;
-      online.client.send({
+      const sent = online.client.send({
         type: 'input',
         seq: online.inputSeq,
         clientTick: session.playTicks,
@@ -5706,6 +5709,7 @@ export class Game {
         ...(clientSentAt !== undefined ? { clientSentAt } : {}),
       });
       online.lastSentInputSeq = online.inputSeq;
+      online.lastSentMeleeSlot = sent ? session.selectedSlot : undefined;
       online.lastSentUse = using;
       motionProbe.noteSend(online.inputSeq);
       this.visibilityProbe.noteInputSent();
@@ -6248,14 +6252,29 @@ export class Game {
     return attack?.kind === 'minecart' ? { cartId: attack.cart.id } : {};
   }
 
-  private sendMeleeClicks(session: GameSession, oldAim: LocalAim, oldTarget?: string): number {
+  private sendEarlyMelee(session: GameSession): void {
+    const online = session.online!;
+    const local = online.pendingLocalSnapshot?.local;
+    if (online.inputSeq < 2 || online.lastSentInputSeq !== online.inputSeq || online.ignoreNetworkSend
+      || online.lastSentMeleeSlot !== session.selectedSlot || online.forceHiddenTabResync
+      || (local && (local.dead || local.health <= 0 || local.gamemode !== session.summary.mode
+        || local.movementEpoch !== online.movementEpoch))
+      || !this.meleeClicks.canSendBeforeInput(id => online.remotes.has(id))) return;
+    this.sendMeleeClicks(session, undefined);
+  }
+
+  private sendMeleeClicks(session: GameSession, oldAim: LocalAim | undefined, oldTarget?: string): number {
     const online = session.online!;
     const now = performance.now();
-    return this.meleeClicks.drain(now, online.inputSeq, online.movementEpoch, session.selectedSlot,
+    const beforeInput = !oldAim;
+    const command = online.inputSeq + (beforeInput ? 1 : 0);
+    return this.meleeClicks.drain(now, command, online.movementEpoch, session.selectedSlot,
       this.selectedStack()?.itemId, (click, pick) => {
         const source = this.onlineActionSource(session);
+        source.inputSeq = command;
         const { view } = click;
         const action = captureAttack(source, click, pick.target, {
+          ...(beforeInput ? { beforeInput: true as const } : {}),
           eyeAlpha: view.fraction, movementEpoch: view.epoch, cartId: pick.cartId,
         });
         this.commitOnlineActionSeq(session, source);
@@ -6267,7 +6286,7 @@ export class Game {
         if (!this.pvpDiag.enabled) return;
         const remote = action.targetId ? online.remotes.get(action.targetId)?.diagnostics(now) : undefined;
         if (remote) this.pvpDiag.noteRemoteInterpSample(remote);
-        const eyeOffset = this.pvpDiag.noteCameraEyeSample({
+        const eyeOffset = oldAim && this.pvpDiag.noteCameraEyeSample({
           eye: oldAim.origin, camera: view,
           lookDivergenceRad: angularError(view.yaw, view.pitch, click.yaw, click.pitch),
         });
@@ -6276,13 +6295,14 @@ export class Game {
           click: {
             id: click.id, source: click.source, frame: view.frame, frameCommand: view.command,
             fraction: view.fraction, waitMs: now - click.at, slot: click.slot, epoch: view.epoch,
-            shadow: oldTarget === target ? 'same' : !oldTarget ? 'new_only' : !target ? 'old_only' : 'different',
+            frameAgeMs: click.at - view.presentedAt,
+            shadow: beforeInput ? 'before_input' : oldTarget === target ? 'same' : !oldTarget ? 'new_only' : !target ? 'old_only' : 'different',
           },
           actionSeq: action.actionSeq, commandSeq: action.commandSeq, sent,
           targetId: action.targetId, requestedRenderTick: action.targetRenderTick,
           aimYaw: click.yaw, aimPitch: click.pitch, eyeOffset, remoteDelayMs: remote?.renderDelayMs, now,
         });
-      });
+      }, beforeInput);
   }
 
   private updateTargetAndActions(): void {
@@ -6298,6 +6318,7 @@ export class Game {
         ? this.sendMeleeClicks(session, aim, remoteTarget?.id
           ?? (attack?.kind === 'mob' ? mobTarget?.mob.id : attack?.kind === 'minecart' ? attack.cart.id : undefined))
         : 0;
+      swings += this.meleeClicks.consumeDispatchedSwings();
     }
     const targetKey = session.target ? `${session.target.x},${session.target.y},${session.target.z}` : undefined;
     if (session.online && session.online.rejectedBlockKey && session.online.rejectedBlockKey !== targetKey) {

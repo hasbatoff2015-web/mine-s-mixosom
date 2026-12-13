@@ -110,7 +110,8 @@ export interface ClickTrace {
   readonly waitMs: number;
   readonly slot: number;
   readonly epoch: number;
-  readonly shadow: 'same' | 'new_only' | 'old_only' | 'different';
+  readonly frameAgeMs?: number;
+  readonly shadow: 'before_input' | 'same' | 'new_only' | 'old_only' | 'different';
 }
 
 export type ClickDisposition = 'queued' | 'overflow' | 'expired' | 'invalidated' | 'noFrame' | 'slotChanged';

@@ -42,6 +42,7 @@ interface Entry {
 /** Each view is a new scalar-only value. Never retain camera, input, entity or inventory objects. */
 export class MeleeClicks {
   private serial = 0;
+  private dispatched = 0;
   private readonly queue: Entry[] = [];
   view?: MeleeFrame;
 
@@ -53,7 +54,7 @@ export class MeleeClicks {
       this.diag.noteClick('noFrame');
       return;
     }
-    if (this.queue.length >= MAX_MELEE_CLICKS) {
+    if (this.dispatched + this.queue.length >= MAX_MELEE_CLICKS) {
       this.diag.noteClick('overflow');
       return;
     }
@@ -72,8 +73,19 @@ export class MeleeClicks {
     for (const entry of this.queue) entry.pick ??= pick(entry.click);
   }
 
+  /** Preserve event order. Mixed batches stay on the ordinary fixed step. */
+  canSendBeforeInput(isRemote: (id: string) => boolean): boolean {
+    return this.pending && this.queue.every(({ pick }) => !!pick?.target && isRemote(pick.target.id));
+  }
+
+  consumeDispatchedSwings(): number {
+    const count = this.dispatched;
+    this.dispatched = 0;
+    return count;
+  }
+
   drain(now: number, command: number, epoch: number, slot: number, itemId: string | undefined,
-    send: (click: MeleeClick, pick: ClickPick) => void): number {
+    send: (click: MeleeClick, pick: ClickPick) => void, beforeInput = false): number {
     let attempts = 0;
     for (const { click, pick } of this.queue) {
       if (now - click.at > CLICK_TTL_MS || now < click.at) this.diag.noteClick('expired');
@@ -85,12 +97,14 @@ export class MeleeClicks {
       }
     }
     this.queue.length = 0;
+    if (beforeInput) this.dispatched += attempts;
     return attempts;
   }
 
   clear(): void {
     for (const _ of this.queue) this.diag.noteClick('invalidated');
     this.queue.length = 0;
+    this.dispatched = 0;
     this.view = undefined;
   }
 }

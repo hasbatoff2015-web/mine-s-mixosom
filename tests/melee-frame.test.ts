@@ -88,6 +88,25 @@ describe('Game presented-eye click integration', () => {
     return { game, a, b, clicks, diag, now, sent, select, flush };
   }
 
+  it('sends a PvP pick before C only with a known predecessor and preserves the fixed-step swing', () => {
+    const { game, clicks, now, sent, select, flush } = fixture();
+    const online = game.session.online;
+    Object.assign(online, { inputSeq: 4, lastSentInputSeq: 4, lastSentMeleeSlot: 0 });
+    clicks.press('mouse', { yaw: 0, pitch: 0 }, 1, undefined, now);
+    select();
+    game.sendEarlyMelee(game.session);
+    expect(sent).toHaveLength(0);
+    online.lastSentMeleeSlot = 1;
+    game.sendEarlyMelee(game.session);
+    expect(online.inputSeq).toBe(4);
+    expect(sent[0]).toMatchObject({ commandSeq: 5, beforeInput: true, targetId: 'A', eyeAlpha: 0.6 });
+    online.inputSeq++;
+    flush();
+    expect(sent).toHaveLength(1);
+    expect(clicks.consumeDispatchedSwings()).toBe(1);
+    expect(clicks.consumeDispatchedSwings()).toBe(0);
+  });
+
   it('requires both the visible and historical hitbox, and only sends the confirmed tick', () => {
     const { clicks, a, now, sent, select, flush } = fixture();
     const anchor = { tick: 1, x: 0, y: 0, z: -2, hitboxHeight: 1.8 };

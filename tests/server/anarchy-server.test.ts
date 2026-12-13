@@ -282,7 +282,7 @@ describe('local authoritative Anarchy server', { timeout: 20_000 }, () => {
     observer.close();
   });
 
-  it('binds a framed attack over WebSocket and ignores forged coordinates and bare damage', async () => {
+  it.each([false, true])('binds a framed attack (early=%s) over WebSocket and ignores forged coordinates and bare damage', async early => {
     const server = await boot();
     const actor = new TestClient();
     const observer = new TestClient();
@@ -300,12 +300,14 @@ describe('local authoritative Anarchy server', { timeout: 20_000 }, () => {
     actor.send({ type: 'attack', actionSeq: 1 });
     await actor.waitForMatch('action_result', r => r.actionSeq === 1 && r.reason === 'invalid');
     expect(victim.survival.health).toBe(hp);
-    for (const seq of [1, 2, 3]) actor.send(moveInput(seq));
+    for (const seq of early ? [1, 2] : [1, 2, 3]) actor.send(moveInput(seq));
     actor.send({
       type: 'action', kind: 'attack', actionSeq: 2, commandSeq: 3, selectedSlot: 0, yaw: 0, pitch: 0,
       targetId: target.playerId, targetRenderTick: server.world.tickNumber,
+      ...(early ? { beforeInput: true } : {}),
       eyeAlpha: 0.5, movementEpoch: attacker.movementEpoch, eyeX: 97, eyeY: 97, eyeZ: 97,
     });
+    if (early) actor.send(moveInput(3));
     const response = await actor.waitForMatch('action_result', r => r.actionSeq === 2);
     expect(response.combat?.result).toBe('hit');
     expect(victim.survival.health).toBeLessThan(hp);

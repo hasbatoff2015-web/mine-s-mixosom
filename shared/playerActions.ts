@@ -80,6 +80,8 @@ export interface BowActionDiagnostics {
 export interface AttackAction extends SequencedAction {
   /** Presented feet between commandSeq - 2 and commandSeq - 1. Never client coordinates. */
   readonly eyeAlpha?: number;
+  /** PvP only. Bind to the next ordered input, never execute before it. */
+  readonly beforeInput?: true;
   readonly movementEpoch?: number;
   readonly cartId?: string;
   readonly kind: 'attack';

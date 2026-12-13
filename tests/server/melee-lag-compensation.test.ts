@@ -462,6 +462,54 @@ describe('sequenced melee PvP lag compensation', { timeout: 30_000 }, () => {
     expect(result(air.attackerSink, 1).combat?.result).toBe('miss');
   });
 
+  it('freezes early target age at receipt but requires the exact next command before damage', async () => {
+    const { world, attacker, victim, attackerSink } = await boot();
+    const look = recordStationaryTimeline(world, attacker, victim, 7);
+    const early = {
+      ...action(1, 8, look, victim, 2), eyeAlpha: 0.5, movementEpoch: attacker.movementEpoch, beforeInput: true,
+    } as const;
+    const hp = victim.survival.health;
+    let sequence = 0;
+    for (const patch of [
+      { commandSeq: 9 }, { commandSeq: 7 }, { selectedSlot: 1 }, { eyeAlpha: 1.01 },
+      { movementEpoch: attacker.movementEpoch + 1 }, { targetId: 'unknown' },
+    ]) {
+      const actionSeq = ++sequence;
+      world.handleSequencedAttack(attacker, { ...early, ...patch, actionSeq });
+      expect(result(attackerSink, actionSeq).reason).toBe('invalid');
+    }
+    world.handleSequencedAttack(attacker, { ...early, actionSeq: 20, targetRenderTick: 1.99 });
+    expect(result(attackerSink, 20).combat?.staleReason).toBe('target_pose_too_old');
+    world.handleSequencedAttack(attacker, { ...early, actionSeq: 21 });
+    world.handleSequencedAttack(attacker, { ...early, actionSeq: 21 });
+    expect(result(attackerSink, 21).reason).toBe('duplicate');
+    expect(attacker.pendingAttacks).toHaveLength(1);
+    expect(victim.survival.health).toBe(hp);
+    world.applyInput(attacker, input(8));
+    world.tick();
+    expect(result(attackerSink, 21).combat).toMatchObject({ result: 'hit', pendingTicks: 1 });
+    expect(victim.survival.health).toBeLessThan(hp);
+  });
+
+  it.each(['missing', 'changed', 'skipped'])('never substitutes sticky input or a different C (%s)', async mode => {
+    const { world, attacker, victim, attackerSink } = await boot();
+    const look = recordStationaryTimeline(world, attacker, victim, 6);
+    world.applyInput(attacker, input(7));
+    const hp = victim.survival.health;
+    world.handleSequencedAttack(attacker, {
+      ...action(1, 8, look, victim, 6), eyeAlpha: 0.5, movementEpoch: attacker.movementEpoch, beforeInput: true,
+    });
+    world.tick();
+    expect(attacker.pendingAttacks).toHaveLength(1);
+    if (mode === 'changed') world.applyInput(attacker, { ...input(8), selectedSlot: 1 });
+    if (mode === 'skipped') world.applyInput(attacker, input(9));
+    world.tick();
+    expect(attacker.pendingAttacks).toHaveLength(0);
+    expect(result(attackerSink, 1).combat?.staleReason)
+      .toBe(mode === 'changed' ? 'slot_stale' : 'command_boundary_missing');
+    expect(victim.survival.health).toBe(hp);
+  });
+
   it('binds a framed attack to the latest command, current inventory and the frozen target only', async () => {
     const { world, attacker, victim, attackerSink } = await boot();
     const look = recordStationaryTimeline(world, attacker, victim, 7);

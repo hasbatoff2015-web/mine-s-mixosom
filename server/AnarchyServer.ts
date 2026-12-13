@@ -908,6 +908,7 @@ export class AnarchyServer {
         kind: 'attack',
         actionSeq: message.actionSeq,
         commandSeq: message.commandSeq,
+        beforeInput: message.beforeInput,
         eyeAlpha: message.eyeAlpha,
         movementEpoch: message.movementEpoch,
         cartId: message.cartId,

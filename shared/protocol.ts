@@ -518,6 +518,8 @@ export interface ClientBowReleaseMessage {
 export interface ClientActionMessage {
   /** Presented feet between commandSeq - 2 and commandSeq - 1. Never client coordinates. */
   readonly eyeAlpha?: number;
+  /** PvP only. Bind to the next ordered input, never execute before it. */
+  readonly beforeInput?: true;
   readonly movementEpoch?: number;
   readonly cartId?: string;
   readonly type: 'action';
@@ -2802,13 +2804,14 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         && kind !== 'entity_use') {
         return { error: 'action.kind invalid' };
       }
-      const framed = kind === 'attack' && (raw.eyeAlpha !== undefined || raw.movementEpoch !== undefined || raw.cartId !== undefined);
+      const framed = kind === 'attack' && (raw.beforeInput !== undefined || raw.eyeAlpha !== undefined || raw.movementEpoch !== undefined || raw.cartId !== undefined);
       if (kind === 'attack' && (
         (raw.yaw !== undefined && !finite(raw.yaw)) || (raw.pitch !== undefined && !finite(raw.pitch))
         || (raw.selectedSlot !== undefined && (!Number.isInteger(raw.selectedSlot) || !finite(raw.selectedSlot)
           || raw.selectedSlot < 0 || raw.selectedSlot > 8))
       )) return { error: 'action.attack invalid' };
-      if (framed && (!finite(raw.eyeAlpha) || raw.eyeAlpha < 0 || raw.eyeAlpha > 1
+      if (framed && ((raw.beforeInput !== undefined && (raw.beforeInput !== true || !raw.targetId))
+        || !finite(raw.eyeAlpha) || raw.eyeAlpha < 0 || raw.eyeAlpha > 1
         || optionalSeq(raw.movementEpoch) === undefined || !finite(raw.yaw) || !finite(raw.pitch)
         || Math.abs(raw.pitch) > Math.PI / 2 || raw.selectedSlot === undefined
         || (raw.cartId !== undefined && (raw.cartId !== optionalString(raw.cartId, 64) || raw.targetId !== undefined))
@@ -2835,6 +2838,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         actionSeq,
         commandSeq,
         kind,
+        ...(framed && raw.beforeInput === true ? { beforeInput: true as const } : {}),
         ...(framed ? { eyeAlpha: raw.eyeAlpha as number, movementEpoch: raw.movementEpoch as number,
           cartId: optionalString(raw.cartId, 64) } : {}),
         ...intent,

@@ -17,6 +17,7 @@ export function attackMessageFromAttack(action: AttackAction): ClientActionMessa
   return {
     type: 'action',
     kind: 'attack',
+    ...(action.beforeInput ? { beforeInput: true as const } : {}),
     ...(action.eyeAlpha !== undefined ? { eyeAlpha: action.eyeAlpha, movementEpoch: action.movementEpoch } : {}),
     ...(action.cartId ? { cartId: action.cartId } : {}),
     actionSeq: action.actionSeq,

@@ -5236,14 +5236,20 @@ export class WorldInstance {
       return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'invalid' } };
     }
     // Network ingress requires the complete frame. Unframed internal callers retain exact boundary semantics.
-    if (action.eyeAlpha !== undefined || action.movementEpoch !== undefined || action.cartId !== undefined) {
+    if (action.beforeInput !== undefined || action.eyeAlpha !== undefined || action.movementEpoch !== undefined || action.cartId !== undefined) {
       const alpha = action.eyeAlpha;
       const previous = player.lastMeleeFrame;
-      const command = player.commandQueue.find(action.commandSeq);
-      const current = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
+      // An early frame may reserve only C immediately after the newest genuine
+      // input. Its eye bracket is already fixed. Never simulate C from sticky input.
+      const binding = action.beforeInput ? action.commandSeq - 1 : action.commandSeq;
+      const command = player.commandQueue.find(binding);
+      const current = combatPoseForCommand(player.combatPoseHistory, binding);
       if (alpha === undefined || !Number.isFinite(alpha) || alpha < 0 || alpha > 1
-        || (previous?.command === action.commandSeq && previous.alpha > alpha)
-        || action.movementEpoch !== player.movementEpoch || action.commandSeq !== player.lastInputSeq
+        || (previous && (previous.command > action.commandSeq
+          || (previous.command === action.commandSeq && previous.alpha > alpha)))
+        || (action.beforeInput && (binding < 2 || !action.targetId || !this.players.has(action.targetId)
+          || action.targetRenderTick === undefined || (!current && !player.commandQueue.isQueued(binding))))
+        || action.movementEpoch !== player.movementEpoch || binding !== player.lastInputSeq
         || !command || command.selectedSlot !== action.selectedSlot
         || (current && current.serverTick !== this.tickNumber)
         || !Number.isFinite(action.yaw) || action.pitch === undefined || !Number.isFinite(action.pitch)
@@ -5269,7 +5275,7 @@ export class WorldInstance {
         },
       };
     }
-    if (action.commandSeq > player.appliedCommandSeq && player.commandQueue.find(action.commandSeq)) {
+    if (action.commandSeq > player.appliedCommandSeq && (action.beforeInput || player.commandQueue.find(action.commandSeq))) {
       if (player.pendingAttacks.length >= MAX_PENDING_MELEE_ACTIONS) {
         return {
           status: 'resolved',
@@ -5482,7 +5488,8 @@ export class WorldInstance {
     }
     if (action.eyeAlpha !== undefined) {
       const held = player.inventory.getSlot(action.selectedSlot);
-      if (attackerPose.selectedSlot !== action.selectedSlot || player.selectedSlot !== action.selectedSlot
+      if ((action.beforeInput && player.commandQueue.find(action.commandSeq)?.selectedSlot !== action.selectedSlot)
+        || attackerPose.selectedSlot !== action.selectedSlot || player.selectedSlot !== action.selectedSlot
         || held?.itemId !== pending.heldItemId || readItemInstanceId(held) !== pending.heldInstanceId) {
         return {
           ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'slot',
@@ -7239,7 +7246,12 @@ export class WorldInstance {
           });
           continue;
         }
-        if (action.commandSeq > player.appliedCommandSeq && player.commandQueue.find(action.commandSeq)) {
+        // A missing C can still be adjacent only until the tick that applied C-1.
+        const predecessor = action.commandSeq - 1;
+        const awaitingInput = action.beforeInput && player.lastInputSeq === predecessor
+          && (player.commandQueue.isQueued(predecessor)
+            || combatPoseForCommand(player.combatPoseHistory, predecessor)?.serverTick === this.tickNumber);
+        if (action.commandSeq > player.appliedCommandSeq && (awaitingInput || player.commandQueue.isQueued(action.commandSeq))) {
           keep.push(pending);
           continue;
         }
