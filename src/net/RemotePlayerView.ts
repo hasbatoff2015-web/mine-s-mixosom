@@ -146,8 +146,6 @@ export class RemotePlayerView {
     this.group.add(this.nameplate.sprite);
     this.chatBubble = new PlayerChatBubble();
     this.group.add(this.chatBubble.sprite);
-    if (info.appearance) this.visual.setAppearance(createPlayerAppearance(info.appearance));
-    this.rebuildWhOutline();
     this.reset(info, now);
   }
 
@@ -196,11 +194,14 @@ export class RemotePlayerView {
   setAppearance(appearance: PlayerAppearance): void {
     const previousModel = this.visual.appearance.model;
     this.visual.setAppearance(createPlayerAppearance(appearance ?? DEFAULT_PLAYER_APPEARANCE));
-    if (this.visual.appearance.model !== previousModel) this.rebuildWhOutline();
+    if (this.whOutline.length && this.visual.appearance.model !== previousModel) this.rebuildWhOutline();
   }
 
   setWhMarked(marked: boolean): void {
+    if (this.whMarked === marked) return;
     this.whMarked = marked;
+    // EdgesGeometry scans all six meshes. Most remote players are never marked.
+    if (marked && !this.whOutline.length) this.rebuildWhOutline();
     for (const line of this.whOutline) line.visible = marked;
   }
 

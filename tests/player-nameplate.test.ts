@@ -88,6 +88,8 @@ describe('player nameplate', () => {
       visual.root.traverse((part) => { if (part instanceof THREE.LineSegments) lines.push(part); });
       return lines;
     };
+    expect(outlines()).toHaveLength(0);
+    view.setWhMarked(true);
     view.setWhMarked(true);
     const classic = outlines();
     expect(classic).toHaveLength(6);
