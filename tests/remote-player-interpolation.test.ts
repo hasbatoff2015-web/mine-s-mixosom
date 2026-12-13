@@ -308,7 +308,7 @@ describe('remote player server-tick interpolation', () => {
     expect(buffer.diagnostics(120 * REMOTE_TICK_MS).bufferDepthMs).toBeGreaterThanOrEqual(100);
   });
 
-  it('keeps delay at 100ms on perfect 20Hz so BASE LAN smoothness is unchanged', () => {
+  it('starts at 100ms on perfect 20Hz before slewing', () => {
     const buffer = new RemoteInterpolationBuffer();
     fillPerfect(buffer, 100, 110);
     const now = 110 * REMOTE_TICK_MS;
@@ -319,7 +319,7 @@ describe('remote player server-tick interpolation', () => {
     expect(diag.recovering).toBe(false);
   });
 
-  it('does not grow delay from arrival jitter while still interpolating', () => {
+  it('waits for ten arrival intervals before adapting to jitter', () => {
     const buffer = new RemoteInterpolationBuffer();
     let now = 0;
     for (let i = 0; i < 10; i += 1) {
@@ -331,8 +331,8 @@ describe('remote player server-tick interpolation', () => {
     expect(buffer.diagnostics(now).renderDelayMs).toBe(REMOTE_INTERP_DELAY_MS);
   });
 
-  it('grows delay toward 100+jitterP95 after underflow, clamped 80..180', () => {
-    expect(REMOTE_INTERP_DELAY_MIN_MS).toBe(80);
+  it('reserves extra delay after underflow, clamped 60..180', () => {
+    expect(REMOTE_INTERP_DELAY_MIN_MS).toBe(60);
     expect(REMOTE_INTERP_DELAY_MAX_MS).toBe(180);
     const buffer = new RemoteInterpolationBuffer();
     let now = 0;
@@ -468,5 +468,59 @@ describe('remote player server-tick interpolation', () => {
     expect(hiddenPose.invisible).toBe(true);
     expect(shownPose.invisible).toBe(false);
     expect(hiddenPose).not.toHaveProperty('particles');
+  });
+});
+
+describe('playback clock and combat history', () => {
+  it('settles to 60ms at 20Hz and adapts to jitter without stopping the clock', () => {
+    const buffer = new RemoteInterpolationBuffer();
+    let tick = 0;
+    for (let ms = 0; ms <= 4000; ms += 10) {
+      if (ms % 50 === 0) buffer.push(snap(ms / 50, { receivedAt: ms }));
+      const pose = buffer.sample(ms)!;
+      if (ms > 1500) {
+        expect(ms - pose.renderTick * 50).toBeCloseTo(60, 1);
+        expect(pose.combatAnchor).toBeUndefined();
+      }
+      tick = pose.renderTick;
+    }
+    for (let i = 1; i < 40; i++) {
+      const ms = 4000 + 50 * i + (i % 2 ? 30 : 0);
+      buffer.push(snap(80 + i, { receivedAt: ms }));
+      const pose = buffer.sample(ms)!;
+      expect(pose.renderTick).toBeGreaterThan(tick);
+      tick = pose.renderTick;
+    }
+    expect(buffer.diagnostics(6000).renderDelayMs).toBeCloseTo(90);
+  });
+
+  it('holds a real tick, caps projection time and anchors coasting to the last received stance', () => {
+    const b = new RemoteInterpolationBuffer();
+    b.push(snap(100, { receivedAt: 0 }));
+    expect(b.sample(20)?.renderTick).toBe(100);
+    b.push(snap(101, { receivedAt: 50, sneaking: true }));
+    const coast = b.sample(180)!;
+    expect(coast.mode).toBe('extrapolate');
+    expect(coast.combatAnchor).toMatchObject({ tick: 101, x: 0.2, hitboxHeight: 1.5 });
+    const cap = b.sample(400)!;
+    const later = b.sample(600)!;
+    expect(cap.renderTick).toBe(103);
+    expect(later.renderTick).toBe(cap.renderTick);
+    expect(later.clockTick!).toBeGreaterThan(cap.clockTick!);
+    expect(later.combatAnchor).toEqual(coast.combatAnchor);
+    for (let i = 102; i <= 112; i++) b.push(snap(i, { receivedAt: 600 }));
+    const blend = b.sample(600)!;
+    expect(blend.recovering).toBe(true);
+    expect(blend.x).toBe(later.x);
+    expect(blend.combatAnchor?.x).toBeCloseTo((blend.renderTick - 100) * 0.2);
+    expect(b.sample(700)?.combatAnchor).toBeUndefined();
+  });
+
+  it('does not treat a chord across missing snapshots as historical movement', () => {
+    const b = new RemoteInterpolationBuffer();
+    b.push(snap(100));
+    b.push(snap(103));
+    expect(b.sample(5150)?.combatAnchor?.tick).toBe(100);
+    expect(b.sample(5200)?.combatAnchor?.tick).toBe(103);
   });
 });

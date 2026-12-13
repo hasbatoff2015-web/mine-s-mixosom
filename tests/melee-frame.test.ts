@@ -88,6 +88,21 @@ describe('Game presented-eye click integration', () => {
     return { game, a, b, clicks, diag, now, sent, select, flush };
   }
 
+  it('requires both the visible and historical hitbox, and only sends the confirmed tick', () => {
+    const { clicks, a, now, sent, select, flush } = fixture();
+    const anchor = { tick: 1, x: 0, y: 0, z: -2, hitboxHeight: 1.8 };
+    Object.assign(a, { combatAnchor: anchor });
+    for (const [x, height] of [[1, 1.8], [0, 1.5], [0, 1.8]]) {
+      Object.assign(anchor, { x, hitboxHeight: height });
+      clicks.press('mouse', { yaw: 0, pitch: 0 }, 1, undefined, now);
+      select();
+    }
+    flush();
+    expect(sent.map(m => [m.targetId, m.targetRenderTick])).toEqual([
+      [undefined, undefined], [undefined, undefined], ['A', 1],
+    ]);
+  });
+
   it.each(['mouse', 'touch'] as const)('sends A then B after a 90 degree flick with a second %s event', source => {
     const { clicks, diag, a, b, now, sent, select, flush } = fixture();
     clicks.press('mouse', { yaw: 0, pitch: 0 }, 1, undefined, now);

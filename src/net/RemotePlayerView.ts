@@ -12,6 +12,7 @@ import { applySeatVisualRoot } from '../rendering/player/seatVisual';
 import { EMPTY_PLAYER_EQUIPMENT } from '../inventory';
 import type { VoxelWorld } from '../world/World';
 import {
+  isRemoteDiagQueryEnabled,
   maybeLogRemoteTimeline,
 } from './remoteInterpDiagnostics';
 import {
@@ -71,6 +72,7 @@ export class RemotePlayerView {
   private emoteId: EmoteId | null = null;
   private emoteSeq = 0;
   private emoteElapsed = 0;
+  private readonly logTimeline = isRemoteDiagQueryEnabled();
   private lastRenderedPose?: RemoteSampledPose;
   private lastInvisible = false;
   private spectator = false;
@@ -284,13 +286,17 @@ export class RemotePlayerView {
     this.lastInvisible = presence.hideNameplate;
     this.nameplate.setInvisible(this.lastInvisible);
     this.visual.applyWorldLight(this.options.world, pose.x, pose.y, pose.z, daylight);
-    maybeLogRemoteTimeline(this.id.slice(0, 8), this.buffer.snapshots(), this.buffer.diagnostics(now), now);
+    if (this.logTimeline) maybeLogRemoteTimeline(this.id.slice(0, 8), this.buffer.snapshots(), this.buffer.diagnostics(now), now);
     return pose;
   }
 
   /** Read-only timeline of the pose already applied to group.position this frame. */
   get lastRenderTick(): number | undefined {
     return this.lastRenderedPose?.renderTick;
+  }
+
+  get combatAnchor() {
+    return this.lastRenderedPose?.combatAnchor;
   }
 
   /** Combat hitbox height of the displayed historical pose (1.8 standing, 1.5 crouching, lerped across transitions). */

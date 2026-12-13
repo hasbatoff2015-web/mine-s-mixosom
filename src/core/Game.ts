@@ -476,8 +476,8 @@ import {
   planMeshFrame,
   queueChunksMissingMesh,
 } from '../world/streamingScheduler';
-import { blockCollisionBoxes } from '../world/collision';
-import { raycastRemotePlayers } from '../player/playerHitbox';
+import { blockCollisionBoxes, rayAabbDistance } from '../world/collision';
+import { playerHitboxAabbAt, raycastRemotePlayers } from '../player/playerHitbox';
 import {
   defaultSlabType,
 } from '../world/blockGeometry';
@@ -6227,11 +6227,21 @@ export class Game {
 
   private pickMeleeClick(session: GameSession, click: MeleeClick): ClickPick {
     const { x, y, z } = click.view;
-    const { remoteCloser, remoteHit, attack, mobTarget } = pickAim(session, {
-      origin: new Vec3(x, y, z), direction: viewDirectionFromLook(click.yaw, click.pitch),
-      yaw: click.yaw, pitch: click.pitch,
+    const origin = new Vec3(x, y, z);
+    const direction = viewDirectionFromLook(click.yaw, click.pitch);
+    const { block, remoteCloser, remoteHit, attack, mobTarget } = pickAim(session, {
+      origin, direction, yaw: click.yaw, pitch: click.pitch,
     });
-    if (remoteCloser && remoteHit) return { target: { id: remoteHit.id, renderTick: remoteHit.renderTick } };
+    if (remoteCloser && remoteHit) {
+      // Never substitute a different entity behind an uncertain visible target.
+      const anchor = session.online!.remotes.get(remoteHit.id)?.combatAnchor;
+      if (anchor) {
+        const hit = rayAabbDistance(origin, direction, playerHitboxAabbAt(anchor, anchor.hitboxHeight));
+        if (!hit || hit.distance < 0 || hit.distance > Math.min(3, PLAYER_REACH)
+          || (block && hit.distance >= block.distance)) return {};
+      }
+      return { target: { id: remoteHit.id, renderTick: anchor?.tick ?? remoteHit.renderTick } };
+    }
     if (attack?.kind === 'mob' && mobTarget?.renderTick !== undefined) {
       return { target: { id: mobTarget.mob.id, renderTick: mobTarget.renderTick } };
     }
