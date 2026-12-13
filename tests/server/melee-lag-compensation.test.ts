@@ -462,6 +462,33 @@ describe('sequenced melee PvP lag compensation', { timeout: 30_000 }, () => {
     expect(result(air.attackerSink, 1).combat?.result).toBe('miss');
   });
 
+  it('releases pending frames as soon as the eye bracket is compacted, before C executes', async () => {
+    const { world, attacker, victim, attackerSink } = await boot();
+    const look = recordStationaryTimeline(world, attacker, victim, 4);
+    for (const seq of [5, 6, 7]) world.applyInput(attacker, input(seq));
+    world.handleSequencedAttack(attacker, {
+      ...action(1, 7, look, victim, 4), eyeAlpha: 0.5, movementEpoch: attacker.movementEpoch,
+    });
+    expect(attacker.pendingAttacks).toHaveLength(1);
+    world.applyInput(attacker, input(8));
+    expect(attacker.pendingAttacks).toHaveLength(1);
+    world.applyInput(attacker, input(9));
+    expect(attacker.pendingAttacks).toHaveLength(0);
+    expect(attacker.commandQueue.isQueued(7)).toBe(true);
+    expect(result(attackerSink, 1).combat).toMatchObject({ staleReason: 'command_boundary_missing', pendingTicks: 0 });
+  });
+
+  it('does not replace missing target history with current geometry, even for an early click', async () => {
+    const { world, attacker, victim, attackerSink } = await boot();
+    const look = recordStationaryTimeline(world, attacker, victim, 4);
+    victim.combatPoseHistory.length = 0;
+    world.handleSequencedAttack(attacker, {
+      ...action(1, 5, look, victim, 4), eyeAlpha: 0.5, movementEpoch: attacker.movementEpoch, beforeInput: true,
+    });
+    expect(result(attackerSink, 1).combat?.staleReason).toBe('target_pose_unavailable');
+    expect(attacker.pendingAttacks).toHaveLength(0);
+  });
+
   it('freezes early target age at receipt but requires the exact next command before damage', async () => {
     const { world, attacker, victim, attackerSink } = await boot();
     const look = recordStationaryTimeline(world, attacker, victim, 7);

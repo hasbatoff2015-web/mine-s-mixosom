@@ -4526,7 +4526,11 @@ export class WorldInstance {
     player.lastServerRecvAt = recvAt;
     player.inputPacketsThisLoop += 1;
     this.refreshCommandProtection(player);
+    const compacted = player.commandQueue.compactedCommands;
     const enqueued = player.commandQueue.enqueue(commandFromInput(input));
+    if (player.commandQueue.compactedCommands !== compacted && player.pendingAttacks.length) {
+      this.closeCompactedMeleeFrames(player);
+    }
     if (enqueued === 'stale') {
       netDebug('player input', `stale seq ${input.seq} < queued for ${player.id}`);
       return false;
@@ -7158,6 +7162,23 @@ export class WorldInstance {
       }
       player.pendingBowReleases.length = 0;
       player.pendingBowReleases.push(...keep);
+    }
+  }
+
+  /** C-2 and C-1 predate admission. Once compacted, a later input cannot
+   * supply them. Stop waiting for C and release its pin on the next enqueue. */
+  private closeCompactedMeleeFrames(player: ServerPlayer): void {
+    const retained = (seq: number) => player.commandQueue.isQueued(seq)
+      || !!combatPoseForCommand(player.combatPoseHistory, seq);
+    for (let i = player.pendingAttacks.length - 1; i >= 0; i--) {
+      const pending = player.pendingAttacks[i]!;
+      const { action } = pending;
+      if (action.eyeAlpha === undefined || (retained(action.commandSeq - 2) && retained(action.commandSeq - 1))) continue;
+      player.pendingAttacks.splice(i, 1);
+      this.sendAttackActionResult(player, action, {
+        ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'stale',
+        combat: this.combatStatus(pending, 'stale', 'command_boundary_missing'),
+      });
     }
   }
 
