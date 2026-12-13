@@ -1,9 +1,15 @@
 # Архитектура
 
+## Синхронизация игроков · 2026-12-13
+
+- `pendingLocalSnapshot` заменяет состояние и ACK последним снимком. Внутри одной movementEpoch функция `coalesceLocalSnapshot` сохраняет раздельные пропуски на ограниченной истории prediction. Ограничение пакета в 8 диапазонов и хвост переполнения сохранено.
+- В `RemoteInterpolationBuffer` часы воспроизведения и тик источника различаются. При отсутствии точной интерполяции `Game.pickMeleeClick` требует пересечения видимой и подтверждаемой геометрии одного игрока. Отказ исключает выбор другого объекта за ним. [Подробности и измерения](reports/2026-12-13_pvp-network-sync-stage3.md).
+
 ## Онлайн-регистрация ударов · 2026-12-13
 
 - После рендера Game сохраняет скалярные координаты глаз, номер кадра, последний inputSeq, движение и alpha. Клик сохраняет этот кадр и направление мыши или касания. В начале первого следующего RAF MeleeClicks.select однократно выбирает цель по представленным позам. Очередь вмещает 16 событий со сроком 150 мс. Блокирующий UI и смена контекста сбрасывают очередь.
-- Ввод C открывает отправку событий кадра C−1. Поля action.attack включают eyeAlpha, movementEpoch и при ударе по вагонетке cartId. Сервер не принимает координаты глаз. Позиция ног интерполируется между C−2 и C−1, высота глаз берётся из C−1. Урон и отбрасывание сохраняют контекст C. Все три выборки должны быть последовательными, из одной сессии, жизни, эпохи движения и игрового режима в одном измерении.
+- По умолчанию ввод C открывает отправку событий кадра C−1. Если в RAF нет шага и все клики указывают на игроков, допускается `beforeInput: true` с C ровно на единицу больше последнего полученного ввода. Нужна настоящая граница C−1 текущего тика либо команда в очереди. Сервер ждёт реальную C, проверяет слот и прежний бюджет. Пропущенная граница при сокращении очереди завершает ожидание отказом. Порядок ввода и момент локального взмаха остаются на фиксированном шаге.
+- Поля action.attack включают eyeAlpha, movementEpoch и при ударе по вагонетке cartId. Сервер не принимает координаты глаз. Позиция ног интерполируется между C−2 и C−1, высота глаз берётся из C−1. Урон и отбрасывание сохраняют контекст C. Все три выборки должны быть последовательными, из одной сессии, жизни, эпохи движения и игрового режима в одном измерении.
 - Цель и её серверная история фиксируются при получении. При исполнении снова проверяются участники, слот, предмет, правила и препятствия. Ветка legacy в сетевом диспетчере исключает урон. [Технический отчёт](reports/2026-12-13_pvp-hit-registration-stage2.md).
 
 ## Картина объявлений — 2026-12-11
@@ -1038,24 +1044,13 @@ Third-person: targeting stays eye + player facing. Front camera look is inverted
 
 Remote players are a **presentation** pipeline. They do not use local prediction, `LocalPlayerRenderState`, or packet-arrival timestamps as simulation time. Other network entities still use `EntityInterpolationBuffer` (arrival-time delay ~80 ms). Do not mix the three modes.
 
-Clock (in `src/net/remotePlayerInterpolation.ts`):
+Параметры `src/net/remotePlayerInterpolation.ts` обновлены 2026-12-13.
 
-```text
-clockTick  = latestServerTick + (now - latestReceivedAt) / REMOTE_TICK_MS
-renderTick = max(previousRenderTick, clockTick - delayTicks)
-```
-
-- `REMOTE_TICK_MS = 50` (20 TPS). `REMOTE_INTERP_DELAY_MS = 100` → `delayTicks = 2`.
-- Each sample is keyed by `player_state.tick` (`serverTick`). `receivedAt` is telemetry and the elapsed term of the **latest** sample only. Older packets cannot move already-buffered sample times.
-- Find the two surrounding snapshots and lerp: linear xyz/pitch/velocity, shortest-path yaw (`lerpAngle`). Booleans (`onGround`, `sprinting`, `sneaking`, `invisible`) use midpoint `t < 0.5 ? previous : next`.
-- One sample: **hold** the spawn/first pose. Do not invent a long extrapolation.
-- No future sample: coast on latest velocity for at most `REMOTE_EXTRAPOLATION_MS = 100`, then **hold the capped pose** (do not snap back to the last snapshot, do not coast forever).
-- Reject duplicate (`tick === last`) and stale (`tick < last`) snapshots. Bounded ring of 8. Render clock never rewinds.
-- Rejoin (`player_joined` of an existing id) calls `RemotePlayerView.reset()` and drops the old timeline. `player_left` disposes the buffer.
-
-Locomotion: `PlayerVisualAnimator` gets interpolated `movementSpeed` (xz hypot), `onGround`, `verticalVelocity`, `sprinting`, `sneaking`. Not packet rate, not correction events. Attack/mining/bow/eating remain hardcoded false/0 until a later PR.
-
-DEV: F3 nearest-remote line (`snap/s`, `serverTick`, `buf`, `arr/jitter`, `under/s`, `extrap`). `?remoteDiag=1` also logs one sample timeline per second.
+- Снимки упорядочены строго по serverTick. Буфер хранит 12 поз, статистика джиттера охватывает 32 интервала. Дубликаты и устаревшие сообщения отбрасываются.
+- Стартовая задержка 100 мс. После 10 интервалов цель равна 60 мс плюс p95 модуля ошибки интервалов с максимумом 180 мс. Время приёма управляет скоростью воспроизведения. Координаты привязаны к серверным тикам.
+- При hold используется единственный реальный образец. При интерполяции по соседним снимкам линейно изменяются координаты и высота AABB. В разрыве дополнительная проверка использует ближайший существующий конец отрезка.
+- Прогноз ограничен двумя тиками. При capped останавливается также тик проекции. Боевой источник при прогнозе остаётся на последнем снимке. При восстановлении за 100 мс нужен дополнительный тест несмешанной позы. При смене эпохи, респавне и телепорте старая траектория сбрасывается.
+- Подробный журнал доступен в DEV с `?remoteDiag=1`. При отключённом журнале RemotePlayerView пропускает сбор данных для этого вызова.
 
 ## Checkpoint extra vs tickGap — 2026-09-03
 
