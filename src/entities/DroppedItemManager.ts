@@ -18,6 +18,12 @@ import { resolveEntityHost } from './resolveEntityHost';
 
 export const DROPPED_ITEM_WIDTH = 0.28;
 export const DROPPED_ITEM_HEIGHT = 0.28;
+/** Minecraft 1.8-style ground spin: one radian per second. */
+export const DROPPED_ITEM_SPIN_RADIANS_PER_SECOND = 1;
+/** Vertical bob amplitude. The same amount is added as hover so the mesh stays above the ground. */
+export const DROPPED_ITEM_BOB_AMPLITUDE = 0.1;
+/** Angular frequency of the bob, radians per second. Period is about 3.14s. */
+export const DROPPED_ITEM_BOB_FREQUENCY = 2;
 const ITEM_WIDTH = DROPPED_ITEM_WIDTH;
 const ITEM_HEIGHT = DROPPED_ITEM_HEIGHT;
 /** Horizontal toss speed for a level Q drop. Twice the previous 3.2. */
@@ -116,6 +122,9 @@ export class DroppedItemEntity {
   readonly previousPosition = new Vec3();
   readonly velocity: Vec3;
   ageSeconds: number;
+  previousAgeSeconds: number;
+  /** Render clock for replicas whose simulation age is not ticked on this client. */
+  visualSpinSeconds: number;
   pickupDelaySeconds: number;
   environmentHealth: number;
   environmentDamageSeconds = 0;
@@ -145,6 +154,8 @@ export class DroppedItemEntity {
     this.previousPosition.copy(this.position);
     this.velocity = new Vec3(velocity.x, velocity.y, velocity.z);
     this.ageSeconds = ageSeconds;
+    this.previousAgeSeconds = ageSeconds;
+    this.visualSpinSeconds = ageSeconds;
     this.pickupDelaySeconds = pickupDelaySeconds;
     this.environmentHealth = environmentHealth;
     this.visual = visual;
@@ -170,6 +181,17 @@ export class DroppedItemManager {
   private disposed = false;
   private readonly visualQueue: DroppedItemEntity[] = [];
   private immediateVisualsLeft = DROPPED_ITEM_VISUALS_PER_FRAME;
+  private visualClockMs: number | undefined;
+
+  /** Hover and spin from age only. Does not read the frame counter. */
+  static visualMotion(ageSeconds: number, phase: number, onGround: boolean): { yaw: number; bob: number } {
+    const yaw = ageSeconds * DROPPED_ITEM_SPIN_RADIANS_PER_SECOND + phase;
+    const bob = onGround
+      ? Math.sin(ageSeconds * DROPPED_ITEM_BOB_FREQUENCY + phase) * DROPPED_ITEM_BOB_AMPLITUDE
+        + DROPPED_ITEM_BOB_AMPLITUDE
+      : 0;
+    return { yaw, bob };
+  }
 
   constructor(
     sceneOrHost: EntityHost | object,
@@ -261,6 +283,7 @@ export class DroppedItemManager {
 
     for (const entity of this.itemsById.values()) {
       entity.previousPosition.copy(entity.position);
+      entity.previousAgeSeconds = entity.ageSeconds;
       entity.ageSeconds += totalDelta;
       entity.pickupDelaySeconds = Math.max(0, entity.pickupDelaySeconds - totalDelta);
       let burned = false;
@@ -453,11 +476,31 @@ export class DroppedItemManager {
     return false;
   }
 
-  interpolateVisuals(alpha: number): void {
+  interpolateVisuals(alpha: number, nowMs = typeof performance === 'undefined' ? 0 : performance.now()): void {
     this.realizeQueuedVisuals(DROPPED_ITEM_VISUALS_PER_FRAME);
     this.immediateVisualsLeft = DROPPED_ITEM_VISUALS_PER_FRAME;
     const t = Math.max(0, Math.min(1, alpha));
-    for (const entity of this.itemsById.values()) this.syncVisual(entity, t);
+    const frameDelta = this.consumeVisualDelta(nowMs);
+    for (const entity of this.itemsById.values()) {
+      if (entity.replica) entity.visualSpinSeconds += frameDelta;
+      this.syncVisual(entity, t);
+    }
+  }
+
+  private consumeVisualDelta(nowMs: number): number {
+    if (!Number.isFinite(nowMs)) return 0;
+    if (this.visualClockMs === undefined) {
+      this.visualClockMs = nowMs;
+      return 0;
+    }
+    const delta = Math.min(0.1, Math.max(0, (nowMs - this.visualClockMs) / 1000));
+    this.visualClockMs = nowMs;
+    return delta;
+  }
+
+  private presentationAge(entity: DroppedItemEntity, alpha: number): number {
+    if (entity.replica) return entity.visualSpinSeconds;
+    return entity.previousAgeSeconds + (entity.ageSeconds - entity.previousAgeSeconds) * alpha;
   }
 
   private syncVisual(entity: DroppedItemEntity, alpha = 1): void {
@@ -471,16 +514,15 @@ export class DroppedItemManager {
       entity.position.z,
       alpha,
     );
-    const bob = entity.onGround
-      ? Math.sin(entity.ageSeconds * 2.5 + entity.bobPhase) * 0.035 + 0.045
-      : 0;
+    const age = this.presentationAge(entity, alpha);
+    const motion = DroppedItemManager.visualMotion(age, entity.bobPhase, entity.onGround);
     this.host.setPosition(
       entity.visual,
       visual.x,
-      visual.y + ITEM_HEIGHT * 0.5 + bob,
+      visual.y + ITEM_HEIGHT * 0.5 + motion.bob,
       visual.z,
     );
-    this.host.setRotation(entity.visual, 0, entity.ageSeconds * 1.35 + entity.bobPhase, 0);
+    this.host.setRotation(entity.visual, 0, motion.yaw, 0);
     this.host.applyLight(
       entity.visual,
       this.world,
