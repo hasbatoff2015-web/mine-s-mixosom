@@ -40,6 +40,7 @@ export interface MeleeAttackResult {
 export interface Velocity { x: number; y: number; z: number }
 
 export interface KnockbackOptions {
+  readonly horizontalMultiplier?: number;
   readonly resistance?: number;
   readonly random?: () => number;
 }
@@ -68,8 +69,9 @@ export function applyKnockback<T extends Velocity>(
   // Coincident centres: deterministic fallback, avoiding NaN/random vector allocations.
   const nx = length > 1e-8 ? directionAwayFromAttacker.x / length : 1;
   const nz = length > 1e-8 ? directionAwayFromAttacker.z / length : 0;
-  velocity.x = velocity.x * 0.5 + nx * MELEE_KB_HORIZONTAL;
-  velocity.z = velocity.z * 0.5 + nz * MELEE_KB_HORIZONTAL;
+  const horizontal = MELEE_KB_HORIZONTAL * (options.horizontalMultiplier ?? 1);
+  velocity.x = velocity.x * 0.5 + nx * horizontal;
+  velocity.z = velocity.z * 0.5 + nz * horizontal;
   velocity.y = Math.min(velocity.y * 0.5 + MELEE_KB_VERTICAL, MELEE_KB_VERTICAL);
   return velocity;
 }

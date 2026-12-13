@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlockId } from '../../src/blocks';
 import { FIXED_DT } from '../../src/core/constants';
 import { Vec3 } from '../../src/math/vec3';
@@ -100,10 +100,25 @@ afterEach(async () => {
 });
 
 describe('Server WorldInstance knockback snapshot synchronization', () => {
-  it('emits meleeKnockback on hit tick and victim prediction reconciles with zero post-KB XZ corrections', async () => {
+  it('scales only the new horizontal impulse on a moving victim', () => {
+    const victim = new PlayerController({ position: [0, 100, 0], yaw: 0, pitch: 0 });
+    victim.velocity.set(4, -2, -6);
+    victim.receiveMeleeKnockback({ x: 3, z: 4 }, 1.5);
+    expect(victim.velocity.x).toBeCloseTo(2 + 12 * 0.6);
+    expect(victim.velocity.z).toBeCloseTo(-3 + 12 * 0.8);
+    expect(victim.velocity.y).toBeCloseTo(-1 + 8 * 0.67);
+  });
+
+  // InputManager sends sprint=false for keyboard movement and touchSprint for the stick.
+  it.each([
+    { sprint: false, falling: false },
+    { sprint: true, falling: false },
+    { sprint: false, falling: true },
+    { sprint: true, falling: true },
+  ])('syncs one PvP impulse without post-hit XZ corrections (sprint=$sprint, falling=$falling)', async ({ sprint, falling }) => {
     const dir = await tempDir();
     dirs.push(dir);
-      const instance = new WorldInstance(testConfig(dir));
+    const instance = new WorldInstance(testConfig(dir));
     await instance.initialize();
     instance.world.deferredLighting = true;
     try {
@@ -148,9 +163,28 @@ describe('Server WorldInstance knockback snapshot synchronization', () => {
       buffer.lastAckedSeq = initialState.snapshot.ackCommandSeq ?? 4;
 
       // Attacker sends a sequenced melee hit targeting victim on seq 5.
+      if (falling) {
+        attacker.controller.position.y += 0.8;
+        attacker.controller.onGround = false;
+        attacker.controller.velocity.y = -2;
+        attacker.controller.fallDistance = 0.2;
+      }
+      const attack = instance.gameplay.attack.bind(instance.gameplay);
+      const hit = vi.spyOn(instance.gameplay, 'attack').mockImplementation((player, others, options) => {
+        expect(options?.attackerPose.sprinting).toBe(sprint);
+        const before = player.controller.velocity.clone();
+        expect(Math.hypot(before.x, before.z)).toBeGreaterThan(0);
+        const result = attack(player, others, options);
+        expect(result.critical ?? false).toBe(falling);
+        expect(player.controller.velocity).toEqual(before);
+        const { x, y, z } = victim.controller.velocity;
+        expect(Math.hypot(x, z)).toBeCloseTo(falling ? 12 : 8);
+        expect(y).toBeCloseTo(8 * 0.67);
+        return result;
+      });
       const look = lookAt(attacker, victim);
       const targetTick = instance.tickNumber;
-      instance.applyInput(attacker, makeInput(5, look.yaw, look.pitch));
+      instance.applyInput(attacker, { ...makeInput(5, look.yaw, look.pitch, 1), sprint });
       instance.attackSequenced(attacker, {
         kind: 'attack',
         actionSeq: 1,
@@ -183,6 +217,7 @@ describe('Server WorldInstance knockback snapshot synchronization', () => {
         instance.tick();
 
         const pkt = latestPlayerState(victimSink, victim.id)!;
+        expect(pkt.snapshot.meleeKnockbackSeq).toBe(1);
         if (pkt.snapshot.meleeKnockback === true) sawKbTrue = true;
         if (sawKbTrue && pkt.snapshot.meleeKnockback === false) sawKbCleared = true;
 
@@ -198,6 +233,7 @@ describe('Server WorldInstance knockback snapshot synchronization', () => {
         if (pkt.snapshot.meleeKnockback === true) kbStarted = true;
       }
 
+      expect(hit).toHaveBeenCalledTimes(1);
       expect(sawKbTrue).toBe(true);
       expect(sawKbCleared).toBe(true);
       expect(totalCorrections).toBe(1);

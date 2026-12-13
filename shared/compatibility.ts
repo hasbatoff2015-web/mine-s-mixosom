@@ -4,7 +4,7 @@
  * Build id is diagnostic only: a cosmetic build may differ and still play.
  */
 export const PROTOCOL_VERSION = 5;
-export const SIMULATION_REVISION = 1;
+export const SIMULATION_REVISION = 2;
 export const CLIENT_OUTDATED_MESSAGE = 'Игра обновлена. Перезагрузите страницу, чтобы продолжить';
 
 declare const __FC_BUILD_ID__: string | undefined;

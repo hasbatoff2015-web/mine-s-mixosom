@@ -30,7 +30,6 @@ import {
   PlayerArrowManager,
   flamingArrowBlockHit,
   resolvePlayerAttackTarget,
-  applyExtraKnockback,
 } from '../src/combat';
 import {
   FIXED_DT,
@@ -152,6 +151,8 @@ export function packEntitySnapshots(
 }
 
 export { daylightFactor, rollBlockDropCount } from '../src/gameplay';
+
+const PVP_CRITICAL_HORIZONTAL_KNOCKBACK_MULTIPLIER = 1.5;
 
 export interface GameplayPlayer {
   restingBed?: BedRestState;
@@ -2275,8 +2276,6 @@ export class ServerGameplay {
         onLadder: pose?.onLadder ?? attacker.controller.onLadder,
         riding: pose?.riding ?? Boolean(attacker.ridingCartId),
       },
-      attackerSprinting: pose?.sprinting ?? attacker.controller.sprinting,
-      attackerYaw: pose?.yaw ?? attacker.controller.yaw,
     });
     const attackerPosition = pose
       ? new Vec3(pose.positionX, pose.positionY, pose.positionZ)
@@ -2284,13 +2283,11 @@ export class ServerGameplay {
     const godSwordHit = stack?.itemId === ItemId.GodSword;
     const swordBlocked = victim.combat.swordBlocking;
     const damage = this.hurtPlayerDetailed(victim, result.damage, 'melee', attackerPosition, {
-      extraKnockbackLevel: result.extraKnockbackLevel,
-      attackerYaw: result.attackerYaw,
+      critical: result.critical,
       attackerId: attacker.id,
       ...(godSwordHit ? { forceLethal: true } : {}),
     });
     const accepted = damage.outcome === 'hit';
-    completeMeleeAttack(result, accepted, attacker.controller);
     if (accepted) {
       const pos = victim.controller.position;
       const excludePlayerIds = suppressAttackerWorldSound
@@ -2326,8 +2323,7 @@ export class ServerGameplay {
     from: Vec3,
     extras: {
       readonly knockback?: number;
-      readonly extraKnockbackLevel?: number;
-      readonly attackerYaw?: number;
+      readonly critical?: boolean;
       readonly ignite?: boolean;
       readonly attackerId?: string;
       readonly forceLethal?: boolean;
@@ -2343,8 +2339,7 @@ export class ServerGameplay {
     from: Vec3,
     extras: {
       readonly knockback?: number;
-      readonly extraKnockbackLevel?: number;
-      readonly attackerYaw?: number;
+      readonly critical?: boolean;
       readonly ignite?: boolean;
       readonly attackerId?: string;
       readonly forceLethal?: boolean;
@@ -2402,16 +2397,13 @@ export class ServerGameplay {
         victim.controller.receiveMeleeKnockback({
           x: victim.controller.position.x - from.x,
           z: victim.controller.position.z - from.z,
-        });
+        }, extras.critical ? PVP_CRITICAL_HORIZONTAL_KNOCKBACK_MULTIPLIER : 1);
       } else if (extras.knockback) {
         const dx = victim.controller.position.x - from.x;
         const dz = victim.controller.position.z - from.z;
         const length = Math.hypot(dx, dz) || 1;
         victim.controller.velocity.x += (dx / length) * extras.knockback;
         victim.controller.velocity.z += (dz / length) * extras.knockback;
-      }
-      if (extras.extraKnockbackLevel) {
-        applyExtraKnockback(victim.controller.velocity, extras.attackerYaw ?? 0, extras.extraKnockbackLevel);
       }
     }
     this.respawnIfDead(victim);

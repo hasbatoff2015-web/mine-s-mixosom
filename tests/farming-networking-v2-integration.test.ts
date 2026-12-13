@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../shared/compatibility';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,8 +42,8 @@ describe('Farming V1 + Networking V2 union', () => {
     expect(rejected).toEqual({ error: 'incompatible_build' });
     const v3 = parseClientMessage({ type: 'join', protocol: 3, name: 'v3' });
     expect(v3).toEqual({ error: 'incompatible_build' });
-    const ok = parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: 1, name: 'ok' });
-    expect(ok).toMatchObject({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: 1 });
+    const ok = parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, name: 'ok' });
+    expect(ok).toMatchObject({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION });
   });
 
   it('keeps Networking V2 modules on disk', () => {

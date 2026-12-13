@@ -9,6 +9,8 @@ import { parseClientMessage } from '../shared/protocol';
 
 describe('client and server build compatibility', () => {
   it('rejects an old protocol and a missing simulation revision before any command is accepted', () => {
+    expect(parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: 1, name: 'Old' }))
+      .toEqual({ error: 'incompatible_build' });
     expect(parseClientMessage({ type: 'join', protocol: 4, simulationRevision: SIMULATION_REVISION, name: 'Old' }))
       .toEqual({ error: 'incompatible_build' });
     expect(parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, name: 'Old' }))

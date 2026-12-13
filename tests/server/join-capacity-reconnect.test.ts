@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -128,7 +129,7 @@ function connect(url: string, join: Record<string, unknown>): Promise<{ socket: 
     socket.on('error', reject);
     socket.on('message', (data) => messages.push(JSON.parse(String(data)) as ServerMessage));
     socket.on('open', () => {
-      socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: 1, ...join }));
+      socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, ...join }));
       resolve({ socket, messages });
     });
   });

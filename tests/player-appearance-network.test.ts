@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../shared/compatibility';
 import { describe, expect, it } from 'vitest';
 import { PROTOCOL_VERSION } from '../shared/config';
 import {
@@ -22,7 +23,7 @@ describe('player appearance network metadata', () => {
     const join = buildAnarchyJoinMessage('Misha', undefined, slim);
     expect(join).toEqual({
       type: 'join',
-      protocol: PROTOCOL_VERSION, simulationRevision: 1, buildId: 'dev',
+      protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
       name: 'Misha',
       appearance: {
         skinId: slim.skinId,
@@ -56,7 +57,7 @@ describe('player appearance network metadata', () => {
     })).toEqual({ error: 'appearance invalid' });
     expect(parseClientMessage({
       type: 'join',
-      protocol: PROTOCOL_VERSION, simulationRevision: 1, buildId: 'dev',
+      protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
       appearance: { skinId: slim.skinId, texture: 'bytes' },
     })).toEqual({ error: 'join.appearance invalid' });
   });

@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -60,7 +61,7 @@ class TestClient {
     });
     this.send({
       type: 'join',
-      protocol: PROTOCOL_VERSION, simulationRevision: 1,
+      protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION,
       ...(extra?.name ? { name: extra.name } : {}),
       ...(extra?.sessionToken ? { sessionToken: extra.sessionToken } : {}),
     });
@@ -162,9 +163,9 @@ describe('protocol validation', () => {
     expect(parseClientMessage({ type: 'join', protocol: 3, name: 'v3' })).toEqual({
       error: 'incompatible_build',
     });
-    expect(parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: 1, name: 'ok' })).toMatchObject({
+    expect(parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, name: 'ok' })).toMatchObject({
       type: 'join',
-      protocol: PROTOCOL_VERSION, simulationRevision: 1,
+      protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION,
     });
   });
   it('rejects unknown message types and non-integer block coords', () => {

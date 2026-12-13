@@ -268,8 +268,8 @@ export class PlayerController {
     this.meleeKnockback = false;
   }
 
-  receiveMeleeKnockback(away: Readonly<{ x: number; z: number }>): void {
-    applyKnockback(this.velocity, away);
+  receiveMeleeKnockback(away: Readonly<{ x: number; z: number }>, horizontalMultiplier = 1): void {
+    applyKnockback(this.velocity, away, { horizontalMultiplier });
     this.meleeKnockback = true;
     this.meleeImpulseSeq += 1;
   }
