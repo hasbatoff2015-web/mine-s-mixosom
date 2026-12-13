@@ -3,10 +3,32 @@ import type { PlayerSnapshot, ServerPlayerStateMessage } from './protocol';
 // Opt-in subformat of the ordered v5 stream. Never change column order in place.
 export const PLAYER_STREAM = 1;
 export const poseColumns = [
-  'x', 'y', 'z', 'yaw', 'pitch', 'vx', 'vy', 'vz', 'health', 'gamemode',
-  'sneaking', 'sprinting', 'onGround', 'selectedSlot', 'invisible', 'onFire',
-  'ridingEntityId', 'dead', 'dimension', 'meleeKnockback', 'movementEpoch',
-  'presentation', 'equipment', 'nameStyle', 'name', 'appearance',
+  'x',
+  'y',
+  'z',
+  'yaw',
+  'pitch',
+  'vx',
+  'vy',
+  'vz',
+  'health',
+  'gamemode',
+  'sneaking',
+  'sprinting',
+  'onGround',
+  'selectedSlot',
+  'invisible',
+  'onFire',
+  'ridingEntityId',
+  'dead',
+  'dimension',
+  'meleeKnockback',
+  'movementEpoch',
+  'presentation',
+  'equipment',
+  'nameStyle',
+  'name',
+  'appearance',
 ] as const;
 
 export function poseDelta(slot: number, prev: PlayerSnapshot, pose: PlayerSnapshot): unknown[] {
@@ -14,7 +36,8 @@ export function poseDelta(slot: number, prev: PlayerSnapshot, pose: PlayerSnapsh
   let mask = 0;
   for (let i = 0; i < poseColumns.length; i++) {
     const field = poseColumns[i]!;
-    const a = prev[field], b = pose[field];
+    const a = prev[field],
+      b = pose[field];
     if (a === b || (typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b))) continue;
     mask |= 1 << i;
     values.push(b ?? null);
@@ -30,10 +53,17 @@ export class PlayerStreamDecoder {
   private baseline = new Map<number, PlayerSnapshot>();
 
   decode(raw: any): ServerPlayerStateMessage | undefined {
-    if (raw?.type !== 'player_patch' || raw.version !== PLAYER_STREAM ||
-        !Number.isSafeInteger(raw.tick) || raw.tick <= this.tick || !Array.isArray(raw.rows) ||
-        raw.rows.length > 1000 || typeof raw.local?.id !== 'string' ||
-        (raw.base !== null && raw.base !== this.tick)) return;
+    if (
+      raw?.type !== 'player_patch' ||
+      raw.version !== PLAYER_STREAM ||
+      !Number.isSafeInteger(raw.tick) ||
+      raw.tick <= this.tick ||
+      !Array.isArray(raw.rows) ||
+      raw.rows.length > 1000 ||
+      typeof raw.local?.id !== 'string' ||
+      (raw.base !== null && raw.base !== this.tick)
+    )
+      return;
     const next = new Map<number, PlayerSnapshot>();
     const players: PlayerSnapshot[] = [raw.local];
     for (const row of raw.rows) {
@@ -45,8 +75,14 @@ export class PlayerStreamDecoder {
         pose = change;
       } else {
         const previous = this.baseline.get(slot);
-        if (!previous || raw.base === null || !Number.isInteger(change) || change < 0 ||
-            change >= 2 ** poseColumns.length) return;
+        if (
+          !previous ||
+          raw.base === null ||
+          !Number.isInteger(change) ||
+          change < 0 ||
+          change >= 2 ** poseColumns.length
+        )
+          return;
         pose = change ? { ...previous } : previous;
         let index = 2;
         for (let mask = change; mask; mask &= mask - 1) {
@@ -63,6 +99,12 @@ export class PlayerStreamDecoder {
     }
     this.baseline = next;
     this.tick = raw.tick;
-    return { type: 'player_state', players, tick: raw.tick, physicsTicks: raw.physicsTicks, tickClock: raw.tickClock };
+    return {
+      type: 'player_state',
+      players,
+      tick: raw.tick,
+      physicsTicks: raw.physicsTicks,
+      tickClock: raw.tickClock,
+    };
   }
 }

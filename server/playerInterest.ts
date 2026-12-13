@@ -20,8 +20,8 @@ export function canObserve(viewer: ServerPlayer, subject: ServerPlayer, retained
 
 // One index per dimension per flush. Always derived from authoritative positions,
 // never screen coordinates or the client-supplied chunk centre.
-export class InterestGrid<T extends {player: ServerPlayer}> {
-  private cells = new Map<string,T[]>();
+export class InterestGrid<T extends { player: ServerPlayer }> {
+  private cells = new Map<string, T[]>();
 
   constructor(rows: T[]) {
     for (const row of rows) {
@@ -37,8 +37,8 @@ export class InterestGrid<T extends {player: ServerPlayer}> {
     const p = viewer.controller.position;
     const r = interestRadius(viewer.viewRadius) + MARGIN;
     const result: T[] = [];
-    for (let z = Math.floor((p.z-r)/CELL); z <= Math.floor((p.z+r)/CELL); z++) {
-      for (let x = Math.floor((p.x-r)/CELL); x <= Math.floor((p.x+r)/CELL); x++) {
+    for (let z = Math.floor((p.z - r) / CELL); z <= Math.floor((p.z + r) / CELL); z++) {
+      for (let x = Math.floor((p.x - r) / CELL); x <= Math.floor((p.x + r) / CELL); x++) {
         const bucket = this.cells.get(x + ',' + z);
         if (!bucket) continue;
         for (const row of bucket) {

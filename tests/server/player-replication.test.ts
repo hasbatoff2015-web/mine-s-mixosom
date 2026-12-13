@@ -8,139 +8,217 @@ function actor(id: string, x: number, stream = true) {
   const packets: any[] = [];
   const position = { x, y: 80, z: 0 };
   const fields: any = {
-    id, name: id, health: 20, movementEpoch: 0, gamemode: 'survival', yaw: 0, pitch: 0,
-    vx: 0, vy: 0, vz: 0, onGround: true, sneaking: false, sprinting: false, selectedSlot: 0,
-    ackCommandSeq: 13, session: {tokenFp: id}, hunger: 16, netTiming: {}, appliedTicks: [{}],
-    queueSkippedRanges: [{fromCommandSeq: 1, toCommandSeq: 2}],
-    queueSkippedOverflow: {fromCommandSeq: 7, toCommandSeq: 9},
+    id,
+    name: id,
+    health: 20,
+    movementEpoch: 0,
+    gamemode: 'survival',
+    yaw: 0,
+    pitch: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    onGround: true,
+    sneaking: false,
+    sprinting: false,
+    selectedSlot: 0,
+    ackCommandSeq: 13,
+    session: { tokenFp: id },
+    hunger: 16,
+    netTiming: {},
+    appliedTicks: [{}],
+    queueSkippedRanges: [{ fromCommandSeq: 1, toCommandSeq: 2 }],
+    queueSkippedOverflow: { fromCommandSeq: 7, toCommandSeq: 9 },
   };
   return {
-    id, packets, fields, controller: {position}, dimension: 'overworld', viewRadius: 1,
-    appearance: DEFAULT_PLAYER_APPEARANCE, gamemode: 'survival',
-    snapshot: () => ({...fields, ...position}),
-    commandQueue: {clearNotifiedSkips() {}},
-    sink: {stateStream: stream ? 1 : undefined, sendEncoded(s: string) {packets.push(JSON.parse(s));}},
+    id,
+    packets,
+    fields,
+    controller: { position },
+    dimension: 'overworld',
+    viewRadius: 1,
+    appearance: DEFAULT_PLAYER_APPEARANCE,
+    gamemode: 'survival',
+    snapshot: () => ({ ...fields, ...position }),
+    commandQueue: { clearNotifiedSkips() {} },
+    sink: {
+      stateStream: stream ? 1 : undefined,
+      sendEncoded(s: string) {
+        packets.push(JSON.parse(s));
+      },
+    },
   };
 }
 function flush(tick: number, ...players: any[]) {
-  replicatePlayers(players, {type: 'player_state', tick, physicsTicks: 1});
+  replicatePlayers(players, { type: 'player_state', tick, physicsTicks: 1 });
 }
 
 describe('protocol 5, simulation 2 player replication', () => {
   it('only negotiates after the existing compatibility check', () => {
-    const join = {type:'join', protocol:5, simulationRevision:2, buildId:'test', stateStream:1};
+    const join = { type: 'join', protocol: 5, simulationRevision: 2, buildId: 'test', stateStream: 1 };
     expect(parseClientMessage(join)).toMatchObject(join);
-    for (const bad of [{protocol:4}, {simulationRevision:1}, {simulationRevision:undefined}]) {
-      expect(parseClientMessage({...join,...bad})).toEqual({error:'incompatible_build'});
+    for (const bad of [{ protocol: 4 }, { simulationRevision: 1 }, { simulationRevision: undefined }]) {
+      expect(parseClientMessage({ ...join, ...bad })).toEqual({ error: 'incompatible_build' });
     }
-    expect(parseClientMessage({...join, stateStream:2})).not.toHaveProperty('stateStream');
+    expect(parseClientMessage({ ...join, stateStream: 2 })).not.toHaveProperty('stateStream');
   });
 
   it('keeps skip history, diagnostics and timing private on both paths', () => {
-    const a=actor('a',0), b=actor('b',1,false);
-    flush(1,a,b);
-    for (const [id, frame] of [['a',new PlayerStreamDecoder().decode(a.packets[0])],['b',b.packets[0]]] as const) {
-      expect(frame.players.find((p: any)=>p.id===id)).toMatchObject({session:{tokenFp:id},ackCommandSeq:13,
-        queueSkippedOverflow:{toCommandSeq:9}});
-      const other = frame.players.find((p: any)=>p.id!==id);
-      for(const field of ['session','hunger','netTiming','ackCommandSeq','appliedTicks','queueSkippedRanges','queueSkippedOverflow']){
+    const a = actor('a', 0),
+      b = actor('b', 1, false);
+    flush(1, a, b);
+    for (const [id, frame] of [
+      ['a', new PlayerStreamDecoder().decode(a.packets[0])],
+      ['b', b.packets[0]],
+    ] as const) {
+      expect(frame.players.find((p: any) => p.id === id)).toMatchObject({
+        session: { tokenFp: id },
+        ackCommandSeq: 13,
+        queueSkippedOverflow: { toCommandSeq: 9 },
+      });
+      const other = frame.players.find((p: any) => p.id !== id);
+      for (const field of [
+        'session',
+        'hunger',
+        'netTiming',
+        'ackCommandSeq',
+        'appliedTicks',
+        'queueSkippedRanges',
+        'queueSkippedOverflow',
+      ]) {
         expect(other).not.toHaveProperty(field);
       }
     }
   });
 
   it('handles boundary hysteresis, re-entry, spectators and dimension changes', () => {
-    const a=actor('a',-1), b=actor('b',63), d=new PlayerStreamDecoder();
-    const seen=(tick:number)=>{flush(tick,a,b);return d.decode(a.packets.pop())!.players[1];};
+    const a = actor('a', -1),
+      b = actor('b', 63),
+      d = new PlayerStreamDecoder();
+    const seen = (tick: number) => {
+      flush(tick, a, b);
+      return d.decode(a.packets.pop())!.players[1];
+    };
     expect(seen(1)?.id).toBe('b');
-    b.controller.position.x=75;
+    b.controller.position.x = 75;
     expect(seen(2)?.id).toBe('b');
-    b.controller.position.x=80;
+    b.controller.position.x = 80;
     expect(seen(3)).toBeUndefined();
-    b.controller.position.x=70;
+    b.controller.position.x = 70;
     expect(seen(4)).toBeUndefined();
-    b.controller.position.x=1;
+    b.controller.position.x = 1;
     expect(seen(5)?.appearance).toBeDefined();
-    b.gamemode='spectator';
+    b.gamemode = 'spectator';
     expect(seen(6)).toBeUndefined();
-    b.gamemode='survival'; b.dimension='nether';
+    b.gamemode = 'survival';
+    b.dimension = 'nether';
     expect(seen(7)).toBeUndefined();
-    b.dimension='overworld'; b.fields.invisible=true;
+    b.dimension = 'overworld';
+    b.fields.invisible = true;
     expect(seen(8)?.invisible).toBe(true);
   });
 
   it('does not accumulate error, mutate old frames, or accept a stale baseline', () => {
-    const a=actor('a',0), b=actor('b',1), d=new PlayerStreamDecoder();
-    b.fields.ridingEntityId='cart';
-    flush(1,a,b);
-    const first=d.decode(a.packets.pop())!;
+    const a = actor('a', 0),
+      b = actor('b', 1),
+      d = new PlayerStreamDecoder();
+    b.fields.ridingEntityId = 'cart';
+    flush(1, a, b);
+    const first = d.decode(a.packets.pop())!;
     delete b.fields.ridingEntityId;
-    Object.assign(b.fields,{presentation:{hurtSeq:2,swingSeq:3},movementEpoch:7,meleeKnockback:true,dead:true});
-    b.controller.position.x=Math.PI;
-    flush(2,a,b);
-    const second=a.packets.pop();
-    const pose=d.decode(second)!.players[1]!;
-    expect(pose).toMatchObject({x:Math.PI,dead:true,meleeKnockback:true,movementEpoch:7,presentation:{hurtSeq:2,swingSeq:3}});
+    Object.assign(b.fields, {
+      presentation: { hurtSeq: 2, swingSeq: 3 },
+      movementEpoch: 7,
+      meleeKnockback: true,
+      dead: true,
+    });
+    b.controller.position.x = Math.PI;
+    flush(2, a, b);
+    const second = a.packets.pop();
+    const pose = d.decode(second)!.players[1]!;
+    expect(pose).toMatchObject({
+      x: Math.PI,
+      dead: true,
+      meleeKnockback: true,
+      movementEpoch: 7,
+      presentation: { hurtSeq: 2, swingSeq: 3 },
+    });
     expect(pose).not.toHaveProperty('ridingEntityId');
     expect(first.players[1]?.ridingEntityId).toBe('cart');
     expect(d.decode(second)).toBeUndefined();
-    flush(3,a,b);flush(4,a,b);
+    flush(3, a, b);
+    flush(4, a, b);
     expect(d.decode(a.packets.pop())).toBeUndefined();
-    const fresh=new PlayerStreamDecoder();
-    for(let i=5;i<=45;i++)flush(i,a,b);
-    const frame=a.packets.find(p=>p.tick>=5&&p.base===null);
+    const fresh = new PlayerStreamDecoder();
+    for (let i = 5; i <= 45; i++) flush(i, a, b);
+    const frame = a.packets.find((p) => p.tick >= 5 && p.base === null);
     expect(fresh.decode(frame)?.players[1]).toEqual(pose);
     expect(d.decode(frame)?.players[1]).toEqual(pose);
   });
 });
 
 it('coalesces only continuous motion under pressure and resumes with a keyframe', () => {
-  const a=actor('a',0), b=actor('b',1);
-  Object.assign(a.sink, {send:(m:unknown)=>a.packets.push(m), congested:true});
-  flush(1,a,b);
-  b.controller.position.x=2;
-  flush(2,a,b);
-  expect(a.packets[1]).toMatchObject({holdRemotes:true,players:[{id:'a',ackCommandSeq:13}]});
-  b.fields.presentation={swingSeq:2,hurtSeq:1};
-  flush(3,a,b);
+  const a = actor('a', 0),
+    b = actor('b', 1);
+  Object.assign(a.sink, { send: (m: unknown) => a.packets.push(m), congested: true });
+  flush(1, a, b);
+  b.controller.position.x = 2;
+  flush(2, a, b);
+  expect(a.packets[1]).toMatchObject({ holdRemotes: true, players: [{ id: 'a', ackCommandSeq: 13 }] });
+  b.fields.presentation = { swingSeq: 2, hurtSeq: 1 };
+  flush(3, a, b);
   expect(a.packets[2].base).toBeNull();
   expect(a.packets[2].rows[0][1].presentation.swingSeq).toBe(2);
-  flush(4,a,b);
-  Object.assign(a.sink,{congested:false});
-  flush(5,a,b);
+  flush(4, a, b);
+  Object.assign(a.sink, { congested: false });
+  flush(5, a, b);
   expect(a.packets[4].base).toBeNull();
 });
 
 it('preserves reliable ordering below the hard limit and closes stalled transports', async () => {
-  const {sendText, SOCKET_CEILING, POSE_WATERMARK}=await import('../../server/socketPressure');
-  const sent:string[]=[];
-  const socket:any={readyState:1,bufferedAmount:POSE_WATERMARK,terminate(){this.readyState=3;},send(text:string){sent.push(text);}};
-  sendText(socket,'inventory');
-  sendText(socket,'action_result');
-  expect(sent).toEqual(['inventory','action_result']);
-  socket.bufferedAmount=SOCKET_CEILING;
-  sendText(socket,'unwritable');
+  const { sendText, SOCKET_CEILING, POSE_WATERMARK } = await import('../../server/socketPressure');
+  const sent: string[] = [];
+  const socket: any = {
+    readyState: 1,
+    bufferedAmount: POSE_WATERMARK,
+    terminate() {
+      this.readyState = 3;
+    },
+    send(text: string) {
+      sent.push(text);
+    },
+  };
+  sendText(socket, 'inventory');
+  sendText(socket, 'action_result');
+  expect(sent).toEqual(['inventory', 'action_result']);
+  socket.bufferedAmount = SOCKET_CEILING;
+  sendText(socket, 'unwritable');
   expect(socket.readyState).toBe(3);
   expect(sent.length).toBe(2);
 });
 
 it('omits the owner at every offset in a shared crowd frame, including after a replacement', () => {
-  const crowd=Array.from({length:30},(_,i)=>actor('crowd'+i,i));
-  const decoders=new Map(crowd.map(a=>[a,new PlayerStreamDecoder()]));
-  for(let tick=1;tick<=5;tick++){
-    if(tick===4){
-      const guest=actor('new',4);
-      crowd[4]=guest;
-      decoders.set(guest,new PlayerStreamDecoder());
+  const crowd = Array.from({ length: 30 }, (_, i) => actor('crowd' + i, i));
+  const decoders = new Map(crowd.map((a) => [a, new PlayerStreamDecoder()]));
+  for (let tick = 1; tick <= 5; tick++) {
+    if (tick === 4) {
+      const guest = actor('new', 4);
+      crowd[4] = guest;
+      decoders.set(guest, new PlayerStreamDecoder());
     }
-    for(const a of crowd)a.controller.position.z=tick;
-    if(tick===5)crowd[3]!.gamemode='spectator';
-    flush(tick,...crowd);
-    for(const owner of crowd){
-      const message=decoders.get(owner)!.decode(owner.packets.pop())!;
-      expect(message.players.map(p=>p.id).sort()).toEqual(crowd.filter(p=>p===owner||p.gamemode!=='spectator').map(p=>p.id).sort());
-      expect(message.players.every(p=>p.z===tick)).toBe(true);
-      expect(message.players.filter(p=>p.session).map(p=>p.id)).toEqual([owner.id]);
+    for (const a of crowd) a.controller.position.z = tick;
+    if (tick === 5) crowd[3]!.gamemode = 'spectator';
+    flush(tick, ...crowd);
+    for (const owner of crowd) {
+      const message = decoders.get(owner)!.decode(owner.packets.pop())!;
+      expect(message.players.map((p) => p.id).sort()).toEqual(
+        crowd
+          .filter((p) => p === owner || p.gamemode !== 'spectator')
+          .map((p) => p.id)
+          .sort(),
+      );
+      expect(message.players.every((p) => p.z === tick)).toBe(true);
+      expect(message.players.filter((p) => p.session).map((p) => p.id)).toEqual([owner.id]);
     }
   }
 });
