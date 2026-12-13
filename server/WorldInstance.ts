@@ -1,3 +1,4 @@
+import { ColumnBudget, nearColumns } from './chunkInterest';
 import { canObserve } from './playerInterest';
 import { replicatePlayers } from './playerReplication';
 import { join } from 'node:path';
@@ -2055,7 +2056,7 @@ export class WorldInstance {
       if (due.ticks === 1) this.tick();
       else if (due.ticks > 1) this.tickCatchUp(due.ticks);
       else {
-        for (const player of this.connectedPlayers()) this.syncChunksFor(player);
+        this.streamColumns();
       }
       this.noteTpsWindow(due.ticks, started);
       this.lastCallbackMs = performance.now() - started;
@@ -6343,7 +6344,8 @@ export class WorldInstance {
     player.viewCx = cx;
     player.viewCz = cz;
     player.viewRadius = radius;
-    this.syncChunksFor(player);
+    // Live view updates can arrive in bursts. New work is admitted by the next loop.
+    if (!this.tickTimer) this.syncChunksFor(player);
   }
 
   setActiveSocketCount(playerId: string, count: number): void {
@@ -6666,7 +6668,7 @@ export class WorldInstance {
   }
 
   private flushTickNetwork(): void {
-    for (const player of this.connectedPlayers()) this.syncChunksFor(player);
+    this.streamColumns();
     this.flushFurnaceLit();
     const tickClock = {
           physicsTps: this.lastMeasuredTps,
@@ -8145,45 +8147,57 @@ export class WorldInstance {
     if (announce) serverLog(`chunk loaded ${dimension} ${key}`);
   }
 
+  private readonly streamingBudget = new ColumnBudget();
+  private readonly completeViews = new WeakMap<ServerPlayer, string>();
+
+  private streamColumns(): void {
+    this.streamingBudget.drain(this.connectedPlayers(), (player, maxNewGenerates) =>
+      this.syncChunksFor(player, { maxNewGenerates }));
+  }
+
   private syncChunksFor(
     player: ServerPlayer,
     options?: { readonly maxNewGenerates?: number },
-  ): void {
+  ): number {
     const radius = player.viewRadius;
+    const layout = nearColumns(radius);
+    const signature = player.dimension + ':' + player.viewCx + ',' + player.viewCz + ':' + radius;
+    if (player.knownChunks.size === layout.length && this.completeViews.get(player) === signature) return 0;
+    this.completeViews.delete(player);
     const maxNew = options?.maxNewGenerates ?? MAX_NEW_CHUNK_GENERATES_PER_SYNC;
     const memory = this.chunkMemory(player.dimension);
     const world = this.worldFor(player);
     const wanted = new Set<string>();
     let generated = 0;
-    for (let z = player.viewCz - radius; z <= player.viewCz + radius; z += 1) {
-      for (let x = player.viewCx - radius; x <= player.viewCx + radius; x += 1) {
-        const key = chunkKey(x, z);
-        wanted.add(key);
-        const alreadyGenerated = memory.has(key);
-        if (!alreadyGenerated) {
-          if (generated >= maxNew) continue;
-          this.ensureChunk(x, z, true, player.dimension);
-          generated += 1;
-          this.lastChunkGens += 1;
-        } else if (!player.knownChunks.has(key)) {
-          this.ensureChunk(x, z, false, player.dimension);
-        }
-        if (!memory.has(key)) continue;
-        if (!player.knownChunks.has(key)) {
-          player.knownChunks.add(key);
-          const mods = player.dimension === 'nether'
-            ? world.serializeChunkModifications(x, z)
-            : this.networkChunkModifications(x, z);
-          this.sendTo(player, {
-            type: 'chunk_data',
-            cx: x,
-            cz: z,
-            modifications: mods,
-            signs: world.signsForChunk(x, z),
-            furnacesLit: world.networkFurnaceLit(x, z),
-          });
-          this.lastChunkSends += 1;
-        }
+    for (const {dx, dz} of layout) {
+      const x = player.viewCx + dx;
+      const z = player.viewCz + dz;
+      const key = chunkKey(x, z);
+      wanted.add(key);
+      const alreadyGenerated = memory.has(key);
+      if (!alreadyGenerated) {
+        if (generated >= maxNew) continue;
+        this.ensureChunk(x, z, true, player.dimension);
+        generated += 1;
+        this.lastChunkGens += 1;
+      } else if (!player.knownChunks.has(key)) {
+        this.ensureChunk(x, z, false, player.dimension);
+      }
+      if (!memory.has(key)) continue;
+      if (!player.knownChunks.has(key)) {
+        player.knownChunks.add(key);
+        const mods = player.dimension === 'nether'
+          ? world.serializeChunkModifications(x, z)
+          : this.networkChunkModifications(x, z);
+        this.sendTo(player, {
+          type: 'chunk_data',
+          cx: x,
+          cz: z,
+          modifications: mods,
+          signs: world.signsForChunk(x, z),
+          furnacesLit: world.networkFurnaceLit(x, z),
+        });
+        this.lastChunkSends += 1;
       }
     }
     for (const key of [...player.knownChunks]) {
@@ -8195,6 +8209,8 @@ export class WorldInstance {
       if (!Number.isInteger(cx) || !Number.isInteger(cz)) continue;
       this.sendTo(player, { type: 'unload_chunk', cx, cz });
     }
+    if (player.knownChunks.size === layout.length) this.completeViews.set(player, signature);
+    return generated;
   }
 
   /**
