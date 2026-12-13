@@ -1,5 +1,5 @@
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
-import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, type CombatFeedbackDecision } from '../net/combatFeedback';
+import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, spatialPlayerFeedbackAllowed, type CombatFeedbackDecision } from '../net/combatFeedback';
 import { planarLocalMotion } from '../rendering/player/locomotionPose';
 import * as THREE from 'three';
 import { Vec3, type Vec3Like } from '../math/vec3';
@@ -567,6 +567,8 @@ export interface OnlineAnarchySession {
   victimHurtSeq?: number;
   serverBuildId?: string;
   simulationRevision?: number;
+  /** Previous tick's jump level, so queue relief sees only a new press. */
+  jumpWasDown?: boolean;
   /** Latest server queue depth from the player snapshot, for DEV F3. */
   serverQueueDepth?: number;
   serverPendingMelee?: number;
@@ -699,7 +701,7 @@ type RuntimeSettings = ClientSettings;
 
 const isCoarsePointer = isCoarsePointerMedia;
 
-function pickAim(session: GameSession, aim: LocalAim) {
+export function pickAim(session: GameSession, aim: LocalAim) {
   const origin = aim.origin;
   const direction = aim.direction;
   const block = session.world.raycast(origin, direction, PLAYER_REACH);
@@ -2513,6 +2515,7 @@ export class Game {
         ackSeq: local.inputSeq,
         ...(predictedMeleeKbBefore !== undefined ? { predictedMeleeKnockback: predictedMeleeKbBefore } : {}),
         ...(typeof local.meleeKnockback === 'boolean' ? { snapshotMeleeKnockback: local.meleeKnockback } : {}),
+        ...(typeof local.meleeKnockbackSeq === 'number' ? { snapshotMeleeKnockbackSeq: local.meleeKnockbackSeq } : {}),
         ...(hurtSeq !== undefined ? { hurtSeq } : {}),
         now: performance.now(),
       });
@@ -5764,9 +5767,11 @@ export class Game {
     }
     this.lastOnlineUsing = using;
     this.syncLocalCreativeFlight(session);
+    const jumpEdge = movement.jump && online.jumpWasDown !== true;
+    online.jumpWasDown = movement.jump;
     const holdMovement = shouldHoldMovementCommand({
       serverQueueDepth: online.serverQueueDepth ?? 0,
-      jump: movement.jump,
+      jumpEdge,
       useEdge: using !== online.lastSentUse,
       slotChanged: online.lastSentMeleeSlot !== undefined && session.selectedSlot !== online.lastSentMeleeSlot,
     });
@@ -6388,11 +6393,13 @@ export class Game {
         };
         const sent = online.client.send(attackMessageFromAttack(action));
         if (sent) {
+          const targetView = action.targetId ? online.remotes.get(action.targetId) : undefined;
           this.attackFeedback?.trackSent({
             actionSeq: action.actionSeq,
             clickId: click.id,
             sentAtMs: now,
             ...(action.targetId ? { targetId: action.targetId } : {}),
+            ...(targetView?.movementEpoch !== undefined ? { targetEpoch: targetView.movementEpoch } : {}),
           });
         }
         if (!this.pvpDiag.enabled) return;
@@ -6540,7 +6547,7 @@ export class Game {
     if (!decision.targetId) return undefined;
     if (decision.targetKind === 'player') {
       const remote = session.online?.remotes.get(decision.targetId);
-      if (!remote?.showsSpatialCombatFeedback) return undefined;
+      if (!spatialPlayerFeedbackAllowed(decision, remote)) return undefined;
       return {
         x: remote.group.position.x,
         y: remote.group.position.y + 0.9,
