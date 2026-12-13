@@ -1,5 +1,10 @@
 # Архитектура
 
+## Репликация одного мира · 2026-12-14
+
+Актуальная пара совместимости — 5/2. Игроки получают приватный checkpoint и публичные позы в области интереса. Поддержка stateStream 1 договаривается внутри v5. Состав удалённых игроков не является общим онлайном. [Жизненный цикл, восстановление и ограничения](MULTIPLAYER_SCALING.md).
+
+
 ## Очередь, эффект удара и показ удалённого игрока · 2026-12-13
 
 `shouldHoldMovementCommand` получает только фронт прыжка. Пока снимок сообщает глубину больше 1, обычный шаг не уходит. `AttackFeedbackTracker` оставляет pending на служебном `duplicate`. `spatialPlayerFeedbackAllowed` сверяет эпоху цели. `RemotePlayerView` откладывает предмет, броню и флаг knockback до `pose.renderTick`; невидимость и spectator скрывают модель сразу. `meleeKnockbackSeq` растёт в `receiveMeleeKnockback` и не меняет импульс. Диагностика схемы 3 отделяет `requestedAgeTicks` от применённого rewind. [Отчёт](reports/2026-12-13_pvp-final-fixes-stage7-1.md).
