@@ -95,7 +95,7 @@ Knockback, та же физика на 5.1, 7 и 7.1:
 
 `tests/remote-player-view.test.ts` по-прежнему падает на видимости брони у невидимого игрока (`armor.meshes('head')[0].base.visible`). Тот же отказ есть на `eeccc564` до правок 7.1. Это baseline, не регрессия этапа.
 
-Полный `npm test` на дереве `9d317285` (игровой код 7.1, текстуры TNT уже маленькие): 494 файла, 41 упавший, 4323 успешных, 81 пропущенный. Код выхода 1. Длительность 489.59 с. Повторный полный прогон на итоговом SHA, если он успел завершиться, дописан в коммите отчёта.
+Полный `npm test` на итоговом игровом SHA `fc6a4d6fe6e82ca548d3eeca0b62b1b336e46acd`: 494 файла, 22 с падениями, 459 прошли, 13 пропущены. Тестов: 40 упало, 4324 прошло, 81 пропущено. Код выхода 1. Предыдущий прогон на `9d317285` дал 41/4323/81; разница — таймауты `mega-zombie` и `cosmetic-pets` под нагрузкой VM.
 
 Упавшие тесты:
 
@@ -118,9 +118,11 @@ Knockback, та же физика на 5.1, 7 и 7.1:
 - `server/anarchy-plugins.test.ts` — два теста `blockBreak`
 - `server/tick-load-flight.test.ts` — три повтора, пороги 80 мс и 50 мс
 
-Отдельно прогнанные `cosmetic-pets`, `mega-zombie` и `fluid-streaming` в полном прогоне упали по таймауту и по одному прошли. Это нагрузка прогона, не смена логики. Таймауты не увеличивались.
+`cosmetic-pets` в полном прогоне трижды упёрся в 5000 мс, `fluid-streaming` дал 2083 мс при пороге 2000 мс. Отдельный прогон `cosmetic-pets`, `mega-zombie` и `fluid-streaming` до этого прошёл. Таймауты не увеличивались. `mega-zombie` на `fc6a4d6f` прошёл.
 
 Новых падений боевых тестов в этом списке нет. `anarchy-server` reach и duel yaw в этом прогоне прошли.
+
+На `fc6a4d6f` после починки типов: `typecheck`, `typecheck:server`, `check:boundaries` проходят. `build` даёт `index-BBe_3IHp.js`. `check:size` и `check:archive` — 26.93 MiB, 511 файлов. `build:admin`, `build:server`, `pack:release` (`fc6a4d6fe6e8`) проходят. `smoke:server:prod` — anarchy, survival, peaceful, SIGTERM 0. `git diff --check` чистый.
 
 ## 7. Баланс
 
