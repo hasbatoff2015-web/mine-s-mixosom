@@ -171,15 +171,15 @@ export class PlayerVisualAnimator {
     const swingProgress = swingSample.progress;
     if (swingSample.active) {
       rightArmX += 1.65 * swingSample.arc;
-      rightArmY -= 0.42 * swingSample.arc;
-      rightArmZ += 0.24 * swingSample.arc;
+      rightArmY += 0.42 * swingSample.arc;
+      rightArmZ -= 0.24 * swingSample.arc;
     }
 
     if (state.foodUseProgress > 0) {
       const cadence = Math.abs(Math.cos(state.foodUseProgress * Math.PI * 8));
       rightArmX = 1.18 - cadence * 0.12;
-      rightArmY = -0.38;
-      rightArmZ = 0.18;
+      rightArmY = 0.38;
+      rightArmZ = -0.18;
     }
 
     this.blockingProgress = advanceSwordBlockingProgress(
@@ -202,8 +202,8 @@ export class PlayerVisualAnimator {
       const aim = Math.PI / 2 + state.viewPitch - bodyPitch;
       rightArmX = aim;
       leftArmX = aim;
-      rightArmY = headYaw - 0.12;
-      leftArmY = headYaw + 0.62;
+      rightArmY = headYaw + 0.12;
+      leftArmY = headYaw - 0.62;
       rightArmZ = 0;
       leftArmZ = 0;
     }

@@ -407,12 +407,12 @@ describe('third-person arm blocking interpolation', () => {
     const idle = animator.advance(0, idleAnimator);
     const mid = animator.advance(0.05, { ...idleAnimator, swordBlocking: true });
     expect(mid.blockingProgress).toBeCloseTo(0.5);
-    expect(mid.rightArmY).toBeCloseTo((idle.rightArmY + -0.62) / 2);
+    expect(mid.rightArmY).toBeCloseTo((idle.rightArmY + 0.62) / 2);
     const full = animator.advance(0.1, { ...idleAnimator, swordBlocking: true });
     expect(full.blockingProgress).toBe(1);
     expect(full.rightArmX).toBeCloseTo(0.86);
-    expect(full.rightArmY).toBeCloseTo(-0.62);
-    expect(full.rightArmZ).toBeCloseTo(0.42);
+    expect(full.rightArmY).toBeCloseTo(0.62);
+    expect(full.rightArmZ).toBeCloseTo(-0.42);
     const released = animator.advance(0.1, idleAnimator);
     expect(released.blockingProgress).toBe(0);
     expect(released.rightArmY).toBeCloseTo(idle.rightArmY);

@@ -43,6 +43,19 @@ const idle = {
 };
 
 describe('player visual animator', () => {
+  it.each([-1, 1])('turns the torso toward strafe %i while keeping the head on target', (side) => {
+    for (const viewYaw of [0, Math.PI / 2, -Math.PI * 0.9]) {
+      const animator = new PlayerVisualAnimator();
+      const direction = new THREE.Vector3(Math.cos(viewYaw), 0, -Math.sin(viewYaw)).multiplyScalar(side);
+      const pose = animator.advance(0.1, {
+        ...idle, viewYaw, velocityX: direction.x * 4, velocityZ: direction.z * 4, movementSpeed: 4,
+      });
+      const front = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), pose.bodyYaw);
+      expect(front.dot(direction)).toBeGreaterThan(0);
+      expect(pose.bodyYaw + pose.headYaw).toBeCloseTo(viewYaw);
+    }
+  });
+
   it('keeps head turn bounded and lets the body follow large look changes', () => {
     const animator = new PlayerVisualAnimator();
     animator.advance(0, idle);
@@ -143,21 +156,30 @@ describe('player visual animator', () => {
     animator.advance(0, idle);
     animator.triggerSwing();
     const attack = animator.advance(0.12, idle);
+    const handDirection = (pose: typeof attack) => new THREE.Vector3(0, -1, 0)
+      .applyEuler(new THREE.Euler(pose.rightArmX, pose.rightArmY, pose.rightArmZ, 'YXZ'));
+    expect(handDirection(attack).x).toBeLessThan(0);
     expect(attack.swingProgress).toBeLessThan(1);
     expect(attack.rightArmX).toBeGreaterThan(0.5);
     const raising = animator.advance(0.05, { ...idle, swordBlocking: true });
     expect(raising.blockingProgress).toBeCloseTo(0.5);
-    expect(raising.rightArmY).toBeGreaterThan(-0.62);
-    expect(raising.rightArmY).toBeLessThan(0);
+    expect(raising.rightArmY).toBeLessThan(0.62);
+    expect(raising.rightArmY).toBeGreaterThan(0);
     const block = animator.advance(0.1, { ...idle, swordBlocking: true });
+    expect(handDirection(block).x).toBeLessThan(0);
     expect(block.blockingProgress).toBe(1);
-    expect(block.rightArmY).toBeCloseTo(-0.62);
+    expect(block.rightArmY).toBeCloseTo(0.62);
     animator.advance(0.1, idle);
     const eat = animator.advance(1 / 60, { ...idle, foodUseProgress: 0.5 });
+    expect(handDirection(eat).x).toBeLessThan(0);
     expect(eat.rightArmX).toBeGreaterThan(1);
     const bow = animator.advance(1 / 60, { ...idle, bowCharge: 0.8, viewPitch: 0.2 });
     expect(bow.rightArmX).toBeCloseTo(Math.PI / 2 + 0.2);
     expect(bow.leftArmX).toBeCloseTo(bow.rightArmX);
+    expect(handDirection(bow).x).toBeLessThan(0);
+    const support = new THREE.Vector3(0, -1, 0)
+      .applyEuler(new THREE.Euler(bow.leftArmX, bow.leftArmY, bow.leftArmZ, 'YXZ'));
+    expect(support.x).toBeGreaterThan(0);
   });
 
   it('moves both bow arms monotonically with positive-up pitch, including sneaking parent pitch', () => {

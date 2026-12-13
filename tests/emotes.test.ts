@@ -155,8 +155,8 @@ describe('emote playback', () => {
     const celebrate = writeEmotePose('celebrate', 0.6, createEmotePose());
     expect(celebrate.rightArmX).toBeGreaterThan(2);
     expect(celebrate.leftArmX).toBeGreaterThan(2);
-    expect(celebrate.rightArmZ).toBeLessThan(0);
-    expect(celebrate.leftArmZ).toBeGreaterThan(0);
+    expect(celebrate.rightArmZ).toBeGreaterThan(0);
+    expect(celebrate.leftArmZ).toBeLessThan(0);
     const point = writeEmotePose('point', 0.7, createEmotePose());
     expect(point.rightArmX).toBeGreaterThan(1.2);
     expect(point.rightArmX).toBeLessThan(1.8);
