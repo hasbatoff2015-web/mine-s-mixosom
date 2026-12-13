@@ -186,6 +186,31 @@ describe('server modes', () => {
     else expect(victim.survival.health).toBe(before);
   });
 
+  it.each(['anarchy', 'survival', 'peaceful'] as const)('checks framed melee in %s', async mode => {
+    const world = await boot(mode);
+    const attacker = joinPlayer(world, 'Ada');
+    const victim = joinPlayer(world, 'Bob');
+    attacker.controller.teleport([20.5, 100, 20.5]);
+    victim.controller.teleport([20.5, 100, 18.5]);
+    for (const z of [18, 20]) world.world.setBlock(20, 99, z, BlockId.Stone);
+    attacker.inventory.clear();
+    for (let seq = 1; seq <= 3; seq++) {
+      world.applyInput(attacker, {
+        type: 'input', seq, forward: 0, right: 0, jump: false, sneak: false, sprint: false,
+        descend: false, flySprint: false, yaw: 0, pitch: 0, selectedSlot: 0,
+      });
+      world.tick();
+    }
+    const hp = victim.survival.health;
+    const outcome = world.attackSequenced(attacker, {
+      kind: 'attack', actionSeq: 1, commandSeq: 3, yaw: 0, pitch: 0, selectedSlot: 0,
+      eyeAlpha: 0.4, movementEpoch: attacker.movementEpoch, targetId: victim.id, targetRenderTick: 2.5,
+    });
+    expect(outcome).toMatchObject({ status: 'resolved', result: { ok: true } });
+    if (mode === 'peaceful') expect(victim.survival.health).toBe(hp);
+    else expect(victim.survival.health).toBeLessThan(hp);
+  });
+
   it('peaceful still applies environmental fall damage', async () => {
     const world = await boot('peaceful');
     const player = joinPlayer(world, 'Ada');

@@ -42,6 +42,10 @@ export interface CombatPoseSample {
   readonly riding: boolean;
   /** Movement epoch of this sample. Rewind never crosses a teleport. */
   readonly movementEpoch?: number;
+  readonly connectionId?: string;
+  readonly dimension?: string;
+  readonly lifeEpoch?: number;
+  readonly gamemodeEpoch?: number;
 }
 
 export interface RewoundCombatPose {
@@ -61,8 +65,9 @@ export function recordCombatPose(
   max = COMBAT_HISTORY_TICKS,
 ): void {
   const last = history[history.length - 1];
-  if (last?.serverTick === sample.serverTick) history[history.length - 1] = sample;
-  else history.push(sample);
+  if (last?.serverTick === sample.serverTick && last.commandSeq === sample.commandSeq) {
+    history[history.length - 1] = sample;
+  } else history.push(sample);
   if (history.length > max) history.splice(0, history.length - max);
 }
 
@@ -127,4 +132,67 @@ export function rewindCombatPose(
   if (requestedTick > currentTick || requestedTick < currentTick - maxRewind) return undefined;
   const pose = combatPoseAtTick(history, requestedTick);
   return pose ? { ...pose, rewindTicks: currentTick - pose.resolvedTick } : undefined;
+}
+
+export type RewindFailureReason =
+  | 'target_pose_future'
+  | 'target_pose_too_old'
+  | 'target_epoch_changed'
+  | 'target_pose_unavailable';
+
+export function classifyRewindFailure(
+  history: readonly CombatPoseSample[],
+  requestedTick: number,
+  currentTick: number,
+  maxRewind = MAX_PVP_REWIND_TICKS,
+): RewindFailureReason {
+  if (!Number.isFinite(requestedTick) || !Number.isFinite(currentTick)) return 'target_pose_unavailable';
+  if (requestedTick > currentTick) return 'target_pose_future';
+  if (requestedTick < currentTick - maxRewind) return 'target_pose_too_old';
+  let before: CombatPoseSample | undefined;
+  let after: CombatPoseSample | undefined;
+  for (const sample of history) {
+    if (sample.serverTick <= requestedTick && (!before || sample.serverTick > before.serverTick)) before = sample;
+    if (sample.serverTick >= requestedTick && (!after || sample.serverTick < after.serverTick)) after = sample;
+  }
+  if (!before || !after) return 'target_pose_unavailable';
+  const latest = history[history.length - 1];
+  if (!latest || poseEpoch(before) !== poseEpoch(latest) || poseEpoch(after) !== poseEpoch(latest)) {
+    return 'target_epoch_changed';
+  }
+  return 'target_pose_unavailable';
+}
+
+interface CombatIdentity {
+  readonly movementEpoch: number;
+  readonly connectionId: string;
+  readonly dimension: string;
+  readonly lifeEpoch: number;
+  readonly gamemodeEpoch: number;
+}
+
+export function sameCombatIdentity(sample: CombatPoseSample, player: CombatIdentity): boolean {
+  return sample.connectionId === player.connectionId && sample.movementEpoch === player.movementEpoch
+    && sample.lifeEpoch === player.lifeEpoch && sample.gamemodeEpoch === player.gamemodeEpoch
+    && sample.dimension === player.dimension;
+}
+
+/** C is the first input after the click. Only eyes change, never crit, sprint or knockback state.
+ * Require adjacent server ticks as well as command IDs. Sticky repeats and gaps fail closed.
+ */
+export function presentedAttackPose(
+  history: readonly CombatPoseSample[], boundary: CombatPoseSample, alpha: number, player: CombatIdentity,
+): CombatPoseSample | undefined {
+  if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1 || !boundary.commandBoundary
+    || !sameCombatIdentity(boundary, player) || boundary.dead) return undefined;
+  const from = combatPoseForCommand(history, boundary.commandSeq - 2);
+  const to = combatPoseForCommand(history, boundary.commandSeq - 1);
+  if (!from || !to || from.dead || to.dead || !sameCombatIdentity(from, player) || !sameCombatIdentity(to, player)
+    || from.serverTick + 1 !== to.serverTick || to.serverTick + 1 !== boundary.serverTick) return undefined;
+  return {
+    ...boundary,
+    eyeX: from.positionX + (to.positionX - from.positionX) * alpha,
+    eyeY: from.positionY + (to.positionY - from.positionY) * alpha + (to.eyeY - to.positionY),
+    eyeZ: from.positionZ + (to.positionZ - from.positionZ) * alpha,
+  };
 }

@@ -1,4 +1,5 @@
-import { CHUNK_SIZE, PLAYER_HEIGHT, PLAYER_WIDTH } from '../core/constants';
+import { CHUNK_SIZE, PLAYER_WIDTH } from '../core/constants';
+import { playerHitboxAabbAt, playerHitboxHeight } from '../player/playerHitbox';
 import { isDevRuntime } from './predIsolation';
 
 type ReconcileKind = 'ignored' | 'accepted' | 'corrected' | 'snapped';
@@ -12,7 +13,8 @@ type AckRejectReason =
   | 'y'
   | 'speed'
   | 'onGround'
-  | 'flying';
+  | 'flying'
+  | 'meleeKnockback';
 
 const RATE_WINDOW_MS = 1000;
 const MUTATION_CAP = 64;
@@ -205,15 +207,8 @@ export function blockOverlapsPlayerVolume(
   y: number,
   z: number,
 ): boolean {
-  const half = PLAYER_WIDTH * 0.5;
-  const height = PLAYER_HEIGHT;
-  const minX = player.position.x - half;
-  const maxX = player.position.x + half;
-  const minY = player.position.y;
-  const maxY = player.position.y + height;
-  const minZ = player.position.z - half;
-  const maxZ = player.position.z + half;
-  return minX < x + 1 && maxX > x && minY < y + 1 && maxY > y && minZ < z + 1 && maxZ > z;
+  const box = playerHitboxAabbAt(player.position, playerHitboxHeight(player.sneaking === true));
+  return box.minX < x + 1 && box.maxX > x && box.minY < y + 1 && box.maxY > y && box.minZ < z + 1 && box.maxZ > z;
 }
 
 function pruneByTime<T extends { readonly at: number }>(items: T[], now: number, cap: number): void {

@@ -48,10 +48,18 @@ import {
   SharedPotionParticles,
   type PotionParticleKind,
 } from './potionParticles';
+import {
+  FIRST_PERSON_SWING_DURATION,
+  SwingAnimationState,
+} from './swingAnimation';
+import { LOCOMOTION_RADIANS_PER_BLOCK } from './player/locomotionPose';
 
 export interface FirstPersonFrameState {
   visible: boolean;
   movementSpeed: number;
+  /** Signed strafe in view space. Viewmodel only; the camera is not shifted. */
+  strafe?: number;
+  knocked?: boolean;
   onGround: boolean;
   sprinting: boolean;
   mining: boolean;
@@ -89,7 +97,7 @@ export class FirstPersonRenderer {
   private elapsedSeconds = 0;
   private walkPhase = 0;
   private walkStrength = 0;
-  private swingSeconds = 1;
+  private readonly swingState = new SwingAnimationState(FIRST_PERSON_SWING_DURATION);
   private equipProgress = 1;
   private blockingProgress = 0;
   private bowTexturePath = 'item/bow';
@@ -207,8 +215,16 @@ export class FirstPersonRenderer {
     previous.release();
   }
 
+  get isSwinging(): boolean {
+    return this.swingState.isSwinging;
+  }
+
+  get swingProgress(): number {
+    return this.swingState.progress;
+  }
+
   swing(): void {
-    this.swingSeconds = 0;
+    this.swingState.trigger();
     this.onSwing?.();
   }
 
@@ -216,11 +232,10 @@ export class FirstPersonRenderer {
     if (this.disposed) return;
     const delta = THREE.MathUtils.clamp(deltaSeconds, 0, 0.1);
     this.elapsedSeconds += delta;
-    this.swingSeconds += delta;
     this.equipProgress = Math.min(1, this.equipProgress + delta * 7.5);
     if (this.freezeIdleMotion) {
       this.equipProgress = 1;
-      this.swingSeconds = 1;
+      this.swingState.reset();
       this.walkStrength = 0;
       this.walkPhase = 0;
     }
@@ -237,20 +252,22 @@ export class FirstPersonRenderer {
     this.blockingProgress = advanceSwordBlockingProgress(this.blockingProgress, blocking, delta);
     if (!state.visible) return;
 
-    const targetWalk = state.onGround ? THREE.MathUtils.clamp(state.movementSpeed / 4.3, 0, 1) : 0;
-    this.walkStrength += (targetWalk - this.walkStrength) * Math.min(1, delta * 10);
-    this.walkPhase += delta * (5.5 + state.movementSpeed * 1.25);
-    const sprintFactor = state.sprinting ? 1.22 : 1;
-    const bobX = Math.sin(this.walkPhase) * 0.025 * this.walkStrength * sprintFactor;
-    const bobY = -Math.abs(Math.cos(this.walkPhase)) * 0.018 * this.walkStrength * sprintFactor;
+    const bobbing = state.onGround && state.knocked !== true;
+    const targetWalk = bobbing ? THREE.MathUtils.clamp(state.movementSpeed / 4.3, 0, 1) : 0;
+    this.walkStrength += (targetWalk - this.walkStrength) * Math.min(1, delta * 12);
+    const step = Math.min(Math.max(0, state.movementSpeed) * delta, 0.6);
+    if (bobbing) this.walkPhase += step * LOCOMOTION_RADIANS_PER_BLOCK;
+    const sprintFactor = state.sprinting ? 1.15 : 1;
+    const strafe = THREE.MathUtils.clamp(state.strafe ?? 0, -1, 1);
+    const bobX = Math.sin(this.walkPhase) * 0.022 * this.walkStrength * sprintFactor + strafe * 0.012 * this.walkStrength;
+    const bobY = -Math.abs(Math.cos(this.walkPhase)) * 0.016 * this.walkStrength * sprintFactor;
     const idle = this.freezeIdleMotion ? 0 : Math.sin(this.elapsedSeconds * 1.35) * 0.004;
 
-    const explicitProgress = THREE.MathUtils.clamp(this.swingSeconds / 0.30, 0, 1);
-    const miningProgress = (this.elapsedSeconds * 3.15) % 1;
-    const swingProgress = explicitProgress < 1 ? explicitProgress : state.mining ? miningProgress : 1;
-    const swingActive = explicitProgress < 1 || state.mining;
-    const swingArc = swingActive ? Math.sin(Math.sqrt(swingProgress) * Math.PI) : 0;
-    const swingDip = swingActive ? Math.sin(swingProgress * Math.PI * 2) : 0;
+    const swingSample = this.freezeIdleMotion
+      ? { active: false, progress: 1, arc: 0, dip: 0 }
+      : this.swingState.advance(delta, state.mining, 3.15);
+    const swingArc = swingSample.arc;
+    const swingDip = swingSample.dip;
 
     this.root.position.set(bobX - swingArc * 0.19, bobY - swingDip * 0.07 + idle, 0);
     this.root.rotation.set(

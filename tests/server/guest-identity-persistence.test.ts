@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -189,7 +190,7 @@ describe('guest identity persistence', () => {
       const socket = new WebSocket(server.wsUrl());
       const messages: ServerMessage[] = [];
       socket.on('open', () => {
-        socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, name: 'Early' }));
+        socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, name: 'Early' }));
       });
       socket.on('message', (data) => {
         const message = JSON.parse(String(data)) as ServerMessage;
@@ -277,7 +278,7 @@ describe('guest identity persistence', () => {
       socket.on('message', (data) => {
         messages.push(JSON.parse(String(data)) as ServerMessage);
       });
-      const joinPayload = JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, name: 'Twice' });
+      const joinPayload = JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, name: 'Twice' });
       socket.send(joinPayload);
       const started = Date.now();
       while (blocked < 1 && Date.now() - started < 3000) await delay(10);
@@ -332,7 +333,7 @@ describe('guest identity persistence', () => {
         socket.once('open', () => resolve());
         socket.once('error', reject);
       });
-      socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, name: 'Gone' }));
+      socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, name: 'Gone' }));
       const started = Date.now();
       while (blocked < 1 && Date.now() - started < 3000) await delay(10);
       expect(blocked).toBe(1);
@@ -361,7 +362,7 @@ describe('guest identity persistence', () => {
         socket.on('open', () => {
           socket.send(JSON.stringify({
             type: 'join',
-            protocol: PROTOCOL_VERSION,
+            protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION,
             name: 'Gone',
             sessionToken: savedToken,
           }));

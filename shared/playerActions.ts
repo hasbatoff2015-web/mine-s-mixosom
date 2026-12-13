@@ -78,6 +78,12 @@ export interface BowActionDiagnostics {
 }
 
 export interface AttackAction extends SequencedAction {
+  /** Presented feet between commandSeq - 2 and commandSeq - 1. Never client coordinates. */
+  readonly eyeAlpha?: number;
+  /** PvP only. Bind to the next ordered input, never execute before it. */
+  readonly beforeInput?: true;
+  readonly movementEpoch?: number;
+  readonly cartId?: string;
   readonly kind: 'attack';
   readonly yaw?: number;
   readonly pitch?: number;
@@ -98,17 +104,58 @@ export type CombatActionResultKind =
   | 'pending_timeout'
   | 'command_overload';
 
+export type CombatStaleReason =
+  | 'command_boundary_missing'
+  | 'pending_queue_full'
+  | 'target_pose_too_old'
+  | 'target_pose_future'
+  | 'target_pose_unavailable'
+  | 'target_pose_dead'
+  | 'target_disconnected'
+  | 'target_dead'
+  | 'target_dead_or_respawned'
+  | 'target_gamemode'
+  | 'target_gamemode_changed'
+  | 'target_dimension'
+  | 'target_dimension_changed'
+  | 'target_epoch_changed'
+  | 'target_session_changed'
+  | 'target_mob_unavailable'
+  | 'attacker_dead'
+  | 'attacker_relocated'
+  | 'attacker_epoch_changed'
+  | 'attacker_dimension_changed'
+  | 'attacker_session_changed'
+  | 'attacker_gamemode_changed'
+  | 'slot_stale';
+
 export interface CombatActionDiagnostics {
   readonly result: CombatActionResultKind;
+  readonly staleReason?: CombatStaleReason;
   readonly targetId?: string;
+  readonly targetKind?: 'player' | 'mob' | 'minecart';
   readonly requestedRenderTick?: number;
   readonly resolvedRenderTick?: number;
+  /** Authoritative server simulation tick on which the attack was resolved. */
+  readonly resolvedServerTick?: number;
   readonly rewindTicks?: number;
   readonly distance?: number;
   /** Authoritative server tick on which the attack packet was accepted. */
   readonly receivedServerTick?: number;
   /** Server simulation ticks spent waiting for the attacker's command boundary. */
   readonly pendingTicks?: number;
+  /** Authoritative damage applied (health + absorption lost). Populated only when result === 'hit'. */
+  readonly damageDealt?: number;
+  /** True for full hurt (knockback + red flash); false for partial hurt-resistance differential damage. */
+  readonly fullHurt?: boolean;
+  /** True when the server rolled a critical melee strike. */
+  readonly critical?: boolean;
+  /** True when the target player was actively sword-blocking this hit. */
+  readonly swordBlocked?: boolean;
+  /** True when this strike killed the target. */
+  readonly killed?: boolean;
+  /** Victim player's authoritative presentation hurtSeq after this strike (when fullHurt). */
+  readonly targetHurtSeq?: number;
 }
 
 export type EntityUseActionResultKind =

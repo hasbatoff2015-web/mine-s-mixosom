@@ -33,6 +33,9 @@ await build({
   sourcemap: false,
   legalComments: 'none',
   logLevel: 'info',
+  define: {
+    __FC_BUILD_ID__: JSON.stringify((process.env.FC_BUILD_ID || 'dev').slice(0, 64)),
+  },
   plugins: [
     {
       name: 'reject-client-runtime',

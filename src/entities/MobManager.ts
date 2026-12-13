@@ -1015,20 +1015,32 @@ export class MobManager {
     amount: number,
     damageOptions: MobDamageOptions = {},
   ): boolean {
+    return this.damageWithResult(target, amount, damageOptions).accepted;
+  }
+
+  damageWithResult(
+    target: string | MobEntity,
+    amount: number,
+    damageOptions: MobDamageOptions = {},
+  ): { readonly accepted: boolean; readonly fullHurt: boolean; readonly dealt: number; readonly killed: boolean } {
     const mob = typeof target === 'string' ? this.mobsById.get(target) : target;
     if (!mob || !this.mobsById.has(mob.id) || !mob.alive || !Number.isFinite(amount) || amount <= 0) {
-      return false;
+      return { accepted: false, fullHurt: false, dealt: 0, killed: false };
     }
-    if (isCosmeticPetKind(mob.kind)) return false;
+    if (isCosmeticPetKind(mob.kind)) {
+      return { accepted: false, fullHurt: false, dealt: 0, killed: false };
+    }
+    const healthBefore = mob.health;
     if (damageOptions.lethal === true) {
       this.noteBossAttacker(mob, damageOptions);
       mob.health = 0;
       this.beginDeath(mob);
-      return true;
+      return { accepted: true, fullHurt: true, dealt: healthBefore, killed: true };
     }
     const hurt = mob.hurtResistance.receive(amount);
-    if (!hurt.accepted) return false;
+    if (!hurt.accepted) return { accepted: false, fullHurt: false, dealt: 0, killed: false };
     mob.health = Math.max(0, mob.health - hurt.rawDamage);
+    const dealt = Math.max(0, healthBefore - mob.health);
     mob.resumeState = mob.definition.disposition === 'hostile' || (mob.kind === 'wolf' && !mob.ownerId && mob.angry)
       ? 'chase'
       : 'wander';
@@ -1091,7 +1103,7 @@ export class MobManager {
       this.applyMobLight(mob);
       this.options.onHurt?.(mob);
     }
-    return true;
+    return { accepted: true, fullHurt: hurt.fullHurt, dealt, killed: !mob.alive || mob.health <= 0 };
   }
 
   damageMob(

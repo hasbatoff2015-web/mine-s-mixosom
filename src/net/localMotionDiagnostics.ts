@@ -37,7 +37,8 @@ export type AckRejectReason =
   | 'y'
   | 'speed'
   | 'onGround'
-  | 'flying';
+  | 'flying'
+  | 'meleeKnockback';
 
 export interface MotionPose {
   readonly x: number;

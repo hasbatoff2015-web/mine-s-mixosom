@@ -578,7 +578,7 @@ describe('main menu HUD and chrome', () => {
     expect(showsMenuBack('friend-chat')).toBe(true);
     expect(menuBackHtml('friend-chat')).toContain('data-menu-action="back"');
     expect(CHAT_CHANNELS).toEqual(['global', 'nearby', 'clan']);
-    expect(PROTOCOL_VERSION).toBe(4);
+    expect(PROTOCOL_VERSION).toBe(5);
     expect(MAX_CHAT_LENGTH).toBe(128);
 
     const online = menuBodyHtml(menu({

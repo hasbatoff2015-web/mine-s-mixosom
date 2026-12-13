@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, writeFile, access, rm } from 'node:fs/promises';
@@ -142,7 +143,7 @@ describe('stage 4 admin lifecycle', () => {
           clearTimeout(timer);
           resolve({ playerId: message.playerId, sessionToken: message.sessionToken, name: message.name ?? '' });
         });
-        socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, name: ownerId }));
+        socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, name: ownerId }));
       });
       expect(welcome.name).toBe(ownerId);
       const player = server.world.players.get(welcome.playerId);

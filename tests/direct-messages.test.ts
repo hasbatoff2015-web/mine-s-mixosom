@@ -108,7 +108,7 @@ describe('direct message helpers', () => {
   });
 
   it('parses DM actions without trusting a client sender and leaves protocol v4', () => {
-    expect(PROTOCOL_VERSION).toBe(4);
+    expect(PROTOCOL_VERSION).toBe(5);
     expect(CHAT_CHANNELS).toEqual(['global', 'nearby', 'clan']);
     const parsed = parseClientMessage({
       type: 'direct_message_action',

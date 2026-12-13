@@ -6,6 +6,7 @@ import {
   PLAYER_SNEAK_EYE_HEIGHT,
   PLAYER_SNEAK_HEIGHT,
   SNEAK_SPEED,
+  SPRINT_SPEED,
   WALK_SPEED,
   WATER_MOVE_SPEED,
 } from '../src/core/constants';
@@ -204,8 +205,9 @@ describe('PlayerController always-run / crouch speeds', () => {
     return player;
   }
 
-  it('uses fixed always-run 7 and crouch 2 without changing minecart walk cap', () => {
-    expect(PLAYER_MOVE_SPEED).toBe(7);
+  it('uses Java sprint pace as default ground speed and keeps crouch 2 and the minecart walk cap', () => {
+    expect(PLAYER_MOVE_SPEED).toBe(5.612);
+    expect(PLAYER_MOVE_SPEED).toBe(SPRINT_SPEED);
     expect(SNEAK_SPEED).toBe(2);
     expect(WALK_SPEED).toBe(4.317);
     expect(MINECART_MAX_SPEED).toBeCloseTo(WALK_SPEED * 1.5);
@@ -219,8 +221,8 @@ describe('PlayerController always-run / crouch speeds', () => {
     expect(running.sneaking).toBe(false);
     expect(running.sprinting).toBe(false);
     expect(running.height).toBe(PLAYER_HEIGHT);
-    expect(horizontalSpeed(running)).toBeCloseTo(7, 3);
-    expect(horizontalSpeed(sprintFlag)).toBeCloseTo(7, 3);
+    expect(horizontalSpeed(running)).toBeCloseTo(5.612, 3);
+    expect(horizontalSpeed(sprintFlag)).toBeCloseTo(5.612, 3);
     expect(horizontalSpeed(running)).toBeCloseTo(PLAYER_MOVE_SPEED, 3);
   });
 
@@ -256,9 +258,11 @@ describe('PlayerController always-run / crouch speeds', () => {
     const forward = settle({ forward: 1 });
     const strafe = settle({ right: 1 });
     const diagonal = settle({ forward: 1, right: 1 });
-    expect(horizontalSpeed(forward)).toBeCloseTo(7, 3);
-    expect(horizontalSpeed(strafe)).toBeCloseTo(7, 3);
-    expect(horizontalSpeed(diagonal)).toBeCloseTo(7, 3);
+    const back = settle({ forward: -1 });
+    expect(horizontalSpeed(forward)).toBeCloseTo(PLAYER_MOVE_SPEED, 3);
+    expect(horizontalSpeed(back)).toBeCloseTo(PLAYER_MOVE_SPEED, 3);
+    expect(horizontalSpeed(strafe)).toBeCloseTo(PLAYER_MOVE_SPEED, 3);
+    expect(horizontalSpeed(diagonal)).toBeCloseTo(PLAYER_MOVE_SPEED, 3);
     expect(horizontalSpeed(diagonal)).toBeCloseTo(horizontalSpeed(forward), 3);
   });
 });

@@ -5,6 +5,7 @@ import {
   parseAnnouncementBoardNet,
   type AnnouncementBoardNet,
 } from './announcementBoard';
+import { SIMULATION_REVISION, joinIsCompatible } from './compatibility';
 import { MAX_CHAT_LENGTH, PROTOCOL_VERSION } from './config';
 import { isChatChannel, type ChatChannel, type ChatMessageStyle } from './chat';
 import type { PlayerNameStyle } from './donationRanks';
@@ -37,7 +38,7 @@ export type { PlayerAppearance };
 
 export type { AppliedMovementStep } from './playerCommand';
 export type { ActionRejectReason, PlayerActionKind } from './playerActions';
-export type { CombatActionDiagnostics, EntityUseActionDiagnostics } from './playerActions';
+export type { CombatActionDiagnostics, CombatActionResultKind, CombatStaleReason, EntityUseActionDiagnostics } from './playerActions';
 export type { BowActionDiagnostics } from './playerActions';
 
 export type GameMode = 'survival' | 'creative' | 'spectator';
@@ -136,6 +137,13 @@ export interface PlayerSnapshot {
   readonly appliedTicks?: readonly AppliedInputTick[];
   /** Creative flight. Omitted by older servers; prediction keeps local isFlying. */
   readonly flying?: boolean;
+  /**
+   * Authoritative melee knockback physics mode (`PlayerController.inMeleeKnockback`).
+   * Omitted by older servers; prediction defaults missing values safely to false.
+   */
+  readonly meleeKnockback?: boolean;
+  /** Monotonic count of applied melee impulses. Omitted by older servers. */
+  readonly meleeKnockbackSeq?: number;
   /**
    * Authoritative movement epoch. A change is a teleport/respawn discontinuity:
    * do not reconcile or interpolate across it.
@@ -339,6 +347,9 @@ export interface BlockChange {
 export interface ClientJoinMessage {
   readonly type: 'join';
   readonly protocol: typeof PROTOCOL_VERSION;
+  readonly simulationRevision: typeof SIMULATION_REVISION;
+  /** Diagnostic only. A different build id does not block a compatible simulation. */
+  readonly buildId?: string;
   readonly name?: string;
   readonly sessionToken?: string;
   /** Explicit new-guest request. Does not reuse or erase a stored credential by itself. */
@@ -511,6 +522,12 @@ export interface ClientBowReleaseMessage {
 }
 
 export interface ClientActionMessage {
+  /** Presented feet between commandSeq - 2 and commandSeq - 1. Never client coordinates. */
+  readonly eyeAlpha?: number;
+  /** PvP only. Bind to the next ordered input, never execute before it. */
+  readonly beforeInput?: true;
+  readonly movementEpoch?: number;
+  readonly cartId?: string;
   readonly type: 'action';
   readonly actionSeq: number;
   readonly commandSeq: number;
@@ -918,6 +935,10 @@ export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
 export interface ServerWelcomeMessage {
   readonly type: 'welcome';
   readonly protocol: typeof PROTOCOL_VERSION;
+  readonly simulationRevision: typeof SIMULATION_REVISION;
+  readonly buildId: string;
+  /** Accepted-damage counter for this life. The first health packet is not a baseline. */
+  readonly hurtSeq?: number;
   readonly playerId: string;
   readonly sessionToken: string;
   readonly name: string;
@@ -1232,6 +1253,11 @@ export interface ServerHealthMessage {
   readonly dead: boolean;
   /** Absolute server ms. 0 means this player is not in PvP. Omitted by older servers. */
   readonly pvpUntil?: number;
+  /**
+   * Accepted-damage counter. Advances on real damage (including absorption).
+   * Omitted by older servers. A decrease or a first sample is not a new hit.
+   */
+  readonly hurtSeq?: number;
 }
 
 export interface ServerEffectsMessage {
@@ -2461,9 +2487,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
   }
   switch (raw.type) {
     case 'join': {
-      if (raw.protocol !== PROTOCOL_VERSION) {
-        return { error: `unsupported protocol ${String(raw.protocol)}` };
+      if (!joinIsCompatible({ protocol: raw.protocol, simulationRevision: raw.simulationRevision })) {
+        return { error: 'incompatible_build' };
       }
+      const buildId = typeof raw.buildId === 'string' ? raw.buildId.slice(0, 64) : undefined;
       const name = sanitizeName(raw.name);
       const sessionToken = typeof raw.sessionToken === 'string' ? raw.sessionToken.slice(0, 80) : undefined;
       const freshGuest = raw.freshGuest === true;
@@ -2479,6 +2506,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       return {
         type: 'join',
         protocol: PROTOCOL_VERSION,
+        simulationRevision: SIMULATION_REVISION,
+        ...(buildId ? { buildId } : {}),
         ...(name ? { name } : {}),
         ...(sessionToken ? { sessionToken } : {}),
         ...(freshGuest ? { freshGuest } : {}),
@@ -2793,6 +2822,21 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         && kind !== 'entity_use') {
         return { error: 'action.kind invalid' };
       }
+      const framed = kind === 'attack' && (raw.beforeInput !== undefined || raw.eyeAlpha !== undefined || raw.movementEpoch !== undefined || raw.cartId !== undefined);
+      if (kind === 'attack' && (
+        (raw.yaw !== undefined && !finite(raw.yaw)) || (raw.pitch !== undefined && !finite(raw.pitch))
+        || (raw.selectedSlot !== undefined && (!Number.isInteger(raw.selectedSlot) || !finite(raw.selectedSlot)
+          || raw.selectedSlot < 0 || raw.selectedSlot > 8))
+      )) return { error: 'action.attack invalid' };
+      if (framed && ((raw.beforeInput !== undefined && (raw.beforeInput !== true || !raw.targetId))
+        || !finite(raw.eyeAlpha) || raw.eyeAlpha < 0 || raw.eyeAlpha > 1
+        || optionalSeq(raw.movementEpoch) === undefined || !finite(raw.yaw) || !finite(raw.pitch)
+        || Math.abs(raw.pitch) > Math.PI / 2 || raw.selectedSlot === undefined
+        || (raw.cartId !== undefined && (raw.cartId !== optionalString(raw.cartId, 64) || raw.targetId !== undefined))
+        || (raw.targetId !== undefined && raw.targetId !== optionalString(raw.targetId, 64))
+        || (raw.targetId === undefined) !== (raw.targetRenderTick === undefined))) {
+        return { error: 'action.melee frame invalid' };
+      }
       const intent = parseIntentFields(raw);
       if ('error' in intent) return intent;
       const targetX = optionalInteger(raw.targetX ?? raw.x);
@@ -2812,6 +2856,9 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         actionSeq,
         commandSeq,
         kind,
+        ...(framed && raw.beforeInput === true ? { beforeInput: true as const } : {}),
+        ...(framed ? { eyeAlpha: raw.eyeAlpha as number, movementEpoch: raw.movementEpoch as number,
+          cartId: optionalString(raw.cartId, 64) } : {}),
         ...intent,
         ...(targetX !== undefined ? { targetX } : {}),
         ...(targetY !== undefined ? { targetY } : {}),

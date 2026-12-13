@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../shared/compatibility';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnarchyClient, statusUrlForServer } from '../src/net/AnarchyClient';
 import { GUEST_STORAGE_KEY, guestScopeKey, guestScopeStorageKey, readGuestCredential, withGuestScopeLock, writeGuestCredential, type FreshGuestConsent, type GuestScopeLock, type GuestStorage } from '../src/net/guestIdentityStorage';
@@ -57,7 +58,7 @@ class FakeSocket {
     this.emit('message', {
       data: JSON.stringify({
         type: 'welcome',
-        protocol: PROTOCOL_VERSION,
+        protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION,
         playerId,
         sessionToken,
         name: 'Ada',
