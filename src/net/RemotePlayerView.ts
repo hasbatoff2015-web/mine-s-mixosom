@@ -162,7 +162,7 @@ export class RemotePlayerView {
     this.triggeredHurtSeq = this.hurtSeq;
     this.pendingHurts.length = 0;
     this.pendingSwings.length = 0;
-    this.trackedEpoch = info.movementEpoch;
+    this.trackedEpoch = (info as { movementEpoch?: number }).movementEpoch;
     this.trackedX = info.x;
     this.trackedY = info.y;
     this.trackedZ = info.z;
