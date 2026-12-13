@@ -6422,7 +6422,7 @@ export class WorldInstance {
     // run only when a future service calls them.
     this.lastPhysicsTicksThisLoop = 1;
     this.clearAppliedSteps();
-    this.simulateGameplayTick();
+    this.pluginStore.duringSimulation(() => this.simulateGameplayTick());
     this.flushTickNetwork();
   }
 
@@ -6434,7 +6434,7 @@ export class WorldInstance {
     const n = Math.max(0, Math.floor(count));
     this.lastPhysicsTicksThisLoop = n;
     this.clearAppliedSteps();
-    for (let i = 0; i < n; i += 1) this.simulateGameplayTick();
+    for (let i = 0; i < n; i += 1) this.pluginStore.duringSimulation(() => this.simulateGameplayTick());
     if (n > 0) this.flushTickNetwork();
   }
 
@@ -6722,11 +6722,14 @@ export class WorldInstance {
       }
       if (!player.connected || player.survival.dead) gameplay.whMarks.clearPlayer(player.id);
     }
-    for (const player of this.connectedPlayers()) {
+    const recipients = this.connectedPlayers();
+    const riders = {
+      overworld: collectMinecartPassengers(recipients.filter(p => p.dimension === 'overworld')),
+      nether: collectMinecartPassengers(recipients.filter(p => p.dimension === 'nether')),
+    };
+    for (const player of recipients) {
       const gameplay = this.gp(player);
-      const passengers = collectMinecartPassengers(
-        this.connectedPlayers().filter((other) => other.dimension === player.dimension),
-      );
+      const passengers = riders[player.dimension];
       this.sendTo(player, {
         type: 'wh_marks',
         targetIds: gameplay.whMarks.forViewer(player.id, this.worldFor(player).tickNumber)
@@ -8275,9 +8278,13 @@ export class WorldInstance {
     return this.permissions.isOperator(player.id);
   }
 
+  private readonly pluginViews = new WeakMap<ServerPlayer, PlayerView>();
+
   private createPluginPlayer(player: ServerPlayer): PlayerView {
+    const cached = this.pluginViews.get(player);
+    if (cached) return cached;
     const instance = this;
-    return Object.freeze({
+    const view: PlayerView = Object.freeze({
       id: player.id,
       get name() { return player.name; },
       get connected() { return player.connected; },
@@ -8362,6 +8369,8 @@ export class WorldInstance {
         instance.disconnect(player.id);
       },
     });
+    this.pluginViews.set(player, view);
+    return view;
   }
 
   private createPluginHost(): PluginHost {
@@ -8379,6 +8388,8 @@ export class WorldInstance {
       world: () => instance.worldView,
       players: () => instance.connectedPlayers().map((player) => instance.createPluginPlayer(player)),
       player: (idOrName) => {
+        const byId = instance.players.get(idOrName);
+        if (byId?.connected) return instance.createPluginPlayer(byId);
         const lower = idOrName.toLowerCase();
         const found = instance.connectedPlayers().find((entry) => entry.id === idOrName || entry.name.toLowerCase() === lower);
         return found ? instance.createPluginPlayer(found) : undefined;
