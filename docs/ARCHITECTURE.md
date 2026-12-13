@@ -1,5 +1,9 @@
 # Архитектура
 
+## Совместимость клиента и сервера · 2026-12-13
+
+`PROTOCOL_VERSION` теперь 5, `SIMULATION_REVISION` равен 1. Join без этой пары не создаёт игрока. `buildId` только для диагностики. Пока снимок сообщает `commandQueue > 1`, `tickOnline` не добавляет обычный шаг. [Отчёт](reports/2026-12-13_pvp-audit-fixes-stage7.md).
+
 ## Скорость и частота шага · 2026-12-13
 
 `PLAYER_MOVE_SPEED` равен `SPRINT_SPEED` (`5.612`). Это потолок обычного WASD в `PlayerController.updateHorizontalVelocity` и на сервере, потому что сервер использует тот же контроллер. Клавиша спринта по-прежнему не прибавляет скорость. `SNEAK_SPEED` остаётся `2`. `WATER_MOVE_SPEED` по-прежнему `PLAYER_MOVE_SPEED * 0.8`. Полёт, гравитация и `JUMP_VELOCITY` не менялись. `LOCOMOTION_RADIANS_PER_BLOCK = 2.4` задаёт и ноги третьего лица, и покачивание руки от первого лица. Взмах атаки остаётся на `SwingAnimationState`.

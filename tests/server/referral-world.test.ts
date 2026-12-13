@@ -309,7 +309,7 @@ function play(server: AnarchyServer, name: string): Promise<{ socket: WebSocket;
       }
     };
     socket.on('open', () => {
-      socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, name }));
+      socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: 1, name }));
     });
     socket.on('message', onMessage);
   });

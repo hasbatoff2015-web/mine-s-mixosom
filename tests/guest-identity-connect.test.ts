@@ -57,7 +57,7 @@ class FakeSocket {
     this.emit('message', {
       data: JSON.stringify({
         type: 'welcome',
-        protocol: PROTOCOL_VERSION,
+        protocol: PROTOCOL_VERSION, simulationRevision: 1,
         playerId,
         sessionToken,
         name: 'Ada',

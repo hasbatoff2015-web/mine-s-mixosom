@@ -14,6 +14,21 @@ export const COMMAND_QUEUE_MAX = 32;
  * boundaries may keep the queue deeper until they are consumed.
  */
 export const COMMAND_QUEUE_LATENCY_BUDGET = 4;
+
+/**
+ * While the server still has more than one unconsumed movement command,
+ * the client must not add another ordinary step. Jump, use, and slot changes
+ * still go out. The queue then drains back to a single tick of latency.
+ */
+export function shouldHoldMovementCommand(input: {
+  readonly serverQueueDepth: number;
+  readonly jump: boolean;
+  readonly useEdge: boolean;
+  readonly slotChanged: boolean;
+}): boolean {
+  if (input.jump || input.useEdge || input.slotChanged) return false;
+  return input.serverQueueDepth > 1;
+}
 export const APPLIED_STEPS_MAX = 4;
 
 export interface PlayerCommand {

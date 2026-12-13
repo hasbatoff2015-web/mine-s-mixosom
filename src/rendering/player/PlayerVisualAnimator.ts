@@ -93,6 +93,11 @@ export class PlayerVisualAnimator {
     this.swingState.trigger();
   }
 
+  /** Drop a swing that belonged to the previous life or epoch. */
+  cancelSwing(): void {
+    this.swingState.reset();
+  }
+
   advance(deltaSeconds: number, state: Readonly<PlayerAnimationState>): PlayerVisualPose {
     const delta = THREE.MathUtils.clamp(deltaSeconds, 0, 0.1);
     if (!this.initialized) this.reset(state.viewYaw);

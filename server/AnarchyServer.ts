@@ -11,6 +11,7 @@ import {
   MAX_CLIENT_MESSAGE_BYTES,
   PROTOCOL_VERSION,
 } from '../shared/config';
+import { SIMULATION_REVISION, currentBuildId } from '../shared/compatibility';
 import { CHAT_TOO_LONG_ERROR } from '../shared/chat';
 import {
   decodeJson,
@@ -396,6 +397,15 @@ export class AnarchyServer {
     }
     const message = parseClientMessage(parsedJson);
     if ('error' in message) {
+      if (!joined && message.error === 'incompatible_build') {
+        this.send(socket, {
+          type: 'error',
+          code: 'client_outdated',
+          message: 'Игра обновлена. Перезагрузите страницу, чтобы продолжить',
+        });
+        socket.close();
+        return;
+      }
       if (joined && (message.error === 'chat.text too long' || message.error === 'chat.channel invalid')) {
         const binding = this.sockets.get(socket);
         const player = binding ? this.world.players.get(binding.playerId) : undefined;
@@ -543,6 +553,9 @@ export class AnarchyServer {
     const welcome: ServerWelcomeMessage = {
       type: 'welcome',
       protocol: PROTOCOL_VERSION,
+      simulationRevision: SIMULATION_REVISION,
+      buildId: currentBuildId(),
+      hurtSeq: player.survival.hurtSeq,
       playerId: player.id,
       sessionToken: player.sessionToken,
       name: player.name,

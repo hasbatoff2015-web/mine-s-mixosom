@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PlayerCommandQueue } from '../server/playerCommandQueue';
-import { COMMAND_QUEUE_LATENCY_BUDGET, COMMAND_QUEUE_MAX, type PlayerCommand } from '../shared/playerCommand';
+import { COMMAND_QUEUE_LATENCY_BUDGET, COMMAND_QUEUE_MAX, shouldHoldMovementCommand, type PlayerCommand } from '../shared/playerCommand';
 import { commandEdgeSensitive, compactContinuousCommands, mergeDroppedRange } from '../shared/commandCompaction';
 import { MAX_SKIPPED_RANGES_PER_SNAPSHOT, recordDroppedRange } from '../shared/commandCompaction';
 import type { PlayerSnapshot } from '../shared/protocol';
@@ -46,6 +46,14 @@ describe('PlayerCommandQueue FIFO', () => {
     expect(queue.enqueue(cmd(3))).toBe('ok');
     expect(queue.enqueue(cmd(3))).toBe('duplicate');
     expect(queue.enqueue(cmd(2))).toBe('stale');
+  });
+
+  it('stops ordinary movement while a server queue debt remains, and still sends edges', () => {
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jump: false, useEdge: false, slotChanged: false })).toBe(true);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 1, jump: false, useEdge: false, slotChanged: false })).toBe(false);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jump: true, useEdge: false, slotChanged: false })).toBe(false);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jump: false, useEdge: true, slotChanged: false })).toBe(false);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jump: false, useEdge: false, slotChanged: true })).toBe(false);
   });
 
   it('compacts a continuous burst down to the latency budget, not the hard cap', () => {

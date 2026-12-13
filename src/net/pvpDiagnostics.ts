@@ -1,4 +1,5 @@
 import { TICK_RATE } from '../core/constants';
+import { currentBuildId } from '../../shared/compatibility';
 import type {
   CombatActionDiagnostics,
   CombatStaleReason,
@@ -7,7 +8,7 @@ import type {
 import type { AckRejectReason, ReconcileKind } from './localMotionDiagnostics';
 import type { RemoteInterpDiagnostics } from './remotePlayerInterpolation';
 
-export const PVP_DIAG_SCHEMA_VERSION = 1;
+export const PVP_DIAG_SCHEMA_VERSION = 2;
 export const PVP_DIAG_ATTACK_RING_CAP = 128;
 export const PVP_DIAG_RECONCILE_RING_CAP = 64;
 export const PVP_DIAG_PENDING_CAP = 64;
@@ -190,6 +191,7 @@ export interface PvpOutcomeCounts {
 
 export interface PvpDiagnosticsReport {
   readonly schemaVersion: number;
+  readonly clientBuildId?: string;
   readonly generatedAtIso: string;
   readonly sessionDurationMs: number;
   readonly enabled: boolean;
@@ -691,16 +693,19 @@ export class PvpDiagnosticsCollector {
         this.clickToConfirmMs.push(pending.click.waitMs + responseLatencyMs);
       }
     }
-    if (input.feedback?.latencyMs !== undefined && Number.isFinite(input.feedback.latencyMs) && input.feedback.latencyMs >= 0) {
-      this.confirmToFeedbackMs.push(input.feedback.latencyMs);
-    }
-
     const combat = input.combat;
-    if (combat?.rewindTicks !== undefined && Number.isFinite(combat.rewindTicks)) {
+    const geometryApplied = combat?.result === 'hit'
+      || combat?.result === 'immune'
+      || combat?.result === 'miss'
+      || combat?.result === 'blocked'
+      || combat?.result === 'occluded'
+      || combat?.result === 'out_of_reach';
+    if (geometryApplied && combat?.rewindTicks !== undefined && Number.isFinite(combat.rewindTicks)) {
       this.rewindTicks.push(combat.rewindTicks);
       this.rewindMs.push(combat.rewindTicks * TICK_MS);
     } else if (
-      combat?.receivedServerTick !== undefined
+      geometryApplied
+      && combat?.receivedServerTick !== undefined
       && combat?.requestedRenderTick !== undefined
       && Number.isFinite(combat.receivedServerTick)
       && Number.isFinite(combat.requestedRenderTick)
@@ -989,6 +994,7 @@ export class PvpDiagnosticsCollector {
     for (const [key, count] of this.recByReject) byRejectReason[key] = count;
     return {
       schemaVersion: PVP_DIAG_SCHEMA_VERSION,
+      clientBuildId: currentBuildId(),
       generatedAtIso: new Date().toISOString(),
       sessionDurationMs: Math.max(0, Math.round(now - this.sessionStartedAt)),
       enabled: this._enabled,

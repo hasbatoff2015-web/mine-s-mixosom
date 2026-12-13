@@ -298,6 +298,8 @@ import {
   yandexCredentialEndpointTrusted,
 } from '../net';
 import type { LocalServerName } from '../../shared/config';
+import { CLIENT_OUTDATED_MESSAGE, PROTOCOL_VERSION, SIMULATION_REVISION, currentBuildId } from '../../shared/compatibility';
+import { shouldHoldMovementCommand } from '../../shared/playerCommand';
 import { yandexLinkResultApplies } from '../net/yandexLinkCorrelation';
 import {
   YandexConnectChoices,
@@ -561,8 +563,10 @@ export interface OnlineAnarchySession {
   inputSeq: number;
   /** Last authoritative movement epoch. A change snaps prediction. */
   movementEpoch: number;
-  /** Last applied health.hurtSeq. The first sample is a baseline, not a hit. */
+  /** Last applied health.hurtSeq. Welcome supplies the baseline so the first hit is heard. */
   victimHurtSeq?: number;
+  serverBuildId?: string;
+  simulationRevision?: number;
   /** Latest server queue depth from the player snapshot, for DEV F3. */
   serverQueueDepth?: number;
   serverPendingMelee?: number;
@@ -1367,6 +1371,12 @@ export class Game {
         ? String((error as { code?: string }).code ?? '')
         : '';
       if (code === 'cancelled' || generation !== this.connectGeneration) return;
+      if (code === 'client_outdated') {
+        this.ui.showLoading(CLIENT_OUTDATED_MESSAGE, 100);
+        this.ui.toast(CLIENT_OUTDATED_MESSAGE, 8000);
+        await this.showOnlineServerList(id, nicknameDraft);
+        return;
+      }
       client.disconnect();
       if (code === 'yandex_character_conflict' && yandex?.kind === 'yandex' && !yandex.confirmOtherCharacter) {
         const choice = await this.ui.chooseSavedCharacter();
@@ -1512,6 +1522,9 @@ export class Game {
         interpolator: new EntityInterpolationBuffer(),
         inputSeq: 0,
         movementEpoch: welcome.you.movementEpoch ?? 0,
+        serverBuildId: welcome.buildId,
+        simulationRevision: welcome.simulationRevision,
+        victimHurtSeq: welcome.hurtSeq,
         lastSentInputSeq: 0,
         lastSentUse: false,
         actionSeq: 0,
@@ -5751,6 +5764,15 @@ export class Game {
     }
     this.lastOnlineUsing = using;
     this.syncLocalCreativeFlight(session);
+    const holdMovement = shouldHoldMovementCommand({
+      serverQueueDepth: online.serverQueueDepth ?? 0,
+      jump: movement.jump,
+      useEdge: using !== online.lastSentUse,
+      slotChanged: online.lastSentMeleeSlot !== undefined && session.selectedSlot !== online.lastSentMeleeSlot,
+    });
+    const prevX = session.player.position.x;
+    const prevZ = session.player.position.z;
+    if (!holdMovement) {
     online.inputSeq += 1;
     const inputIntent = predictedMoveFromInput(
       online.inputSeq,
@@ -5797,10 +5819,9 @@ export class Game {
       motionProbe.noteSend(online.inputSeq);
       this.visibilityProbe.noteInputSent();
     }
-    const prevX = session.player.position.x;
-    const prevZ = session.player.position.z;
     predictLocalMove(session.player, session.world, online.prediction,
       session.restingBed ? { ...predicted, resting: true } : predicted);
+    }
     this.syncMobileSneakMode(session);
     if (gameplayAllowed) {
       this.updateFootsteps(session, Math.hypot(
@@ -8093,6 +8114,7 @@ export class Game {
         if (session.online) {
           this.cachedDebugText += `\n${formatPredictionDebug(session.online.prediction.debug)}`;
           this.cachedDebugText += `\nAck cmd=${session.online.prediction.lastAckedSeq} srvTick=${session.online.prediction.lastAckedServerTick} seq=${session.online.inputSeq} act=${session.online.actionSeq}`;
+          this.cachedDebugText += `\nBuild client=${currentBuildId()} server=${session.online.serverBuildId ?? '—'} wire=${PROTOCOL_VERSION} sim=${session.online.simulationRevision ?? SIMULATION_REVISION} mode=${session.summary.mode}`;
           this.cachedDebugText += `\nEpoch ${session.online.movementEpoch} q=${session.online.serverQueueDepth ?? '—'} compact=${session.online.serverQueueCompacted ?? '—'} overload=${session.online.serverQueueOverload ?? '—'} pendingMelee=${session.online.serverPendingMelee ?? '—'}`;
           if (session.online.lastBlockDiag) {
             const block = session.online.lastBlockDiag;

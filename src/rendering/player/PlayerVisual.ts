@@ -306,6 +306,10 @@ export class PlayerVisual {
     this.animator.triggerSwing();
   }
 
+  cancelSwing(): void {
+    this.animator.cancelSwing();
+  }
+
   triggerHurtFlash(nowMs = typeof performance !== 'undefined' ? performance.now() : 0): void {
     this.hurtFlashStartedAt = nowMs;
   }

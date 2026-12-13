@@ -218,7 +218,7 @@ describe('PvP session diagnostics', () => {
 
     const json = diag.toJson(0);
     const parsed = JSON.parse(json) as { schemaVersion: number; attacks: { results: { hit: number } } };
-    expect(parsed.schemaVersion).toBe(1);
+    expect(parsed.schemaVersion).toBe(2);
     expect(parsed.attacks.results.hit).toBe(1);
     expect(json).not.toContain('sessionToken');
     expect(json).not.toContain('Authorization');

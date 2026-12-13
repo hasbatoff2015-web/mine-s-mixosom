@@ -103,8 +103,9 @@ describe('Server WorldInstance knockback snapshot synchronization', () => {
   it('emits meleeKnockback on hit tick and victim prediction reconciles with zero post-KB XZ corrections', async () => {
     const dir = await tempDir();
     dirs.push(dir);
-    const instance = new WorldInstance(testConfig(dir));
+      const instance = new WorldInstance(testConfig(dir));
     await instance.initialize();
+    instance.world.deferredLighting = true;
     try {
       const attackerSink = new MemorySink();
       const victimSink = new MemorySink();

@@ -219,6 +219,7 @@ export class RemotePlayerView {
     this.pendingHurts.length = 0;
     this.pendingSwings.length = 0;
     this.pendingDeathTick = null;
+    this.visual.cancelSwing();
   }
 
   get showsSpatialCombatFeedback(): boolean {
@@ -419,15 +420,23 @@ export class RemotePlayerView {
       this.lastInvisible = presence.hideNameplate;
       return undefined;
     }
+    const previousX = this.group.position.x;
+    const previousZ = this.group.position.z;
+    const moved = Math.hypot(pose.x - previousX, pose.z - previousZ);
+    const networkSpeed = Math.hypot(pose.vx, pose.vz);
+    const visualSpeed = moved > 1.5 || deltaSeconds <= 0
+      ? 0
+      : Math.min(networkSpeed, moved / deltaSeconds);
+    const visualScale = networkSpeed > 0.05 ? visualSpeed / networkSpeed : 0;
     this.group.position.set(pose.x, pose.y, pose.z);
     this.lastRenderedPose = pose;
     const seated = this.seated && !dying;
     const visualPose = this.visual.update(deltaSeconds, {
       viewYaw: pose.yaw,
       viewPitch: pose.pitch,
-      movementSpeed: dying || actionFrame.bedRest ? 0 : Math.hypot(pose.vx, pose.vz),
-      velocityX: dying || actionFrame.bedRest ? 0 : pose.vx,
-      velocityZ: dying || actionFrame.bedRest ? 0 : pose.vz,
+      movementSpeed: dying || actionFrame.bedRest ? 0 : visualSpeed,
+      velocityX: dying || actionFrame.bedRest ? 0 : pose.vx * visualScale,
+      velocityZ: dying || actionFrame.bedRest ? 0 : pose.vz * visualScale,
       knocked: !dying && this.knocked,
       onGround: pose.onGround,
       sneaking: dying ? false : pose.sneaking,

@@ -78,7 +78,7 @@ class TestClient {
     });
     this.send({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: 1,
       ...(extra?.name ? { name: extra.name } : {}),
       ...(extra?.sessionToken ? { sessionToken: extra.sessionToken } : {}),
       ...(extra?.appearance ? { appearance: extra.appearance } : {}),

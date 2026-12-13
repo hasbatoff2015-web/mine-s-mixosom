@@ -2417,7 +2417,7 @@ export class ServerGameplay {
     this.respawnIfDead(victim);
     return {
       outcome: 'hit',
-      damageDealt: Math.max(0, result.dealt + result.absorbed),
+      damageDealt: Math.max(0, (result.deathProtected ? result.healthBefore : Math.max(0, result.healthBefore - result.healthAfter)) + result.absorbed),
       fullHurt: result.fullHurt,
       killed: result.killed,
     };

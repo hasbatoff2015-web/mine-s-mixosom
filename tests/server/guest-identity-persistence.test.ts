@@ -189,7 +189,7 @@ describe('guest identity persistence', () => {
       const socket = new WebSocket(server.wsUrl());
       const messages: ServerMessage[] = [];
       socket.on('open', () => {
-        socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, name: 'Early' }));
+        socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: 1, name: 'Early' }));
       });
       socket.on('message', (data) => {
         const message = JSON.parse(String(data)) as ServerMessage;
@@ -277,7 +277,7 @@ describe('guest identity persistence', () => {
       socket.on('message', (data) => {
         messages.push(JSON.parse(String(data)) as ServerMessage);
       });
-      const joinPayload = JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, name: 'Twice' });
+      const joinPayload = JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: 1, name: 'Twice' });
       socket.send(joinPayload);
       const started = Date.now();
       while (blocked < 1 && Date.now() - started < 3000) await delay(10);
@@ -332,7 +332,7 @@ describe('guest identity persistence', () => {
         socket.once('open', () => resolve());
         socket.once('error', reject);
       });
-      socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, name: 'Gone' }));
+      socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: 1, name: 'Gone' }));
       const started = Date.now();
       while (blocked < 1 && Date.now() - started < 3000) await delay(10);
       expect(blocked).toBe(1);
@@ -361,7 +361,7 @@ describe('guest identity persistence', () => {
         socket.on('open', () => {
           socket.send(JSON.stringify({
             type: 'join',
-            protocol: PROTOCOL_VERSION,
+            protocol: PROTOCOL_VERSION, simulationRevision: 1,
             name: 'Gone',
             sessionToken: savedToken,
           }));

@@ -36,12 +36,12 @@ function command(seq: number, extra: Partial<PlayerCommand> = {}): PlayerCommand
 
 describe('Farming V1 + Networking V2 union', () => {
   it('speaks protocol 4 and rejects protocol 1 and 3 joins', () => {
-    expect(PROTOCOL_VERSION).toBe(4);
+    expect(PROTOCOL_VERSION).toBe(5);
     const rejected = parseClientMessage({ type: 'join', protocol: 1, name: 'old' });
     expect(rejected).toMatchObject({ error: expect.stringMatching(/protocol/i) });
     const v3 = parseClientMessage({ type: 'join', protocol: 3, name: 'v3' });
     expect(v3).toEqual({ error: 'unsupported protocol 3' });
-    const ok = parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, name: 'ok' });
+    const ok = parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: 1, name: 'ok' });
     expect(ok).toMatchObject({ type: 'join', protocol: 4 });
   });
 

@@ -70,39 +70,39 @@ describe('player display nickname', () => {
     const max = 'a'.repeat(13);
     expect(buildAnarchyJoinMessage('Misha')).toEqual({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: 1, buildId: 'dev',
       name: 'Misha',
     });
     expect(buildAnarchyJoinMessage()).toEqual({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: 1, buildId: 'dev',
     });
     expect(buildAnarchyJoinMessage('bad nick')).toEqual({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: 1, buildId: 'dev',
     });
     expect(buildAnarchyJoinMessage('Миша')).toEqual({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: 1, buildId: 'dev',
     });
     expect(parseClientMessage({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: 1, buildId: 'dev',
       name: 'Misha',
     })).toMatchObject({ type: 'join', name: 'Misha' });
     expect(parseClientMessage({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: 1, buildId: 'dev',
       name: max,
     })).toMatchObject({ type: 'join', name: max });
     expect(parseClientMessage({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: 1, buildId: 'dev',
       name: 'Custom_Nick',
     })).not.toHaveProperty('name');
     expect(parseClientMessage({
       type: 'join',
-      protocol: PROTOCOL_VERSION,
+      protocol: PROTOCOL_VERSION, simulationRevision: 1, buildId: 'dev',
       name: 'a'.repeat(14),
     })).not.toHaveProperty('name');
   });
