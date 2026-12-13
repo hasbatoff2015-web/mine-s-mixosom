@@ -52,6 +52,10 @@ function readyLabel(mode: ServerConfig['serverMode']): string {
 class WsSink implements ConnectedSink {
   constructor(private readonly socket: WebSocket) {}
 
+  sendEncoded(text: string): void {
+    if (this.socket.readyState === WebSocket.OPEN) this.socket.send(text);
+  }
+
   send(payload: unknown): void {
     if (this.socket.readyState !== WebSocket.OPEN) return;
     this.socket.send(encodeMessage(payload as ServerMessage));

@@ -1,3 +1,4 @@
+import { replicatePlayers } from './playerReplication';
 import { join } from 'node:path';
 import { AnnouncementLibrary } from './announcements/library';
 import { announcementCenter } from '../src/world/announcementGeometry';
@@ -306,6 +307,7 @@ import type { RewoundMobPose } from '../src/entities/mobPoseHistory';
 const MAX_NEW_CHUNK_GENERATES_PER_SYNC = 2;
 
 export interface ConnectedSink {
+  sendEncoded?(text: string): void;
   send(payload: unknown): void;
 }
 
@@ -6686,17 +6688,12 @@ export class WorldInstance {
     for (const dimension of ['overworld', 'nether'] as const) {
       const group = this.connectedPlayers().filter((player) => player.dimension === dimension);
       if (group.length === 0) continue;
-      const snapshots = group.map((player) => player.snapshot());
-      for (const player of group) player.commandQueue.clearNotifiedSkips();
-      for (const player of group) {
-        this.sendTo(player, {
-          type: 'player_state',
-          tick: this.tickNumber,
-          physicsTicks: Math.max(1, this.lastPhysicsTicksThisLoop),
-          tickClock,
-          players: snapshots,
-        });
-      }
+      replicatePlayers(group, {
+        type: 'player_state',
+        tick: this.tickNumber,
+        physicsTicks: Math.max(1, this.lastPhysicsTicksThisLoop),
+        tickClock,
+      });
       this.snapshotsSent += group.length;
     }
     this.resetInputPacketCounters();
