@@ -309,6 +309,8 @@ export class InputManager {
 
   get attackPressed(): boolean { return this.attackPresses > 0; }
 
+  get pendingAttackPresses(): number { return this.attackPresses; }
+
   set attackPressed(pressed: boolean) {
     if (pressed) this.attackPresses += 1;
     else this.attackPresses = 0;

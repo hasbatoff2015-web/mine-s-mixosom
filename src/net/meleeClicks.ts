@@ -37,12 +37,15 @@ export interface ClickPick {
 interface Entry {
   readonly click: MeleeClick;
   pick?: ClickPick;
+  visualSwung?: boolean;
 }
 
 /** Each view is a new scalar-only value. Never retain camera, input, entity or inventory objects. */
 export class MeleeClicks {
   private serial = 0;
   private dispatched = 0;
+  private unswungDispatched = 0;
+  private pendingFixedSwings = 0;
   private readonly queue: Entry[] = [];
   view?: MeleeFrame;
 
@@ -78,26 +81,52 @@ export class MeleeClicks {
     return this.pending && this.queue.every(({ pick }) => !!pick?.target && isRemote(pick.target.id));
   }
 
+  /** Trigger local visual swings once per valid queued click on the nearest render frame. */
+  consumeVisualSwings(): MeleeClick[] {
+    const swung: MeleeClick[] = [];
+    for (const entry of this.queue) {
+      if (entry.visualSwung) continue;
+      entry.visualSwung = true;
+      swung.push(entry.click);
+    }
+    return swung;
+  }
+
   consumeDispatchedSwings(): number {
     const count = this.dispatched;
     this.dispatched = 0;
     return count;
   }
 
+  /** Swings drained without an earlier render-frame swing (headless/direct tick fallback). */
+  consumePendingFixedSwings(): number {
+    const count = this.pendingFixedSwings + this.unswungDispatched;
+    this.pendingFixedSwings = 0;
+    this.unswungDispatched = 0;
+    return count;
+  }
+
   drain(now: number, command: number, epoch: number, slot: number, itemId: string | undefined,
     send: (click: MeleeClick, pick: ClickPick) => void, beforeInput = false): number {
     let attempts = 0;
-    for (const { click, pick } of this.queue) {
+    let unswungAttempts = 0;
+    for (const { click, pick, visualSwung } of this.queue) {
       if (now - click.at > CLICK_TTL_MS || now < click.at) this.diag.noteClick('expired');
       else if (!pick || click.view.epoch !== epoch || click.view.command + 1 !== command) this.diag.noteClick('invalidated');
       else if (click.slot !== slot || click.itemId !== itemId) this.diag.noteClick('slotChanged');
       else {
         send(click, pick);
         attempts++;
+        if (!visualSwung) unswungAttempts++;
       }
     }
     this.queue.length = 0;
-    if (beforeInput) this.dispatched += attempts;
+    if (beforeInput) {
+      this.dispatched += attempts;
+      this.unswungDispatched += unswungAttempts;
+    } else {
+      this.pendingFixedSwings += unswungAttempts;
+    }
     return attempts;
   }
 
@@ -105,6 +134,8 @@ export class MeleeClicks {
     for (const _ of this.queue) this.diag.noteClick('invalidated');
     this.queue.length = 0;
     this.dispatched = 0;
+    this.unswungDispatched = 0;
+    this.pendingFixedSwings = 0;
     this.view = undefined;
   }
 }

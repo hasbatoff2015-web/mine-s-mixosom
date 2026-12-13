@@ -5,6 +5,10 @@ import {
   advanceSwordBlockingProgress,
 } from './swordBlockingVisual';
 import { createEmotePose, writeEmotePose } from './emotePose';
+import {
+  SwingAnimationState,
+  THIRD_PERSON_SWING_DURATION,
+} from '../swingAnimation';
 
 export interface PlayerAnimationState {
   readonly viewYaw: number;
@@ -60,8 +64,7 @@ export class PlayerVisualAnimator {
   private initialized = false;
   private walkPhase = 0;
   private walkStrength = 0;
-  private swingSeconds = 1;
-  private elapsedSeconds = 0;
+  private readonly swingState = new SwingAnimationState(THIRD_PERSON_SWING_DURATION);
   private blockingProgress = 0;
   private readonly emotePose = createEmotePose();
 
@@ -70,8 +73,7 @@ export class PlayerVisualAnimator {
     this.initialized = true;
     this.walkPhase = 0;
     this.walkStrength = 0;
-    this.swingSeconds = 1;
-    this.elapsedSeconds = 0;
+    this.swingState.reset();
     this.blockingProgress = 0;
   }
 
@@ -80,14 +82,12 @@ export class PlayerVisualAnimator {
   }
 
   triggerSwing(): void {
-    this.swingSeconds = 0;
+    this.swingState.trigger();
   }
 
   advance(deltaSeconds: number, state: Readonly<PlayerAnimationState>): PlayerVisualPose {
     const delta = THREE.MathUtils.clamp(deltaSeconds, 0, 0.1);
     if (!this.initialized) this.reset(state.viewYaw);
-    this.swingSeconds += delta;
-    this.elapsedSeconds += delta;
 
     const moving = state.movementSpeed > 0.05;
     const relativeHead = wrapRadians(state.viewYaw - this.bodyYaw);
@@ -134,15 +134,12 @@ export class PlayerVisualAnimator {
       leftArmX -= falling ? 0.16 : -0.12;
     }
 
-    const explicitProgress = THREE.MathUtils.clamp(this.swingSeconds / 0.32, 0, 1);
-    const miningProgress = (this.elapsedSeconds * 3.2) % 1;
-    const swingProgress = explicitProgress < 1 ? explicitProgress : state.mining ? miningProgress : 1;
-    const swinging = explicitProgress < 1 || state.mining;
-    const swingArc = swinging ? Math.sin(Math.sqrt(swingProgress) * Math.PI) : 0;
-    if (swinging) {
-      rightArmX += 1.65 * swingArc;
-      rightArmY -= 0.42 * swingArc;
-      rightArmZ += 0.24 * swingArc;
+    const swingSample = this.swingState.advance(delta, state.mining, 3.2);
+    const swingProgress = swingSample.progress;
+    if (swingSample.active) {
+      rightArmX += 1.65 * swingSample.arc;
+      rightArmY -= 0.42 * swingSample.arc;
+      rightArmZ += 0.24 * swingSample.arc;
     }
 
     if (state.foodUseProgress > 0) {

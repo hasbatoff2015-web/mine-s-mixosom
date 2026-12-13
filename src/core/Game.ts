@@ -887,6 +887,7 @@ export class Game {
   });
   private readonly meleeClicks = new MeleeClicks(this.pvpDiag);
   private meleeFrame = 0;
+  private offlineVisualSwingsConsumed = 0;
   private readonly litToMeshWaits = new RollingTimingWindow(64);
   private readonly requestToVisibleWaits = new RollingTimingWindow(64);
   private readonly generatedToVisibleWaits = new RollingTimingWindow(64);
@@ -930,7 +931,10 @@ export class Game {
     this.chunkGrid.setVisible(this.chunkGridVisible);
 
     this.input = new InputManager(this.canvas, {
-      onReleaseActions: () => this.meleeClicks.clear(),
+      onReleaseActions: () => {
+        this.meleeClicks.clear();
+        this.offlineVisualSwingsConsumed = 0;
+      },
       onAttackPress: (source, look) => {
         const session = this.session;
         if (!session?.online) return;
@@ -4135,6 +4139,7 @@ export class Game {
 
   private syncLocalRenderFromPlayer(): void {
     this.meleeClicks.clear();
+    this.offlineVisualSwingsConsumed = 0;
     const player = this.session?.player;
     if (!player) return;
     this.localRender.reset({
@@ -5432,7 +5437,30 @@ export class Game {
     if (active?.online) {
       if (!playerGameplayAllowed(this.lifecycle.state, this.ui.isBlockingOverlay()) || active.survival.dead
         || this.emotes?.blocksPrimaryHand || document.hidden) this.meleeClicks.clear();
-      else if (this.meleeClicks.pending) this.meleeClicks.select(click => this.pickMeleeClick(active, click));
+      else if (this.meleeClicks.pending) {
+        this.meleeClicks.select(click => this.pickMeleeClick(active, click));
+        if (active.summary.mode !== 'spectator') {
+          const swungClicks = this.meleeClicks.consumeVisualSwings();
+          if (swungClicks.length > 0) {
+            const swingNow = performance.now();
+            for (const click of swungClicks) {
+              this.triggerLocalSwing(active);
+              if (this.pvpDiag.enabled) this.pvpDiag.noteClickToSwing(Math.max(0, swingNow - click.at));
+            }
+          }
+        }
+      }
+    } else if (active && !active.online) {
+      if (!playerGameplayAllowed(this.lifecycle.state, this.ui.isBlockingOverlay()) || active.survival.dead
+        || active.summary.mode === 'spectator' || this.emotes?.blocksPrimaryHand || document.hidden) {
+        this.offlineVisualSwingsConsumed = 0;
+      } else {
+        const pendingOffline = this.input.pendingAttackPresses - this.offlineVisualSwingsConsumed;
+        if (pendingOffline > 0) {
+          for (let i = 0; i < pendingOffline; i += 1) this.triggerLocalSwing(active);
+          this.offlineVisualSwingsConsumed += pendingOffline;
+        }
+      }
     }
     const rawElapsed = Math.max(0, (now - this.previousTime) / 1000);
     this.renderDeltaSeconds = Math.min(0.1, rawElapsed);
@@ -6312,13 +6340,15 @@ export class Game {
     const attackPresses = this.input.consumeAttackPresses();
     const attackPressed = attackPresses > 0;
     // The raw count remains for local play and mining. Online swings follow valid events only.
-    let swings = attackPresses;
+    let swings = Math.max(0, attackPresses - (this.offlineVisualSwingsConsumed ?? 0));
+    this.offlineVisualSwingsConsumed = 0;
     if (session.online) {
-      swings = this.meleeClicks.pending
-        ? this.sendMeleeClicks(session, aim, remoteTarget?.id
-          ?? (attack?.kind === 'mob' ? mobTarget?.mob.id : attack?.kind === 'minecart' ? attack.cart.id : undefined))
-        : 0;
-      swings += this.meleeClicks.consumeDispatchedSwings();
+      if (this.meleeClicks.pending) {
+        this.sendMeleeClicks(session, aim, remoteTarget?.id
+          ?? (attack?.kind === 'mob' ? mobTarget?.mob.id : attack?.kind === 'minecart' ? attack.cart.id : undefined));
+      }
+      this.meleeClicks.consumeDispatchedSwings();
+      swings = session.summary.mode === 'spectator' ? 0 : this.meleeClicks.consumePendingFixedSwings();
     }
     const targetKey = session.target ? `${session.target.x},${session.target.y},${session.target.z}` : undefined;
     if (session.online && session.online.rejectedBlockKey && session.online.rejectedBlockKey !== targetKey) {
@@ -6398,7 +6428,7 @@ export class Game {
         }
       }
     }
-    for (let click = 0; click < swings; click += 1) this.firstPerson?.swing();
+    for (let click = 0; click < swings; click += 1) this.triggerLocalSwing(session);
     this.input.dismissTapAim();
     session.combat.setHeldItem(this.selectedStack()?.itemId);
     if (session.online) {
@@ -6406,6 +6436,11 @@ export class Game {
     } else if (this.input.consumeUsePressed()) {
       this.useTargetOrItem();
     }
+  }
+
+  private triggerLocalSwing(session: GameSession): void {
+    if (this.firstPerson) this.firstPerson.swing();
+    else session.playerVisual.swing();
   }
 
   private miningDelta(definition: ReturnType<typeof getBlockDefinition>, tool: ItemStack | null): number {
