@@ -1100,11 +1100,7 @@ export class MobManager {
         }
       }
       mob.wanderDirection.set(nx, 0, nz);
-      if (
-        damageOptions.attackerPosition
-        && isHostileMob(mob.kind)
-        && mob.kind !== 'mega_zombie'
-      ) {
+      if (damageOptions.attackerPosition && isHostileMob(mob.kind)) {
         mob.aggroSeen = true;
         mob.aggroTargetId = damageOptions.attackerId ?? mob.aggroTargetId;
         mob.aggroSeenX = damageOptions.attackerPosition.x;
@@ -2332,7 +2328,7 @@ export class MobManager {
       dx = safe.x;
       dz = safe.z;
     }
-    this.steerTowardRaw(mob, { x: dx, y: 0, z: dz }, speed, faceMovement);
+    this.steerTowardRaw(mob, { x: dx, z: dz }, speed, faceMovement);
   }
 
   private steerTowardRaw(mob: MobEntity, direction: { x: number; z: number }, speed: number, faceMovement = true): void {

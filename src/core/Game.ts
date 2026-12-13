@@ -4,12 +4,12 @@ import {
   BlockId,
   canHarvestBlock,
   getBlockDefinition,
-  isPressurePlateBlock,
   isSlabBlock,
   miningProgressPerTick,
   miningToolFromItemId,
 } from '../blocks';
 import { aabbFromBody } from '../combat/fireSources';
+import { CombatSystem, PlayerArrowManager, completeMeleeAttack, flamingArrowBlockHit, resolvePlayerAttackTarget } from '../combat';
 import { DROPPED_ITEM_HEIGHT, DROPPED_ITEM_WIDTH } from '../entities/DroppedItemManager';
 import { pressurePlateActivationKeys, type PressureBody } from '../redstone/pressurePlates';
 import {

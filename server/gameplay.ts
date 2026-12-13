@@ -19,7 +19,6 @@ import { isSharedWorldChestBlock } from '../src/inventory/portalChest';
 import {
   BlockId,
   getBlockDefinition,
-  isPressurePlateBlock,
   isSlabBlock,
   miningProgressPerTick,
   miningToolFromItemId,
