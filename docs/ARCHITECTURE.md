@@ -1,5 +1,11 @@
 # Архитектура
 
+## Боевой отклик и обратная связь PvP · 2026-12-13
+
+- `SwingAnimationState` (`src/rendering/swingAnimation.ts`) — общий Node-safe автомат взмахов для `FirstPersonRenderer` (0.30 с) и `PlayerVisualAnimator` (0.32 с). Порог перецепки `0.5` и сшивка `0.045` с с 1-уровневой очередью `queued` устраняют замирание руки на высоком CPS без ограничения частоты атак. В `Game.frame()` локальный взмах запускается на ближайшем RAF через `MeleeClicks.consumeVisualSwings()` (или `InputManager.pendingAttackPresses` в одиночной игре), а фиксированный шаг добирает только невыполненные взмахи.
+- Авторитетное подтверждение попадания: `CombatActionDiagnostics` несёт опциональные серверные поля (`targetKind`, `resolvedServerTick`, `damageDealt`, `fullHurt`, `critical`, `swordBlocked`, `killed`, `targetHurtSeq`). Клиентский `AttackFeedbackTracker` (`src/net/combatFeedback.ts`) сопоставляет ответы по `actionSeq`, различает полный/критический/заблокированный/частичный урон и не допускает ложного подтверждения для `miss`, `immune`, `blocked`, `occluded`, `out_of_reach`, дубликатов и ответов прошлой сессии.
+- Дедупликация аудио и согласование визуальной реакции: серверный `ServerWorldSoundEvent` поддерживает внутреннее (не сериализуемое) поле `excludePlayerIds`, исключая атакующего (получает один пространственный `combat.hit` и `CombatHitParticles` сразу по `action_result`) и жертву (получает один локальный `player.hurt` и hurt flash по снижению `health + absorption`), сохраняя один пространственный `world_sound` для сторонних наблюдателей в пределах 20 блоков. `RemotePlayerView` откладывает `hurtSeq`, `swingSeq` и старт смерти до достижения `pose.renderTick >= tick` в `interpolate()`, совмещая вспышку урона с началом визуального knockback и не воспроизводя исторические события при подключении/переподключении. [Технический отчёт](reports/2026-12-13_pvp-combat-game-feel-stage4.md).
+
 ## Синхронизация игроков · 2026-12-13
 
 - `pendingLocalSnapshot` заменяет состояние и ACK последним снимком. Внутри одной movementEpoch функция `coalesceLocalSnapshot` сохраняет раздельные пропуски на ограниченной истории prediction. Ограничение пакета в 8 диапазонов и хвост переполнения сохранено.
