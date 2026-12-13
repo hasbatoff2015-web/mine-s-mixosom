@@ -1,4 +1,5 @@
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
+import { AttackFeedbackTracker, type CombatFeedbackDecision } from '../net/combatFeedback';
 import * as THREE from 'three';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import {
@@ -886,6 +887,7 @@ export class Game {
     verbose: isPvpDiagVerboseQueryEnabled(),
   });
   private readonly meleeClicks = new MeleeClicks(this.pvpDiag);
+  private readonly attackFeedback = new AttackFeedbackTracker();
   private meleeFrame = 0;
   private offlineVisualSwingsConsumed = 0;
   private readonly litToMeshWaits = new RollingTimingWindow(64);
@@ -1543,6 +1545,7 @@ export class Game {
     resetFirstCorrectionDump();
     this.visibilityProbe.resetSession();
     this.pvpDiag.reset(performance.now());
+    this.attackFeedback.reset();
     for (const info of welcome.players) {
       this.spawnRemotePlayer(session, info);
     }
@@ -2735,13 +2738,39 @@ export class Game {
     const online = session.online;
     if (!online) return;
     if (message.kind === 'attack') {
+      const receiveNow = performance.now();
+      const decision = this.attackFeedback.resolve(message);
+      this.applyCombatFeedback(session, decision, receiveNow);
       if (this.pvpDiag.enabled) {
+        const feedbackLatencyMs = decision.confirmedDamage ? Math.max(0, performance.now() - receiveNow) : undefined;
+        if (decision.duplicate) this.pvpDiag.noteDuplicateEffect('sound');
+        if (decision.unmatched && message.ok && message.combat?.result === 'hit') this.pvpDiag.noteLostConfirm();
+        if (decision.confirmedDamage) {
+          if (decision.fullHurt === false) this.pvpDiag.noteHitConfirmation('partialDamage');
+          else this.pvpDiag.noteHitConfirmation('fullDamage');
+          if (decision.swordBlocked) this.pvpDiag.noteHitConfirmation('swordBlocked');
+          if (decision.critical) this.pvpDiag.noteHitConfirmation('critical');
+          if (decision.killed) this.pvpDiag.noteHitConfirmation('kill');
+        } else if (!decision.duplicate) {
+          this.pvpDiag.noteHitConfirmation('noDamage');
+        }
         this.pvpDiag.noteAttackResponse({
           actionSeq: message.actionSeq,
           ok: message.ok,
           ...(message.reason ? { reason: message.reason } : {}),
           ...(message.combat ? { combat: message.combat } : {}),
-          now: performance.now(),
+          feedback: {
+            kind: decision.kind,
+            ...(feedbackLatencyMs !== undefined ? { latencyMs: feedbackLatencyMs } : {}),
+            ...(decision.resolvedServerTick !== undefined ? { resolvedServerTick: decision.resolvedServerTick } : {}),
+            ...(decision.targetHurtSeq !== undefined ? { targetHurtSeq: decision.targetHurtSeq } : {}),
+            ...(decision.damageDealt !== undefined ? { damageDealt: decision.damageDealt } : {}),
+            ...(decision.fullHurt !== undefined ? { fullHurt: decision.fullHurt } : {}),
+            ...(decision.critical ? { critical: true } : {}),
+            ...(decision.swordBlocked ? { swordBlocked: true } : {}),
+            ...(decision.killed ? { killed: true } : {}),
+          },
+          now: receiveNow,
         });
       }
       const pending = online.lastCombatDiag;
@@ -6311,6 +6340,14 @@ export class Game {
           targetId: action.targetId, requestedRenderTick: action.targetRenderTick,
         };
         const sent = online.client.send(attackMessageFromAttack(action));
+        if (sent) {
+          this.attackFeedback?.trackSent({
+            actionSeq: action.actionSeq,
+            clickId: click.id,
+            sentAtMs: now,
+            ...(action.targetId ? { targetId: action.targetId } : {}),
+          });
+        }
         if (!this.pvpDiag.enabled) return;
         const remote = action.targetId ? online.remotes.get(action.targetId)?.diagnostics(now) : undefined;
         if (remote) this.pvpDiag.noteRemoteInterpSample(remote);
@@ -6436,6 +6473,14 @@ export class Game {
     } else if (this.input.consumeUsePressed()) {
       this.useTargetOrItem();
     }
+  }
+
+  private applyCombatFeedback(
+    _session: GameSession,
+    _decision: CombatFeedbackDecision,
+    _nowMs: number,
+  ): void {
+    // Wired to audio + crit particles in the visual/audio coordination pass.
   }
 
   private triggerLocalSwing(session: GameSession): void {
@@ -8065,6 +8110,8 @@ export class Game {
 
   private disposeSession(): void {
     this.meleeClicks.clear();
+    this.attackFeedback.reset();
+    this.offlineVisualSwingsConsumed = 0;
     this.linkRequestId = '';
     this.yandexOp += 1;
     this.yandexBusy = false;

@@ -133,14 +133,29 @@ export interface CombatActionDiagnostics {
   readonly result: CombatActionResultKind;
   readonly staleReason?: CombatStaleReason;
   readonly targetId?: string;
+  readonly targetKind?: 'player' | 'mob' | 'minecart';
   readonly requestedRenderTick?: number;
   readonly resolvedRenderTick?: number;
+  /** Authoritative server simulation tick on which the attack was resolved. */
+  readonly resolvedServerTick?: number;
   readonly rewindTicks?: number;
   readonly distance?: number;
   /** Authoritative server tick on which the attack packet was accepted. */
   readonly receivedServerTick?: number;
   /** Server simulation ticks spent waiting for the attacker's command boundary. */
   readonly pendingTicks?: number;
+  /** Authoritative damage applied (health + absorption lost). Populated only when result === 'hit'. */
+  readonly damageDealt?: number;
+  /** True for full hurt (knockback + red flash); false for partial hurt-resistance differential damage. */
+  readonly fullHurt?: boolean;
+  /** True when the server rolled a critical melee strike. */
+  readonly critical?: boolean;
+  /** True when the target player was actively sword-blocking this hit. */
+  readonly swordBlocked?: boolean;
+  /** True when this strike killed the target. */
+  readonly killed?: boolean;
+  /** Victim player's authoritative presentation hurtSeq after this strike (when fullHurt). */
+  readonly targetHurtSeq?: number;
 }
 
 export type EntityUseActionResultKind =

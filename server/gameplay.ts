@@ -174,6 +174,7 @@ export interface GameplayPlayer {
   ridingCartId?: string;
   miningTarget?: { x: number; y: number; z: number; blockId?: BlockId };
   presentSwing?(): void;
+  currentHurtSeq?(): number;
   miningProgress: number;
   miningStartCommandSeq?: number;
   bowUseTicks: number;
@@ -1444,8 +1445,8 @@ export class ServerGameplay {
       if (occluded(distance)) {
         return { result: 'occluded', distance, ...timeline };
       }
-      const result = this.meleePlayer(player, target, options.attackerPose, options.itemSlot);
-      return { result, distance, ...timeline };
+      const outcome = this.meleePlayerDetailed(player, target, options.attackerPose, options.itemSlot);
+      return { ...outcome, distance, ...timeline };
     }
 
     if (options?.target?.kind === 'mob') {
@@ -1458,7 +1459,7 @@ export class ServerGameplay {
       if (occluded(distance)) {
         return { result: 'occluded', distance, ...timeline };
       }
-      return { result: this.meleeMob(player, targetMob, options.attackerPose, options.itemSlot), distance, ...timeline };
+      return { ...this.meleeMobDetailed(player, targetMob, options.attackerPose, options.itemSlot), distance, ...timeline };
     }
 
     if (options?.presentedEye && !options.cartId) return { result: 'miss' };
@@ -1473,7 +1474,7 @@ export class ServerGameplay {
       && (!cartHit || playerHit.distance <= cartHit.distance)
       && (!blockHit || playerHit.distance < blockHit.distance);
     if (playerCloser && playerHit) {
-      return { result: this.meleePlayer(player, playerHit.player), targetId: playerHit.player.id, distance: playerHit.distance };
+      return { ...this.meleePlayerDetailed(player, playerHit.player), targetId: playerHit.player.id, distance: playerHit.distance };
     }
     const attack = resolvePlayerAttackTarget(blockHit, cartHit, mobHit, player.ridingCartId);
     if (options?.presentedEye) {
@@ -1481,7 +1482,7 @@ export class ServerGameplay {
       if (occluded(attack.distance)) return { result: 'occluded', distance: attack.distance };
     }
     if (attack?.kind === 'mob' && mobHit) {
-      return { result: this.meleeMob(player, mobHit.mob, options?.attackerPose), distance: mobHit.distance };
+      return { ...this.meleeMobDetailed(player, mobHit.mob, options?.attackerPose), targetId: mobHit.mob.id, distance: mobHit.distance };
     }
     if (attack?.kind === 'minecart') {
       const cartId = attack.cart.id;
@@ -1492,7 +1493,7 @@ export class ServerGameplay {
       for (const itemId of dropsForBrokenMinecart(player.gamemode, broken.items)) {
         this.spawnDroppedStack(createItemStack(itemId), broken.position.clone().add(new Vec3(0, 0.2, 0)), player.id);
       }
-      return { result: 'hit', distance: cartHit?.distance };
+      return { result: 'hit', targetKind: 'minecart', distance: cartHit?.distance };
     }
     return { result: 'miss' };
   }
@@ -2125,12 +2126,12 @@ export class ServerGameplay {
     return closest;
   }
 
-  private meleeMob(
+  private meleeMobDetailed(
     attacker: GameplayPlayer,
     mob: MobEntity,
     pose?: CombatPoseSample,
     itemSlot?: number,
-  ): 'hit' | 'immune' | 'blocked' {
+  ): Omit<CombatActionDiagnostics, 'distance' | 'targetId' | 'requestedRenderTick' | 'resolvedRenderTick' | 'rewindTicks'> {
     const selectedSlot = itemSlot ?? pose?.selectedSlot ?? attacker.selectedSlot;
     const stack = attacker.inventory.getSlot(selectedSlot);
     const result = attacker.combat.performMeleeAttack(stack?.itemId ?? null, {
@@ -2147,12 +2148,12 @@ export class ServerGameplay {
     });
     const damageEvent = this.events.createEntityDamage(mob.id, result.damage, 'melee');
     this.events.emit('entityDamage', damageEvent);
-    if (damageEvent.cancelled) return 'blocked';
+    if (damageEvent.cancelled) return { result: 'blocked', targetKind: 'mob' };
     const attackerPosition = pose
       ? new Vec3(pose.positionX, pose.positionY, pose.positionZ)
       : attacker.controller.position;
     const godSwordHit = stack?.itemId === ItemId.GodSword;
-    const accepted = this.mobs.damage(mob, godSwordHit ? Math.max(result.damage, 1) : result.damage, {
+    const mobDamage = this.mobs.damageWithResult(mob, godSwordHit ? Math.max(result.damage, 1) : result.damage, {
       source: 'player',
       attackerPosition,
       attackerYaw: result.attackerYaw,
@@ -2160,6 +2161,7 @@ export class ServerGameplay {
       attackerId: attacker.id,
       ...(godSwordHit && mob.kind === 'mega_zombie' ? { lethal: true } : {}),
     });
+    const accepted = mobDamage.accepted;
     if (accepted) {
       this.events.emit('entityDamaged', { entityId: mob.id, amount: result.damage, cause: 'melee' });
     }
@@ -2184,15 +2186,23 @@ export class ServerGameplay {
         economyInstanceId: mob.economyInstanceId,
       });
     }
-    return accepted ? 'hit' : 'immune';
+    if (!accepted) return { result: 'immune', targetKind: 'mob' };
+    return {
+      result: 'hit',
+      targetKind: 'mob',
+      damageDealt: Number(mobDamage.dealt.toFixed(3)),
+      fullHurt: mobDamage.fullHurt,
+      ...(result.critical ? { critical: true } : {}),
+      ...(mobDamage.killed ? { killed: true } : {}),
+    };
   }
 
-  private meleePlayer(
+  private meleePlayerDetailed(
     attacker: GameplayPlayer,
     victim: GameplayPlayer,
     pose?: CombatPoseSample,
     itemSlot?: number,
-  ): 'hit' | 'immune' | 'blocked' {
+  ): Omit<CombatActionDiagnostics, 'distance' | 'targetId' | 'requestedRenderTick' | 'resolvedRenderTick' | 'rewindTicks'> {
     const selectedSlot = itemSlot ?? pose?.selectedSlot ?? attacker.selectedSlot;
     const stack = attacker.inventory.getSlot(selectedSlot);
     const result = attacker.combat.performMeleeAttack(stack?.itemId ?? null, {
@@ -2211,13 +2221,14 @@ export class ServerGameplay {
       ? new Vec3(pose.positionX, pose.positionY, pose.positionZ)
       : attacker.controller.position;
     const godSwordHit = stack?.itemId === ItemId.GodSword;
-    const damage = this.hurtPlayerResult(victim, result.damage, 'melee', attackerPosition, {
+    const swordBlocked = victim.combat.swordBlocking;
+    const damage = this.hurtPlayerDetailed(victim, result.damage, 'melee', attackerPosition, {
       extraKnockbackLevel: result.extraKnockbackLevel,
       attackerYaw: result.attackerYaw,
       attackerId: attacker.id,
       ...(godSwordHit ? { forceLethal: true } : {}),
     });
-    const accepted = damage === 'hit';
+    const accepted = damage.outcome === 'hit';
     completeMeleeAttack(result, accepted, attacker.controller);
     if (accepted) {
       const pos = victim.controller.position;
@@ -2230,7 +2241,18 @@ export class ServerGameplay {
       }
       attacker.survival.recordAttack();
     }
-    return damage;
+    if (damage.outcome !== 'hit') return { result: damage.outcome, targetKind: 'player' };
+    const targetHurtSeq = damage.fullHurt ? victim.currentHurtSeq?.() : undefined;
+    return {
+      result: 'hit',
+      targetKind: 'player',
+      damageDealt: Number(damage.damageDealt.toFixed(3)),
+      fullHurt: damage.fullHurt,
+      ...(result.critical ? { critical: true } : {}),
+      ...(swordBlocked ? { swordBlocked: true } : {}),
+      ...(damage.killed ? { killed: true } : {}),
+      ...(targetHurtSeq !== undefined ? { targetHurtSeq } : {}),
+    };
   }
 
   private hurtPlayer(
@@ -2247,10 +2269,10 @@ export class ServerGameplay {
       readonly forceLethal?: boolean;
     } = {},
   ): boolean {
-    return this.hurtPlayerResult(victim, amount, cause, from, extras) === 'hit';
+    return this.hurtPlayerDetailed(victim, amount, cause, from, extras).outcome === 'hit';
   }
 
-  private hurtPlayerResult(
+  private hurtPlayerDetailed(
     victim: GameplayPlayer,
     amount: number,
     cause: 'melee' | 'projectile',
@@ -2263,26 +2285,33 @@ export class ServerGameplay {
       readonly attackerId?: string;
       readonly forceLethal?: boolean;
     } = {},
-  ): 'hit' | 'immune' | 'blocked' {
-    if (victim.gamemode !== 'survival' || victim.survival.dead) return 'immune';
+  ): {
+    readonly outcome: 'hit' | 'immune' | 'blocked';
+    readonly damageDealt: number;
+    readonly fullHurt: boolean;
+    readonly killed: boolean;
+  } {
+    if (victim.gamemode !== 'survival' || victim.survival.dead) {
+      return { outcome: 'immune', damageDealt: 0, fullHurt: false, killed: false };
+    }
     const playerStrike = Boolean(
       extras.attackerId
       && extras.attackerId !== victim.id
       && (cause === 'melee' || cause === 'projectile'),
     );
     if (playerStrike && extras.attackerId && this.blocksPlayerStrike?.(extras.attackerId, victim.id)) {
-      return 'blocked';
+      return { outcome: 'blocked', damageDealt: 0, fullHurt: false, killed: false };
     }
     const event = this.events.createPlayerDamage(victim.id, amount, cause, extras.attackerId);
     if (extras.attackerId && !pvpAllowed(this.serverMode)) event.cancel();
     this.events.emit('playerDamage', event);
-    if (event.cancelled) return 'blocked';
+    if (event.cancelled) return { outcome: 'blocked', damageDealt: 0, fullHurt: false, killed: false };
     const result = victim.survival.damage(amount, cause, {
       armor: victim.inventory,
       swordBlocking: victim.combat.swordBlocking,
       ...(extras.forceLethal ? { forceLethal: true } : {}),
     });
-    if (!result.accepted) return 'immune';
+    if (!result.accepted) return { outcome: 'immune', damageDealt: 0, fullHurt: false, killed: false };
     if (playerStrike && extras.attackerId) this.notePlayerStrike?.(extras.attackerId, victim.id);
     this.events.emit('playerDamaged', {
       playerId: victim.id,
@@ -2322,6 +2351,11 @@ export class ServerGameplay {
       }
     }
     this.respawnIfDead(victim);
-    return 'hit';
+    return {
+      outcome: 'hit',
+      damageDealt: Math.max(0, result.dealt + result.absorbed),
+      fullHurt: result.fullHurt,
+      killed: result.killed,
+    };
   }
 }

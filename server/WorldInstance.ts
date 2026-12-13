@@ -559,6 +559,10 @@ export class ServerPlayer implements GameplayPlayer {
     if (this.connected) this.presentationHurtSeq += 1;
   }
 
+  currentHurtSeq(): number {
+    return this.presentationHurtSeq;
+  }
+
   presentation(): PlayerPresentationState {
     const alive = this.connected && !this.survival.dead;
     const heldItemId = this.inventory.getSlot(this.selectedSlot)?.itemId ?? null;
@@ -5623,6 +5627,7 @@ export class WorldInstance {
   private combatTiming(pending: PendingMeleeAttack) {
     return {
       receivedServerTick: pending.receivedServerTick,
+      resolvedServerTick: this.tickNumber,
       pendingTicks: Math.max(0, this.tickNumber - pending.receivedServerTick),
     };
   }
