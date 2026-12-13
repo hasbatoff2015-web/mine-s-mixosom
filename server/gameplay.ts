@@ -1,6 +1,9 @@
 import type { CommittedCraft } from '../src/crafting/types';
 import { MEGA_ZOMBIE_DEATH_FIREWORK_FLIGHTS, megaZombieLootMotion } from '../src/entities/megaZombie';
 import { splitMegaZombieStacks } from '../src/entities/megaZombieLoot';
+import { aabbFromBody } from '../src/combat/fireSources';
+import { DROPPED_ITEM_HEIGHT, DROPPED_ITEM_WIDTH } from '../src/entities/DroppedItemManager';
+import { pressurePlateActivationKeys, type PressureBody } from '../src/redstone/pressurePlates';
 import { Vec3, type Vec3Like } from '../src/math/vec3';
 import { clearMiningLock, survivalFinishLockReject } from './miningLock';
 import { clearCarryState, replaceCarryState } from './carryState';
@@ -1959,24 +1962,30 @@ export class ServerGameplay {
   }
 
   private updateRedstone(players: readonly GameplayPlayer[]): void {
-    const occupied = new Set<string>();
-    const occupy = (positions: readonly Readonly<Vec3>[]): void => {
-      for (const position of positions) {
-        const x = Math.floor(position.x);
-        const z = Math.floor(position.z);
-        const feetY = Math.floor(position.y + 0.05);
-        for (const y of [feetY, feetY - 1]) {
-          if (!isPressurePlateBlock(this.world.getBlock(x, y, z))) continue;
-          const key = blockKey(x, y, z);
-          if (occupied.has(key)) continue;
-          occupied.add(key);
-          this.redstone.setPressurePlateOccupied(x, y, z, true);
-        }
-      }
-    };
-    occupy(players.map((player) => player.controller.position));
-    occupy(this.mobs.entities.map((mob) => mob.position));
-    occupy(this.drops.entities.map((drop) => drop.position));
+    const bodies: PressureBody[] = [];
+    for (const player of players) {
+      const box = player.controller.aabb;
+      bodies.push({ ...box, living: true });
+    }
+    for (const mob of this.mobs.entities) {
+      if (!mob.alive) continue;
+      bodies.push({
+        ...aabbFromBody(mob.position.x, mob.position.y, mob.position.z, mob.definition.width, mob.definition.height),
+        living: true,
+      });
+    }
+    for (const drop of this.drops.entities) {
+      bodies.push({
+        ...aabbFromBody(drop.position.x, drop.position.y, drop.position.z, DROPPED_ITEM_WIDTH, DROPPED_ITEM_HEIGHT),
+        living: false,
+      });
+    }
+    const occupied = pressurePlateActivationKeys(this.world, bodies);
+    for (const key of occupied) {
+      if (this.activePressurePlates.has(key)) continue;
+      const [x, y, z] = key.split(',').map(Number) as [number, number, number];
+      this.redstone.setPressurePlateOccupied(x, y, z, true);
+    }
     for (const key of this.activePressurePlates) {
       if (occupied.has(key)) continue;
       const [x, y, z] = key.split(',').map(Number) as [number, number, number];

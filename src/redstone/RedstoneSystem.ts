@@ -10,6 +10,7 @@ import {
   type HorizontalFacing,
 } from '../blocks';
 import { blockKey, lerp } from '../core/constants';
+import { pointOnPressurePlate } from './pressurePlates';
 import type { VoxelWorld } from '../world/World';
 import {
   getTntProfile,
@@ -385,17 +386,14 @@ export class RedstoneSystem {
     return this.setPressurePlate(x, y, z, occupied);
   }
 
-  /** Convenience occupancy test for player/mob/item feet positions. */
+  /** True when a feet point lies in the plate's sensitive box. */
   updatePressurePlateOccupancy(
     x: number,
     y: number,
     z: number,
     entityPositions: readonly Vec3Like[],
   ): boolean {
-    const occupied = entityPositions.some((position) =>
-      position.x >= x - 0.05 && position.x <= x + 1.05
-      && position.z >= z - 0.05 && position.z <= z + 1.05
-      && position.y >= y - 0.1 && position.y <= y + 1.25);
+    const occupied = entityPositions.some((position) => pointOnPressurePlate(x, y, z, position));
     return this.setPressurePlate(x, y, z, occupied);
   }
 
@@ -658,6 +656,11 @@ export class RedstoneSystem {
     const key = blockKey(x, y, z);
     const block = this.world.getBlock(x, y, z);
     this.reconcileSource(x, y, z, block);
+    if (block === BlockId.OakDoor) {
+      if (this.wirePower.delete(key)) this.enqueueNeighbours(x, y, z);
+      this.applyDoorSignal(x, y, z);
+      return;
+    }
     if (block === BlockId.RedstoneWire) {
       const previousPower = this.wirePower.get(key) ?? 0;
       const nextPower = this.calculateWirePower(x, y, z);
@@ -672,6 +675,48 @@ export class RedstoneSystem {
     }
     if (this.wirePower.delete(key)) this.enqueueNeighbours(x, y, z);
     if (isTntBlock(block) && this.getReceivedPower(x, y, z) > 0) this.primeTnt(x, y, z);
+  }
+
+  /**
+   * Wooden doors follow the redstone power on either half.
+   * `open` changes only when the powered flag changes, so a manual toggle
+   * sticks until the signal itself changes. Both halves stay in lockstep.
+   * There is no metal door block; a future one would ignore manual use.
+   */
+  private applyDoorSignal(x: number, y: number, z: number): void {
+    const halves = this.doorHalves(x, y, z);
+    if (!halves) return;
+    const { lowerY, upperY } = halves;
+    const receiving = this.doorHalfReceivesPower(x, lowerY, z) || this.doorHalfReceivesPower(x, upperY, z);
+    const lower = this.world.getBlockState(x, lowerY, z);
+    const upper = this.world.getBlockState(x, upperY, z);
+    const wasPowered = lower?.powered === true;
+    const open = lower?.open === true;
+    const upperDrifted = this.world.getBlock(x, upperY, z, false) === BlockId.OakDoor
+      && (upper?.open !== open || upper?.powered !== wasPowered);
+    if (wasPowered === receiving && !upperDrifted) return;
+    const nextOpen = wasPowered === receiving ? open : receiving;
+    const facing = lower?.facing ?? upper?.facing ?? 'north';
+    const hinge = lower?.hinge ?? upper?.hinge ?? 'left';
+    const shared = { facing, hinge, open: nextOpen, powered: receiving };
+    this.world.setBlockState(x, lowerY, z, { ...shared, half: 'lower' });
+    if (this.world.getBlock(x, upperY, z, false) === BlockId.OakDoor) {
+      this.world.setBlockState(x, upperY, z, { ...shared, half: 'upper' });
+    }
+  }
+
+  private doorHalfReceivesPower(x: number, y: number, z: number): boolean {
+    if (this.world.getBlock(x, y, z, false) !== BlockId.OakDoor) return false;
+    return this.getReceivedPower(x, y, z) > 0;
+  }
+
+  private doorHalves(x: number, y: number, z: number): { lowerY: number; upperY: number } | undefined {
+    if (this.world.getBlock(x, y, z, false) !== BlockId.OakDoor) return undefined;
+    const half = this.world.getBlockState(x, y, z)?.half
+      ?? (this.world.getBlock(x, y - 1, z, false) === BlockId.OakDoor ? 'upper' : 'lower');
+    const lowerY = half === 'upper' ? y - 1 : y;
+    if (this.world.getBlock(x, lowerY, z, false) !== BlockId.OakDoor) return undefined;
+    return { lowerY, upperY: lowerY + 1 };
   }
 
   private calculateWirePower(x: number, y: number, z: number): number {
@@ -794,6 +839,7 @@ export class RedstoneSystem {
 
   private isRelevantBlock(block: BlockId): boolean {
     return block === BlockId.RedstoneWire
+      || block === BlockId.OakDoor
       || isTntBlock(block)
       || this.sourceKindForBlock(block) !== undefined;
   }

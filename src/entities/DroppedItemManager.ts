@@ -16,8 +16,10 @@ import type { EntityHost, EntityVisual } from './EntityHost';
 import { isEntityHost } from './EntityHost';
 import { resolveEntityHost } from './resolveEntityHost';
 
-const ITEM_WIDTH = 0.28;
-const ITEM_HEIGHT = 0.28;
+export const DROPPED_ITEM_WIDTH = 0.28;
+export const DROPPED_ITEM_HEIGHT = 0.28;
+const ITEM_WIDTH = DROPPED_ITEM_WIDTH;
+const ITEM_HEIGHT = DROPPED_ITEM_HEIGHT;
 /** Horizontal toss speed for a level Q drop. Twice the previous 3.2. */
 export const PLAYER_DROP_HORIZONTAL_SPEED = 6.4;
 /** Look contribution on Y. Kept at the previous full-vector scale so pitch does not double. */
