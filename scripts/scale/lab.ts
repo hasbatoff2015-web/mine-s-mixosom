@@ -14,11 +14,15 @@ import WebSocket from 'ws';
 import { AnarchyServer } from '../../server/AnarchyServer';
 import { loadServerConfig } from '../../server/config';
 import { PROTOCOL_VERSION } from '../../shared/config';
+import { Vec3 } from '../../src/math/vec3';
+import { createItemStack } from '../../src/inventory';
 import { BlockId } from '../../src/blocks';
 
 const [profile='spawn', count='10', seconds='10', file='scale.json', mode='anarchy'] = process.argv.slice(2);
 const n=Number(count), duration=Number(seconds)*1000, env=process.env;
 const radius=Number(env.RADIUS??1), rtt=Number(env.RTT??0), jitter=Number(env.JITTER??0);
+const supported=['spawn','join','pvp','stress','spread','mixed','explore','farm','slow'];
+if(!supported.includes(profile)||!Number.isInteger(radius)||radius<1||radius>8)throw Error('invalid scenario or radius');
 const period=Number(env.PERIOD??(profile==='stress'?1:5));
 if(!Number.isInteger(n)||n<1||n>350||!(duration>=1000)||!(period>=1)) throw Error('invalid lab parameters');
 const now=()=>performance.now();
@@ -30,7 +34,7 @@ function stats(a:number[]) {
 function clients(port:number) {
   const started=now(), bots:any[]=[], outcomes:Record<string,number>={}, types:Record<string,number>={};
   const ack:number[]=[], action:number[]=[], joinMs:number[]=[], decode:number[]=[];
-  let invalid=0, connected=0, closed=0, states=0, sent=0, up=0, steps=0, blocks=0, measuring=false;
+  let held=0,invalid=0, connected=0, closed=0, states=0, sent=0, up=0, steps=0, blocks=0, measuring=false;
   let cpu=process.cpuUsage(), seed=12345;
   function sample(a:number[],value:number){
     // Bounded latency windows, including long soaks.
@@ -69,7 +73,7 @@ function clients(port:number) {
       sample(decode,now()-t);
       const local=m.players.find(p=>p.id===b.id);
       if(!local||m.tick<=b.tick||!Number.isFinite(local.x+local.y+local.z)){invalid++;return;}
-      b.other=m.players.find(p=>p.name==='Load'+(i^1));
+      if(m.holdRemotes)held++;else b.other=m.players.find(p=>p.name==='Load'+(i^1));
       b.tick=m.tick;b.local=local;b.states++;states++;
       const seq=local.ackCommandSeq;
       if(b.clock.has(seq)){sample(ack,now()-b.clock.get(seq));b.clock.delete(seq);}
@@ -87,7 +91,7 @@ function clients(port:number) {
       const jump=(steps+i)%53===0;
       if(shouldHoldMovementCommand({serverQueueDepth:a.session?.commandQueue??0,jumpEdge:jump,useEdge:false,slotChanged:false}))continue;
       const seq=++b.seq;
-      if(slow&&steps%100===10){b.ws.pause();setTimeout(()=>b.ws.resume(),1800);}
+      if(slow&&steps%160===10){b.ws.pause();setTimeout(()=>b.ws.resume(),Number(env.PAUSE??3500));}
       const builder=['mixed','spread'].includes(profile)&&Math.floor(i/2)%10===0;
       const fight=!builder&&['pvp','stress','mixed'].includes(profile);
       const target=builder?{x:10+Math.floor(i/2)%10*24+(i%2?1:-1),y:101,z:10+Math.floor(i/20)*24+(i%2?0:2)}:null;
@@ -111,7 +115,7 @@ function clients(port:number) {
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
       const wait=(slow?150:rtt)+(seed/2147483648-1)*jitter;
       b.last=Math.max(b.last,now()+wait);
-      if(wait>0||b.last>now())setTimeout(transmit,Math.max(0,b.last-now()));else transmit();
+      if(b.last>now())setTimeout(transmit,Math.max(0,b.last-now()));else transmit();
     }
   }
   let timer;
@@ -119,7 +123,7 @@ function clients(port:number) {
     if(m==='begin'){measuring=true;cpu=process.cpuUsage();timer=setInterval(frame,50);}
     if(m==='end'){
       clearInterval(timer);measuring=false;
-      process.send!({done:true,connected,closed,invalid,states,active:bots.filter(b=>b.states>0&&b.seq>0).length,
+      process.send!({done:true,held,connected,closed,invalid,states,active:bots.filter(b=>b.states>0&&b.seq>0&&b.local?.ackCommandSeq>0).length,
         ack:stats(ack),action:stats(action),decode:stats(decode),sent,outcomes,types,up,blocks,steps,cpu:process.cpuUsage(cpu),
         rss:process.memoryUsage().rss},()=>process.exit());
     }
@@ -150,7 +154,20 @@ async function run(){
   wrap(w.gameplay.mobs,'update');
   wrap(w.gameplay.farming,'tick');
 
-  wrap(w,'save');
+  wrap(w.gameplay,'updateRedstone');
+  const saveMs:number[]=[];
+  const save=w.save.bind(w);
+  w.save=async()=>{const t=now();await save();if(measuring)saveMs.push(now()-t);};
+  const calls={bytes:0,packets:0,maxMessage:0};
+  const send=WebSocket.prototype.send;
+  WebSocket.prototype.send=function(data:any,...args:any[]){
+    if(measuring){
+      const size=typeof data==='string'?Buffer.byteLength(data):data.length;
+      calls.bytes+=size;calls.packets++;calls.maxMessage=Math.max(calls.maxMessage,size);
+    }
+    return send.apply(this,[data,...args] as any);
+  };
+  let farms=0,animals=0;
   for(const key of ['tick','tickCatchUp']){
     const orig=w[key];
     w[key]=function(ticks=1){
@@ -172,7 +189,7 @@ async function run(){
   }
   try{
     const joins=await result('ready',180000);
-    const arena=['spread','mixed','pvp','stress','explore'].includes(profile);
+    const arena=['farm','spread','mixed','pvp','stress','explore'].includes(profile);
     if(arena){
       const floor=new Map(),add=(x,y,z)=>floor.set([x,y,z].join(','),{x,y,z,block:BlockId.Stone});
       for(const p of w.connectedPlayers()){
@@ -187,6 +204,22 @@ async function run(){
         w.setView(p,Math.floor(x/16),Math.floor(z/16),radius);
       }
       w.world.applyBlockBatch([...floor.values()],{updateLighting:false});
+      if(profile==='farm'){
+        for(let i=0;i<Math.ceil(n/2);i++){
+          const x=10+i%10*24,z=10+Math.floor(i/10)*24;
+          for(let dx=3;dx<=7;dx++)for(let dz=0;dz<4;dz++)w.world.setBlock(x+dx,99,z+dz,BlockId.Stone);
+          w.world.setBlock(x+3,99,z,BlockId.Farmland);
+          w.world.setBlock(x+3,100,z,BlockId.WheatCrop);
+          w.world.setBlock(x+4,99,z,BlockId.Water);
+          w.world.setBlock(x+5,100,z,BlockId.RedstoneTorch);
+          w.world.setBlock(x+6,100,z,BlockId.RedstoneWire);
+          for(const kind of ['cow','sheep','zombie']){
+            if(w.gameplay.mobs.spawn(kind,new Vec3(x+5,100,z+2),{force:true}))animals++;
+          }
+          w.gameplay.drops.spawn(createItemStack('dirt'),new Vec3(x+4,101,z+2));
+          farms++;
+        }
+      }
     }
     await sleep(Number(env.WARM??1500));
     const cpu=process.cpuUsage(), start=now(),drops=w.droppedTicksTotal;
@@ -202,13 +235,13 @@ async function run(){
     hist.disable();measuring=false;
     const end=result('done',30000);child.send('end');
     const ticks=rows.reduce((s,r)=>s+r[2],0);
-    const output={profile,n,mode,costs,protocol:PROTOCOL_VERSION,simulationRevision:SIMULATION_REVISION,radius,seed:config.worldSeed,rtt,jitter,period,ms,joins,cpu:usage,model:cpus()[0]?.model,node:process.version,
+    const output={profile,n,mode,costs,calls,farms,animals,saveMs,protocol:PROTOCOL_VERSION,simulationRevision:SIMULATION_REVISION,radius,seed:config.worldSeed,rtt,jitter,period,ms,joins,cpu:usage,model:cpus()[0]?.model,node:process.version,
       ticks,tps:ticks*1000/ms,dropped:w.droppedTicksTotal-drops,step:stats(rows.map(r=>r[1])),metrics,trend,
       gc:stats(gc),eld:[50,95,99,100].map(p=>hist.percentile(p)/1e6),rows,client:await end};
     writeFileSync(file,JSON.stringify(output));
     console.log('RESULT',file,output.tps,output.step,output.client.active,output.client.invalid);
     if(output.client.active!==n||output.client.invalid||output.client.closed)process.exitCode=2;
-  }finally{child.kill();await server.stop();rmSync(dataDir,{recursive:true,force:true});}
+  }finally{child.kill();WebSocket.prototype.send=send;await server.stop();rmSync(dataDir,{recursive:true,force:true});}
 }
 if(process.send && env.LAB_CHILD)clients(Number(env.LAB_CHILD));
 else await run();
