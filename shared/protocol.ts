@@ -88,7 +88,7 @@ export interface PlayerSnapshot {
   readonly presentation?: PlayerPresentationState;
   readonly equipment?: PlayerEquipmentState;
   /**
-   * Join/welcome only. Live ticks must omit this; appearance uses `player_appearance`.
+   * Join and AOI baselines only. Ordinary updates use `player_appearance`.
    */
   readonly appearance?: PlayerAppearance;
   readonly id: string;
@@ -225,6 +225,7 @@ export interface PlayerSessionDiag {
 }
 
 export interface RemotePlayerInfo {
+  readonly invisible?: boolean;
   readonly presentation?: PlayerPresentationState;
   readonly equipment?: PlayerEquipmentState;
   readonly appearance?: PlayerAppearance;

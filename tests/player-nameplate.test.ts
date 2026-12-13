@@ -147,6 +147,20 @@ describe('player nameplate', () => {
     dispose();
   });
 
+  it('hides an invisible join before interpolation and clears privacy on a visible reset', () => {
+    const { view, dispose } = makeView({ ...remoteInfo, invisible: true });
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.set(0, 71, 2);
+    view.interpolate(0, 0, 1);
+    view.updateNameplate(camera, 0);
+    expect(view.nameplate.sprite.visible).toBe(false);
+    view.reset(remoteInfo, 1);
+    view.interpolate(1, 0, 1);
+    view.updateNameplate(camera, 1);
+    expect(view.nameplate.sprite.visible).toBe(true);
+    dispose();
+  });
+
   it('billboards with Sprite and hides with invisibility plus distance', () => {
     const { view, dispose } = makeView();
     expect(view.nameplate.sprite).toBeInstanceOf(THREE.Sprite);
