@@ -221,3 +221,18 @@ describe('ladder climbing movement', () => {
     expect(player.onLadder).toBe(false);
   });
 });
+
+it('keeps the whole padded climb slab in its voxel horizontally and includes the lip below the feet', () => {
+  for (const facing of ['east', 'west', 'north', 'south'] as const) {
+    const box = ladderClimbBox(-2, 4, -1, facing);
+    expect(box.minX).toBeGreaterThanOrEqual(-2);
+    expect(box.maxX).toBeLessThanOrEqual(-1);
+    expect(box.minZ).toBeGreaterThanOrEqual(-1);
+    expect(box.maxZ).toBeLessThanOrEqual(0);
+    const world = new TestWorld();
+    world.set(-2, 4, -1, BlockId.Ladder, facing);
+    const body = { ...box, minY: 5.1, maxY: 6.9 };
+    expect(findLadderContact(world, body)?.facing).toBe(facing);
+    expect(findLadderContact(world, { ...body, minY: box.maxY })).toBeUndefined();
+  }
+});
