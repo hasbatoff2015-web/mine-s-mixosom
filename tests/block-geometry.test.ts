@@ -62,8 +62,13 @@ describe('simulation block geometry import boundary', () => {
     expect(text).not.toMatch(/from ['"]three['"]/);
     expect(text).not.toMatch(/from ['"][^'"]*rendering\//);
     expect(importSpecifiers(text).every((specifier) =>
-      specifier.startsWith('../blocks') || specifier === './painting',
+      specifier.startsWith('../blocks') || specifier === './painting' || specifier === './announcementGeometry',
     )).toBe(true);
+    const board = source('src/world/announcementGeometry.ts');
+    expect(importSpecifiers(board).every((specifier) =>
+      ['../blocks', '../blocks/placement', './painting', '../../shared/announcementBoard'].includes(specifier),
+    )).toBe(true);
+    expect(importSpecifiers(source('shared/announcementBoard.ts'))).toEqual([]);
     const painting = source('src/world/painting.ts');
     expect(painting).not.toMatch(/from ['"]three['"]/);
     expect(painting).not.toMatch(/from ['"][^'"]*rendering\//);
