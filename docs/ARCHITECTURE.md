@@ -1,5 +1,9 @@
 # Архитектура
 
+## Звуковой пакет · 2026-12-14
+
+`public/audio/sfx/` — 31 MP3. Тридцать новых файлов собраны `scripts/import-sound-pack.mjs` из `assets/audio/selected-pack/`: Vorbis и стереовзрыв приведены к моно MPEG-1 Layer III, 44.1 кГц, пик около −3 dBFS. `totem-sound.mp3` не перекодировался. Цифровая тишина снята с краёв файла, поэтому `startOffsetSeconds` по-прежнему задан только у `totem.activate` (`0.7`). `combat.hit` выбирает один из пяти ударов. Громкость, высота, шины, дистанция и `positional` не менялись. `AudioManager` не переписывался. [Отчёт](reports/2026-12-14_sound-pack-replacement.md).
+
 ## Очередь, эффект удара и показ удалённого игрока · 2026-12-13
 
 `shouldHoldMovementCommand` получает только фронт прыжка. Пока снимок сообщает глубину больше 1, обычный шаг не уходит. `AttackFeedbackTracker` оставляет pending на служебном `duplicate`. `spatialPlayerFeedbackAllowed` сверяет эпоху цели. `RemotePlayerView` откладывает предмет, броню и флаг knockback до `pose.renderTick`; невидимость и spectator скрывают модель сразу. `meleeKnockbackSeq` растёт в `receiveMeleeKnockback` и не меняет импульс. Диагностика схемы 3 отделяет `requestedAgeTicks` от применённого rewind. [Отчёт](reports/2026-12-13_pvp-final-fixes-stage7-1.md).
@@ -1702,11 +1706,11 @@ PLAYING → AD / BACKGROUND → controlled resume
 
 ## Audio
 
-`AudioManager` (`src/core/AudioManager.ts`) is the only runtime audio authority. It lazy-creates `AudioContext` on user gesture, fetches `public/audio/sfx/*.mp3` once, decodes to cached `AudioBuffer`s, and plays one-shots through `play` / `playAt` / `playBlock`. Gameplay uses `SoundEventId` (`src/audio/soundEvents.ts`); it never names files.
+`AudioManager` (`src/core/AudioManager.ts`) is the only runtime audio authority. It lazy-creates `AudioContext` on user gesture, fetches `public/audio/sfx/*.mp3` once, decodes to cached `AudioBuffer`s, and plays one-shots through `play` / `playAt` / `playBlock`. Gameplay uses `SoundEventId` (`src/audio/soundEvents.ts`); it never names files. The production files are the curated mono MP3 pack from `scripts/import-sound-pack.mjs`, not the procedural generator.
 
 Block hit/break/place/step share six `soundGroup` families (stone/wood/dirt/sand/wool/glass) with pitch/volume profiles. World events use a cheap PannerNode (`equalpower`, linear distance) and skip past `maxDistance`. Player-local: eat, drink, pickup, hurt, bow shoot, and the player's own footsteps via `playBlock(..., { positional: false })`. Catalog `block.step.*` stays positional so future mob steps can pan. Voices are one-shot: create → play → disconnect. Buses cap overlapping hits/steps; explosion has higher priority. `playTone` remains DEV fallback only.
 
-Pause/mute/masterVolume and Yandex lifecycle still suspend the context outside `PLAYING`. Missing files warn once in DEV and stay silent in production. Minecraft original sounds are local reference only (`.local/minecraft-reference-audio/`, gitignored); see `docs/AUDIO_ASSETS.md`.
+Pause/mute/masterVolume and Yandex lifecycle still suspend the context outside `PLAYING`. Missing files warn once in DEV and stay silent in production. Minecraft Java sounds stay in `.local/minecraft-reference-audio/` (gitignored) and are not part of the build. See `docs/AUDIO_ASSETS.md`.
 
 DEV `?audioDebug=1` mounts a bottom-left overlay of decoded buffer count, context state, and recent `SoundEventId` plays. F3 includes an `SFX` line. Production builds omit the overlay.
 

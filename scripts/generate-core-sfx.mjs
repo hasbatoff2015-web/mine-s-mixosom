@@ -2,8 +2,8 @@
 /**
  * Generate original Frontier Cubes core SFX (procedural, not Minecraft).
  *
- * Writes short mono MP3 (or WAV fallback) into public/audio/sfx/.
- * Deterministic seeded synthesis so the pack is reproducible.
+ * Deterministic seeded synthesis. This does not write the production pack.
+ * Production files come from scripts/import-sound-pack.mjs.
  */
 import { mkdir, writeFile, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -304,13 +304,26 @@ export async function generateCoreSfx({ outDir = OUT_DIR, preferMp3 = true, stem
 
 const invoked = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invoked) {
-  generateCoreSfx().then((result) => {
-    process.stdout.write(`Wrote ${result.written.length} ${result.format} files to ${result.outDir}\n`);
-    if (result.format === 'wav') {
-      process.stderr.write('ffmpeg not found; shipped WAV. Install ffmpeg and re-run for MP3.\n');
-    }
-  }).catch((error) => {
-    process.stderr.write(`${error instanceof Error ? error.stack : error}\n`);
+  const outFlag = process.argv.indexOf('--out');
+  const requestedOut = outFlag >= 0 ? process.argv[outFlag + 1] : undefined;
+  if (!requestedOut) {
+    process.stderr.write(
+      'public/audio/sfx is the curated replacement pack. Rebuild it with npm run audio:import-pack.\n'
+      + 'Pass --out <directory> to render this procedural reference somewhere else.\n',
+    );
     process.exitCode = 1;
-  });
+  } else if (resolve(requestedOut) === OUT_DIR) {
+    process.stderr.write('Refusing to overwrite the curated production SFX directory.\n');
+    process.exitCode = 1;
+  } else {
+    generateCoreSfx({ outDir: resolve(requestedOut) }).then((result) => {
+      process.stdout.write(`Wrote ${result.written.length} ${result.format} files to ${result.outDir}\n`);
+      if (result.format === 'wav') {
+        process.stderr.write('ffmpeg not found; wrote WAV. Install ffmpeg and re-run for MP3.\n');
+      }
+    }).catch((error) => {
+      process.stderr.write(`${error instanceof Error ? error.stack : error}\n`);
+      process.exitCode = 1;
+    });
+  }
 }

@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BLOCKS, BlockId, getBlockDefinition } from '../src/blocks';
 import {
@@ -43,9 +45,11 @@ describe('sound catalog', () => {
   it('stays within the bounded source-file budget including the Totem cue', () => {
     const files = catalogFiles();
     expect(files.length).toBe(PRODUCTION_SFX_FILE_BUDGET);
-    expect(files.length).toBeLessThanOrEqual(27);
+    expect(files.length).toBe(31);
+    expect(files.length).toBeLessThanOrEqual(32);
     expect(files.length).toBeGreaterThanOrEqual(20);
     expect(new Set(files).size).toBe(files.length);
+    expect(files).not.toContain('combat_hit.mp3');
   });
 
   it('lists the production audio pack without duplicate filenames', () => {
@@ -53,8 +57,15 @@ describe('sound catalog', () => {
     expect(files).toEqual(expect.arrayContaining([
       'stone_1.mp3', 'wood_1.mp3', 'dirt_1.mp3', 'sand_1.mp3', 'wool_1.mp3', 'glass_1.mp3',
       'explosion.mp3', 'bow_shoot.mp3', 'arrow_hit.mp3', 'item_pickup.mp3', 'water_splash.mp3',
-      'totem-sound.mp3',
+      'combat_hit_1.mp3', 'combat_hit_5.mp3', 'totem-sound.mp3',
     ]));
+    expect(readdirSync(join('public', 'audio', 'sfx')).filter((name) => name.endsWith('.mp3')).sort())
+      .toEqual([...catalogFiles()]);
+    expect(resolveCatalogEvent('combat.hit')?.files).toEqual([
+      'combat_hit_1.mp3', 'combat_hit_2.mp3', 'combat_hit_3.mp3', 'combat_hit_4.mp3', 'combat_hit_5.mp3',
+    ]);
+    expect(resolveCatalogEvent('explosion')?.startOffsetSeconds).toBeUndefined();
+    expect(resolveCatalogEvent('redstone.click')?.files).toEqual(['click.mp3']);
   });
 
   it('maps events to files without exposing filenames to callers of resolveCatalogEvent', () => {

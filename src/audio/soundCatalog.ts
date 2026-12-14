@@ -56,7 +56,9 @@ const NAMED: readonly SoundEventProfile[] = [
     volume: 0.55, pitchMin: 0.94, pitchMax: 1.08, positional: true,
     maxDistance: 24, bus: 'combat', maxConcurrent: 4, priority: 6,
   }),
-  named('combat.hit', ['combat_hit.mp3'], {
+  named('combat.hit', [
+    'combat_hit_1.mp3', 'combat_hit_2.mp3', 'combat_hit_3.mp3', 'combat_hit_4.mp3', 'combat_hit_5.mp3',
+  ], {
     volume: 0.62, pitchMin: 0.94, pitchMax: 1.08, positional: true,
     maxDistance: 20, bus: 'combat', maxConcurrent: 4, priority: 7,
   }),
@@ -188,5 +190,5 @@ export function resolveCatalogEvent(event: SoundEventId): SoundEventProfile | un
   return SOUND_CATALOG.get(event);
 }
 
-/** Production source-file budget: material variants plus named one-shots. */
-export const PRODUCTION_SFX_FILE_BUDGET = 27;
+/** Production source-file budget: material variants, five combat hits, and named one-shots. */
+export const PRODUCTION_SFX_FILE_BUDGET = 31;

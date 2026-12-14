@@ -232,7 +232,7 @@ export async function extractReferenceSounds({ assetsDir, outDir, indexName } = 
     'DO NOT commit.',
     'DO NOT push.',
     'DO NOT include in the production / Yandex archive.',
-    'Frontier Cubes ships original procedural samples from public/audio/sfx/.',
+    'Frontier Cubes ships the curated mono MP3 pack from public/audio/sfx/.',
     '',
   ].join('\n'));
 
