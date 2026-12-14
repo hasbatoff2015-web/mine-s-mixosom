@@ -53,6 +53,7 @@ export const SOUND_PACK_MAP = [
   ['chest_open.mp3', 'block/chest/open.ogg'],
   ['chest_close.mp3', 'block/chest/close2.ogg'],
   ['click.mp3', 'click/click.ogg'],
+  ['ui_click.mp3', 'ui/menu-click.mp3'],
   ['fire_ignite.mp3', 'fire/ignite.ogg'],
   ['water_splash.mp3', 'liquid/splash2.ogg'],
 ];
@@ -89,7 +90,7 @@ export function trimWindow(duration, regions) {
   let start = 0;
   let end = duration;
   const first = regions[0];
-  if (first && first.start <= 0.02 && first.end - first.start >= 0.03) {
+  if (first && first.start <= 0.02 && first.end - first.start >= 0.02) {
     start = Math.max(0, first.end - 0.012);
   }
   const last = regions[regions.length - 1];
@@ -154,14 +155,23 @@ async function detectRegions(file) {
 export async function importSoundPack({
   sourceDir = SOUND_PACK_SOURCE_DIR,
   outDir = SOUND_PACK_OUTPUT_DIR,
+  only,
 } = {}) {
   if (!existsSync(sourceDir)) throw new Error(`Missing source pack: ${sourceDir}`);
+  const selected = only?.length
+    ? SOUND_PACK_MAP.filter(([file]) => only.includes(file))
+    : SOUND_PACK_MAP;
+  if (only?.length && selected.length !== only.length) {
+    const known = new Set(SOUND_PACK_MAP.map(([file]) => file));
+    const missing = only.filter((file) => !known.has(file));
+    throw new Error(`Unknown pack file: ${missing.join(', ')}`);
+  }
   await mkdir(outDir, { recursive: true });
   const scratch = join(tmpdir(), `fc-sfx-${process.pid}`);
   await mkdir(scratch, { recursive: true });
   const report = [];
   try {
-    for (const [output, relativeSource] of SOUND_PACK_MAP) {
+    for (const [output, relativeSource] of selected) {
       const source = join(sourceDir, relativeSource);
       if (!existsSync(source)) throw new Error(`Missing source ${relativeSource}`);
       const duration = await probeDuration(source);
@@ -206,12 +216,14 @@ export async function importSoundPack({
     for (const row of report) {
       await copyFile(join(scratch, row.output), join(outDir, row.output));
     }
-    const keep = new Set([...SOUND_PACK_OUTPUTS, ...PRESERVED_SFX]);
-    for (const name of await readdir(outDir)) {
-      if (keep.has(name)) continue;
-      if (!/\.(mp3|ogg|wav|m4a)$/i.test(name)) continue;
-      await rm(join(outDir, name));
-      report.push({ output: name, removed: true });
+    if (!only?.length) {
+      const keep = new Set([...SOUND_PACK_OUTPUTS, ...PRESERVED_SFX]);
+      for (const name of await readdir(outDir)) {
+        if (keep.has(name)) continue;
+        if (!/\.(mp3|ogg|wav|m4a)$/i.test(name)) continue;
+        await rm(join(outDir, name));
+        report.push({ output: name, removed: true });
+      }
     }
     for (const name of PRESERVED_SFX) {
       if (!existsSync(join(outDir, name))) throw new Error(`Preserved file missing: ${name}`);
@@ -224,7 +236,9 @@ export async function importSoundPack({
 
 const invoked = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invoked) {
-  importSoundPack().then((report) => {
+  const onlyFlag = process.argv.indexOf('--only');
+  const only = onlyFlag >= 0 && process.argv[onlyFlag + 1] ? [process.argv[onlyFlag + 1]] : undefined;
+  importSoundPack({ only }).then((report) => {
     const lines = report.filter((row) => !row.removed);
     const removed = report.filter((row) => row.removed).map((row) => row.output);
     const bytes = lines.reduce((sum, row) => sum + row.bytes, 0);

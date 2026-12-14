@@ -279,8 +279,9 @@ export class AudioManager {
       return;
     }
     const drop = (reason: AudioDropReason): void => this.recordDrop(event, file, profile, reason);
+    const hearWhilePaused = options?.audibleWhilePaused === true;
     if (this.muted) { drop('muted'); return; }
-    if (this.paused) { drop('paused'); return; }
+    if (this.paused && !hearWhilePaused) { drop('paused'); return; }
     if (this.masterVolume <= 0) { drop('volume_zero'); return; }
     const positional = options?.positional ?? profile.positional;
     if (positional && worldPosition && listener) {
@@ -305,7 +306,7 @@ export class AudioManager {
     const playOptions = options && { ...options };
     const startReady = (buffer: AudioBuffer): void => {
       if (this.muted) { drop('muted'); return; }
-      if (this.paused) { drop('paused'); return; }
+      if (this.paused && !hearWhilePaused) { drop('paused'); return; }
       if (this.masterVolume <= 0) { drop('volume_zero'); return; }
       if (context.state !== 'running') { drop('context_not_running'); return; }
       if (positional && position && listenerPose) {

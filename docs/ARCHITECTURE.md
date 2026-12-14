@@ -2,7 +2,7 @@
 
 ## Звуковой пакет · 2026-12-14
 
-`public/audio/sfx/` — 31 MP3. Тридцать новых файлов собраны `scripts/import-sound-pack.mjs` из `assets/audio/selected-pack/`: Vorbis и стереовзрыв приведены к моно MPEG-1 Layer III, 44.1 кГц, пик около −3 dBFS. `totem-sound.mp3` не перекодировался. Цифровая тишина снята с краёв файла, поэтому `startOffsetSeconds` по-прежнему задан только у `totem.activate` (`0.7`). `combat.hit` выбирает один из пяти ударов. Громкость, высота, шины, дистанция и `positional` не менялись. `AudioManager` не переписывался. [Отчёт](reports/2026-12-14_sound-pack-replacement.md).
+`public/audio/sfx/` — 32 MP3. Тридцать один новый файл собран `scripts/import-sound-pack.mjs` из `assets/audio/selected-pack/`: Vorbis и стереовзрыв приведены к моно MPEG-1 Layer III, 44.1 кГц, пик около −3 dBFS. `totem-sound.mp3` не перекодировался. Цифровая тишина снята с краёв файла, поэтому `startOffsetSeconds` по-прежнему задан только у `totem.activate` (`0.7`). `combat.hit` выбирает один из пяти ударов. Песок на 20% тише остальных материалов. `soundForNetworkBlockUpdate` не ставит звук установки, если id блока остаётся рычагом. `ui.click` играет с кнопок `.menu-screen` и `.pause-overlay` и слышен при `paused`, не снимая паузу с остальных событий. [Отчёт](reports/2026-12-14_sound-pack-replacement.md).
 
 ## Очередь, эффект удара и показ удалённого игрока · 2026-12-13
 

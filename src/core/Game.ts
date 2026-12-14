@@ -23,6 +23,7 @@ import {
   type CommandContext,
 } from '../chat';
 import { presentRemoteChatBubble } from '../rendering/player/playerChatBubbleLayout';
+import { soundForNetworkBlockUpdate } from '../audio/blockUpdateSound';
 import { AudioManager } from './AudioManager';
 import {
   DEFAULT_PET_LIMIT,
@@ -916,6 +917,9 @@ export class Game {
     this.debugTickOrder = typeof location !== 'undefined'
       && new URLSearchParams(location.search).get('debugTick') === '1';
     this.ui = new GameUI(uiRoot);
+    this.ui.setMenuButtonSound(() => {
+      this.audio.play('ui.click', { audibleWhilePaused: true });
+    });
     this.ui.adoptClientSettings(this.settings);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !isCoarsePointer(), powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1696,9 +1700,10 @@ export class Game {
         this.queueUrgentMutationMesh(session, applied.meshKeys);
         this.clearOnlineBlockPending(session, message.x, message.y, message.z);
         this.clearOnlineMiningFinish(session, message.x, message.y, message.z);
-        if (message.blockId === BlockId.Air) {
+        const updateSound = soundForNetworkBlockUpdate(previous, message.blockId as BlockId);
+        if (updateSound === 'break') {
           this.playBlockSound('break', previous, message.x, message.y, message.z);
-        } else {
+        } else if (updateSound === 'place') {
           this.playBlockSound('place', message.blockId as BlockId, message.x, message.y, message.z);
         }
         return;

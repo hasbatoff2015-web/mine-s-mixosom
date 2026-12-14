@@ -17,6 +17,7 @@ export type NamedSoundEventId =
   | 'chest.open'
   | 'chest.close'
   | 'redstone.click'
+  | 'ui.click'
   | 'fire.ignite'
   | 'water.splash'
   | 'glass.break';
@@ -66,6 +67,8 @@ export interface PlaySoundOptions {
   readonly volume?: number;
   readonly pitch?: number;
   readonly positional?: boolean;
+  /** Menu clicks stay audible while world audio is suspended. */
+  readonly audibleWhilePaused?: boolean;
 }
 
 export function materialSoundEvent(

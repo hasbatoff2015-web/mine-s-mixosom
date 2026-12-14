@@ -19,6 +19,7 @@ import type { ClientSettings } from './clientSettings';
 import type { ChestState, FurnaceState } from '../world/World';
 import { EMPTY_SIGN_LINES, sanitizeSignLines, type SignLines } from '../world/sign';
 import { TextureAtlas } from '../rendering/TextureAtlas';
+import { menuButtonFromClick } from './menuClick';
 import { inventoryPaintMode, patchContainerDynamic, patchCreativeDynamic, patchRecipeGridHost, CREATIVE_DEFAULT_TAB, type CreativeInventoryTab, slotStateSignature, slotDurabilityBarHtml, armorSlotKind } from './inventoryLayout';
 import {
   CONTAINER_STRINGS,
@@ -568,6 +569,11 @@ export class GameUI {
   private onlineStatuses?: ServerStatusMap;
   /** True when disabling «Обновить» moved focus off that button. */
   private onlineRefreshFocused = false;
+  private menuButtonSound?: () => void;
+
+  setMenuButtonSound(play: () => void): void {
+    this.menuButtonSound = play;
+  }
 
   constructor(private readonly root: HTMLElement) {
     this.root.innerHTML = `
@@ -694,6 +700,10 @@ export class GameUI {
     this.emoteDisc = this.root.querySelector('.emote-disc')!;
     this.emoteWheelTitle = this.root.querySelector('#emote-wheel-title')!;
     this.emoteCursor = this.root.querySelector('.emote-cursor')!;
+    this.root.addEventListener('click', (event) => {
+      if (!this.menuButtonSound || !menuButtonFromClick(event.target)) return;
+      this.menuButtonSound();
+    }, true);
     this.root.querySelector('#hud-pause')?.addEventListener('click', () => this.onHudPause?.());
     this.root.querySelector('#hud-chat')?.addEventListener('click', () => this.onHudChat?.());
     this.root.querySelector('#hud-menu')?.addEventListener('click', () => this.onHudMenu?.());

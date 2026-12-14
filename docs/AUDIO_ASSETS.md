@@ -11,7 +11,7 @@ Rebuilt 2026-12-14 from the supplied replacement archive. Gameplay volumes, pitc
 | `block.hit.stone` / break / place / step | `stone_1.mp3`, `stone_2.mp3` | stone | hit 0.32, break 0.72, place 0.48, step 0.16 | hit 0.92–1.02, break 0.96–1.08, place 0.90–1.04, step 0.94–1.06 | yes | `dig/stone1.ogg`, `dig/stone4.ogg` |
 | `block.*.wood` | `wood_1.mp3`, `wood_2.mp3` | wood | same family | same family | yes | `dig/wood3.ogg`, `dig/wood4.ogg` |
 | `block.*.dirt` | `dirt_1.mp3`, `dirt_2.mp3` | dirt | same family | same family | yes | `block/rooted_dirt/break1.ogg`, `break3.ogg` |
-| `block.*.sand` | `sand_1.mp3`, `sand_2.mp3` | sand | same family | same family | yes | `dig/sand1.ogg`, `dig/sand3.ogg` |
+| `block.*.sand` | `sand_1.mp3`, `sand_2.mp3` | sand | hit 0.256, break 0.576, place 0.384, step 0.128 | same family | yes | `dig/sand1.ogg`, `dig/sand3.ogg`. 20% quieter than the other materials. Gravel uses this group. |
 | `block.*.wool` | `wool_1.mp3`, `wool_2.mp3` | wool | same family | same family | yes | `dig/cloth2.ogg`, `dig/cloth4.ogg` |
 | `block.*.glass` / `glass.break` | `glass_1.mp3` | glass | same family | same family | yes | `random/glass2.ogg` |
 | `explosion` | `explosion.mp3` | — | 1.0 | 0.94–1.06 | yes, max 48 | `explosion/freesound-medium-explosion-40472.mp3` (TNT sample; the only explosion event) |
@@ -26,6 +26,7 @@ Rebuilt 2026-12-14 from the supplied replacement archive. Gameplay volumes, pitc
 | `door.open` / `door.close` | `door_open.mp3` / `door_close.mp3` | — | 0.55 | 0.96–1.04 | yes | `block/wooden_door/open4.ogg`, `close2.ogg` |
 | `chest.open` / `chest.close` | `chest_open.mp3` / `chest_close.mp3` | — | 0.55 | 0.96–1.04 | yes | `block/chest/open.ogg`, `close2.ogg` |
 | `redstone.click` | `click.mp3` | — | 0.40 | 0.92–1.08 (ON higher / OFF lower) | yes | `click/click.ogg` |
+| `ui.click` | `ui_click.mp3` | — | 0.50 | 0.98–1.02 | no | `ui/menu-click.mp3`. Main menu and Escape pause buttons only. Audible while world audio is suspended. |
 | `fire.ignite` | `fire_ignite.mp3` | — | 0.50 | 0.94–1.08 | yes | `fire/ignite.ogg` |
 | `water.splash` | `water_splash.mp3` | — | 0.50 | 0.94–1.08 | yes | `liquid/splash2.ogg` |
 

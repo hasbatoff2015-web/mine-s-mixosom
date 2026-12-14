@@ -102,6 +102,10 @@ const NAMED: readonly SoundEventProfile[] = [
     volume: 0.4, pitchMin: 0.92, pitchMax: 1.08, positional: true,
     maxDistance: 14, bus: 'world', maxConcurrent: 4, priority: 5,
   }),
+  named('ui.click', ['ui_click.mp3'], {
+    volume: 0.5, pitchMin: 0.98, pitchMax: 1.02, positional: false,
+    maxDistance: 8, bus: 'ui', maxConcurrent: 4, priority: 6,
+  }),
   named('fire.ignite', ['fire_ignite.mp3'], {
     volume: 0.5, pitchMin: 0.94, pitchMax: 1.08, positional: true,
     maxDistance: 16, bus: 'world', maxConcurrent: 3, priority: 5,
@@ -137,12 +141,16 @@ function named(
   };
 }
 
+/** Sand samples are 20% quieter than the shared material volumes. Other groups stay put. */
+export const SAND_SOUND_VOLUME_SCALE = 0.8;
+
 function materialProfile(action: BlockSoundAction, group: BlockSoundGroup): SoundEventProfile {
   const spec = MATERIAL_ACTIONS[action];
+  const volume = group === 'sand' ? spec.volume * SAND_SOUND_VOLUME_SCALE : spec.volume;
   return {
     event: materialSoundEvent(action, group),
     files: MATERIAL_FILES[group],
-    volume: spec.volume,
+    volume,
     pitchMin: spec.pitchMin,
     pitchMax: spec.pitchMax,
     positional: true,
@@ -190,5 +198,5 @@ export function resolveCatalogEvent(event: SoundEventId): SoundEventProfile | un
   return SOUND_CATALOG.get(event);
 }
 
-/** Production source-file budget: material variants, five combat hits, and named one-shots. */
-export const PRODUCTION_SFX_FILE_BUDGET = 31;
+/** Production source-file budget: material variants, five combat hits, the menu click, and named one-shots. */
+export const PRODUCTION_SFX_FILE_BUDGET = 32;

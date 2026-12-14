@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BLOCKS, BlockId, getBlockDefinition } from '../src/blocks';
 import {
   PRODUCTION_SFX_FILE_BUDGET,
+  SAND_SOUND_VOLUME_SCALE,
   SFX_BASE_PATH,
   catalogFiles,
   getSoundProfile,
@@ -37,6 +38,7 @@ import {
   shouldPlayExplosion,
 } from '../src/audio/explosionDedupe';
 import { consumableSoundEvent } from '../src/audio/consumableSounds';
+import { soundForNetworkBlockUpdate } from '../src/audio/blockUpdateSound';
 import { footstepEventForGroup, materialSoundEvent } from '../src/audio/soundEvents';
 import { AudioManager } from '../src/core/AudioManager';
 import { ItemId } from '../src/items';
@@ -45,7 +47,7 @@ describe('sound catalog', () => {
   it('stays within the bounded source-file budget including the Totem cue', () => {
     const files = catalogFiles();
     expect(files.length).toBe(PRODUCTION_SFX_FILE_BUDGET);
-    expect(files.length).toBe(31);
+    expect(files.length).toBe(32);
     expect(files.length).toBeLessThanOrEqual(32);
     expect(files.length).toBeGreaterThanOrEqual(20);
     expect(new Set(files).size).toBe(files.length);
@@ -66,6 +68,9 @@ describe('sound catalog', () => {
     ]);
     expect(resolveCatalogEvent('explosion')?.startOffsetSeconds).toBeUndefined();
     expect(resolveCatalogEvent('redstone.click')?.files).toEqual(['click.mp3']);
+    expect(resolveCatalogEvent('ui.click')).toMatchObject({
+      files: ['ui_click.mp3'], positional: false, volume: 0.5,
+    });
   });
 
   it('maps events to files without exposing filenames to callers of resolveCatalogEvent', () => {
@@ -88,6 +93,26 @@ describe('sound catalog', () => {
     expect(SFX_BASE_PATH).toBe('audio/sfx/');
     expect(sfxAssetBaseUrl('./')).toBe('./audio/sfx/');
     expect(sfxAssetBaseUrl('/games/frontier/')).toBe('/games/frontier/audio/sfx/');
+  });
+
+  it('keeps sand 20% quieter than the shared material volumes', () => {
+    for (const action of ['hit', 'break', 'place', 'step'] as const) {
+      const sand = resolveCatalogEvent(`block.${action}.sand`)!;
+      const stone = resolveCatalogEvent(`block.${action}.stone`)!;
+      expect(sand.volume).toBeCloseTo(stone.volume * SAND_SOUND_VOLUME_SCALE);
+      expect(sand.pitchMin).toBe(stone.pitchMin);
+      expect(sand.pitchMax).toBe(stone.pitchMax);
+      expect(stone.volume).toBeGreaterThan(sand.volume);
+    }
+    expect(resolveCatalogEvent('block.break.wood')!.volume).toBe(resolveCatalogEvent('block.break.stone')!.volume);
+  });
+
+  it('does not play a placement sample when a lever only changes state', () => {
+    expect(soundForNetworkBlockUpdate(BlockId.Lever, BlockId.Lever)).toBeUndefined();
+    expect(soundForNetworkBlockUpdate(BlockId.Air, BlockId.Lever)).toBe('place');
+    expect(soundForNetworkBlockUpdate(BlockId.Lever, BlockId.Air)).toBe('break');
+    expect(soundForNetworkBlockUpdate(BlockId.Stone, BlockId.OakPlanks)).toBe('place');
+    expect(soundForNetworkBlockUpdate(BlockId.StoneButton, BlockId.StoneButton)).toBe('place');
   });
 
   it('uses quieter/lower-pitch hit than break, and quieter steps than place', () => {
@@ -615,6 +640,24 @@ describe('AudioManager samples, pause, mute, missing files', () => {
     audio.setVolume(0.7);
     audio.playBlock('place', BlockId.OakPlanks, { x: 1, y: 2, z: 3 }, { x: 1, y: 2, z: 3 });
     expect(created.length).toBe(2);
+  });
+
+  it('plays the menu click while world audio is paused and still drops other events', async () => {
+    const { context, created } = mockContext();
+    const audio = new AudioManager({
+      fetch: (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })) as unknown as typeof fetch,
+      audioContextFactory: () => context,
+      isDev: false,
+      random: () => 0.5,
+    });
+    await audio.preload();
+    audio.pause();
+    audio.play('player.hurt');
+    audio.play('ui.click', { audibleWhilePaused: true });
+    audio.play('player.hurt');
+    expect(created).toHaveLength(1);
+    expect(audio.debugSnapshot().recentPlays.map((play) => play.event)).toEqual(['ui.click']);
+    expect(audio.debugSnapshot().recentDrops.filter((drop) => drop.event === 'player.hurt')).toHaveLength(2);
   });
 
   it('keeps player footsteps local without changing catalog step positional default', async () => {
