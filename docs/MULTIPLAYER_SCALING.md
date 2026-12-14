@@ -1,5 +1,32 @@
 # Вместимость одного мира
 
+## Дополнение об экономичности
+
+[Технический отчёт с измерениями и графиками](reports/2026-12-14_multiplayer-efficiency.md) обновляет выводы о сети. Цель 300 активных игроков по-прежнему не подтверждена. Варианты протокола 5 и симуляции 2 согласуются при входе. Используйте JSON_ONLY=1 для контроля предыдущего потока на новом сервере, LEGACY=1 для исходного формата данных с текущим AOI.
+
+Из корня проекта после установки зависимостей доступны следующие локальные команды.
+
+```bash
+mkdir -p .local/measurements
+node scripts/scale/run.mjs daily 25 60 .local/measurements/day.json
+node scripts/scale/run.mjs town 100 60 .local/measurements/town.json
+node scripts/scale/run.mjs raid 100 60 .local/measurements/raid.json
+RADIUS=4 node scripts/scale/run.mjs daily 50 60 .local/measurements/day-r4.json
+```
+
+Для трёх одновременных миров сначала один раз соберите стенд предыдущей командой. У каждого запуска должен быть свой каталог синхронизации.
+
+```bash
+sync_dir=$(mktemp -d)
+for mode in anarchy survival peaceful
+do
+  LAB_BARRIER="$sync_dir" node --max-old-space-size=1400 .local/scale.mjs daily 10 18 ".local/measurements/$mode.json" "$mode" &
+done
+wait
+```
+
+При анализе сохраняйте значения active, recentAck, входы, выходы, длительности клиента и сервера, фактическое число команд и сброшенные шаги. Не интерпретируйте exit 2 как успешную проверку вместимости. Даже код 0 проверяет только базовую активность и ошибки транспорта. Данные в каталоге measurements относятся к временным файловым мирам.
+
 14 декабря 2026 · База `321d1e3abd4f86559354922208630c5ee8d31d0a` после PR #156. Технический отчёт в [docs/reports](reports/2026-12-14_multiplayer-scalability-300.md).
 
 ## Сетевой договор
