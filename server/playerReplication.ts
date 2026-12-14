@@ -59,7 +59,7 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
   const json = group.some(
     (p) => p.sink?.stateStream === PLAYER_STREAM && !(p.sink?.poseCodec && p.sink?.sendFrame),
   );
-  const rows = group.map((player) => {
+  const rows = group.map((player, index) => {
     const own = player.snapshot();
     const pose = publicPose(own);
     const entry = { ...pose, appearance: toNetworkAppearance(player.appearance) };
@@ -72,6 +72,7 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
     history.set(player, { slot, tick: header.tick, pose: entry });
     return {
       player,
+      index,
       own,
       pose,
       entry,
@@ -98,9 +99,6 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
   const before = rows[0]?.before;
   const aligned = dense && before !== undefined && rows.every((r) => r.before === before);
   const shared = json && aligned ? rows.map((row) => row.delta).join(',') : undefined;
-  const crowdSlots = dense && binary ? new Map(rows.map((r) => [r.own.id, r.slot])) : undefined;
-  const crowdBody = binary && aligned ? Buffer.concat(rows.map((r) => r.change)) : undefined;
-  let byteOffset = 0;
   const matching = new Map<Set<string>, boolean>();
   function sameMembers(previous: Set<string>): boolean {
     const cached = matching.get(previous);
@@ -109,21 +107,61 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
     matching.set(previous, match);
     return match;
   }
-  const compared = new Map<Map<string, number>, boolean>();
-  function sameSlots(old: Map<string, number>, now: Map<string, number>) {
-    const was = compared.get(old);
-    if (was !== undefined) return was;
-    const same = old.size === now.size && rows.every((r) => old.get(r.own.id) === r.slot);
-    compared.set(old, same);
-    return same;
+
+  // The key consists only of distinct row indices from this flush. Identical
+  // views may share immutable membership and public bytes, never owner data.
+  function makeView(near: typeof rows) {
+    const slots = new Map<string, number>();
+    const visible = new Set<string>();
+    const offsets = new Map<number, number>();
+    let size = 0;
+    const base = near[0]!.before;
+    let aligned = base !== undefined;
+    for (const r of near) {
+      slots.set(r.own.id, r.slot);
+      visible.add(r.own.id);
+      aligned &&= r.before === base;
+      offsets.set(r.slot, size);
+      size += r.change.length;
+    }
+    const compared = new Map<Map<string, number>, boolean>();
+    let body: Buffer | undefined;
+    return {
+      slots,
+      visible,
+      offsets,
+      changes(old: Map<string, number>, tick: number) {
+        if (!aligned || tick !== base || old.size !== slots.size) return;
+        let same = compared.get(old);
+        if (same === undefined) {
+          same = near.every((r) => old.get(r.own.id) === r.slot);
+          compared.set(old, same);
+        }
+        if (same)
+          return (body ??= Buffer.concat(
+            near.map((r) => r.change),
+            size,
+          ));
+      },
+    };
+  }
+  const views = new Map<string, ReturnType<typeof makeView>>();
+  function publicView(near: typeof rows) {
+    let key = '';
+    if (!dense) for (const row of near) key += String.fromCharCode(row.index);
+    let view = views.get(key);
+    if (!view) {
+      view = makeView(near);
+      views.set(key, view);
+    }
+    return view;
   }
   let offset = 0;
   for (const self of rows) {
     const start = offset;
     const end = start + self.delta.length;
     offset = end + 1;
-    const byteStart = byteOffset;
-    byteOffset += self.change.length;
+
     const sink = self.player.sink;
     if (!sink) continue;
     const last = subscriptions.get(sink);
@@ -145,16 +183,22 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
     const hybrid = sink.stateStream === PLAYER_STREAM && sink.poseCodec === POSE_CODEC && sink.sendFrame;
     const period = hybrid ? 400 : 40;
     const reset = !last || last.held || last.age >= period - 1;
+    let visible = everyone;
     let slots: Map<string, number> | undefined;
     if (hybrid && sink.sendFrame) {
       // Membership is persistent. Reconnecting with the same id but a new slot
       // must remove the old row and enter from a full public projection.
-      slots = crowdSlots ?? new Map(nearby.map((r) => [r.own.id, r.slot]));
+      const view = publicView(nearby);
+      slots = view.slots;
+      visible = view.visible;
       const prior = reset ? undefined : last.slots;
       const remove: number[] = [];
       const body: Uint8Array[] = [];
       let size = 0;
-      if (prior && crowdBody && last?.tick === before && sameMembers(previous) && sameSlots(prior, slots)) {
+      const crowdBody = prior && view.changes(prior, last!.tick);
+      if (crowdBody) {
+        const byteStart = view.offsets.get(self.slot)!;
+        const byteOffset = byteStart + self.change.length;
         size = crowdBody.length - self.change.length;
         if (byteStart) body.push(crowdBody.subarray(0, byteStart));
         if (byteOffset < crowdBody.length) body.push(crowdBody.subarray(byteOffset));
@@ -211,7 +255,7 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
     }
     subscriptions.set(sink, {
       tick: header.tick,
-      visible: everyone ?? new Set(nearby.map((row) => row.own.id)),
+      visible: visible ?? new Set(nearby.map((row) => row.own.id)),
       slots,
       age: !last ? self.slot % period : reset ? 0 : last.age + 1,
     });
