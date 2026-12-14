@@ -10,7 +10,7 @@ import {
   type HydrologyRegion,
   type WaterBiome,
 } from './hydrology';
-import { fbm2D, hashCoords, mulberry32, random01, smoothstep, valueNoise2D, valueNoise3D } from './noise';
+import { fbm2D, hashCoords, mulberry32, random01, smoothstep, valueNoise2D, VerticalNoise } from './noise';
 import { treeCells, type TreeKind } from './trees';
 
 export type { HydrologyRegion, WaterBiome };
@@ -239,11 +239,17 @@ export interface TerrainGenJob {
 
 export class TerrainGenerator {
   readonly numericSeed: number;
+  private readonly mainNoise: VerticalNoise;
+  private readonly slowNoise: VerticalNoise;
+  private readonly branchNoise: VerticalNoise;
   private readonly caveDepositCache = new Map<string, readonly CaveDepositVoxel[] | null>();
   private readonly caveColumnCache = new Map<string, ColumnInfo>();
 
   constructor(readonly seed: string) {
     this.numericSeed = hashCoords(0x51f15e, ...this.seedParts(seed));
+    this.mainNoise = new VerticalNoise(this.numericSeed + 191);
+    this.slowNoise = new VerticalNoise(this.numericSeed + 419);
+    this.branchNoise = new VerticalNoise(this.numericSeed + 811);
   }
 
   columnAt(x: number, z: number): ColumnInfo {
@@ -452,11 +458,11 @@ export class TerrainGenerator {
   isCave(x: number, y: number, z: number, surfaceY: number): boolean {
     const floor = this.bedrockHeight(x, z);
     if (y < minCaveY(floor) || y >= surfaceY) return false;
-    const main = Math.abs(valueNoise3D(this.numericSeed + 191, x / 52, y / 22, z / 52));
-    const slow = valueNoise3D(this.numericSeed + 419, x / 78, y / 26, z / 78);
+    const main = Math.abs(this.mainNoise.at(x / 52, y / 22, z / 52));
+    const slow = this.slowNoise.at(x / 78, y / 26, z / 78);
     if (main < 0.10 + Math.max(0, slow) * 0.02) return true;
     if (slow > 0.12) {
-      const branch = Math.abs(valueNoise3D(this.numericSeed + 811, x / 34, y / 18, z / 34));
+      const branch = Math.abs(this.branchNoise.at(x / 34, y / 18, z / 34));
       if (branch < 0.07) return true;
     }
     return slow > 0.50 && main < 0.18;

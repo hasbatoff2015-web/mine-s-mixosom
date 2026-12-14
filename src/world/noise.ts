@@ -80,3 +80,42 @@ export function mulberry32(seed: number): () => number {
     return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// A vertical sweep stays in the same lattice cell for many voxels.
+// Cache only the four X interpolants. Keep the exact X, Y, Z evaluation
+// order of valueNoise3D, including at negative lattice boundaries.
+export class VerticalNoise {
+  private x = NaN;
+  private z = NaN;
+  private iy = NaN;
+  private x00 = 0;
+  private x10 = 0;
+  private x01 = 0;
+  private x11 = 0;
+  private tz = 0;
+
+  constructor(private readonly seed: number) {}
+
+  at(x: number, y: number, z: number): number {
+    const iy = Math.floor(y);
+    if (x !== this.x || z !== this.z || iy !== this.iy) {
+      this.x = x;
+      this.z = z;
+      this.iy = iy;
+      const ix = Math.floor(x);
+      const iz = Math.floor(z);
+      const tx = smooth(x - ix);
+      this.tz = smooth(z - iz);
+      this.x00 = this.edge(ix, iy, iz, tx);
+      this.x10 = this.edge(ix, iy + 1, iz, tx);
+      this.x01 = this.edge(ix, iy, iz + 1, tx);
+      this.x11 = this.edge(ix, iy + 1, iz + 1, tx);
+    }
+    const ty = smooth(y - iy);
+    return mix(mix(this.x00, this.x10, ty), mix(this.x01, this.x11, ty), this.tz);
+  }
+
+  private edge(x: number, y: number, z: number, t: number): number {
+    return mix(random01(this.seed, x, y, z) * 2 - 1, random01(this.seed, x + 1, y, z) * 2 - 1, t);
+  }
+}
