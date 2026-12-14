@@ -42,7 +42,12 @@ export class InterestGrid<T extends { player: ServerPlayer }> {
         const bucket = this.cells.get(x + ',' + z);
         if (!bucket) continue;
         for (const row of bucket) {
-          if (canObserve(viewer, row.player, previous.has(row.player.id))) result.push(row);
+          // Only the hysteresis band needs a lookup in the previous view.
+          if (
+            canObserve(viewer, row.player) ||
+            (canObserve(viewer, row.player, true) && previous.has(row.player.id))
+          )
+            result.push(row);
         }
       }
     }

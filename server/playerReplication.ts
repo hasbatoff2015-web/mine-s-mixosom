@@ -1,4 +1,12 @@
-import { POSE_CODEC, deltaRow, entryRow, frameTiming, frameJson, writeFrameLengths, EMPTY } from '../shared/poseFrame';
+import {
+  POSE_CODEC,
+  deltaRow,
+  entryRow,
+  frameTiming,
+  frameJson,
+  writeFrameLengths,
+  EMPTY,
+} from '../shared/poseFrame';
 import { InterestGrid, interestRadius } from './playerInterest';
 import { toNetworkAppearance } from '../src/player/appearance/PlayerAppearance';
 import { PLAYER_STREAM, poseDelta } from '../shared/playerStream';
@@ -41,7 +49,14 @@ export function publicPose(s: PlayerSnapshot): PlayerSnapshot {
 
 const subscriptions = new WeakMap<
   object,
-  { tick: number; visible: Set<string>; age: number; held?: boolean; slots?: Map<string, number> }
+  {
+    tick: number;
+    visible: Set<string>;
+    age: number;
+    held?: boolean;
+    slots?: Map<string, number>;
+    order?: number[];
+  }
 >();
 const history = new WeakMap<ServerPlayer, { slot: number; tick: number; pose: PlayerSnapshot }>();
 let nextSlot = 0;
@@ -186,35 +201,56 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
     const reset = !last || last.held || last.age >= period - 1;
     let visible = everyone;
     let slots: Map<string, number> | undefined;
+    let order: number[] | undefined;
     if (hybrid && sink.sendFrame) {
       // Membership is persistent. Reconnecting with the same id but a new slot
       // must remove the old row and enter from a full public projection.
-      const view = publicView(nearby);
-      slots = view.slots;
-      visible = view.visible;
       const prior = reset ? undefined : last.slots;
       const remove: number[] = [];
       const body: Uint8Array[] = [];
       let size = 0;
-      const crowdBody = prior && view.changes(prior, last!.tick);
-      if (crowdBody) {
-        const byteStart = view.offsets.get(self.slot)!;
-        const byteOffset = byteStart + self.change.length;
-        size = crowdBody.length - self.change.length;
-        if (byteStart) body.push(crowdBody.subarray(0, byteStart));
-        if (byteOffset < crowdBody.length) body.push(crowdBody.subarray(byteOffset));
-      } else {
-        if (prior)
-          for (const [id, slot] of prior) if (id !== self.own.id && slots.get(id) !== slot) remove.push(slot);
+      // Most sparse views keep their ordered roster. A slot identifies a
+      // player instance (including reconnects). Never reuse pose bytes.
+      if (
+        !dense &&
+        prior &&
+        last?.order?.length === nearby.length &&
+        nearby.every((row, i) => row.slot === last.order![i] && row.before === last.tick)
+      ) {
+        slots = prior;
+        visible = last.visible;
+        order = last.order;
         for (const row of nearby) {
-          if (row === self) continue;
-          const part =
-            prior?.get(row.own.id) === row.slot && row.before === last?.tick
-              ? row.change
-              : (row.joined ??= entryRow(row.slot, row.entry));
-          if (part.length) {
-            body.push(part);
-            size += part.length;
+          if (row === self || !row.change.length) continue;
+          body.push(row.change);
+          size += row.change.length;
+        }
+      } else {
+        const view = publicView(nearby);
+        slots = view.slots;
+        visible = view.visible;
+        if (!dense) order = nearby.map((row) => row.slot);
+        const crowdBody = prior && view.changes(prior, last!.tick);
+        if (crowdBody) {
+          const byteStart = view.offsets.get(self.slot)!;
+          const byteOffset = byteStart + self.change.length;
+          size = crowdBody.length - self.change.length;
+          if (byteStart) body.push(crowdBody.subarray(0, byteStart));
+          if (byteOffset < crowdBody.length) body.push(crowdBody.subarray(byteOffset));
+        } else {
+          if (prior)
+            for (const [id, slot] of prior)
+              if (id !== self.own.id && slots.get(id) !== slot) remove.push(slot);
+          for (const row of nearby) {
+            if (row === self) continue;
+            const part =
+              prior?.get(row.own.id) === row.slot && row.before === last?.tick
+                ? row.change
+                : (row.joined ??= entryRow(row.slot, row.entry));
+            if (part.length) {
+              body.push(part);
+              size += part.length;
+            }
           }
         }
       }
@@ -266,6 +302,7 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
       tick: header.tick,
       visible: visible ?? new Set(nearby.map((row) => row.own.id)),
       slots,
+      order,
       age: !last ? self.slot % period : reset ? 0 : last.age + 1,
     });
     self.player.commandQueue.clearNotifiedSkips();

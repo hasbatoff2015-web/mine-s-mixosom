@@ -325,3 +325,19 @@ it('omits self on dense and sparse paths and preserves held owner frames', () =>
   flush(7, ...crowd);
   expect(crowd[0]!.read()?.players.find((p) => p.id === 'P1')?.dead).toBe(true);
 });
+
+it('validates sparse roster order, identity and tick before reusing membership', () => {
+  const a = binaryActor('A', 0);
+  const b = binaryActor('B', 1);
+  let c = binaryActor('C', 2);
+  for (const tick of [1, 2, 4, 5, 6, 8]) {
+    if (tick === 5) c = binaryActor('C', 3);
+    b.controller.position.z = tick;
+    flush(tick, a, ...(tick < 4 ? [b, c] : [c, b]));
+    const players = a.read()!.players;
+    expect(players.map((p) => p.id).sort()).toEqual(['A', 'B', 'C']);
+    expect(players.find((p) => p.id === 'B')!.z).toBe(tick);
+    expect(players.find((p) => p.id === 'C')!.x).toBe(tick < 5 ? 2 : 3);
+    expect(players.find((p) => p.id === 'B')).not.toHaveProperty('session');
+  }
+});
