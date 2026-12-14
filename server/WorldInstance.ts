@@ -1,3 +1,4 @@
+import { encodeBlockRow } from '../shared/blockFrame';
 import { sceneEncoder } from '../shared/sceneFrame';
 import { ColumnBudget, nearColumns } from './chunkInterest';
 import { canObserve } from './playerInterest';
@@ -313,6 +314,8 @@ export interface ConnectedSink {
   readonly stateStream?: 1;
   readonly poseCodec?: 1;
   readonly sceneCodec?: 1;
+  readonly blockCodec?: 1;
+  sendBlock?(row: string): void;
   sendFrame?(data: Uint8Array): void;
   readonly congested?: boolean;
   sendEncoded?(text: string): void;
@@ -7369,9 +7372,14 @@ export class WorldInstance {
         ? { type: 'block_update' as const, ...changes[0] }
         : { type: 'block_batch' as const, changes };
       let encoded: string | undefined;
+      let compact: string | undefined;
       for (const player of this.connectedPlayers()) {
         if (player.dimension !== dimension) continue;
-        if (player.sink?.sendEncoded) player.sink.sendEncoded(encoded ??= JSON.stringify(message));
+        const sink = player.sink;
+        if (sink?.blockCodec && sink.sendBlock && sink.sendEncoded && changes.length <= 512) {
+          if (changes.length === 1) sink.sendBlock(compact ??= encodeBlockRow(changes[0]!));
+          else sink.sendEncoded(compact ??= '["batch1",[' + changes.map(encodeBlockRow).join(',') + ']]');
+        } else if (player.sink?.sendEncoded) player.sink.sendEncoded(encoded ??= JSON.stringify(message));
         else this.sendTo(player, message);
       }
     }

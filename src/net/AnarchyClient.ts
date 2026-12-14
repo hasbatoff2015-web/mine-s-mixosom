@@ -1,3 +1,4 @@
+import { decodeBlocks } from '../../shared/blockFrame';
 import { decodeScene } from '../../shared/sceneFrame';
 import { POSE_CODEC, PoseFrameDecoder } from '../../shared/poseFrame';
 import { PLAYER_STREAM, PlayerStreamDecoder } from '../../shared/playerStream';
@@ -635,6 +636,7 @@ export class AnarchyClient {
     }
     const generation = attempt.generation;
     const socket = new WebSocket(url);
+    let blocks = false;
     let scenes = false;
     const stream = new PlayerStreamDecoder();
     const binary = new PoseFrameDecoder();
@@ -696,6 +698,12 @@ export class AnarchyClient {
         } else {
           let wire = decodeJson(rawText);
           if (Array.isArray(wire)) {
+            if (attempt.accepted && blocks && (wire[0] === 'single1' || wire[0] === 'batch1')) {
+              const updates = decodeBlocks(wire);
+              if (!updates) return;
+              for (const update of updates) this.handler?.(update);
+              return;
+            }
             if (!attempt.accepted || !scenes) return;
             const scene = decodeScene(wire);
             if (!scene) return;
@@ -738,6 +746,7 @@ export class AnarchyClient {
           socket.close();
           return;
         }
+        blocks = payload.blockCodec === 1;
         scenes = payload.sceneCodec === 1;
         hybrid = payload.poseCodec === POSE_CODEC;
         this.lastWelcome = payload;
@@ -1012,6 +1021,7 @@ export function buildAnarchyJoinMessage(
     stateStream: PLAYER_STREAM,
     poseCodec: POSE_CODEC,
     sceneCodec: 1,
+    blockCodec: 1,
     protocol: PROTOCOL_VERSION,
     simulationRevision: SIMULATION_REVISION,
     buildId: currentBuildId(),

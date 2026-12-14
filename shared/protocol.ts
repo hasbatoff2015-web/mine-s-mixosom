@@ -350,6 +350,7 @@ export interface ClientJoinMessage {
   readonly stateStream?: 1;
   readonly poseCodec?: 1;
   readonly sceneCodec?: 1;
+  readonly blockCodec?: 1;
   readonly protocol: typeof PROTOCOL_VERSION;
   readonly simulationRevision: typeof SIMULATION_REVISION;
   /** Diagnostic only. A different build id does not block a compatible simulation. */
@@ -940,6 +941,7 @@ export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
 export interface ServerWelcomeMessage {
   readonly poseCodec?: 1;
   readonly sceneCodec?: 1;
+  readonly blockCodec?: 1;
   readonly type: 'welcome';
   readonly protocol: typeof PROTOCOL_VERSION;
   readonly simulationRevision: typeof SIMULATION_REVISION;
@@ -2517,6 +2519,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         type: 'join',
         protocol: PROTOCOL_VERSION,
         ...(raw.stateStream === 1 ? { stateStream: 1 as const } : {}),
+        ...(raw.stateStream === 1 && raw.blockCodec === 1 ? { blockCodec: 1 as const } : {}),
         ...(raw.stateStream === 1 && raw.sceneCodec === 1 ? { sceneCodec: 1 as const } : {}),
         ...(raw.stateStream === 1 && raw.poseCodec === 1 ? { poseCodec: 1 as const } : {}),
         simulationRevision: SIMULATION_REVISION,

@@ -1,3 +1,4 @@
+import { decodeBlocks } from '../../shared/blockFrame';
 import { decodeScene } from '../../shared/sceneFrame';
 import { PoseFrameDecoder } from '../../shared/poseFrame';
 import { lookFromDirection } from '../../src/player/localAim';
@@ -113,7 +114,8 @@ function clients(port: number) {
     a.push(value);
   }
   const packets: Record<string, number> = {};
-  let peakUp = 0,
+  let blockRows = 0,
+    peakUp = 0,
     peakDown = 0,
     negotiated = 0,
     poses = 0,
@@ -128,7 +130,8 @@ function clients(port: number) {
       ws = new WebSocket('ws://127.0.0.1:' + port);
     const stream = new PlayerStreamDecoder();
     const binary = new PoseFrameDecoder();
-    let scenes = false,
+    let blockCodec = false,
+      scenes = false,
       accepted = false,
       second = -1,
       rx = 0,
@@ -180,6 +183,7 @@ function clients(port: number) {
           simulationRevision: SIMULATION_REVISION,
           buildId: 'lab',
           sessionToken: previous?.token,
+          blockCodec: env.LEGACY || env.JSON_ONLY ? undefined : 1,
           sceneCodec: env.LEGACY || env.JSON_ONLY ? undefined : 1,
           poseCodec: env.LEGACY || env.JSON_ONLY ? undefined : 1,
           name: 'Load' + i,
@@ -197,7 +201,14 @@ function clients(port: number) {
       }
       try {
         m = isBinary ? accepted && binary.decode(raw) : JSON.parse(String(raw));
-        if (Array.isArray(m)) m = scenes && decodeScene(m)?.snapshot;
+        if (Array.isArray(m)) {
+          if (blockCodec && m[0] !== 'scene1') {
+            const updates = decodeBlocks(m);
+            if (!updates) throw Error('invalid blocks');
+            m = updates[0];
+            if (measuring) blockRows += updates.length === 1 && m.changes ? m.changes.length : updates.length;
+          } else m = scenes && decodeScene(m)?.snapshot;
+        }
         if (!m) throw Error('invalid frame');
       } catch {
         invalid++;
@@ -208,7 +219,8 @@ function clients(port: number) {
         if (
           !m ||
           m.players.some(
-            (p) => p.id !== b.id && (p.session || p.appliedTicks || p.ackCommandSeq !== undefined),
+            (p: PlayerSnapshot) =>
+              p.id !== b.id && (p.session || p.appliedTicks || p.ackCommandSeq !== undefined),
           )
         ) {
           invalid++;
@@ -220,6 +232,7 @@ function clients(port: number) {
           invalid++;
           return;
         }
+        blockCodec = m.blockCodec === 1;
         scenes = m.sceneCodec === 1;
         accepted = m.poseCodec === 1;
         if (accepted) negotiated++;
@@ -433,6 +446,7 @@ function clients(port: number) {
         {
           done: true,
           held,
+          blockRows,
           negotiated,
           rejoins,
           inputs,

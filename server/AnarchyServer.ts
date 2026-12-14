@@ -1,5 +1,5 @@
 import { requestPoseRefresh } from './playerReplication';
-import { sendText, POSE_WATERMARK } from './socketPressure';
+import { sendBlockRow, sendText, POSE_WATERMARK } from './socketPressure';
 import { canObserve } from './playerInterest';
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
 import {
@@ -54,7 +54,11 @@ function readyLabel(mode: ServerConfig['serverMode']): string {
 }
 
 class WsSink implements ConnectedSink {
-  constructor(private readonly socket: WebSocket, readonly stateStream?: 1, readonly poseCodec?: 1, readonly sceneCodec?: 1) {}
+  constructor(private readonly socket: WebSocket, readonly stateStream?: 1, readonly poseCodec?: 1, readonly sceneCodec?: 1, readonly blockCodec?: 1) {}
+
+  sendBlock(row: string): void {
+    sendBlockRow(this.socket, row);
+  }
 
   sendFrame(bytes: Uint8Array): void {
     sendText(this.socket, bytes);
@@ -474,7 +478,7 @@ export class AnarchyServer {
     }
     const flight: JoinFlight = { id: this.nextJoinFlight++ };
     this.pendingJoins.set(socket, flight);
-    const sink = new WsSink(socket, message.stateStream, message.poseCodec, message.sceneCodec);
+    const sink = new WsSink(socket, message.stateStream, message.poseCodec, message.sceneCodec, message.blockCodec);
     const subjectRate = (identity: { providerUserId: string; proofHash: string }): boolean => {
       const subjectOk = this.authLimiter.allowVerifiedSubject(identity.providerUserId);
       const proofOk = this.authLimiter.allowProof(identity.proofHash);
@@ -567,6 +571,7 @@ export class AnarchyServer {
     const welcomeStarted = performance.now();
     const welcome: ServerWelcomeMessage = {
       type: 'welcome',
+      ...(player.sink?.blockCodec ? { blockCodec: 1 } : {}),
       ...(player.sink?.sceneCodec ? { sceneCodec: 1 } : {}),
       ...(player.sink?.poseCodec ? { poseCodec: player.sink?.poseCodec } : {}),
       protocol: PROTOCOL_VERSION,
