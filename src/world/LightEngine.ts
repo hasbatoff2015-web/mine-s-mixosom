@@ -112,6 +112,7 @@ interface LightState {
   entries: Entry[];
   readonly entryMap: Map<Chunk, Entry>;
   readonly flagPool: Uint32Array[];
+  readonly skyNeighbors: Uint32Array;
   queue: Uint32Array;
   head: number;
   size: number;
@@ -142,7 +143,7 @@ function stateFor(world: VoxelWorld): LightState {
   if (!state) {
     state = {
       world, owner: '', phase: 'done', channel: 'block', cursor: 0, block: false,
-      targets: [], entries: [], entryMap: new Map(), flagPool: [], queue: new Uint32Array(32768),
+      targets: [], entries: [], entryMap: new Map(), flagPool: [], skyNeighbors: new Uint32Array(4), queue: new Uint32Array(32768),
       head: 0, size: 0, touched: new Map(), emitters: [], emitterCursor: 0,
       snapshotBytes: 0, peakSnapshotBytes: 0, peakFlagsBytes: 0, peakQueueBytes: 32768 * 4,
     };
@@ -395,11 +396,13 @@ function floodNode(state: LightState): void {
     const at = cell & SLOT_MASK;
     if (!inside(state, target, at, sky)) continue;
     if (sky && !target.chunk.skyReady && !state.region) continue;
+    // Every edge loses at least one unit, even through transparent air.
+    const value = sky ? target.chunk.skyLightAtIndex(at) : target.chunk.blockLight[at]!;
+    if (level - 1 <= value) continue;
     const id = viewedBlock(state, target.chunk, at);
     if (sky ? FILTER[id] === 16 : OCCLUDES[id] && !EMISSION[id]) continue;
     const next = level - 1 - (sky ? FILTER[id]! : 0);
     if (sky && next < 15 - LATERAL_SKY_RADIUS) continue;
-    const value = sky ? target.chunk.skyLightAtIndex(at) : target.chunk.blockLight[at]!;
     if (next <= value) continue;
     write(state, target, at, next, state.channel);
     push(state, target, at);
@@ -417,7 +420,17 @@ function fillColumn(chunk: Chunk, x: number, z: number, state?: LightState): voi
   let sky = 15;
   let filterHeight = 0;
   const entry = state ? entryFor(state, chunk) : undefined;
-  for (let index = chunk.scanMaxY() * COLUMNS + z * CHUNK_SIZE + x; index >= 0; index -= COLUMNS) {
+  const column = z * CHUNK_SIZE + x;
+  const storedEnd = (chunk.skyStoredHeights[column] || chunk.occupancyTop + 1) * COLUMNS;
+  for (let index = chunk.scanMaxY() * COLUMNS + column; index >= 0; index -= COLUMNS) {
+    // Direct light cannot recover below an opaque cell. Clear any old
+    // lateral spill, including implicit sky above a previous stored extent.
+    if (sky === 0) {
+      if (state && entry) {
+        if (index >= storedEnd || chunk.skyLight[index]) write(state, entry, index, 0, 'sky');
+      } else chunk.skyLight[index] = 0;
+      continue;
+    }
     const attenuation = FILTER[viewedBlock(state, chunk, index)]!;
     if (attenuation > 0 && filterHeight === 0) filterHeight = Math.floor(index / COLUMNS) + 1;
     if (attenuation === 16) sky = 0;
@@ -449,33 +462,42 @@ function seedSkyColumn(state: LightState, entry: Entry, column: number): void {
   const chunk = entry.chunk;
   let maxY = chunk.skyFilterHeights[column]!;
   let boundary = false;
+  // Sky membership only depends on X/Z. Resolve each horizontal neighbor
+  // once per column and preserve direction order throughout this sweep.
+  const neighbors = state.skyNeighbors;
+  let count = 0;
+  let externalMask = 0;
   for (const dir of HORIZONTAL) {
     const packed = neighbor(state, entry, column, dir);
     if (packed < 0) continue;
     const other = state.entries[packed >>> SLOT_SHIFT]!;
     const at = packed & SLOT_MASK;
     maxY = Math.max(maxY, other.chunk.skyFilterHeights[at]!);
-    boundary ||= state.region ? !inside(state, other, at, true) : other.chunk !== chunk;
+    const external = state.region ? !inside(state, other, at, true) : other.chunk !== chunk;
+    boundary ||= external;
+    if (!other.chunk.skyReady && (!state.region || external)) continue;
+    if (external) externalMask |= 1 << count;
+    neighbors[count++] = packed;
   }
   for (let index = column; index < Math.min(WORLD_HEIGHT, maxY) * COLUMNS; index += COLUMNS) {
-    const id = viewedBlock(state, chunk, index);
-    if (FILTER[id] === 16) continue;
     let value = chunk.skyLightAtIndex(index);
     if (value <= 1 && !boundary) continue;
-    for (const dir of HORIZONTAL) {
-      const packed = neighbor(state, entry, index, dir);
-      if (packed < 0) continue;
+    const filter = FILTER[viewedBlock(state, chunk, index)]!;
+    if (filter === 16) continue;
+    for (let i = 0; i < count; i++) {
+      const packed = neighbors[i]! + index - column;
       const other = state.entries[packed >>> SLOT_SHIFT]!;
       const at = packed & SLOT_MASK;
-      if (!other.chunk.skyReady && !(state.region && inside(state, other, at, true))) continue;
-      const external = state.region ? !inside(state, other, at, true) : other.chunk !== chunk;
-      const incoming = other.chunk.skyLightAtIndex(at) - 1 - FILTER[id]!;
-      if (external && incoming > value && incoming >= 15 - LATERAL_SKY_RADIUS) {
+      const adjacent = other.chunk.skyLightAtIndex(at);
+      const incoming = adjacent - 1 - filter;
+      if ((externalMask & (1 << i)) && incoming > value && incoming >= 15 - LATERAL_SKY_RADIUS) {
         write(state, entry, index, incoming, 'sky');
         value = incoming;
         push(state, entry, index);
       }
-      if (value > 1 && value - 1 - FILTER[viewedBlock(state, other.chunk, at)]! > other.chunk.skyLightAtIndex(at)) push(state, entry, index);
+      if (value - 1 > adjacent && value - 1 - FILTER[viewedBlock(state, other.chunk, at)]! > adjacent) {
+        push(state, entry, index);
+      }
     }
   }
 }
