@@ -1,3 +1,4 @@
+import { TransactionHistory } from './transactionHistory';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
@@ -49,7 +50,8 @@ export class JsonFileStore {
     const path = this.pathFor(name);
     mkdirSync(dirname(path), { recursive: true });
     const temp = `${path}.tmp`;
-    writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+    const json = value instanceof TransactionHistory ? value.encode() : JSON.stringify(value, null, 2);
+    writeFileSync(temp, `${json}\n`, 'utf8');
     renameSync(temp, path);
     this.tickReads?.delete(path);
   }
