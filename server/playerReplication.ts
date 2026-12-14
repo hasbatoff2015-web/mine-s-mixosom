@@ -1,4 +1,4 @@
-import { POSE_CODEC, deltaRow, entryRow, frameHeader, EMPTY } from '../shared/poseFrame';
+import { POSE_CODEC, deltaRow, entryRow, frameTiming, frameJson, writeFrameLengths, EMPTY } from '../shared/poseFrame';
 import { InterestGrid, interestRadius } from './playerInterest';
 import { toNetworkAppearance } from '../src/player/appearance/PlayerAppearance';
 import { PLAYER_STREAM, poseDelta } from '../shared/playerStream';
@@ -56,6 +56,7 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
   const prefix = JSON.stringify(header).slice(0, -1) + ',"players":[';
   const patch = JSON.stringify({ ...header, type: 'player_patch', version: PLAYER_STREAM }).slice(0, -1);
   const binary = group.some((p) => p.sink?.poseCodec === POSE_CODEC && p.sink.sendFrame);
+  const timing = binary ? frameTiming(header) : '';
   const json = group.some(
     (p) => p.sink?.stateStream === PLAYER_STREAM && !(p.sink?.poseCodec && p.sink?.sendFrame),
   );
@@ -217,9 +218,17 @@ export function replicatePlayers(group: ServerPlayer[], header: Header): void {
           }
         }
       }
-      const head = frameHeader(header, self.own, prior ? last!.tick : null, remove, size);
-      body.unshift(head);
-      sink.sendFrame(Buffer.concat(body, head.length + size));
+      const text = frameJson(header.tick, timing, self.own, prior ? last!.tick : null, remove);
+      const length = Buffer.byteLength(text);
+      const frame = Buffer.allocUnsafe(12 + length + size);
+      writeFrameLengths(frame, length, size);
+      let cursor = 12 + frame.write(text, 12, length, 'utf8');
+      for (const part of body) {
+        frame.set(part, cursor);
+        cursor += part.length;
+      }
+      if (cursor !== frame.length) throw Error('Pose frame length mismatch');
+      sink.sendFrame(frame);
     } else if (sink.sendEncoded && sink.stateStream === PLAYER_STREAM) {
       let remote: string;
       if (shared && !reset && last.tick === before && sameMembers(previous)) {

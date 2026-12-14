@@ -110,13 +110,15 @@ function unpackInputs(rows: any[]) {
     };
   });
 }
-export function frameHeader(
-  header: Omit<ServerPlayerStateMessage, 'players'>,
-  own: PlayerSnapshot,
-  base: number | null,
-  remove: number[],
-  bodyBytes: number,
-) {
+type Header = Omit<ServerPlayerStateMessage, 'players'>;
+
+// Only timing is identical for every recipient. Keep the owner checkpoint
+// and the list of removed slots strictly per connection.
+export function frameTiming(header: Header): string {
+  return JSON.stringify([header.physicsTicks, packObject(header.tickClock, clockKeys)]).slice(1, -1);
+}
+
+export function frameJson(tick: number, timing: string, own: PlayerSnapshot, base: number | null, remove: number[]) {
   const local = {
     ...own,
     session: packObject(own.session, sessionKeys),
@@ -124,24 +126,31 @@ export function frameHeader(
     appliedTicks: packInputs(own.appliedTicks),
     appliedSteps: own.appliedSteps?.map((r) => packObject(r, stepKeys)),
   };
-  const json = utf8.encode(
-    JSON.stringify([
-      header.tick,
-      base,
-      header.physicsTicks,
-      packObject(header.tickClock, clockKeys),
-      packObject(local, ownerKeys),
-      remove,
-    ]),
-  );
-  const bytes = new Uint8Array(12 + json.length),
-    v = new DataView(bytes.buffer);
+  return '[' + tick + ',' + base + ',' + timing + ',' + JSON.stringify(packObject(local, ownerKeys))
+    + ',' + JSON.stringify(remove) + ']';
+}
+
+export function writeFrameLengths(bytes: Uint8Array, length: number, bodyBytes: number) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, 12);
   v.setUint32(0, MAGIC);
-  v.setUint32(4, json.length, true);
+  v.setUint32(4, length, true);
   v.setUint32(8, bodyBytes, true);
+}
+
+export function frameHeader(
+  header: Omit<ServerPlayerStateMessage, 'players'>,
+  own: PlayerSnapshot,
+  base: number | null,
+  remove: number[],
+  bodyBytes: number,
+) {
+  const json = utf8.encode(frameJson(header.tick, frameTiming(header), own, base, remove));
+  const bytes = new Uint8Array(12 + json.length);
+  writeFrameLengths(bytes, json.length, bodyBytes);
   bytes.set(json, 12);
   return bytes;
 }
+
 function writeIndex(out: Uint8Array, i: number, n: number) {
   if (!Number.isInteger(n) || n < 0 || n > 0xffffffff) throw RangeError('pose index');
   while (n >= 128) {
@@ -297,23 +306,28 @@ export class PoseFrameDecoder {
     if (own.session) own.session = unpackObject(own.session, sessionKeys);
     if (own.appliedTicks) own.appliedTicks = unpackInputs(own.appliedTicks);
     if (own.appliedSteps) own.appliedSteps = own.appliedSteps.map((r: unknown) => unpackObject(r, stepKeys));
-    const next = base === null ? new Map<number, PlayerSnapshot>() : new Map(this.remotes);
-    const touched = new Set<number>();
+    // Stage edits until the complete packet has passed validation. A delta
+    // cannot change identity, so steady membership needs no map clone or
+    // repeated scan for duplicate IDs.
+    const edits = new Map<number, PlayerSnapshot>();
+    const removedSlots = new Set<number>();
+    let membershipChanged = base === null || removed.length > 0;
     for (const slot of removed) {
-      if (!next.delete(slot)) return;
-      touched.add(slot);
+      if (!this.remotes.has(slot) || removedSlots.has(slot)) return;
+      removedSlots.add(slot);
     }
     while (at < bytes.length) {
       const slot = index(),
         flags = index();
-      if (!slot || !flags || flags >= 4096 || touched.has(slot) || touched.size >= 2 * MAX_ROWS) return;
-      touched.add(slot);
+      if (!slot || !flags || flags >= 4096 || edits.has(slot) || removedSlots.has(slot)
+        || edits.size + removedSlots.size >= 2 * MAX_ROWS) return;
+      const before = base === null ? undefined : this.remotes.get(slot);
       if (flags === FULL) {
         const p = json(index());
-        if (!valid(p) || p.id === own.id || (next.has(slot) && next.get(slot)!.id !== p.id)) return;
-        next.set(slot, p);
+        if (!valid(p) || p.id === own.id || (before && before.id !== p.id)) return;
+        membershipChanged = true;
+        edits.set(slot, p);
       } else {
-        const before = next.get(slot);
         if (!before || flags & FULL) return;
         const pose = { ...before } as any;
         for (let bits = flags & 255; bits; bits &= bits - 1) {
@@ -343,18 +357,26 @@ export class PoseFrameDecoder {
           }
         }
         if (!valid(pose)) return;
-        next.set(slot, pose);
+        edits.set(slot, pose);
       }
     }
-    if (next.size > MAX_ROWS) return;
-    const ids = new Set<string>([own.id]),
-      players = [own];
-    for (const p of next.values()) {
-      if (ids.has(p.id)) return;
-      ids.add(p.id);
-      players.push(p);
+    const players = [own];
+    if (membershipChanged) {
+      const next = base === null ? new Map<number, PlayerSnapshot>() : new Map(this.remotes);
+      for (const slot of removedSlots) next.delete(slot);
+      for (const [slot, p] of edits) next.set(slot, p);
+      if (next.size > MAX_ROWS) return;
+      const ids = new Set<string>([own.id]);
+      for (const p of next.values()) {
+        if (ids.has(p.id)) return;
+        ids.add(p.id);
+        players.push(p);
+      }
+      this.remotes = next;
+    } else {
+      for (const [slot, p] of edits) this.remotes.set(slot, p);
+      for (const p of this.remotes.values()) players.push(p);
     }
-    this.remotes = next;
     this.tick = tick;
     this.owner = own.id;
     return {
