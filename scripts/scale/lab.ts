@@ -10,7 +10,7 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir, cpus } from 'node:os';
 import { join } from 'node:path';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { PerformanceObserver, monitorEventLoopDelay } from 'node:perf_hooks';
 import WebSocket from 'ws';
@@ -206,7 +206,7 @@ function clients(port: number) {
             const updates = decodeBlocks(m);
             if (!updates) throw Error('invalid blocks');
             m = updates[0];
-            if (measuring) blockRows += updates.length === 1 && m.changes ? m.changes.length : updates.length;
+            if (measuring) blockRows += m?.type === 'block_batch' ? m.changes.length : updates.length;
           } else m = scenes && decodeScene(m)?.snapshot;
         }
         if (!m) throw Error('invalid frame');
@@ -676,6 +676,19 @@ async function run() {
       for (const { x, y, z } of nodes) w.world.setBlock(x, y, z, BlockId.Dirt);
     }
     await sleep(Number(env.WARM ?? 1500));
+    // Optional rendezvous for independent loopback worlds. The driver
+    // provides a fresh temporary directory for each simultaneous run.
+    if (env.LAB_BARRIER) {
+      const modes = ['anarchy', 'survival', 'peaceful'];
+      if (!modes.includes(mode)) throw Error('unknown barrier participant');
+      writeFileSync(join(env.LAB_BARRIER, mode), 'ready', { flag: 'wx' });
+      const deadline = now() + 120000;
+      while (!modes.every((m) => existsSync(join(env.LAB_BARRIER!, m)))) {
+        if (now() > deadline) throw Error('world barrier timeout');
+        await sleep(20);
+      }
+    }
+    const startUtc = Date.now();
     const cpu = process.cpuUsage(),
       start = now(),
       drops = w.droppedTicksTotal;
@@ -751,6 +764,7 @@ async function run() {
     const ticks = rows.reduce((s, r) => s + r[2], 0);
     const output = {
       profile,
+      startUtc,
       roles,
       activity,
       n,
