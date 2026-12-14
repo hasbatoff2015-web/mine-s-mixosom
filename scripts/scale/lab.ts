@@ -5,7 +5,7 @@ import { lookFromDirection } from '../../src/player/localAim';
 import { shouldHoldMovementCommand } from '../../shared/playerCommand';
 import { SIMULATION_REVISION, joinIsCompatible } from '../../shared/compatibility';
 import { PlayerStreamDecoder } from '../../shared/playerStream';
-// Only runs against the temporary, loopback-only server in this process.
+// Distributed runs use the same lab via IPC, never a public server address.
 import { execFileSync, fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir, cpus } from 'node:os';
@@ -32,7 +32,12 @@ const radius = Number(env.RADIUS ?? 1),
   jitter = Number(env.JITTER ?? 0);
 // Allocate pairs together for reciprocal combat. The stride spreads roles
 // across both near and distant lanes; record actual counts after rounding.
-const mixes = { construction: [0, 100, 0, 0, 0], daily: [30, 20, 20, 15, 15], town: [15, 40, 10, 10, 25], raid: [15, 10, 15, 45, 15] };
+const mixes = {
+  construction: [0, 100, 0, 0, 0],
+  daily: [30, 20, 20, 15, 15],
+  town: [15, 40, 10, 10, 25],
+  raid: [15, 10, 15, 45, 15],
+};
 const mix = Object.hasOwn(mixes, profile) ? mixes[profile as keyof typeof mixes] : undefined;
 function role(i: number) {
   if (!mix) return '';
@@ -85,7 +90,16 @@ function stats(a: number[]) {
     max: p(1),
   };
 }
+// Only the coordinator can start the split roles, via a private fork IPC channel.
+const remote = process.send && env.LAB_ROLE === 'server';
+const shard = process.send && env.LAB_ROLE === 'worker';
 function clients(port: number) {
+  const offset = shard ? Number(env.LAB_OFFSET) : 0;
+  const size = shard ? Number(env.LAB_SIZE) : n;
+  if (!Number.isInteger(offset) || !Number.isInteger(size) || offset < 0 || size < 1 || offset + size > n)
+    throw Error('invalid bot range');
+  const endpoint = shard ? 'ws+unix://' + env.LAB_SOCKET + ':/' : 'ws://127.0.0.1:' + port;
+  const delay = monitorEventLoopDelay({ resolution: 10 });
   // On dedicated Linux hosts move all client threads off server cores.
   if (env.LAB_CLIENT_CPUS) {
     execFileSync('taskset', ['-apc', env.LAB_CLIENT_CPUS, String(process.pid)]);
@@ -131,7 +145,7 @@ function clients(port: number) {
     entities = 0;
   function launch(i: number, previous?: any) {
     const start = now(),
-      ws = new WebSocket('ws://127.0.0.1:' + port);
+      ws = new WebSocket(endpoint);
     const stream = new PlayerStreamDecoder();
     const binary = new PoseFrameDecoder();
     let blockCodec = false,
@@ -176,7 +190,7 @@ function clients(port: number) {
       lastAck: 0,
       requestedRespawn: false,
     };
-    bots[i] = b;
+    bots[i - offset] = b;
     ws.on('error', () => invalid++);
     ws.on('close', () => closed++);
     ws.on('open', () =>
@@ -248,8 +262,13 @@ function clients(port: number) {
         joinMs.push(now() - start);
         b.id = m.playerId;
         b.local = m.you;
-        if (!previous && connected === n)
-          process.send!({ ready: true, joinMs: stats(joinMs), elapsed: now() - started });
+        if (!previous && connected === size)
+          process.send!({
+            ready: true,
+            joinMs: stats(joinMs),
+            elapsed: now() - started,
+            ...(shard ? { offset, size, samples: joinMs.slice() } : {}),
+          });
       }
       if (!measuring) return;
       traffic(raw.length, 0);
@@ -288,12 +307,16 @@ function clients(port: number) {
       }
     });
   }
+  // Keep the original global cadence of ten joins every 80 ms across shards.
   let launched = 0;
-  const launchBatch = () => {
-    for (let k = 0; k < (profile === 'join' ? n : 10) && launched < n; k++) launch(launched++);
-    if (launched < n) setTimeout(launchBatch, 80);
-  };
-  launchBatch();
+  function launchBatch() {
+    const end = Math.min(n, launched + (profile === 'join' ? n : 10));
+    for (let i = Math.max(launched, offset); i < Math.min(end, offset + size); i++) launch(i);
+    launched = end;
+    if (launched < offset + size) setTimeout(launchBatch, 80);
+  }
+  if (shard) process.send!({ armed: true });
+  else launchBatch();
   function frame() {
     steps++;
     for (const b of bots) {
@@ -428,7 +451,9 @@ function clients(port: number) {
   }
   let timer: ReturnType<typeof setInterval> | undefined;
   process.on('message', (m) => {
+    if (shard && m === 'join') launchBatch();
     if (m === 'begin') {
+      delay.enable();
       began = now();
       if (mix && duration >= 12000)
         setTimeout(() => {
@@ -444,6 +469,9 @@ function clients(port: number) {
     }
     if (m === 'end') {
       clientMs = now() - began;
+      delay.disable();
+      const usage = process.cpuUsage(cpu);
+      const rss = process.memoryUsage().rss;
       clearInterval(timer);
       measuring = false;
       process.send!(
@@ -477,14 +505,38 @@ function clients(port: number) {
           up,
           blocks,
           steps,
-          cpu: process.cpuUsage(cpu),
-          rss: process.memoryUsage().rss,
+          cpu: usage,
+          rss,
+          ...(shard
+            ? {
+                offset,
+                size,
+                loopP95: delay.percentile(95) / 1e6,
+                loopP99: delay.percentile(99) / 1e6,
+                // Advanced fork serialization keeps the bounded samples on the
+                // generator host. Never average worker percentiles.
+                samples: { ack, action, decode, regularAck, delayedAck },
+              }
+            : {}),
         },
         () => process.exit(),
       );
     }
   });
 }
+// Parent sends only control messages over inherited IPC. No test RPC is
+// registered on the game socket. Register each waiter before signalling.
+function control(expected: string, limit: number) {
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error(expected + ' timeout')), limit);
+    process.once('message', (message) => {
+      clearTimeout(timer);
+      if (message !== expected) reject(Error('unexpected controller message'));
+      else resolve();
+    });
+  });
+}
+
 async function run() {
   const dataDir = mkdtempSync(join(tmpdir(), 'mc-scale-'));
   const config = {
@@ -497,11 +549,13 @@ async function run() {
         CHUNK_VIEW_RADIUS: String(radius),
         PERSIST_INTERVAL_MS: '60000',
       },
-      process.cwd(),
+      dataDir,
     ),
     port: 0,
     dataDir,
   };
+  if (config.host !== '127.0.0.1' || config.database.enabled || config.adminHttp.enabled)
+    throw Error('lab requires isolated loopback configuration');
   const server = new AnarchyServer(config),
     w: any = server.world;
   const hist = monitorEventLoopDelay({ resolution: 10 }),
@@ -545,7 +599,8 @@ async function run() {
     'flushPlayerInventory',
   ])
     wrap(w, key);
-  for (const name of ['applyBlockBatch', 'ensureChunkLighting', 'serializeModifications']) wrap(w.world, name);
+  for (const name of ['applyBlockBatch', 'ensureChunkLighting', 'serializeModifications'])
+    wrap(w.world, name);
   for (const name of ['saveNether', 'flushWorldSnapshot', 'writeCanonicalSnapshot']) wrap(w, name);
   wrap(w.worldStore, 'save');
   wrap(w.gameplay, 'snapshotsNear');
@@ -607,14 +662,16 @@ async function run() {
       }
     };
   }
-  const child = fork(fileURLToPath(import.meta.url), process.argv.slice(2), {
-    execArgv: [],
-    env: { ...env, LAB_CHILD: String(server.port) },
-  });
+  const child = remote
+    ? undefined
+    : fork(fileURLToPath(import.meta.url), process.argv.slice(2), {
+        execArgv: [],
+        env: { ...env, LAB_CHILD: String(server.port) },
+      });
   function result(key: string, limit: number) {
     return new Promise<any>((resolve, reject) => {
       const timer = setTimeout(() => reject(Error(key + ' timeout')), limit);
-      child.once('message', (m) => {
+      child!.once('message', (m) => {
         clearTimeout(timer);
         if (m && typeof m === 'object' && key in m && (m as Record<string, unknown>)[key]) resolve(m);
         else reject(Error('bad IPC'));
@@ -622,7 +679,13 @@ async function run() {
     });
   }
   try {
-    const joins = await result('ready', 180000);
+    let joins;
+    if (remote) {
+      const prepared = control('prepare', 300000);
+      process.send!({ event: 'listening', port: server.port });
+      await prepared;
+      if (w.onlineCount() !== n) throw Error('incomplete server roster');
+    } else joins = await result('ready', 180000);
     const activity = { mined: 0, transfers: 0, teleports: 0 };
     const roles: Record<string, number> = {};
     const nodes: ReturnType<typeof resource>[] = [];
@@ -702,13 +765,19 @@ async function run() {
       await session.post('Profiler.setSamplingInterval', { interval: 1500 });
       await session.post('Profiler.start');
     }
+    if (remote) {
+      const go = control('go', 300000);
+      process.send!({ event: 'prepared' });
+      await go;
+    }
     const startUtc = Date.now();
     const cpu = process.cpuUsage(),
       start = now(),
       drops = w.droppedTicksTotal;
     hist.enable();
     measuring = true;
-    child.send('begin');
+    if (remote) process.send!({ event: 'begin' });
+    else child!.send('begin');
     const previous = new Map<string, number>();
     function record() {
       let advanced = 0,
@@ -773,8 +842,10 @@ async function run() {
       usage = process.cpuUsage(cpu);
     hist.disable();
     measuring = false;
-    const end = result('done', 30000);
-    child.send('end');
+    const dropped = w.droppedTicksTotal - drops;
+    const end = remote ? control('release', 120000) : result('done', 30000);
+    if (remote) process.send!({ event: 'end' });
+    else child!.send('end');
     if (session) {
       const sample = await session.post('Profiler.stop');
       session.disconnect();
@@ -808,7 +879,7 @@ async function run() {
       node: process.version,
       ticks,
       tps: (ticks * 1000) / ms,
-      dropped: w.droppedTicksTotal - drops,
+      dropped,
       step: stats(rows.map((r) => r[1])),
       metrics,
       trend,
@@ -817,16 +888,32 @@ async function run() {
       rows,
       client: await end,
     };
+    if (remote) {
+      process.send!({ event: 'result', output });
+      return;
+    }
     writeFileSync(file, JSON.stringify(output));
     console.log('RESULT', file, output.tps, output.step, output.client.active, output.client.invalid);
     if (output.client.active !== n || output.client.invalid || output.client.closed !== output.client.rejoins)
       process.exitCode = 2;
   } finally {
-    child.kill();
+    child?.kill();
     WebSocket.prototype.send = send;
     await server.stop();
     rmSync(dataDir, { recursive: true, force: true });
   }
 }
-if (process.send && env.LAB_CHILD) clients(Number(env.LAB_CHILD));
-else await run();
+const orphaned = () => process.exit(1);
+if (remote || shard) process.on('disconnect', orphaned);
+if (shard) clients(0);
+else if (process.send && env.LAB_CHILD) clients(Number(env.LAB_CHILD));
+else {
+  try {
+    await run();
+  } finally {
+    if (remote && process.connected) {
+      process.off('disconnect', orphaned);
+      process.disconnect();
+    }
+  }
+}
