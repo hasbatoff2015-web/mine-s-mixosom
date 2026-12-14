@@ -70,20 +70,20 @@ describe('player display nickname', () => {
   it('puts a valid nick on the join payload and omits an invalid one', () => {
     const max = 'a'.repeat(13);
     expect(buildAnarchyJoinMessage('Misha')).toEqual({
-      type: 'join', stateStream: 1,
+      type: 'join', stateStream: 1, poseCodec: 1,
       protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
       name: 'Misha',
     });
     expect(buildAnarchyJoinMessage()).toEqual({
-      type: 'join', stateStream: 1,
+      type: 'join', stateStream: 1, poseCodec: 1,
       protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
     });
     expect(buildAnarchyJoinMessage('bad nick')).toEqual({
-      type: 'join', stateStream: 1,
+      type: 'join', stateStream: 1, poseCodec: 1,
       protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
     });
     expect(buildAnarchyJoinMessage('Миша')).toEqual({
-      type: 'join', stateStream: 1,
+      type: 'join', stateStream: 1, poseCodec: 1,
       protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
     });
     expect(parseClientMessage({

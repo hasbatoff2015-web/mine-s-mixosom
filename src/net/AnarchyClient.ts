@@ -1,3 +1,4 @@
+import { POSE_CODEC, PoseFrameDecoder } from '../../shared/poseFrame';
 import { PLAYER_STREAM, PlayerStreamDecoder } from '../../shared/playerStream';
 import {
   DEFAULT_SERVER_HOST,
@@ -634,6 +635,10 @@ export class AnarchyClient {
     const generation = attempt.generation;
     const socket = new WebSocket(url);
     const stream = new PlayerStreamDecoder();
+    const binary = new PoseFrameDecoder();
+    socket.binaryType = 'arraybuffer';
+    let hybrid = false;
+    let lastResync = -Infinity;
     attempt.socket = socket;
     this.socket = socket;
     attempt.timer = setTimeout(() => {
@@ -674,11 +679,23 @@ export class AnarchyClient {
     socket.addEventListener('message', (event) => {
       if (this.generation !== generation || this.socket !== socket) return;
       const parseStart = performance.now();
-      const rawText = String(event.data);
+      const rawText = typeof event.data === 'string' ? event.data : '';
       let payload: ServerMessage;
       try {
-        const wire = decodeJson(rawText);
-        const expanded = (wire as { type?: string })?.type === 'player_patch' ? stream.decode(wire) : wire;
+        let expanded: unknown;
+        if (event.data instanceof ArrayBuffer) {
+          if (!attempt.accepted || !hybrid) return;
+          expanded = binary.decode(new Uint8Array(event.data));
+          if (!expanded && parseStart - lastResync >= 1000) {
+            lastResync = parseStart;
+            this.send({ type: 'pose_resync' });
+          }
+        } else {
+          const wire = decodeJson(rawText);
+          const patch = (wire as { type?: string })?.type === 'player_patch';
+          if (patch && hybrid) return;
+          expanded = patch ? stream.decode(wire) : wire;
+        }
         if (!expanded) return; // A missing baseline recovers at the next keyframe.
         const parsed = parseServerMessage(expanded);
         if ('error' in parsed) {
@@ -708,6 +725,7 @@ export class AnarchyClient {
           socket.close();
           return;
         }
+        hybrid = payload.poseCodec === POSE_CODEC;
         this.lastWelcome = payload;
         this.state = 'connected';
         if (plan.outcome !== 'untrusted' && plan.scope && !plan.ephemeral) {
@@ -978,6 +996,7 @@ export function buildAnarchyJoinMessage(
   return {
     type: 'join',
     stateStream: PLAYER_STREAM,
+    poseCodec: POSE_CODEC,
     protocol: PROTOCOL_VERSION,
     simulationRevision: SIMULATION_REVISION,
     buildId: currentBuildId(),

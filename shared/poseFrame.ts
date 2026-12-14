@@ -245,7 +245,7 @@ export class PoseFrameDecoder {
       touched.add(slot);
       if (flags === FULL) {
         const p = json(index());
-        if (!valid(p) || p.id === own.id || next.has(slot)) return;
+        if (!valid(p) || p.id === own.id || (next.has(slot) && next.get(slot)!.id !== p.id)) return;
         next.set(slot, p);
       } else {
         const before = next.get(slot);

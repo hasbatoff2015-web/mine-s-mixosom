@@ -310,6 +310,8 @@ const MAX_NEW_CHUNK_GENERATES_PER_SYNC = 2;
 
 export interface ConnectedSink {
   readonly stateStream?: 1;
+  readonly poseCodec?: 1;
+  sendFrame?(data: Uint8Array): void;
   readonly congested?: boolean;
   sendEncoded?(text: string): void;
   send(payload: unknown): void;

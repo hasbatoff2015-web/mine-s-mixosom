@@ -222,3 +222,106 @@ it('omits the owner at every offset in a shared crowd frame, including after a r
     }
   }
 });
+
+import { PoseFrameDecoder } from '../../shared/poseFrame';
+import { requestPoseRefresh } from '../../server/playerReplication';
+
+function binaryActor(id: string, x: number) {
+  const a = actor(id, x);
+  const decoder = new PoseFrameDecoder(),
+    frames: Uint8Array[] = [];
+  Object.assign(a.sink, {
+    poseCodec: 1,
+    sendFrame: (b: Uint8Array) => frames.push(b),
+    send: (m: unknown) => a.packets.push(m),
+  });
+  return Object.assign(a, { decoder, frames, read: () => decoder.decode(frames.at(-1)!) });
+}
+
+it('only enables the binary extension together with a supported stream and valid simulation', () => {
+  const join = { type: 'join', protocol: 5, simulationRevision: 2, poseCodec: 1 };
+  expect(parseClientMessage(join)).not.toHaveProperty('poseCodec');
+  expect(parseClientMessage({ ...join, stateStream: 1 })).toMatchObject({ poseCodec: 1 });
+  expect(parseClientMessage({ ...join, stateStream: 1, poseCodec: 2 })).not.toHaveProperty('poseCodec');
+  expect(parseClientMessage({ ...join, stateStream: 1, simulationRevision: 1 })).toEqual({
+    error: 'incompatible_build',
+  });
+});
+it('keeps state across idle frames, replaces slots, preserves counters and drops damaged frames atomically', () => {
+  const a = binaryActor('Alice', 0),
+    b = binaryActor('Bob', 1),
+    c = actor('Cass', 4);
+  b.fields.presentation = { swingSeq: 1, hurtSeq: 0, emote: null };
+  flush(1, a, b, c);
+  const original = a.read()!;
+  expect(original.players[0]).toMatchObject(a.snapshot());
+  expect(original.players[1]).not.toHaveProperty('session');
+  expect(original.players[1]).not.toHaveProperty('appliedTicks');
+  expect(original.players[1]).not.toHaveProperty('ackCommandSeq');
+  expect(new PlayerStreamDecoder().decode(c.packets[0])?.players).toHaveLength(3);
+  flush(2, a, b, c);
+  const idle = a.read()!;
+  expect(idle.players[1]).toBe(original.players[1]);
+  expect(a.frames[1]!.length).toBeLessThan(a.frames[0]!.length);
+  b.fields.presentation = { ...b.fields.presentation, swingSeq: 1234567, hurtSeq: 222 };
+  b.controller.position.x = Math.PI;
+  b.fields.yaw = Math.E;
+  b.fields.meleeKnockback = true;
+  flush(3, a, b, c);
+  const packet = a.frames[2]!;
+  for (const bad of [
+    packet.slice(0, -1),
+    packet.slice(0, 7),
+    new Uint8Array(packet.length),
+    new Uint8Array([...packet, 0]),
+  ])
+    expect(a.decoder.decode(bad)).toBeUndefined();
+  expect(a.read()?.players[1]).toMatchObject({
+    x: Math.PI,
+    yaw: Math.E,
+    meleeKnockback: true,
+    presentation: b.fields.presentation,
+  });
+  expect(original.players[1]!.presentation!.swingSeq).toBe(1);
+  expect(a.read()).toBeUndefined();
+  const fresh = binaryActor('Bob', 1);
+  flush(4, a, fresh, c);
+  expect(a.read()?.players.find((p) => p.id === 'Bob')?.x).toBe(1);
+  fresh.controller.position.x = 150;
+  flush(5, a, fresh, c);
+  expect(a.read()?.players.map((p) => p.id)).toEqual(['Alice', 'Cass']);
+  flush(6, a, fresh, c);
+  flush(7, a, fresh, c);
+  expect(a.read()).toBeUndefined();
+  requestPoseRefresh(a.sink);
+  flush(8, a, fresh, c);
+  expect(a.read()?.tick).toBe(8);
+  const next = new PoseFrameDecoder();
+  expect(next.decode(a.frames.at(-1)!)?.tick).toBe(8);
+});
+it('omits self on dense and sparse paths and preserves held owner frames', () => {
+  const crowd = Array.from({ length: 25 }, (_, i) => binaryActor('P' + i, i));
+  for (let t = 1; t <= 5; t++) {
+    for (const [i, p] of crowd.entries()) p.controller.position.z = t * 0.003 + i;
+    if (t === 3) crowd[24]!.controller.position.x = 110;
+    if (t === 4) crowd[24]!.gamemode = 'spectator';
+    flush(t, ...crowd);
+    for (const p of crowd) {
+      const peers = p.read()!.players;
+      expect(peers[0]!.id).toBe(p.id);
+      expect(new Set(peers.map((v) => v.id)).size).toBe(peers.length);
+      for (const v of peers.slice(1))
+        expect(v.z).toBe(crowd.find((x) => x.id === v.id)!.controller.position.z);
+      if (p !== crowd[24]) expect(peers).toHaveLength(t < 3 ? 25 : 24);
+    }
+  }
+  Object.assign(crowd[0]!.sink, { congested: true });
+  flush(6, ...crowd);
+  expect(crowd[0]!.packets.at(-1)).toMatchObject({
+    holdRemotes: true,
+    players: [{ id: 'P0', ackCommandSeq: 13 }],
+  });
+  crowd[1]!.fields.dead = true;
+  flush(7, ...crowd);
+  expect(crowd[0]!.read()?.players.find((p) => p.id === 'P1')?.dead).toBe(true);
+});

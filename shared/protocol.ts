@@ -348,6 +348,7 @@ export interface BlockChange {
 export interface ClientJoinMessage {
   readonly type: 'join';
   readonly stateStream?: 1;
+  readonly poseCodec?: 1;
   readonly protocol: typeof PROTOCOL_VERSION;
   readonly simulationRevision: typeof SIMULATION_REVISION;
   /** Diagnostic only. A different build id does not block a compatible simulation. */
@@ -900,6 +901,7 @@ export interface ClientDirectMessageActionMessage {
 }
 
 export type ClientMessage =
+  | { readonly type: 'pose_resync' }
   | ClientJoinMessage
   | ClientAppearanceMessage
   | ClientInputMessage
@@ -935,6 +937,7 @@ export const YANDEX_SYNC_STATES = ['linked', 'restored', 'unavailable', 'guest']
 export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
 
 export interface ServerWelcomeMessage {
+  readonly poseCodec?: 1;
   readonly type: 'welcome';
   readonly protocol: typeof PROTOCOL_VERSION;
   readonly simulationRevision: typeof SIMULATION_REVISION;
@@ -1989,6 +1992,7 @@ export const CLIENT_MESSAGE_TYPES = [
   'break_block',
   'place_block',
   'chat',
+  'pose_resync',
   'view',
   'ping',
   'inventory_action',
@@ -2511,6 +2515,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         type: 'join',
         protocol: PROTOCOL_VERSION,
         ...(raw.stateStream === 1 ? { stateStream: 1 as const } : {}),
+        ...(raw.stateStream === 1 && raw.poseCodec === 1 ? { poseCodec: 1 as const } : {}),
         simulationRevision: SIMULATION_REVISION,
         ...(buildId ? { buildId } : {}),
         ...(name ? { name } : {}),
@@ -2631,6 +2636,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (clientRequestId && typeof clientRequestId === 'object') return clientRequestId;
       return { type: 'chat', text, channel, ...(clientRequestId ? { clientRequestId } : {}) };
     }
+    case 'pose_resync':
+      return { type: 'pose_resync' };
     case 'view': {
       if (!Number.isInteger(raw.cx) || !Number.isInteger(raw.cz) || !Number.isInteger(raw.radius)) {
         return { error: 'view integers required' };
