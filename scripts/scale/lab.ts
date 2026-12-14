@@ -1,3 +1,4 @@
+import { PoseFrameDecoder } from '../../shared/poseFrame';
 import { lookFromDirection } from '../../src/player/localAim';
 import { shouldHoldMovementCommand } from '../../shared/playerCommand';
 import { SIMULATION_REVISION, joinIsCompatible } from '../../shared/compatibility';
@@ -27,7 +28,43 @@ const n = Number(count),
 const radius = Number(env.RADIUS ?? 1),
   rtt = Number(env.RTT ?? 0),
   jitter = Number(env.JITTER ?? 0);
-const supported = ['spawn', 'join', 'pvp', 'stress', 'spread', 'mixed', 'explore', 'farm', 'slow'];
+// Allocate pairs together for reciprocal combat. The stride spreads roles
+// across both near and distant lanes; record actual counts after rounding.
+const mixes = { daily: [30, 20, 20, 15, 15], town: [15, 40, 10, 10, 25], raid: [15, 10, 15, 45, 15] };
+const mix = Object.hasOwn(mixes, profile) ? mixes[profile as keyof typeof mixes] : undefined;
+function role(i: number) {
+  if (!mix) return '';
+  let v = ((i >> 1) * 37 + 3) % 100;
+  for (const [j, kind] of ['mine', 'build', 'roam', 'fight', 'social'].entries()) {
+    v -= mix[j]!;
+    if (v < 0) return kind;
+  }
+  return '';
+}
+function site(i: number) {
+  const pair = i >> 1;
+  const packed = ['social', 'fight'].includes(role(i));
+  return {
+    x: (packed ? -90 : 10) + (pair % 10) * (packed ? 5 : 24),
+    z: 10 + Math.floor(pair / 10) * (packed ? 7 : 24),
+  };
+}
+function resource(i: number) {
+  const { x, z } = site(i);
+  return { x: x + (i % 2 ? 1 : -1), y: 101, z: z + (i % 2 ? 0 : 2) };
+}
+const supported = [
+  ...Object.keys(mixes),
+  'spawn',
+  'join',
+  'pvp',
+  'stress',
+  'spread',
+  'mixed',
+  'explore',
+  'farm',
+  'slow',
+];
 if (!supported.includes(profile) || !Number.isInteger(radius) || radius < 1 || radius > 8)
   throw Error('invalid scenario or radius');
 const period = Number(env.PERIOD ?? (profile === 'stress' ? 1 : 5));
@@ -74,14 +111,51 @@ function clients(port: number) {
     if (a.length >= 100000) a.splice(0, 10000);
     a.push(value);
   }
-  function launch(i: number) {
+  const packets: Record<string, number> = {};
+  let peakUp = 0,
+    peakDown = 0,
+    negotiated = 0,
+    poses = 0,
+    rejoins = 0,
+    inputs = 0,
+    began = 0,
+    clientMs = 0,
+    upPackets = 0,
+    entities = 0;
+  function launch(i: number, previous?: any) {
     const start = now(),
       ws = new WebSocket('ws://127.0.0.1:' + port);
     const stream = new PlayerStreamDecoder();
+    const binary = new PoseFrameDecoder();
+    let accepted = false,
+      second = -1,
+      rx = 0,
+      tx = 0;
+    function traffic(down: number, upload: number) {
+      const epoch = Math.floor((now() - began) / 1000);
+      if (second !== epoch) {
+        second = epoch;
+        rx = tx = 0;
+      }
+      peakDown = Math.max(peakDown, (rx += down));
+      peakUp = Math.max(peakUp, (tx += upload));
+    }
+    function send(data: string) {
+      if (measuring) {
+        const size = Buffer.byteLength(data);
+        up += size;
+        upPackets++;
+        traffic(0, size);
+      }
+      ws.send(data);
+    }
     const b = {
+      send,
+      token: '',
+      role: role(i),
       ws,
       i,
-      seq: 0,
+      seq: previous?.seq ?? 0,
       id: '',
       tick: -1,
       clock: new Map(),
@@ -93,22 +167,24 @@ function clients(port: number) {
       lastAck: 0,
       requestedRespawn: false,
     };
-    bots.push(b);
+    bots[i] = b;
     ws.on('error', () => invalid++);
     ws.on('close', () => closed++);
     ws.on('open', () =>
-      ws.send(
+      send(
         JSON.stringify({
           type: 'join',
           protocol: PROTOCOL_VERSION,
           simulationRevision: SIMULATION_REVISION,
           buildId: 'lab',
+          sessionToken: previous?.token,
+          poseCodec: env.LEGACY || env.JSON_ONLY ? undefined : 1,
           name: 'Load' + i,
           stateStream: env.LEGACY ? undefined : 1,
         }),
       ),
     );
-    ws.on('message', (raw) => {
+    ws.on('message', (raw, isBinary) => {
       const t = now();
       let m;
       // ws delivers text messages as a Buffer in the Node client.
@@ -117,13 +193,14 @@ function clients(port: number) {
         return;
       }
       try {
-        m = JSON.parse(String(raw));
+        m = isBinary ? accepted && binary.decode(raw) : JSON.parse(String(raw));
+        if (!m) throw Error('invalid frame');
       } catch {
         invalid++;
         return;
       }
-      if (m.type === 'player_patch') {
-        m = stream.decode(m);
+      if (isBinary || m.type === 'player_patch') {
+        if (!isBinary) m = stream.decode(m);
         if (
           !m ||
           m.players.some(
@@ -139,13 +216,23 @@ function clients(port: number) {
           invalid++;
           return;
         }
-        connected++;
+        accepted = m.poseCodec === 1;
+        if (accepted) negotiated++;
+        b.token = m.sessionToken;
+        if (previous) {
+          if (previous.id !== m.playerId) invalid++;
+          else rejoins++;
+        } else connected++;
         joinMs.push(now() - start);
         b.id = m.playerId;
         b.local = m.you;
-        if (connected === n) process.send!({ ready: true, joinMs: stats(joinMs), elapsed: now() - started });
+        if (!previous && connected === n)
+          process.send!({ ready: true, joinMs: stats(joinMs), elapsed: now() - started });
       }
       if (!measuring) return;
+      traffic(raw.length, 0);
+      packets[m.type] = (packets[m.type] ?? 0) + 1;
+      if (m.type === 'entity_snapshot') entities += m.entities?.length ?? 0;
       types[m.type] = (types[m.type] ?? 0) + raw.length;
       if (m.type === 'error') invalid++;
       if (m.type === 'block_result' && m.ok) blocks++;
@@ -168,6 +255,7 @@ function clients(port: number) {
       b.local = local;
       b.states++;
       states++;
+      poses += m.players.length;
       const seq = local.ackCommandSeq;
       if (b.clock.has(seq)) {
         b.lastAck = now();
@@ -194,8 +282,7 @@ function clients(port: number) {
       if (a.dead) {
         if (!b.requestedRespawn) {
           const message = JSON.stringify({ type: 'respawn' });
-          b.ws.send(message);
-          up += Buffer.byteLength(message);
+          b.send(message);
           b.requestedRespawn = true;
         }
         continue;
@@ -216,21 +303,22 @@ function clients(port: number) {
         b.ws.pause();
         setTimeout(() => b.ws.resume(), Number(env.PAUSE ?? 3500));
       }
-      const builder = ['mixed', 'spread'].includes(profile) && Math.floor(i / 2) % 10 === 0;
-      const fight = !builder && ['pvp', 'stress', 'mixed'].includes(profile);
-      const target = builder
-        ? {
-            x: 10 + (Math.floor(i / 2) % 10) * 24 + (i % 2 ? 1 : -1),
-            y: 101,
-            z: 10 + Math.floor(i / 20) * 24 + (i % 2 ? 0 : 2),
-          }
-        : null;
+      const active = !mix || (steps + 13 * i) % 240 < 205;
+      const miner = b.role === 'mine' && active;
+      const builder = mix
+        ? b.role === 'build' && active
+        : ['mixed', 'spread'].includes(profile) && Math.floor(i / 2) % 10 === 0;
+      const fight = mix
+        ? b.role === 'fight' && active
+        : !builder && ['pvp', 'stress', 'mixed'].includes(profile);
+      const target = builder || miner ? resource(i) : null;
       const { yaw, pitch } = target
         ? lookFromDirection(target.x + 0.5 - a.x, target.y + 0.5 - a.y - 1.62, target.z + 0.5 - a.z)
         : fight && b.other
           ? lookFromDirection(b.other.x - a.x, b.other.y - 0.67 - a.y, b.other.z - a.z)
           : { yaw: i * 2.4, pitch: 0 };
-      const moving = profile === 'explore';
+      const moving = profile === 'explore' || (b.role === 'roam' && active);
+      const idle = !!mix && (!active || b.role === 'social');
       const batch: any[] = [
         {
           type: 'input',
@@ -238,10 +326,11 @@ function clients(port: number) {
           seq,
           selectedSlot: 0,
           forward: moving ? 1 : 0,
-          right: builder ? 0 : (seq + i) % 20 < 10 ? 1 : -1,
+          mining: miner || undefined,
+          right: target || idle ? 0 : (seq + i) % 20 < 10 ? 1 : -1,
           yaw,
           pitch,
-          jump: !builder && jump,
+          jump: !target && !idle && jump,
           sprint: false,
           descend: false,
           sneak: false,
@@ -269,7 +358,29 @@ function clients(port: number) {
         b.attacks.set(seq, now());
       }
       if (profile === 'spawn' && seq % 100 === i % 100) batch.push({ type: 'chat', text: 'Hi ' + i });
-      if (target && (seq + i) % 20 === 0)
+      if (b.role === 'social' && active && (seq + 7 * i) % 60 === 10) {
+        const msg = ['/balance', '/pay Load' + ((i ^ 1) < n ? i ^ 1 : 0) + ' 1', 'Hi ' + i][
+          (Math.floor((seq + 7 * i) / 60) + i) % 3
+        ];
+        batch.push({ type: 'chat', text: msg });
+      }
+      if (miner && target && (seq + i) % 10 === 2)
+        batch.push({
+          type: 'action',
+          kind: 'block_break_start',
+          actionSeq: seq,
+          commandSeq: seq,
+          selectedSlot: 0,
+          ...target,
+          targetBlockId: BlockId.Dirt,
+          faceX: i % 2 ? -1 : 1,
+          faceY: 0,
+          faceZ: 0,
+          hitX: target.x + (i % 2 ? 0 : 1),
+          hitY: target.y + 0.56,
+          hitZ: target.z + 0.5,
+        });
+      if (builder && target && (seq + i) % 20 === 0)
         batch.push({
           type: Math.floor((seq + i) / 20) % 2 ? 'place_block' : 'break_block',
           ...target,
@@ -282,8 +393,8 @@ function clients(port: number) {
         if (b.ws.readyState !== 1) return;
         for (const m of batch) {
           const s = JSON.stringify(m);
-          up += Buffer.byteLength(s);
-          b.ws.send(s);
+          if (m.type === 'input') inputs++;
+          b.send(s);
         }
       };
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -296,17 +407,37 @@ function clients(port: number) {
   let timer: ReturnType<typeof setInterval> | undefined;
   process.on('message', (m) => {
     if (m === 'begin') {
+      began = now();
+      if (mix && duration >= 12000)
+        setTimeout(() => {
+          for (const b of bots)
+            if (b.role === 'social' && b.i % 4 === 0) {
+              b.ws.once('close', () => setTimeout(() => launch(b.i, b), 400));
+              b.ws.close();
+            }
+        }, duration * 0.45);
       measuring = true;
       cpu = process.cpuUsage();
       timer = setInterval(frame, 50);
     }
     if (m === 'end') {
+      clientMs = now() - began;
       clearInterval(timer);
       measuring = false;
       process.send!(
         {
           done: true,
           held,
+          negotiated,
+          rejoins,
+          inputs,
+          clientMs,
+          packets,
+          upPackets,
+          peakUp,
+          peakDown,
+          poses,
+          entities,
           connected,
           closed,
           invalid,
@@ -465,7 +596,10 @@ async function run() {
   }
   try {
     const joins = await result('ready', 180000);
-    const arena = ['farm', 'spread', 'mixed', 'pvp', 'stress', 'explore'].includes(profile);
+    const activity = { mined: 0, transfers: 0, teleports: 0 };
+    const roles: Record<string, number> = {};
+    const nodes: ReturnType<typeof resource>[] = [];
+    const arena = mix || ['farm', 'spread', 'mixed', 'pvp', 'stress', 'explore'].includes(profile);
     if (arena) {
       const floor = new Map(),
         add = (x: number, y: number, z: number) =>
@@ -474,18 +608,21 @@ async function run() {
         const i = Number(p.name.slice(4)),
           pair = i >> 1;
         const dense = profile === 'pvp' || profile === 'stress';
-        const x = 10 + (pair % 10) * (dense ? 4 : 24),
-          z = 10 + Math.floor(pair / 10) * (dense ? 6 : 24);
+        const { x, z } = dense ? { x: 10 + (pair % 10) * 4, z: 10 + Math.floor(pair / 10) * 6 } : site(i);
+        const kind = role(i);
+        roles[kind] = (roles[kind] ?? 0) + 1;
+        if (kind === 'mine') nodes.push(resource(i));
         for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 4; dz++) add(x + dx, 99, z + dz);
-        if (profile !== 'explore')
+        if (profile !== 'explore' && kind !== 'roam')
           for (let dx = -2; dx <= 2; dx++)
             for (const dz of [-1, 3]) for (let y = 100; y <= 102; y++) add(x + dx, y, z + dz);
-        if (['mixed', 'spread'].includes(profile) && pair % 10 === 0) w.setGameMode(p, 'creative');
-        if (profile !== 'explore')
+        if (kind === 'build' || (['mixed', 'spread'].includes(profile) && pair % 10 === 0))
+          w.setGameMode(p, 'creative');
+        if (profile !== 'explore' && kind !== 'roam')
           for (const dx of [-2, 2])
             for (let dz = 0; dz < 3; dz++) for (let y = 100; y <= 102; y++) add(x + dx, y, z + dz);
         const lane: [number, number, number] = [x + 0.5, 100, z + (i % 2 ? 0.31 : 2.69)];
-        if (dense || profile === 'mixed') lanes.set(p.id, lane);
+        if (dense || profile === 'mixed' || (mix && kind !== 'roam')) lanes.set(p.id, lane);
         if (!w.hardRelocatePlayer(p, ...lane)) throw Error('arena out of bounds');
         w.setView(p, Math.floor(x / 16), Math.floor(z / 16), radius);
       }
@@ -508,6 +645,15 @@ async function run() {
           farms++;
         }
       }
+    }
+    if (mix) {
+      const pay = w.economy.transfer.bind(w.economy);
+      w.economy.transfer = (...args: any[]) => {
+        const res = pay(...args);
+        if (res.ok) activity.transfers++;
+        return res;
+      };
+      for (const { x, y, z } of nodes) w.world.setBlock(x, y, z, BlockId.Dirt);
     }
     await sleep(Number(env.WARM ?? 1500));
     const cpu = process.cpuUsage(),
@@ -550,9 +696,31 @@ async function run() {
       if (duration > 60000) console.log('PROGRESS', JSON.stringify(trend[trend.length - 1]));
       high = q = pending = 0;
     }
+    let round = 0;
+    const cycle = mix
+      ? setInterval(() => {
+          round++;
+          for (const { x, y, z } of nodes)
+            if (w.world.getBlock(x, y, z) === BlockId.Air) {
+              activity.mined++;
+              w.world.setBlock(x, y, z, BlockId.Dirt);
+            }
+          if (round % 8 === 0)
+            for (const p of w.connectedPlayers()) {
+              const i = Number(p.name.slice(4));
+              if (
+                role(i) === 'roam' &&
+                ((i >> 1) + round / 8) % 4 === 0 &&
+                w.hardRelocatePlayer(p, 500 + round * 4 + i, 100, 10 + i * 2)
+              )
+                activity.teleports++;
+            }
+        }, 500)
+      : undefined;
     const timer = setInterval(record, 5000);
     await sleep(duration);
     clearInterval(timer);
+    clearInterval(cycle);
     record();
     const ms = now() - start,
       usage = process.cpuUsage(cpu);
@@ -563,6 +731,8 @@ async function run() {
     const ticks = rows.reduce((s, r) => s + r[2], 0);
     const output = {
       profile,
+      roles,
+      activity,
       n,
       mode,
       costs,
@@ -595,7 +765,8 @@ async function run() {
     };
     writeFileSync(file, JSON.stringify(output));
     console.log('RESULT', file, output.tps, output.step, output.client.active, output.client.invalid);
-    if (output.client.active !== n || output.client.invalid || output.client.closed) process.exitCode = 2;
+    if (output.client.active !== n || output.client.invalid || output.client.closed !== output.client.rejoins)
+      process.exitCode = 2;
   } finally {
     child.kill();
     WebSocket.prototype.send = send;
