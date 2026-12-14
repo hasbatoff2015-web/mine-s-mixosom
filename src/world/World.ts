@@ -457,8 +457,19 @@ export class VoxelWorld {
     return Object.fromEntries(entries);
   }
 
+  // Collision and fluid sweeps issue many reads from the same column.
+  // Cache only the key. Unloads and replacement chunks remain observable.
+  private queryX = NaN;
+  private queryZ = NaN;
+  private queryKey = '';
+
   getChunk(chunkX: number, chunkZ: number, generate = true): Chunk | undefined {
-    const key = chunkKey(chunkX, chunkZ);
+    if (chunkX !== this.queryX || chunkZ !== this.queryZ) {
+      this.queryKey = chunkKey(chunkX, chunkZ);
+      this.queryX = chunkX;
+      this.queryZ = chunkZ;
+    }
+    const key = this.queryKey;
     let chunk = this.chunks.get(key);
     if (!chunk && generate) {
       const generationStart = performance.now();
@@ -481,7 +492,6 @@ export class VoxelWorld {
         this.finishGeneratedChunk(chunk, elapsed);
       }
     }
-    if (chunk) chunk.lastTouched = performance.now();
     return chunk;
   }
 
