@@ -2077,7 +2077,7 @@ export class WorldInstance {
           + `eldMean=${this.lastEldMean.toFixed(1)} eldP99=${this.lastEldP99.toFixed(1)}`,
         );
       }
-      const planned = scheduleNextTickSlot(this.nextTickSlotAt, performance.now(), tickMs);
+      const planned = scheduleNextTickSlot(started, performance.now(), tickMs, due.nextAccumulator);
       this.nextTickSlotAt = planned.nextSlotAt;
       this.tickTimer = setTimeout(loop, planned.waitMs);
     };

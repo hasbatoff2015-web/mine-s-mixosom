@@ -37,18 +37,18 @@ export interface TickSlotSchedule {
 }
 
 /**
- * Absolute 20 Hz slot. Timeout slack shortens the next wait instead of
- * accumulating (`wait = tickMs - work` drifted to ~17 Hz on Node).
+ * Anchor to the next unconsumed fixed step. Node truncates fractional waits.
+ * An early callback must retry the same deadline. If work runs past it,
+ * yield to I/O and let gameplayTicksDue bound catch-up on the next turn.
  */
 export function scheduleNextTickSlot(
-  previousSlotAt: number,
+  started: number,
   now: number,
   tickMs: number,
+  accumulatorSeconds: number,
 ): TickSlotSchedule {
-  const step = Math.max(1, tickMs);
-  let nextSlotAt = previousSlotAt + step;
-  while (nextSlotAt <= now) nextSlotAt += step;
-  return { nextSlotAt, waitMs: Math.max(0, nextSlotAt - now) };
+  const nextSlotAt = started + tickMs - accumulatorSeconds * 1000;
+  return { nextSlotAt, waitMs: Math.max(1, Math.ceil(nextSlotAt - now)) };
 }
 
 export interface SimulatedServerLoop {
@@ -79,7 +79,6 @@ export function simulateServerOuterLoop(options: {
   let now = 0;
   let lastWall = 0;
   let acc = 0;
-  let slot = 0;
   let outerLoops = 0;
   let physicsTicks = 0;
   let snapshots = 0;
@@ -102,8 +101,7 @@ export function simulateServerOuterLoop(options: {
       const wait = Math.max(0, tickMs - workMs);
       now = afterWork + wait + slack;
     } else {
-      const planned = scheduleNextTickSlot(slot, afterWork, tickMs);
-      slot = planned.nextSlotAt;
+      const planned = scheduleNextTickSlot(now, afterWork, tickMs, acc);
       now = afterWork + planned.waitMs + slack;
     }
   }
