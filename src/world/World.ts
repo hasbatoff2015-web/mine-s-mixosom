@@ -1305,7 +1305,8 @@ export class VoxelWorld {
       const chunk = this.chunks.get(key);
       if (!chunk) return false;
       if (chebyshevChunkDistance(chunk.x, chunk.z, originCx, originCz) > generateRadius) return false;
-      const critical = criticalUnlitKeys(this, originCx, originCz, this.meshRadius, generateRadius);
+      if (unlock.has(key)) return true;
+      const critical = criticalUnlitKeys(this, originCx, originCz, this.meshRadius, generateRadius, unlock);
       return !shouldPreemptDistantLightingFlood(key, originCx, originCz, unlock, critical.length);
     };
     if (abandonLightingFloodIfOrphaned(keepFlood, this)) {
