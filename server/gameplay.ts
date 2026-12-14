@@ -1,3 +1,4 @@
+import { entityInterest } from './entityInterest';
 import type { CommittedCraft } from '../src/crafting/types';
 import { MEGA_ZOMBIE_DEATH_FIREWORK_FLIGHTS, megaZombieLootMotion } from '../src/entities/megaZombie';
 import { splitMegaZombieStacks } from '../src/entities/megaZombieLoot';
@@ -719,7 +720,16 @@ export class ServerGameplay {
   }
 
   snapshotsNear(origin: Vec3, passengers?: ReadonlyMap<string, string>): EntitySnapshot[] {
+    return this.collectSnapshots(origin,passengers);
+  }
+
+  snapshotIndex(passengers:ReadonlyMap<string,string>) {
+    return entityInterest(this.collectSnapshots(undefined,passengers),ENTITY_INTEREST_RADIUS,ENTITY_SNAPSHOT_CAP);
+  }
+
+  private collectSnapshots(origin: Vec3|undefined, passengers?:ReadonlyMap<string,string>): EntitySnapshot[]{
     const inRange = (x: number, y: number, z: number): boolean => {
+      if(!origin)return true;
       const dx = x - origin.x;
       const dy = y - origin.y;
       const dz = z - origin.z;
@@ -837,7 +847,7 @@ export class ServerGameplay {
         itemId: item.stack.itemId, count: item.stack.count,
       });
     }
-    const packed = packEntitySnapshots({ arrows, fireworks, tnt, falling, minecarts, mobs, items });
+    const packed = packEntitySnapshots({ arrows, fireworks, tnt, falling, minecarts, mobs, items }, origin ? ENTITY_SNAPSHOT_CAP : Infinity);
     const boss = mobs.find((snapshot) => snapshot.mobKind === 'mega_zombie');
     if (boss && !packed.some((snapshot) => snapshot.id === boss.id)) {
       return [boss, ...packed.slice(0, ENTITY_SNAPSHOT_CAP - 1)];

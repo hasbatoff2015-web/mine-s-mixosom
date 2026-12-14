@@ -1,3 +1,4 @@
+import { sceneEncoder } from '../shared/sceneFrame';
 import { ColumnBudget, nearColumns } from './chunkInterest';
 import { canObserve } from './playerInterest';
 import { replicatePlayers } from './playerReplication';
@@ -311,6 +312,7 @@ const MAX_NEW_CHUNK_GENERATES_PER_SYNC = 2;
 export interface ConnectedSink {
   readonly stateStream?: 1;
   readonly poseCodec?: 1;
+  readonly sceneCodec?: 1;
   sendFrame?(data: Uint8Array): void;
   readonly congested?: boolean;
   sendEncoded?(text: string): void;
@@ -6732,22 +6734,30 @@ export class WorldInstance {
       overworld: collectMinecartPassengers(recipients.filter(p => p.dimension === 'overworld')),
       nether: collectMinecartPassengers(recipients.filter(p => p.dimension === 'nether')),
     };
+    const indexes = {
+      overworld: groupsForIndex(this.gameplay, riders.overworld, 'overworld'),
+      nether: groupsForIndex(this.netherGameplay, riders.nether, 'nether'),
+    };
+    function groupsForIndex(game: WorldInstance['gameplay'], passengers: ReadonlyMap<string,string>, id: DimensionId) {
+      return recipients.filter(p => p.dimension === id).length >= 8 ? game.snapshotIndex(passengers) : undefined;
+    }
+    const scene = sceneEncoder(this.tickNumber);
     for (const player of recipients) {
       const gameplay = this.gp(player);
       const passengers = riders[player.dimension];
-      this.sendTo(player, {
-        type: 'wh_marks',
-        targetIds: gameplay.whMarks.forViewer(player.id, this.worldFor(player).tickNumber)
+      const targetIds = gameplay.whMarks.forViewer(player.id, this.worldFor(player).tickNumber)
           .filter((id) => {
             const target = this.players.get(id);
             return target?.connected && target.dimension === player.dimension && !target.survival.dead;
-          }),
-      });
-      this.sendTo(player, {
-        type: 'entity_snapshot',
-        tick: this.tickNumber,
-        entities: gameplay.snapshotsNear(player.controller.position, passengers),
-      });
+          });
+      const entities = indexes[player.dimension]?.(player.controller.position)
+        ?? gameplay.snapshotsNear(player.controller.position, passengers);
+      if (player.sink?.sceneCodec === 1 && player.sink.sendEncoded) {
+        player.sink.sendEncoded(scene(targetIds, entities));
+      } else {
+        this.sendTo(player, { type: 'wh_marks', targetIds });
+        this.sendTo(player, { type: 'entity_snapshot', tick: this.tickNumber, entities });
+      }
       this.flushPlayerInventory(player, false);
       this.flushHealth(player);
     }
@@ -7358,8 +7368,11 @@ export class WorldInstance {
       const message = changes.length === 1
         ? { type: 'block_update' as const, ...changes[0] }
         : { type: 'block_batch' as const, changes };
+      let encoded: string | undefined;
       for (const player of this.connectedPlayers()) {
-        if (player.dimension === dimension) this.sendTo(player, message);
+        if (player.dimension !== dimension) continue;
+        if (player.sink?.sendEncoded) player.sink.sendEncoded(encoded ??= JSON.stringify(message));
+        else this.sendTo(player, message);
       }
     }
   }

@@ -1,3 +1,4 @@
+import { decodeScene } from '../../shared/sceneFrame';
 import { PoseFrameDecoder } from '../../shared/poseFrame';
 import { lookFromDirection } from '../../src/player/localAim';
 import { shouldHoldMovementCommand } from '../../shared/playerCommand';
@@ -127,7 +128,8 @@ function clients(port: number) {
       ws = new WebSocket('ws://127.0.0.1:' + port);
     const stream = new PlayerStreamDecoder();
     const binary = new PoseFrameDecoder();
-    let accepted = false,
+    let scenes = false,
+      accepted = false,
       second = -1,
       rx = 0,
       tx = 0;
@@ -178,6 +180,7 @@ function clients(port: number) {
           simulationRevision: SIMULATION_REVISION,
           buildId: 'lab',
           sessionToken: previous?.token,
+          sceneCodec: env.LEGACY || env.JSON_ONLY ? undefined : 1,
           poseCodec: env.LEGACY || env.JSON_ONLY ? undefined : 1,
           name: 'Load' + i,
           stateStream: env.LEGACY ? undefined : 1,
@@ -194,6 +197,7 @@ function clients(port: number) {
       }
       try {
         m = isBinary ? accepted && binary.decode(raw) : JSON.parse(String(raw));
+        if (Array.isArray(m)) m = scenes && decodeScene(m)?.snapshot;
         if (!m) throw Error('invalid frame');
       } catch {
         invalid++;
@@ -216,6 +220,7 @@ function clients(port: number) {
           invalid++;
           return;
         }
+        scenes = m.sceneCodec === 1;
         accepted = m.poseCodec === 1;
         if (accepted) negotiated++;
         b.token = m.sessionToken;
@@ -523,6 +528,7 @@ async function run() {
   ])
     wrap(w, key);
   wrap(w.gameplay, 'snapshotsNear');
+  wrap(w.gameplay, 'snapshotIndex');
   wrap(w.gameplay.mobs, 'update');
   wrap(w.gameplay.farming, 'tick');
 

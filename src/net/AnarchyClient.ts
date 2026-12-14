@@ -1,3 +1,4 @@
+import { decodeScene } from '../../shared/sceneFrame';
 import { POSE_CODEC, PoseFrameDecoder } from '../../shared/poseFrame';
 import { PLAYER_STREAM, PlayerStreamDecoder } from '../../shared/playerStream';
 import {
@@ -634,6 +635,7 @@ export class AnarchyClient {
     }
     const generation = attempt.generation;
     const socket = new WebSocket(url);
+    let scenes = false;
     const stream = new PlayerStreamDecoder();
     const binary = new PoseFrameDecoder();
     socket.binaryType = 'arraybuffer';
@@ -680,6 +682,7 @@ export class AnarchyClient {
       if (this.generation !== generation || this.socket !== socket) return;
       const parseStart = performance.now();
       const rawText = typeof event.data === 'string' ? event.data : '';
+      let marks: ServerMessage | undefined;
       let payload: ServerMessage;
       try {
         let expanded: unknown;
@@ -691,7 +694,16 @@ export class AnarchyClient {
             this.send({ type: 'pose_resync' });
           }
         } else {
-          const wire = decodeJson(rawText);
+          let wire = decodeJson(rawText);
+          if (Array.isArray(wire)) {
+            if (!attempt.accepted || !scenes) return;
+            const scene = decodeScene(wire);
+            if (!scene) return;
+            const parsed = parseServerMessage(scene.marks);
+            if ('error' in parsed) return;
+            marks = parsed;
+            wire = scene.snapshot;
+          }
           const patch = (wire as { type?: string })?.type === 'player_patch';
           if (patch && hybrid) return;
           expanded = patch ? stream.decode(wire) : wire;
@@ -709,6 +721,7 @@ export class AnarchyClient {
       }
       if (attempt.accepted) {
         if (payload.type === 'welcome') return;
+        if (marks) this.handler?.(marks);
         this.handler?.(payload);
         return;
       }
@@ -725,6 +738,7 @@ export class AnarchyClient {
           socket.close();
           return;
         }
+        scenes = payload.sceneCodec === 1;
         hybrid = payload.poseCodec === POSE_CODEC;
         this.lastWelcome = payload;
         this.state = 'connected';
@@ -997,6 +1011,7 @@ export function buildAnarchyJoinMessage(
     type: 'join',
     stateStream: PLAYER_STREAM,
     poseCodec: POSE_CODEC,
+    sceneCodec: 1,
     protocol: PROTOCOL_VERSION,
     simulationRevision: SIMULATION_REVISION,
     buildId: currentBuildId(),
