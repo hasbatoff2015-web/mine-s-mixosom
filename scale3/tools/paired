@@ -1,0 +1,14 @@
+set -e
+bash "$H/repeat-combat"
+mkdir -p $H/compare
+git archive aa5e8b8e src server shared | tar -xf - -C $H/compare
+ln -sfn "$W/node_modules" $H/compare/node_modules
+mkdir -p $H/compare/scripts/scale
+cp scripts/scale/lab.ts $H/compare/scripts/scale/
+(cd $H/compare;bash $D/bundle aa-fixed;cp .local/aa-fixed-ws.mjs "$W/.local/")
+for key in aa-fixed final final aa-fixed;do
+ k=$((k+1))
+ cat /sys/fs/cgroup/cpu.stat >>$B/affinity.log
+ KEY=${key%-fixed}-pair$k TIME=10 LAB_CLIENT_CPUS=0,1 taskset -c 2 bash $H/run $key daily:100 construction:100
+done
+cat /sys/fs/cgroup/cpu.stat >>$B/affinity.log

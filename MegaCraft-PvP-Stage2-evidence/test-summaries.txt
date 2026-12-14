@@ -1,0 +1,90 @@
+/tmp/clifinal2.log: ✓ tests/mobile-controls-sky-hud.test.ts (22 tests) 3307ms
+/tmp/clifinal2.log: ✓ tests/local-player-prediction.test.ts (34 tests) 129ms
+/tmp/clifinal2.log: ✓ tests/classic-combat-integration.test.ts (18 tests) 1602ms
+/tmp/clifinal2.log: ✓ tests/player-command-queue.test.ts (25 tests) 402ms
+/tmp/clifinal2.log: ✓ tests/remote-player-interpolation.test.ts (32 tests) 49ms
+/tmp/clifinal2.log: ✓ tests/pvp-diagnostics.test.ts (9 tests) 273ms
+/tmp/clifinal2.log: ✓ tests/mobile-sneak-flight.test.ts (14 tests) 59ms
+/tmp/clifinal2.log: ✓ tests/knockback-prediction.test.ts (6 tests) 442ms
+/tmp/clifinal2.log: ✓ tests/online-creative-flight-prediction.test.ts (13 tests) 197ms
+/tmp/clifinal2.log:   × Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims 8571ms
+/tmp/clifinal2.log: ✓ tests/combat.test.ts (50 tests) 36ms
+/tmp/clifinal2.log: ✓ tests/prediction-invariant.test.ts (8 tests) 41ms
+/tmp/clifinal2.log: ✓ tests/melee-frame.test.ts (8 tests) 21ms
+/tmp/clifinal2.log: ✓ tests/online-respawn-input.test.ts (17 tests) 42ms
+/tmp/clifinal2.log: ✓ tests/pointer-lock.test.ts (12 tests) 16ms
+/tmp/clifinal2.log: ✓ tests/pointer-motion-polish.test.ts (13 tests) 19ms
+/tmp/clifinal2.log: ✓ tests/melee-action-intent.test.ts (8 tests) 19ms
+/tmp/clifinal2.log: ✓ tests/network-input-recovery.test.ts (9 tests) 7ms
+/tmp/clifinal2.log: ✓ tests/local-aim.test.ts (6 tests) 321ms
+/tmp/clifinal2.log: ✓ tests/combat-pose-history.test.ts (7 tests) 16ms
+/tmp/clifinal2.log: ✓ tests/prediction-timeline.test.ts (8 tests) 54ms
+/tmp/clifinal2.log: ✓ tests/duel-effect-protocol.test.ts (2 tests) 9ms
+/tmp/clifinal2.log: ✓ tests/duel-look.test.ts (1 test) 4ms
+/tmp/clifinal2.log: ✓ tests/fixed-step.test.ts (3 tests) 37ms
+/tmp/clifinal2.log: ✓ tests/duel-start-look-client.test.ts (2 tests) 105ms
+/tmp/clifinal2.log: FAIL  tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+/tmp/clifinal2.log: FAIL  tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+/tmp/clifinal2.log:      Tests  1 failed | 330 passed (331)
+/tmp/serverfinal2.log: ✓ tests/server/pending-melee-lifecycle.test.ts (10 tests) 33918ms
+/tmp/serverfinal2.log: ✓ tests/server/command-queue-overload.test.ts (10 tests) 3189ms
+/tmp/serverfinal2.log: ✓ tests/server/duels-service.test.ts (23 tests) 136ms
+/tmp/serverfinal2.log: ✓ tests/server/pet-hit-registration.test.ts (13 tests) 9977ms
+/tmp/serverfinal2.log: ✓ tests/server/bow-pvp-timeline.test.ts (9 tests) 5302ms
+/tmp/serverfinal2.log:   × Server WorldInstance knockback snapshot synchronization > emits meleeKnockback on hit tick and victim prediction reconciles with zero post-KB XZ corrections 11285ms
+/tmp/serverfinal2.log: ✓ tests/server/movement-epoch.test.ts (8 tests) 6686ms
+/tmp/serverfinal2.log: ✓ tests/server/hotbar-selection-authority.test.ts (5 tests) 4085ms
+/tmp/serverfinal2.log: ✓ tests/server/melee-lag-compensation.test.ts (18 tests) 17419ms
+/tmp/serverfinal2.log: ✓ tests/server/server-modes.test.ts (16 tests) 17201ms
+/tmp/serverfinal2.log: ✓ tests/server/claims.test.ts (10 tests) 41ms
+/tmp/serverfinal2.log: FAIL  tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > emits meleeKnockback on hit tick and victim prediction reconciles with zero post-KB XZ corrections
+/tmp/serverfinal2.log: FAIL  tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > emits meleeKnockback on hit tick and victim prediction reconciles with zero post-KB XZ corrections
+/tmp/serverfinal2.log:      Tests  1 failed | 122 passed (123)
+/tmp/recheckkb3.log: ✓ tests/server/knockback-snapshot-sync.test.ts (1 test) 14334ms
+/tmp/recheckkb3.log: ✓ tests/crouch-hitbox-alignment.test.ts (4 tests) 3219ms
+/tmp/recheckkb3.log:      Tests  5 passed (5)
+/tmp/strict2.log: ✓ tests/server/pending-melee-lifecycle.test.ts (10 tests) 19255ms
+/tmp/strict2.log: ✓ tests/server/melee-lag-compensation.test.ts (16 tests | 11 skipped) 1623ms
+/tmp/strict2.log: ✓ tests/server/server-modes.test.ts (16 tests | 13 skipped) 1252ms
+/tmp/strict2.log: ✓ tests/server/anarchy-server.test.ts (30 tests | 27 skipped) 2166ms
+/tmp/strict2.log:      Tests  21 passed | 51 skipped (72)
+/tmp/lastserver2.log: ✓ tests/server/pending-melee-lifecycle.test.ts (10 tests) 54818ms
+/tmp/lastserver2.log: ✓ tests/server/melee-lag-compensation.test.ts (18 tests) 6876ms
+/tmp/lastserver2.log: ✓ tests/server/knockback-snapshot-sync.test.ts (1 test) 4832ms
+/tmp/lastserver2.log: ✓ tests/server/command-queue-overload.test.ts (10 tests) 2198ms
+/tmp/lastserver2.log:      Tests  39 passed (39)
+/tmp/duels2.log: ✓ tests/server/duels-world.test.ts (19 tests | 15 skipped) 2112ms
+/tmp/duels2.log:      Tests  4 passed | 15 skipped (19)
+/tmp/cli2.log: ✓ tests/mobile-controls-sky-hud.test.ts (22 tests) 1888ms
+/tmp/cli2.log: ✓ tests/local-player-prediction.test.ts (34 tests) 83ms
+/tmp/cli2.log: ✓ tests/classic-combat-integration.test.ts (18 tests) 899ms
+/tmp/cli2.log: ✓ tests/player-command-queue.test.ts (25 tests) 120ms
+/tmp/cli2.log: ✓ tests/remote-player-interpolation.test.ts (32 tests) 19ms
+/tmp/cli2.log: ✓ tests/pvp-diagnostics.test.ts (9 tests) 85ms
+/tmp/cli2.log: ✓ tests/mobile-sneak-flight.test.ts (14 tests) 63ms
+/tmp/cli2.log: ✓ tests/knockback-prediction.test.ts (6 tests) 325ms
+/tmp/cli2.log: ✓ tests/online-creative-flight-prediction.test.ts (13 tests) 141ms
+/tmp/cli2.log: ✓ tests/crouch-hitbox-alignment.test.ts (4 tests) 2921ms
+/tmp/cli2.log:   × remote player view presentation > keeps interpolation ownership while rendering the remote through canonical PlayerVisual 55ms
+/tmp/cli2.log: ✓ tests/combat.test.ts (50 tests) 30ms
+/tmp/cli2.log: ✓ tests/prediction-invariant.test.ts (8 tests) 36ms
+/tmp/cli2.log: ✓ tests/online-respawn-input.test.ts (17 tests) 12ms
+/tmp/cli2.log: ✓ tests/pointer-lock.test.ts (12 tests) 7ms
+/tmp/cli2.log: ✓ tests/pointer-motion-polish.test.ts (13 tests) 11ms
+/tmp/cli2.log: ✓ tests/network-input-recovery.test.ts (9 tests) 9ms
+/tmp/cli2.log: ✓ tests/local-aim.test.ts (6 tests) 492ms
+/tmp/cli2.log: ✓ tests/prediction-timeline.test.ts (8 tests) 33ms
+/tmp/cli2.log: ✓ tests/melee-action-intent.test.ts (6 tests) 10ms
+/tmp/cli2.log: ✓ tests/melee-frame.test.ts (3 tests) 11ms
+/tmp/cli2.log: ✓ tests/combat-pose-history.test.ts (5 tests) 9ms
+/tmp/cli2.log: ✓ tests/duel-effect-protocol.test.ts (2 tests) 5ms
+/tmp/cli2.log: ✓ tests/duel-look.test.ts (1 test) 5ms
+/tmp/cli2.log: ✓ tests/fixed-step.test.ts (3 tests) 5ms
+/tmp/cli2.log: ✓ tests/duel-start-look-client.test.ts (2 tests) 78ms
+/tmp/cli2.log: FAIL  tests/remote-player-view.test.ts > remote player view presentation > keeps interpolation ownership while rendering the remote through canonical PlayerVisual
+/tmp/cli2.log:      Tests  1 failed | 326 passed (327)
+ ✓ tests/server/pending-melee-lifecycle.test.ts (10 tests) 54818ms
+ ✓ tests/server/melee-lag-compensation.test.ts (18 tests) 6876ms
+ ✓ tests/server/knockback-snapshot-sync.test.ts (1 test) 4832ms
+ ✓ tests/server/command-queue-overload.test.ts (10 tests) 2198ms
+      Tests  39 passed (39)

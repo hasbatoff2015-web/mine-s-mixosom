@@ -1,0 +1,6 @@
+scripts/scale/lab.ts(209,65): error TS18048: 'm' is possibly 'undefined'.
+scripts/scale/lab.ts(209,67): error TS2339: Property 'changes' does not exist on type 'ServerMessage'.
+  Property 'changes' does not exist on type 'ServerWelcomeMessage'.
+scripts/scale/lab.ts(209,77): error TS18048: 'm' is possibly 'undefined'.
+scripts/scale/lab.ts(209,79): error TS2339: Property 'changes' does not exist on type 'ServerMessage'.
+  Property 'changes' does not exist on type 'ServerWelcomeMessage'.

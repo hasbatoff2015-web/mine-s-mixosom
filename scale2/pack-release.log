@@ -1,0 +1,5 @@
+
+> frontier-cubes-alpha@0.1.0 pack:release
+> node scripts/release-ops.mjs pack
+
+missing dist/admin/index.html

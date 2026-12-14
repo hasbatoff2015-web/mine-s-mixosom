@@ -1,0 +1,9 @@
+for label in main stream;do
+ cd "$W"; if [ "$label" = main ];then cd "$D/main"; fi
+ mkdir -p .local
+ for name in new91 geometry authority51 timeline queue;do
+  sed "s@from '\./@from '../@g" "$E/$label/scripts/$name.ts" >.local/$name.ts
+  E="$E/$label" nice -n 15 node_modules/.bin/vite-node .local/$name.ts >"$D/$label-$name.log" 2>&1
+  echo "$label $name $? $(date +%T)" >>$D/mat-status
+ done
+done

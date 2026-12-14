@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+ ✓ tests/server/player-replication.test.ts (10 tests) 481ms
+ ✓ tests/server/lighting-columns.test.ts (2 tests) 1630ms
+   ✓ preserves overworld light after spill, growth and source changes  917ms
+   ✓ preserves nether light after spill, growth and source changes  711ms
+
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Start at  19:29:46
+   Duration  7.19s (transform 2.21s, setup 2.35s, collect 1.40s, tests 2.11s, environment 1ms, prepare 392ms)
+

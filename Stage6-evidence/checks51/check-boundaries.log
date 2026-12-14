@@ -1,0 +1,13 @@
+7a688a87f52767ea7bd499855eb92a0322d99856
+npm run check:boundaries
+
+> frontier-cubes-alpha@0.1.0 check:boundaries
+> node scripts/check-import-boundaries.mjs
+
+Import boundaries OK (shared sim ↛ three/DOM persistence/rendering; server ↛ three/rendering).
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+exit=0

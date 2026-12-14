@@ -1,0 +1,12 @@
+for n in "$@"; do
+ sync=$(mktemp -d)
+ for mode in anarchy survival peaceful; do
+ (
+  key=trio$mode-daily$n
+  echo "$(date +%T) $key" >>$H/runs
+  LAB_BARRIER="$sync" timeout 210 node --max-old-space-size=1400 .local/final-ws.mjs daily "$n" 12 "$B/ws/$key.json" "$mode" >"$H/$key" 2>&1
+  echo "$key $?" >>$H/runs
+ ) &
+ done
+ wait
+done

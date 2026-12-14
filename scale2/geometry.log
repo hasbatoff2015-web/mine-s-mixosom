@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+ ✓ tests/block-geometry.test.ts (5 tests) 204ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  18:37:01
+   Duration  8.12s (transform 4.20s, setup 5.71s, collect 163ms, tests 204ms, environment 0ms, prepare 529ms)
+

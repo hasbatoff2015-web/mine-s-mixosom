@@ -1,0 +1,20 @@
+[
+  {
+    "mode": "binary400",
+    "zip": false,
+    "count": 4320,
+    "bytes": 3982.1944444444443,
+    "encodeCost": {
+      "wallMs": 0.6633044844907408,
+      "cpuMs": 0.654775,
+      "heapDelta": -2597080,
+      "rss": 82309120
+    },
+    "decodeCost": {
+      "wallMs": 0.125906825,
+      "cpuMs": 0.12592986111111112,
+      "heapDelta": 4396152,
+      "rss": 104591360
+    }
+  }
+]

@@ -1,0 +1,1897 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+ ✓ tests/lighting-scheduler.test.ts (19 tests) 13525ms
+   ✓ lighting scheduler flood skip > processLighting resumes a near flood owner instead of stopping at other blocked jobs  627ms
+   ✓ lighting scheduler flood skip > keeps blocked jobs pending instead of dropping them  608ms
+   ✓ halo lighting dependencies > preempts a distant in-progress flood when a near unlock job is waiting  961ms
+   ✓ halo lighting dependencies > skips obsolete unlit chunks outside the generate radius  475ms
+   ✓ halo lighting dependencies > drops an obsolete flood owner outside generate radius so nearby lighting can run  601ms
+   ✓ lighting scheduler production path / regressions > rapid interior breaks still collapse onto one pending mesh job  684ms
+   ✓ lighting scheduler production path / regressions > radius-6 sliced-light flight keeps near wanted holes well below tens of seconds  8668ms
+ ✓ tests/lighting-edit-queue.test.ts (8 tests) 6774ms
+   ✓ edit light queue > keeps mesh light on the last commit while a new edit arrives mid-flood  730ms
+   ✓ edit light queue > commits during a 20 TPS edit stream at 60 FPS and at 30 FPS  4248ms
+   ✓ edit light queue > still commits while edits arrive at 30 FPS  444ms
+   ✓ edit light queue > propagates a deferred source across cardinal and diagonal chunk borders  314ms
+   ✓ edit light queue > does not relight every loaded chunk for edits inside one chunk  1010ms
+ ✓ tests/lighting-seams.test.ts (56 tests) 5547ms
+   ✓ simplified lighting, seams and budgets > keeps a closed chamber dark and admits sky through a roof hole  682ms
+   ✓ simplified lighting, seams and budgets > requires the lighting halo to be generated and lit before initial ready  607ms
+   ✓ lateral sky production paths > changes daylight through uniforms without relighting or modifying mesh attributes  486ms
+   ✓ surface lighting consistency > bakes the same shared diagonal vertices regardless of chunk lighting/build order  418ms
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB from click aim when command-boundary look points away
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB from click aim when command-boundary look points away
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB from click aim when command-boundary look points away
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB from click aim when command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB from click aim when command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB from click aim when command-boundary look points away
+[server] world created: anarchy at /tmp/fc-pet-hit-TlmwBL/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB from click aim when command-boundary look points away
+[server] player joined: Owner (1071beed-6aa8-4446-b70f-eee13a9e9a4f) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB from click aim when command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB from click aim when command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB from click aim when command-boundary look points away
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > misses LMB when click aim points away even if command-boundary look hits
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > misses LMB when click aim points away even if command-boundary look hits
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > misses LMB when click aim points away even if command-boundary look hits
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > misses LMB when click aim points away even if command-boundary look hits
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > misses LMB when click aim points away even if command-boundary look hits
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > misses LMB when click aim points away even if command-boundary look hits
+[server] world created: anarchy at /tmp/fc-pet-hit-bQsZYL/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > misses LMB when click aim points away even if command-boundary look hits
+[server] player joined: Owner (43868d52-22ea-425a-b38d-f31436e24365) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > misses LMB when click aim points away even if command-boundary look hits
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > misses LMB when click aim points away even if command-boundary look hits
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > misses LMB when click aim points away even if command-boundary look hits
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames 1/3 from click aim when command-boundary look points away
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames 1/3 from click aim when command-boundary look points away
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames 1/3 from click aim when command-boundary look points away
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames 1/3 from click aim when command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames 1/3 from click aim when command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames 1/3 from click aim when command-boundary look points away
+[server] world created: anarchy at /tmp/fc-pet-hit-k67x8n/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames 1/3 from click aim when command-boundary look points away
+[server] player joined: Owner (8a8d987d-a61c-42a2-9de0-307b1ecbee91) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames 1/3 from click aim when command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames 1/3 from click aim when command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames 1/3 from click aim when command-boundary look points away
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > keeps a receive-time frozen entity_use valid after several command-wait ticks
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > keeps a receive-time frozen entity_use valid after several command-wait ticks
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > keeps a receive-time frozen entity_use valid after several command-wait ticks
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > keeps a receive-time frozen entity_use valid after several command-wait ticks
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > keeps a receive-time frozen entity_use valid after several command-wait ticks
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > keeps a receive-time frozen entity_use valid after several command-wait ticks
+[server] world created: anarchy at /tmp/fc-pet-hit-2rk5Ew/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > keeps a receive-time frozen entity_use valid after several command-wait ticks
+[server] player joined: Owner (98eaa6ec-e4e9-409d-a24f-4b0f3ba07e4c) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > keeps a receive-time frozen entity_use valid after several command-wait ticks
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > keeps a receive-time frozen entity_use valid after several command-wait ticks
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > keeps a receive-time frozen entity_use valid after several command-wait ticks
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects entity_use that is already stale or future at packet receive
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects entity_use that is already stale or future at packet receive
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects entity_use that is already stale or future at packet receive
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects entity_use that is already stale or future at packet receive
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects entity_use that is already stale or future at packet receive
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects entity_use that is already stale or future at packet receive
+[server] world created: anarchy at /tmp/fc-pet-hit-O6RlYQ/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects entity_use that is already stale or future at packet receive
+[server] player joined: Owner (64cfc158-fbe2-4e0d-99c7-73cc87eab067) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects entity_use that is already stale or future at packet receive
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects entity_use that is already stale or future at packet receive
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects entity_use that is already stale or future at packet receive
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use if the target dies before resolution
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use if the target dies before resolution
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use if the target dies before resolution
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use if the target dies before resolution
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use if the target dies before resolution
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use if the target dies before resolution
+[server] world created: anarchy at /tmp/fc-pet-hit-WYyS5S/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use if the target dies before resolution
+[server] player joined: Owner (747e3624-1ce5-4286-be03-f1d21baa18ab) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use if the target dies before resolution
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use if the target dies before resolution
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use if the target dies before resolution
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when the command-boundary slot does not match
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when the command-boundary slot does not match
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when the command-boundary slot does not match
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when the command-boundary slot does not match
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when the command-boundary slot does not match
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when the command-boundary slot does not match
+[server] world created: anarchy at /tmp/fc-pet-hit-pW8KJz/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when the command-boundary slot does not match
+[server] player joined: Owner (df327638-301d-4787-b89e-e1cc4fbc7d46) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when the command-boundary slot does not match
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when the command-boundary slot does not match
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when the command-boundary slot does not match
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when current-world LOS becomes blocked
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when current-world LOS becomes blocked
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when current-world LOS becomes blocked
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when current-world LOS becomes blocked
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when current-world LOS becomes blocked
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when current-world LOS becomes blocked
+[server] world created: anarchy at /tmp/fc-pet-hit-8u9yNR/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when current-world LOS becomes blocked
+[server] player joined: Owner (daffc9e7-948c-4551-a19c-f89914778d61) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when current-world LOS becomes blocked
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when current-world LOS becomes blocked
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > rejects a pending entity_use when current-world LOS becomes blocked
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > accepts mob rewind at MAX ticks and rejects MAX+1 and future
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > accepts mob rewind at MAX ticks and rejects MAX+1 and future
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > accepts mob rewind at MAX ticks and rejects MAX+1 and future
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > accepts mob rewind at MAX ticks and rejects MAX+1 and future
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > accepts mob rewind at MAX ticks and rejects MAX+1 and future
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > accepts mob rewind at MAX ticks and rejects MAX+1 and future
+[server] world created: anarchy at /tmp/fc-pet-hit-k8Ucig/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > accepts mob rewind at MAX ticks and rejects MAX+1 and future
+[server] player joined: Owner (355c8939-d29b-4259-8470-53aa869f2cb2) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > accepts mob rewind at MAX ticks and rejects MAX+1 and future
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > accepts mob rewind at MAX ticks and rejects MAX+1 and future
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > accepts mob rewind at MAX ticks and rejects MAX+1 and future
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving wolf with three click-aim Bone feeds
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving wolf with three click-aim Bone feeds
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving wolf with three click-aim Bone feeds
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving wolf with three click-aim Bone feeds
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving wolf with three click-aim Bone feeds
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving wolf with three click-aim Bone feeds
+[server] world created: anarchy at /tmp/fc-pet-hit-gJcgvP/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving wolf with three click-aim Bone feeds
+[server] player joined: Owner (0091b19d-4e61-47b9-a018-9b67e0be1628) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving wolf with three click-aim Bone feeds
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving wolf with three click-aim Bone feeds
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving wolf with three click-aim Bone feeds
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving cat with mixed meats using click aim
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving cat with mixed meats using click aim
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving cat with mixed meats using click aim
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving cat with mixed meats using click aim
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving cat with mixed meats using click aim
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving cat with mixed meats using click aim
+[server] world created: anarchy at /tmp/fc-pet-hit-NzkwDi/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving cat with mixed meats using click aim
+[server] player joined: Owner (b0c7e4c6-7023-497b-813a-59612606fa15) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving cat with mixed meats using click aim
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving cat with mixed meats using click aim
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > tames a moving cat with mixed meats using click aim
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB against every moving passive kind with click-time aim
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB against every moving passive kind with click-time aim
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB against every moving passive kind with click-time aim
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB against every moving passive kind with click-time aim
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB against every moving passive kind with click-time aim
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB against every moving passive kind with click-time aim
+[server] world created: anarchy at /tmp/fc-pet-hit-qgoqHb/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB against every moving passive kind with click-time aim
+[server] player joined: Owner (a93e2a1c-9d05-4a03-bf28-a53b1b85ca20) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB against every moving passive kind with click-time aim
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB against every moving passive kind with click-time aim
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > registers LMB against every moving passive kind with click-time aim
+[server] world lock released world=anarchy pid=41342
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > still rejects occluded and over-reach pet hits
+[server] world lock acquired world=anarchy mode=anarchy pid=41342 port=0
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > still rejects occluded and over-reach pet hits
+[server] database: disabled
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > still rejects occluded and over-reach pet hits
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > still rejects occluded and over-reach pet hits
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > still rejects occluded and over-reach pet hits
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > still rejects occluded and over-reach pet hits
+[server] world created: anarchy at /tmp/fc-pet-hit-Ai9xXV/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > still rejects occluded and over-reach pet hits
+[server] player joined: Owner (0562d1c5-a900-49b8-b235-021f3f267099) conn=[lab] fp=[lab]
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > still rejects occluded and over-reach pet hits
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > still rejects occluded and over-reach pet hits
+[server] world saved
+
+stdout | tests/server/pet-hit-registration.test.ts > pet hit registration timing > still rejects occluded and over-reach pet hits
+[server] world lock released world=anarchy pid=41342
+
+ ✓ tests/server/pet-hit-registration.test.ts (13 tests) 3065ms
+   ✓ pet hit registration timing > registers LMB from click aim when command-boundary look points away  625ms
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] world created: anarchy at /tmp/fc-eco-plugin-RSglGF/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] plugins: directory missing (/tmp/fc-eco-plugin-RSglGF/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-RSglGF/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] player joined: Ada (564c59db-61da-47f6-953e-c3a9d1bff8af) conn=[lab] fp=[lab]
+[server] player joined: Bob (c66a8fbb-777c-4023-96e5-537b29a99368) conn=[lab] fp=[lab]
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > shows /bal and /balance <player> in Russian
+[server] world lock released world=anarchy pid=41382
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] world created: anarchy at /tmp/fc-eco-plugin-9xbhJ5/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] plugins: directory missing (/tmp/fc-eco-plugin-9xbhJ5/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-9xbhJ5/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] player joined: Ada (07ad8db3-e3af-44ba-ac11-461d3a3af3b6) conn=[lab] fp=[lab]
+[server] player joined: Bob (ac202b7c-31a0-4315-ab1f-fde45fbe6a2e) conn=[lab] fp=[lab]
+[server] player disconnected: Bob (ac202b7c-31a0-4315-ab1f-fde45fbe6a2e)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > pays another player, including an offline profile, and rejects self-pay
+[server] world lock released world=anarchy pid=41382
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] world created: anarchy at /tmp/fc-eco-plugin-EjhhWK/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] plugins: directory missing (/tmp/fc-eco-plugin-EjhhWK/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-EjhhWK/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] player joined: Ada (c846e355-ed2f-47ee-acab-1efdba61591a) conn=[lab] fp=[lab]
+[server] player joined: Steve (56f8e750-e782-4e8a-aaab-0213a4fce32d) conn=[lab] fp=[lab]
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > lists baltop from current balances
+[server] world lock released world=anarchy pid=41382
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] world created: anarchy at /tmp/fc-eco-plugin-oWvP2y/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] plugins: directory missing (/tmp/fc-eco-plugin-oWvP2y/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-oWvP2y/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] player joined: Op (39d6ac1e-8590-41d2-9463-d591eb0bf144) conn=[lab] fp=[lab]
+[server] player joined: Ada (1616063d-7765-43f2-a888-03a8bf2a3d83) conn=[lab] fp=[lab]
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > runs admin eco give/take/set/reset and transactions
+[server] world lock released world=anarchy pid=41382
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] world created: anarchy at /tmp/fc-eco-plugin-Ze9fE0/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] plugins: directory missing (/tmp/fc-eco-plugin-Ze9fE0/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-Ze9fE0/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] player joined: Ada (9da96fa8-3f56-4a5c-aad5-6aa1d7cc880c) conn=[lab] fp=[lab]
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards natural blocks and not player-placed or TNT-destroyed blocks
+[server] world lock released world=anarchy pid=41382
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] world created: anarchy at /tmp/fc-eco-plugin-n5XEbT/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] plugins: directory missing (/tmp/fc-eco-plugin-n5XEbT/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-n5XEbT/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] player joined: Op (4440f56d-8e17-4ee2-b181-6cdd1bddc8a9) conn=[lab] fp=[lab]
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards AutoMine-generated blocks through the same EconomyService table
+[server] world lock released world=anarchy pid=41382
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] world created: anarchy at /tmp/fc-eco-plugin-VfcpnT/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] plugins: directory missing (/tmp/fc-eco-plugin-VfcpnT/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-VfcpnT/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] player joined: Ada (8d259014-2473-43e6-92a4-cf0571713ebc) conn=[lab] fp=[lab]
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > rewards mob kills once and ignores unknown kinds
+[server] world lock released world=anarchy pid=41382
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] world created: anarchy at /tmp/fc-eco-plugin-75bC6I/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] plugins: directory missing (/tmp/fc-eco-plugin-75bC6I/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-75bC6I/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] player joined: Ada (01208f90-eaa2-4de2-a53f-d0973bf00713) conn=[lab] fp=[lab]
+[server] player joined: Bob (635ae40f-12d2-487b-b68c-a4d70dbdc338) conn=[lab] fp=[lab]
+[server] player joined: Carl (f54e6729-13dc-4602-8185-076a1ac1fd91) conn=[lab] fp=[lab]
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > moves 10% on PvP, floors, and does not double-pay the same death
+[server] world lock released world=anarchy pid=41382
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world created: anarchy at /tmp/fc-eco-plugin-upxMg6/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] plugins: directory missing (/tmp/fc-eco-plugin-upxMg6/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-upxMg6/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] player joined: Ada (5985fe5d-dcd8-4870-9bf2-d4a616aa1b55) conn=[lab] fp=[lab]
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world lock released world=anarchy pid=41382
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] chunk loaded: 9 around spawn
+[server] world loaded: anarchy from /tmp/fc-eco-plugin-upxMg6/anarchy
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] plugins: directory missing (/tmp/fc-eco-plugin-upxMg6/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-upxMg6/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] player joined: Ada (5985fe5d-dcd8-4870-9bf2-d4a616aa1b55, resume) conn=[lab] fp=[lab]
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > keeps balances after a server restart
+[server] world lock released world=anarchy pid=41382
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] world lock acquired world=anarchy mode=anarchy pid=41382 port=0
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] database: disabled
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] world created: anarchy at /tmp/fc-eco-plugin-JrhT1G/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] plugins: directory missing (/tmp/fc-eco-plugin-JrhT1G/no-plugins); starting without disk plugins
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] plugins: discovered 0 from /tmp/fc-eco-plugin-JrhT1G/no-plugins (none)
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] player joined: Ada (26a26e04-a6bf-4b7d-a727-cd7e5f4ea076) conn=[lab] fp=[lab]
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] world saved
+
+stdout | tests/server/economy-plugin.test.ts > Economy plugin > exposes a trader/auction-ready API without coupling to those plugins
+[server] world lock released world=anarchy pid=41382
+
+ ✓ tests/server/economy-plugin.test.ts (10 tests) 2379ms
+   ✓ Economy plugin > shows /bal and /balance <player> in Russian  350ms
+   ✓ Economy plugin > keeps balances after a server restart  341ms
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout
+[server] world lock acquired world=anarchy mode=anarchy pid=41418 port=0
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout
+[server] database: disabled
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout
+[server] world created: anarchy at /tmp/fc-queue-overload-qxxUbb/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout
+[server] player joined: Attacker (7b321860-16e7-4865-a9f1-65efca598d07) conn=[lab] fp=[lab]
+[server] player joined: Victim (a84eab3d-06ce-4035-872a-c813f1695a1f) conn=[lab] fp=[lab]
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout
+[server] world lock released world=anarchy pid=41418
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted melee boundary while later edge spam is rejected
+[server] world lock acquired world=anarchy mode=anarchy pid=41418 port=0
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted melee boundary while later edge spam is rejected
+[server] database: disabled
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted melee boundary while later edge spam is rejected
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted melee boundary while later edge spam is rejected
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted melee boundary while later edge spam is rejected
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted melee boundary while later edge spam is rejected
+[server] world created: anarchy at /tmp/fc-queue-overload-YqBdmU/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted melee boundary while later edge spam is rejected
+[server] player joined: Attacker (1b750fc3-f077-4b14-8260-6ededefd747c) conn=[lab] fp=[lab]
+[server] player joined: Victim (777fe29c-0b12-40d2-a824-7f9f460302ef) conn=[lab] fp=[lab]
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted melee boundary while later edge spam is rejected
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted melee boundary while later edge spam is rejected
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted melee boundary while later edge spam is rejected
+[server] world lock released world=anarchy pid=41418
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted bow boundary and does not spawn a second arrow
+[server] world lock acquired world=anarchy mode=anarchy pid=41418 port=0
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted bow boundary and does not spawn a second arrow
+[server] database: disabled
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted bow boundary and does not spawn a second arrow
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted bow boundary and does not spawn a second arrow
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted bow boundary and does not spawn a second arrow
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted bow boundary and does not spawn a second arrow
+[server] world created: anarchy at /tmp/fc-queue-overload-MneTaE/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted bow boundary and does not spawn a second arrow
+[server] player joined: Archer (643d6b12-a1c5-46ad-b0f5-cecf0a8853a5) conn=[lab] fp=[lab]
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted bow boundary and does not spawn a second arrow
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted bow boundary and does not spawn a second arrow
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an admitted bow boundary and does not spawn a second arrow
+[server] world lock released world=anarchy pid=41418
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > rejects a bow boundary that arrives after the queue is saturated
+[server] world lock acquired world=anarchy mode=anarchy pid=41418 port=0
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > rejects a bow boundary that arrives after the queue is saturated
+[server] database: disabled
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > rejects a bow boundary that arrives after the queue is saturated
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > rejects a bow boundary that arrives after the queue is saturated
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > rejects a bow boundary that arrives after the queue is saturated
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > rejects a bow boundary that arrives after the queue is saturated
+[server] world created: anarchy at /tmp/fc-queue-overload-IVnBPy/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > rejects a bow boundary that arrives after the queue is saturated
+[server] player joined: Archer (ad618c37-2858-4234-92f7-91ffdd6a6917) conn=[lab] fp=[lab]
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > rejects a bow boundary that arrives after the queue is saturated
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > rejects a bow boundary that arrives after the queue is saturated
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > rejects a bow boundary that arrives after the queue is saturated
+[server] world lock released world=anarchy pid=41418
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an entity-use boundary under edge pressure and does not leave it pending
+[server] world lock acquired world=anarchy mode=anarchy pid=41418 port=0
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an entity-use boundary under edge pressure and does not leave it pending
+[server] database: disabled
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an entity-use boundary under edge pressure and does not leave it pending
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an entity-use boundary under edge pressure and does not leave it pending
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an entity-use boundary under edge pressure and does not leave it pending
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an entity-use boundary under edge pressure and does not leave it pending
+[server] world created: anarchy at /tmp/fc-queue-overload-EaJ7t7/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an entity-use boundary under edge pressure and does not leave it pending
+[server] player joined: Archer (177e9a38-30b6-41a2-b681-7b2b201c6388) conn=[lab] fp=[lab]
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an entity-use boundary under edge pressure and does not leave it pending
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an entity-use boundary under edge pressure and does not leave it pending
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > keeps an entity-use boundary under edge pressure and does not leave it pending
+[server] world lock released world=anarchy pid=41418
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > reports disjoint skips, then accepts the next epoch without rewinding seq
+[server] world lock acquired world=anarchy mode=anarchy pid=41418 port=0
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > reports disjoint skips, then accepts the next epoch without rewinding seq
+[server] database: disabled
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > reports disjoint skips, then accepts the next epoch without rewinding seq
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > reports disjoint skips, then accepts the next epoch without rewinding seq
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > reports disjoint skips, then accepts the next epoch without rewinding seq
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > reports disjoint skips, then accepts the next epoch without rewinding seq
+[server] world created: anarchy at /tmp/fc-queue-overload-jHxY1T/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > reports disjoint skips, then accepts the next epoch without rewinding seq
+[server] player joined: Runner (cefeaa6a-acdd-4c55-87bc-9263dd0523cd) conn=[lab] fp=[lab]
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > reports disjoint skips, then accepts the next epoch without rewinding seq
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > reports disjoint skips, then accepts the next epoch without rewinding seq
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > reports disjoint skips, then accepts the next epoch without rewinding seq
+[server] world lock released world=anarchy pid=41418
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > puts a ninth disjoint skip on the snapshot suffix and clears it after flush
+[server] world lock acquired world=anarchy mode=anarchy pid=41418 port=0
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > puts a ninth disjoint skip on the snapshot suffix and clears it after flush
+[server] database: disabled
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > puts a ninth disjoint skip on the snapshot suffix and clears it after flush
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > puts a ninth disjoint skip on the snapshot suffix and clears it after flush
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > puts a ninth disjoint skip on the snapshot suffix and clears it after flush
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > puts a ninth disjoint skip on the snapshot suffix and clears it after flush
+[server] world created: anarchy at /tmp/fc-queue-overload-pY5yrC/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > puts a ninth disjoint skip on the snapshot suffix and clears it after flush
+[server] player joined: Suffix (ae68d69b-9482-4b0b-b86c-311539e6c5c7) conn=[lab] fp=[lab]
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > puts a ninth disjoint skip on the snapshot suffix and clears it after flush
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > puts a ninth disjoint skip on the snapshot suffix and clears it after flush
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > puts a ninth disjoint skip on the snapshot suffix and clears it after flush
+[server] world lock released world=anarchy pid=41418
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > classifies melee and entity-use inside the suffix as command_overload
+[server] world lock acquired world=anarchy mode=anarchy pid=41418 port=0
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > classifies melee and entity-use inside the suffix as command_overload
+[server] database: disabled
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > classifies melee and entity-use inside the suffix as command_overload
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > classifies melee and entity-use inside the suffix as command_overload
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > classifies melee and entity-use inside the suffix as command_overload
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > classifies melee and entity-use inside the suffix as command_overload
+[server] world created: anarchy at /tmp/fc-queue-overload-5CYRCb/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > classifies melee and entity-use inside the suffix as command_overload
+[server] player joined: Attacker (3cfe14fd-d7db-4f87-adb7-a4959f980f26) conn=[lab] fp=[lab]
+[server] player joined: Victim (5a97ad1e-b8b6-4714-9c1f-ef88b5751118) conn=[lab] fp=[lab]
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > classifies melee and entity-use inside the suffix as command_overload
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > classifies melee and entity-use inside the suffix as command_overload
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > classifies melee and entity-use inside the suffix as command_overload
+[server] world lock released world=anarchy pid=41418
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > closes a bow that was waiting when its command falls into the suffix
+[server] world lock acquired world=anarchy mode=anarchy pid=41418 port=0
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > closes a bow that was waiting when its command falls into the suffix
+[server] database: disabled
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > closes a bow that was waiting when its command falls into the suffix
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > closes a bow that was waiting when its command falls into the suffix
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > closes a bow that was waiting when its command falls into the suffix
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > closes a bow that was waiting when its command falls into the suffix
+[server] world created: anarchy at /tmp/fc-queue-overload-vpXuYe/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > closes a bow that was waiting when its command falls into the suffix
+[server] player joined: Archer (521cea1d-56bc-41d6-8396-414a3a5279ca) conn=[lab] fp=[lab]
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > closes a bow that was waiting when its command falls into the suffix
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > closes a bow that was waiting when its command falls into the suffix
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > closes a bow that was waiting when its command falls into the suffix
+[server] world lock released world=anarchy pid=41418
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > drops an active suffix on hard relocate and accepts the next epoch seq
+[server] world lock acquired world=anarchy mode=anarchy pid=41418 port=0
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > drops an active suffix on hard relocate and accepts the next epoch seq
+[server] database: disabled
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > drops an active suffix on hard relocate and accepts the next epoch seq
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > drops an active suffix on hard relocate and accepts the next epoch seq
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > drops an active suffix on hard relocate and accepts the next epoch seq
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > drops an active suffix on hard relocate and accepts the next epoch seq
+[server] world created: anarchy at /tmp/fc-queue-overload-6punD2/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > drops an active suffix on hard relocate and accepts the next epoch seq
+[server] player joined: Teleport (28c43b73-35ab-4cc6-8eb7-d3b8b0d41c4f) conn=[lab] fp=[lab]
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > drops an active suffix on hard relocate and accepts the next epoch seq
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > drops an active suffix on hard relocate and accepts the next epoch seq
+[server] world saved
+
+stdout | tests/server/command-queue-overload.test.ts > command queue overload on WorldInstance > drops an active suffix on hard relocate and accepts the next epoch seq
+[server] world lock released world=anarchy pid=41418
+
+ ✓ tests/server/command-queue-overload.test.ts (10 tests) 2036ms
+   ✓ command queue overload on WorldInstance > compacts a continuous burst and still lands melee before the pending timeout  467ms
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)
+[server] world lock acquired world=anarchy mode=anarchy pid=41452 port=0
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)
+[server] database: disabled
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)
+[server] world created: anarchy at /tmp/fc-kb-sync-pzmHJ0/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)
+[server] player joined: Attacker (5ac0ce67-1726-401a-99af-1a7f12491e1a) conn=[lab] fp=[lab]
+[server] player joined: Victim (bec0a16f-dec9-4a88-89ef-5c15fa13b258) conn=[lab] fp=[lab]
+[corrDiag:first] KEEP THIS DUMP — first positional correction this session
+[corrDiag] seq=5 lastAck=4 gap=1 tick=5 tickGap=6 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=9.6296 walkStep=0.2806
+SEQ:
+  snapshot.inputSeq=5 currentClientSeq=5 lastAckedSeq=4
+  pendingSeqs=[5] pending=1
+  lastInputSeq semantics: latest movement state, NOT a unique physics tick id
+TIMING:
+  clientSent=— serverRecv=1758.6 serverSim=1758.6 serverSend=1768.7 clientRecv=— apply=1771.6
+PHYSICS:
+  snapshot.physicsTicks=1 tickClock.physicsTicksThisLoop=1 serverTickNumber=5 lastStateTick=-1
+  lastAckedServerTick=4 simTicks=1 extraTicks=0 seqGap=1
+  extraAssignSite=inspectPredictedPlayer fallback: extraTicks = comparableExtraTicks(physicsTicks, seqGap)
+  extra is NOT max(0, physicsTicks-seqGap); that old formula=max(0, 1-1)=0 (live extra=0 EQUALS old formula)
+  tickGap=serverTick-lastStateTick uses last *received* player_state, not last reconciled checkpoint
+  pendingSlotOverwrites=0 (latest-only queue between tickOnline flushes)
+  comparePath=history[N]  compare exactly history[N]
+INPUT:
+  forward=0 right=0 jump=false sneak=false sprint=false descend=false flySprint=false yaw=0.0000 pitch=0.0000 seq=5
+APPLIED INPUT TIMELINE (server physics ticks, not latest inputSeq only):
+  tick=1 seq=1 f=0 r=0 jump=false sneak=false descend=false flySprint=false y=100.000 vy=0.000 fly=false ground=true
+  tick=2 seq=2 f=0 r=0 jump=false sneak=false descend=false flySprint=false y=100.000 vy=0.000 fly=false ground=true
+  tick=3 seq=3 f=0 r=0 jump=false sneak=false descend=false flySprint=false y=100.000 vy=0.000 fly=false ground=true
+  tick=4 seq=4 f=0 r=0 jump=false sneak=false descend=false flySprint=false y=100.000 vy=0.000 fly=false ground=true
+  tick=5 seq=5 f=0 r=0 jump=false sneak=false descend=false flySprint=false y=100.000 vy=0.000 fly=false ground=true
+CLIENT PRED TIMELINE (unacked):
+  pred=1:seq=5
+CLIENT POSE:
+  checkpoint 20.500 100.000 22.500 v=0.000 0.000 0.000 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  history[N] 20.500 100.000 22.500 v=0.000 0.000 0.000 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  comparable 20.500 100.000 22.500 v=0.000 0.000 0.000 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  live      20.500 100.000 22.500 v=0.000 0.000 0.000 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  livePrev 20.500 100.000 22.500
+  checkpoint y/vy=100.000/0.000 comparable y/vy=100.000/0.000 server y/vy=100.000/5.360
+SERVER POSE:
+  snapshot  20.500 100.000 22.500 v=0.000 5.360 8.000 ground=true sneak=false sprint=false fly=false
+DIFF (comparable vs snapshot):
+  dx=0.000 dy=0.000 dz=0.000 distance=0.000
+  dvx=0.000 dvy=5.360 dvz=8.000
+  firstDiff=vy rawHistoryFirstDiff=vy rawXz=0.000
+FLIGHT:
+  localAllowed=false scratchAllowed=false snapshotGamemode=survival
+  checkpointFlying=false predictedFlying=false snapshotFlying=false
+STATE:
+  hist ground/fly/sneak/sprint/jumpHeld/kb=true/false/false/false/false/false
+  snap ground/fly/sneak/sprint/kb=true/false/false/false/true
+  live ground/fly/sneak/sprint/jumpHeld/kb=true/false/false/false/false/false
+WORLD:
+  feet=Воздух below=Камень ahead=Воздух
+  aabb=20,99,22:Камень|20,100,22:Воздух|20,101,22:Воздух chunk=1,1 loaded=true
+  worldRevision=mutationMarks=2392 (client VoxelWorld; server revision is not on the snapshot)
+  blockMs=-1 chunkMs=-1
+  visibility=— ticksThisFrame=0
+CATEGORY: D xyz match, velocity differs (should be soft, not pose corr)
+  why A missed player_state / timing (tick gap)
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)
+[server] world lock released world=anarchy pid=41452
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=false)
+[server] world lock acquired world=anarchy mode=anarchy pid=41452 port=0
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=false)
+[server] database: disabled
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=false)
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=false)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=false)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=false)
+[server] world created: anarchy at /tmp/fc-kb-sync-xEjCzD/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=false)
+[server] player joined: Attacker (f5ec7750-6738-41f4-8d4e-f638cdf00f79) conn=[lab] fp=[lab]
+[server] player joined: Victim (b8e50e95-929a-47f9-a47f-6ff64916bae0) conn=[lab] fp=[lab]
+[corrDiag] seq=5 lastAck=4 gap=1 tick=5 tickGap=6 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=9.6296 walkStep=0.2806
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=false)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=false)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=false)
+[server] world lock released world=anarchy pid=41452
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=true)
+[server] world lock acquired world=anarchy mode=anarchy pid=41452 port=0
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=true)
+[server] database: disabled
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=true)
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=true)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=true)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=true)
+[server] world created: anarchy at /tmp/fc-kb-sync-38Fshk/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=true)
+[server] player joined: Attacker (acd79bf9-03ce-40b4-9190-b4f6e93fd075) conn=[lab] fp=[lab]
+[server] player joined: Victim (df178c81-a53d-4090-a3e5-fb6394cc01e1) conn=[lab] fp=[lab]
+[corrDiag] seq=5 lastAck=4 gap=1 tick=5 tickGap=6 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=13.1427 walkStep=0.2806
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=true)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=true)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=true)
+[server] world lock released world=anarchy pid=41452
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=true)
+[server] world lock acquired world=anarchy mode=anarchy pid=41452 port=0
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=true)
+[server] database: disabled
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=true)
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=true)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=true)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=true)
+[server] world created: anarchy at /tmp/fc-kb-sync-ZPI8r1/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=true)
+[server] player joined: Attacker (554e937f-feb6-4e3a-93e6-46765d163412) conn=[lab] fp=[lab]
+[server] player joined: Victim (40ae0a7f-669f-497d-b108-33bf1d1db10b) conn=[lab] fp=[lab]
+[corrDiag] seq=5 lastAck=4 gap=1 tick=5 tickGap=6 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=13.1427 walkStep=0.2806
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=true)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=true)
+[server] world saved
+
+stdout | tests/server/knockback-snapshot-sync.test.ts > Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=true, falling=true)
+[server] world lock released world=anarchy pid=41452
+
+ ✓ tests/server/knockback-snapshot-sync.test.ts (5 tests) 1368ms
+   ✓ Server WorldInstance knockback snapshot synchronization > syncs one PvP impulse without post-hit XZ corrections (sprint=false, falling=false)  603ms
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement
+[server] world lock acquired world=anarchy mode=anarchy pid=41478 port=0
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement
+[server] database: disabled
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement
+[server] world created: anarchy at /tmp/fc-bow-timeline-dftlAa/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement
+[server] player joined: Archer (fcb36c2b-e9be-495a-afd5-911919b26463) conn=[lab] fp=[lab]
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement
+[server] world lock released world=anarchy pid=41478
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts action before a four-command backlog boundary without inflating charge
+[server] world lock acquired world=anarchy mode=anarchy pid=41478 port=0
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts action before a four-command backlog boundary without inflating charge
+[server] database: disabled
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts action before a four-command backlog boundary without inflating charge
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts action before a four-command backlog boundary without inflating charge
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts action before a four-command backlog boundary without inflating charge
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts action before a four-command backlog boundary without inflating charge
+[server] world created: anarchy at /tmp/fc-bow-timeline-8ODgPE/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts action before a four-command backlog boundary without inflating charge
+[server] player joined: Archer (13f62996-6f00-4edc-9726-50ba1dc36d3e) conn=[lab] fp=[lab]
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts action before a four-command backlog boundary without inflating charge
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts action before a four-command backlog boundary without inflating charge
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts action before a four-command backlog boundary without inflating charge
+[server] world lock released world=anarchy pid=41478
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when the render release reaches the server before the next use=false input
+[server] world lock acquired world=anarchy mode=anarchy pid=41478 port=0
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when the render release reaches the server before the next use=false input
+[server] database: disabled
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when the render release reaches the server before the next use=false input
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when the render release reaches the server before the next use=false input
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when the render release reaches the server before the next use=false input
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when the render release reaches the server before the next use=false input
+[server] world created: anarchy at /tmp/fc-bow-timeline-XFoiVu/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when the render release reaches the server before the next use=false input
+[server] player joined: Archer (fd67b96f-7d0a-4b2e-b7ba-8fa9fbe03a75) conn=[lab] fp=[lab]
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when the render release reaches the server before the next use=false input
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when the render release reaches the server before the next use=false input
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when the render release reaches the server before the next use=false input
+[server] world lock released world=anarchy pid=41478
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when use=false input was sent before the render edge was consumed
+[server] world lock acquired world=anarchy mode=anarchy pid=41478 port=0
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when use=false input was sent before the render edge was consumed
+[server] database: disabled
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when use=false input was sent before the render edge was consumed
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when use=false input was sent before the render edge was consumed
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when use=false input was sent before the render edge was consumed
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when use=false input was sent before the render edge was consumed
+[server] world created: anarchy at /tmp/fc-bow-timeline-wcyeN0/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when use=false input was sent before the render edge was consumed
+[server] player joined: Archer (99b9b89d-36f9-4821-b317-b1acccde13bc) conn=[lab] fp=[lab]
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when use=false input was sent before the render edge was consumed
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when use=false input was sent before the render edge was consumed
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns once when use=false input was sent before the render edge was consumed
+[server] world lock released world=anarchy pid=41478
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns 20/20 releases across deterministic 180 FPS render phases
+[server] world lock acquired world=anarchy mode=anarchy pid=41478 port=0
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns 20/20 releases across deterministic 180 FPS render phases
+[server] database: disabled
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns 20/20 releases across deterministic 180 FPS render phases
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns 20/20 releases across deterministic 180 FPS render phases
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns 20/20 releases across deterministic 180 FPS render phases
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns 20/20 releases across deterministic 180 FPS render phases
+[server] world created: anarchy at /tmp/fc-bow-timeline-3LCGx2/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns 20/20 releases across deterministic 180 FPS render phases
+[server] player joined: Archer (222b4d08-2ffc-425a-a5a1-cd04b24ed563) conn=[lab] fp=[lab]
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns 20/20 releases across deterministic 180 FPS render phases
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns 20/20 releases across deterministic 180 FPS render phases
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > spawns 20/20 releases across deterministic 180 FPS render phases
+[server] world lock released world=anarchy pid=41478
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts an action that arrives after its release boundary and survives a later slot switch
+[server] world lock acquired world=anarchy mode=anarchy pid=41478 port=0
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts an action that arrives after its release boundary and survives a later slot switch
+[server] database: disabled
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts an action that arrives after its release boundary and survives a later slot switch
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts an action that arrives after its release boundary and survives a later slot switch
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts an action that arrives after its release boundary and survives a later slot switch
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts an action that arrives after its release boundary and survives a later slot switch
+[server] world created: anarchy at /tmp/fc-bow-timeline-fi4iW2/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts an action that arrives after its release boundary and survives a later slot switch
+[server] player joined: Archer (7ccac0f3-4038-46cf-88cc-5d76267f7fdf) conn=[lab] fp=[lab]
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts an action that arrives after its release boundary and survives a later slot switch
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts an action that arrives after its release boundary and survives a later slot switch
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts an action that arrives after its release boundary and survives a later slot switch
+[server] world lock released world=anarchy pid=41478
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts a render-frame release between input ticks from the latest authoritative boundary
+[server] world lock acquired world=anarchy mode=anarchy pid=41478 port=0
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts a render-frame release between input ticks from the latest authoritative boundary
+[server] database: disabled
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts a render-frame release between input ticks from the latest authoritative boundary
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts a render-frame release between input ticks from the latest authoritative boundary
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts a render-frame release between input ticks from the latest authoritative boundary
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts a render-frame release between input ticks from the latest authoritative boundary
+[server] world created: anarchy at /tmp/fc-bow-timeline-dU2NYt/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts a render-frame release between input ticks from the latest authoritative boundary
+[server] player joined: Archer (956792bc-f00c-4756-951a-32b34e27901b) conn=[lab] fp=[lab]
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts a render-frame release between input ticks from the latest authoritative boundary
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts a render-frame release between input ticks from the latest authoritative boundary
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > accepts a render-frame release between input ticks from the latest authoritative boundary
+[server] world lock released world=anarchy pid=41478
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > rejects slot mismatch, future/too-old timelines, and duplicate damage/ammo side effects
+[server] world lock acquired world=anarchy mode=anarchy pid=41478 port=0
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > rejects slot mismatch, future/too-old timelines, and duplicate damage/ammo side effects
+[server] database: disabled
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > rejects slot mismatch, future/too-old timelines, and duplicate damage/ammo side effects
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > rejects slot mismatch, future/too-old timelines, and duplicate damage/ammo side effects
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > rejects slot mismatch, future/too-old timelines, and duplicate damage/ammo side effects
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > rejects slot mismatch, future/too-old timelines, and duplicate damage/ammo side effects
+[server] world created: anarchy at /tmp/fc-bow-timeline-sI7ZwF/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > rejects slot mismatch, future/too-old timelines, and duplicate damage/ammo side effects
+[server] player joined: Archer (0f08b10a-fd01-4d8a-8323-aefa53ed30ee) conn=[lab] fp=[lab]
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > rejects slot mismatch, future/too-old timelines, and duplicate damage/ammo side effects
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > rejects slot mismatch, future/too-old timelines, and duplicate damage/ammo side effects
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > rejects slot mismatch, future/too-old timelines, and duplicate damage/ammo side effects
+[server] world lock released world=anarchy pid=41478
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > bounds an action that never receives its command boundary
+[server] world lock acquired world=anarchy mode=anarchy pid=41478 port=0
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > bounds an action that never receives its command boundary
+[server] database: disabled
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > bounds an action that never receives its command boundary
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > bounds an action that never receives its command boundary
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > bounds an action that never receives its command boundary
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > bounds an action that never receives its command boundary
+[server] world created: anarchy at /tmp/fc-bow-timeline-poHnSs/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > bounds an action that never receives its command boundary
+[server] player joined: Archer (4fb5fcfd-2cb3-4205-b1cb-0afaccecd940) conn=[lab] fp=[lab]
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > bounds an action that never receives its command boundary
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > bounds an action that never receives its command boundary
+[server] world saved
+
+stdout | tests/server/bow-pvp-timeline.test.ts > sequenced bow release timeline > bounds an action that never receives its command boundary
+[server] world lock released world=anarchy pid=41478
+
+ ✓ tests/server/bow-pvp-timeline.test.ts (9 tests) 1702ms
+   ✓ sequenced bow release timeline > recovers post-physics boundary origin while preserving captured fast aim after later movement  349ms
+ ✓ tests/lighting-jobs.test.ts (6 tests) 1939ms
+   ✓ localized lighting jobs > does not full-recompute every overlapping chunk sky for one interior break  422ms
+   ✓ localized lighting jobs > settles lava emitter light without remesh churn after the flood completes  620ms
+ ✓ tests/lighting-height-256.test.ts (24 tests) 1944ms
+   ✓ height256 lighting integration > has no direct sky under a Y200 roof but admits lateral sky through its side  411ms
+ ✓ tests/server/lighting-columns.test.ts (2 tests) 1418ms
+   ✓ preserves overworld light after spill, growth and source changes  783ms
+   ✓ preserves nether light after spill, growth and source changes  632ms
+ ↓ tests/server/megacoin-gameplay.integration.test.ts (12 tests | 12 skipped)
+ ✓ tests/lighting-physics-interaction.test.ts (8 tests) 245ms
+stdout | tests/server/pvp-game-feel-integration.test.ts > PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn
+[server] world lock acquired world=anarchy mode=anarchy pid=41638 port=0
+
+stdout | tests/server/pvp-game-feel-integration.test.ts > PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn
+[server] database: disabled
+
+stdout | tests/server/pvp-game-feel-integration.test.ts > PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pvp-game-feel-integration.test.ts > PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn
+[server] world saved
+
+stdout | tests/server/pvp-game-feel-integration.test.ts > PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn
+[server] world saved
+
+stdout | tests/server/pvp-game-feel-integration.test.ts > PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn
+[server] world created: anarchy at /tmp/fc-feel-int-LEQI73/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pvp-game-feel-integration.test.ts > PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn
+[server] player joined: FighterA (58076932-248c-442f-a81f-cb377b7ee80c) conn=[lab] fp=[lab]
+[server] player joined: FighterB (30932dd8-84e3-4de1-a822-57a62f9118cb) conn=[lab] fp=[lab]
+[server] player joined: SpectatorObs (f4c2f27c-ac74-47f9-b225-84ad989d82e1) conn=[lab] fp=[lab]
+
+stdout | tests/server/pvp-game-feel-integration.test.ts > PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn
+[server] world saved
+
+stdout | tests/server/pvp-game-feel-integration.test.ts > PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn
+[server] world saved
+
+stdout | tests/server/pvp-game-feel-integration.test.ts > PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn
+[server] world lock released world=anarchy pid=41638
+
+ ✓ tests/server/pvp-game-feel-integration.test.ts (3 tests) 498ms
+   ✓ PvP Combat Game Feel & Feedback Integration (Stage 4) > handles simultaneous trade, out-of-order & duplicate responses, miss/immune/partial/block/peaceful, mob hit, death & respawn  433ms
+ ✓ tests/server/buyer.test.ts (41 tests) 412ms
+ ✓ tests/server/player-replication.test.ts (10 tests) 160ms
+ ✓ tests/player-command-queue.test.ts (30 tests) 127ms
+stdout | tests/knockback-prediction.test.ts > Knockback movement prediction (Stage 1 Task #1) > eliminates the 8 extra post-knockback XZ corrections in the kb scenario
+[corrDiag:first] KEEP THIS DUMP — first positional correction this session
+[corrDiag] seq=9 lastAck=8 gap=1 tick=10 tickGap=11 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=9.6296 walkStep=0.2806
+SEQ:
+  snapshot.inputSeq=9 currentClientSeq=11 lastAckedSeq=8
+  pendingSeqs=[9,10,11] pending=3
+  lastInputSeq semantics: latest movement state, NOT a unique physics tick id
+TIMING:
+  clientSent=— serverRecv=— serverSim=— serverSend=— clientRecv=— apply=639.2
+PHYSICS:
+  snapshot.physicsTicks=1 tickClock.physicsTicksThisLoop=1 serverTickNumber=10 lastStateTick=-1
+  lastAckedServerTick=9 simTicks=1 extraTicks=0 seqGap=1
+  extraAssignSite=inspectPredictedPlayer fallback: extraTicks = comparableExtraTicks(physicsTicks, seqGap)
+  extra is NOT max(0, physicsTicks-seqGap); that old formula=max(0, 1-1)=0 (live extra=0 EQUALS old formula)
+  tickGap=serverTick-lastStateTick uses last *received* player_state, not last reconciled checkpoint
+  pendingSlotOverwrites=0 (latest-only queue between tickOnline flushes)
+  comparePath=history[N]  compare exactly history[N]
+INPUT:
+  forward=0 right=0 jump=false sneak=false sprint=false descend=false flySprint=false yaw=0.0000 pitch=0.0000 seq=9
+APPLIED INPUT TIMELINE (server physics ticks, not latest inputSeq only):
+  MISSING (older server or no appliedTicks on snapshot)
+CLIENT PRED TIMELINE (unacked):
+  pred=9:seq=9 pred=10:seq=10 pred=11:seq=11
+CLIENT POSE:
+  checkpoint 0.500 1.000 0.500 v=0.000 0.000 0.000 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  history[N] 0.500 1.000 0.500 v=0.000 0.000 0.000 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  comparable 0.500 1.000 0.500 v=0.000 0.000 0.000 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  live      0.500 1.000 0.500 v=0.000 0.000 0.000 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  livePrev 0.500 1.000 0.500
+  checkpoint y/vy=1.000/0.000 comparable y/vy=1.000/0.000 server y/vy=1.000/5.360
+SERVER POSE:
+  snapshot  0.500 1.000 0.500 v=0.000 5.360 8.000 ground=true sneak=false sprint=false fly=false
+DIFF (comparable vs snapshot):
+  dx=0.000 dy=0.000 dz=0.000 distance=0.000
+  dvx=0.000 dvy=5.360 dvz=8.000
+  firstDiff=vy rawHistoryFirstDiff=vy rawXz=0.000
+FLIGHT:
+  localAllowed=false scratchAllowed=false snapshotGamemode=survival
+  checkpointFlying=false predictedFlying=false snapshotFlying=false
+STATE:
+  hist ground/fly/sneak/sprint/jumpHeld/kb=true/false/false/false/false/false
+  snap ground/fly/sneak/sprint/kb=true/false/false/false/true
+  live ground/fly/sneak/sprint/jumpHeld/kb=true/false/false/false/false/false
+WORLD:
+  feet=Воздух below=Камень ahead=Воздух
+  aabb=0,0,0:Камень|0,1,0:Воздух|0,2,0:Воздух chunk=0,0 loaded=—
+  worldRevision=mutationMarks=— (client VoxelWorld; server revision is not on the snapshot)
+  blockMs=-1 chunkMs=-1
+  visibility=— ticksThisFrame=0
+CATEGORY: D xyz match, velocity differs (should be soft, not pose corr)
+  why A missed player_state / timing (tick gap)
+
+stdout | tests/knockback-prediction.test.ts > Knockback movement prediction (Stage 1 Task #1) > handles all benchmark scenarios (track, kb, jump, trade, combo) with zero post-KB XZ drift
+[corrDiag] seq=9 lastAck=8 gap=1 tick=10 tickGap=11 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=12.0622 walkStep=0.2806
+[corrDiag] seq=9 lastAck=8 gap=1 tick=10 tickGap=11 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=12.0622 walkStep=0.2806
+[corrDiag] seq=9 lastAck=8 gap=1 tick=10 tickGap=11 physicsTicks=1 extra=0 path=history[N] firstDiff=vx rawDiff=vx reject=speed xz=0.0000 y=0.0000 speed=11.3747 walkStep=0.2806
+[corrDiag] seq=9 lastAck=8 gap=1 tick=10 tickGap=11 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=12.0622 walkStep=0.2806
+[corrDiag] seq=20 lastAck=19 gap=1 tick=21 tickGap=22 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=11.9995 walkStep=0.2806
+[corrDiag] seq=31 lastAck=30 gap=1 tick=32 tickGap=33 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=11.9992 walkStep=0.2806
+
+stdout | tests/knockback-prediction.test.ts > Knockback movement prediction (Stage 1 Task #1) > prevents double impulse on duplicate ACKs (both serverTick and ackSeq paths)
+[corrDiag] seq=1 lastAck=-1 gap=2 tick=1 tickGap=2 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=9.6296 walkStep=0.2806
+
+stdout | tests/knockback-prediction.test.ts > Knockback movement prediction (Stage 1 Task #1) > matches server physics across water, cobweb, teleport/epoch change, and death/respawn
+[corrDiag] seq=5 lastAck=4 gap=1 tick=6 tickGap=7 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=11.2181 walkStep=0.2806
+[corrDiag] seq=5 lastAck=4 gap=1 tick=6 tickGap=7 physicsTicks=1 extra=0 path=history[N] firstDiff=vy rawDiff=vy reject=speed xz=0.0000 y=0.0000 speed=9.9806 walkStep=0.2806
+
+ ✓ tests/knockback-prediction.test.ts (7 tests) 120ms
+ ✓ tests/server/economy.test.ts (17 tests) 480ms
+   ✓ EconomyService > reloads and trims the encoded history without losing a pair or repeating an id  410ms
+ ✓ tests/server/scene-frame.test.ts (2 tests) 19ms
+stdout | tests/prediction-invariant.test.ts > prediction live-state invariant > correction restores the checkpoint and replays only remaining pending commands
+[corrDiag:first] KEEP THIS DUMP — first positional correction this session
+[corrDiag] seq=1 lastAck=-1 gap=2 tick=1 tickGap=2 physicsTicks=1 extra=0 path=history[N] firstDiff=x rawDiff=x reject=xz xz=0.2647 y=0.0000 speed=5.2947 walkStep=0.2806
+SEQ:
+  snapshot.inputSeq=1 currentClientSeq=2 lastAckedSeq=-1
+  pendingSeqs=[1,2] pending=2
+  lastInputSeq semantics: latest movement state, NOT a unique physics tick id
+TIMING:
+  clientSent=— serverRecv=— serverSim=— serverSend=— clientRecv=— apply=531.0
+PHYSICS:
+  snapshot.physicsTicks=1 tickClock.physicsTicksThisLoop=1 serverTickNumber=1 lastStateTick=-1
+  lastAckedServerTick=0 simTicks=1 extraTicks=0 seqGap=2
+  extraAssignSite=inspectPredictedPlayer fallback: extraTicks = comparableExtraTicks(physicsTicks, seqGap)
+  extra is NOT max(0, physicsTicks-seqGap); that old formula=max(0, 1-2)=0 (live extra=0 EQUALS old formula)
+  tickGap=serverTick-lastStateTick uses last *received* player_state, not last reconciled checkpoint
+  pendingSlotOverwrites=0 (latest-only queue between tickOnline flushes)
+  comparePath=history[N]  compare exactly history[N]
+INPUT:
+  forward=1 right=0 jump=false sneak=false sprint=false descend=false flySprint=false yaw=0.0000 pitch=0.0000 seq=1
+APPLIED INPUT TIMELINE (server physics ticks, not latest inputSeq only):
+  MISSING (older server or no appliedTicks on snapshot)
+CLIENT PRED TIMELINE (unacked):
+  pred=1:seq=1 pred=2:seq=2
+CLIENT POSE:
+  checkpoint 0.500 1.000 0.500 v=0.000 0.000 0.000 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  history[N] 0.500 1.000 0.313 v=0.000 0.000 -3.744 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  comparable 0.500 1.000 0.313 v=0.000 0.000 -3.744 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  live      0.500 1.000 0.063 v=0.000 0.000 -4.990 ground=true sneak=false sprint=false fly=false jumpHeld=false
+  livePrev 0.500 1.000 0.313
+  checkpoint y/vy=1.000/0.000 comparable y/vy=1.000/0.000 server y/vy=1.000/0.000
+SERVER POSE:
+  snapshot  0.687 1.000 0.500 v=3.744 0.000 0.000 ground=true sneak=false sprint=false fly=false
+DIFF (comparable vs snapshot):
+  dx=0.187 dy=0.000 dz=0.187 distance=0.265
+  dvx=3.744 dvy=0.000 dvz=3.744
+  firstDiff=x rawHistoryFirstDiff=x rawXz=0.265
+FLIGHT:
+  localAllowed=false scratchAllowed=false snapshotGamemode=survival
+  checkpointFlying=false predictedFlying=false snapshotFlying=false
+STATE:
+  hist ground/fly/sneak/sprint/jumpHeld/kb=true/false/false/false/false/false
+  snap ground/fly/sneak/sprint/kb=true/false/false/false/undefined
+  live ground/fly/sneak/sprint/jumpHeld/kb=true/false/false/false/false/false
+WORLD:
+  feet=Воздух below=Камень ahead=Воздух
+  aabb=0,0,0:Камень|0,1,0:Воздух|0,2,0:Воздух chunk=0,0 loaded=—
+  worldRevision=mutationMarks=— (client VoxelWorld; server revision is not on the snapshot)
+  blockMs=-1 chunkMs=-1
+  visibility=— ticksThisFrame=0
+CATEGORY: A/B one walk-step: history[N] is one physics step from snapshot
+  why A missed player_state / timing (tick gap); B extra predicted walk step vs latest-input server tick
+
+ ✓ tests/prediction-invariant.test.ts (8 tests) 37ms
+ ✓ tests/prediction-timeline.test.ts (8 tests) 31ms
+ ✓ tests/build-compatibility.test.ts (2 tests) 7ms
+ ✓ tests/melee-frame.test.ts (10 tests) 99ms
+ ✓ tests/server/block-frame.test.ts (2 tests) 13ms
+ ✓ tests/melee-action-intent.test.ts (8 tests) 16ms
+ ✓ tests/combat-pose-history.test.ts (7 tests) 9ms
+ ✓ tests/server/simulation-store.test.ts (1 test) 7ms
+ ✓ tests/server/column-budget.test.ts (2 tests) 18ms
+
+ Test Files  28 passed | 1 skipped (29)
+      Tests  328 passed | 12 skipped (340)
+   Start at  19:54:33
+   Duration  74.04s (transform 6.69s, setup 7.74s, collect 13.48s, tests 44.00s, environment 7ms, prepare 2.46s)
+

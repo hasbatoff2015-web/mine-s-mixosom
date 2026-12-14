@@ -1,0 +1,7 @@
+tag=$1; shift
+for pair in "$@"; do
+ profile=${pair%:*}; n=${pair#*:}; f=$tag-$profile$n${RADIUS:+-r$RADIUS}
+ echo "$(date +%T) $f" >>$R/runs
+ timeout 150 node --max-old-space-size=2280 .local/$tag-ws.mjs "$profile" "$n" "${TIME:-5}" "$A/ws/$f.json" "${MODE:-anarchy}" >"$R/$f" 2>&1
+ echo "$f $?" >>$R/runs
+done

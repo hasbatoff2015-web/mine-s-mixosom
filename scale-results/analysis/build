@@ -1,0 +1,1 @@
+node_modules/.bin/esbuild --sourcefile=profile.ts --loader=ts --platform=node --format=esm --packages=external --bundle --target=node20 --outfile=.local/$1.mjs < "$2"

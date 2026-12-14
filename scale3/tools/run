@@ -1,0 +1,8 @@
+tag=$1;shift
+for pair in "$@"; do
+ profile=${pair%:*}; n=${pair#*:}; f=${KEY:-$tag}-$profile$n
+ echo "$(date +%T) $f" >>$H/runs
+ timeout 240 node --max-old-space-size=2280 .local/$tag-ws.mjs "$profile" "$n" "${TIME:-8}" "$B/ws/$f.json" "${MODE:-anarchy}" >"$H/$f" 2>&1
+ echo "$f $?" >>$H/runs
+ if [ -e "$B/ws/$f.json.cpuprofile" ]; then mv "$B/ws/$f.json.cpuprofile" "$B/profiles/$f.cpuprofile";fi
+done

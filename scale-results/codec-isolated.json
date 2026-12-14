@@ -1,0 +1,201 @@
+{
+  "maxCoord": 0.00012094576278443014,
+  "maxAngle": 0.00002441406250000555,
+  "out": [
+    {
+      "name": "original",
+      "bytes": 300457,
+      "reps": 150,
+      "encodeMs": 1.7495401533333323,
+      "decodeMs": 1.6148666733333328,
+      "cpu": {
+        "user": 422716,
+        "system": 85363
+      },
+      "heapChange": 12870208,
+      "rss": 116502528
+    },
+    {
+      "name": "original-deflate",
+      "bytes": 15919,
+      "reps": 150,
+      "encodeMs": 3.4635066133333323,
+      "decodeMs": 2.186976626666668,
+      "cpu": {
+        "user": 803715,
+        "system": 113681
+      },
+      "heapChange": -15596128,
+      "rss": 148938752
+    },
+    {
+      "name": "original-v8",
+      "bytes": 221797,
+      "reps": 150,
+      "encodeMs": 0.8655348133333337,
+      "decodeMs": 1.8208209733333327,
+      "cpu": {
+        "user": 439677,
+        "system": 21368
+      },
+      "heapChange": 20122304,
+      "rss": 206479360
+    },
+    {
+      "name": "public",
+      "bytes": 76448,
+      "reps": 150,
+      "encodeMs": 0.39771151999999954,
+      "decodeMs": 0.3266807333333357,
+      "cpu": {
+        "user": 103691,
+        "system": 11582
+      },
+      "heapChange": 10301608,
+      "rss": 208183296
+    },
+    {
+      "name": "public-deflate",
+      "bytes": 8325,
+      "reps": 150,
+      "encodeMs": 1.532068026666666,
+      "decodeMs": 0.592662886666667,
+      "cpu": {
+        "user": 270265,
+        "system": 38658
+      },
+      "heapChange": -29803104,
+      "rss": 239902720
+    },
+    {
+      "name": "public-v8",
+      "bytes": 56497,
+      "reps": 150,
+      "encodeMs": 0.17399214666666618,
+      "decodeMs": 0.32651013333333445,
+      "cpu": {
+        "user": 74998,
+        "system": 116
+      },
+      "heapChange": 19669504,
+      "rss": 240033792
+    },
+    {
+      "name": "compact",
+      "bytes": 51848,
+      "reps": 150,
+      "encodeMs": 0.24909228666666725,
+      "decodeMs": 0.5166688000000007,
+      "cpu": {
+        "user": 107747,
+        "system": 7494
+      },
+      "heapChange": 27444768,
+      "rss": 254189568
+    },
+    {
+      "name": "compact-deflate",
+      "bytes": 5292,
+      "reps": 150,
+      "encodeMs": 0.888956686666664,
+      "decodeMs": 0.6891613666666672,
+      "cpu": {
+        "user": 261545,
+        "system": 47927
+      },
+      "heapChange": -27167280,
+      "rss": 279093248
+    },
+    {
+      "name": "compact-v8",
+      "bytes": 33397,
+      "reps": 150,
+      "encodeMs": 0.11460517999999865,
+      "decodeMs": 0.2390682133333333,
+      "cpu": {
+        "user": 53478,
+        "system": 2
+      },
+      "heapChange": 15824144,
+      "rss": 279093248
+    },
+    {
+      "name": "quantized",
+      "bytes": 47066,
+      "reps": 150,
+      "encodeMs": 0.21776253333333442,
+      "decodeMs": 0.24727969333333022,
+      "cpu": {
+        "user": 66156,
+        "system": 3731
+      },
+      "heapChange": 23601416,
+      "rss": 280141824
+    },
+    {
+      "name": "quantized-deflate",
+      "bytes": 4072,
+      "reps": 150,
+      "encodeMs": 0.5972529466666614,
+      "decodeMs": 0.34956669333333895,
+      "cpu": {
+        "user": 151058,
+        "system": 1020
+      },
+      "heapChange": -31288176,
+      "rss": 281059328
+    },
+    {
+      "name": "quantized-v8",
+      "bytes": 30796,
+      "reps": 150,
+      "encodeMs": 0.10491481333333165,
+      "decodeMs": 0.22942050666666547,
+      "cpu": {
+        "user": 46228,
+        "system": 4456
+      },
+      "heapChange": 14625504,
+      "rss": 281583616
+    },
+    {
+      "name": "delta",
+      "bytes": 14348,
+      "reps": 150,
+      "encodeMs": 0.11946183333332859,
+      "decodeMs": 0.05574422000000292,
+      "cpu": {
+        "user": 26180,
+        "system": 187
+      },
+      "heapChange": 6548776,
+      "rss": 282370048
+    },
+    {
+      "name": "delta-deflate",
+      "bytes": 4486,
+      "reps": 150,
+      "encodeMs": 0.31429595333333055,
+      "decodeMs": 0.08524246000000252,
+      "cpu": {
+        "user": 58974,
+        "system": 1810
+      },
+      "heapChange": 7055560,
+      "rss": 283156480
+    },
+    {
+      "name": "delta-v8",
+      "bytes": 9507,
+      "reps": 150,
+      "encodeMs": 0.01997164666666625,
+      "decodeMs": 0.040955753333328175,
+      "cpu": {
+        "user": 9152,
+        "system": 138
+      },
+      "heapChange": 4338040,
+      "rss": 283942912
+    }
+  ]
+}

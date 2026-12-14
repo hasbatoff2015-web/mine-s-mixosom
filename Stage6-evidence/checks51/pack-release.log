@@ -1,0 +1,14 @@
+7a688a87f52767ea7bd499855eb92a0322d99856
+npm run pack:release
+
+> frontier-cubes-alpha@0.1.0 pack:release
+> node scripts/release-ops.mjs pack
+
+release 7a688a87f527
+/tmp/a6/7a688a87/release/7a688a87f527
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+exit=0

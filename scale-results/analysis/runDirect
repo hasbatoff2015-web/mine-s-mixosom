@@ -1,0 +1,6 @@
+set -e
+bash $D/build "$1" $D/direct.ts
+export TAG=$1 VER=F PACE=1 SAMPLES=100
+for n in ${COUNTS:-100}; do
+ taskset -c 2 node .local/$1.mjs $n >$D/$1-$n 2>&1
+done

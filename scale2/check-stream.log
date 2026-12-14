@@ -1,0 +1,36 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+ ❯ tests/lighting-edit-queue.test.ts (8 tests | 1 failed | 7 skipped) 9119ms
+   ↓ edit light queue > documents that the removed 80 ms quiet hold blocks a 20 TPS stream
+   ↓ edit light queue > coalesces overlapping edits and keeps distant edits apart
+   ↓ edit light queue > keeps mesh light on the last commit while a new edit arrives mid-flood
+   × edit light queue > commits during a 20 TPS edit stream at 60 FPS and at 30 FPS 9116ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ↓ edit light queue > still commits while edits arrive at 30 FPS
+   ↓ edit light queue > propagates a deferred source across cardinal and diagonal chunk borders
+   ↓ edit light queue > does not relight every loaded chunk for edits inside one chunk
+   ↓ edit light queue > leaves immediate server lighting off the deferred queue
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/lighting-edit-queue.test.ts > edit light queue > commits during a 20 TPS edit stream at 60 FPS and at 30 FPS
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/lighting-edit-queue.test.ts:148:3
+    146|   });
+    147| 
+    148|   it('commits during a 20 TPS edit stream at 60 FPS and at 30 FPS', ()…
+       |   ^
+    149|     expect(WORLD_LIGHT_BUDGET_MS).toBe(2);
+    150|     const reference = preparePlatform('queue-stream');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
+   Start at  18:46:12
+   Duration  15.03s (transform 3.46s, setup 3.44s, collect 1.55s, tests 9.12s, environment 0ms, prepare 220ms)
+

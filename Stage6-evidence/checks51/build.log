@@ -1,0 +1,34 @@
+7a688a87f52767ea7bd499855eb92a0322d99856
+npm run build
+
+> frontier-cubes-alpha@0.1.0 prebuild
+> node scripts/generate-player-skins.mjs
+
+[player-skins] 65 PNG, 64 player, 1 npc, 0 ambiguous model
+[player-skins] rarity metadata covers 64 player skins
+[player-skins] unchanged /tmp/a6/7a688a87/src/player/appearance/generatedPlayerSkins.ts
+
+> frontier-cubes-alpha@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v7.3.6 building client environment for production...
+<script src="/sdk.js"> in "/index.html" can't be bundled without type="module" attribute
+transforming...
+✓ 409 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     1.00 kB │ gzip:   0.55 kB
+dist/assets/index-BwQrE_r7.css    167.69 kB │ gzip:  30.73 kB
+dist/assets/index-CJDGv14b.js   1,983.18 kB │ gzip: 566.17 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 55.76s
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+exit=0

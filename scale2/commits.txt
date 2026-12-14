@@ -1,0 +1,14 @@
+aa5e8b8e717fd284cdbd3ebae58ff5d5717bc1a8 Document measured v5 economics, workload limits and reproducible capacity checks
+0306fdc526bcf2963b4b9259cac1ceae28c68f63 Reuse light unlock set and resolve the active chunk before sorting streaming jobs
+af274c97e5eb3e4dc05556a35abb30f0614f0e14 Reuse horizontal skylight neighbors and skip propagation that cannot raise a light level
+436d4cfef223df231bd131b8caf02fb2a5ef0816 Check the existing announcement geometry dependency and its shared constants at the simulation boundary
+17256f5ae5f78ea0f9e31cba1fd7353128c6825f Synchronize independent world sample windows and count compact block rows by decoded type
+c1abd08d0a9642676d4cc779f3218ea80e178900 Avoid unused per-voxel timestamps, repeated chunk keys and state reads on full collision cubes
+ea05002893cc683a12cccac1f09ad327f6dffa9a Coalesce ordered block rows with a WS barrier, retaining batch and single edit effects
+6df88aadfe95f87dcf06f44397376c2d142540f2 Pack owner checkpoints and diagnostic ticks without dropping extensions, export paired browser samples
+7c9fb6844fcb057bea9ad4223d48e1b9de448a8d Index entity snapshots once per dimension, bundle viewer marks and reuse public encodings
+b49f622f353fb3ec3f57a8cf737e5221980970b3 Reuse vertical lattice interpolants without changing terrain noise or RNG order
+a55bb13b30a878d6eba04b66f070f4c599a94131 Exercise three daily activity distributions with real WS mining, transfers, reconnects and separate generator counters
+f13faf12821608941bab78cedea96b3334d2d5e5 Share public delta buffers by exact spatial membership across partially overlapping crowds
+4be155e2f0d548dce2c74f57ba9288a663ce1cf5 Negotiate lossless binary player frames with atomic recovery and v5 JSON fallback
+cae93f9b028b5eb72f495c378a329bcf39fe0ed7 Compare lossless hybrid pose records, tuple JSON and deflate on the same captured v5 stream

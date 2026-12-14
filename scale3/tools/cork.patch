@@ -1,0 +1,56 @@
+diff --git a/server/AnarchyServer.ts b/server/AnarchyServer.ts
+index 23549f87..e1c25f13 100644
+--- a/server/AnarchyServer.ts
++++ b/server/AnarchyServer.ts
+@@ -54,7 +54,7 @@ function readyLabel(mode: ServerConfig['serverMode']): string {
+ }
+ 
+ class WsSink implements ConnectedSink {
+-  constructor(private readonly socket: WebSocket, readonly stateStream?: 1, readonly poseCodec?: 1, readonly sceneCodec?: 1, readonly blockCodec?: 1) {}
++  constructor(private readonly socket: WebSocket, readonly stateStream?: 1, readonly poseCodec?: 1, readonly sceneCodec?: 1, readonly blockCodec?: 1, readonly transport?: IncomingMessage['socket']) {}
+ 
+   sendBlock(row: string): void {
+     sendBlockRow(this.socket, row);
+@@ -478,7 +478,7 @@ export class AnarchyServer {
+     }
+     const flight: JoinFlight = { id: this.nextJoinFlight++ };
+     this.pendingJoins.set(socket, flight);
+-    const sink = new WsSink(socket, message.stateStream, message.poseCodec, message.sceneCodec, message.blockCodec);
++    const sink = new WsSink(socket, message.stateStream, message.poseCodec, message.sceneCodec, message.blockCodec, this.socketRequests.get(socket)?.socket);
+     const subjectRate = (identity: { providerUserId: string; proofHash: string }): boolean => {
+       const subjectOk = this.authLimiter.allowVerifiedSubject(identity.providerUserId);
+       const proofOk = this.authLimiter.allowProof(identity.proofHash);
+--- a/server/WorldInstance.ts
++++ b/server/WorldInstance.ts
+@@ -311,6 +311,7 @@
+ const MAX_NEW_CHUNK_GENERATES_PER_SYNC = 2;
+ 
+ export interface ConnectedSink {
++  readonly transport?: { cork(): void; uncork(): void };
+   readonly stateStream?: 1;
+   readonly poseCodec?: 1;
+   readonly sceneCodec?: 1;
+@@ -6679,6 +6680,23 @@
+ 
+   private flushTickNetwork(): void {
+     this.streamColumns();
++    // Keep chunk traffic outside the batch. Coalesce only the synchronous
++    // state pass, preserving WS framing, ordering and per-write limits.
++    const sockets: NonNullable<ConnectedSink['transport']>[] = [];
++    try {
++      for (const player of this.players.values()) {
++        const socket = player.connected && player.sink?.transport;
++        if (!socket) continue;
++        socket.cork();
++        sockets.push(socket);
++      }
++      this.writeTickState();
++    } finally {
++      for (const socket of sockets) socket.uncork();
++    }
++  }
++
++  private writeTickState(): void {
+     this.flushFurnaceLit();
+     const tickClock = {
+           physicsTps: this.lastMeasuredTps,

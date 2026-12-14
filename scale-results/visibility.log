@@ -1,0 +1,570 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > sends WH marks only to the shooter, even when the target is invisible
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > sends WH marks only to the shooter, even when the target is invisible
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > sends WH marks only to the shooter, even when the target is invisible
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > sends WH marks only to the shooter, even when the target is invisible
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > sends WH marks only to the shooter, even when the target is invisible
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > sends WH marks only to the shooter, even when the target is invisible
+[server] world created: anarchy at /tmp/fc-utility-Yb22dA/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > sends WH marks only to the shooter, even when the target is invisible
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > sends WH marks only to the shooter, even when the target is invisible
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > sends WH marks only to the shooter, even when the target is invisible
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > sends WH marks only to the shooter, even when the target is invisible
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save
+[server] world created: anarchy at /tmp/fc-utility-3oVmN7/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command
+[server] world created: anarchy at /tmp/fc-utility-ozqaiF/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rejects a second player on the same canonical bed whether they click head or foot
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rejects a second player on the same canonical bed whether they click head or foot
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rejects a second player on the same canonical bed whether they click head or foot
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rejects a second player on the same canonical bed whether they click head or foot
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rejects a second player on the same canonical bed whether they click head or foot
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rejects a second player on the same canonical bed whether they click head or foot
+[server] world created: anarchy at /tmp/fc-utility-qnGIHl/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rejects a second player on the same canonical bed whether they click head or foot
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rejects a second player on the same canonical bed whether they click head or foot
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rejects a second player on the same canonical bed whether they click head or foot
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > rejects a second player on the same canonical bed whether they click head or foot
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > lets the second player rest after the occupant exits
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > lets the second player rest after the occupant exits
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > lets the second player rest after the occupant exits
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > lets the second player rest after the occupant exits
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > lets the second player rest after the occupant exits
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > lets the second player rest after the occupant exits
+[server] world created: anarchy at /tmp/fc-utility-WR6PtI/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > lets the second player rest after the occupant exits
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > lets the second player rest after the occupant exits
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > lets the second player rest after the occupant exits
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > lets the second player rest after the occupant exits
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > frees the bed when the occupant disconnects
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > frees the bed when the occupant disconnects
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > frees the bed when the occupant disconnects
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > frees the bed when the occupant disconnects
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > frees the bed when the occupant disconnects
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > frees the bed when the occupant disconnects
+[server] world created: anarchy at /tmp/fc-utility-YfG2qx/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > frees the bed when the occupant disconnects
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > frees the bed when the occupant disconnects
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > frees the bed when the occupant disconnects
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > frees the bed when the occupant disconnects
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > occupies the same bed when A uses the foot and B uses the head
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > occupies the same bed when A uses the foot and B uses the head
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > occupies the same bed when A uses the foot and B uses the head
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > occupies the same bed when A uses the foot and B uses the head
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > occupies the same bed when A uses the foot and B uses the head
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > occupies the same bed when A uses the foot and B uses the head
+[server] world created: anarchy at /tmp/fc-utility-jMDzXI/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > occupies the same bed when A uses the foot and B uses the head
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > occupies the same bed when A uses the foot and B uses the head
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > occupies the same bed when A uses the foot and B uses the head
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > occupies the same bed when A uses the foot and B uses the head
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > allows two players to rest on two different beds
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > allows two players to rest on two different beds
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > allows two players to rest on two different beds
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > allows two players to rest on two different beds
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > allows two players to rest on two different beds
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > allows two players to rest on two different beds
+[server] world created: anarchy at /tmp/fc-utility-9Lpp4u/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > allows two players to rest on two different beds
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > allows two players to rest on two different beds
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > allows two players to rest on two different beds
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > allows two players to rest on two different beds
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the head half is broken
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the head half is broken
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the head half is broken
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the head half is broken
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the head half is broken
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the head half is broken
+[server] world created: anarchy at /tmp/fc-utility-gzXVTd/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the head half is broken
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the head half is broken
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the head half is broken
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the head half is broken
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the foot half is broken
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the foot half is broken
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the foot half is broken
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the foot half is broken
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the foot half is broken
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the foot half is broken
+[server] world created: anarchy at /tmp/fc-utility-sxEDPl/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the foot half is broken
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the foot half is broken
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the foot half is broken
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > invalidates rest when the foot half is broken
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > applies sign text only after the playerInteract permission check
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > applies sign text only after the playerInteract permission check
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > applies sign text only after the playerInteract permission check
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > applies sign text only after the playerInteract permission check
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > applies sign text only after the playerInteract permission check
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > applies sign text only after the playerInteract permission check
+[server] world created: anarchy at /tmp/fc-utility-zRyYTp/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > applies sign text only after the playerInteract permission check
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > applies sign text only after the playerInteract permission check
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > applies sign text only after the playerInteract permission check
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > applies sign text only after the playerInteract permission check
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > launches metadata-flight rockets on the server and sends them to another player
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > launches metadata-flight rockets on the server and sends them to another player
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > launches metadata-flight rockets on the server and sends them to another player
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > launches metadata-flight rockets on the server and sends them to another player
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > launches metadata-flight rockets on the server and sends them to another player
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > launches metadata-flight rockets on the server and sends them to another player
+[server] world created: anarchy at /tmp/fc-utility-OIgEbk/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > launches metadata-flight rockets on the server and sends them to another player
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > launches metadata-flight rockets on the server and sends them to another player
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > launches metadata-flight rockets on the server and sends them to another player
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > launches metadata-flight rockets on the server and sends them to another player
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant
+[server] world created: anarchy at /tmp/fc-utility-1Tsyru/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit
+[server] world created: anarchy at /tmp/fc-utility-cqi6ln/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark
+[server] world created: anarchy at /tmp/fc-utility-Db3OGX/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death
+[server] world created: anarchy at /tmp/fc-utility-BkhbMU/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players
+[server] world created: anarchy at /tmp/fc-utility-r4lZQZ/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players
+[server] world lock released world=anarchy pid=55227
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > uses an offhand Totem but never one selected in the main hand
+[server] world lock acquired world=anarchy mode=anarchy pid=55227 port=0
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > uses an offhand Totem but never one selected in the main hand
+[server] database: disabled
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > uses an offhand Totem but never one selected in the main hand
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > uses an offhand Totem but never one selected in the main hand
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > uses an offhand Totem but never one selected in the main hand
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > uses an offhand Totem but never one selected in the main hand
+[server] world created: anarchy at /tmp/fc-utility-iIg9Ok/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > uses an offhand Totem but never one selected in the main hand
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > uses an offhand Totem but never one selected in the main hand
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > uses an offhand Totem but never one selected in the main hand
+[server] world saved
+
+stdout | tests/server/utility-items-authority.test.ts > utility items server authority > uses an offhand Totem but never one selected in the main hand
+[server] world lock released world=anarchy pid=55227
+
+ ✓ tests/server/utility-items-authority.test.ts (18 tests) 27258ms
+   ✓ utility items server authority > sends WH marks only to the shooter, even when the target is invisible  1988ms
+   ✓ utility items server authority > accepts only bounded book edits for the selected book and keeps its metadata in the player save  680ms
+   ✓ utility items server authority > rests on a valid bed, replicates the pose, holds movement and exits on an applied jump command  1562ms
+   ✓ utility items server authority > rejects a second player on the same canonical bed whether they click head or foot  1025ms
+   ✓ utility items server authority > lets the second player rest after the occupant exits  1318ms
+   ✓ utility items server authority > frees the bed when the occupant disconnects  1259ms
+   ✓ utility items server authority > occupies the same bed when A uses the foot and B uses the head  1554ms
+   ✓ utility items server authority > allows two players to rest on two different beds  2150ms
+   ✓ utility items server authority > invalidates rest when the head half is broken  1628ms
+   ✓ utility items server authority > invalidates rest when the foot half is broken  2085ms
+   ✓ utility items server authority > applies sign text only after the playerInteract permission check  1299ms
+   ✓ utility items server authority > launches metadata-flight rockets on the server and sends them to another player  2092ms
+   ✓ utility items server authority > fires WH ammo through the ordinary bow and preserves its projectile variant  2234ms
+   ✓ utility items server authority > marks only after an accepted WH projectile hit, not a cancelled PvP hit  1716ms
+   ✓ utility items server authority > drinks milk through the 32-tick server use and clears every viewer mark  776ms
+   ✓ utility items server authority > consumes only the offhand Totem when both hands hold one and clears WH without a death  810ms
+   ✓ utility items server authority > replicates offhand Totem and delivers one positional activation cue to nearby players  1713ms
+   ✓ utility items server authority > uses an offhand Totem but never one selected in the main hand  1368ms
+ ✓ tests/server/player-replication.test.ts (7 tests) 205ms
+ ✓ tests/player-nameplate.test.ts (13 tests) 695ms
+
+ Test Files  3 passed (3)
+      Tests  38 passed (38)
+   Start at  01:25:39
+   Duration  70.58s (transform 20.96s, setup 11.55s, collect 23.30s, tests 28.16s, environment 2ms, prepare 1.54s)
+

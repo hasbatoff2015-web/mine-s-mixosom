@@ -1,0 +1,10 @@
+echo "$(date +%T) replay" >>$H/runs
+E=$B/stream node_modules/.bin/vite-node .local/pose91.ts >$H/replay.log 2>&1 && BASELINE=$E E=$B python3 $B/tools/pvp.py >$B/compare.log
+echo "replay $?" >>$H/runs
+tail -3 $H/replay.log; head -3 $B/compare.log
+node_modules/.bin/vitest run tests/server/{block-frame,bow-pvp-timeline,column-budget,command-queue-overload,knockback-snapshot-sync,pet-hit-registration,player-replication,pvp-game-feel-integration,scene-frame,lighting-columns,economy,economy-plugin,megacoin-gameplay.integration,simulation-store,buyer}.test.ts tests/{build-compatibility,combat-pose-history,melee-frame,melee-action-intent,player-command-queue,knockback-prediction,prediction-invariant,prediction-timeline,lighting-height-256,lighting-seams,lighting-jobs,lighting-scheduler,lighting-edit-queue,lighting-physics-interaction}.test.ts --maxWorkers=1 --minWorkers=1 >$B/regress.log 2>&1
+echo "regress $?" >>$H/runs
+tail -8 $B/regress.log
+node_modules/.bin/tsc -p scripts/scale >$B/scale-types.log 2>&1
+echo "scale-types $?" >>$H/runs
+D=$H E=$B bash $D/check typecheck:server check:boundaries build build:server build:admin pack:release smoke:server:prod

@@ -1,0 +1,9 @@
+bash $D/build light1 $A/tools/light.ts
+for key in 1 1b 0b; do taskset -c 2 node .local/light${key:0:1}.mjs >$A/light$key.json;done
+python3 - <<'PY'
+import os,json
+for k in ['0','1','1b','0b']:
+ a=json.load(open(os.environ['A']+'/light'+k+'.json'));print(k,[sum(j['times']) for j in a])
+ if k=='0':b=a
+ for i,j in zip(b,a):assert i['digests']==j['digests']
+PY

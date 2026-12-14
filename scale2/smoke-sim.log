@@ -1,0 +1,5 @@
+
+> frontier-cubes-alpha@0.1.0 smoke:sim
+> node --import ./scripts/block-three-register.mjs ./node_modules/vite-node/vite-node.mjs scripts/sim-node-smoke.ts
+
+sim-node-smoke: GameplayKernel, useInteraction, blockGeometry, WorldSnapshot, RandomSource, EntityHost, Vec3 loaded.

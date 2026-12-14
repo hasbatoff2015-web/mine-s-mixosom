@@ -1,0 +1,3 @@
+{"k":0,"before":{"block":0,"health":20},"after":{"block":4,"slot":"diamond_sword","health":17}}
+{"k":1,"before":{"block":4,"slot":"diamond_sword","health":17},"after":{"block":3,"slot":"iron_sword","health":16}}
+{"k":2,"before":{"block":3,"slot":"iron_sword","health":16},"after":{"block":3,"slot":"iron_sword","health":16}}

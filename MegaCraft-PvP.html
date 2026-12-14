@@ -1,0 +1,2070 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MegaCraft Online · Аудит PvP и движения</title>
+<style>
+*{box-sizing:border-box}html{scroll-padding-top:22px}body{font:17px/1.63 system-ui,sans-serif;color:#172d40;background:#f4f6f7;margin:0}header{background:#10283b;color:#fff;padding:44px max(5%,calc((100% - 1300px)/2));border-top:6px solid #23b6a3}header b{font-size:14px;letter-spacing:2px;color:#72e4cd}header div{font-weight:730;font-size:clamp(28px,4vw,47px);line-height:1.16;margin:14px 0 2px}.wrap{max-width:1390px;margin:0 auto;display:grid;grid-template-columns:258px minmax(0,1fr);gap:30px;padding:30px}main{min-width:0;background:white;padding:22px clamp(20px,4vw,58px) 65px;border:1px solid #dfe7ea;border-radius:12px}nav{max-height:96vh;overflow:auto;position:sticky;top:2vh;font-size:14px;line-height:1.38;padding:10px 6px}nav ul{margin:0;padding:0;list-style:none}nav li{margin:.8em 0}nav ul ul{padding-left:12px;border-left:2px solid #ccdce2;font-size:13px;font-weight:400}nav>ul>li>a{color:#14384e;font-weight:700}nav a{text-decoration:none}a{color:#006d70;text-underline-offset:3px;overflow-wrap:anywhere}a:hover{color:#ba4808}h1,h2{line-height:1.23;letter-spacing:-.02em;color:#10364c}h1{font-size:1.78em;border-top:3px solid #158477;padding-top:24px;margin-top:55px}main>h1:first-of-type{margin-top:24px}h2{font-size:1.33em;margin-top:36px}main li{margin:.65em 0}main ul,main ol{padding-left:1.4em}p{margin:.88em 0}pre{white-space:pre-wrap;padding:22px;background:#10283b;color:#c5f9ec;border-radius:9px;font-size:14px}table{border-collapse:collapse;font-size:14.5px;line-height:1.44;text-align:left;width:100%;font-variant-numeric:tabular-nums}th{background:#183c53;color:#fff;text-align:left}td,th{padding:10px 11px;vertical-align:top}td{border-bottom:1px solid #dfe9eb}tr:nth-child(even){background:#f1f7f7}tbody tr:hover{background:#fff5da}.scroll{overflow:auto;margin:22px 0}aside{background:#edf7f5;border:1px solid #bfddd5;border-radius:12px;padding:20px;margin-top:30px}aside h2{margin:0}aside p,aside label{font-size:15px}aside input{accent-color:#00766a;display:block;width:100%}.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 26px}output{color:#07574c;font-weight:700}#bar{height:16px;border-radius:4px;background:#d27744;overflow:hidden}#pass{height:100%;background:#08796f}#answer{margin:18px 0 10px;font-weight:700}
+@media(max-width:950px){.wrap{display:block;padding:12px}nav{position:static;max-height:none}nav ul ul{display:none}header{padding:28px 20px}main{padding:15px}body{font-size:16px}table{min-width:570px}}
+@media print{body{font-size:10pt;background:white}main{padding:0;border:none}nav,aside{display:none}.wrap{display:block;padding:0}header{padding:6px;color:black;background:white}h1,h2{break-after:avoid}h1{margin-top:24px}tr{break-inside:avoid}table{font-size:8pt;min-width:0}td,th{padding:4px}pre,th{color:black;background:#eee}.scroll{overflow:visible}a{text-decoration:none;color:#164851}}
+</style></head>
+<body><header><b>MEGACRAFT ONLINE  /  12.12.2026</b><div>Аудит PvP и движения</div></header>
+<div class="wrap"><nav aria-label="Содержание"><ul>
+<li><a href="#вывод-для-решения-о-разработке"
+id="toc-вывод-для-решения-о-разработке">1. Вывод для решения о
+разработке</a></li>
+<li><a href="#что-делает-java-edition-1.8.9"
+id="toc-что-делает-java-edition-1.8.9">2. Что делает Java Edition
+1.8.9</a>
+<ul>
+<li><a href="#ввод-прицел-и-сервер" id="toc-ввод-прицел-и-сервер">Ввод,
+прицел и сервер</a></li>
+<li><a href="#урон-движение-комбо-и-восприятие"
+id="toc-урон-движение-комбо-и-восприятие">Урон, движение, комбо и
+восприятие</a></li>
+</ul></li>
+<li><a href="#как-проходит-атака-megacraft"
+id="toc-как-проходит-атака-megacraft">3. Как проходит атака
+MegaCraft</a>
+<ul>
+<li><a href="#полная-цепочка-двух-игроков"
+id="toc-полная-цепочка-двух-игроков">Полная цепочка двух
+игроков</a></li>
+<li><a href="#сравнение-ключевых-решений"
+id="toc-сравнение-ключевых-решений">Сравнение ключевых решений</a></li>
+</ul></li>
+<li><a href="#движение-от-первого-лица-и-регистрация"
+id="toc-движение-от-первого-лица-и-регистрация">4. Движение от первого
+лица и регистрация</a>
+<ul>
+<li><a href="#реакция-на-управление" id="toc-реакция-на-управление">4.1.
+Реакция на управление</a></li>
+<li><a href="#позиция-камеры-и-луч-атаки-риск-1"
+id="toc-позиция-камеры-и-луч-атаки-риск-1">4.2. Позиция камеры и луч
+атаки · риск №1</a></li>
+<li><a href="#спринт-и-управление-серией-риск-7"
+id="toc-спринт-и-управление-серией-риск-7">4.3. Спринт и управление
+серией · риск №7</a></li>
+<li><a href="#пересечение-игроков" id="toc-пересечение-игроков">4.4.
+Пересечение игроков</a></li>
+</ul></li>
+<li><a href="#сетевая-синхронизация-и-отбрасывание"
+id="toc-сетевая-синхронизация-и-отбрасывание">5. Сетевая синхронизация и
+отбрасывание</a>
+<ul>
+<li><a href="#почему-после-удара-уводит-камеру-риск-2"
+id="toc-почему-после-удара-уводит-камеру-риск-2">5.1. Почему после удара
+уводит камеру · риск №2</a></li>
+<li><a href="#очереди-пропуски-и-время-жизни-риск-9"
+id="toc-очереди-пропуски-и-время-жизни-риск-9">5.2. Очереди, пропуски и
+время жизни · риск №9</a></li>
+<li><a href="#одновременные-удары" id="toc-одновременные-удары">5.3.
+Одновременные удары</a></li>
+</ul></li>
+<li><a href="#отображение-удалённого-игрока"
+id="toc-отображение-удалённого-игрока">6. Отображение удалённого
+игрока</a>
+<ul>
+<li><a href="#нормальный-режим-и-задержка"
+id="toc-нормальный-режим-и-задержка">6.1. Нормальный режим и
+задержка</a></li>
+<li><a href="#когда-модель-не-соответствует-истории-риск-6"
+id="toc-когда-модель-не-соответствует-истории-риск-6">6.2. Когда модель
+не соответствует истории · риск №6</a></li>
+</ul></li>
+<li><a href="#модель-анимация-и-читаемость"
+id="toc-модель-анимация-и-читаемость">7. Модель, анимация и
+читаемость</a>
+<ul>
+<li><a href="#почему-видимая-часть-тела-не-гарантирует-выбор-риск-5"
+id="toc-почему-видимая-часть-тела-не-гарантирует-выбор-риск-5">7.1.
+Почему видимая часть тела не гарантирует выбор · риск №5</a></li>
+<li><a href="#читаемость-направления-риск-8"
+id="toc-читаемость-направления-риск-8">7.2. Читаемость направления ·
+риск №8</a></li>
+</ul></li>
+<li><a href="#урон-и-обратная-связь" id="toc-урон-и-обратная-связь">8.
+Урон и обратная связь</a>
+<ul>
+<li><a href="#где-заканчивается-попытка-и-начинается-урон"
+id="toc-где-заканчивается-попытка-и-начинается-урон">8.1. Где
+заканчивается попытка и начинается урон</a></li>
+<li><a href="#отдача-клика-и-подтверждение-риск-4"
+id="toc-отдача-клика-и-подтверждение-риск-4">8.2. Отдача клика и
+подтверждение · риск №4</a></li>
+</ul></li>
+<li><a href="#испытания-и-границы-доказательств"
+id="toc-испытания-и-границы-доказательств">9. Испытания и границы
+доказательств</a>
+<ul>
+<li><a href="#метод" id="toc-метод">Метод</a></li>
+<li><a href="#воронка" id="toc-воронка">9.1. Воронка</a></li>
+<li><a href="#частота-атак" id="toc-частота-атак">9.2. Частота
+атак</a></li>
+<li><a href="#совместимость-интерполяции-и-rewind-риск-3"
+id="toc-совместимость-интерполяции-и-rewind-риск-3">9.3. Совместимость
+интерполяции и rewind · риск №3</a></li>
+<li><a href="#стресс-и-движение" id="toc-стресс-и-движение">9.4. Стресс
+и движение</a></li>
+<li><a href="#автотесты-и-диагностика"
+id="toc-автотесты-и-диагностика">9.5. Автотесты и диагностика</a></li>
+</ul></li>
+<li><a href="#что-менять-и-как-проверить-результат"
+id="toc-что-менять-и-как-проверить-результат">10. Что менять и как
+проверить результат</a>
+<ul>
+<li><a href="#три-изменения-с-наибольшим-ожидаемым-эффектом"
+id="toc-три-изменения-с-наибольшим-ожидаемым-эффектом">Три изменения с
+наибольшим ожидаемым эффектом</a></li>
+</ul></li>
+</ul></nav><main><p><strong>12 декабря 2026 · <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/commit/7e8498888a32594474d6e465eb5dfde28d7a6181">main,
+7e849888</a> · Только исследование</strong></p>
+<h1 id="вывод-для-решения-о-разработке">1. Вывод для решения о
+разработке</h1>
+<p><strong>Да, основная причина может быть в движении и
+отображении.</strong> Даже при идеальной доставке игрок на полном
+стрейфе способен видеть противника в центре экрана, а на следующей
+проверке отправить взмах без цели. При 60 FPS и скорости 7 блоков/с в
+проверенном расписании глаза для расчёта удара опережали последнюю
+показанную камеру на <strong>0,467 блока</strong>. Половина ширины цели
+всего <strong>0,30</strong>. После удара клиент также предсказывает
+движение жертвы по другой формуле, чем сервер. Оба эффекта
+воспроизводятся без ошибки в арифметике урона.</p>
+<p>Есть и независимая сетевая причина. На стабильной линии при 60 FPS,
+RTT 60 мс и 10 кликах/с за пять секунд прошли все 50 атак по
+удерживаемой у стены цели. Десять уменьшили здоровье, остальные 40
+пришлись на защитное окно. При RTT 150 мс одна фаза тех же часов дала 50
+отказов по возрасту позы. Это качественно разные ситуации. Ни одна не
+доказывает, что в исходном матче был именно такой пинг.</p>
+<p><strong>Порядок работ по ожидаемому влиянию на жалобы.</strong>
+Важность условна для живого матча, так как его трассы нет. «Высокая» в
+таблице относится к доказанности механизма. Оценки трудоёмкости
+относительные, без обещаний сроков.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>№</th>
+<th>Что чувствует игрок</th>
+<th>Главный механизм</th>
+<th>Уверенность и проверка</th>
+<th>Приоритет · объём</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>«Навёлся, но промах» при собственном движении и повороте</td>
+<td>Клик, камера, глаза и цель взяты в разные моменты</td>
+<td>Высокая, DOM и цикл двух игроков</td>
+<td>P1 · большой</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Рывок после удара, срыв прыжка или продолжения серии</td>
+<td>При восстановлении движения теряется режим отбрасывания</td>
+<td>Высокая, сервер, повтор команд и контрольная пара</td>
+<td>P1 · средний</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Целые серии не доходят до геометрии</td>
+<td>Сумма задержек превышает пять тиков при получении</td>
+<td>Высокая, RTT и перебор фаз. При большом RTT выходит на первое
+место</td>
+<td>P1 · большой</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>Непонятно, кто попал и изменились ли HP</td>
+<td>Разные каналы подтверждения и одна ячейка F3</td>
+<td>Высокая по коду и ответам, UX требует игроков</td>
+<td>P1 · средний</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Удар через голову присевшего, по видимой руке</td>
+<td>Разные высоты, силуэт шире AABB</td>
+<td>Высокая, геометрия Three.js и лучи</td>
+<td>P1 для позы, P2 для силуэта · средний</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Замирание, ускорение после паузы</td>
+<td>Оценка времени по последнему пакету, прогноз и возврат расходятся с
+историей</td>
+<td>Высокая в испытании с паузами</td>
+<td>P2 · большой</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Неравный отлёт и сложность комбо</td>
+<td>Одинаковая скорость бега не означает одинаковый признак спринта</td>
+<td>Высокая для ввода и физики, баланс требует оценки</td>
+<td>P1 для проверки платформ · средний</td>
+</tr>
+<tr class="even">
+<td>8</td>
+<td>Трудно читать стрейф, пересечение и взмах</td>
+<td>Нет толчка телами, шаг зависит от модуля скорости, события опережают
+позу</td>
+<td>Высокая по реализации, средняя по восприятию</td>
+<td>P2 · средний</td>
+</tr>
+<tr class="odd">
+<td>9</td>
+<td>Нестабильность при просадке TPS, переходах и смене мира</td>
+<td>Накопление команд, повтор ввода, не все проверки повторяются</td>
+<td>Код и нагрузочные сценарии, переходы требуют отдельных тестов</td>
+<td>P1 для инвариантов · средний</td>
+</tr>
+</tbody>
+</table></div>
+<aside><h2>Когда поза становится слишком старой</h2>
+<p>Измените задержки и сравните 50 фаз серверного тика. Расчёт для ровной связи, 20 TPS и отправки по предыдущему кадру. Показаны исходы только проверки возраста, до геометрии и защиты.</p>
+<div class="controls">
+<label>RTT · <output id="ro"></output> мс<input id="r" type="range" min="0" max="300" step="5" value="150"></label>
+<label>Буфер · <output id="bo"></output> мс<input id="b" type="range" min="100" max="180" step="5" value="100"></label>
+<label>Частота кадров <select id="f"><option>12</option><option>20</option><option>30</option><option selected>60</option><option>120</option><option>144</option></select> FPS</label>
+</div>
+<p id="answer" aria-live="polite"></p><div id="bar"><div id="pass"></div></div>
+<p>Зелёный участок показывает долю допустимых по возрасту фаз. Оранжевый — долю отказов. Это модель, а не вероятность промаха у игрока.</p>
+</aside>
+<script>
+const el=id=>document.getElementById(id)
+function update(){
+const r=Number(el('r').value),b=Number(el('b').value),f=Number(el('f').value)
+el('ro').value=r;el('bo').value=b
+let fail=0
+for(let n=0;n<50;n++)for(let tick=20;tick<40;tick++){
+let t=Math.ceil(tick*f/20)*1000/f
+let age=Math.floor((t+r/2-n)/50+1e-10)-(t-1000/f-n-r/2-b)/50
+if(age>5.000000001)fail++
+}
+el('pass').style.width=(100-fail/10)+'%'
+el('answer').textContent='Допустимы '+(100-fail/10).toLocaleString('ru')+'% · Старше пяти тиков '+(fail/10).toLocaleString('ru')+'%'
+}
+for(const id of ['r','b','f'])el(id).addEventListener('input',update)
+update()
+</script>
+<h1 id="что-делает-java-edition-1.8.9">2. Что делает Java Edition
+1.8.9</h1>
+<p>Проверен конкретный срез <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/tree/6bc307e9f937728886d3859987c0d3b441d14557">MavenMCP
+1.8.9, 6bc307e9</a>. Это стороннее декомпилированное представление
+vanilla. Для сверки полей использована <a
+href="https://github.com/PrismarineJS/minecraft-data/blob/master/data/pc/1.8/protocol.json#L2903">схема
+протокола семейства 1.8</a> и <a
+href="https://github.com/PrismarineJS/minecraft-data/blob/master/data/pc/1.8/protocol.json#L961">пакетов
+движения</a>. Описания ниже получены чтением кода. Сравнительного замера
+на запущенном клиенте Java не было.</p>
+<h2 id="ввод-прицел-и-сервер">Ввод, прицел и сервер</h2>
+<ul>
+<li><a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/settings/KeyBinding.java#L25-L33">KeyBinding.java:25-33</a>
+накапливает нажатия, <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/settings/KeyBinding.java#L101-L111">KeyBinding.java:101-111</a>
+выдаёт по одному. В <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/Minecraft.java#L2126-L2169">Minecraft.java:2126-2169</a>
+во время использования предмета очередь атак опустошается, иначе цикл
+вызывает clickMouse на каждое нажатие. Автоповтор удержания предназначен
+для блока. Поворот считывается и для кадра <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/renderer/EntityRenderer.java#L1090-L1125">EntityRenderer.java:1090-1125</a>,
+выбор обновляется также в <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/Minecraft.java#L1756">Minecraft.java:1756</a>
+и <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/renderer/EntityRenderer.java#L1299">EntityRenderer.java:1299</a>.
+У vanilla тоже нет отдельного снимка на каждый физический клик.</li>
+<li><a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/Minecraft.java#L1496-L1561">Minecraft.java:1496-1561</a>
+сначала проверяет leftClickCounter, делает взмах, далее обрабатывает
+сущность, блок или промах. В обычном survival промах ставит 10 тиков.
+Счётчик уменьшается в <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/Minecraft.java#L1897-L1900">Minecraft.java:1897-1900</a>
+и сбрасывается, когда обработчик блока видит отпущенную атаку. Поэтому
+формулировка «после любого промаха невозможно ударить полсекунды»
+неточна. Нет восстановления силы удара из 1.9. Сам взмах обычно длится 6
+тиков и не запускается заново до половины цикла <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/EntityLivingBase.java#L1333-L1353">EntityLivingBase.java:1333-1353</a>.</li>
+<li><a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/renderer/EntityRenderer.java#L409-L512">EntityRenderer.java:409-512</a>
+ищет ближайшую доступную сущность перед блоком, учитывает пересечение
+изнутри и езду. Блочный луч в survival 4,5, попадание по сущности
+ограничено 3 до пересечения. Тело 0,6 × 1,8, обычные глаза 1,62.
+Стандартная граница выбора по 0,1 со всех сторон даёт 0,8 по ширине,
+т.е. на треть шире физического тела <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/Entity.java#L269-L270">Entity.java:269-270</a>,
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/Entity.java#L2036-L2039">Entity.java:2036-2039</a>,
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/player/EntityPlayer.java#L2326-L2342">EntityPlayer.java:2326-2342</a>,
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/multiplayer/PlayerControllerMP.java#L344-L347">PlayerControllerMP.java:344-347</a>.</li>
+<li><a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/multiplayer/PlayerControllerMP.java#L495-L504">PlayerControllerMP.java:495-504</a>
+синхронизирует слот, отправляет C02 ATTACK с идентификатором, вызывает
+локальный путь атаки. <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/network/play/client/C02PacketUseEntity.java#L36-L62">C02PacketUseEntity.java:36-62</a>
+не содержит времени показа модели или доказательства урона. <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/network/NetHandlerPlayServer.java#L899-L941">NetHandlerPlayServer.java:899-941</a>
+разрешает цель по ID, проверяет видимость и квадрат расстояния между
+сущностями строго меньше 36 при видимости, иначе меньше 9. Это запас
+серверной проверки, не клиентская дальность 6. Здесь нет повторения
+клиентского луча по исторической позе. Перенос такого допуска в
+MegaCraft ослабил бы защиту.</li>
+<li><a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/player/EntityPlayer.java#L1305-L1385">EntityPlayer.java:1305-1385</a>
+складывает базовый атрибут с модификатором оружия, отдельно обрабатывает
+чары. Крит умножает базовую часть на 1,5 при положительном fallDistance
+в воздухе, без лестницы, воды, слепоты, езды, против живой цели. Спринт
+совместим с критом. Блок мечом уменьшает блокируемый урон до (1 + D)/2
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/player/EntityPlayer.java#L1156-L1172">EntityPlayer.java:1156-1172</a>.
+Наличие клиентского вызова не означает подтверждение HP чужого
+игрока.</li>
+</ul>
+<h2 id="урон-движение-комбо-и-восприятие">Урон, движение, комбо и
+восприятие</h2>
+<ul>
+<li><a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/EntityLivingBase.java#L863-L990">EntityLivingBase.java:863-990</a>
+и <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/player/EntityPlayerMP.java#L272-L280">EntityPlayerMP.java:272-280</a>
+задают общее состояние цели. После полного удара 20 тиков, пока осталось
+больше 10, равный или меньший вход отклоняется, больший наносит разницу
+без перезапуска полного эффекта. Различные источники, дошедшие до этого
+участка, взаимодействуют. Исключения конкретных источников проверяются
+отдельно. Через 10 тиков равная атака снова полная. Частые попытки
+помогают попасть в первый доступный момент, а не умножают урон
+пропорционально CPS.</li>
+<li><a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/EntityLivingBase.java#L1076-L1096">EntityLivingBase.java:1076-1096</a>
+при срабатывании базового отбрасывания делит скорость пополам, добавляет
+0,4 по горизонтали от источника и 0,4 вверх с верхним пределом 0,4
+блока/тик. В <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/player/EntityPlayer.java#L1353-L1379">EntityPlayer.java:1353-1379</a>
+принятая атака со спринтом или бонусом добавляет 0,5 за уровень вдоль
+взгляда и 0,1 вверх, умножает XZ атакующего на 0,6 и выключает спринт.
+Дополнительная ветка обусловлена принятием, базовая зависит от полного
+урона. Для игрока при velocityChanged отправляется S12 и
+восстанавливается сохранённая скорость на серверной сущности. Поэтому
+одних констант мало для совпадения траекторий.</li>
+<li>Сброс и повторный вход в спринт позволяют вновь получить бонус.
+Отпускание и нажатие W — один приём управления состоянием, отдельной
+механики «комбо» в этих методах нет. На серию влияют разворот, движение
+жертвы, окно следующего урона и погоня за ней. Настраиваемый серверный
+knockback, замена проверки дистанции и отключение задержки промаха в
+модификациях не приняты за vanilla.</li>
+<li><a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/entity/EntityPlayerSP.java#L784-L821">EntityPlayerSP.java:784-821</a>
+проверяет движение вперёд от 0,8, возможность спринта, использование,
+столкновения и окно повторного нажатия 7 тиков. <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/player/EntityPlayer.java#L620-L634">EntityPlayer.java:620-634</a>,
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/EntityLivingBase.java#L1560-L1684">EntityLivingBase.java:1560-1684</a>,
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/EntityLivingBase.java#L2016-L2042">EntityLivingBase.java:2016-2042</a>,
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/Entity.java#L1224-L1253">Entity.java:1224-1253</a>
+задают ускорение с нормализацией, затухание по поверхности и воздух.
+Обычный блок имеет скольжение 0,6 <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/block/Block.java#L291">Block.java:291</a>,
+множитель XZ 0,546 на земле и 0,91 в воздухе. Вход ×0,98, ускорение на
+обычной земле около 0,1 блока/тик за тик. Устоявшийся прямой ход ≈4,32
+блока/с, спринт ≈5,61. В воздухе базовое управление 0,02, при спринте
++30%. Прыжок 0,42 с горизонтальной добавкой 0,2 при спринте. Вертикаль
+после шага (vy − 0,08) × 0,98. Есть мягкие взаимные толчки для
+подходящих сущностей <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/EntityLivingBase.java#L2038-L2074">EntityLivingBase.java:2038-2074</a>,
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/Entity.java#L1378-L1414">Entity.java:1378-1414</a>.
+Это не твёрдая непроходимая стенка.</li>
+<li><a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/entity/EntityPlayerSP.java#L189-L255">EntityPlayerSP.java:189-255</a>
+отправляет изменения спринта и варианты C03 с позицией, взглядом либо
+признаком земли. Сервер проверяет перемещение и может вернуть позицию <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/network/NetHandlerPlayServer.java#L219-L443">NetHandlerPlayServer.java:219-443</a>.
+Для других игроков <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/EntityTracker.java#L59-L63">EntityTracker.java:59-63</a>
+задаёт интервал 2 тика, <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/EntityTrackerEntry.java#L180-L200">EntityTrackerEntry.java:180-200</a>
+использует координаты с шагом 1/32, пороги и исключения. <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/network/NetHandlerPlayClient.java#L579-L629">NetHandlerPlayClient.java:579-629</a>
+и <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/entity/EntityOtherPlayerMP.java#L86-L110">EntityOtherPlayerMP.java:86-110</a>
+сводят к полученной позе за 3 шага, новые пакеты меняют цель. Это не
+гарантированные дополнительные 150 мс каждому пакету.</li>
+<li>Длина шага следует за смещением, сила сглаживается с коэффициентом
+0,4 <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/entity/EntityOtherPlayerMP.java#L52-L68">EntityOtherPlayerMP.java:52-68</a>.
+Руки, ноги, голова и взмах читаются раздельно <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/model/ModelBiped.java#L129-L198">ModelBiped.java:129-198</a>.
+Доступны статус ранения, hurtTime, звук и критические частицы <a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/EntityLivingBase.java#L1356-L1374">EntityLivingBase.java:1356-1374</a>,
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/renderer/entity/RendererLivingEntity.java#L290-L304">RendererLivingEntity.java:290-304</a>,
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/client/network/NetHandlerPlayClient.java#L867-L909">NetHandlerPlayClient.java:867-909</a>,
+<a
+href="https://github.com/Marcelektro/MavenMCP-1.8.9/blob/6bc307e9f937728886d3859987c0d3b441d14557/src/main/java/net/minecraft/entity/player/EntityPlayerMP.java#L1075-L1083">EntityPlayerMP.java:1075-1083</a>.
+Они не заменяют персональную квитанцию об изменении HP.</li>
+</ul>
+<p><strong>Почему управление может казаться понятнее.</strong> Локальный
+взмах не ждёт RTT, выбор терпимее к краю модели, движение медленнее
+пересекает прицел, на сервере меньше повторных геометрических условий.
+Спринт и импульс создают управляемый ритм. При задержке возможны
+запоздалый урон и удары по уже ушедшей цели. Это компромисс, а не
+доказательство превосходства старой сетевой архитектуры.</p>
+<h1 id="как-проходит-атака-megacraft">3. Как проходит атака
+MegaCraft</h1>
+<h2 id="полная-цепочка-двух-игроков">Полная цепочка двух игроков</h2>
+<pre class="text"><code>B нажимает движение → input B в FIFO сервера + локальный прогноз
+    сервер двигает B → записывает позу B[тик] → player_state
+    A получает B → буфер по серверным тикам → sample на кадре
+    → группа модели B и lastRenderTick → изображение на экране A
+
+A нажимает ЛКМ → счётчик → очередной фиксированный шаг
+    последний локальный ACK → восстановление и повтор при необходимости
+    input A[N] → прогноз положения A[N] → глаза A[N] + текущий взгляд
+    → выбор по последней группе B → attack[K, N, слот, взгляд, ID?, тик?]
+    → проверка на приёме → сохранённый серверный AABB цели
+    → поза по фактически исполненной команде N либо ожидание
+    → луч, дистанция, блоки, правила → защита цели → броня, поглощение, HP
+    → action_result[K] атакующему, состояние обоим, health жертве, звук рядом
+    → у B повтор локальных команд, у A отдельно вспышка и движение модели B</code></pre>
+<p>В схеме первый ряд сокращён. Оба клиента отправляют input
+<strong>до</strong> predictLocalMove в одном фиксированном шаге. Клиент
+не ждёт ответа для движения. Под ACK далее понимается подтверждённая
+команда движения или ответ на атаку, по контексту. AABB — прямоугольный
+объём вдоль осей мира.</p>
+<ol type="1">
+<li><strong>Ввод.</strong> <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/InputManager.ts#L283-L329">src/input/InputManager.ts:283-329</a>
+опрашивает состояния клавиш и отдельно считает нажатия. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/InputManager.ts#L518-L545">src/input/InputManager.ts:518-545</a>
+применяет pointer lock для поворота и canCapture для кнопки.
+Экстремальный одиночный скачок может задержаться до следующего события
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/pointerMotion.ts#L25-L48">src/input/pointerMotion.ts:25-48</a>.
+У касания возможен собственный луч <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/InputManager.ts#L258-L277">src/input/InputManager.ts:258-277</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/InputManager.ts#L800-L818">src/input/InputManager.ts:800-818</a>.
+Закрытые руки из-за интерфейса или эмоции расходуют события без отправки
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L5570-L5596">src/core/Game.ts:5570-5596</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L5662-L5670">src/core/Game.ts:5662-5670</a>.
+Короткое W между опросами может исчезнуть, ЛКМ в активной игре
+накапливается.</li>
+<li><strong>Клиентский шаг.</strong> <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L5393-L5418">src/core/Game.ts:5393-5418</a>
+выполняет до четырёх шагов по 50 мс за кадр <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/fixedStep.ts#L15-L35">src/core/fixedStep.ts:15-35</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/constants.ts#L1-L5">src/core/constants.ts:1-5</a>.
+В tickOnline сначала обрабатывается последний локальный снимок, затем
+input с seq, movementEpoch, слотом, движением и взглядом, затем прогноз
+и updateTargetAndActions <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L5570-L5666">src/core/Game.ts:5570-5666</a>.
+Блок мечом и лук используют общий множитель входа 0,2 и снимают спринт
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/gameplay/useMovement.ts#L1-L25">src/gameplay/useMovement.ts:1-25</a>.
+Пока предмет используется, отдельного запрета на ЛКМ в этом цикле
+нет.</li>
+<li><strong>Выбор цели.</strong> В <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L6125-L6196">src/core/Game.ts:6125-6196</a>
+sampleLocalAim берёт физические глаза и живой угол <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/localAim.ts#L48-L84">src/player/localAim.ts:48-84</a>.
+Клиент проверяет блоки до 5, мобов и игроков до 3. raycastRemotePlayers
+берёт group.position и lastRenderTick, пропускает отсутствие тика,
+использует ширину 0,6 и высоту 1,8 <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L679-L702">src/core/Game.ts:679-702</a>.
+Равенство с мобом или вагонеткой выигрывает игрок, с блоком проигрывает.
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/combat/attackTarget.ts#L10-L23">src/combat/attackTarget.ts:10-23</a>
+сам игроков не выбирает. Цель-моб тоже может иметь ID и время.</li>
+<li><strong>Транспорт.</strong> <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/actionIntent.ts#L168-L180">src/net/actionIntent.ts:168-180</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/onlineActionMessages.ts#L16-L28">src/net/onlineActionMessages.ts:16-28</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/shared/playerActions.ts#L80-L113">shared/playerActions.ts:80-113</a>
+связывают новый actionSeq и текущий inputSeq как commandSeq. В одном
+открытом WebSocket порядок отправки сохраняется. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/AnarchyClient.ts#L915-L918">src/net/AnarchyClient.ts:915-918</a>
+при закрытом сокете просто возвращает управление. Разбор ответа и
+передача обработчику находятся в <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/AnarchyClient.ts#L671-L729">src/net/AnarchyClient.ts:671-729</a>.
+Паузы доставки способны сбивать ритм пакетов даже без перестановки.
+Сервер проверяет сессию и формат <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/AnarchyServer.ts#L354-L432">server/AnarchyServer.ts:354-432</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/shared/protocol.ts#L2514-L2558">shared/protocol.ts:2514-2558</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/shared/protocol.ts#L2786-L2824">shared/protocol.ts:2786-2824</a>,
+затем вызывает applyInput и handleSequencedAttack <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/AnarchyServer.ts#L611-L615">server/AnarchyServer.ts:611-615</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/AnarchyServer.ts#L895-L908">server/AnarchyServer.ts:895-908</a>.
+Старый отдельный attack остаётся для совместимости <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/AnarchyServer.ts#L764-L776">server/AnarchyServer.ts:764-776</a>.</li>
+<li><strong>Две последовательности.</strong> Старая или повторная
+команда, чужое подключение и несовместимая эпоха фильтруются <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L4469-L4519">server/WorldInstance.ts:4469-4519</a>.
+Очередь старается удержать 4, предел 32 команды <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/shared/playerCommand.ts#L10-L16">shared/playerCommand.ts:10-16</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/playerCommandQueue.ts#L102-L117">server/playerCommandQueue.ts:102-117</a>.
+Сжимается только непрерывное начало очереди, защищаются ожидаемые
+границы и переключения прыжка, использования, добычи, слота, стойки и
+др. Само изменение направления или yaw не останавливает сжатие <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/shared/commandCompaction.ts#L73-L106">shared/commandCompaction.ts:73-106</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L7747-L7755">server/WorldInstance.ts:7747-7755</a>.
+При пустой очереди повторяется последняя команда <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/playerCommandQueue.ts#L221-L226">server/playerCommandQueue.ts:221-226</a>.
+Повтор не создаёт вторую границу <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6685-L6708">server/WorldInstance.ts:6685-6708</a>.
+actionSeq проверяется по общей возрастающей отметке <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6577-L6583">server/WorldInstance.ts:6577-6583</a>.
+Устаревший номер действия тоже может получить duplicate.</li>
+<li><strong>Разделение времени цели и атакующего.</strong> <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L5185-L5292">server/WorldInstance.ts:5185-5292</a>
+сначала проверяет дуэль, номер действия, жизнь, слот и пару ID/тик.
+Частичная пара некорректна. Без обоих полей разрешены другие цели или
+воздух, автоматического выбора текущего игрока нет <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L5404-L5410">server/WorldInstance.ts:5404-5410</a>.
+В <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/combatPoseHistory.ts#L58-L129">server/combatPoseHistory.ts:58-129</a>
+хранится 20 поз. Для цели нужны обрамляющие образцы текущей эпохи,
+линейно интерполируются грани, возраст при получении от 0 до 5 тиков
+включительно. Для атакующего ищется точная граница команды. Если она в
+очереди, хранится серверная копия позы цели. Максимум 32 ожидающих,
+восемь тиков ожидания разрешены, на девятом timeout <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/combatPoseHistory.ts#L4-L10">server/combatPoseHistory.ts:4-10</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6952-L6999">server/WorldInstance.ts:6952-6999</a>.
+При 20 TPS это до 400 мс ожидания, отказ на 450 мс по счётчику. Нельзя
+считать их ещё одним окном rewind.</li>
+<li><strong>Исполнение.</strong> Сначала симуляция, езда, запись поз,
+порталы, ожидающие выстрелы, затем melee <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6338-L6375">server/WorldInstance.ts:6338-6375</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6883-L6913">server/WorldInstance.ts:6883-6913</a>.
+Уже известная команда может разрешиться сразу в обработчике.
+resolveSequencedAttack проверяет слот и состояние цели заново <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L5317-L5372">server/WorldInstance.ts:5317-5372</a>.
+Глаза и крит берутся из позы, вектор — из переданных конечных углов с
+резервом по позе <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/shared/playerActions.ts#L143-L150">shared/playerActions.ts:143-150</a>.
+Слово «серверный» означает проверку геометрии, а не независимое
+доказательство того, что клиент показывал конкретный пиксель.</li>
+<li><strong>Геометрия.</strong> <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/gameplay.ts#L1385-L1436">server/gameplay.ts:1385-1436</a>
+пересекает только заявленную историческую коробку, требует расстояние до
+пересечения ≤3, отбрасывает препятствие в текущем мире с допуском 10⁻⁷.
+Обе стороны используют <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/world/collision.ts#L187-L215">src/world/collision.ts:187-215</a>
+и <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/world/World.ts#L1545-L1565">src/world/World.ts:1545-1565</a>,
+по умолчанию форму выделения блока. Внутри коробки общий метод берёт
+выход. При заявленной цели сервер не повторяет клиентский конкурс
+ближайших сущностей. Стена, появившаяся между кадром и исполнением,
+законно отменяет удар. Увеличивать дальность по константе блочного
+взаимодействия нельзя.</li>
+<li><strong>Правила и HP.</strong> <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/gameplay.ts#L2171-L2215">server/gameplay.ts:2171-2215</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/gameplay.ts#L2248-L2306">server/gameplay.ts:2248-2306</a>
+проверяют право наносить урон. Учитываются правила после телепорта, PvP
+режима, событие playerDamage, дуэль, территории обеих сторон по текущим
+позициям <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/config.ts#L271-L273">server/config.ts:271-273</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/services/playerRules.ts#L57-L69">server/services/playerRules.ts:57-69</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L1356-L1384">server/WorldInstance.ts:1356-1384</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/builtin-plugins/claims.ts#L315-L339">server/builtin-plugins/claims.ts:315-339</a>.
+Для Ада см. оговорку ниже. Принятый удар даёт расход прочности и
+истощение для survival, отдельный звук и возможный импульс. Цель
+остаётся владельцем своей защиты.</li>
+<li><strong>Доставка результата.</strong> <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6470-L6486">server/WorldInstance.ts:6470-6486</a>
+публикует player_state отдельно по измерениям. Один catch-up может
+включать несколько шагов, но только одну публикацию <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6197-L6218">server/WorldInstance.ts:6197-6218</a>.
+В том же цикле отправляются изменившееся health и слышимый world_sound
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6524-L6546">server/WorldInstance.ts:6524-6546</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L7757-L7775">server/WorldInstance.ts:7757-7775</a>.
+Они отделены от action_result. Клиент может услышать удар другого
+игрока.</li>
+</ol>
+<h2 id="сравнение-ключевых-решений">Сравнение ключевых решений</h2>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Параметр</th>
+<th>Vanilla Java 1.8.9</th>
+<th>MegaCraft на проверенном main</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Клики</td>
+<td>Очередь, счётчик промаха, особый режим использования</td>
+<td>Счётчик без послеударной зарядки и без такого штрафа</td>
+</tr>
+<tr class="even">
+<td>Выбор в survival</td>
+<td>3 до расширенной коробки, блоки 4,5</td>
+<td>3 до коробки без расширения, блоки 5</td>
+</tr>
+<tr class="odd">
+<td>Сервер</td>
+<td>Цель по ID, видимость и запас расстояния</td>
+<td>Команда, история AABB, точный луч, текущая преграда и правила</td>
+</tr>
+<tr class="even">
+<td>Резист</td>
+<td>20 тиков, первая половина с разницей</td>
+<td>Совпадает в обычном случае</td>
+</tr>
+<tr class="odd">
+<td>Крит и блок</td>
+<td>×1,5, блок (D+1)/2</td>
+<td>Сходно, особые предметы и эффекты свои</td>
+</tr>
+<tr class="even">
+<td>Обычное движение</td>
+<td>Ускорение и трение, ход и спринт</td>
+<td>Приближение к скорости 7, присед 2, разная реакция в воздухе</td>
+</tr>
+<tr class="odd">
+<td>Отбрасывание</td>
+<td>Базовое 0,4 за тик, дополнительное 0,5, спринт сбрасывается</td>
+<td>XZ 8 и +10 блоков/с, вертикаль ×0,67, сброса флага от удара нет</td>
+</tr>
+<tr class="even">
+<td>Другие игроки</td>
+<td>Пакеты с порогами, доведение за 3 шага</td>
+<td>Снимки до 20 Гц при нормальном цикле, буфер, экстраполяция и
+восстановление</td>
+</tr>
+<tr class="odd">
+<td>Собственное движение</td>
+<td>Локальная физика, передача позиции и коррекции</td>
+<td>Команды, предсказание, восстановление и повтор неподтверждённых</td>
+</tr>
+<tr class="even">
+<td>Эффекты</td>
+<td>Ограничение рестарта руки, статус hurt, звук, частицы</td>
+<td>Рестарт на каждой попытке, счётчики, позиционный звук и F3</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Проверка старых отчётов.</strong> <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/docs/reports/2026-08-27_classic-1-8-combat-pass.md">Августовский
+проход</a> и <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/docs/MINECRAFT_1_8_COMBAT_REFERENCE.md">справка</a>
+верно описывают отказ от зарядки и вертикальный масштаб. Теперь есть
+износ брони и новые материалы. Заявленное в <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/docs/reports/2026-09-08_melee-pvp-client-timeline.md">отчёте
+8 сентября</a> число 12 устарело, теперь 20. Привязка к команде не
+фиксирует прицел в момент mousedown. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/docs/reports/2026-09-09_melee-pvp-receive-time-rewind.md">Исправление
+9 сентября</a> действительно исключает повторный отказ по возрасту при
+ожидании команды. Оно не сокращает возраст при получении. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/docs/PROJECT_STATE.md#L1038-L1045">Текущее
+описание always-run</a> объясняет отсутствие клавиши спринта на ПК, но
+флаг по-прежнему участвует в бою.</p>
+<h1 id="движение-от-первого-лица-и-регистрация">4. Движение от первого
+лица и регистрация</h1>
+<h2 id="реакция-на-управление">4.1. Реакция на управление</h2>
+<p>В <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/PlayerController.ts#L625-L663">src/player/PlayerController.ts:625-663</a>
+для обычного движения скорость стремится к желаемой с долей 1 −
+exp(−response × dt). За шаг на земле это 66,71%, в воздухе 16,05%, в
+жидкости 29,53%. На земле без ввода действует ещё торможение exp(−18dt),
+суммарно остаётся 13,53% XZ. По земле нет универсальной «вязкости».
+Напротив, по сравнению с Java скорость высока и разворот резкий.
+Поверхности и среда имеют частные поправки, например песок душ ×0,5 и
+паутина. Одинаковая формула обычного бега не воспроизводит полную
+систему скольжения Java.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Опыт с PlayerController на ровном камне</th>
+<th>Результат</th>
+<th>Что это значит для боя</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Вперёд из покоя</td>
+<td>4,670 → 6,224 → 6,742 блока/с за три тика</td>
+<td>Первый шаг уже 0,233 блока</td>
+</tr>
+<tr class="even">
+<td>Вбок или по диагонали</td>
+<td>Оба выхода на 7, диагональ по 4,950 на ось</td>
+<td>Диагонального ускорения нет. Боком игрок столь же быстр, как
+вперёд</td>
+</tr>
+<tr class="odd">
+<td>Отпускание с 7</td>
+<td>0,947 → 0,128 → 0,017</td>
+<td>Остаточный путь около 0,055 блока</td>
+</tr>
+<tr class="even">
+<td>С бега сразу назад</td>
+<td>Уже 2,340 назад на первом тике, затем 5,449</td>
+<td>На земле инерция мала</td>
+</tr>
+<tr class="odd">
+<td>После отрыва сразу назад</td>
+<td>Ещё 4,752, 2,866 и 1,282 вперёд, знак меняется на четвёртом
+шаге</td>
+<td>В воздухе смена направления требует около 200 мс симуляции</td>
+</tr>
+<tr class="even">
+<td>Прыжок из покоя</td>
+<td>Вершина +1,252 на шестом шаге, земля на двенадцатом</td>
+<td>Базовая вертикаль близка к Java</td>
+</tr>
+</tbody>
+</table></div>
+<p><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/PlayerController.ts#L298-L346">src/player/PlayerController.ts:298-346</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/PlayerController.ts#L389-L439">src/player/PlayerController.ts:389-439</a>
+задают опору, прыжок 8,4, гравитацию 32, затухание 0,98, ограничения
+среды и столкновения. Отдельного горизонтального толчка спринт-прыжка,
+как в Java, здесь нет. Направление движения правильно повёрнуто по yaw
+на тике. Живой поворот камеры между шагами применится к движению только
+при опросе. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/cameraLook.ts#L9-L15">src/rendering/cameraLook.ts:9-15</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L3590-L3594">src/core/Game.ts:3590-3594</a>.
+Подтверждений постоянной ошибки осей не найдено.</p>
+<p><strong>Время до движения.</strong> Перебраны 800 моментов нажатия с
+шагом 1 мс на ровной кадровой сетке после прогрева. Считается
+удерживаемая клавиша. Вторая колонка также оценивает ожидание до вызова
+swing для нового клика. Третья учитывает, что кадр при нулевом остатке
+показывает начало предыдущего интервала. Здесь нет времени ОС, GPU,
+вывода монитора или задержек обработки браузером.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th style="text-align: right;">FPS</th>
+<th style="text-align: right;">До первого шага, среднее / максимум,
+мс</th>
+<th style="text-align: right;">До первого смещения камеры, среднее /
+максимум, мс</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">42,7 / 83,2</td>
+<td style="text-align: right;">42,7 / 83,2</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">25,0 / 49,5</td>
+<td style="text-align: right;">75,0 / 99,5</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">27,7 / 66,2</td>
+<td style="text-align: right;">38,7 / 66,2</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">25,0 / 49,5</td>
+<td style="text-align: right;">41,7 / 66,2</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">120</td>
+<td style="text-align: right;">25,0 / 49,5</td>
+<td style="text-align: right;">33,3 / 57,8</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">144</td>
+<td style="text-align: right;">25,4 / 55,1</td>
+<td style="text-align: right;">26,7 / 55,4</td>
+</tr>
+</tbody>
+</table></div>
+<p>Немонотонность при 20 FPS вызвана синхронной фазой. На 12 FPS
+несколько тиков могут попасть в один кадр, поэтому видимое смещение
+бывает сразу большим. Это не преимущество низкого FPS. Снижение
+серверного TPS само по себе не тормозит локальный ввод, пока клиент
+продолжает предсказывать.</p>
+<h2 id="позиция-камеры-и-луч-атаки-риск-1">4.2. Позиция камеры и луч
+атаки · риск №1</h2>
+<p><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/localPlayerRenderState.ts#L144-L170">src/core/localPlayerRenderState.ts:144-170</a>
+хранит завершённые позы. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L7428-L7468">src/core/Game.ts:7428-7468</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L7557-L7575">src/core/Game.ts:7557-7575</a>
+интерполируют камеру между предыдущей и последней. В tickOnline атака
+происходит <strong>после</strong> нового шага и <strong>до</strong>
+следующего render. Физические глаза уже впереди, удалённая группа ещё на
+последнем кадре. Высота глаз переключается сразу, что добавляет
+ступеньку при приседе. Обновление контура в render тоже идёт до
+interpolate удалённых игроков. Повторный sample при клике отсутствует,
+это правильно.</p>
+<p>Для одного нового шага и остатка α на последнем кадре разрыв при
+прямолинейном движении примерно v × 0,05 × (2 − α). При 60 FPS в
+испытании α = 2/3. Боковой разрыв 0,467 превышает полуширину. При
+движении вперёд можно неожиданно достать цель раньше, при отходе
+потерять дистанцию. При 7 блоках/с цель проходит собственную ширину за
+86 мс, при противоположных стрейфах за 43 мс. Это сравнимо с одним
+шагом.</p>
+<p><strong>Изолированное доказательство.</strong> Два горизонтальных
+параллельных луча, цель по центру в 2,4 блока.
+Game.refreshLocalCrosshair выбирает её из точки x=0 и пропускает из
+x=0,35 и x=0,467. В опыте orbit атакующий удерживал радиус 2,335–2,400,
+двигался по кругу, цель неподвижна. Один и тот же угол направлен из
+последней камеры к центру. В 32 из 32 попыток контрольный луч из камеры
+пересёк цель, основной из новых глаз не выбрал её ни разу. Медианный
+разрыв 0,462. Ошибка исторического центра равна нулю, коррекций движения
+нет. Прицеливание задавалось скриптом на шаге, это сравнение лучей с
+общей ориентацией, не видеозапись пользовательского прицела.</p>
+<p><strong>Ввод отдельно от координат.</strong> Обработчик mousedown в
+эмуляторе DOM получил два события при yaw 0 и π/2 с целями A и B. Один
+вызов Game.updateTargetAndActions выдал два actionSeq, оба для B, с
+commandSeq 77, yaw π/2 и renderTick 50,5. Счётчик сохранил количество,
+потерял первую ориентацию. Один быстрый клик с последующим уходом мыши
+до шага подвержен тому же эффекту. Существующий FAST FLICK проверяет уже
+сформированную команду <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/server/melee-lag-compensation.test.ts#L166-L182">tests/server/melee-lag-compensation.test.ts:166-182</a>.</p>
+<p><strong>Решение.</strong> Вести ограниченную очередь событий со
+временем, последней представленной камерой, лучом, позой цели, эпохой и
+фактом смены слота. Сначала считать в тени старый и предлагаемый
+варианты. Привязывать глаз к двум разрешённым серверным границам
+собственной траектории и ограниченной доле между ними. Сервер сам
+восстанавливает глаз, слот, допустимую ориентацию и позу, проверяет
+расстояние, текущую преграду и правила. Хранить раздельные события
+касания и мыши. Запрещать выбор произвольного старого начала луча.
+Простая замена только клиентского глаза переносит расхождение на сервер.
+Ускоренная отправка до появления соответствующей команды тоже даст
+stale. Риск — дополнительное состояние протокола и споры об ударах при
+выходе из-за угла. Первый критерий приёмки — A/B остаются разными, orbit
+совпадает с контрольным лучом, стена и лишняя дистанция по-прежнему
+отклоняются.</p>
+<h2 id="спринт-и-управление-серией-риск-7">4.3. Спринт и управление
+серией · риск №7</h2>
+<p><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/constants.ts#L49-L80">src/core/constants.ts:49-80</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/InputManager.ts#L83-L85">src/input/InputManager.ts:83-85</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/InputManager.ts#L283-L305">src/input/InputManager.ts:283-305</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/InputManager.ts#L604-L611">src/input/InputManager.ts:604-611</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/mobileTouch.ts#L9">src/input/mobileTouch.ts:9</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/mobileTouch.ts#L72-L74">src/input/mobileTouch.ts:72-74</a>.
+ПК с W+Ctrl в survival выдаёт sprint=false, flySprint=true. Полный стик
+вперёд даёт sprint=true при длине от 0,82 и forward&gt;0,05. На сухой
+земле оба разгоняются до 7. В <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/combat/CombatSystem.ts#L180-L193">src/combat/CombatSystem.ts:180-193</a>
+этот флаг даёт дополнительный уровень удара. В <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/combat/CombatSystem.ts#L94-L102">src/combat/CombatSystem.ts:94-102</a>
+после успешного бонусного удара XZ атакующего умножается на 0,6 без
+сброса спринта. Состояние снова определяется вводом на шаге.
+Следовательно, флаг мобильной позы имеет механическое следствие.
+Дисбаланс оценивается по правилам и моделированию, без испытания на
+телефоне.</p>
+<p>При одинаковой исходной нулевой скорости жертвы в открытом поле
+обычный толчок дал за 15 тиков <strong>1,590 блока</strong> и высоту
+<strong>0,576</strong>, с одним дополнительным уровнем
+<strong>4,056</strong> и <strong>0,841</strong>. Отдаление способно само
+разорвать серию. Сравнить единое условие бонуса для обеих платформ на
+сервере, не менять скорость и бонус одновременно. Риск велик для баланса
+дистанции, так как механическое включение бонуса для всех увеличит
+отлёт. Сначала согласовать, должен ли always-run вообще считаться боевым
+спринтом. Порог и сброс обсуждать отдельно.</p>
+<h2 id="пересечение-игроков">4.4. Пересечение игроков</h2>
+<p>Два идущих навстречу игрока прошли сквозь друг друга, минимум
+расстояния между центрами на серверном шаге 0,055. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/PlayerController.ts#L360-L404">src/player/PlayerController.ts:360-404</a>
+разрешает столкновения с миром, <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/gameplay.ts#L492-L510">server/gameplay.ts:492-510</a>
+обрабатывает вагонетки, взаимного расталкивания двух обычных
+контроллеров на этом пути не найдено. На малом расстоянии резко меняется
+угол цели, а луч изнутри возвращает выходное пересечение. Факт
+подтверждён, раздражение остаётся гипотезой. Сначала измерить долю
+эпизодов с расстоянием менее 0,6. Мягкое раздвигание — только
+эксперимент с настраиваемой силой и пространственным индексом. Жёсткая
+коллизия создаст блокирование проходов и дополнительные сетевые
+коррекции.</p>
+<h1 id="сетевая-синхронизация-и-отбрасывание">5. Сетевая синхронизация и
+отбрасывание</h1>
+<h2 id="почему-после-удара-уводит-камеру-риск-2">5.1. Почему после удара
+уводит камеру · риск №2</h2>
+<p>Клиент сразу передаёт удалённые снимки в буфер, локально оставляет
+последний до начала следующего шага <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L2070-L2127">src/core/Game.ts:2070-2127</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L2228-L2236">src/core/Game.ts:2228-2236</a>.
+Переход эпохи и возврат из фоновой вкладки отдельно сбрасывают состояние
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L2326-L2433">src/core/Game.ts:2326-2433</a>.
+Обычный путь хранит до 64 предсказаний <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/localPlayerPrediction.ts#L25-L32">src/net/localPlayerPrediction.ts:25-32</a>,
+исполняет тот же PlayerController <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/localPlayerPrediction.ts#L485-L518">src/net/localPlayerPrediction.ts:485-518</a>.
+Сравнивается состояние на ACK, а не позиция «сейчас» против старого
+пакета. Допуски XZ и Y 0,0001 блока, скорости 0,001, также проверяются
+земля и полёт <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/localPlayerPrediction.ts#L620-L631">src/net/localPlayerPrediction.ts:620-631</a>.
+При расхождении восстанавливается серверное состояние и повторяются
+новые команды <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/localPlayerPrediction.ts#L1055-L1073">src/net/localPlayerPrediction.ts:1055-1073</a>.
+Порог snap 6 блоков <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/authoritativeMotion.ts#L4-L6">src/net/authoritativeMotion.ts:4-6</a>.</p>
+<p><strong>Дефект.</strong> receiveMeleeKnockback включает режим, в
+котором ввод добавляет ускорение, применяется сопротивление 0,546/0,91 и
+временно нельзя обычным прыжком перезаписать импульс <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/PlayerController.ts#L256-L259">src/player/PlayerController.ts:256-259</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/PlayerController.ts#L320-L344">src/player/PlayerController.ts:320-344</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/PlayerController.ts#L434-L437">src/player/PlayerController.ts:434-437</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/PlayerController.ts#L645-L661">src/player/PlayerController.ts:645-661</a>.
+Признак есть в captureMovementState <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/PlayerController.ts#L482-L520">src/player/PlayerController.ts:482-520</a>,
+отсутствует в <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/shared/protocol.ts#L86-L145">shared/protocol.ts:86-145</a>
+и <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L569-L603">server/WorldInstance.ts:569-603</a>.
+В movementStateFromSnapshot он безусловно false <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/localPlayerPrediction.ts#L687-L711">src/net/localPlayerPrediction.ts:687-711</a>.
+Поэтому сразу после получения правильной скорости клиент воспроизводит
+другую физику. Сравнение ACK тоже не проверяет этот режим.</p>
+<p><strong>Контроль.</strong> Три локальных контроллера с одинаковым
+начальным импульсом и без ввода. Первый сохраняет исходное состояние,
+второй получает его с выключенным признаком, третий с исходным. Никаких
+изменений кода игры. Приведены модули смещений по горизонтали без
+повторных поправок.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th style="text-align: right;">Шаг</th>
+<th style="text-align: right;">Серверная ветка</th>
+<th style="text-align: right;">Восстановление с false</th>
+<th style="text-align: right;">Контроль с сохранённым состоянием</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0,400</td>
+<td style="text-align: right;">0,054</td>
+<td style="text-align: right;">0,400</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0,618</td>
+<td style="text-align: right;">0,100</td>
+<td style="text-align: right;">0,618</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">0,998</td>
+<td style="text-align: right;">0,170</td>
+<td style="text-align: right;">0,998</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1,573</td>
+<td style="text-align: right;">0,254</td>
+<td style="text-align: right;">1,573</td>
+</tr>
+</tbody>
+</table></div>
+<p>Первая разница 0,346 точно соответствует первому горизонтальному
+расхождению на ACK в полноценном опыте kb. В реальной цепочке поправки
+<strong>не дают</strong> этой ошибке беспрепятственно накапливаться
+восемь шагов.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Сценарий</th>
+<th style="text-align: right;">Поправки жертвы / обработанные снимки
+после 1 с</th>
+<th style="text-align: right;">Макс. ошибка положения при проверке,
+блоки</th>
+<th style="text-align: right;">Макс. сдвиг контроллера после повтора,
+блоки</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Стрейф без боя, track</td>
+<td style="text-align: right;">0 / 129</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="even">
+<td>Один удар, kb</td>
+<td style="text-align: right;">9 / 69</td>
+<td style="text-align: right;">0,346</td>
+<td style="text-align: right;">0,600</td>
+</tr>
+<tr class="odd">
+<td>Попытка прыгнуть сразу после удара, jump</td>
+<td style="text-align: right;">9 / 69</td>
+<td style="text-align: right;">0,378</td>
+<td style="text-align: right;">0,748</td>
+</tr>
+<tr class="even">
+<td>Обмен, trade</td>
+<td style="text-align: right;">9 / 69 у каждого</td>
+<td style="text-align: right;">0,346</td>
+<td style="text-align: right;">0,600</td>
+</tr>
+<tr class="odd">
+<td>Погоня со спринтом и прыжками, combo</td>
+<td style="text-align: right;">42 / 69 у цели</td>
+<td style="text-align: right;">0,869</td>
+<td style="text-align: right;">1,507</td>
+</tr>
+</tbody>
+</table></div>
+<p>При kb первая поправка меняет скорость из-за вновь пришедшего
+импульса. Следующие восемь вызваны XZ. От 1200 до 1600 мс виртуального
+времени они шли каждые 50 мс. Сдвиг замерен между состояниями
+контроллера до и после reconcile, <strong>это не амплитуда рывка
+камеры</strong>. Отдельная интерполяция может растянуть скачок на кадры.
+За все прогоны не зафиксирован snap по порогу 6. В combo атакующий тоже
+получил шесть коррекций скорости, что согласуется с авторитетным
+замедлением за бонусную атаку.</p>
+<p><strong>Предложение.</strong> Включить состояние режима в серверный
+снимок и сравнение, переносить в контрольную точку и повтор. Проверить
+порядок применения импульса после шага, приземление, жидкость, паутину,
+прыжок, смену эпохи и повтор ACK. Источник истины — конечный снимок.
+Внутренние appliedSteps записываются ещё до pending melee <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6828-L6857">server/WorldInstance.ts:6828-6857</a>.
+Не заменять ими постударную скорость. Ожидается устранение каскада
+лишних коррекций. Риск — несовместимость старых пакетов и двойное
+применение импульса. Измерять число ненулевых поправок за 500 мс после
+первого ACK. Размывать ошибку камеры до согласования физики
+преждевременно.</p>
+<h2 id="очереди-пропуски-и-время-жизни-риск-9">5.2. Очереди, пропуски и
+время жизни · риск №9</h2>
+<ul>
+<li><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/localPlayerPrediction.ts#L790-L878">src/net/localPlayerPrediction.ts:790-878</a>
+исключает сообщённые диапазоны пропусков и ищет запись по номеру
+подтверждения. Повтор того же seq на более новом серверном тике
+допустим. Если запись уже снята, возможна коррекция no-history. Наличие
+appliedSteps в протоколе само по себе не означает воспроизведения всего
+массива этой функцией. При удалении пропущенных команд функция уже может
+переиграть буфер <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/localPlayerPrediction.ts#L407-L430">src/net/localPlayerPrediction.ts:407-430</a>.
+В опыте tps было 9 corrected, но 13 ненулевых сдвигов жертвы.</li>
+<li>Угроза для диагностики и плавности, <strong>гипотеза</strong>.
+Несколько поступивших подряд снимков перезаписывают
+pendingLocalSnapshot, а сервер очищает уже сообщённые интервалы
+пропусков после формирования снимка <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6471-L6479">server/WorldInstance.ts:6471-6479</a>.
+При совпадении с перегрузкой может исчезнуть информация для раннего
+удаления пропущенной команды. Последующий ACK способен восстановить
+состояние. Проверить особым тестом «два снимка до тика, пропуски только
+в первом». Объединять ограниченные диапазоны внутри одной эпохи, если
+подтвердится влияние. Риск — ошибочное отбрасывание нормальной команды,
+цена мала при фиксированном буфере.</li>
+<li>Пауза обработки пакетов вызывает удержание последнего движения,
+затем очередь. Нельзя бесконечно наращивать её или обрабатывать лишние
+шаги конкретного игрока. Собирать возрасты старейшей команды, число
+повторных шагов и обрезаний. На сервере <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L2000-L2034">server/WorldInstance.ts:2000-2034</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/tickScheduler.ts#L16-L28">server/tickScheduler.ts:16-28</a>
+общий catch-up ограничен четырьмя шагами. Реальная просадка TPS удлиняет
+таймеры в секундах. Конфигурация <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/config.ts#L306">server/config.ts:306</a>
+допускает иные частоты, в то время как клиент и часть формул опираются
+на 20. Фактические настройки DEV/PROD не проверялись. Полезна
+диагностика несовпадения частоты при подключении.</li>
+<li><strong>Инвариант жизненного цикла, статическая проверка.</strong>
+При перемещении <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L7637-L7691">server/WorldInstance.ts:7637-7691</a>
+очищает собственную историю и свои pending. Сохранённая копия цели в
+атаке другого игрока проходит повторную проверку подключения, жизни и
+режима, но в этой ветке не видно повторного сравнения измерения и эпохи
+цели <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L5266-L5291">server/WorldInstance.ts:5266-5291</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L5343-L5364">server/WorldInstance.ts:5343-5364</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/combatPoseHistory.ts#L47-L56">server/combatPoseHistory.ts:47-56</a>.
+Зафиксировать в будущем тесте смену мира или телепорт цели во время
+ожидания и требовать совпадения серверной сессии, измерения и эпохи при
+исполнении. Дополнительно сверить одинаковость подключения
+blocksPlayerStrike и notePlayerStrike в обоих экземплярах ServerGameplay
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L990-L1002">server/WorldInstance.ts:990-1002</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L1356-L1366">server/WorldInstance.ts:1356-1366</a>.
+Общие плагины и правила режима продолжают действовать. Фактический
+межмировой урон не проверялся и не заявляется. Цена проверки мала, риск
+— отмена удара при законном переходе. Не относить к обычному бою двух
+игроков на одной площадке.</li>
+</ul>
+<h2 id="одновременные-удары">5.3. Одновременные удары</h2>
+<p>В trade два игрока на расстоянии 2,4 одновременно нажали атаку в 1007
+мс. Обе команды исполнились в 1121 мс, у каждого −1 HP и по девять
+поправок. С позами, записанными перед разрешением очереди, обычный обмен
+работает. В lethal с 1 HP и голодом 12 у обоих первый удар снизил HP до
+нуля, ответ вернулся stale. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L6952-L6999">server/WorldInstance.ts:6952-6999</a>
+обходит игроков последовательно, <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/gameplay.ts#L1403-L1408">server/gameplay.ts:1403-1408</a>
+повторно проверяет жизнь. Это не симметричная пакетная обработка.
+Преимущество конкретного игрока на живом сервере не доказано. Проверить
+перестановки входа, доставки и одинаковый тик смертельных ударов.
+Выбрать и зафиксировать правило разрешения ничьей прежде, чем менять
+порядок. Иначе затрагиваются дуэли, награды, тотемы и однократность
+смерти.</p>
+<h1 id="отображение-удалённого-игрока">6. Отображение удалённого
+игрока</h1>
+<h2 id="нормальный-режим-и-задержка">6.1. Нормальный режим и
+задержка</h2>
+<p><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/remotePlayerInterpolation.ts#L5-L28">src/net/remotePlayerInterpolation.ts:5-28</a>
+содержит 12 образцов, старт 100 мс, пределы 80–180, прогноз до 100 мс,
+возврат 100 мс, сброс при скачке от 6 блоков. Дубликаты и устаревшие
+снимки отбрасываются, смена эпохи и оживление очищают буфер. Целевая
+задержка равна 100 + p95 абсолютной ошибки интервала, ограниченной
+сверху и снизу <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/remotePlayerInterpolation.ts#L296-L347">src/net/remotePlayerInterpolation.ts:296-347</a>.
+Рост текущей задержки происходит при недостаче данных. Поскольку
+абсолютный процентиль неотрицателен, <strong>80 мс фактически не
+достигаются этим алгоритмом</strong>. На ровной связи наблюдалось 100, в
+стрессовых прогонах до 150.</p>
+<p>Время в тиках вычисляется по последнему принятому серверному номеру
+плюс время с момента его получения, минус задержка буфера. В норме оно
+не убывает <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/remotePlayerInterpolation.ts#L546-L575">src/net/remotePlayerInterpolation.ts:546-575</a>.
+Это оценка часов по доставке, без вычитания сетевой задержки. Координаты
+линейны, yaw идёт короткой дугой, дискретные признаки меняются на
+середине интервала <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/remotePlayerInterpolation.ts#L132-L146">src/net/remotePlayerInterpolation.ts:132-146</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/remotePlayerInterpolation.ts#L204-L224">src/net/remotePlayerInterpolation.ts:204-224</a>.
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/RemotePlayerView.ts#L260-L293">src/net/RemotePlayerView.ts:260-293</a>
+устанавливает группу ровно в образец. Второго обычного сглаживания
+центра нет. На всех 300 кадрах track с соседними снимками ошибка центра
+по сравнению с историей нулевая с точностью вычислений.</p>
+<p>При 30 мс в каждую сторону номинальный возраст удалённой позиции при
+показе <strong>130 мс</strong>. За это время при 7 блоках/с цель может
+уйти на 0,91 блока. Это разница с текущей позицией, а не ошибка rewind.
+При смене ввода B в 1350 мс первое движение в другую сторону на сервере
+в 1421, у A в 1516,7, всего около 167 мс. При смене спринта на задний
+ход в 1600 мс разворот виден в 1766,7. Первая изменившаяся точка
+интерполяции появляется до полного показа нового образца.</p>
+<h2 id="когда-модель-не-соответствует-истории-риск-6">6.2. Когда модель
+не соответствует истории · риск №6</h2>
+<p>При отсутствии пары образцов возможны hold, extrapolate и capped <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/remotePlayerInterpolation.ts#L355-L477">src/net/remotePlayerInterpolation.ts:355-477</a>.
+При первом снимке координата уже фиксирована, а запрошенный тик может
+быть раньше первого доступного. При экстраполяции используется
+постоянная скорость без блоков, гравитации и нового ввода. После 100 мс
+положение замирает, но renderTick продолжает идти. При новой доставке <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/remotePlayerInterpolation.ts#L333-L339">src/net/remotePlayerInterpolation.ts:333-339</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/remotePlayerInterpolation.ts#L511-L543">src/net/remotePlayerInterpolation.ts:511-543</a>
+разрешают сброс монотонности и смешивают старое представление с новым.
+Время результата не описывает это смешивание. Даже режим interpolate в
+период восстановления не гарантирует совпадения с историей. При пропуске
+промежуточного кадра сервера клиент может соединить концы отрезка,
+внутри которого сервер видел поворот или вершину прыжка.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Наблюдение при 60 FPS</th>
+<th style="text-align: right;">Чистый стрейф track</th>
+<th style="text-align: right;">Тот же ввод с паузами steady</th>
+<th style="text-align: right;">Серверные серии шагов freeze, цель у
+стены</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Кадры наблюдения</td>
+<td style="text-align: right;">300</td>
+<td style="text-align: right;">192</td>
+<td style="text-align: right;">300</td>
+</tr>
+<tr class="even">
+<td>Экстраполяция / остановка на пределе</td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;">21 / 9</td>
+<td style="text-align: right;">30 / 0</td>
+</tr>
+<tr class="odd">
+<td>p95 ошибки центра, блоки</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0,457</td>
+<td style="text-align: right;">0,235</td>
+</tr>
+<tr class="even">
+<td>Максимум ошибки центра</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1,299</td>
+<td style="text-align: right;">0,388</td>
+</tr>
+<tr class="odd">
+<td>Максимум шага модели за кадр</td>
+<td style="text-align: right;">0,117</td>
+<td style="text-align: right;">0,478</td>
+<td style="text-align: right;">0,159</td>
+</tr>
+<tr class="even">
+<td>Шаг свыше 0,25 блока</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr class="odd">
+<td>Нет обрамляющей истории на момент измерения</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">20</td>
+</tr>
+</tbody>
+</table></div>
+<p>В steady с задержкой входящих сообщений на участке 280 мс каждого
+окна 1,3 с зафиксирована ошибка до 1,253 даже среди образцов
+interpolate. Это эффект восстановления или редких снимков. Пять больших
+шагов за 3,2 с — измеримый признак неравномерности. Порог 0,25 выбран
+для сравнения одного FPS и не является медицинским или продуктовым
+критерием рывка. Кадры без доступной истории исключены из процентилей.
+Нулевой шаг может означать остановку самого игрока. Нельзя считать
+каждый такой кадр сетевым зависанием.</p>
+<p><strong>Предложение.</strong> Разделить время показа, диапазон
+исходных тиков, долю смешивания и качество позы в диагностике. Оценивать
+ход серверных часов на серии пакетов, плавно возвращать скорость
+воспроизведения к номиналу. Для ближнего боя сравнить меньший стабильный
+буфер с текущим только на измеренно ровной связи. Большой прогноз на
+разворотах и ударах опасен. Не передавать на сервер координаты как
+доказательство. Цена — несколько чисел на игрока и тесты на jitter. Риск
+меньшего буфера — больше прогнозных кадров, большего — запаздывание и
+stale. Сравнивать распределения ошибок по режимам и число отказов
+вместе.</p>
+<h1 id="модель-анимация-и-читаемость">7. Модель, анимация и
+читаемость</h1>
+<h2 id="почему-видимая-часть-тела-не-гарантирует-выбор-риск-5">7.1.
+Почему видимая часть тела не гарантирует выбор · риск №5</h2>
+<p><strong>Подтверждённое расхождение стойки.</strong> Клиент <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L685-L699">src/core/Game.ts:685-699</a>
+всегда ставит верх на +1,8. Серверный <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/PlayerController.ts#L187-L200">src/player/PlayerController.ts:187-200</a>
+использует +1,5 при приседе, глаза +1,27. История сохраняет именно этот
+AABB. В guard присевшая заранее цель стояла в 2,4 блока, луч шёл
+горизонтально на +1,62. Все пять попыток выбрали ID, все пять сервер
+отклонил как miss. При переключении стойки сервер линейно изменяет
+грани, клиентский признак приседа переключается на половине интервала.
+Простое чтение boolean полностью не решает переход.</p>
+<p><strong>Геометрия видимой модели.</strong> Измерены мировые границы
+базовых мешей без экипировки через RemotePlayerView, PlayerVisual и
+Three.js. После стабилизации при нулевых углах стоя высота 1,800,
+полуширина с руками 0,454. В приседе верх 1,777, передний вынос до 0,719
+от центра. Коробка сервера кончается уже на 1,5 и 0,3. В основе модели
+размер пикселя 1,8/32, раздельные руки и поворот верхней части корпуса
+на −0,48 рад <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/player/PlayerSkinGeometry.ts#L11-L13">src/rendering/player/PlayerSkinGeometry.ts:11-13</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/player/PlayerSkinGeometry.ts#L48-L53">src/rendering/player/PlayerSkinGeometry.ts:48-53</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/player/PlayerVisual.ts#L419-L435">src/rendering/player/PlayerVisual.ts:419-435</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/player/PlayerVisual.ts#L493-L506">src/rendering/player/PlayerVisual.ts:493-506</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/player/PlayerVisualAnimator.ts#L116-L135">src/rendering/player/PlayerVisualAnimator.ts:116-135</a>.
+Границы мешей не заполняют каждый пиксель. Луч по руке при x=0,35 может
+законно пройти мимо тела.</p>
+<p><strong>Решение.</strong> В клиентском образце интерполировать высоту
+между серверными позами тем же способом, что в истории, согласовать
+визуальный присед, проверить шлем, переход под потолком и сидение. Это
+уберёт ложный выбор верхней полосы, само по себе не превратит его в
+урон. Отдельно испытать малую границу выбора только при паритетной
+серверной проверке, с неизменным максимальным расстоянием до исходного
+тела и защитой краёв стен. Риск — фактический прирост дистанции и
+попадания через угол. Сначала исправить время и стойку.</p>
+<p><strong>Другие причины потери цели.</strong> В <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/RemotePlayerView.ts#L108-L122">src/net/RemotePlayerView.ts:108-122</a>
+сразу после создания группа уже стоит в мире, но lastRenderedPose ещё
+отсутствует. До первого образца raycastRemotePlayers её пропускает. Если
+ближайшая геометрическая группа относится к недоступной цели, клиентский
+проход не фильтрует доступность так же, как сервер. Это проверяемая
+гипотеза для скопления игроков, не объяснение каждого промаха. Нужны
+тесты появления, смерти, зрителя и толпы без раскрытия скрытых данных.
+Не назначать другого игрока после отказа.</p>
+<h2 id="читаемость-направления-риск-8">7.2. Читаемость направления ·
+риск №8</h2>
+<p><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/RemotePlayerView.ts#L260-L282">src/net/RemotePlayerView.ts:260-282</a>
+передаёт длину горизонтальной скорости, а <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/player/PlayerVisualAnimator.ts#L86-L146">src/rendering/player/PlayerVisualAnimator.ts:86-146</a>
+сводит корпус к взгляду с коэффициентом 9 в движении, 6 в покое. Голова
+ограничена ±72°. При резком развороте корпус некоторое время догоняет
+камеру. Вход не содержит направления ног относительно корпуса.
+Одинаковая длина скорости вперёд и боком даёт одинаковую базовую фазу.
+Сила шага насыщается уже при 4,3, для спринта множитель 1,18. При 7
+блоках/с фаза идёт на 15,65 рад/с, примерно 2,49 цикла/с. Прыжок гасит
+ходьбу и выбирает позу по знаку vy. При отбрасывании поза до отрыва
+может читаться как бег. Во время остановки на пределе положение может
+замереть при ненулевой скорости в образце. Тогда ноги продолжают
+работать.</p>
+<p>Возможное скольжение и потеря направления — <strong>гипотеза
+UX</strong>. Сравнить запись реверса и кругового боя с вариантом, где
+фаза зависит от ограниченного фактического перемещения ног, направление
+— от локального вектора, а неподвижность, скольжение после удара и полёт
+разведены. Сбрасывать фазу на телепорте, не раскручивать ноги из-за
+сетевой поправки. Цена O(1) на модель. Угроза — слишком резкие ноги и
+потеря читаемости направления взгляда. Не менять физический корень
+модели для этой задачи.</p>
+<h1 id="урон-и-обратная-связь">8. Урон и обратная связь</h1>
+<h2 id="где-заканчивается-попытка-и-начинается-урон">8.1. Где
+заканчивается попытка и начинается урон</h2>
+<p>В <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/items/registry.ts#L118-L150">src/items/registry.ts:118-150</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/items/registry.ts#L161-L190">src/items/registry.ts:161-190</a>
+хранятся полные значения. Мечи
+дерево/камень/железо/золото/алмаз/рубин/титан дают 5/6/7/5/8/9/10. Кулак
+1. God Sword имеет отдельную ветку forceLethal. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/combat/CombatSystem.ts#L104-L121">src/combat/CombatSystem.ts:104-121</a>
+определяет профиль и крит, не запрещает его при спринте. Удар в прыжке
+не всегда критический, нужно уже накопить падение. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/combat/HurtResistance.ts#L18-L38">src/combat/HurtResistance.ts:18-38</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/survival/SurvivalSystem.ts#L287-L360">src/survival/SurvivalSystem.ts:287-360</a>
+сравнивают вход <strong>до</strong> защиты мечом и брони. После блока
+работает множитель (25 − очки брони)/25, износ, поглощение, изменение HP
+и возможная защита от смерти. Ограничения и исключения источников
+применяются отдельно. На стандартных ветках добавлять базовую единицу
+второй раз нельзя.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Проверка SurvivalSystem без промежуточного тика</th>
+<th>Наблюдение</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Снаряд 8 или падение 8, затем ближний 8 и 12</td>
+<td>Первый ближний отклонён, второй добавляет 4 без fullHurt</td>
+</tr>
+<tr class="even">
+<td>Огонь 1, затем 8, затем 12</td>
+<td>Проходят 1, 7 и 4. Только первый полный</td>
+</tr>
+<tr class="odd">
+<td>Поглощение 8 и удар 8</td>
+<td>Принят, fullHurt=true, HP не изменились</td>
+</tr>
+<tr class="even">
+<td>Меч в блоке, вход 8</td>
+<td>Принимается 4,5 без брони. Это не статус blocked</td>
+</tr>
+</tbody>
+</table></div>
+<p>Общее состояние естественно затрагивает снаряды, других нападающих и
+среду <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/survival/SurvivalSystem.ts#L570-L625">src/survival/SurvivalSystem.ts:570-625</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/survival/SurvivalSystem.ts#L701-L716">src/survival/SurvivalSystem.ts:701-716</a>.
+Защита от огня, специальные правила смерти и другие предварительные
+фильтры имеют значение. Реализация обычной разницы корректна. Расщеплять
+таймер по каждому источнику не рекомендуется без отдельного решения о
+балансе. Иначе возрастёт суммарный урон нескольких атакующих.</p>
+<p><strong>Отличие от локальной справки и vanilla.</strong> В <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/gameplay.ts#L2284-L2305">server/gameplay.ts:2284-2305</a>
+и основной, и дополнительный толчок жертвы находятся внутри fullHurt. Но
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/gameplay.ts#L2195-L2206">server/gameplay.ts:2195-2206</a>
+замедляет спринтующего атакующего и включает звук при любом принятом
+результате. Поэтому более сильный крит в защитном окне может затормозить
+атакующего, дать звук и небольшое уменьшение HP без второй вспышки и
+толчка. В combo измерены два таких уменьшения по 0,5. Полная ветка
+подтверждена кодом, точное поведение каждого бонуса следует закрепить
+отдельным тестом. Сначала сделать явным решение по бонусу. Слепой
+перенос бонуса на разницу делает возможным лишнее отталкивание в одном
+окне и меняет комбо.</p>
+<h2 id="отдача-клика-и-подтверждение-риск-4">8.2. Отдача клика и
+подтверждение · риск №4</h2>
+<ul>
+<li>Местный swing запускается через <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L6276-L6285">src/core/Game.ts:6276-6285</a>
+на фиксированном шаге. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/FirstPersonRenderer.ts#L210-L220">src/rendering/FirstPersonRenderer.ts:210-220</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/FirstPersonRenderer.ts#L248-L256">src/rendering/FirstPersonRenderer.ts:248-256</a>
+обнуляют фазу на 0,30 с, <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/player/PlayerVisualAnimator.ts#L82-L90">src/rendering/player/PlayerVisualAnimator.ts:82-90</a>
+и <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/player/PlayerVisualAnimator.ts#L137-L145">src/rendering/player/PlayerVisualAnimator.ts:137-145</a>
+используют 0,32 с. При 20 CPS каждые 50 мс рука возвращается в начало,
+несколько вызовов до кадра визуально сливаются. Это возможная причина
+мелкого дрожания. Предложение — короткое локальное начало жеста на
+событии и визуальное ограничение частоты перезапуска, независимо от
+числа отправленных атак. До ответа разрешено только ощущение
+попытки.</li>
+<li><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/server/WorldInstance.ts#L519-L538">server/WorldInstance.ts:519-538</a>
+повышает hurtSeq на полном ранении. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/RemotePlayerView.ts#L167-L206">src/net/RemotePlayerView.ts:167-206</a>
+сразу применяет событие и обновляет здоровье над именем. Поза ещё идёт
+из буфера. Вспышка линейно затухает за 220 мс <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/hurtFeedback.ts#L4-L20">src/rendering/hurtFeedback.ts:4-20</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/player/PlayerVisual.ts#L309-L321">src/rendering/player/PlayerVisual.ts:309-321</a>.
+Поза отлёта видна позднее. В kb клик был в 1007 мс, отправка в 1050,
+получение сервером в 1080, удар в 1121, ответ и снимок со вспышкой в
+1151, первое изменение положения модели в 1266,7. От ответа до движения
+ещё ≈116 мс. Это время доступности события, не измерение фотона или
+звуковой волны.</li>
+<li>Успешный melee вызывает позиционный combat.hit, радиус 20, приоритет
+7. Жертва по падению health более чем на 0,01 получает собственный
+player.hurt и отклик камеры <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L1682-L1724">src/core/Game.ts:1682-1724</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/audio/soundCatalog.ts#L59-L66">src/audio/soundCatalog.ts:59-66</a>.
+Каналы player_state и health обновляют часть одних данных <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L2463-L2508">src/core/Game.ts:2463-2508</a>.
+Если между ними исполнится клиентский шаг, предыдущее здоровье уже может
+быть обновлено. Это гипотеза для разнесённой доставки, требует теста.
+Даже без неё срабатывание поглощения и чистая разница естественно дают
+иной набор сигналов. Соседский combat.hit не доказывает личное
+попадание.</li>
+<li><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L6187-L6195">src/core/Game.ts:6187-6195</a>,
+<a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L2684-L2695">src/core/Game.ts:2684-2695</a>
+хранят только последний actionSeq. При несовпадении пришедшего ответа
+видимая запись не обновляется. В cps10 из 50 ответов лишь последний
+совпал с актуальным номером на приёме. В cps5 совпали все 25. Это
+проверка условия обработчика, не потеря пакетов. F3 в DEV показывает
+только текущую запись <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/core/Game.ts#L7786-L7810">src/core/Game.ts:7786-7810</a>.
+Поле ok может быть true для miss, immune, blocked и даже некоторых
+stale. Оно не подтверждает урон.</li>
+</ul>
+<p><strong>Предложение.</strong> На сервере из уже вычисленного
+DamageResult сформировать минимальный адресный результат для атакующего
+с классификацией «HP уменьшены / поглощено / иммунитет / запрещено /
+промах», отдельным fullHurt и номером события. Не раскрывать лишние
+характеристики, скрытые цели или причину защиты соперника. Только
+подтверждённое снижение HP даёт короткий отчётливый маркер урона.
+Поглощение получает другой нейтральный сигнал, иммунитет — тихую
+необязательную индикацию. Для промаха и отказа оставить один жест. Не
+проигрывать второй раз мировой звук. Сохранять последние 32–64 события
+по actionSeq с истечением срока и дедупликацией, запоздалый результат не
+привязывать к новой цели. Проверить порядок смерти, тотема, устаревшие
+ответы и смену мира. Приоритет высокий, стоимость небольшая по трафику,
+средняя по интеграции. Слепое задерживание всей реакции до положения
+модели только увеличит задержку.</p>
+<h1 id="испытания-и-границы-доказательств">9. Испытания и границы
+доказательств</h1>
+<h2 id="метод">Метод</h2>
+<p>41 сценарий, включая контрольные без атак. Каждый запуск создавал
+временный локальный WorldInstance Anarchy с двумя подключёнными
+игроками, штатной симуляцией, встроенными плагинами, серверной очередью,
+снимками, историей и обработкой атаки. Площадка из камня на высоте 100.
+У обоих пустой инвентарь для длинной серии без смерти. Удар кулаком, без
+брони. Два программных клиента выполняли advanceFixedStep,
+predictLocalMove, reconcilePredictedPlayer, LocalPlayerRenderState,
+RemoteInterpolationBuffer и реальный Game.refreshLocalCrosshair. Время
+передачи задавалось виртуальной упорядоченной очередью отдельно по
+направлениям. Использовались captureAttack, attackMessageFromAttack,
+parseClientMessage и прямой вызов серверного обработчика. Новая позиция
+противника бралась только при обновлении кадра. Контрольный луч
+отличается от рабочего только точкой начала.</p>
+<p>Основные серии — 60 FPS, 20 TPS, первый шаг сервера на 71 мс,
+задержка по 30 мс в обе стороны, прогрев около секунды, первый ввод в
+1007 мс. Сравнение CPS и сети — по пять секунд, если не указано иначе.
+Цель у стены неподвижна по горизонтали, вертикальный отлёт сохранён.
+Квантили эмпирические по индексу floor((N−1)×p), при малом N
+чувствительны к фазе. Единица испытания — заданный сценарий, а не
+случайная выборка игроков.</p>
+<p><strong>Ограничения.</strong> Это симуляция двух клиентов, без
+физической мыши, реальной пары браузеров, настоящего WebSocket/TCP, GPU,
+вывода звука, конкуренции вкладок и телефонного экрана. Ввод
+синтетический. В отдельных проверках использованы happy-dom с событиями
+и реальная иерархия Three.js без растеризации. Для луча мира у обоих
+клиентов одна серверная карта, посторонние мобы и вагонетки в клиентском
+выборе не моделировались. Вручную связаны этапы клиента, запуск всего
+Game.frame не заявляется. Таймеры игры с Date.now не ускорялись
+виртуальной сетью. Сценарии не измеряют производственную нагрузку. DEV и
+PROD не затрагивались.</p>
+<h2 id="воронка">9.1. Воронка</h2>
+<p>Во всех сериях <strong>1 544 синтетических нажатия → 1 544 отправки →
+1 544 вызова сервера → 1 544 результата</strong>. Из них 947 с выбранным
+игроком. Среди 604 miss было 597 без цели и 7 после указания цели. Из
+185 stale 184 связаны с возрастом и один со смертью. 755 подтверждённых
+геометрических контактов с живой целью дошли до решения по урону. У 152
+атак HP уменьшились, 603 встретили иммунитет. Для отдельных контрольных
+опытов с поглощением это равенство hit и снижения HP не выполняется.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Результат</th>
+<th style="text-align: right;">Число в 41 сценарии</th>
+<th>Значение и дополнительная проверка</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>hit</td>
+<td style="text-align: right;">152</td>
+<td>Принят урон. Возможна разница, поглощение или особое спасение</td>
+</tr>
+<tr class="even">
+<td>immune</td>
+<td style="text-align: right;">603</td>
+<td>В этих опытах пересечение есть, равный или меньший урон в защитном
+окне</td>
+</tr>
+<tr class="odd">
+<td>miss</td>
+<td style="text-align: right;">604</td>
+<td>Воздух, отсутствующий выбор либо промах луча по указанному AABB</td>
+</tr>
+<tr class="even">
+<td>blocked</td>
+<td style="text-align: right;">0</td>
+<td>Отдельные тесты подтверждают отмену приватом с обеих сторон</td>
+</tr>
+<tr class="odd">
+<td>occluded</td>
+<td style="text-align: right;">0</td>
+<td>Отдельный тест подтверждает преграду в текущем мире</td>
+</tr>
+<tr class="even">
+<td>out_of_reach</td>
+<td style="text-align: right;">0</td>
+<td>Отдельный тест подтверждает превышение 3. Клиент часто раньше
+убирает ID</td>
+</tr>
+<tr class="odd">
+<td>stale</td>
+<td style="text-align: right;">185</td>
+<td>Поза или состояние недоступны, сам статус неоднозначен</td>
+</tr>
+<tr class="even">
+<td>pending_timeout</td>
+<td style="text-align: right;">0</td>
+<td>Отдельный тест подтверждает истечение на девятом тике</td>
+</tr>
+<tr class="odd">
+<td>command_overload</td>
+<td style="text-align: right;">0</td>
+<td>Отдельный тест подтверждает отказ для пропущенной команды</td>
+</tr>
+</tbody>
+</table></div>
+<p>Эти числа нужны для сверки трасс. Сводный процент «попаданий игроков»
+по намеренно подобранным разнородным сценариям был бы бессмысленным.
+Отдельно проверены duplicate и сохранение ожидаемой команды при сжатии.
+Они не входят в сводную воронку.</p>
+<h2 id="частота-атак">9.2. Частота атак</h2>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th style="text-align: right;">CPS</th>
+<th style="text-align: right;">Ввод</th>
+<th style="text-align: right;">Отправлено</th>
+<th style="text-align: right;">Обработано</th>
+<th style="text-align: right;">Контакт</th>
+<th style="text-align: right;">immune</th>
+<th style="text-align: right;">hit с потерей HP</th>
+<th style="text-align: right;">HP-событий/с</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">1,0</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">2,0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">1,8</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">2,0</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">75</td>
+<td style="text-align: right;">75</td>
+<td style="text-align: right;">75</td>
+<td style="text-align: right;">75</td>
+<td style="text-align: right;">65</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">2,0</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">2,0</td>
+</tr>
+</tbody>
+</table></div>
+<p>При 5 CPS попытки идут каждые 4 тика. Следующее открытое окно
+приходится на 12-й тик после прошлого полного удара. Девять событий за
+пять секунд включают первый удар, установившийся ритм около 1,67/с. При
+равной силе и 20 TPS обычный длительный предел около двух полных ударов
+в секунду. Это не лимит отправок. При 20 CPS и 12 FPS в отдельном
+трёхсекундном тесте 60 попыток разделили 36 команд, при 144 FPS было 60
+команд. В обоих случаях 6 hit и 54 immune. Пакеты не исчезли, точность
+индивидуального прицела могла исчезнуть. Встроенного кулдауна на
+перечисленных частотах не найдено.</p>
+<h2 id="совместимость-интерполяции-и-rewind-риск-3">9.3. Совместимость
+интерполяции и rewind · риск №3</h2>
+<p>При ровной доставке и 20 TPS приближённая связь в миллисекундах имеет
+вид</p>
+<pre class="text"><code>50 × возраст на сервере ≈ буфер показа + down A + up A
+                        + время от последнего кадра до отправки
+                        − прошедшая часть текущего серверного тика</code></pre>
+<p>Down A — доставка снимка игроку A, up A — доставка его атаки. В форме
+выше это RTT атакующего. Задержка B влияет на то, когда сервер вообще
+увидит движение B, её нельзя автоматически прибавлять к возрасту истории
+A. Отдельные паузы и смена оценки часов меняют формулу. Ожидание от
+физического клика до шага не надо добавлять второй раз, когда клиент
+берёт последний кадр перед отправкой. Граница на сервере дискретная. В
+обычной сети 100 + 150 + 16,7 уже близко к отказу, а при буфере 180
+остаётся всего 70 мс до вычета фазы и накладных задержек.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th style="text-align: right;">RTT, мс</th>
+<th style="text-align: right;">Возраст при получении, тики, медиана</th>
+<th>hit / immune / stale</th>
+<th style="text-align: right;">Медиана клик → любой ответ, мс</th>
+<th style="text-align: right;">Медиана клик → подтверждённый hit,
+мс</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1,753</td>
+<td>10 / 40 / 0</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">64</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">2,053</td>
+<td>10 / 40 / 0</td>
+<td style="text-align: right;">79</td>
+<td style="text-align: right;">79</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">3,353</td>
+<td>10 / 40 / 0</td>
+<td style="text-align: right;">144</td>
+<td style="text-align: right;">144</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">3,753</td>
+<td>10 / 40 / 0</td>
+<td style="text-align: right;">164</td>
+<td style="text-align: right;">164</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">150</td>
+<td style="text-align: right;">5,253</td>
+<td>0 / 0 / 50</td>
+<td style="text-align: right;">193</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">200</td>
+<td style="text-align: right;">5,753</td>
+<td>0 / 0 / 50</td>
+<td style="text-align: right;">243</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">300</td>
+<td style="text-align: right;">7,753</td>
+<td>0 / 0 / 50</td>
+<td style="text-align: right;">343</td>
+<td style="text-align: right;">—</td>
+</tr>
+</tbody>
+</table></div>
+<p>Все серии по 50 попыток, все 50 с ID, 10 CPS. Весь ответный путь
+измерен до получения action_result на симулированном клиенте. Для
+обычных строк с hit p95 совпал с медианой из-за фиксированного
+расписания. Отказ по возрасту не ждёт движения, потому его ответ иногда
+приходит быстрее, чем подтверждение.</p>
+<p><strong>Контроль фазы.</strong> При тех же 150 мс, но с первым
+серверным тиком на 90 вместо 71 мс, за две секунды получено 4 hit, 16
+immune, 0 stale, возраст 4,633, медиана ответа 208 мс. Дополнительно
+выполнен расчёт по 50 сдвигам от 0 до 49 мс и 20 границам шага на каждый
+FPS с базовым буфером 100 мс. Это доли расчётных границ старше пяти
+тиков, не результаты новых сетевых матчей. В кадре с несколькими шагами
+берутся все границы. Совпадающие времена в расчёте трактуются как
+завершённый тик.</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th style="text-align: right;">FPS</th>
+<th style="text-align: right;">RTT 100</th>
+<th style="text-align: right;">RTT 120</th>
+<th style="text-align: right;">RTT 140</th>
+<th style="text-align: right;">RTT 150</th>
+<th style="text-align: right;">RTT 180</th>
+<th style="text-align: right;">RTT 200</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">66,8%</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">100%</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">7%</td>
+<td style="text-align: right;">47%</td>
+<td style="text-align: right;">67%</td>
+<td style="text-align: right;">100%</td>
+<td style="text-align: right;">100%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">14%</td>
+<td style="text-align: right;">34%</td>
+<td style="text-align: right;">94%</td>
+<td style="text-align: right;">100%</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">120</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">18%</td>
+<td style="text-align: right;">78%</td>
+<td style="text-align: right;">100%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">144</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">0%</td>
+<td style="text-align: right;">14%</td>
+<td style="text-align: right;">74%</td>
+<td style="text-align: right;">100%</td>
+</tr>
+</tbody>
+</table></div>
+<p>При таком расписании высокий FPS помогает, но даже идеальный ввод не
+компенсирует весь сетевой путь. Для жертвы уже сейчас допускаются до 5
+тиков возраста плюс 8 тиков исполнения, вплоть до 13 тиков между
+временем цели и разрешением. Это верхняя оценка 650 мс по номинальному
+счётчику, не типичный лаг. Просто расширять rewind несправедливо при
+уходе за укрытие. Прежде испытать более свежий буфер при стабильной
+сети, приоритет своевременной отправки команды, измерение возраста до
+проверки и отказов по отдельным причинам. Сохранять текущий предел и
+текущую проверку препятствий. Клиентский пинг и запрошенный тик не
+являются основанием для дополнительного допуска.</p>
+<h2 id="стресс-и-движение">9.4. Стресс и движение</h2>
+<ul>
+<li><strong>Разные задержки.</strong> В asym у A доставка к серверу 90
+мс, обратно 10, у B по 100 мс. Получено 10 hit, 40 immune, медиана
+ответа 174 мс. Горизонтально неподвижная цель не проверяет честность
+погони на разном пинге.</li>
+<li><strong>Джиттер.</strong> В jitter базовые 60 мс в каждую сторону с
+вариацией ±48 мс, порядок сообщений сохранён. 50 подсказок дали 7 hit, 9
+immune и 34 stale. Буфер достиг 150 мс. Возраст на приёме p50 5,323
+тика. Клик → hit p50/p95 217/257 мс. По всем 300 наблюдаемым кадрам
+режим interpolate. Плавность сама по себе не доказывает пригодность позы
+для удара.</li>
+<li><strong>Пауза и восстановление TPS.</strong> В freeze несколько раз
+исполнялись 4 шага с одной публикацией после разрыва 200 мс. Получено 10
+hit, 36 immune и 4 miss без ID. p95 всех ответов 294 мс. В tps с 2-й до
+4-й секунды моделировались 10 шагов/с без компенсации при сохранении dt
+0,05, затем снова 20. Это принудительный сценарий потери шагов. 9 hit,
+41 immune, медиана 294 мс, наибольшее ожидание команды 4 тика. В таком
+режиме номинальный перевод номера тика в миллисекунды недостоверен.</li>
+<li><strong>Движение цели.</strong> В strafe менялось направление каждые
+350 мс. Из 50 атак четыре выбрали игрока и дали 1 hit и 3 immune. После
+первого отлёта цель уходила за предел. Остальные 46 не доказывают
+сетевую потерю. В both при двустороннем стрейфе из 50 попыток только три
+имели контрольное пересечение, и те потеряны после шага. В duel с
+двусторонними атаками из 100 попыток таких было шесть. Здесь duel — имя
+сценария, не турнирный режим сервера. В low и high с тем же характером
+движения за 5 с при 20 CPS вышло 100/100 отправок, 7/5 контрольных
+пересечений и 0/5 выборов при 12/144 FPS соответственно. Из-за разных
+траекторий нельзя трактовать это как точную величину выигрыша от
+FPS.</li>
+<li><strong>Граница дальности.</strong> При расстоянии центров 3,24
+горизонтальный луч пересекает коробку на 2,94. При наведении на точку на
+0,67 ниже глаз путь 3,0022. Все 20 кликов edge отправлены без ID как
+miss, хотя центр внутри часто предполагаемой дистанции 3,3. В этом
+случае математическая проверка корректна. Нужна ясная индикация
+доступности видимой цели без обещания урона.</li>
+<li><strong>Серия.</strong> В повторном combo на удлинённой плоскости за
+2 с, 8 CPS, преследование с прыжками и sprint=true, из 16 атак 14 с
+целью, 6 hit, 8 immune, 2 miss. Урон 1 + 0,5 + 1 + 1 + 0,5 + 1 = 5 HP.
+Первоначальный короткий пол был исключён из итогов. Это эксперимент с
+синтетическим признаком спринта, не обычное W на ПК.</li>
+<li><strong>Резкий уход прицела.</strong> Контрольный flick задавал
+отклонение 0,45 рад и дал ожидаемые 10 промахов. Потеря исходного клика
+при повороте доказана отдельным опытом с DOM из раздела 4.2, не этим
+отрицательным контролем.</li>
+</ul>
+<h2 id="автотесты-и-диагностика">9.5. Автотесты и диагностика</h2>
+<p>Два набора Vitest по 20 файлов на проверенном коммите, <strong>476 из
+481 пройдены</strong>. Первый 305/309, второй 171/172. В частности,
+успешны 13 тестов <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/server/melee-lag-compensation.test.ts">серверного
+melee</a>, 10 <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/server/command-queue-overload.test.ts">перегрузки</a>,
+34 <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/local-player-prediction.test.ts">предсказания</a>,
+32 <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/remote-player-interpolation.test.ts">интерполяции</a>,
+50 <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/combat.test.ts">боя</a>,
+15 <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/player-physics.test.ts">физики</a>
+и 18 <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/player-visual-animation.test.ts">анимации</a>.
+Полная проверка проекта не запускалась.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Непройденные проверки</th>
+<th>Наблюдение</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Две в <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/classic-combat-integration.test.ts#L47-L55">tests/classic-combat-integration.test.ts:47-55</a></td>
+<td>Создание InputManager через прототип не инициализирует sneak. Обе
+проверки движения при блоке прерываются в <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/input/mobileTouch.ts#L140-L144">src/input/mobileTouch.ts:140-144</a>.
+Нужен восстановленный тестовый объект и повтор до утверждений о
+блоке</td>
+</tr>
+<tr class="even">
+<td><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/remote-player-view.test.ts#L125-L132">tests/remote-player-view.test.ts:125-132</a></td>
+<td>При невидимости ожидается видимый шлем, фактически скрыт. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/rendering/player/PlayerVisual.ts#L313-L320">src/rendering/player/PlayerVisual.ts:313-320</a>
+передаёт флаг в armor.setHidden. Это вопрос ожидаемого правила
+видимости, не падение проверки позиции</td>
+</tr>
+<tr class="odd">
+<td><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/block-geometry.test.ts#L60-L67">tests/block-geometry.test.ts:60-67</a></td>
+<td>Список разрешённых импортов не учитывает announcementGeometry <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/world/blockGeometry.ts#L29-L31">src/world/blockGeometry.ts:29-31</a></td>
+</tr>
+<tr class="even">
+<td><a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/tests/god-sword-texture.test.mjs#L95-L102">tests/god-sword-texture.test.mjs:95-102</a></td>
+<td>Общая проверка генератора обнаружила несовпадение alpha mask у
+ruby_ingot.png. Не подтверждает изменение расчёта меча</td>
+</tr>
+</tbody>
+</table></div>
+<p>Диагностику будущего замера можно построить на DEV F3 с Melee, Ack,
+Epoch, q, compact, overload и pendingMelee. <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/remoteInterpDiagnostics.ts#L11-L56">src/net/remoteInterpDiagnostics.ts:11-56</a>
+включает remoteDiag=1, <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/correctionDiagnostics.ts#L46-L54">src/net/correctionDiagnostics.ts:46-54</a>
+— motionDiag, <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/player/localAim.ts#L41-L48">src/player/localAim.ts:41-48</a>
+— aimDiag. В <a
+href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/7e8498888a32594474d6e465eb5dfde28d7a6181/src/net/remotePlayerInterpolation.ts#L480-L509">src/net/remotePlayerInterpolation.ts:480-509</a>
+есть глубина, недостача, экстраполяция, восстановление и максимальный
+шаг. Диагностический максимум имеет затухание, счётчик событий не равен
+числу кадров. Для аудита в каждом кадре брались сами координаты, а не
+максимум HUD.</p>
+<p>К каждому клику добавить локальное время события, номер показанного
+кадра, origin камеры и физики, выбранную категорию, commandSeq,
+actionSeq, возраст на приёме даже при отказе, два тика разрешения,
+подпричину stale, вид результата урона и время показа. Для жертвы
+связать импульс, число повторов и коррекции после него. Вести
+ограниченный журнал без имён, по выборке сессий, без синхронной записи
+на каждом тике. Использовать монотонные часы каждого узла и разности
+внутри них. Нельзя напрямую вычитать performance.now разных машин.</p>
+<h1 id="что-менять-и-как-проверить-результат">10. Что менять и как
+проверить результат</h1>
+<p><strong>Поэтапный план.</strong> Каждую стадию проверять отдельно на
+одинаковых входных трассах. Дальнейшие пункты являются предложениями и в
+код не внесены.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Этап и класс</th>
+<th>Работа и ожидаемая польза</th>
+<th>Как принять и чем рискуем</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0 · Измерение</td>
+<td>Исправить тестовые фикстуры, завести историю ответов и отдельные
+причины отказов. Воспроизвести реальную жалобу с двумя браузерами</td>
+<td>На 20 CPS каждому отправленному действию соответствует исход или
+явный разрыв соединения. Ограничить память и частоту логирования</td>
+</tr>
+<tr class="even">
+<td>1 · Исправления</td>
+<td>Передать состояние отбрасывания в повтор движения, унифицировать
+высоту приседа и контроль эпох. Покрыть случай смерти и перехода
+мира</td>
+<td>Сохранить первую серверную реакцию, устранить следующие восемь
+XZ-поправок в kb. Тесты на текущую стену, режим, дуэли и приваты
+остаются обязательными для оценки безопасности. Возможны различия версий
+пакетов</td>
+</tr>
+<tr class="odd">
+<td>2 · Ввод и сеть</td>
+<td>Сохранять отдельные лучи кликов. Сначала сравнить в диагностике
+выбор из показанной камеры и разрешённых серверных глаз, потом включать
+проверенный вариант</td>
+<td>Два быстрых поворота не теряют цели, по кругу исчезает
+систематический промах. Контроль расстояния и преград прежний. Риски
+произвольного выбора старой позы, роста очереди и ложного назначения
+цели</td>
+</tr>
+<tr class="even">
+<td>3 · UX</td>
+<td>Жест попытки в первом доступном кадре. Персональный отклик только по
+достоверному исходу. Согласовать локальный звук и видимый толчок</td>
+<td>Ноль ложных сигналов снижения HP для промаха, защиты и поглощения.
+Нет двойных звуков и лишнего визуального шума. Сравнить распознавание
+исхода в слепом тесте</td>
+</tr>
+<tr class="odd">
+<td>4 · Устойчивость сети</td>
+<td>Сравнить фиксированный базовый и адаптивный буферы на стабильных и
+плохих линиях, скорректировать возврат после дефицита данных и
+ограничить возраст очереди</td>
+<td>Снижение stale без роста p95 ошибки модели, частоты крупных скачков,
+запоздалых атак за укрытием и нагрузки на тик. Возможен обмен плавности
+на свежесть</td>
+</tr>
+<tr class="even">
+<td>5 · Эксперименты с балансом</td>
+<td>Только после исправлений сравнить правило спринта на ПК и телефоне,
+сброс спринта, импульс при разнице, скорость бокового хода, малую
+границу выбора и мягкие столкновения. Отдельно испытать анимацию
+шага</td>
+<td>Менять по одному фактору. Проверять время выхода из дистанции, шанс
+контратаки, длину серий и платформенный перекос. Опасны безответные
+комбо, блокирование проходов и бонус дальности</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Что сохранить.</strong> Фиксированный шаг и живой обзор,
+общий контроллер, серверную геометрию, запрет неявной подмены цели,
+текущий LOS, проверку обоих приватов, ограниченные истории, захват цели
+при получении, дедупликацию, разделение полного и добавочного урона.
+Сначала измерить частоты потерь по стадиям. Новая система урона или
+увеличение окна сами по себе не исправят выбор из неверной точки.</p>
+<p><strong>Следующий диагностический матч.</strong> Записать синхронные
+экранные видео и журналы двух игроков с перестановкой ролей, сначала
+почти без сети, затем при RTT 60/150 и скачках доставки. Сравнить
+неподвижную цель, обход, сближение, отход, присед, получение удара и
+переход за стену. Отдельно помечать позицию под прицелом без ID,
+расхождение при проверке с ID, stale по возрасту, легальный immune и
+изменение HP без распознанного отклика. Если на локальной линии лидируют
+промахи до отправки, приоритет №1 подтверждается. Если в живой игре
+преобладает stale, работа над временным бюджетом поднимается выше
+изменений анимации.</p>
+<h2 id="три-изменения-с-наибольшим-ожидаемым-эффектом">Три изменения с
+наибольшим ожидаемым эффектом</h2>
+<ol type="1">
+<li><strong>Привязать каждый клик к показанной сцене и согласовать
+собственные глаза с серверной траекторией.</strong> Это устраняет
+систематическую причину промахов на стрейфе и потери прицела между
+тиками даже при хорошем соединении.</li>
+<li><strong>Восстанавливать отбрасывание вместе с состоянием
+движения.</strong> После первого импульса жертва должна продолжать ту же
+физику при повторе команд. Эта причина повторных поправок проверена
+численно.</li>
+<li><strong>Дать однозначный серверный отклик с отдельным ранним жестом
+попытки.</strong> Игрок должен различать попадание с уроном, поглощение,
+защитное окно и промах. На линиях с массовым stale одновременно критичен
+контроль свежести позы, иначе обратная связь лишь объяснит отказ.</li>
+</ol></main></div>
+</body></html>

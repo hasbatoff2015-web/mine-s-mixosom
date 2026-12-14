@@ -1,0 +1,13 @@
+run,players,width,height,FPS,createMs,nodes,outlines,draws,triangles,frameP95,apply,update,submit,gpu
+after-1280-10,10,1280,720,4.31891,558.7,531,0,96.9,1081.13333,492.3,0.25667,1.56667,7.78667,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+after-1280-100,100,1280,720,0.83781,2223.4,5301,0,1214.9,13622.13333,2634.8,3.56667,42.72667,90.02667,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+after-1280-300,300,1280,720,0.6825,3474.1,15901,0,3815.16667,42826.66667,2723.4,5.68,42.65333,124.43667,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+after-844-10,10,844,390,5.28262,597.7,531,0,109.1,1216.86667,420,0.22667,2.28333,6.48667,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+after-844-100,100,844,390,2.37812,1803.6,5301,0,1258.46667,14117.26667,1850,5.56667,19.13,55.30333,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+after-844-300,300,844,390,1.02083,6007,15901,0,3858.7,43320.06667,2873.7,10.11333,38.43667,157.51667,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+before-1280-10,10,1280,720,4.69829,426.1,591,60,96.1,1072.2,395.1,0.41667,5.48333,8.82667,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+before-1280-100,100,1280,720,0.90991,1630.6,5901,600,1214.13333,13614.26667,2669.4,5.51,29.61333,94.31,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+before-1280-300,300,1280,720,0.79803,14499.2,17701,1800,3815.96667,42835.93333,2491.6,11.52,56.45333,243.28333,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+before-844-10,10,844,390,14.32802,577.1,591,60,101.36667,1131.06667,203.9,0.16667,1.38667,6.44667,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+before-844-100,100,844,390,0.62834,1739.9,5901,600,1258.43333,14117.2,6224.6,6.18333,59.03667,126.97667,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+before-844-300,300,844,390,1.05632,5070.3,17701,1800,3858.26667,43314.86667,1370.8,12.06333,42.29667,147.33,"ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"

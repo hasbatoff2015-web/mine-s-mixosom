@@ -1,0 +1,24 @@
+✓ tests/server/god-sword.test.ts (9 tests) 10757ms
+✓ tests/local-motion-pipeline.test.ts (8 tests) 189ms
+✓ tests/sword-blocking-visual.test.ts (13 tests) 207ms
+✓ tests/player-visual-animation.test.ts (18 tests) 175ms
+✓ tests/mobile-sneak-flight.test.ts (14 tests) 27ms
+✓ tests/hidden-tab-motion.test.ts (10 tests) 376ms
+✓ tests/server/remote-presentation.test.ts (10 tests) 12020ms
+✓ tests/god-sword.test.ts (8 tests) 111ms
+✓ tests/remote-action-presentation.test.ts (10 tests) 158ms
+✓ tests/online-respawn-input.test.ts (17 tests) 24ms
+✓ tests/player-rules.test.ts (5 tests) 17ms
+✓ tests/pointer-motion-polish.test.ts (13 tests) 54ms
+✓ tests/network-input-recovery.test.ts (9 tests) 16ms
+✓ tests/local-aim.test.ts (6 tests) 567ms
+✓ tests/local-player-render-state.test.ts (8 tests) 76ms
+❯ tests/god-sword-texture.test.mjs (2 tests | 1 failed) 732ms
+✓ tests/skeleton-presentation.test.ts (2 tests) 75ms
+✓ tests/authoritative-motion.test.ts (5 tests) 10ms
+✓ tests/block-intent-motion.test.ts (2 tests) 15ms
+✓ tests/fixed-step.test.ts (3 tests) 53ms
+FAIL  tests/god-sword-texture.test.mjs > God Sword texture > matches a second run of the generator
+Test Files  1 failed | 19 passed (20)
+Tests  1 failed | 171 passed (172)
+Duration  69.03s (transform 10.56s, setup 13.44s, collect 14.49s, tests 25.66s, environment 5ms, prepare 4.55s)

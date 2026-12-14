@@ -1,0 +1,4 @@
+tag=$1;shift
+bash $D/build $tag $A/tools/hybrid.ts
+for n in "$@"; do VER=F TAG=$tag SAMPLES=100 PACE=1 E=$A taskset -c 2 node .local/$tag.mjs $n >$R/$tag-$n 2>&1 || tail -9 $R/$tag-$n;done
+date

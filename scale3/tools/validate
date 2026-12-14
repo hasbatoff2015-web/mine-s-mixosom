@@ -1,0 +1,3 @@
+set -eu
+while ! grep -Eq '^origin-pvp300 [0-9]' $H/runs; do sleep 3;done
+LEVELS=4 PROFILES=daily SECONDS_PER_RUN=4 TRIO_SECONDS=5 WARM=500 RADIUS=1 SERVER_CPUS=2 LAB_CLIENT_CPUS=0,1 bash scripts/scale/dedicated.sh >$B/dedicated.log 2>&1

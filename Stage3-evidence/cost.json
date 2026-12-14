@@ -1,0 +1,152 @@
+[
+  {
+    "round": 0,
+    "mode": "oldView",
+    "us": 11.339194624999998
+  },
+  {
+    "round": 0,
+    "mode": "oldBuffer",
+    "us": 5.123185666666667
+  },
+  {
+    "round": 0,
+    "mode": "newView",
+    "us": 3.5463637499999976
+  },
+  {
+    "round": 1,
+    "mode": "newView",
+    "us": 3.430908708333329
+  },
+  {
+    "round": 1,
+    "mode": "oldBuffer",
+    "us": 1.809175083333334
+  },
+  {
+    "round": 1,
+    "mode": "oldView",
+    "us": 7.304067500000002
+  },
+  {
+    "round": 2,
+    "mode": "oldView",
+    "us": 8.063140833333335
+  },
+  {
+    "round": 2,
+    "mode": "oldBuffer",
+    "us": 2.250029250000002
+  },
+  {
+    "round": 2,
+    "mode": "newView",
+    "us": 2.438218874999999
+  },
+  {
+    "round": 3,
+    "mode": "newView",
+    "us": 2.9045333749999998
+  },
+  {
+    "round": 3,
+    "mode": "oldBuffer",
+    "us": 3.542192
+  },
+  {
+    "round": 3,
+    "mode": "oldView",
+    "us": 9.093803125000003
+  },
+  {
+    "round": 4,
+    "mode": "oldView",
+    "us": 7.324404875000009
+  },
+  {
+    "round": 4,
+    "mode": "oldBuffer",
+    "us": 2.3643192916666558
+  },
+  {
+    "round": 4,
+    "mode": "newView",
+    "us": 2.0540806250000023
+  },
+  {
+    "round": 5,
+    "mode": "newView",
+    "us": 1.9067484166666684
+  },
+  {
+    "round": 5,
+    "mode": "oldBuffer",
+    "us": 3.118406708333339
+  },
+  {
+    "round": 5,
+    "mode": "oldView",
+    "us": 6.931295500000014
+  },
+  {
+    "round": 6,
+    "mode": "oldView",
+    "us": 7.215295708333334
+  },
+  {
+    "round": 6,
+    "mode": "oldBuffer",
+    "us": 1.977854500000016
+  },
+  {
+    "round": 6,
+    "mode": "newView",
+    "us": 1.7467402500000162
+  },
+  {
+    "round": 7,
+    "mode": "newView",
+    "us": 2.004654291666668
+  },
+  {
+    "round": 7,
+    "mode": "oldBuffer",
+    "us": 2.2068652083333213
+  },
+  {
+    "round": 7,
+    "mode": "oldView",
+    "us": 6.931213583333336
+  },
+  {
+    "round": 8,
+    "mode": "oldView",
+    "us": 6.61045979166668
+  },
+  {
+    "round": 8,
+    "mode": "oldBuffer",
+    "us": 1.8764456666666547
+  },
+  {
+    "round": 8,
+    "mode": "newView",
+    "us": 3.462831250000003
+  },
+  {
+    "round": 9,
+    "mode": "newView",
+    "us": 1.2412118750000143
+  },
+  {
+    "round": 9,
+    "mode": "oldBuffer",
+    "us": 2.5834773333333296
+  },
+  {
+    "round": 9,
+    "mode": "oldView",
+    "us": 5.568077708333344
+  }
+]

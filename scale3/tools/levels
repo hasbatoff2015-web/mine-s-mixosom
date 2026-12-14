@@ -1,0 +1,6 @@
+for n in 25 50 100 150 200 300; do
+ for mode in daily construction explore pvp;do
+   if [ -e "$B/ws/$1-$mode$n.json" ];then continue;fi
+   TIME=${TIME:-8} bash "$H/run" "$1" "$mode:$n"
+ done
+done

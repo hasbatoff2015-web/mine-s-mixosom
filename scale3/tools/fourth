@@ -1,0 +1,5 @@
+while ! grep -Eq '^final-pvp300 [0-9]' $H/runs; do sleep 2;done
+bash $H/worlds 25 50 100 150 200 300
+TIME=90 KEY=long WARM=5000 bash $H/run final daily:25 daily:300
+TIME=16 KEY=radius4 RADIUS=4 bash $H/run final daily:25 daily:100
+echo tests-ready >>$H/runs

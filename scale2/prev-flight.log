@@ -1,0 +1,47 @@
+
+ RUN  v3.2.7 /tmp/ms2/old
+
+ ❯ tests/lighting-scheduler.test.ts (19 tests | 1 failed | 18 skipped) 20389ms
+   ↓ lighting scheduler flood skip > blocked head + ready second: ready job is taken
+   ↓ lighting scheduler flood skip > 70 blocked + 1 ready still runs the ready job
+   ↓ lighting scheduler flood skip > processLighting resumes a near flood owner instead of stopping at other blocked jobs
+   ↓ lighting scheduler flood skip > keeps blocked jobs pending instead of dropping them
+   ↓ halo lighting dependencies > does not require neighbor light to compute a chunk’s own lighting
+   ↓ halo lighting dependencies > mesh context waits on unlit neighbors, which is a DAG not a cycle
+   ↓ halo lighting dependencies > A→B→C mesh wait resolves by lighting the ready leaf
+   ↓ halo lighting dependencies > nearest wanted dependency outranks a distant halo unlit chunk
+   ↓ halo lighting dependencies > preempts a distant in-progress flood when a near unlock job is waiting
+   ↓ halo lighting dependencies > skips obsolete unlit chunks outside the generate radius
+   ↓ halo lighting dependencies > clears an orphaned flood mutex after prune
+   ↓ halo lighting dependencies > drops an obsolete flood owner outside generate radius so nearby lighting can run
+   ↓ lighting scheduler production path / regressions > wanted set at render radius 6 is 13×13
+   ↓ lighting scheduler production path / regressions > sliced lighting still finishes a yielded chunk without a 30 ms slice
+   ↓ lighting scheduler production path / regressions > torch still crosses a chunk border after scheduler changes
+   ↓ lighting scheduler production path / regressions > flat skylight still matches across a chunk border
+   ↓ lighting scheduler production path / regressions > rapid interior breaks still collapse onto one pending mesh job
+   × lighting scheduler production path / regressions > radius-6 sliced-light flight keeps near wanted holes well below tens of seconds 20387ms
+     → Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ↓ lighting scheduler production path / regressions > flood-blocked jobs are skipped, not treated as a stop
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/lighting-scheduler.test.ts > lighting scheduler production path / regressions > radius-6 sliced-light flight keeps near wanted holes well below tens of seconds
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/lighting-scheduler.test.ts:316:3
+    314|   });
+    315| 
+    316|   it('radius-6 sliced-light flight keeps near wanted holes well below …
+       |   ^
+    317|     const result = runStreamingPath(new VoxelWorld('light-r6-fly'), {
+    318|       policy: 'fair',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 skipped (19)
+   Start at  18:45:44
+   Duration  24.89s (transform 2.42s, setup 2.40s, collect 1.02s, tests 20.39s, environment 12ms, prepare 302ms)
+

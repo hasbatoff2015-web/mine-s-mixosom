@@ -1,0 +1,25 @@
+mkdir -p $H/replay/{aa,final}/{shared,scripts/scale}
+for k in aa final;do
+for f in poseFrame playerStream;do
+ if [[ $k == aa ]];then git show aa5e8b8e:shared/$f.ts >$H/replay/$k/shared/$f.ts;else cp shared/$f.ts $H/replay/$k/shared/;fi
+done
+sed -e "s/\['json', 'tuple', 'binary40', 'binary400'\]/['binary400']/" -e 's/\[false, true\]/[false]/' -e 's/const reps = 4/const reps = 40/' scripts/scale/frames.ts >$H/replay/$k/scripts/scale/frames.ts
+node_modules/.bin/esbuild $H/replay/$k/scripts/scale/frames.ts --bundle --platform=node --format=esm --outfile=.local/$k-code.mjs
+done
+for k in aa final final aa;do
+ taskset -c 2 node .local/$k-code.mjs $A/trace.json $B/$k-$((++i))-code.json || exit 1
+done
+for tag in old new new old;do
+ j=$((j+1))
+ taskset -c 2 node .local/$tag-ledger.mjs >$B/$tag-${j}-ledger.json || exit 1
+done
+python3 - <<'PY' || exit 1
+import json,os,statistics
+root=os.environ['B']
+a,b=[json.load(open(root+'/'+key+'-ledger.json'))for key in ['old-1','new-2']]
+for x,y in zip(a,b):
+ assert x['digests']==y['digests']
+ print(x['length'],statistics.median(x['q']),statistics.median(y['q']),flush=True)
+ assert sum(y['q'])<sum(x['q']) or x['length']<10000
+PY
+cp .local/candidate-ws.mjs .local/final-ws.mjs

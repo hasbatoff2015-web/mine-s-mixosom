@@ -1,0 +1,18 @@
+set -e
+mkdir -p $H/aa
+git archive aa5e8b8e src server shared | tar -xf - -C $H/aa
+ln -sfn "$W/node_modules" $H/aa/node_modules
+(cd $H/aa;bash $D/build old $B/tools/hybrid.ts;cp .local/old.mjs "$W/.local/old.mjs")
+(cd $D/main;bash $D/build main $B/tools/hybrid.ts;cp .local/main.mjs "$W/.local/main.mjs")
+bash $D/build current $B/tools/hybrid.ts
+for n in 100 300;do
+ for key in old current;do
+  VER=F TAG=$key SAMPLES=100 PACE=1 E=$B taskset -c 2 node .local/$key.mjs $n >$H/combat-$key-$n 2>&1
+ done
+done
+(cd $H/aa;bash $D/build old-fan $B/tools/fanout.ts;cp .local/old-fan.mjs "$W/.local/old-fan.mjs")
+bash $D/build current-fan $B/tools/fanout.ts
+for key in old current current old;do
+ k=$((k+1))
+ taskset -c 2 node .local/$key-fan.mjs >$B/$key-$k-fan.json
+done

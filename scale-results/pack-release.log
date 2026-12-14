@@ -1,0 +1,6 @@
+
+> frontier-cubes-alpha@0.1.0 pack:release
+> node scripts/release-ops.mjs pack
+
+release f578baf45f7d
+/workspace/worktrees/multiplayer-scalability-300/release/f578baf45f7d

@@ -1,0 +1,2 @@
+E=$A/stream node_modules/.bin/vite-node .local/pose91.ts >$R/replay.log 2>&1 && BASELINE=$E E=$A python3 $A/tools/pvp.py >$A/compare.log
+tail -4 $R/replay.log; head -5 $A/compare.log

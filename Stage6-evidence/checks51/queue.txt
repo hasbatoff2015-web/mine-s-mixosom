@@ -1,0 +1,16 @@
+mixed 0 Counter({'none': 125}) [((0, 0), 125)]
+mixed 1 Counter({'xz': 122, 'none': 3}) [((0.046298746791, 0.925974935827), 122), ((0, 0), 3)]
+clean 0 Counter({'none': 125}) [((0, 0), 125)]
+clean 1 Counter({'none': 125}) [((0, 0), 125)]
+equal 0 0 0 Counter({(False, 1, 45): 25, (True, 2, 70): 24}) Counter({'hit': 20, 'immune': 19, 'miss': 10})
+equal 1 0 0 Counter({(False, 1, 45): 25, (True, 2, 70): 24}) Counter({'hit': 20, 'immune': 19, 'miss': 10})
+delay 0 0 0 Counter({(False, 1, 45): 25, (True, 2, 70): 24}) Counter({'hit': 19, 'miss': 18, 'immune': 12})
+delay 1 3 1 Counter({(False, 4, 195): 25, (True, 5, 220): 24}) Counter({'miss': 22, 'hit': 14, 'immune': 13})
+phase 0 0 0 Counter({(False, 1, 45): 25, (True, 2, 70): 24}) Counter({'hit': 20, 'immune': 19, 'miss': 10})
+phase 1 0 0 Counter({(False, 1, 2): 25, (True, 1, 27): 24}) Counter({'hit': 20, 'immune': 19, 'miss': 10})
+burst5 0 0 0 Counter({(False, 1, 45): 25, (True, 2, 70): 24}) Counter({'hit': 19, 'miss': 18, 'immune': 12})
+burst5 1 3 2 Counter({(False, 4, 195): 25, (True, 5, 220): 24}) Counter({'miss': 22, 'hit': 14, 'immune': 13})
+both 0 3 1 Counter({(False, 4, 195): 25, (True, 5, 220): 24}) Counter({'miss': 20, 'immune': 19, 'hit': 10})
+both 1 3 1 Counter({(False, 4, 195): 25, (True, 5, 220): 24}) Counter({'miss': 20, 'immune': 19, 'hit': 10})
+swap 0 3 1 Counter({(False, 4, 195): 25, (True, 5, 220): 24}) Counter({'miss': 22, 'hit': 14, 'immune': 13})
+swap 1 0 0 Counter({(False, 1, 45): 25, (True, 2, 70): 24}) Counter({'hit': 19, 'miss': 18, 'immune': 12})

@@ -1,0 +1,16 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+stdout | tests/server/megacoin-gameplay.integration.test.ts > postgres gameplay economy
+[server] database: ready deployment=dev poolMax=4 applied=0001,0002,0003,0004,0005,0006,0007,0008,0009,0010,0011,0012
+
+stderr | tests/server/megacoin-gameplay.integration.test.ts > postgres gameplay economy > fails a money mutation when the database is closed and does not change the cache
+[server] economy mutation failed
+
+ ✓ tests/server/megacoin-gameplay.integration.test.ts (12 tests) 957ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  19:56:35
+   Duration  6.73s (transform 3.38s, setup 2.84s, collect 2.03s, tests 957ms, environment 0ms, prepare 395ms)
+

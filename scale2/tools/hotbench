@@ -1,0 +1,8 @@
+bash $D/build hot $A/tools/hybrid.ts
+bash $D/bundle hot
+for key in hot final prev2 hot; do
+ for n in 300; do
+ echo "$(date +%T) $key $n" >>$R/log2
+ VER=F TAG=$key-repeat$((++i)) SAMPLES=100 PACE=1 E=$A taskset -c 2 node .local/$key.mjs $n >$R/repeat-$i 2>&1 || tail $R/repeat-$i
+ done
+done

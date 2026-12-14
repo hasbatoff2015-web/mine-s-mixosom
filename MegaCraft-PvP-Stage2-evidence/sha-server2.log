@@ -1,0 +1,29 @@
+
+> frontier-cubes-alpha@0.1.0 prebuild:server
+> node scripts/generate-player-skins.mjs
+
+[player-skins] 65 PNG, 64 player, 1 npc, 0 ambiguous model
+[player-skins] rarity metadata covers 64 player skins
+[player-skins] unchanged /workspace/mine-s-mixosom/src/player/appearance/generatedPlayerSkins.ts
+
+> frontier-cubes-alpha@0.1.0 build:server
+> node scripts/build-server.mjs
+
+
+  dist/server/announcement-image-worker.mjs  10.4kb
+
+⚡ Done in 11ms
+
+  dist/server/index.mjs  2.5mb ⚠️
+
+⚡ Done in 331ms
+[build:server] dist/server/index.mjs
+[build:server] npm packages, including ws and pg, stay external and resolve from node_modules.
+[build:server] builtin plugins are inside the bundle. Disk plugin import() is unchanged.
+[build:server] FC_EXAMPLE_PLUGIN looks beside dist/server/index.mjs via import.meta.url.
+[build:server] server/plugin-examples is not copied there. Example plugins stay a later task.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

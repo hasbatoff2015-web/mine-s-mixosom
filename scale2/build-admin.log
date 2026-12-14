@@ -1,0 +1,21 @@
+
+> frontier-cubes-alpha@0.1.0 build:admin
+> vite build --config vite.admin.config.ts && node scripts/copy-admin-assets.mjs
+
+vite v7.3.6 building client environment for production...
+transforming...
+
+/admin/fonts/inter-cyrillic-400-700.woff2 referenced in /admin/fonts/inter-cyrillic-400-700.woff2 didn't resolve at build time, it will remain unchanged to be resolved at runtime
+
+/admin/fonts/inter-latin-400-700.woff2 referenced in /admin/fonts/inter-latin-400-700.woff2 didn't resolve at build time, it will remain unchanged to be resolved at runtime
+
+/admin/fonts/press-start-2p-cyrillic-400.woff2 referenced in /admin/fonts/press-start-2p-cyrillic-400.woff2 didn't resolve at build time, it will remain unchanged to be resolved at runtime
+
+/admin/fonts/press-start-2p-latin-400.woff2 referenced in /admin/fonts/press-start-2p-latin-400.woff2 didn't resolve at build time, it will remain unchanged to be resolved at runtime
+✓ 6 modules transformed.
+rendering chunks...
+computing gzip size...
+../dist/admin/index.html                  0.50 kB │ gzip: 0.36 kB
+../dist/admin/assets/index-CcMfvZO4.css   4.45 kB │ gzip: 1.57 kB
+../dist/admin/assets/index-Csdw-5jD.js   15.18 kB │ gzip: 5.62 kB
+✓ built in 722ms

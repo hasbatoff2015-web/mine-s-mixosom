@@ -1,0 +1,293 @@
+
+ RUN  v3.2.7 /tmp/scale/main
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world lock acquired world=anarchy mode=anarchy pid=15962 port=0
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] database: disabled
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] chunk loaded: 81 around spawn
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world created: anarchy at /tmp/fc-tick-load-ZYGW48/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] player joined: Flyer (f5ace9ad-3f62-40f2-9a0a-81548dc1f891) conn=908fdddd fp=58ae173f
+[server] chunk loaded overworld 5,-4
+[server] chunk loaded overworld 5,-3
+[server] chunk loaded overworld 5,-2
+[server] chunk loaded overworld 5,-1
+[server] chunk loaded overworld 6,-4
+[server] chunk loaded overworld 6,-3
+[server] chunk loaded overworld 6,-2
+[server] chunk loaded overworld 6,-1
+[server] chunk loaded overworld 7,-4
+[server] chunk loaded overworld 7,-3
+[server] chunk loaded overworld 7,-2
+[server] chunk loaded overworld 7,-1
+[server] chunk loaded overworld 8,-4
+[server] chunk loaded overworld 8,-3
+[server] chunk loaded overworld 8,-2
+[server] chunk loaded overworld 8,-1
+[server] chunk loaded overworld 9,-4
+[server] chunk loaded overworld 9,-3
+[server] chunk loaded overworld 9,-2
+[server] chunk loaded overworld 9,-1
+[server] chunk loaded overworld 10,-4
+[server] chunk loaded overworld 10,-3
+[server] chunk loaded overworld 10,-2
+[server] chunk loaded overworld 10,-1
+[server] chunk loaded overworld 11,-4
+[server] chunk loaded overworld 11,-3
+[server] chunk loaded overworld 11,-2
+[server] chunk loaded overworld 11,-1
+[server] chunk loaded overworld 12,-4
+[server] chunk loaded overworld 12,-3
+[server] chunk loaded overworld 12,-2
+[server] chunk loaded overworld 12,-1
+[server] chunk loaded overworld 13,-4
+[server] chunk loaded overworld 13,-3
+[server] chunk loaded overworld 13,-2
+[server] chunk loaded overworld 13,-1
+[server] chunk loaded overworld 14,-4
+[server] chunk loaded overworld 14,-3
+[server] chunk loaded overworld 14,-2
+[server] chunk loaded overworld 14,-1
+[server] chunk loaded overworld 15,-4
+[server] chunk loaded overworld 15,-3
+[server] chunk loaded overworld 15,-2
+[server] chunk loaded overworld 15,-1
+[server] chunk loaded overworld 16,-4
+[server] chunk loaded overworld 16,-3
+[server] chunk loaded overworld 16,-2
+[server] chunk loaded overworld 16,-1
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world lock released world=anarchy pid=15962
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world lock acquired world=anarchy mode=anarchy pid=15962 port=0
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] database: disabled
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] chunk loaded: 81 around spawn
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world created: anarchy at /tmp/fc-tick-load-eGjDlZ/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] player joined: Flyer (d5975af4-5daf-4eda-93fd-77c790c30f9b) conn=d590d207 fp=83f579af
+[server] chunk loaded overworld 5,-4
+[server] chunk loaded overworld 5,-3
+[server] chunk loaded overworld 5,-2
+[server] chunk loaded overworld 5,-1
+[server] chunk loaded overworld 6,-4
+[server] chunk loaded overworld 6,-3
+[server] chunk loaded overworld 6,-2
+[server] chunk loaded overworld 6,-1
+[server] chunk loaded overworld 7,-4
+[server] chunk loaded overworld 7,-3
+[server] chunk loaded overworld 7,-2
+[server] chunk loaded overworld 7,-1
+[server] chunk loaded overworld 8,-4
+[server] chunk loaded overworld 8,-3
+[server] chunk loaded overworld 8,-2
+[server] chunk loaded overworld 8,-1
+[server] chunk loaded overworld 9,-4
+[server] chunk loaded overworld 9,-3
+[server] chunk loaded overworld 9,-2
+[server] chunk loaded overworld 9,-1
+[server] chunk loaded overworld 10,-4
+[server] chunk loaded overworld 10,-3
+[server] chunk loaded overworld 10,-2
+[server] chunk loaded overworld 10,-1
+[server] chunk loaded overworld 11,-4
+[server] chunk loaded overworld 11,-3
+[server] chunk loaded overworld 11,-2
+[server] chunk loaded overworld 11,-1
+[server] chunk loaded overworld 12,-4
+[server] chunk loaded overworld 12,-3
+[server] chunk loaded overworld 12,-2
+[server] chunk loaded overworld 12,-1
+[server] chunk loaded overworld 13,-4
+[server] chunk loaded overworld 13,-3
+[server] chunk loaded overworld 13,-2
+[server] chunk loaded overworld 13,-1
+[server] chunk loaded overworld 14,-4
+[server] chunk loaded overworld 14,-3
+[server] chunk loaded overworld 14,-2
+[server] chunk loaded overworld 14,-1
+[server] chunk loaded overworld 15,-4
+[server] chunk loaded overworld 15,-3
+[server] chunk loaded overworld 15,-2
+[server] chunk loaded overworld 15,-1
+[server] chunk loaded overworld 16,-4
+[server] chunk loaded overworld 16,-3
+[server] chunk loaded overworld 16,-2
+[server] chunk loaded overworld 16,-1
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world lock released world=anarchy pid=15962
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world lock acquired world=anarchy mode=anarchy pid=15962 port=0
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] database: disabled
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] chunk loaded: 81 around spawn
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world created: anarchy at /tmp/fc-tick-load-yLLpJX/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] player joined: Flyer (1c352746-0568-4333-87ae-cce5ce20d810) conn=cf73ad23 fp=fac619a3
+[server] chunk loaded overworld 5,-4
+[server] chunk loaded overworld 5,-3
+[server] chunk loaded overworld 5,-2
+[server] chunk loaded overworld 5,-1
+[server] chunk loaded overworld 6,-4
+[server] chunk loaded overworld 6,-3
+[server] chunk loaded overworld 6,-2
+[server] chunk loaded overworld 6,-1
+[server] chunk loaded overworld 7,-4
+[server] chunk loaded overworld 7,-3
+[server] chunk loaded overworld 7,-2
+[server] chunk loaded overworld 7,-1
+[server] chunk loaded overworld 8,-4
+[server] chunk loaded overworld 8,-3
+[server] chunk loaded overworld 8,-2
+[server] chunk loaded overworld 8,-1
+[server] chunk loaded overworld 9,-4
+[server] chunk loaded overworld 9,-3
+[server] chunk loaded overworld 9,-2
+[server] chunk loaded overworld 9,-1
+[server] chunk loaded overworld 10,-4
+[server] chunk loaded overworld 10,-3
+[server] chunk loaded overworld 10,-2
+[server] chunk loaded overworld 10,-1
+[server] chunk loaded overworld 11,-4
+[server] chunk loaded overworld 11,-3
+[server] chunk loaded overworld 11,-2
+[server] chunk loaded overworld 11,-1
+[server] chunk loaded overworld 12,-4
+[server] chunk loaded overworld 12,-3
+[server] chunk loaded overworld 12,-2
+[server] chunk loaded overworld 12,-1
+[server] chunk loaded overworld 13,-4
+[server] chunk loaded overworld 13,-3
+[server] chunk loaded overworld 13,-2
+[server] chunk loaded overworld 13,-1
+[server] chunk loaded overworld 14,-4
+[server] chunk loaded overworld 14,-3
+[server] chunk loaded overworld 14,-2
+[server] chunk loaded overworld 14,-1
+[server] chunk loaded overworld 15,-4
+[server] chunk loaded overworld 15,-3
+[server] chunk loaded overworld 15,-2
+[server] chunk loaded overworld 15,-1
+[server] chunk loaded overworld 16,-4
+[server] chunk loaded overworld 16,-3
+[server] chunk loaded overworld 16,-2
+[server] chunk loaded overworld 16,-1
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world saved
+
+stdout | tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+[server] world lock released world=anarchy pid=15962
+
+ ❯ tests/server/tick-load-flight.test.ts (3 tests | 1 failed) 12421ms
+   ✓ server tick load vs streamed chunks > serializeModifications of a large world is much slower than one chunk 14ms
+   × server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map 12395ms (retry x2)
+     → expected 312.250019000001 to be less than 80
+     → expected 176.1639200000027 to be less than 80
+     → expected 155.80789200000072 to be less than 80
+   ✓ server tick load vs streamed chunks > welcome restore of a large modification map is timed and remains a map fill 11ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+AssertionError: expected 312.250019000001 to be less than 80
+ ❯ tests/server/tick-load-flight.test.ts:86:19
+     84|     const maxMs = Math.max(...samples);
+     85|     const meanMs = samples.reduce((sum, value) => sum + value, 0) / sa…
+     86|     expect(maxMs).toBeLessThan(80);
+       |                   ^
+     87|     expect(meanMs).toBeLessThan(50);
+     88|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+AssertionError: expected 176.1639200000027 to be less than 80
+ ❯ tests/server/tick-load-flight.test.ts:86:19
+     84|     const maxMs = Math.max(...samples);
+     85|     const meanMs = samples.reduce((sum, value) => sum + value, 0) / sa…
+     86|     expect(maxMs).toBeLessThan(80);
+       |                   ^
+     87|     expect(meanMs).toBeLessThan(50);
+     88|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+AssertionError: expected 155.80789200000072 to be less than 80
+ ❯ tests/server/tick-load-flight.test.ts:86:19
+     84|     const maxMs = Math.max(...samples);
+     85|     const meanMs = samples.reduce((sum, value) => sum + value, 0) / sa…
+     86|     expect(maxMs).toBeLessThan(80);
+       |                   ^
+     87|     expect(meanMs).toBeLessThan(50);
+     88|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  13:34:37
+   Duration  22.40s (transform 6.43s, setup 2.05s, collect 7.37s, tests 12.42s, environment 0ms, prepare 152ms)
+
+JSON report written to /tmp/scale/flightMain.json

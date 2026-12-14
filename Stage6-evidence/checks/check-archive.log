@@ -1,0 +1,26 @@
+7bc361fc776348da013890d6c24087fda9117e18
+npm run check:archive
+
+> frontier-cubes-alpha@0.1.0 check:archive
+> node scripts/check-build.mjs --archive
+
+Production build: 26.92 MiB (511 files)
+Largest files:
+    2825.0 KiB  ui/server-logos/peaceful_banner.png
+    2660.1 KiB  ui/server-logos/survival_pvp_banner.png
+    2312.2 KiB  ui/frontier-menu-background.png
+    2130.9 KiB  ui/menu-background.png
+    2043.1 KiB  ui/server-logos/anarchy_banner.png
+    1936.7 KiB  assets/index-DhK_ento.js
+    1472.6 KiB  ui/server-logos/anarchy_logo.png
+    1382.7 KiB  ui/menu/emote_z.png
+    1163.7 KiB  ui/chat/close.png
+    1156.2 KiB  ui/megacraft-logo.png
+    1088.6 KiB  ui/server-logos/peaceful_logo.png
+     988.0 KiB  ui/59-studios-logo.png
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+exit=0

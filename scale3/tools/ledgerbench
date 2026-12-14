@@ -1,0 +1,14 @@
+for tag in old new new old;do
+ j=$((j+1))
+ taskset -c 2 node .local/$tag-ledger.mjs >$B/$tag-${j}-ledger.json || exit 1
+done
+python3 - <<'PY' || exit 1
+import json,os,statistics
+root=os.environ['B']
+a,b=[json.load(open(root+'/'+key+'-ledger.json'))for key in ['old-1','new-2']]
+for x,y in zip(a,b):
+ assert x['digests']==y['digests']
+ print(x['length'],statistics.median(x['q']),statistics.median(y['q']),flush=True)
+ assert sum(y['q'])<sum(x['q']) or x['length']<10000
+PY
+cp .local/candidate-ws.mjs .local/final-ws.mjs

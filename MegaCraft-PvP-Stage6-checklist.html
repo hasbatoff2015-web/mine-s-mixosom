@@ -1,0 +1,78 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MegaCraft Online · Парная проверка PvP</title><style>*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:22px}body{margin:0;color:#122842;background:#f2f5fa;font:17px/1.62 system-ui,Arial,sans-serif}main{max-width:1260px;background:white;padding:36px 5%;margin:auto}header{background:#102844;color:white;padding:40px max(5%,(100vw - 1140px)/2)}header b{font:600 14px monospace;letter-spacing:1.6px;color:#72e4ce}header h1{font-size:clamp(28px,4vw,47px);line-height:1.17;margin:12px 0}header span{display:inline-block;padding:6px 12px;border-radius:6px;font-size:15px;margin:12px 6px 0 0;background:#ffe6ab;color:#623705;font-weight:bold}header span+span{background:#fed6d2;color:#8a2016}h2{font-size:28px;line-height:1.24;letter-spacing:-.4px;border-top:3px solid #166858;margin-top:2em;padding-top:20px;clear:both}h3{font-size:21px;color:#174e59}a{color:#075b88;text-decoration-thickness:1px}p,li{max-width:98ch;overflow-wrap:anywhere}li{margin:.48em 0}strong{color:#0e4159}p.issue{padding:15px 20px;background:#eff6fa;border-left:4px solid #396f98}p.urgent{border-left-color:#c25e28;background:#fff5e3}code{background:#edf1f8;padding:.06em .23em;color:#3b4e6b;font-size:.92em;white-space:normal}nav{background:#eff6fa;border-radius:10px;padding:14px 26px;margin:18px 0;font-size:15px}nav ul{margin:6px 0;list-style:none;padding-left:0;columns:2;column-gap:28px}nav li{break-inside:avoid}nav ul ul{display:none}.grid{overflow:auto;max-height:80vh;border:1px solid #d4dfeb;margin:18px 0;border-radius:8px}table{width:100%;border-collapse:separate;border-spacing:0;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:9px 11px;vertical-align:top}th{position:sticky;top:0;background:#143650;color:white}td{border-bottom:1px solid #e0e7f2}tr:nth-child(even){background:#f2f6fa}tr:hover{background:#e2f5ee}td:first-child{font-weight:600}td[style*="right"]{white-space:nowrap}figure{margin:auto}img{max-width:100%;height:auto}figcaption{color:#485e73;font-size:14px}details{margin:1em 0;padding:16px;background:#f3f6fb;border:1px solid #d1e1ea;border-radius:7px}summary{font-weight:650;cursor:pointer}.bars{margin:24px 0;background:#f6f9fc;padding:20px;border-radius:8px}.bars div{display:flex;gap:12px;align-items:center;font-size:14px;margin:7px 0}.bars label{width:42px;font-weight:bold}.bars section{flex:1;background:#d6e0e9;border-radius:4px;overflow:hidden}.bars i{display:block;background:#177d73;height:16px}.bars small{font-size:14px;color:#536579}@media(max-width:700px){body{font-size:16px}nav ul{columns:1}main{padding:20px 4%}}@media print{body{background:white;font-size:10pt}main{padding:0}header{padding:12pt;background:white;color:black}.grid{overflow:visible;max-height:none}th{position:static;color:black;background:#eee}td,th{padding:3px;font-size:7pt}tr,figure,h2{break-inside:avoid}h2{break-after:avoid}nav,details{display:none}}</style><header><b>MEGACRAFT ONLINE  /  PVP  /  7a688a87</b><h1>MegaCraft Online · Парная проверка PvP</h1></header><main><nav><strong>Содержание</strong><ul><li><a href="#перед-началом--5-минут">Перед началом · 5 минут</a></li><li><a href="#набор-серий--3540-минут">Набор серий · 35–40 минут</a></li><li><a href="#что-сохранить-с-обоих-клиентов">Что сохранить с обоих клиентов</a></li><li><a href="#критерий-окончания">Критерий окончания</a></li></ul></nav><p>Сценарий на одну сессию 45–55 минут после исправлений. Ведущий и наблюдатель меняются местами. Играйте только на разрешённом закрытом стенде. Не обновляйте работающий сервер во время дуэли. Для сравнения версий нужны заранее подготовленные изолированные пары одинаковых клиента и сервера или записи прежних тестов.</p>
+<h2 id="перед-началом--5-минут">Перед началом · 5 минут</h2>
+<ul class="task-list">
+<li><label><input type="checkbox" />Сверить адрес и режим мира, оба SHA клиента и сервера, wire protocol и simulationRevision. До появления полей смотреть имя фактически загруженного JS в Network и идентификатор релиза у оператора. Инкогнито помогает в диагностике, но не гарантирует совпадение версий.</label></li>
+<li><label><input type="checkbox" />Сохранить только версию и заголовки Cache-Control, ETag, Age для документа и JS. Убрать cookies, токены, адреса с параметрами и идентификаторы учётных записей. При неизвестной версии один раз перезагрузить страницу. Не смешивать такие логи с контрольной серией.</label></li>
+<li><label><input type="checkbox" />Плоская площадка с отметками дистанции, прямой стеной и углом. Одинаковые режим, здоровье, еда, экипировка, пустая вторая рука, одинаковый незачарованный меч, отсутствие эффектов и защиты точки появления. Урон должен разрешаться правилами зоны. Отдельно подготовить броню, щит absorption и тотем для специальных проверок.</label></li>
+<li><label><input type="checkbox" />Зафиксировать устройство, браузер, тип ввода, разрешение, частоту экрана, ограничение FPS и качество графики. Для каждого клиента включить запись собственного окна с местным звуком, прицелом и F3 без личных сообщений. Сверить время, перед каждой серией сделать общий отсчёт и одиночный взмах.</label></li>
+<li><label><input type="checkbox" />Открыть игру с параметром <code>pvpDiag=1</code>. В консоли проверить <code>window.__fcPvpDiag.isEnabled()</code>, при необходимости вызвать <code>window.__fcPvpDiag.enable()</code>. Перед серией вызвать <code>window.__fcPvpDiag.reset()</code> на обоих клиентах, проверить <code>snapshot()</code>. Не включать подробное логирование по умолчанию. Записать минуту базового FPS без диагностики.</label></li>
+</ul>
+<h2 id="набор-серий--3540-минут">Набор серий · 35–40 минут</h2>
+<div class="grid"><table>
+<thead>
+<tr class="header">
+<th>Серия</th>
+<th>Практическое действие</th>
+<th>Что оценивать</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>01 · 4 мин</td>
+<td>По 10 раз ударить неподвижного партнёра с интервалом ≥1,2 с. Вернуть позицию и HP. Повторить у кромки, в приседе, над головой и за стеной.</td>
+<td>Дистанция до первой поверхности AABB, а не до центра. Звук и вспышка только при соответствующем исходе.</td>
+</tr>
+<tr class="even">
+<td>02 · 5 мин</td>
+<td>A обходит B кругом, затем оба стрейфятся навстречу. По 10 попыток в каждую сторону. Сменить роли и сторону площадки.</td>
+<td>Выбранная цель, выход за reach, скольжение, корпус, направление головы, момент остановки.</td>
+</tr>
+<tr class="odd">
+<td>03 · 4 мин</td>
+<td>Чередовать «навёлся → клик → резко отвёл» и «клик мимо → навёлся». Сделать пары кликов цель/воздух между тиками, повторить от первого и третьего лица.</td>
+<td>Связывать ответ с конкретным click.id и actionSeq. Не приписывать поздний звук последнему клику.</td>
+</tr>
+<tr class="even">
+<td>04 · 5 мин</td>
+<td>Удар по стоящему, на взлёте, в падении и в момент приземления. Затем размен по отсчёту, два коротких комбо и резкая смена направления после KB.</td>
+<td>Высота, первый импульс и дополнительные коррекции, крит, удержание дистанции, появление позы до движения.</td>
+</tr>
+<tr class="odd">
+<td>05 · 4 мин</td>
+<td>1, 5, 10 и максимально комфортные 15–20 CPS короткими сериями, без макросов. По 2–3 с и пауза. При необходимости исключить недостижимый темп.</td>
+<td>Рука не застывает, часть кликов закономерно даёт immune. Сопоставить услышанные попадания, урон и число подтверждений.</td>
+</tr>
+<tr class="even">
+<td>06 · 5 мин</td>
+<td>Повторить обычный и критический удар в блок мечом, затем по броне, absorption, при малом HP и с тотемом. Дождаться окончания эффекта без атаки. Перезайти и получить одиночный удар.</td>
+<td>Итог HP и поглощения до/после, fullHurt, первый hurt после входа и респавна, отсутствие ложных эффектов.</td>
+</tr>
+<tr class="odd">
+<td>07 · 5 мин</td>
+<td>Ровная сеть, затем один разрешённый локальный профиль задержки, если стенд его предоставляет. Поменять клиентов местами. Сравнить первые и последние 30 с после возврата нормального соединения.</td>
+<td>Сохранилась ли глубина очереди и разница ответов после стабилизации RTT. Не создавать нагрузку на общую сеть.</td>
+</tr>
+<tr class="even">
+<td>08 · 4 мин</td>
+<td>Если доступен телефон, сравнить W, W+Ctrl, неполный и полный стик при одинаковом разбеге. Дважды сменить роли. Отдельно выполнить тапы по краю экрана.</td>
+<td>Дистанция после выброса, sprint при контакте, крит, управление в воздухе, промахи у края, FPS.</td>
+</tr>
+<tr class="odd">
+<td>09 · 3 мин</td>
+<td>Выключить диагностику и повторить один фрагмент стрейфов. При наличии пары прежней версии повторить серии 01 и 02 с теми же начальной позицией, настройками и частотой кликов.</td>
+<td>Сравнить плавность и задержку. Отдельно запишите мнение каждого до обсуждения, указав версию и конкретный момент.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="что-сохранить-с-обоих-клиентов">Что сохранить с обоих клиентов</h2>
+<ul class="task-list">
+<li><label><input type="checkbox" />Экспортировать после каждой серии и до reset, выхода или смены устройства. Дождаться inFlight=0, вызвать <code>window.__fcPvpDiag.downloadJson()</code>. Если загрузка запрещена оболочкой, использовать <code>window.__fcPvpDiag.toJson(true)</code> или <code>copyJson()</code>. Сначала убедиться, что файл читается. Имена вида <code>S03-A-pc-7a688a87-01.json</code> и <code>S03-B-touch-7a688a87-01.json</code>, с реальным SHA вместо примера.</label></li>
+<li><label><input type="checkbox" />Делать промежуточный экспорт примерно каждые 80–100 попыток и сразу после спорного момента. Кольцо хранит 128 атак и 64 сверки движения. Для повторных выгрузок без reset отметить перекрытие и не суммировать общие счётчики.</label></li>
+<li><label><input type="checkbox" />Сохранить исходные клипы A/B и краткую таблицу спорных событий. Поля — серия, время видео, участник, роль, click.id, actionSeq, commandSeq, frameCommand, shadow, ожидание отправки, состояние цели, кадр движения, момент звука и изменения HP.</label></li>
+<li><label><input type="checkbox" />Для каждой стороны — attempts, sent, responses, inFlight, noTarget, hit, immune, miss с целью, staleReasons, out_of_reach, occluded, blocked, critical, full/partial, RTT и джиттер, pendingTicks, глубина и compacted/overload, clickToSend, clickToConfirm, коррекции по причинам, импульсы, postKnockback, snaps. Записать FPS, p95/p99 длительности кадра, длинные кадры и TPS доступными средствами. Отметить недоступные поля вместо нулей.</label></li>
+<li><label><input type="checkbox" />С новыми измерителями отдельно сохранить время ожидания C в миллисекундах, подтверждение только положительного урона, возраст запрошенной и использованной поз, рассогласование глаз, тип цели и причину отказа. До их появления не приписывать отдельному miss точную причину.</label></li>
+<li><label><input type="checkbox" />При повторяющихся XZ около 0,046299 и ошибке скорости около 0,925975 остановить сравнение, выгрузить обе стороны и заново проверить сборки. При корректных версиях, но устойчивом pending 3–4 отметить момент появления долга, сменить роли и повторить.</label></li>
+</ul>
+<h2 id="критерий-окончания">Критерий окончания</h2>
+<p>Для каждого спорного эпизода должна быть пара записей либо явная отметка о пропуске. Отдельно подвести итоги для обычного контакта, иммунитета, дальности, препятствия, смены состояния и необъяснённого отказа. Прекратить тест при несогласованных версиях, потере данных или неконтролируемом росте очереди. Решение о публикации по одной дуэли не принимать.</p>
+</main></html>

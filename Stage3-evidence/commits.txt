@@ -1,0 +1,7 @@
+cef4939a8b504baefd468a7b6aba5abc245654d6 fix(prediction): retain exact one-shot skip spans across batched player states
+8dec8ca32618722e9cbe36dabceba76466e527dd Adapt remote playback rate and verify projected melee picks against authoritative sample anchors
+c5881a38ad025e12e9481399853ac7132927f7aa Validate PvP clicks on the first frame and wait for the exact next movement boundary before execution
+0107be09d1aed4f8a890e2924d965a8564fb41f4 Use the partial snapshot fixture convention for coalesced skip notifications
+b5930bf2194023937b3ee999afce89b1589d9977 Release pending framed attacks as soon as input compaction removes their eye bracket
+47f0333d9d0cc9a417816aec41a576f6c5c77207 Assert the startup playback clock separately from the only received pose
+7b4749e353d4c3beed593a4eea09e12772f66f1d Document stage 3 network timing, combat verification and measured tradeoffs

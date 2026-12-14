@@ -1,0 +1,86 @@
+{
+  "full": {
+    "numTotalTestSuites": 1391,
+    "numPassedTestSuites": 1318,
+    "numFailedTestSuites": 73,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 4463,
+    "numPassedTests": 4395,
+    "numFailedTests": 66,
+    "numPendingTests": 2,
+    "numTodoTests": 0,
+    "success": false
+  },
+  "control": {
+    "numTotalTestSuites": 110,
+    "numPassedTestSuites": 44,
+    "numFailedTestSuites": 66,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 345,
+    "numPassedTests": 272,
+    "numFailedTests": 73,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "success": false
+  },
+  "verified": {
+    "numTotalTestSuites": 28,
+    "numPassedTestSuites": 28,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 92,
+    "numPassedTests": 92,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "success": true
+  },
+  "single": {
+    "numTotalTestSuites": 24,
+    "numPassedTestSuites": 24,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 92,
+    "numPassedTests": 6,
+    "numFailedTests": 0,
+    "numPendingTests": 86,
+    "numTodoTests": 0,
+    "success": true
+  },
+  "database": {
+    "numTotalTestSuites": 10,
+    "numPassedTestSuites": 10,
+    "numFailedTestSuites": 0,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 36,
+    "numPassedTests": 36,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "success": true
+  },
+  "flightMain": {
+    "numTotalTestSuites": 2,
+    "numPassedTestSuites": 0,
+    "numFailedTestSuites": 2,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 3,
+    "numPassedTests": 2,
+    "numFailedTests": 1,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "success": false
+  },
+  "flight": {
+    "numTotalTestSuites": 2,
+    "numPassedTestSuites": 0,
+    "numFailedTestSuites": 2,
+    "numPendingTestSuites": 0,
+    "numTotalTests": 3,
+    "numPassedTests": 2,
+    "numFailedTests": 1,
+    "numPendingTests": 0,
+    "numTodoTests": 0,
+    "success": false
+  }
+}

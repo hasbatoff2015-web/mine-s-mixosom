@@ -1,0 +1,4 @@
+docs/reports/2026-12-13_pvp-movement-overhaul-stage1.md:3: trailing whitespace.
++Дата: 2026-12-13 (Asia/Yekaterinburg, UTC+5)  
+docs/reports/2026-12-13_pvp-movement-overhaul-stage1.md:4: trailing whitespace.
++Ветка: `cursor/pvp-movement-overhaul`  

@@ -1,0 +1,33 @@
+{
+  "server": "7e849888",
+  "protocol": 4,
+  "joinOk": true,
+  "welcomeHurt": null,
+  "actions": [
+    {
+      "form": "legacy",
+      "ok": true,
+      "result": "hit",
+      "damage": null
+    },
+    {
+      "form": "normal",
+      "ok": true,
+      "result": "immune",
+      "damage": null
+    },
+    {
+      "form": "early",
+      "ok": false,
+      "reason": "stale",
+      "result": "stale",
+      "damage": null
+    }
+  ],
+  "resumedSame": true,
+  "preHitPackets": [],
+  "firstAccepted": true,
+  "healthSeqs": [
+    null
+  ]
+}

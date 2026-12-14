@@ -1,0 +1,50 @@
+ ✓ tests/remote-action-presentation.test.ts (10 tests) 30ms
+ ✓ tests/server/pending-melee-lifecycle.test.ts (10 tests) 22145ms
+ ✓ tests/server/melee-lag-compensation.test.ts (24 tests) 7740ms
+ ✓ tests/server/knockback-snapshot-sync.test.ts (1 test) 7215ms
+ ✓ tests/server/server-modes.test.ts (16 tests) 3728ms
+ ✓ tests/server/movement-epoch.test.ts (8 tests) 2875ms
+ ✓ tests/server/command-queue-overload.test.ts (10 tests) 2840ms
+ ✓ tests/server/pet-hit-registration.test.ts (13 tests) 3679ms
+ ✓ tests/server/bow-pvp-timeline.test.ts (9 tests) 2024ms
+ ✓ tests/mobile-controls-sky-hud.test.ts (22 tests) 1220ms
+ ✓ tests/server/hotbar-selection-authority.test.ts (5 tests) 1873ms
+ ✓ tests/classic-combat-integration.test.ts (18 tests) 1086ms
+ ✓ tests/crouch-hitbox-alignment.test.ts (4 tests) 1142ms
+ ✓ tests/player-command-queue.test.ts (27 tests) 221ms
+ ✓ tests/local-motion-pipeline.test.ts (8 tests) 89ms
+ ✓ tests/local-aim.test.ts (6 tests) 126ms
+ ✓ tests/pvp-diagnostics.test.ts (9 tests) 38ms
+ ✓ tests/hidden-tab-motion.test.ts (10 tests) 130ms
+ ✓ tests/server/duels-service.test.ts (23 tests) 47ms
+ ✓ tests/knockback-prediction.test.ts (6 tests) 95ms
+ ✓ tests/remote-player-interpolation.test.ts (35 tests) 45ms
+ ✓ tests/online-creative-flight-prediction.test.ts (13 tests) 49ms
+ ✓ tests/local-player-prediction.test.ts (34 tests) 84ms
+ ✓ tests/prediction-invariant.test.ts (8 tests) 32ms
+ ✓ tests/mobile-sneak-flight.test.ts (14 tests) 35ms
+ ✓ tests/combat.test.ts (50 tests) 31ms
+ ✓ tests/prediction-timeline.test.ts (8 tests) 29ms
+ ✓ tests/melee-frame.test.ts (10 tests) 21ms
+ ✓ tests/melee-action-intent.test.ts (8 tests) 9ms
+ ✓ tests/pointer-motion-polish.test.ts (13 tests) 14ms
+ ✓ tests/local-player-render-state.test.ts (8 tests) 9ms
+ ✓ tests/combat-pose-history.test.ts (7 tests) 7ms
+ ✓ tests/server/claims.test.ts (10 tests) 9ms
+ ✓ tests/pointer-lock.test.ts (12 tests) 16ms
+ ✓ tests/network-input-recovery.test.ts (9 tests) 6ms
+ ✓ tests/online-respawn-input.test.ts (17 tests) 12ms
+ ✓ tests/authoritative-motion.test.ts (5 tests) 6ms
+ ✓ tests/duel-effect-protocol.test.ts (2 tests) 6ms
+ ✓ tests/remote-interp-diagnostics.test.ts (2 tests) 4ms
+ ✓ tests/duel-look.test.ts (1 test) 4ms
+ ✓ tests/fixed-step.test.ts (3 tests) 5ms
+ ✓ tests/duel-start-look-client.test.ts (2 tests) 59ms
+ Test Files  42 passed (42)
+      Tests  510 passed (510)
+   Duration  95.59s (transform 7.08s, setup 9.84s, collect 14.63s, tests 58.84s, environment 412ms, prepare 3.51s)
+ ✓ tests/server/duels-world.test.ts (19 tests | 15 skipped) 3258ms
+ ✓ tests/server/anarchy-server.test.ts (31 tests | 24 skipped) 4154ms
+ Test Files  2 passed (2)
+      Tests  11 passed | 39 skipped (50)
+   Duration  21.70s (transform 7.69s, setup 3.10s, collect 9.52s, tests 7.41s, environment 0ms, prepare 506ms)

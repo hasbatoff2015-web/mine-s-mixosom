@@ -1,0 +1,24 @@
+
+> frontier-cubes-alpha@0.1.0 prebuild:server
+> node scripts/generate-player-skins.mjs
+
+[player-skins] 65 PNG, 64 player, 1 npc, 0 ambiguous model
+[player-skins] rarity metadata covers 64 player skins
+[player-skins] unchanged /workspace/worktrees/multiplayer-scalability-300/src/player/appearance/generatedPlayerSkins.ts
+
+> frontier-cubes-alpha@0.1.0 build:server
+> node scripts/build-server.mjs
+
+
+  dist/server/announcement-image-worker.mjs  10.4kb
+
+⚡ Done in 12ms
+
+  dist/server/index.mjs  2.5mb ⚠️
+
+⚡ Done in 799ms
+[build:server] dist/server/index.mjs
+[build:server] npm packages, including ws and pg, stay external and resolve from node_modules.
+[build:server] builtin plugins are inside the bundle. Disk plugin import() is unchanged.
+[build:server] FC_EXAMPLE_PLUGIN looks beside dist/server/index.mjs via import.meta.url.
+[build:server] server/plugin-examples is not copied there. Example plugins stay a later task.

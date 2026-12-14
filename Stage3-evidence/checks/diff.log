@@ -1,0 +1,3 @@
+7b4749e353d4c3beed593a4eea09e12772f66f1d
+git diff --check && git diff --check 65dc2c390849a45f36b29dccfcba41df84b6505f..HEAD
+exit=0

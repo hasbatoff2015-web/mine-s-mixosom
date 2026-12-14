@@ -1,0 +1,3406 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MegaCraft Online · стоимость мультиплеера</title><style>
+body{margin:auto;max-width:1120px;padding:2rem;color:#193044;background:#fff;font:17px/1.6 system-ui,sans-serif}
+h1,h2,h3{line-height:1.2;color:#123657}h1{font-size:clamp(2rem,4vw,3rem)}h2{border-top:2px solid #e3ecf2;padding-top:1.3rem;margin-top:3rem}a{color:#006b69}
+img{max-width:100%;height:auto}figure{margin:1rem 0}figcaption{display:none}code{overflow-wrap:anywhere;background:#eef3f8;padding:.1rem .25rem}
+table{display:block;overflow:auto;max-width:100%;border-collapse:collapse;font:14px/1.5 system-ui;font-variant-numeric:tabular-nums;margin:1.25rem 0}
+th,td{padding:8px;white-space:nowrap;border-bottom:1px solid #e2e8ef}th{background:#193952;color:white}
+tbody tr:nth-child(even){background:#f2f6fa}li{margin:.5rem 0}pre{overflow:auto}body>p:first-of-type{color:#5d7180}
+@media print{body{padding:0;font-size:10pt}table{font-size:7pt}td,th{padding:2px}figure,tr{break-inside:avoid}h2,h3{break-after:avoid}}
+</style><body><h1 id="megacraft-online--вычислительная-стоимость-одного-мира-и-предел-3300">MegaCraft Online · вычислительная стоимость одного мира и предел 3×300</h1>
+<p>14 декабря 2026 · <a href="https://github.com/hasbatoff2015-web/mine-s-mixosom/pull/158">PR #158</a> · ветка <code>astra/multiplayer-scalability-300</code></p>
+<p><strong>Стабильные 900 игроков не подтверждены.</strong> В коротком смешанном прогоне на 300 подключениях один мир показал 10,7 TPS, клиент получал 3,0 обновлений/с, P95 ACK составил 563 мс. По этим данным нельзя назначать рабочий лимит 300.</p>
+<p>При чередовании двух версий в смеси на 100 клиентах измерено 8,54 → 7,66 CPU-мс/игрока в секунду, доставка 12,10 → 13,78 Гц при меньшем числе генераций. В первой короткой лестнице на тех же 100 подключениях получен и худший результат относительно aa. Наиболее надёжный результат этого прохода — сокращение повторного пересчёта света. В профильной паре 100 строителей затраты составили 10,15 → 7,76 CPU-мс/игрока в секунду, успешные block_result за окно 882 → 937. В других окнах наблюдались и ухудшения. Ни эта пара, ни отдельные максимумы TPS не задают постоянный коэффициент ускорения.</p>
+<h2 id="как-измеряли">Как измеряли</h2>
+<p>Сравниваем main после #156 (<code>321d1e3abd4f86559354922208630c5ee8d31d0a</code>), начало прохода по PR #158 (<code>aa5e8b8e717fd284cdbd3ebae58ff5d5717bc1a8</code>) и текущую реализацию. Протокол 5, симуляция 2. Основная единица стоимости — CPU-мс процесса сервера на подключённого игрока за секунду при сопоставимой активности. Для перегруженных строк её нельзя интерпретировать как цену полноценной игры.</p>
+<ul>
+<li>Linux, Intel Xeon Platinum 8573C, Node 24.22.3. Общая квота 200000/100000 мкс, 8 ГиБ. Сервер и клиентский генератор живут в разных процессах. Квота, память, хост и loopback общие. В тесте трёх миров конкурируют шесть процессов. CPU приведён в эквивалентах логических ядер, включает системное время, GC и потоки Node. Модель CPU виртуальной машины не гарантирует частоту или резервирование ядра.</li>
+<li>Реальный сервер WebSocket, временные миры и локальные файлы, гостевые входы, штатный разбор команд и проверка совместимости, авторитетное движение, подтверждения и декодирование на клиенте. Боты с таймером 50 мс работают в Node без рендера. Отсутствуют WAN, TLS-прокси, коммерческая БД и браузерные кадры. Серверные CPU-профили V8 сняты только на активном участке с интервалом 1500 мкс. Инспектор меняет тайминги.</li>
+<li>Короткая лестница длится 8 с после подготовки и 1,5 с прогрева. Сохранён прежний тестовый радиус 1, штатное значение конфига 4 проверяется отдельно. Код радиуса, частоты тиков, скорости перемещения, AOI, очередей команд и лимитов генерации в игре не менялся. Прогон с радиусом 1 не доказывает готовность обслуживать обычных клиентов.</li>
+<li>Пары размещаются на подготовленных площадках. Начальная подготовка пола без пересчёта света исключена из измерения для всех версий. Правки активного окна используют игровой путь освещения. В daily заданы доли 30% добычи, 20% стройки, 20% перемещения, 15% боя и 15% социальных действий. Из-за округления пар фактические доли меняются. Стенд пополняет добываемые блоки и переносит часть исследователей. В окнах от 12 с запланировано переподключение части социальных клиентов. Construction использует творческий режим, explore двигает игроков, pvp расставляет бойцов парами с попыткой удара каждые пять команд. Отдельный farm добавляет животных и фермы. Профиль pvp измеряет также совместную видимость участников и декодирование на одном генераторе.</li>
+<li>TPS равен сумме шагов физики за реальное окно. В P95/P99 учтена длительность вызова tick либо tickCatchUp со всей рассылкой. Накопленные шаги допускают несколько симуляций в одном вызове и одну рассылку. Краткое превышение 20 вызвано границами окна. Время между вызовами, отдельные обработчики сокета и ожидание очереди не входят в этот перцентиль. Клиентские Гц вычислены по реально разобранным player_state, входные Гц по отправленным input. ACK измерен у клиента. Трафик — полезная нагрузка приложения, без заголовков TCP и WebSocket. RSS — максимум срезов каждые 5 с и в конце окна, краткие пики могли быть пропущены.</li>
+<li>Игра и генератор не синхронизируют таймеры при перегрузке. Нулевые invalid проверяют часть инвариантов, включая адресность приватного состояния, монотонность тиков и идентичность при входе. Это не доказательство корректности всех игровых действий. Для боя важны распределение исходов, свежесть ACK и отдельный повтор фиксированных команд.</li>
+</ul>
+<h2 id="архитектурный-разбор-и-приоритеты">Архитектурный разбор и приоритеты</h2>
+<p>В таблице приведены разные сценарии. Оценка для ускорения фазы вдвое использует закон Амдала, 1 / (1 − доля / 2). Это ориентир при прежней работе, идеальной изоляции и отсутствии новых накладных расходов. Доли вложенных таймеров нельзя складывать. Отдельные оценки не суммируются.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Приоритет и подсистема</th>
+<th>Что занимает время на aa при 100</th>
+<th>Влияние на весь сценарий</th>
+<th>Сложность, риск и граница масштабирования</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1. Свет</td>
+<td>45,1% стройки, 30,0% смеси. Регион при смене окклюзии охватывает до 29×29 столбцов даже при правке одной ячейки. Повторно обнулялись тёмные участки и сканировались пустые слои.</td>
+<td>Удвоение скорости фазы даёт до 1,29× стройки или 1,18× смеси. Внедрены границы по столбцам.</td>
+<td>Средняя, высокий риск на швах и при боковом свете. Радиус и очередность распространения сохранены. Дальше полезен фронт реально изменившихся ячеек с эталонной сверкой.</td>
+</tr>
+<tr class="even">
+<td>2. Репликация и сериализация</td>
+<td>В explore около 31% на позы. В pvp ~22% позы и ~22% запись в сокеты. При плотной видимости объём доставки растёт до N×(N−1), даже когда байты тела общие.</td>
+<td>Сокращение вдвое 22% даёт до 1,12×. Реализованы однократное кодирование часов и сборка кадра в конечном буфере, отдельный быстрый путь декодера.</td>
+<td>Средняя, высокий риск утечки владельца и ошибки базовой версии. Нужна следующая проверка повторного использования тел для совпадающих видимых групп и ограниченного scatter/gather с тем же backpressure.</td>
+</tr>
+<tr class="odd">
+<td>3. Чанки</td>
+<td>В explore ~17,5% генерация, дополнительно свет и синхронизация. getChunk может синхронно завершить генерацию. ColumnBudget допускает до восьми новых колонок, обычно 6 мс и до двух за проход игрока. Одна работа может превысить бюджет.</td>
+<td>При двукратном ускорении рельефа около 1,10× explore. Параллельный эксперимент ниже.</td>
+<td>Высокая. Нужна ограниченная очередь предвычисления с единственным владельцем записи. Отмена устаревших задач, совпадение seed, измерения, координат, версии генератора и применение свежих модификаций при публикации обязательны.</td>
+</tr>
+<tr class="even">
+<td>4. Основной цикл</td>
+<td>Один поток последовательно обрабатывает действия, симуляцию и flush. В исходной смеси при 19,21 TPS клиент получал 10,37 Гц. Догоняющие тики снижают число сетевых обновлений.</td>
+<td>Само планирование не создаёт вычислительный ресурс. Сокращение хвоста синхронных работ улучшает ACK даже при неизменном TPS.</td>
+<td>Высокая, важен порядок input, истории, удара, инвентаря и рассылки. Выносить сначала чистые задачи с неизменяемыми входами.</td>
+</tr>
+<tr class="odd">
+<td>5. Сохранение и БД</td>
+<td>В короткой смеси ~4% активных сэмплов в ветках хранения. Локальная награда вызывает синхронное сохранение балансов и истории. История росла до 20 тыс. строк с повторным форматированием целиком.</td>
+<td>В короткой смеси до 1,02× при удвоении скорости. На заполненной истории одна запись уже съедала значительную часть 50 мс. Переработана сериализация.</td>
+<td>Средняя, очень высокий риск двойного списания. Сохранены барьеры записи. FsWorldStore упорядочивает снимки и игроков через цепочку. Сериализация, валидация и копирование всё ещё требуют CPU. Нужен замер PostgreSQL на том же профиле с отдельным пулом и тестом восстановления.</td>
+</tr>
+<tr class="even">
+<td>6. Физика и пространственные запросы</td>
+<td>Выделенные ветки коллизий ~10,4% explore, ~8,9% pvp. Повторяются запросы AABB, лестниц, материалов и чтение вокселей на каждом шаге.</td>
+<td>Около 1,05× explore при двукратном ускорении. Кандидат — кэш неизменяемой геометрии блока с версией окрестности.</td>
+<td>Высокая, риск расхождения клиента и сервера на границах. Повторять траектории и проверки античита при каждом изменении.</td>
+</tr>
+<tr class="odd">
+<td>7. Игроки, команды, PvP</td>
+<td>В pvp ~8,2% разрешение атак и история, ~4,1% выделенный ввод, ещё ~7,1% другие ветви игрока. Поступление команд пачками увеличивает задержку и устаревание целей.</td>
+<td>Только ускорение выделенных боевых веток вдвое даёт около 1,04×. Важнее вовремя доставлять состояние.</td>
+<td>Высокая. Сохранены порядок команд, авторитетный rewind, временные окна, баланс, дистанции и проверки целей. Клиент может распаковывать и интерполировать, решать исход удара должен сервер.</td>
+</tr>
+<tr class="even">
+<td>8. Память и GC</td>
+<td>~2–4% активных сэмплов в GC. Прежний декодер копировал Map и проверял все идентификаторы при каждом пакете. У чанка одни blocks и два канала света занимают 256 КиБ.</td>
+<td>До 1,02× при удвоении скорости самой GC. Сокращение выделений полезно для хвоста и клиентского CPU.</td>
+<td>Средняя. Удаление из knownChunks и пакет unload_chunk снимают подписку, сами по себе не освобождают VoxelWorld.chunks. Нужен учёт реально удерживаемых чанков, пинов сущностей, жидкостей, сохранения и истории. 10 тыс. одновременно резидентных чанков требуют минимум 2,44 ГиБ.</td>
+</tr>
+<tr class="odd">
+<td>9. Мобы и сущности</td>
+<td>При 150 животных update мобов занимал около 2,4% окна до изменений. snapshotIndex и snapshotsNear дополняют это время при отправке.</td>
+<td>Удвоение скорости только update даёт ориентировочно 1% окна, локальные скопления требуют отдельной трассы.</td>
+<td>Средняя. Использовать пространственный индекс ближайших целей и кэш маршрутов до изменения препятствия. Не снижать частоту AI.</td>
+</tr>
+<tr class="even">
+<td>10. Мир, блоки, жидкости, редстоун</td>
+<td>В исходной смеси updateRedstone ~0,8% окна, очередь takeDueFluids меньше 0,1%, тик ферм ~0,1%. Время света вынесено отдельно. Получение очереди не измеряет всю физику жидкостей.</td>
+<td>При данном распределении экономия на этих отдельных вызовах меньше 1% окна. Лавовые каскады и большие схемы не воспроизводились.</td>
+<td>Средняя или высокая. Индексировать изменённые сети и активные клетки, сохраняя порядок распространения и граничные взаимодействия.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="что-изменилось-в-коде">Что изменилось в коде</h3>
+<ol type="1">
+<li><strong>Освещение.</strong> Два мира VoxelWorld в WorldInstance включают индекс явным флагом для overworld и nether. Клиент его не включает. На материализованный чанк добавляются 1280 байт массивов плюс служебные объекты. Храним нижнюю границу ненулевого неба, признак чистого прямого света или бокового засвета и границу проверенного диапазона без источников. При записи в столбец сбрасываем доверие к прямому свету и источникам. Рост высоты, зафиксированное представление блоков, незавершённое сканирование и печь обрабатываются консервативно. Боковое распространение может только понизить нижнюю границу. На границе учитывается и внешний донор. Свет нужен серверу для мобов и солнечного света, отключать его нельзя.</li>
+<li><strong>Кадр v5.</strong> Общие тайминги вычисляются один раз для группы. Данные владельца, удаления и baseline остаются индивидуальными. Смещения учитывают byteOffset пула Buffer. Размер сверяется перед отправкой. Декодер сначала валидирует и накапливает изменения. При изменении состава полностью проверяет уникальность ID, при обычной дельте использует существующее соответствие слотов, так как поля изменения не включают id. Пакеты с повреждениями не должны частично менять базу.</li>
+<li><strong>Локальный журнал.</strong> TransactionHistory сохраняет сериализованный префикс неизменяемых строк. Загрузка создаёт новый объект, обрезка сбрасывает префикс. Верхний порог 20 тыс., после обрезки остаются последние 10 тыс. JSON сохраняет структуру, порядок и идентификаторы, убраны отступы внутри файла транзакций. Файл всё ещё пишется целиком через временный файл и rename. Первичная запись после загрузки и обрезки имеет линейную стоимость. Кэш требует дополнительной памяти. Транзакционность между разными файлами не изменилась. Путь PostgreSQL не менялся.</li>
+</ol>
+<h3 id="архитектурные-альтернативы">Архитектурные альтернативы</h3>
+<ul>
+<li>Синхронный cork/uncork поверх отправки состояния после потока чанков сохранил формат и порядок, но не дал надёжного сквозного выигрыша. Отброшен. Код эксперимента в архиве.</li>
+<li>Региональная симуляция по принципу Folia подходит для разнесённых игроков. Нужны очередь передачи владения, номера эпох, единый порядок эффектов на границе, барьер между чтением исторических поз и применением урона, защита от повторной обработки предметов и операций экономики. В одной плотной арене взаимодействия связывают регионы, фиксированное деление на квадраты не обеспечивает линейного ускорения. Первый проверяемый этап — теневой дубль двух регионов с теми же командами и хешами состояния после каждого тика.</li>
+<li>Rust через N-API или WASM стоит проверять только на крупном пакете чистых операций с общей памятью для входа и явным владением результатом. Даже полное устранение 17,5% генерации даёт около 1,21× в данном explore. Вызов через границу на каждый блок не обоснован измерениями. Альтернативный движок, клиентская проверка урона и конкурирующие писатели состояния не вводились.</li>
+</ul>
+<h2 id="профили-сервера-до-и-после">Профили сервера до и после</h2>
+<p>Доли в процентах от активных сэмплов. Один сэмпл относится к первой подходящей категории по именам в стеке. Idle исключён, GC учтён. Контекст вызывает пересечения, например запись сокета из репликации относится к writev. Это статистическая оценка V8, часть нативного времени видна только в агрегатах CPU. Правила в tools/cpu.py, остаток и числа сэмплов в cpu.csv, отдельные функции в self.csv.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Профиль</th>
+<th>Код</th>
+<th>Свет</th>
+<th>Рельеф</th>
+<th>Позы</th>
+<th>writev</th>
+<th>Коллизии</th>
+<th>Бой</th>
+<th>Файлы</th>
+<th>GC</th>
+<th>Остальное</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Смешанный</td>
+<td>aa</td>
+<td>30,0</td>
+<td>12,9</td>
+<td>12,5</td>
+<td>7,8</td>
+<td>4,5</td>
+<td>1,8</td>
+<td>4,1</td>
+<td>3,1</td>
+<td>23,4</td>
+</tr>
+<tr class="even">
+<td>Смешанный</td>
+<td>итог</td>
+<td>19,9</td>
+<td>14,3</td>
+<td>14,6</td>
+<td>10,2</td>
+<td>4,4</td>
+<td>2,8</td>
+<td>4,4</td>
+<td>2,3</td>
+<td>27,0</td>
+</tr>
+<tr class="odd">
+<td>Стройка</td>
+<td>aa</td>
+<td>45,1</td>
+<td>3,8</td>
+<td>15,0</td>
+<td>8,8</td>
+<td>2,6</td>
+<td>1,1</td>
+<td>1,6</td>
+<td>2,0</td>
+<td>19,9</td>
+</tr>
+<tr class="even">
+<td>Стройка</td>
+<td>итог</td>
+<td>31,7</td>
+<td>4,3</td>
+<td>18,8</td>
+<td>13,4</td>
+<td>3,4</td>
+<td>1,2</td>
+<td>2,3</td>
+<td>2,2</td>
+<td>22,8</td>
+</tr>
+<tr class="odd">
+<td>Исследование</td>
+<td>aa</td>
+<td>4,7</td>
+<td>17,5</td>
+<td>30,6</td>
+<td>9,4</td>
+<td>10,4</td>
+<td>1,4</td>
+<td>0,5</td>
+<td>3,6</td>
+<td>21,8</td>
+</tr>
+<tr class="even">
+<td>Исследование</td>
+<td>итог</td>
+<td>3,6</td>
+<td>14,1</td>
+<td>30,7</td>
+<td>10,6</td>
+<td>9,9</td>
+<td>1,5</td>
+<td>0,7</td>
+<td>3,4</td>
+<td>25,6</td>
+</tr>
+<tr class="odd">
+<td>Бой</td>
+<td>aa</td>
+<td>0,0</td>
+<td>0,1</td>
+<td>22,0</td>
+<td>21,7</td>
+<td>8,9</td>
+<td>8,2</td>
+<td>5,3</td>
+<td>4,2</td>
+<td>29,5</td>
+</tr>
+<tr class="even">
+<td>Бой</td>
+<td>итог</td>
+<td>0,0</td>
+<td>0,1</td>
+<td>18,1</td>
+<td>18,8</td>
+<td>10,1</td>
+<td>8,7</td>
+<td>6,1</td>
+<td>3,1</td>
+<td>35,0</td>
+</tr>
+<tr class="odd">
+<td>Ферма</td>
+<td>aa</td>
+<td>3,4</td>
+<td>4,4</td>
+<td>27,3</td>
+<td>12,8</td>
+<td>9,9</td>
+<td>1,6</td>
+<td>0,0</td>
+<td>4,2</td>
+<td>36,3</td>
+</tr>
+<tr class="even">
+<td>Ферма</td>
+<td>итог</td>
+<td>5,2</td>
+<td>8,0</td>
+<td>21,7</td>
+<td>9,5</td>
+<td>11,1</td>
+<td>1,3</td>
+<td>0,0</td>
+<td>3,1</td>
+<td>40,2</td>
+</tr>
+</tbody>
+</table>
+<p><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NjAiIGhlaWdodD0iNTM3IiB2aWV3Qm94PSIwIDAgOTYwIDUzNyIgcm9sZT0iaW1nIj48dGl0bGU+0KHRgtC+0LjQvNC+0YHRgtGMINCw0LrRgtC40LLQvdC+0Lkg0YHQtdC60YPQvdC00Ysg0L3QsCDRgdC10YDQstC10YDQtTwvdGl0bGU+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgcng9IjE0IiBmaWxsPSIjZjNmNmZhIi8+PGcgZm9udC1mYW1pbHk9IkRlamFWdSBTYW5zLCBzYW5zLXNlcmlmIiBmaWxsPSIjMTAyNzQxIj48dGV4dCB4PSIyNSIgeT0iMzYiIGZvbnQtd2VpZ2h0PSJib2xkIiBmb250LXNpemU9IjIxIj7QodGC0L7QuNC80L7RgdGC0Ywg0LDQutGC0LjQstC90L7QuSDRgdC10LrRg9C90LTRiyDQvdCwINGB0LXRgNCy0LXRgNC1PC90ZXh0Pjx0ZXh0IHg9IjI1IiB5PSI2NCIgZm9udC1zaXplPSIxNSI+MTAwINC60LvQuNC10L3RgtC+0LIsIDEyINGBINGBINC/0YDQvtGE0LjQu9C10LwuIENQVS3QvNGBINC90LAg0L/QvtC00LrQu9GO0YfRkdC90L3QvtCz0L4g0LjQs9GA0L7QutCwINC30LAg0YHQtdC60YPQvdC00YMuPC90ZXh0Pjx0ZXh0IHg9IjI1IiB5PSIxMDkiIGZvbnQtc2l6ZT0iMTUiPtCh0YLRgNC+0LnQutCwIMK3IGFhNWU4YjhlPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iOTIiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSI5MiIgd2lkdGg9IjUwNy43IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzUwNjU4MSIvPjx0ZXh0IHg9Ijg0MCIgeT0iMTA5IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+MTAuMTU8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjE1MSIgZm9udC1zaXplPSIxNSI+0KHRgtGA0L7QudC60LAgwrcg0LjRgtC+0LM8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIxMzQiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIxMzQiIHdpZHRoPSIzODguMiIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMwMDc5NmIiLz48dGV4dCB4PSI4NDAiIHk9IjE1MSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjcuNzY8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjE5MyIgZm9udC1zaXplPSIxNSI+0KHQvNC10YHRjCDCtyBhYTVlOGI4ZTwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjE3NiIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjE3NiIgd2lkdGg9IjU1NS4wIiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzUwNjU4MSIvPjx0ZXh0IHg9Ijg0MCIgeT0iMTkzIiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+MTEuMDk8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjIzNSIgZm9udC1zaXplPSIxNSI+0KHQvNC10YHRjCDCtyDQuNGC0L7QszwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjIxOCIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjIxOCIgd2lkdGg9IjQ4MS44IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzAwNzk2YiIvPjx0ZXh0IHg9Ijg0MCIgeT0iMjM1IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+OS42MzwvdGV4dD48dGV4dCB4PSIyNSIgeT0iMjc3IiBmb250LXNpemU9IjE1Ij7QmNGB0YHQu9C10LTQvtCy0LDQvdC40LUgwrcgYWE1ZThiOGU8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIyNjAiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIyNjAiIHdpZHRoPSIzMjYuOCIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiM1MDY1ODEiLz48dGV4dCB4PSI4NDAiIHk9IjI3NyIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjYuNTM8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjMxOSIgZm9udC1zaXplPSIxNSI+0JjRgdGB0LvQtdC00L7QstCw0L3QuNC1IMK3INC40YLQvtCzPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iMzAyIiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iMzAyIiB3aWR0aD0iNDE2LjkiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjMDA3OTZiIi8+PHRleHQgeD0iODQwIiB5PSIzMTkiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj44LjMzPC90ZXh0Pjx0ZXh0IHg9IjI1IiB5PSIzNjEiIGZvbnQtc2l6ZT0iMTUiPtCR0L7QuSDCtyBhYTVlOGI4ZTwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjM0NCIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjM0NCIgd2lkdGg9IjMwOC42IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzUwNjU4MSIvPjx0ZXh0IHg9Ijg0MCIgeT0iMzYxIiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+Ni4xNzwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNDAzIiBmb250LXNpemU9IjE1Ij7QkdC+0Lkgwrcg0LjRgtC+0LM8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIzODYiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIzODYiIHdpZHRoPSIyOTguMSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMwMDc5NmIiLz48dGV4dCB4PSI4NDAiIHk9IjQwMyIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjUuOTY8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjQ0NSIgZm9udC1zaXplPSIxNSI+0KTQtdGA0LzQsCDCtyBhYTVlOGI4ZTwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjQyOCIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjQyOCIgd2lkdGg9IjMzNy4zIiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzUwNjU4MSIvPjx0ZXh0IHg9Ijg0MCIgeT0iNDQ1IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+Ni43NDwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNDg3IiBmb250LXNpemU9IjE1Ij7QpNC10YDQvNCwIMK3INC40YLQvtCzPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iNDcwIiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iNDcwIiB3aWR0aD0iNDU3LjciIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjMDA3OTZiIi8+PHRleHQgeD0iODQwIiB5PSI0ODciIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj45LjE1PC90ZXh0PjwvZz48L3N2Zz4=" alt="Стоимость активной секунды на сервере" /></p>
+<h3 id="вклад-отдельных-изменений">Вклад отдельных изменений</h3>
+<p>Профили по 12 с, 100 клиентов. Базовый aa, первый индекс света, тот же индекс с экспериментальным cork, затем полный итог без cork с доработанным индексом, кадрами и историей. Вклад оценён последовательными вариантами и отдельными повторами на неизменных данных. Шум планировщика и неодинаковое число выполненных действий мешают вычитать разницу коротких окон как независимый эффект каждой правки.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Режим</th>
+<th>Код</th>
+<th>TPS</th>
+<th>Цикл P95</th>
+<th>ACK P95</th>
+<th>Ввод Гц</th>
+<th>Состояния Гц</th>
+<th>CPU-мс/игр·с</th>
+<th>Правки</th>
+<th>Попадания</th>
+<th>Генерации</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Смешанный</td>
+<td>aa</td>
+<td>19,2</td>
+<td>131,4</td>
+<td>241,1</td>
+<td>16,8</td>
+<td>10,4</td>
+<td>11,09</td>
+<td>163</td>
+<td>220</td>
+<td>221</td>
+</tr>
+<tr class="even">
+<td>Смешанный</td>
+<td>свет I</td>
+<td>20,0</td>
+<td>93,2</td>
+<td>171,2</td>
+<td>19,0</td>
+<td>13,2</td>
+<td>10,38</td>
+<td>187</td>
+<td>320</td>
+<td>216</td>
+</tr>
+<tr class="odd">
+<td>Смешанный</td>
+<td>свет I + cork</td>
+<td>17,7</td>
+<td>156,6</td>
+<td>226,9</td>
+<td>18,4</td>
+<td>11,0</td>
+<td>10,63</td>
+<td>183</td>
+<td>244</td>
+<td>207</td>
+</tr>
+<tr class="even">
+<td>Смешанный</td>
+<td>итог</td>
+<td>20,2</td>
+<td>83,3</td>
+<td>136,0</td>
+<td>19,4</td>
+<td>13,9</td>
+<td>9,63</td>
+<td>190</td>
+<td>371</td>
+<td>224</td>
+</tr>
+<tr class="odd">
+<td>Стройка</td>
+<td>aa</td>
+<td>19,7</td>
+<td>59,2</td>
+<td>178,5</td>
+<td>18,3</td>
+<td>15,1</td>
+<td>10,15</td>
+<td>882</td>
+<td>0</td>
+<td>86</td>
+</tr>
+<tr class="even">
+<td>Стройка</td>
+<td>свет I</td>
+<td>20,2</td>
+<td>37,7</td>
+<td>119,2</td>
+<td>19,3</td>
+<td>18,7</td>
+<td>8,58</td>
+<td>927</td>
+<td>0</td>
+<td>92</td>
+</tr>
+<tr class="odd">
+<td>Стройка</td>
+<td>свет I + cork</td>
+<td>19,7</td>
+<td>58,6</td>
+<td>152,1</td>
+<td>19,1</td>
+<td>16,4</td>
+<td>9,17</td>
+<td>908</td>
+<td>0</td>
+<td>123</td>
+</tr>
+<tr class="even">
+<td>Стройка</td>
+<td>итог</td>
+<td>20,2</td>
+<td>34,4</td>
+<td>107,3</td>
+<td>19,5</td>
+<td>18,1</td>
+<td>7,76</td>
+<td>937</td>
+<td>0</td>
+<td>81</td>
+</tr>
+<tr class="odd">
+<td>Исследование</td>
+<td>aa</td>
+<td>20,0</td>
+<td>57,4</td>
+<td>120,6</td>
+<td>19,5</td>
+<td>14,5</td>
+<td>6,53</td>
+<td>0</td>
+<td>0</td>
+<td>167</td>
+</tr>
+<tr class="even">
+<td>Исследование</td>
+<td>свет I</td>
+<td>20,2</td>
+<td>61,7</td>
+<td>120,3</td>
+<td>19,3</td>
+<td>17,7</td>
+<td>7,75</td>
+<td>0</td>
+<td>0</td>
+<td>206</td>
+</tr>
+<tr class="odd">
+<td>Исследование</td>
+<td>свет I + cork</td>
+<td>17,9</td>
+<td>163,9</td>
+<td>237,5</td>
+<td>18,7</td>
+<td>13,2</td>
+<td>8,68</td>
+<td>0</td>
+<td>0</td>
+<td>194</td>
+</tr>
+<tr class="even">
+<td>Исследование</td>
+<td>итог</td>
+<td>19,6</td>
+<td>94,9</td>
+<td>162,3</td>
+<td>18,4</td>
+<td>14,8</td>
+<td>8,33</td>
+<td>0</td>
+<td>0</td>
+<td>191</td>
+</tr>
+<tr class="odd">
+<td>Бой</td>
+<td>aa</td>
+<td>20,2</td>
+<td>36,6</td>
+<td>109,0</td>
+<td>18,3</td>
+<td>19,2</td>
+<td>6,17</td>
+<td>0</td>
+<td>2700</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>Бой</td>
+<td>свет I</td>
+<td>20,2</td>
+<td>71,5</td>
+<td>154,8</td>
+<td>17,2</td>
+<td>15,4</td>
+<td>7,15</td>
+<td>0</td>
+<td>2186</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>Бой</td>
+<td>свет I + cork</td>
+<td>20,2</td>
+<td>45,5</td>
+<td>109,4</td>
+<td>18,0</td>
+<td>19,3</td>
+<td>6,41</td>
+<td>0</td>
+<td>2634</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>Бой</td>
+<td>итог</td>
+<td>20,2</td>
+<td>44,3</td>
+<td>129,2</td>
+<td>18,8</td>
+<td>15,4</td>
+<td>5,96</td>
+<td>0</td>
+<td>2711</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>Ферма</td>
+<td>aa</td>
+<td>20,2</td>
+<td>53,6</td>
+<td>92,1</td>
+<td>19,2</td>
+<td>18,7</td>
+<td>6,74</td>
+<td>0</td>
+<td>0</td>
+<td>94</td>
+</tr>
+<tr class="even">
+<td>Ферма</td>
+<td>свет I</td>
+<td>20,2</td>
+<td>59,1</td>
+<td>94,8</td>
+<td>19,1</td>
+<td>17,8</td>
+<td>7,53</td>
+<td>0</td>
+<td>0</td>
+<td>98</td>
+</tr>
+<tr class="odd">
+<td>Ферма</td>
+<td>свет I + cork</td>
+<td>20,1</td>
+<td>83,7</td>
+<td>172,1</td>
+<td>16,3</td>
+<td>16,6</td>
+<td>7,68</td>
+<td>0</td>
+<td>0</td>
+<td>126</td>
+</tr>
+<tr class="even">
+<td>Ферма</td>
+<td>итог</td>
+<td>19,8</td>
+<td>154,5</td>
+<td>222,5</td>
+<td>17,6</td>
+<td>11,8</td>
+<td>9,15</td>
+<td>0</td>
+<td>0</td>
+<td>130</td>
+</tr>
+</tbody>
+</table>
+<p>При cork в смешанном профиле P95 ACK вырос со 171 до 227 мс относительно первого индекса, в explore со 120 до 237 мс. Выигрыш по writev не компенсировал другие затраты достаточно стабильно. В итоговом explore относительно aa получены и более высокая стоимость, и больше генераций. Прирост всего сервера в этом режиме не установлен.</p>
+<h3 id="контроль-на-одинаковых-входах">Контроль на одинаковых входах</h3>
+<p>Свет проверен после 120 операций на каждом из трёх seed. Для каждой операции сравниваются оба массива света, границы хранения и фильтра, версия и готовность всех загруженных чанков. Совпали все 360 SHA-256 в каждой паре. Ниже суммы мс по трём seed в отдельных запусках. Из-за условий хоста между разными парами сравнивать абсолютное время нельзя.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Вариант</th>
+<th>Без индекса</th>
+<th>С индексом</th>
+<th>Снижение времени</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Первый</td>
+<td>1310,9</td>
+<td>841,8</td>
+<td>35,8%</td>
+</tr>
+<tr class="even">
+<td>Итог</td>
+<td>1751,2</td>
+<td>1025,9</td>
+<td>41,4%</td>
+</tr>
+</tbody>
+</table>
+<p>Кодек проверен на одной записи v5. Повторены 4320 декодирований за запуск с проверкой равенства разобранных состояний. Здесь используется эталонная сборка заголовка без группового переиспользования времени. Производственный путь измеряется следующим тестом.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Запуск</th>
+<th>Байт/кадр</th>
+<th>CPU кодирования, мс</th>
+<th>CPU декодирования, мс</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>aa-1-code</td>
+<td>3982,2</td>
+<td>0,628</td>
+<td>0,187</td>
+</tr>
+<tr class="even">
+<td>aa-4-code</td>
+<td>3982,2</td>
+<td>0,659</td>
+<td>0,164</td>
+</tr>
+<tr class="odd">
+<td>final-2-code</td>
+<td>3982,2</td>
+<td>0,638</td>
+<td>0,129</td>
+</tr>
+<tr class="even">
+<td>final-3-code</td>
+<td>3982,2</td>
+<td>0,655</td>
+<td>0,126</td>
+</tr>
+</tbody>
+</table>
+<p>Тест replicatePlayers меняет положения, углы, счётчики анимации и приватные ACK. 50 шагов прогрева, 160 измеряемых. Хеши кадров первых трёх и каждого десятого шага, включая имена UTF-8, совпали.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Запуск</th>
+<th>Игроков</th>
+<th>CPU мс/шаг</th>
+<th>Стена мс/шаг</th>
+<th>Байт выборки</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>current-2-fan</td>
+<td>100</td>
+<td>1,72</td>
+<td>2,21</td>
+<td>10710486</td>
+</tr>
+<tr class="even">
+<td>current-2-fan</td>
+<td>300</td>
+<td>7,10</td>
+<td>7,29</td>
+<td>92478170</td>
+</tr>
+<tr class="odd">
+<td>current-3-fan</td>
+<td>100</td>
+<td>2,01</td>
+<td>2,53</td>
+<td>10710486</td>
+</tr>
+<tr class="even">
+<td>current-3-fan</td>
+<td>300</td>
+<td>7,62</td>
+<td>7,71</td>
+<td>92478170</td>
+</tr>
+<tr class="odd">
+<td>old-1-fan</td>
+<td>100</td>
+<td>2,08</td>
+<td>2,54</td>
+<td>10710486</td>
+</tr>
+<tr class="even">
+<td>old-1-fan</td>
+<td>300</td>
+<td>7,25</td>
+<td>7,44</td>
+<td>92478170</td>
+</tr>
+<tr class="odd">
+<td>old-4-fan</td>
+<td>100</td>
+<td>2,34</td>
+<td>2,83</td>
+<td>10710486</td>
+</tr>
+<tr class="even">
+<td>old-4-fan</td>
+<td>300</td>
+<td>7,95</td>
+<td>8,18</td>
+<td>92478170</td>
+</tr>
+</tbody>
+</table>
+<p>Локальная экономика, по 36 начислений в каждом запуске. P50 и P95 в мс по операции, байты только файла истории. Начальные 19 990 пересекают порог обрезки. В проверках после первой, одиннадцатой и последней операций совпали хеши прочитанного JSON и история после перезапуска. При малой истории возможна регрессия, цена нового кэша окупается на длинной истории.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Строк в начале</th>
+<th>Код</th>
+<th>P50</th>
+<th>P95</th>
+<th>Средние КиБ</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td>new-2-ledger</td>
+<td>0,65</td>
+<td>6,77</td>
+<td>3,3</td>
+</tr>
+<tr class="even">
+<td>0</td>
+<td>new-3-ledger</td>
+<td>0,68</td>
+<td>1,66</td>
+<td>3,3</td>
+</tr>
+<tr class="odd">
+<td>0</td>
+<td>old-1-ledger</td>
+<td>0,47</td>
+<td>2,07</td>
+<td>4,8</td>
+</tr>
+<tr class="even">
+<td>0</td>
+<td>old-4-ledger</td>
+<td>0,53</td>
+<td>1,49</td>
+<td>4,8</td>
+</tr>
+<tr class="odd">
+<td>1000</td>
+<td>new-2-ledger</td>
+<td>1,20</td>
+<td>3,66</td>
+<td>158,1</td>
+</tr>
+<tr class="even">
+<td>1000</td>
+<td>new-3-ledger</td>
+<td>0,93</td>
+<td>3,29</td>
+<td>158,1</td>
+</tr>
+<tr class="odd">
+<td>1000</td>
+<td>old-1-ledger</td>
+<td>2,60</td>
+<td>5,52</td>
+<td>231,8</td>
+</tr>
+<tr class="even">
+<td>1000</td>
+<td>old-4-ledger</td>
+<td>2,37</td>
+<td>3,30</td>
+<td>231,8</td>
+</tr>
+<tr class="odd">
+<td>10000</td>
+<td>new-2-ledger</td>
+<td>5,43</td>
+<td>19,36</td>
+<td>1561,1</td>
+</tr>
+<tr class="even">
+<td>10000</td>
+<td>new-3-ledger</td>
+<td>4,81</td>
+<td>20,03</td>
+<td>1561,1</td>
+</tr>
+<tr class="odd">
+<td>10000</td>
+<td>old-1-ledger</td>
+<td>24,54</td>
+<td>112,64</td>
+<td>2285,3</td>
+</tr>
+<tr class="even">
+<td>10000</td>
+<td>old-4-ledger</td>
+<td>24,00</td>
+<td>37,37</td>
+<td>2285,3</td>
+</tr>
+<tr class="odd">
+<td>19990</td>
+<td>new-2-ledger</td>
+<td>5,30</td>
+<td>24,14</td>
+<td>2003,1</td>
+</tr>
+<tr class="even">
+<td>19990</td>
+<td>new-3-ledger</td>
+<td>6,62</td>
+<td>46,43</td>
+<td>2003,1</td>
+</tr>
+<tr class="odd">
+<td>19990</td>
+<td>old-1-ledger</td>
+<td>18,99</td>
+<td>117,47</td>
+<td>2927,2</td>
+</tr>
+<tr class="even">
+<td>19990</td>
+<td>old-4-ledger</td>
+<td>19,90</td>
+<td>77,95</td>
+<td>2927,2</td>
+</tr>
+</tbody>
+</table>
+<h2 id="несколько-ядер-на-один-мир">Несколько ядер на один мир</h2>
+<p>Проверен независимый этап генерации 240 чанков одного seed. До этого 32 чанка прогрева с запуском пула. Основной процесс хеширует блоки, высоты, биомы и верхнюю границу, порядок сравнивается по номеру задания. Все восемь полных хешей совпали. В полёте одно задание на поток, ArrayBuffer передаются со сменой владельца. Пауза — максимальный интервал между вызовами 5-мс таймера главного потока, включая края. При нуле воркеров между чанками оставлена возможность обработать события.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Воркеры</th>
+<th>Старт и прогрев мс</th>
+<th>240 чанков мс</th>
+<th>CPU мс</th>
+<th>Чанков/с</th>
+<th>RSS МиБ</th>
+<th>Пауза мс</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0</td>
+<td>591</td>
+<td>2677</td>
+<td>3035</td>
+<td>89,7</td>
+<td>112,4</td>
+<td>93,9</td>
+</tr>
+<tr class="even">
+<td>1</td>
+<td>532</td>
+<td>2143</td>
+<td>2585</td>
+<td>112,0</td>
+<td>151,2</td>
+<td>23,0</td>
+</tr>
+<tr class="odd">
+<td>2</td>
+<td>580</td>
+<td>1782</td>
+<td>3488</td>
+<td>134,7</td>
+<td>177,8</td>
+<td>67,2</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>1208</td>
+<td>2143</td>
+<td>4311</td>
+<td>112,0</td>
+<td>210,8</td>
+<td>53,1</td>
+</tr>
+<tr class="odd">
+<td>4</td>
+<td>948</td>
+<td>2274</td>
+<td>4139</td>
+<td>105,6</td>
+<td>224,9</td>
+<td>48,8</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>497</td>
+<td>2725</td>
+<td>5408</td>
+<td>88,1</td>
+<td>184,9</td>
+<td>99,6</td>
+</tr>
+<tr class="odd">
+<td>1</td>
+<td>528</td>
+<td>2832</td>
+<td>3331</td>
+<td>84,7</td>
+<td>154,7</td>
+<td>62,8</td>
+</tr>
+<tr class="even">
+<td>0</td>
+<td>547</td>
+<td>2954</td>
+<td>3312</td>
+<td>81,3</td>
+<td>114,3</td>
+<td>124,3</td>
+</tr>
+</tbody>
+</table>
+<p>Два воркера ускорили чистую генерацию в 1,50× и 1,08× относительно соответствующего последовательного прохода при дополнительных суммарных CPU. Четыре потока на квоте 2 CPU обошлись дороже. Время подготовки работ, физика, освещение, сохранение, планирование при конкуренции трёх миров и стоимость отменённых заданий в этом тесте не учтены. При доле 17,5% выигрыш 1,50× только этого этапа даёт ориентир 1,06× для explore. В продакшен-код воркеры не включены. Измерений параллельной симуляции независимых регионов здесь нет.</p>
+<h2 id="реальные-websocket-клиенты">Реальные WebSocket-клиенты</h2>
+<p>Ступени 25–300 в одном мире. Ввод и состояния показаны в Гц на клиента. Задержки и перцентили цикла в мс. CPU отдельно сервер и боты, RSS сервера в МиБ, трафик Мбит/с от сервера и к нему. GC — P95 длительности события в мс. Знак «—» означает отсутствие результата. При отсутствии ACK статистику задержки не интерпретировать. В worlds.csv дополнительно есть P99 ACK, суммарная доля длительности GC, входы, очереди, активность, повторные входы, подписки и максимумы нагрузки.</p>
+<p><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NjAiIGhlaWdodD0iNjIxIiB2aWV3Qm94PSIwIDAgOTYwIDYyMSIgcm9sZT0iaW1nIj48dGl0bGU+0KHQvNC10YjQsNC90L3QsNGPINC90LDQs9GA0YPQt9C60LAgwrcgOCDRgdC10LrRg9C90LQ8L3RpdGxlPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIHJ4PSIxNCIgZmlsbD0iI2YzZjZmYSIvPjxnIGZvbnQtZmFtaWx5PSJEZWphVnUgU2Fucywgc2Fucy1zZXJpZiIgZmlsbD0iIzEwMjc0MSI+PHRleHQgeD0iMjUiIHk9IjM2IiBmb250LXdlaWdodD0iYm9sZCIgZm9udC1zaXplPSIyMSI+0KHQvNC10YjQsNC90L3QsNGPINC90LDQs9GA0YPQt9C60LAgwrcgOCDRgdC10LrRg9C90LQ8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjY0IiBmb250LXNpemU9IjE1Ij7Qp9Cw0YHRgtC+0YLQsCDQv9C+0LvRg9GH0LXQvdC40Y8gcGxheWVyX3N0YXRlINC90LAg0LrQu9C40LXQvdGC0LAsINCT0YYuINCm0LXQu9C10LLQvtC5INGD0YDQvtCy0LXQvdGMIDIwINCT0YYuPC90ZXh0Pjx0ZXh0IHg9IjI1IiB5PSIxMDkiIGZvbnQtc2l6ZT0iMTUiPjI1IMK3IGFhNWU4YjhlPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iOTIiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSI5MiIgd2lkdGg9IjUyNS4zIiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzUwNjU4MSIvPjx0ZXh0IHg9Ijg0MCIgeT0iMTA5IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+MTkuODg8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjE1MSIgZm9udC1zaXplPSIxNSI+MjUgwrcg0LjRgtC+0LM8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIxMzQiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIxMzQiIHdpZHRoPSI1MTIuMCIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMwMDc5NmIiLz48dGV4dCB4PSI4NDAiIHk9IjE1MSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjE5LjM3PC90ZXh0Pjx0ZXh0IHg9IjI1IiB5PSIxOTMiIGZvbnQtc2l6ZT0iMTUiPjUwIMK3IGFhNWU4YjhlPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iMTc2IiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iMTc2IiB3aWR0aD0iNDg1LjYiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjNTA2NTgxIi8+PHRleHQgeD0iODQwIiB5PSIxOTMiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj4xOC4zNzwvdGV4dD48dGV4dCB4PSIyNSIgeT0iMjM1IiBmb250LXNpemU9IjE1Ij41MCDCtyDQuNGC0L7QszwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjIxOCIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjIxOCIgd2lkdGg9IjM1OS42IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzAwNzk2YiIvPjx0ZXh0IHg9Ijg0MCIgeT0iMjM1IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+MTMuNjE8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjI3NyIgZm9udC1zaXplPSIxNSI+MTAwIMK3IGFhNWU4YjhlPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iMjYwIiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iMjYwIiB3aWR0aD0iMzE1LjgiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjNTA2NTgxIi8+PHRleHQgeD0iODQwIiB5PSIyNzciIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj4xMS45NTwvdGV4dD48dGV4dCB4PSIyNSIgeT0iMzE5IiBmb250LXNpemU9IjE1Ij4xMDAgwrcg0LjRgtC+0LM8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIzMDIiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIzMDIiIHdpZHRoPSI1OS4xIiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzAwNzk2YiIvPjx0ZXh0IHg9Ijg0MCIgeT0iMzE5IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+Mi4yMzwvdGV4dD48dGV4dCB4PSIyNSIgeT0iMzYxIiBmb250LXNpemU9IjE1Ij4xNTAgwrcgYWE1ZThiOGU8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIzNDQiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIzNDQiIHdpZHRoPSIyMDguOCIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiM1MDY1ODEiLz48dGV4dCB4PSI4NDAiIHk9IjM2MSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjcuOTA8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjQwMyIgZm9udC1zaXplPSIxNSI+MTUwIMK3INC40YLQvtCzPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iMzg2IiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iMzg2IiB3aWR0aD0iMTQxLjMiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjMDA3OTZiIi8+PHRleHQgeD0iODQwIiB5PSI0MDMiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj41LjM1PC90ZXh0Pjx0ZXh0IHg9IjI1IiB5PSI0NDUiIGZvbnQtc2l6ZT0iMTUiPjIwMCDCtyBhYTVlOGI4ZTwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjQyOCIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjQyOCIgd2lkdGg9IjE2My40IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzUwNjU4MSIvPjx0ZXh0IHg9Ijg0MCIgeT0iNDQ1IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+Ni4xODwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNDg3IiBmb250LXNpemU9IjE1Ij4yMDAgwrcg0LjRgtC+0LM8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSI0NzAiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSI0NzAiIHdpZHRoPSIxMjIuOSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMwMDc5NmIiLz48dGV4dCB4PSI4NDAiIHk9IjQ4NyIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjQuNjU8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjUyOSIgZm9udC1zaXplPSIxNSI+MzAwIMK3IGFhNWU4YjhlPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iNTEyIiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iNTEyIiB3aWR0aD0iOTYuMiIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiM1MDY1ODEiLz48dGV4dCB4PSI4NDAiIHk9IjUyOSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjMuNjQ8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjU3MSIgZm9udC1zaXplPSIxNSI+MzAwIMK3INC40YLQvtCzPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iNTU0IiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iNTU0IiB3aWR0aD0iNzkuMyIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMwMDc5NmIiLz48dGV4dCB4PSI4NDAiIHk9IjU3MSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjMuMDA8L3RleHQ+PC9nPjwvc3ZnPg==" alt="Доставка состояний в смешанном сценарии" /></p>
+<p><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NjAiIGhlaWdodD0iNDk1IiB2aWV3Qm94PSIwIDAgOTYwIDQ5NSIgcm9sZT0iaW1nIj48dGl0bGU+0JLRgNC10LzRjyDQuNCz0YDQvtCy0L7Qs9C+INGG0LjQutC70LAgUDk1PC90aXRsZT48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiByeD0iMTQiIGZpbGw9IiNmM2Y2ZmEiLz48ZyBmb250LWZhbWlseT0iRGVqYVZ1IFNhbnMsIHNhbnMtc2VyaWYiIGZpbGw9IiMxMDI3NDEiPjx0ZXh0IHg9IjI1IiB5PSIzNiIgZm9udC13ZWlnaHQ9ImJvbGQiIGZvbnQtc2l6ZT0iMjEiPtCS0YDQtdC80Y8g0LjQs9GA0L7QstC+0LPQviDRhtC40LrQu9CwIFA5NTwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNjQiIGZvbnQtc2l6ZT0iMTUiPtCh0LzQtdGI0LDQvdC90LDRjyDQvdCw0LPRgNGD0LfQutCwLCDQvNGBLiDQkiDRhtC40LrQuyDQvNC+0LPRg9GCINCy0YXQvtC00LjRgtGMINC90LXRgdC60L7Qu9GM0LrQviDRiNCw0LPQvtCyINGB0LjQvNGD0LvRj9GG0LjQuC48L3RleHQ+PHRleHQgeD0iMjUiIHk9IjEwOSIgZm9udC1zaXplPSIxNSI+MjUgwrcgbWFpbjwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjkyIiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iOTIiIHdpZHRoPSIxMTEuMyIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiM1MDY1ODEiLz48dGV4dCB4PSI4NDAiIHk9IjEwOSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjEyNy40NTwvdGV4dD48dGV4dCB4PSIyNSIgeT0iMTUxIiBmb250LXNpemU9IjE1Ij4yNSDCtyDQuNGC0L7QszwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjEzNCIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjEzNCIgd2lkdGg9IjIxLjAiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjMDA3OTZiIi8+PHRleHQgeD0iODQwIiB5PSIxNTEiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj4yNC4wODwvdGV4dD48dGV4dCB4PSIyNSIgeT0iMTkzIiBmb250LXNpemU9IjE1Ij4yNSDCtyBhYTVlOGI4ZTwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjE3NiIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjE3NiIgd2lkdGg9IjE5LjkiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjMjA2MmE0Ii8+PHRleHQgeD0iODQwIiB5PSIxOTMiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj4yMi44MjwvdGV4dD48dGV4dCB4PSIyNSIgeT0iMjM1IiBmb250LXNpemU9IjE1Ij41MCDCtyBtYWluPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iMjE4IiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iMjE4IiB3aWR0aD0iMzk4LjEiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjNTA2NTgxIi8+PHRleHQgeD0iODQwIiB5PSIyMzUiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj40NTUuOTM8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjI3NyIgZm9udC1zaXplPSIxNSI+NTAgwrcg0LjRgtC+0LM8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIyNjAiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIyNjAiIHdpZHRoPSI4My4wIiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzAwNzk2YiIvPjx0ZXh0IHg9Ijg0MCIgeT0iMjc3IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+OTUuMDA8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjMxOSIgZm9udC1zaXplPSIxNSI+NTAgwrcgYWE1ZThiOGU8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIzMDIiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIzMDIiIHdpZHRoPSI0MC44IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzIwNjJhNCIvPjx0ZXh0IHg9Ijg0MCIgeT0iMzE5IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+NDYuNzc8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjM2MSIgZm9udC1zaXplPSIxNSI+MTAwIMK3IG1haW48L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIzNDQiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIzNDQiIHdpZHRoPSI1NTUuMCIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiM1MDY1ODEiLz48dGV4dCB4PSI4NDAiIHk9IjM2MSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjYzNS41NjwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNDAzIiBmb250LXNpemU9IjE1Ij4xMDAgwrcg0LjRgtC+0LM8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIzODYiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIzODYiIHdpZHRoPSI0NjIuMSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMwMDc5NmIiLz48dGV4dCB4PSI4NDAiIHk9IjQwMyIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjUyOS4xNDwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNDQ1IiBmb250LXNpemU9IjE1Ij4xMDAgwrcgYWE1ZThiOGU8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSI0MjgiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSI0MjgiIHdpZHRoPSI4Ni43IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzIwNjJhNCIvPjx0ZXh0IHg9Ijg0MCIgeT0iNDQ1IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+OTkuMjg8L3RleHQ+PC9nPjwvc3ZnPg==" alt="P95 вызова игрового цикла" /></p>
+<h3 id="смешанный">Смешанный</h3>
+<table>
+<thead>
+<tr class="header">
+<th>N</th>
+<th>Код</th>
+<th>TPS</th>
+<th>P95</th>
+<th>P99</th>
+<th>Ввод</th>
+<th>Сост.</th>
+<th>ACK</th>
+<th>CPU</th>
+<th>Боты</th>
+<th>RSS</th>
+<th>↓</th>
+<th>↑</th>
+<th>GC</th>
+<th>Пропуск</th>
+<th>Ошибки</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>25</td>
+<td>main</td>
+<td>19,4</td>
+<td>127</td>
+<td>232</td>
+<td>18,7</td>
+<td>12,0</td>
+<td>212</td>
+<td>0,93</td>
+<td>0,28</td>
+<td>147</td>
+<td>173,0</td>
+<td>0,9</td>
+<td>6,1</td>
+<td>3</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>25</td>
+<td>aa</td>
+<td>20,0</td>
+<td>23</td>
+<td>33</td>
+<td>19,9</td>
+<td>19,9</td>
+<td>56</td>
+<td>0,33</td>
+<td>0,09</td>
+<td>142</td>
+<td>8,2</td>
+<td>0,9</td>
+<td>5,6</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>25</td>
+<td>итог</td>
+<td>20,0</td>
+<td>24</td>
+<td>63</td>
+<td>19,4</td>
+<td>19,4</td>
+<td>81</td>
+<td>0,37</td>
+<td>0,12</td>
+<td>143</td>
+<td>8,4</td>
+<td>0,9</td>
+<td>3,2</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>main</td>
+<td>10,2</td>
+<td>456</td>
+<td>628</td>
+<td>15,4</td>
+<td>3,2</td>
+<td>844</td>
+<td>1,05</td>
+<td>0,61</td>
+<td>213</td>
+<td>204,4</td>
+<td>1,5</td>
+<td>10,1</td>
+<td>13</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>50</td>
+<td>aa</td>
+<td>20,0</td>
+<td>47</td>
+<td>64</td>
+<td>19,2</td>
+<td>18,4</td>
+<td>109</td>
+<td>0,67</td>
+<td>0,25</td>
+<td>196</td>
+<td>19,7</td>
+<td>1,8</td>
+<td>17,7</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>итог</td>
+<td>20,0</td>
+<td>95</td>
+<td>109</td>
+<td>18,4</td>
+<td>13,6</td>
+<td>176</td>
+<td>0,87</td>
+<td>0,38</td>
+<td>203</td>
+<td>14,1</td>
+<td>1,7</td>
+<td>14,8</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>main</td>
+<td>8,5</td>
+<td>636</td>
+<td>636</td>
+<td>14,2</td>
+<td>2,1</td>
+<td>659</td>
+<td>1,00</td>
+<td>0,74</td>
+<td>281</td>
+<td>568,7</td>
+<td>2,7</td>
+<td>19,8</td>
+<td>18</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>100</td>
+<td>aa</td>
+<td>19,0</td>
+<td>99</td>
+<td>247</td>
+<td>18,9</td>
+<td>11,9</td>
+<td>184</td>
+<td>1,03</td>
+<td>0,39</td>
+<td>296</td>
+<td>38,4</td>
+<td>3,6</td>
+<td>11,1</td>
+<td>3</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>итог</td>
+<td>8,2</td>
+<td>529</td>
+<td>529</td>
+<td>15,7</td>
+<td>2,2</td>
+<td>862</td>
+<td>1,11</td>
+<td>0,56</td>
+<td>198</td>
+<td>9,6</td>
+<td>3,0</td>
+<td>31,2</td>
+<td>14</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>main</td>
+<td>3,8</td>
+<td>1210</td>
+<td>1210</td>
+<td>1,2</td>
+<td>1,0</td>
+<td>2676</td>
+<td>0,95</td>
+<td>0,98</td>
+<td>312</td>
+<td>541,8</td>
+<td>0,3</td>
+<td>54,2</td>
+<td>8</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>150</td>
+<td>aa</td>
+<td>18,5</td>
+<td>180</td>
+<td>247</td>
+<td>15,7</td>
+<td>7,9</td>
+<td>334</td>
+<td>1,13</td>
+<td>0,65</td>
+<td>310</td>
+<td>44,2</td>
+<td>4,4</td>
+<td>22,1</td>
+<td>9</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>итог</td>
+<td>15,8</td>
+<td>246</td>
+<td>361</td>
+<td>16,2</td>
+<td>5,3</td>
+<td>401</td>
+<td>1,21</td>
+<td>0,55</td>
+<td>303</td>
+<td>31,2</td>
+<td>4,6</td>
+<td>24,0</td>
+<td>15</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>main</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>200</td>
+<td>aa</td>
+<td>17,9</td>
+<td>170</td>
+<td>213</td>
+<td>18,2</td>
+<td>6,2</td>
+<td>260</td>
+<td>1,18</td>
+<td>0,46</td>
+<td>312</td>
+<td>55,2</td>
+<td>6,9</td>
+<td>8,7</td>
+<td>12</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>итог</td>
+<td>13,3</td>
+<td>368</td>
+<td>537</td>
+<td>15,8</td>
+<td>4,6</td>
+<td>560</td>
+<td>1,15</td>
+<td>0,53</td>
+<td>304</td>
+<td>40,8</td>
+<td>6,0</td>
+<td>23,8</td>
+<td>9</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>main</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>300</td>
+<td>aa</td>
+<td>13,8</td>
+<td>347</td>
+<td>356</td>
+<td>16,7</td>
+<td>3,6</td>
+<td>484</td>
+<td>1,12</td>
+<td>0,52</td>
+<td>345</td>
+<td>46,3</td>
+<td>9,5</td>
+<td>10,1</td>
+<td>20</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>итог</td>
+<td>10,7</td>
+<td>327</td>
+<td>489</td>
+<td>17,2</td>
+<td>3,0</td>
+<td>563</td>
+<td>1,16</td>
+<td>0,59</td>
+<td>353</td>
+<td>43,5</td>
+<td>9,8</td>
+<td>17,8</td>
+<td>22</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<h3 id="стройка">Стройка</h3>
+<table>
+<thead>
+<tr class="header">
+<th>N</th>
+<th>Код</th>
+<th>TPS</th>
+<th>P95</th>
+<th>P99</th>
+<th>Ввод</th>
+<th>Сост.</th>
+<th>ACK</th>
+<th>CPU</th>
+<th>Боты</th>
+<th>RSS</th>
+<th>↓</th>
+<th>↑</th>
+<th>GC</th>
+<th>Пропуск</th>
+<th>Ошибки</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>25</td>
+<td>main</td>
+<td>19,8</td>
+<td>63</td>
+<td>123</td>
+<td>18,6</td>
+<td>13,3</td>
+<td>156</td>
+<td>0,80</td>
+<td>0,45</td>
+<td>139</td>
+<td>184,1</td>
+<td>0,9</td>
+<td>5,8</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>25</td>
+<td>aa</td>
+<td>20,0</td>
+<td>8</td>
+<td>12</td>
+<td>19,8</td>
+<td>19,9</td>
+<td>56</td>
+<td>0,29</td>
+<td>0,09</td>
+<td>135</td>
+<td>4,5</td>
+<td>0,9</td>
+<td>3,0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>25</td>
+<td>итог</td>
+<td>20,0</td>
+<td>9</td>
+<td>18</td>
+<td>19,9</td>
+<td>20,0</td>
+<td>59</td>
+<td>0,26</td>
+<td>0,08</td>
+<td>134</td>
+<td>4,8</td>
+<td>0,9</td>
+<td>4,0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>main</td>
+<td>17,2</td>
+<td>201</td>
+<td>267</td>
+<td>16,7</td>
+<td>5,8</td>
+<td>283</td>
+<td>1,07</td>
+<td>0,62</td>
+<td>193</td>
+<td>348,2</td>
+<td>1,5</td>
+<td>32,0</td>
+<td>14</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>50</td>
+<td>aa</td>
+<td>20,0</td>
+<td>22</td>
+<td>41</td>
+<td>19,9</td>
+<td>19,5</td>
+<td>106</td>
+<td>0,54</td>
+<td>0,20</td>
+<td>186</td>
+<td>9,1</td>
+<td>1,8</td>
+<td>4,0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>итог</td>
+<td>20,0</td>
+<td>52</td>
+<td>86</td>
+<td>19,0</td>
+<td>17,2</td>
+<td>122</td>
+<td>0,76</td>
+<td>0,27</td>
+<td>186</td>
+<td>8,5</td>
+<td>1,8</td>
+<td>8,5</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>main</td>
+<td>8,8</td>
+<td>950</td>
+<td>950</td>
+<td>3,3</td>
+<td>1,9</td>
+<td>3480</td>
+<td>0,90</td>
+<td>0,88</td>
+<td>228</td>
+<td>558,1</td>
+<td>0,6</td>
+<td>10,2</td>
+<td>18</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>100</td>
+<td>aa</td>
+<td>20,0</td>
+<td>46</td>
+<td>58</td>
+<td>18,9</td>
+<td>16,0</td>
+<td>134</td>
+<td>0,96</td>
+<td>0,47</td>
+<td>263</td>
+<td>16,5</td>
+<td>3,5</td>
+<td>15,7</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>итог</td>
+<td>10,2</td>
+<td>396</td>
+<td>642</td>
+<td>16,2</td>
+<td>4,9</td>
+<td>593</td>
+<td>1,17</td>
+<td>0,58</td>
+<td>199</td>
+<td>6,4</td>
+<td>3,0</td>
+<td>31,9</td>
+<td>12</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>main</td>
+<td>7,5</td>
+<td>689</td>
+<td>689</td>
+<td>0,2</td>
+<td>1,6</td>
+<td>5314</td>
+<td>0,94</td>
+<td>1,03</td>
+<td>500</td>
+<td>1017,2</td>
+<td>0,1</td>
+<td>15,9</td>
+<td>16</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>150</td>
+<td>aa</td>
+<td>10,8</td>
+<td>124</td>
+<td>206</td>
+<td>18,0</td>
+<td>5,5</td>
+<td>476</td>
+<td>1,10</td>
+<td>0,43</td>
+<td>293</td>
+<td>10,8</td>
+<td>5,0</td>
+<td>16,7</td>
+<td>4</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>итог</td>
+<td>17,1</td>
+<td>96</td>
+<td>243</td>
+<td>18,5</td>
+<td>9,4</td>
+<td>254</td>
+<td>1,13</td>
+<td>0,38</td>
+<td>305</td>
+<td>17,2</td>
+<td>5,1</td>
+<td>7,8</td>
+<td>9</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>main</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>200</td>
+<td>aa</td>
+<td>18,9</td>
+<td>82</td>
+<td>113</td>
+<td>18,7</td>
+<td>8,8</td>
+<td>209</td>
+<td>1,15</td>
+<td>0,37</td>
+<td>338</td>
+<td>22,3</td>
+<td>6,9</td>
+<td>7,3</td>
+<td>5</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>итог</td>
+<td>19,2</td>
+<td>78</td>
+<td>125</td>
+<td>17,7</td>
+<td>11,5</td>
+<td>192</td>
+<td>1,18</td>
+<td>0,48</td>
+<td>340</td>
+<td>26,7</td>
+<td>6,5</td>
+<td>14,3</td>
+<td>4</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>main</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>300</td>
+<td>aa</td>
+<td>6,7</td>
+<td>174</td>
+<td>215</td>
+<td>18,7</td>
+<td>1,7</td>
+<td>863</td>
+<td>1,08</td>
+<td>0,33</td>
+<td>354</td>
+<td>15,8</td>
+<td>10,4</td>
+<td>36,5</td>
+<td>14</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>итог</td>
+<td>11,4</td>
+<td>415</td>
+<td>452</td>
+<td>17,5</td>
+<td>3,0</td>
+<td>956</td>
+<td>1,05</td>
+<td>0,53</td>
+<td>337</td>
+<td>18,6</td>
+<td>9,7</td>
+<td>61,9</td>
+<td>12</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<h3 id="исследование">Исследование</h3>
+<table>
+<thead>
+<tr class="header">
+<th>N</th>
+<th>Код</th>
+<th>TPS</th>
+<th>P95</th>
+<th>P99</th>
+<th>Ввод</th>
+<th>Сост.</th>
+<th>ACK</th>
+<th>CPU</th>
+<th>Боты</th>
+<th>RSS</th>
+<th>↓</th>
+<th>↑</th>
+<th>GC</th>
+<th>Пропуск</th>
+<th>Ошибки</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>25</td>
+<td>main</td>
+<td>20,1</td>
+<td>56</td>
+<td>79</td>
+<td>18,3</td>
+<td>14,8</td>
+<td>155</td>
+<td>0,58</td>
+<td>0,33</td>
+<td>143</td>
+<td>216,2</td>
+<td>0,7</td>
+<td>5,1</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>25</td>
+<td>aa</td>
+<td>20,1</td>
+<td>22</td>
+<td>33</td>
+<td>19,8</td>
+<td>15,6</td>
+<td>91</td>
+<td>0,25</td>
+<td>0,08</td>
+<td>142</td>
+<td>5,7</td>
+<td>0,8</td>
+<td>3,4</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>25</td>
+<td>итог</td>
+<td>20,0</td>
+<td>28</td>
+<td>71</td>
+<td>19,5</td>
+<td>14,9</td>
+<td>95</td>
+<td>0,30</td>
+<td>0,10</td>
+<td>142</td>
+<td>5,5</td>
+<td>0,8</td>
+<td>5,4</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>main</td>
+<td>15,4</td>
+<td>359</td>
+<td>432</td>
+<td>10,4</td>
+<td>4,7</td>
+<td>596</td>
+<td>0,96</td>
+<td>0,88</td>
+<td>189</td>
+<td>316,7</td>
+<td>0,8</td>
+<td>9,2</td>
+<td>17</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>50</td>
+<td>aa</td>
+<td>20,0</td>
+<td>36</td>
+<td>67</td>
+<td>19,7</td>
+<td>19,6</td>
+<td>66</td>
+<td>0,43</td>
+<td>0,18</td>
+<td>191</td>
+<td>18,8</td>
+<td>1,6</td>
+<td>5,6</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>итог</td>
+<td>20,0</td>
+<td>64</td>
+<td>101</td>
+<td>19,2</td>
+<td>17,7</td>
+<td>136</td>
+<td>0,75</td>
+<td>0,38</td>
+<td>187</td>
+<td>17,2</td>
+<td>1,6</td>
+<td>11,4</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>main</td>
+<td>4,9</td>
+<td>1180</td>
+<td>1180</td>
+<td>9,2</td>
+<td>1,2</td>
+<td>1605</td>
+<td>0,97</td>
+<td>0,87</td>
+<td>190</td>
+<td>333,7</td>
+<td>1,5</td>
+<td>7,8</td>
+<td>10</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>100</td>
+<td>aa</td>
+<td>19,1</td>
+<td>112</td>
+<td>397</td>
+<td>17,4</td>
+<td>12,3</td>
+<td>229</td>
+<td>0,89</td>
+<td>0,54</td>
+<td>283</td>
+<td>32,1</td>
+<td>2,8</td>
+<td>9,7</td>
+<td>3</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>итог</td>
+<td>18,3</td>
+<td>217</td>
+<td>258</td>
+<td>14,5</td>
+<td>7,7</td>
+<td>382</td>
+<td>1,04</td>
+<td>0,66</td>
+<td>271</td>
+<td>21,7</td>
+<td>2,4</td>
+<td>12,8</td>
+<td>11</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>main</td>
+<td>3,8</td>
+<td>1546</td>
+<td>1546</td>
+<td>12,4</td>
+<td>0,9</td>
+<td>1650</td>
+<td>0,97</td>
+<td>0,97</td>
+<td>302</td>
+<td>608,5</td>
+<td>3,0</td>
+<td>19,2</td>
+<td>8</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>150</td>
+<td>aa</td>
+<td>19,6</td>
+<td>99</td>
+<td>190</td>
+<td>18,6</td>
+<td>14,5</td>
+<td>174</td>
+<td>0,96</td>
+<td>0,49</td>
+<td>319</td>
+<td>60,8</td>
+<td>4,5</td>
+<td>8,0</td>
+<td>2</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>итог</td>
+<td>17,0</td>
+<td>198</td>
+<td>513</td>
+<td>17,2</td>
+<td>8,2</td>
+<td>286</td>
+<td>1,09</td>
+<td>0,50</td>
+<td>302</td>
+<td>36,5</td>
+<td>4,2</td>
+<td>17,7</td>
+<td>5</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>main</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>200</td>
+<td>aa</td>
+<td>19,3</td>
+<td>162</td>
+<td>281</td>
+<td>18,9</td>
+<td>8,5</td>
+<td>211</td>
+<td>1,03</td>
+<td>0,48</td>
+<td>315</td>
+<td>53,1</td>
+<td>6,2</td>
+<td>9,0</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>итог</td>
+<td>19,7</td>
+<td>156</td>
+<td>184</td>
+<td>8,9</td>
+<td>8,7</td>
+<td>450</td>
+<td>1,05</td>
+<td>0,81</td>
+<td>343</td>
+<td>51,4</td>
+<td>2,9</td>
+<td>26,3</td>
+<td>2</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>main</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>300</td>
+<td>aa</td>
+<td>18,7</td>
+<td>250</td>
+<td>303</td>
+<td>18,4</td>
+<td>6,7</td>
+<td>289</td>
+<td>1,14</td>
+<td>0,48</td>
+<td>416</td>
+<td>64,9</td>
+<td>9,0</td>
+<td>21,0</td>
+<td>5</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>итог</td>
+<td>13,2</td>
+<td>590</td>
+<td>602</td>
+<td>15,8</td>
+<td>3,8</td>
+<td>647</td>
+<td>1,09</td>
+<td>0,65</td>
+<td>362</td>
+<td>41,6</td>
+<td>7,7</td>
+<td>15,2</td>
+<td>16</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<h3 id="бой">Бой</h3>
+<table>
+<thead>
+<tr class="header">
+<th>N</th>
+<th>Код</th>
+<th>TPS</th>
+<th>P95</th>
+<th>P99</th>
+<th>Ввод</th>
+<th>Сост.</th>
+<th>ACK</th>
+<th>CPU</th>
+<th>Боты</th>
+<th>RSS</th>
+<th>↓</th>
+<th>↑</th>
+<th>GC</th>
+<th>Пропуск</th>
+<th>Ошибки</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>25</td>
+<td>main</td>
+<td>20,0</td>
+<td>73</td>
+<td>124</td>
+<td>17,8</td>
+<td>16,5</td>
+<td>122</td>
+<td>0,66</td>
+<td>0,58</td>
+<td>129</td>
+<td>244,5</td>
+<td>1,0</td>
+<td>5,8</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>25</td>
+<td>aa</td>
+<td>19,9</td>
+<td>17</td>
+<td>20</td>
+<td>19,8</td>
+<td>15,1</td>
+<td>90</td>
+<td>0,23</td>
+<td>0,13</td>
+<td>122</td>
+<td>10,5</td>
+<td>1,1</td>
+<td>4,9</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>25</td>
+<td>итог</td>
+<td>20,1</td>
+<td>33</td>
+<td>69</td>
+<td>19,5</td>
+<td>16,0</td>
+<td>108</td>
+<td>0,29</td>
+<td>0,21</td>
+<td>125</td>
+<td>11,2</td>
+<td>1,1</td>
+<td>7,3</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>main</td>
+<td>17,2</td>
+<td>245</td>
+<td>266</td>
+<td>13,6</td>
+<td>5,6</td>
+<td>442</td>
+<td>0,95</td>
+<td>0,83</td>
+<td>146</td>
+<td>368,2</td>
+<td>1,5</td>
+<td>13,2</td>
+<td>17</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>50</td>
+<td>aa</td>
+<td>20,1</td>
+<td>27</td>
+<td>66</td>
+<td>19,6</td>
+<td>17,1</td>
+<td>110</td>
+<td>0,33</td>
+<td>0,27</td>
+<td>127</td>
+<td>33,8</td>
+<td>2,2</td>
+<td>4,8</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>итог</td>
+<td>19,5</td>
+<td>74</td>
+<td>155</td>
+<td>18,0</td>
+<td>15,2</td>
+<td>192</td>
+<td>0,78</td>
+<td>0,57</td>
+<td>139</td>
+<td>28,7</td>
+<td>2,0</td>
+<td>10,6</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>main</td>
+<td>10,8</td>
+<td>455</td>
+<td>536</td>
+<td>13,0</td>
+<td>2,7</td>
+<td>600</td>
+<td>0,99</td>
+<td>0,93</td>
+<td>166</td>
+<td>770,7</td>
+<td>2,9</td>
+<td>5,6</td>
+<td>21</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>100</td>
+<td>aa</td>
+<td>20,0</td>
+<td>39</td>
+<td>59</td>
+<td>17,2</td>
+<td>18,0</td>
+<td>109</td>
+<td>0,58</td>
+<td>0,60</td>
+<td>183</td>
+<td>106,1</td>
+<td>3,9</td>
+<td>6,2</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>итог</td>
+<td>19,9</td>
+<td>79</td>
+<td>121</td>
+<td>13,9</td>
+<td>15,3</td>
+<td>213</td>
+<td>0,77</td>
+<td>0,85</td>
+<td>193</td>
+<td>78,8</td>
+<td>3,1</td>
+<td>26,7</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>main</td>
+<td>7,2</td>
+<td>687</td>
+<td>687</td>
+<td>0,8</td>
+<td>1,7</td>
+<td>2139</td>
+<td>0,95</td>
+<td>1,04</td>
+<td>237</td>
+<td>1013,1</td>
+<td>0,3</td>
+<td>11,3</td>
+<td>15</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>150</td>
+<td>aa</td>
+<td>19,9</td>
+<td>60</td>
+<td>80</td>
+<td>13,7</td>
+<td>15,9</td>
+<td>187</td>
+<td>0,72</td>
+<td>0,92</td>
+<td>276</td>
+<td>165,3</td>
+<td>4,6</td>
+<td>8,4</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>итог</td>
+<td>19,5</td>
+<td>147</td>
+<td>180</td>
+<td>7,3</td>
+<td>12,8</td>
+<td>716</td>
+<td>0,84</td>
+<td>1,02</td>
+<td>264</td>
+<td>93,7</td>
+<td>2,5</td>
+<td>18,3</td>
+<td>4</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>main</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>200</td>
+<td>aa</td>
+<td>14,7</td>
+<td>338</td>
+<td>701</td>
+<td>6,6</td>
+<td>7,6</td>
+<td>1350</td>
+<td>0,72</td>
+<td>0,84</td>
+<td>272</td>
+<td>95,1</td>
+<td>2,9</td>
+<td>26,2</td>
+<td>9</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>итог</td>
+<td>20,0</td>
+<td>73</td>
+<td>142</td>
+<td>5,6</td>
+<td>16,4</td>
+<td>418</td>
+<td>0,74</td>
+<td>1,15</td>
+<td>288</td>
+<td>172,9</td>
+<td>2,5</td>
+<td>9,7</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>main</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>300</td>
+<td>aa</td>
+<td>19,3</td>
+<td>196</td>
+<td>228</td>
+<td>1,5</td>
+<td>7,9</td>
+<td>1649</td>
+<td>0,93</td>
+<td>1,04</td>
+<td>306</td>
+<td>87,3</td>
+<td>1,0</td>
+<td>9,7</td>
+<td>4</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>итог</td>
+<td>17,9</td>
+<td>291</td>
+<td>299</td>
+<td>0,4</td>
+<td>6,3</td>
+<td>3183</td>
+<td>0,86</td>
+<td>1,01</td>
+<td>294</td>
+<td>44,4</td>
+<td>0,3</td>
+<td>29,3</td>
+<td>13</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>В исходной 8-секундной лестнице daily100 показал 19,04 TPS на aa и лишь 8,2 TPS в итоговой версии. Разброс сохраняется и при отдельных повторах. Нагрузочный стенд не обеспечивает стабильной длительности одной операции, поэтому эта серия сохранена целиком и не заменена более удачными повторами.</p>
+<h3 id="незавершённые-попытки-и-повтор-main">Незавершённые попытки и повтор main</h3>
+<p>Для ступеней main от 150 и выше исходный предел процесса — 65 с с учётом входа. На каждый Node-процесс установлен лимит old space 1400 МиБ. Повторный запуск смеси при отсутствии JSON использует 240 с на процесс с внутренними таймерами ожидания входа и ответа клиента. Исходная лестница не заменяется повторами. Статус 124 означает внешний тайм-аут, 2 — полученные счётчики при неполной активности, ошибках декодирования или незавершённых переподключениях. Код 0 не подтверждает приемлемую частоту. В столбце входов подсчитаны строки player joined серверного лога, включая возможные повторные входы. Пропущенные измерения не считаются нулями.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Запуск</th>
+<th>Код</th>
+<th>Входы по журналу</th>
+<th>Активны</th>
+<th>Свежие ACK</th>
+<th>TPS</th>
+<th>Ввод</th>
+<th>Сост.</th>
+<th>ACK P95</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>origin-construction150</td>
+<td>2</td>
+<td>150</td>
+<td>136</td>
+<td>99</td>
+<td>7,5</td>
+<td>0,2</td>
+<td>1,6</td>
+<td>5314</td>
+</tr>
+<tr class="even">
+<td>origin-daily200</td>
+<td>124</td>
+<td>200</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>origin-construction200</td>
+<td>124</td>
+<td>200</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>origin-explore200</td>
+<td>124</td>
+<td>200</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>origin-pvp200</td>
+<td>124</td>
+<td>200</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>origin-daily300</td>
+<td>124</td>
+<td>198</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>origin-construction300</td>
+<td>124</td>
+<td>213</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>origin-explore300</td>
+<td>124</td>
+<td>205</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>origin-pvp300</td>
+<td>124</td>
+<td>214</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>retry-daily200</td>
+<td>0</td>
+<td>200</td>
+<td>200</td>
+<td>180</td>
+<td>2,0</td>
+<td>12,4</td>
+<td>0,5</td>
+<td>2515</td>
+</tr>
+<tr class="odd">
+<td>retry-daily300</td>
+<td>1</td>
+<td>300</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p>Повтор main на 200 клиентах занял 44,6 с только до завершения входа, итог 2,01 TPS и 0,50 Гц полученных состояний. На той же ступени aa показал 17,93 TPS и 6,18 Гц, итог 13,33 TPS и 4,65 Гц. Все восемь исходных окон main на 200 и 300 участниках не дали итоговых счётчиков за 65 с. Для старших ступеней main выполнен дополнительный запуск только смешанной нагрузки. Полных сравнительных данных по остальным режимам на этих двух ступенях нет.</p>
+<h3 id="полнота-работы-при-300-подключениях">Полнота работы при 300 подключениях</h3>
+<p>Показаны успешные ответы block_result, отправленные удары, зарегистрированные попадания, все полученные результаты ударов, генерации по счётчику рассылки, активные клиенты и свежие ACK. Счётчик генерации относится к циклам tick и catch-up, не ко всем точкам входа движка. Свежесть ACK означает получение за последние две секунды клиентского окна. Клиент с одним подтверждением за окно может считаться активным. Сравнивайте также реальную частоту ввода и отправленные действия.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Режим</th>
+<th>Код</th>
+<th>Правки</th>
+<th>Атаки</th>
+<th>Попадания</th>
+<th>Ответы</th>
+<th>Генерации</th>
+<th>Активны</th>
+<th>Свежие ACK</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Смешанный</td>
+<td>aa</td>
+<td>250</td>
+<td>881</td>
+<td>110</td>
+<td>845</td>
+<td>71</td>
+<td>300</td>
+<td>300</td>
+</tr>
+<tr class="even">
+<td>Смешанный</td>
+<td>итог</td>
+<td>357</td>
+<td>1156</td>
+<td>143</td>
+<td>1080</td>
+<td>60</td>
+<td>300</td>
+<td>300</td>
+</tr>
+<tr class="odd">
+<td>Стройка</td>
+<td>aa</td>
+<td>2050</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>57</td>
+<td>300</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>Стройка</td>
+<td>итог</td>
+<td>1077</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>81</td>
+<td>300</td>
+<td>300</td>
+</tr>
+<tr class="odd">
+<td>Исследование</td>
+<td>aa</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>208</td>
+<td>300</td>
+<td>300</td>
+</tr>
+<tr class="even">
+<td>Исследование</td>
+<td>итог</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+<td>102</td>
+<td>300</td>
+<td>300</td>
+</tr>
+<tr class="odd">
+<td>Бой</td>
+<td>aa</td>
+<td>0</td>
+<td>646</td>
+<td>0</td>
+<td>641</td>
+<td>21</td>
+<td>300</td>
+<td>300</td>
+</tr>
+<tr class="even">
+<td>Бой</td>
+<td>итог</td>
+<td>0</td>
+<td>240</td>
+<td>0</td>
+<td>239</td>
+<td>28</td>
+<td>300</td>
+<td>169</td>
+</tr>
+</tbody>
+</table>
+<p>Особенно показателен pvp300. На aa при 19,32 TPS отправлялось лишь 1,48 input/с на игрока. В итоговой серии и ввод, и получение состояний ещё ниже. Даже относительно высокий TPS при отсутствии попаданий нельзя считать играбельностью. Ботам приходится обрабатывать весь поток всех 300 получателей на одном JS-потоке. Результат ограничивает и генератор, и игровой процесс.</p>
+<h3 id="повторы-с-раздельной-привязкой-cpu">Повторы с раздельной привязкой CPU</h3>
+<p>Два сценария по 100 клиентов, 10 с. Одинаковая версия стенда, сервер на CPU 2, генератор на 0 и 1. Квота всё ещё общая. Очерёдность aa, итог, итог, aa. На одном JS-потоке генератор не обязан загружать оба ядра. Записи счётчиков cgroup в affinity.log включают все процессы окружения.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Нагрузка</th>
+<th>№</th>
+<th>Код</th>
+<th>TPS</th>
+<th>Цикл P95</th>
+<th>ACK P95</th>
+<th>Ввод</th>
+<th>Сост.</th>
+<th>CPU</th>
+<th>мс/игр·с</th>
+<th>Правки</th>
+<th>Попадания</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>daily</td>
+<td>1</td>
+<td>aa</td>
+<td>19,7</td>
+<td>110,2</td>
+<td>184,9</td>
+<td>19,2</td>
+<td>10,4</td>
+<td>0,87</td>
+<td>8,74</td>
+<td>164</td>
+<td>273</td>
+</tr>
+<tr class="even">
+<td>daily</td>
+<td>2</td>
+<td>final</td>
+<td>19,9</td>
+<td>91,3</td>
+<td>145,6</td>
+<td>19,3</td>
+<td>13,5</td>
+<td>0,75</td>
+<td>7,51</td>
+<td>162</td>
+<td>293</td>
+</tr>
+<tr class="odd">
+<td>daily</td>
+<td>3</td>
+<td>final</td>
+<td>19,8</td>
+<td>70,7</td>
+<td>137,3</td>
+<td>19,3</td>
+<td>14,1</td>
+<td>0,78</td>
+<td>7,80</td>
+<td>162</td>
+<td>309</td>
+</tr>
+<tr class="even">
+<td>daily</td>
+<td>4</td>
+<td>aa</td>
+<td>19,9</td>
+<td>88,0</td>
+<td>156,2</td>
+<td>19,1</td>
+<td>13,8</td>
+<td>0,83</td>
+<td>8,35</td>
+<td>161</td>
+<td>289</td>
+</tr>
+<tr class="odd">
+<td>construction</td>
+<td>1</td>
+<td>aa</td>
+<td>20,0</td>
+<td>42,4</td>
+<td>127,9</td>
+<td>19,2</td>
+<td>17,1</td>
+<td>0,80</td>
+<td>8,04</td>
+<td>765</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>construction</td>
+<td>2</td>
+<td>final</td>
+<td>19,8</td>
+<td>41,8</td>
+<td>131,7</td>
+<td>18,9</td>
+<td>14,6</td>
+<td>0,60</td>
+<td>5,95</td>
+<td>746</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>construction</td>
+<td>3</td>
+<td>final</td>
+<td>19,0</td>
+<td>44,9</td>
+<td>134,8</td>
+<td>19,1</td>
+<td>16,8</td>
+<td>0,73</td>
+<td>7,28</td>
+<td>756</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>construction</td>
+<td>4</td>
+<td>aa</td>
+<td>12,9</td>
+<td>92,6</td>
+<td>346,3</td>
+<td>19,7</td>
+<td>8,3</td>
+<td>0,93</td>
+<td>9,34</td>
+<td>801</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>Среднее двух смешанных окон на ревизию дало 8,54 → 7,66 CPU-мс/игрока в секунду (−10,4%), 19,15 → 19,34 input/с, 12,10 → 13,78 полученных состояний/с. Среднее P95 ACK по запускам 171 → 141 мс. Успешные правки 162,5 → 162, попадания 281 → 301, генерации 203 → 191,5. Трафик сервера вырос с 38,34 до 42,25 Мбит/с при более частой доставке. Различие генераций и всего две пары ограничивают точность оценки. В строительстве CPU-мс/игрока в секунду 8,69 → 6,62, правок 783 → 751 и генераций 112 → 100. Снижение объёма выполненной работы в этой паре не засчитывается как выигрыш движка. Независимую проверку стоимости света дают одинаковые наборы правок выше.</p>
+<h2 id="одновременная-работа-трёх-миров">Одновременная работа трёх миров</h2>
+<p>Окно 12 с после общей барьерной синхронизации, в таблице приведена длительность пересечения активных окон. Минимальные входные и полученные Гц взяты по худшему миру. Использованы три отдельных процесса сервера и три генератора. Результат нельзя пересчитывать линейно с двух общих CPU на четыре vCPU.</p>
+<p><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5NjAiIGhlaWdodD0iODczIiB2aWV3Qm94PSIwIDAgOTYwIDg3MyIgcm9sZT0iaW1nIj48dGl0bGU+0KLRgNC4INC80LjRgNCwIMK3INC+0LTQuNC9INC70LjQvNC40YIgQ1BVPC90aXRsZT48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiByeD0iMTQiIGZpbGw9IiNmM2Y2ZmEiLz48ZyBmb250LWZhbWlseT0iRGVqYVZ1IFNhbnMsIHNhbnMtc2VyaWYiIGZpbGw9IiMxMDI3NDEiPjx0ZXh0IHg9IjI1IiB5PSIzNiIgZm9udC13ZWlnaHQ9ImJvbGQiIGZvbnQtc2l6ZT0iMjEiPtCi0YDQuCDQvNC40YDQsCDCtyDQvtC00LjQvSDQu9C40LzQuNGCIENQVTwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNjQiIGZvbnQtc2l6ZT0iMTUiPlRQUyDQt9CwINC/0LDRgNCw0LvQu9C10LvRjNC90L7QtSDQvtC60L3Qvi4g0KfQuNGB0LvQviDRgdC70LXQstCwIOKAlCDQuNCz0YDQvtC60Lgg0L3QsCDQvtC00LjQvSDQvNC40YAuPC90ZXh0Pjx0ZXh0IHg9IjI1IiB5PSIxMDkiIGZvbnQtc2l6ZT0iMTUiPjI1IMK3IGFuYXJjaHk8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSI5MiIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjkyIiB3aWR0aD0iNDkzLjIiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjNTA2NTgxIi8+PHRleHQgeD0iODQwIiB5PSIxMDkiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj4xOC42NjwvdGV4dD48dGV4dCB4PSIyNSIgeT0iMTUxIiBmb250LXNpemU9IjE1Ij4yNSDCtyBzdXJ2aXZhbDwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjEzNCIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjEzNCIgd2lkdGg9IjQ0MC40IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzAwNzk2YiIvPjx0ZXh0IHg9Ijg0MCIgeT0iMTUxIiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+MTYuNjY8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjE5MyIgZm9udC1zaXplPSIxNSI+MjUgwrcgcGVhY2VmdWw8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIxNzYiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIxNzYiIHdpZHRoPSI1MDIuMSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMyMDYyYTQiLz48dGV4dCB4PSI4NDAiIHk9IjE5MyIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjE5LjAwPC90ZXh0Pjx0ZXh0IHg9IjI1IiB5PSIyMzUiIGZvbnQtc2l6ZT0iMTUiPjUwIMK3IGFuYXJjaHk8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIyMTgiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIyMTgiIHdpZHRoPSIxMzAuNCIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiM1MDY1ODEiLz48dGV4dCB4PSI4NDAiIHk9IjIzNSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjQuOTM8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjI3NyIgZm9udC1zaXplPSIxNSI+NTAgwrcgc3Vydml2YWw8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIyNjAiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIyNjAiIHdpZHRoPSIxMjguOCIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMwMDc5NmIiLz48dGV4dCB4PSI4NDAiIHk9IjI3NyIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjQuODc8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjMxOSIgZm9udC1zaXplPSIxNSI+NTAgwrcgcGVhY2VmdWw8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIzMDIiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIzMDIiIHdpZHRoPSIyMzUuOSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMyMDYyYTQiLz48dGV4dCB4PSI4NDAiIHk9IjMxOSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjguOTM8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjM2MSIgZm9udC1zaXplPSIxNSI+MTAwIMK3IGFuYXJjaHk8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSIzNDQiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSIzNDQiIHdpZHRoPSIxNzMuOSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiM1MDY1ODEiLz48dGV4dCB4PSI4NDAiIHk9IjM2MSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjYuNTg8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjQwMyIgZm9udC1zaXplPSIxNSI+MTAwIMK3IHN1cnZpdmFsPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iMzg2IiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iMzg2IiB3aWR0aD0iOTIuNyIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMwMDc5NmIiLz48dGV4dCB4PSI4NDAiIHk9IjQwMyIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjMuNTE8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjQ0NSIgZm9udC1zaXplPSIxNSI+MTAwIMK3IHBlYWNlZnVsPC90ZXh0PjxyZWN0IHg9IjI2MCIgeT0iNDI4IiB3aWR0aD0iNTU1IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iI2UxZThmMSIvPjxyZWN0IHg9IjI2MCIgeT0iNDI4IiB3aWR0aD0iOTkuOSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMyMDYyYTQiLz48dGV4dCB4PSI4NDAiIHk9IjQ0NSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjMuNzg8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjQ4NyIgZm9udC1zaXplPSIxNSI+MTUwIMK3IGFuYXJjaHk8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSI0NzAiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSI0NzAiIHdpZHRoPSI3OC42IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzUwNjU4MSIvPjx0ZXh0IHg9Ijg0MCIgeT0iNDg3IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+Mi45ODwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNTI5IiBmb250LXNpemU9IjE1Ij4xNTAgwrcgc3Vydml2YWw8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSI1MTIiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSI1MTIiIHdpZHRoPSI0NC42IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzAwNzk2YiIvPjx0ZXh0IHg9Ijg0MCIgeT0iNTI5IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+MS42OTwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNTcxIiBmb250LXNpemU9IjE1Ij4xNTAgwrcgcGVhY2VmdWw8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSI1NTQiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSI1NTQiIHdpZHRoPSIxMjguMyIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiMyMDYyYTQiLz48dGV4dCB4PSI4NDAiIHk9IjU3MSIgZm9udC1zaXplPSIxNiIgZm9udC13ZWlnaHQ9ImJvbGQiPjQuODU8L3RleHQ+PHRleHQgeD0iMjUiIHk9IjYxMyIgZm9udC1zaXplPSIxNSI+MjAwIMK3IGFuYXJjaHk8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSI1OTYiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSI1OTYiIHdpZHRoPSI0Ni4zIiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzUwNjU4MSIvPjx0ZXh0IHg9Ijg0MCIgeT0iNjEzIiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+MS43NTwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNjU1IiBmb250LXNpemU9IjE1Ij4yMDAgwrcgc3Vydml2YWw8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSI2MzgiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSI2MzgiIHdpZHRoPSIzNS4wIiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzAwNzk2YiIvPjx0ZXh0IHg9Ijg0MCIgeT0iNjU1IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+MS4zMzwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNjk3IiBmb250LXNpemU9IjE1Ij4yMDAgwrcgcGVhY2VmdWw8L3RleHQ+PHJlY3QgeD0iMjYwIiB5PSI2ODAiIHdpZHRoPSI1NTUiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjZTFlOGYxIi8+PHJlY3QgeD0iMjYwIiB5PSI2ODAiIHdpZHRoPSIzOC42IiBoZWlnaHQ9IjIyIiByeD0iNCIgZmlsbD0iIzIwNjJhNCIvPjx0ZXh0IHg9Ijg0MCIgeT0iNjk3IiBmb250LXNpemU9IjE2IiBmb250LXdlaWdodD0iYm9sZCI+MS40NjwvdGV4dD48dGV4dCB4PSIyNSIgeT0iNzM5IiBmb250LXNpemU9IjE1Ij4zMDAgwrcgYW5hcmNoeTwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjcyMiIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjcyMiIgd2lkdGg9IjU0LjIiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjNTA2NTgxIi8+PHRleHQgeD0iODQwIiB5PSI3MzkiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj4yLjA1PC90ZXh0Pjx0ZXh0IHg9IjI1IiB5PSI3ODEiIGZvbnQtc2l6ZT0iMTUiPjMwMCDCtyBzdXJ2aXZhbDwvdGV4dD48cmVjdCB4PSIyNjAiIHk9Ijc2NCIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9Ijc2NCIgd2lkdGg9IjYzLjciIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjMDA3OTZiIi8+PHRleHQgeD0iODQwIiB5PSI3ODEiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj4yLjQxPC90ZXh0Pjx0ZXh0IHg9IjI1IiB5PSI4MjMiIGZvbnQtc2l6ZT0iMTUiPjMwMCDCtyBwZWFjZWZ1bDwvdGV4dD48cmVjdCB4PSIyNjAiIHk9IjgwNiIgd2lkdGg9IjU1NSIgaGVpZ2h0PSIyMiIgcng9IjQiIGZpbGw9IiNlMWU4ZjEiLz48cmVjdCB4PSIyNjAiIHk9IjgwNiIgd2lkdGg9IjU4LjYiIGhlaWdodD0iMjIiIHJ4PSI0IiBmaWxsPSIjMjA2MmE0Ii8+PHRleHQgeD0iODQwIiB5PSI4MjMiIGZvbnQtc2l6ZT0iMTYiIGZvbnQtd2VpZ2h0PSJib2xkIj4yLjIyPC90ZXh0PjwvZz48L3N2Zz4=" alt="Три мира под общей квотой" /></p>
+<table>
+<thead>
+<tr class="header">
+<th>N на мир</th>
+<th>Пересечение с</th>
+<th>Anarchy</th>
+<th>Survival</th>
+<th>Peaceful</th>
+<th>Худший ACK</th>
+<th>Ввод</th>
+<th>Сост.</th>
+<th>Активны</th>
+<th>Сервер CPU</th>
+<th>Боты CPU</th>
+<th>Сумма RSS серверов</th>
+<th>Ошибки</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>25</td>
+<td>12,0</td>
+<td>18,7</td>
+<td>16,7</td>
+<td>19,0</td>
+<td>269</td>
+<td>16,9</td>
+<td>9,9</td>
+<td>75</td>
+<td>1,42</td>
+<td>0,39</td>
+<td>503</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>11,9</td>
+<td>4,9</td>
+<td>4,9</td>
+<td>8,9</td>
+<td>1394</td>
+<td>13,9</td>
+<td>1,2</td>
+<td>150</td>
+<td>1,42</td>
+<td>0,48</td>
+<td>534</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>12,0</td>
+<td>6,6</td>
+<td>3,5</td>
+<td>3,8</td>
+<td>3168</td>
+<td>10,2</td>
+<td>0,9</td>
+<td>296</td>
+<td>1,35</td>
+<td>0,63</td>
+<td>625</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>12,1</td>
+<td>3,0</td>
+<td>1,7</td>
+<td>4,9</td>
+<td>5285</td>
+<td>10,1</td>
+<td>0,4</td>
+<td>437</td>
+<td>1,41</td>
+<td>0,66</td>
+<td>829</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>16,0</td>
+<td>1,8</td>
+<td>1,3</td>
+<td>1,5</td>
+<td>9675</td>
+<td>8,4</td>
+<td>0,3</td>
+<td>576</td>
+<td>1,26</td>
+<td>0,72</td>
+<td>857</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>12,6</td>
+<td>2,1</td>
+<td>2,4</td>
+<td>2,2</td>
+<td>9722</td>
+<td>5,2</td>
+<td>0,3</td>
+<td>868</td>
+<td>1,24</td>
+<td>0,82</td>
+<td>978</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>На 3×300 все 900 вошли до общего барьера. За окна серверов пересечением 12,62 с фактические TPS Anarchy, Survival и Peaceful по полным окнам составили 2,05, 2,41 и 2,22. Суммарно 868 клиентов выполнили критерий активности, 854 получили ACK за последние две секунды своего окна. Восстановление 32 запланированных отключений до конца теста не завершилось. P95 ACK в худшем мире достиг 9,72 с. Расчёт 20 / 2,05 ≈ 9,75 показывает дефицит частоты в этом прогоне при уже просевшем вводе. Это не множитель требуемых ядер, поскольку боты конкурировали за общую квоту. Длительности серверных окон различались от 12,62 до 19,50 с из-за задержки таймеров. Показатели по каждому миру считаются за его собственное окно, а длительность пересечения лишь подтверждает параллельность. У клиентов границы окна дополнительно смещены доставкой IPC. Код 2 отмечает неполную активность. Ноль в колонке ошибок означает только отсутствие срабатываний проверок стенда. Отказы игровых действий считаются отдельно.</p>
+<table>
+<thead>
+<tr class="header">
+<th>N на мир</th>
+<th>Мир</th>
+<th>Сек сервера</th>
+<th>Сек ботов</th>
+<th>Ввод</th>
+<th>Сост.</th>
+<th>ACK P95</th>
+<th>Откл.</th>
+<th>Восст.</th>
+<th>Свежие</th>
+<th>Удары</th>
+<th>Hit</th>
+<th>Статус invalid в бою</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>25</td>
+<td>anarchy</td>
+<td>12,0</td>
+<td>12,0</td>
+<td>17,7</td>
+<td>12,6</td>
+<td>195</td>
+<td>1</td>
+<td>1</td>
+<td>25</td>
+<td>139</td>
+<td>59</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>25</td>
+<td>peaceful</td>
+<td>12,0</td>
+<td>12,0</td>
+<td>17,1</td>
+<td>12,2</td>
+<td>202</td>
+<td>1</td>
+<td>1</td>
+<td>25</td>
+<td>137</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>25</td>
+<td>survival</td>
+<td>12,0</td>
+<td>12,0</td>
+<td>16,9</td>
+<td>9,9</td>
+<td>269</td>
+<td>1</td>
+<td>1</td>
+<td>25</td>
+<td>136</td>
+<td>49</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>anarchy</td>
+<td>12,2</td>
+<td>12,4</td>
+<td>13,9</td>
+<td>1,3</td>
+<td>1394</td>
+<td>3</td>
+<td>3</td>
+<td>50</td>
+<td>192</td>
+<td>17</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>50</td>
+<td>peaceful</td>
+<td>12,2</td>
+<td>12,2</td>
+<td>14,1</td>
+<td>2,7</td>
+<td>726</td>
+<td>3</td>
+<td>3</td>
+<td>50</td>
+<td>198</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>50</td>
+<td>survival</td>
+<td>12,3</td>
+<td>12,2</td>
+<td>14,1</td>
+<td>1,2</td>
+<td>1307</td>
+<td>3</td>
+<td>3</td>
+<td>50</td>
+<td>177</td>
+<td>13</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>anarchy</td>
+<td>12,5</td>
+<td>12,2</td>
+<td>10,2</td>
+<td>1,7</td>
+<td>1549</td>
+<td>4</td>
+<td>4</td>
+<td>100</td>
+<td>352</td>
+<td>21</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>100</td>
+<td>peaceful</td>
+<td>12,7</td>
+<td>12,9</td>
+<td>11,7</td>
+<td>0,9</td>
+<td>3168</td>
+<td>4</td>
+<td>1</td>
+<td>96</td>
+<td>350</td>
+<td>0</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>100</td>
+<td>survival</td>
+<td>13,4</td>
+<td>13,4</td>
+<td>11,6</td>
+<td>0,9</td>
+<td>3010</td>
+<td>4</td>
+<td>3</td>
+<td>98</td>
+<td>354</td>
+<td>23</td>
+<td>9</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>anarchy</td>
+<td>13,4</td>
+<td>13,4</td>
+<td>10,1</td>
+<td>0,7</td>
+<td>2658</td>
+<td>6</td>
+<td>3</td>
+<td>138</td>
+<td>433</td>
+<td>18</td>
+<td>1</td>
+</tr>
+<tr class="odd">
+<td>150</td>
+<td>peaceful</td>
+<td>12,4</td>
+<td>12,4</td>
+<td>14,0</td>
+<td>1,2</td>
+<td>1693</td>
+<td>6</td>
+<td>3</td>
+<td>146</td>
+<td>508</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>150</td>
+<td>survival</td>
+<td>14,2</td>
+<td>14,3</td>
+<td>11,4</td>
+<td>0,4</td>
+<td>5285</td>
+<td>6</td>
+<td>0</td>
+<td>144</td>
+<td>433</td>
+<td>15</td>
+<td>41</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>anarchy</td>
+<td>16,0</td>
+<td>16,1</td>
+<td>8,4</td>
+<td>0,4</td>
+<td>5364</td>
+<td>8</td>
+<td>0</td>
+<td>191</td>
+<td>708</td>
+<td>7</td>
+<td>41</td>
+</tr>
+<tr class="even">
+<td>200</td>
+<td>peaceful</td>
+<td>16,4</td>
+<td>13,9</td>
+<td>11,4</td>
+<td>0,4</td>
+<td>9675</td>
+<td>8</td>
+<td>0</td>
+<td>192</td>
+<td>742</td>
+<td>0</td>
+<td>154</td>
+</tr>
+<tr class="odd">
+<td>200</td>
+<td>survival</td>
+<td>18,1</td>
+<td>18,1</td>
+<td>9,2</td>
+<td>0,3</td>
+<td>5292</td>
+<td>8</td>
+<td>0</td>
+<td>0</td>
+<td>673</td>
+<td>10</td>
+<td>161</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>anarchy</td>
+<td>19,5</td>
+<td>10,9</td>
+<td>10,1</td>
+<td>0,3</td>
+<td>9703</td>
+<td>8</td>
+<td>0</td>
+<td>290</td>
+<td>996</td>
+<td>0</td>
+<td>108</td>
+</tr>
+<tr class="odd">
+<td>300</td>
+<td>peaceful</td>
+<td>12,6</td>
+<td>12,6</td>
+<td>5,2</td>
+<td>0,7</td>
+<td>3914</td>
+<td>12</td>
+<td>0</td>
+<td>276</td>
+<td>502</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>300</td>
+<td>survival</td>
+<td>17,4</td>
+<td>17,9</td>
+<td>7,3</td>
+<td>0,6</td>
+<td>9722</td>
+<td>12</td>
+<td>0</td>
+<td>288</td>
+<td>1047</td>
+<td>14</td>
+<td>172</td>
+</tr>
+</tbody>
+</table>
+<h3 id="удержание-нагрузки-и-радиус-обзора">Удержание нагрузки и радиус обзора</h3>
+<p>Окна 90 с с прогревом 5 с захватывают периодическое сохранение при интервале 60 с. Показаны длительность окна, первые и последние срезы RSS, максимум времени save, переходы с восстановлением сессии, события некорректного декодирования. Это короткая проверка стабильности. Многочасовой ресурсный тест ещё нужен. Контрольные окна при радиусе 4 длятся 16 с.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Тест</th>
+<th>Сек</th>
+<th>TPS</th>
+<th>P95</th>
+<th>P99</th>
+<th>Ввод</th>
+<th>Сост.</th>
+<th>ACK</th>
+<th>RSS начало</th>
+<th>RSS конец</th>
+<th>Save мс</th>
+<th>Восст.</th>
+<th>Ошибки</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>long-daily25</td>
+<td>90,0</td>
+<td>19,8</td>
+<td>46</td>
+<td>85</td>
+<td>18,8</td>
+<td>17,2</td>
+<td>117</td>
+<td>141</td>
+<td>333</td>
+<td>208</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>long-daily300</td>
+<td>90,0</td>
+<td>11,3</td>
+<td>392</td>
+<td>657</td>
+<td>17,5</td>
+<td>3,0</td>
+<td>670</td>
+<td>357</td>
+<td>648</td>
+<td>3319</td>
+<td>12</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>radius4-daily100</td>
+<td>16,0</td>
+<td>19,5</td>
+<td>137</td>
+<td>180</td>
+<td>18,5</td>
+<td>10,6</td>
+<td>193</td>
+<td>261</td>
+<td>359</td>
+<td>0</td>
+<td>4</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>radius4-daily25</td>
+<td>16,0</td>
+<td>19,9</td>
+<td>52</td>
+<td>109</td>
+<td>19,1</td>
+<td>18,4</td>
+<td>114</td>
+<td>218</td>
+<td>251</td>
+<td>0</td>
+<td>1</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>За 90 с daily300 все 12 переподключений завершились, число пропусков физики в активном окне составило 195. От первого среза до последнего счётчик колонок вырос со 105 до 862, объём ArrayBuffer с 68 до 299 МиБ, RSS с 357 до 648 МиБ. Вызываемый сохранением Promise завершился за 3319 мс. Это время до завершения, включая очередь, асинхронный I/O и ожидание цикла событий. Из него нельзя вывести длительность блокировки главного потока. Наблюдение не доказывает утечку памяти, так как новые территории продолжали загружаться. Нужен замер после возврата в уже изученные области, принудительных переходов между измерениями и нескольких циклов выгрузки.</p>
+<table>
+<thead>
+<tr class="header">
+<th>daily300 · с</th>
+<th>Колонки</th>
+<th>RSS МиБ</th>
+<th>ArrayBuffer МиБ</th>
+<th>Куча МиБ</th>
+<th>Онлайн</th>
+<th>Очередь max</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>5,5</td>
+<td>105</td>
+<td>357</td>
+<td>68</td>
+<td>85</td>
+<td>300</td>
+<td>13</td>
+</tr>
+<tr class="even">
+<td>28,1</td>
+<td>194</td>
+<td>447</td>
+<td>122</td>
+<td>138</td>
+<td>300</td>
+<td>20</td>
+</tr>
+<tr class="odd">
+<td>48,6</td>
+<td>396</td>
+<td>505</td>
+<td>170</td>
+<td>83</td>
+<td>300</td>
+<td>6</td>
+</tr>
+<tr class="even">
+<td>69,6</td>
+<td>647</td>
+<td>578</td>
+<td>247</td>
+<td>95</td>
+<td>300</td>
+<td>5</td>
+</tr>
+<tr class="odd">
+<td>90,0</td>
+<td>862</td>
+<td>648</td>
+<td>299</td>
+<td>88</td>
+<td>300</td>
+<td>4</td>
+</tr>
+</tbody>
+</table>
+<h2 id="фиксированный-бой">Фиксированный бой</h2>
+<p>Прямой вызов сервера для 100 и 300 участников с одинаковой последовательностью команд, без сетевого клиента. После восьми шагов разогрева измерены 100 шагов с целевым периодом 50 мс. Есть затраты на разбор, симуляцию и сборку исходящих данных. Нет сетевого backpressure и суммарной стоимости массового декодирования. В качестве ориентира main для 100 бойцов взят сохранённый результат предыдущего этапа. Сравнивать исторические абсолютные времена на разных окнах хоста следует осторожно.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Тест</th>
+<th>N</th>
+<th>TPS</th>
+<th>CPU мс/шаг</th>
+<th>P95</th>
+<th>P99</th>
+<th>КиБ/шаг</th>
+<th>Атаки</th>
+<th>Hit</th>
+<th>Immune</th>
+<th>В очереди</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>base2F100</td>
+<td>100</td>
+<td>4,0</td>
+<td>246,6</td>
+<td>348,9</td>
+<td>436,9</td>
+<td>27257,5</td>
+<td>10000</td>
+<td>2000</td>
+<td>8000</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>currentF100</td>
+<td>100</td>
+<td>20,0</td>
+<td>23,7</td>
+<td>50,7</td>
+<td>54,5</td>
+<td>447,4</td>
+<td>10000</td>
+<td>2000</td>
+<td>8000</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>currentF300</td>
+<td>300</td>
+<td>12,0</td>
+<td>83,1</td>
+<td>144,9</td>
+<td>186,7</td>
+<td>2619,9</td>
+<td>30000</td>
+<td>6000</td>
+<td>24000</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>oldF100</td>
+<td>100</td>
+<td>20,0</td>
+<td>23,3</td>
+<td>45,8</td>
+<td>62,4</td>
+<td>451,9</td>
+<td>10000</td>
+<td>2000</td>
+<td>8000</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>oldF300</td>
+<td>300</td>
+<td>13,8</td>
+<td>72,2</td>
+<td>138,8</td>
+<td>165,2</td>
+<td>2625,3</td>
+<td>30000</td>
+<td>6000</td>
+<td>24000</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>repeat1-currentF300</td>
+<td>300</td>
+<td>14,0</td>
+<td>70,5</td>
+<td>157,1</td>
+<td>222,6</td>
+<td>2619,8</td>
+<td>30000</td>
+<td>6000</td>
+<td>24000</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>repeat2-oldF300</td>
+<td>300</td>
+<td>14,9</td>
+<td>67,0</td>
+<td>111,8</td>
+<td>147,6</td>
+<td>2629,9</td>
+<td>30000</td>
+<td>6000</td>
+<td>24000</td>
+<td>0</td>
+</tr>
+<tr class="even">
+<td>repeat3-oldF300</td>
+<td>300</td>
+<td>15,3</td>
+<td>64,9</td>
+<td>109,9</td>
+<td>146,7</td>
+<td>2620,5</td>
+<td>30000</td>
+<td>6000</td>
+<td>24000</td>
+<td>0</td>
+</tr>
+<tr class="odd">
+<td>repeat4-currentF300</td>
+<td>300</td>
+<td>16,0</td>
+<td>62,1</td>
+<td>115,9</td>
+<td>140,3</td>
+<td>2612,4</td>
+<td>30000</td>
+<td>6000</td>
+<td>24000</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>В первом проходе 300 бойцов итог потребовал 83,13 CPU-мс против 72,24 у aa. Из-за ухудшения проведён повтор в порядке итог, aa, aa, итог. В повторе среднее по двум запускам составляет 66,31 против 65,96 CPU-мс, разница около +0,5%. Время менялось от прогона к прогону. Устойчивого ускорения или сохранения хвоста P95 в полном бою не доказано. В каждом 300-местном окне обработаны 30 000 атак, 6000 hit и 24 000 immune, очередь пуста. Даже лучший повтор дал только 16,03 TPS. Отдельная экономия на кадрах не переносится в гарантированную экономию всего тика. В таблице old означает aa, current — итог.</p>
+<h2 id="сколько-осталось-до-цели">Сколько осталось до цели</h2>
+<p>Вместимость определяется самым медленным миром и хвостом задержек. Если оставить 25% общего CPU на всплески и сопутствующие службы, из 4 vCPU остаётся 3 CPU-с/с, то есть 3,33 CPU-мс/игрока в секунду при 900 активных. Это арифметический бюджет, а не измеренная скорость EPYC. Последовательный мир ограничен 50 мс на шаг вместе с обслуживанием ввода и рассылкой. Даже при свободном четвёртом ядре одно медленное ядро задержит весь мир.</p>
+<p>В воспроизведении боя на 300 участников получено 83,1 CPU-мс на шаг, P95 144,9 мс. При сохранении стоимости шага только такой бой для трёх миров требует 4,99 эквивалента CPU стенда при 20 TPS. Отношение к бюджету трёх CPU равно 1,66×, к 50 мс по P95 длительности шага — 2,90×. У сетевого стека, входа и активной генерации остаётся собственная цена. Исходящий payload в трёх таких мирах при 20 Гц оценивается в 1288 Мбит/с до накладных расходов.</p>
+<p>Если чисто для оценки растянуть стоимость 100 участников профильного daily (9,63 CPU-мс/с на игрока) линейно до 900, получится 8,67 CPU. Это проверка чувствительности. Распределение активности, совместное использование чанков, рост числа пар и недостаточная частота доставки в исходном окне нарушают линейность. Уменьшение CPU на подключение в насыщенных окнах не означает экономии при полноценном обслуживании.</p>
+<p><strong>Selectel EPYC 7763, 4 vCPU, 8 ГБ.</strong> Обещать 3×300 нельзя. На данной конфигурации имеет смысл проверить меньший лимит с наблюдением фактической частоты клиентских состояний, пропусков физики, резидентных чанков, steal, очередей БД и сохранений. Это не прямые результаты на Selectel. Вместе с кэшем файлов, ОС, БД и долгоживущими чанками оценка по RSS на старте недостаточна. Объём heap в Node не описывает внешние ArrayBuffer.</p>
+<p><strong>Кандидаты на контрольный стенд.</strong> Начать с машины с 8 выделенными современными физическими ядрами и 32 ГиБ RAM, локальным NVMe и измеряемой сетевой полосой. Сопоставить конфигурацию с 12–16 физическими ядрами и 64 ГиБ при включении пула фоновых работ. Подойдут для сравнения высокочастотные Zen 4/5, в том числе EPYC с индексом F. Сначала измерить один поток каждого мира на закреплённых разных физических ядрах, затем три процесса вместе с запасом на ОС и I/O. Боты требуют других ядер сверх этих рекомендаций или отдельного генератора. Выбирать по повторяемому времени шага Node/V8 и фактической цене завершённой работы, не по значению boost. Для плотного боя сверить с доступным тарифом трафика, включая пики. Ни один класс железа сам по себе не аттестован на 900.</p>
+<p><strong>Критерий закупки.</strong> Делить полную часовую стоимость серверов, БД и исходящего трафика на число игроков, для которых выдержаны 20 TPS без потерь, согласованная частота доставки и задержка ACK, а также сопоставимые объёмы входа и действий. Здесь нет проверенной цены или внешнего тарифа. Для следующего испытания предлагается требовать не менее 19 полученных состояний и 19 отправленных команд в секунду на клиента в активном режиме, P95 полного цикла до 50 мс, отсутствие пропущенной физики и накопления очередей, сверку игрового результата и перезапуска. Установить целевую задержку ACK с учётом измеренного RTT. Это предлагаемый критерий эксперимента, он не меняет игровой конфиг.</p>
+<h2 id="проверки-и-воспроизводимость">Проверки и воспроизводимость</h2>
+<ul>
+<li>Фиксированный повтор 91 сценария PvP из предыдущего этапа сравнен по отдельности с main и aa5e8b8e. Все 3919 статусов атак совпали, как и случайные последовательности, клики, привязки команд, серверные траектории и количество коррекций. Итоги включают 544 hit, 2601 immune, 491 miss, 281 stale и 2 out_of_reach. Статусы со stale сохранены. Сверка не проверяла покадровое визуальное восприятие человеком.</li>
+<li>Регрессионный набор из 29 файлов выполнил 328 проверок. Все прошли, включая новые тесты швов, динамической печи, роста высоты, подземного мира, восстановления истории и её обрезки. Отдельно запущены оставшиеся 12 интеграционных тестов экономики в одноразовой PostgreSQL 17 через Unix-сокет. Все прошли, кластер остановлен. Итого 340 успешных проверок в целевой выборке. Полный репозиторный набор не перезапускался.</li>
+<li>Протокол 5 и ревизия симуляции 2 сохранены, публичные и приватные данные проверены тестами player-replication и реальными декодерами стенда. Для посторонних игроков клиент проверяет отсутствие полей session, appliedTicks и ackCommandSeq. Алгоритмы авторитетного движения, урона, античита и баланса не изменялись.</li>
+<li>Визуальный QA ограничен проверкой данных света, контрольных сумм кадров и воспроизведением состояния. Ручной игровой сессии, кадрового сравнения браузера и проверки боевого окружения в этом проходе не было.</li>
+<li>Проверены typecheck:server, отдельный tsc -p scripts/scale, check:boundaries, сборки клиента, сервера и админки, pack:release и smoke:server:prod. Проверка готовности релизной сборки запускалась локально на временных портах. Сборка клиента предупреждает о размере бандла. Команды завершились успешно.</li>
+<li>Скрипт dedicated.sh проверен с назначением серверу CPU 2, генераторам 0 и 1, на четырёх клиентах и в трёх синхронизированных процессах по четыре клиента. Все четыре запуска вернули 0. Это проверка запуска сценария. Испытания на выделенном оборудовании не проводились.</li>
+<li>Повтор main на 300 клиентах завершился кодом 1. Сервер записал 300 входов, однако генератор не подтвердил готовность всей группы до истечения 180 с. В этом запуске активное окно не началось, TPS для него отсутствует. Это отказ завершить вход в пределах теста, а не измерение нулевой скорости симуляции.</li>
+</ul>
+<h3 id="файлы-и-решения">Файлы и решения</h3>
+<ul>
+<li><code>src/world/{World,Chunk,LightEngine}.ts</code>, <code>server/WorldInstance.ts</code> и <code>tests/server/lighting-columns.test.ts</code> отвечают за индекс и сверку света.</li>
+<li><code>shared/poseFrame.ts</code> и <code>server/playerReplication.ts</code> отвечают за кадры и транзакционную проверку данных на приёмнике.</li>
+<li><code>server/services/{economy,jsonStore,transactionHistory}.ts</code> и <code>tests/server/economy.test.ts</code> отвечают за локальную историю, повторную загрузку и обрезку.</li>
+<li><code>scripts/scale/{lab.ts,parallel.ts,dedicated.sh}</code> и <a href="https://github.com/hasbatoff2015-web/mine-s-mixosom/blob/a92c12f10df83eda12d5acfdd642775fa260a115/docs/MULTIPLAYER_SCALING.md">инструкция стенда</a> описывают локальный запуск. Сетевые тесты нельзя направлять на рабочий сервер. Для исторических ревизий нужен адаптер стенда из архива, включая декодеры для клиента.</li>
+<li>В архиве прилагаются ws и bench с исходными измерениями, profiles с V8 CPU-профилями, worlds, stages, network, cpu, self, combat, workers, ledger, light, codec и trio в CSV, файлы повторов и сверки PvP, сценарии и контрольные суммы. Имена origin, aa и final относятся к основной лестнице. Before, light, new, after соответствуют четырём вариантам профильного эксперимента, где new обозначает отброшенный cork.</li>
+</ul>
+<h3 id="дальнейшие-шаги">Дальнейшие шаги</h3>
+<ol type="1">
+<li>Установить предел независимого клиентского генератора при плотном PvP, затем провести одинаковые ABBA-прогоны на Selectel и выделенном высокочастотном ядре с внешним мониторингом CPU, сети и диска. Параллельно измерить активные и удерживаемые чанки на протяжении длительного исследования.</li>
+<li>Проверить асинхронную подготовку рельефа в теневом режиме, долю попаданий предварительной генерации, стоимость отмены и передачу результата до границы тика. Публиковать на основном потоке только при полном совпадении состояния.</li>
+<li>С профилем плотных арен разложить по отдельности стоимость построения видимых множеств, обновления общей части кадра, записи по соединениям и декодирования. Сравнить региональную симуляцию на независимых участках с групповым боем на границе только после появления детерминированного повтора взаимодействий.</li>
+<li>На тестовой копии проверить восстановление локальной экономики после ошибки диска, баланс сохранений под PostgreSQL, горячую и холодную загрузку мира, дубликаты запросов и непрерывный прогон 6–24 ч. До этого лимит 900 остаётся инженерной целью.</li>
+</ol>
+<h3 id="git">Git</h3>
+<p>Работа велась в <code>astra/multiplayer-scalability-300</code> поверх aa5e8b8e. Отдельные коммиты позволяют откатить каждый путь независимо. Обновление main, выкладка DEV/PROD и изменение инфраструктуры не выполнялись.</p>
+<pre class="text"><code>4d4efb3fd0c4b711ac6ddeabdaba375b901580b2 Profile active WebSocket workloads and benchmark deterministic terrain workers
+eaee2202928f4bfa580839f329cc523c508e5192 Reuse serialized local transaction history across synchronous saves
+1cffcf80c65431047b4b5d417894f4f85debf4ac Share v5 timing across recipients and commit validated pose deltas in place
+7c7c615428eb3a2578fa23747db1d3d37b1c42f8 Bound synchronous server light scans with invalidated per-column ranges</code></pre>
+<h2 id="итоговая-ревизия">Итоговая ревизия</h2>
+<p><code>a92c12f10df83eda12d5acfdd642775fa260a115</code> · <a href="https://github.com/hasbatoff2015-web/mine-s-mixosom/pull/158">PR #158</a></p>
+</body></html>

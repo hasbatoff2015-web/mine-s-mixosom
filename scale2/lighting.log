@@ -1,0 +1,128 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+ ❯ tests/lighting-scheduler.test.ts (19 tests | 3 failed) 23764ms
+   ✓ lighting scheduler flood skip > blocked head + ready second: ready job is taken 5ms
+   ✓ lighting scheduler flood skip > 70 blocked + 1 ready still runs the ready job 1ms
+   × lighting scheduler flood skip > processLighting resumes a near flood owner instead of stopping at other blocked jobs 1178ms
+     → expected 4 to be greater than 4
+   ✓ lighting scheduler flood skip > keeps blocked jobs pending instead of dropping them  949ms
+   ✓ halo lighting dependencies > does not require neighbor light to compute a chunk’s own lighting 54ms
+   ✓ halo lighting dependencies > mesh context waits on unlit neighbors, which is a DAG not a cycle 236ms
+   ✓ halo lighting dependencies > A→B→C mesh wait resolves by lighting the ready leaf  307ms
+   ✓ halo lighting dependencies > nearest wanted dependency outranks a distant halo unlit chunk 107ms
+   × halo lighting dependencies > preempts a distant in-progress flood when a near unlock job is waiting 1833ms
+     → expected 0 to be greater than 0
+   ✓ halo lighting dependencies > skips obsolete unlit chunks outside the generate radius  855ms
+   ✓ halo lighting dependencies > clears an orphaned flood mutex after prune  506ms
+   ✓ halo lighting dependencies > drops an obsolete flood owner outside generate radius so nearby lighting can run  1109ms
+   ✓ lighting scheduler production path / regressions > wanted set at render radius 6 is 13×13 0ms
+   ✓ lighting scheduler production path / regressions > sliced lighting still finishes a yielded chunk without a 30 ms slice 32ms
+   ✓ lighting scheduler production path / regressions > torch still crosses a chunk border after scheduler changes 86ms
+   ✓ lighting scheduler production path / regressions > flat skylight still matches across a chunk border 64ms
+   ✓ lighting scheduler production path / regressions > rapid interior breaks still collapse onto one pending mesh job  856ms
+   × lighting scheduler production path / regressions > radius-6 sliced-light flight keeps near wanted holes well below tens of seconds 15575ms
+     → Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ lighting scheduler production path / regressions > flood-blocked jobs are skipped, not treated as a stop 0ms
+ ❯ tests/lighting-edit-queue.test.ts (8 tests | 1 failed) 10510ms
+   ✓ edit light queue > documents that the removed 80 ms quiet hold blocks a 20 TPS stream 4ms
+   ✓ edit light queue > coalesces overlapping edits and keeps distant edits apart 6ms
+   ✓ edit light queue > keeps mesh light on the last commit while a new edit arrives mid-flood  1515ms
+   × edit light queue > commits during a 20 TPS edit stream at 60 FPS and at 30 FPS 5886ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ edit light queue > still commits while edits arrive at 30 FPS  769ms
+   ✓ edit light queue > propagates a deferred source across cardinal and diagonal chunk borders  736ms
+   ✓ edit light queue > does not relight every loaded chunk for edits inside one chunk  1547ms
+   ✓ edit light queue > leaves immediate server lighting off the deferred queue 46ms
+ ✓ tests/lighting-emitter-fairness.test.ts (5 tests) 6204ms
+   ✓ add-emitter fairness and consistent flood view > commits 67 light while a 20 TPS edit stream is still running  1433ms
+   ✓ add-emitter fairness and consistent flood view > commits 147 light while a 20 TPS edit stream is still running  852ms
+   ✓ add-emitter fairness and consistent flood view > does not commit a mixed view when a wall appears mid emitter flood  442ms
+   ✓ add-emitter fairness and consistent flood view > keeps queue bounds and exact light through source churn during edits  3261ms
+ ✓ tests/lighting-seams.test.ts (56 tests) 7516ms
+   ✓ simplified lighting, seams and budgets > keeps a closed chamber dark and admits sky through a roof hole  1271ms
+   ✓ simplified lighting, seams and budgets > does not recompute sky when placing or removing a torch  514ms
+   ✓ simplified lighting, seams and budgets > does not start a sky recompute when a furnace starts or stops burning  399ms
+   ✓ simplified lighting, seams and budgets > marks light versions stale until the mesh catches up  313ms
+   ✓ simplified lighting, seams and budgets > requires the lighting halo to be generated and lit before initial ready  554ms
+   ✓ lateral sky production paths > changes daylight through uniforms without relighting or modifying mesh attributes  582ms
+ ✓ tests/lighting-stable-mesh.test.ts (12 tests) 4127ms
+   ✓ stable mesh light during a sliced flood > bakes the previous block light when an emitter removal yields mid-flood  468ms
+   ✓ stable mesh light during a sliced flood > does not bake a partial sky field while a roof edit is still flooding  1764ms
+   ✓ stable mesh light during a sliced flood > shows new geometry immediately and keeps the previous light while an emitter is added  602ms
+ ✓ tests/lighting-jobs.test.ts (6 tests) 2883ms
+   ✓ localized lighting jobs > skips heavy lighting when opacity and emission do not change  415ms
+   ✓ localized lighting jobs > updates local block light when a torch is removed  408ms
+   ✓ localized lighting jobs > does not full-recompute every overlapping chunk sky for one interior break  580ms
+   ✓ localized lighting jobs > settles lava emitter light without remesh churn after the flood completes  971ms
+ ✓ tests/lighting-height-256.test.ts (24 tests) 2816ms
+   ✓ height256 lighting integration > has no direct sky under a Y200 roof but admits lateral sky through its side  639ms
+   ✓ height256 lighting integration > opens and closes a local roof hole at Y220 without ghost sky  472ms
+ ✓ tests/lighting-torch-selection.test.ts (11 tests) 740ms
+ ✓ tests/lighting-physics-interaction.test.ts (8 tests) 520ms
+ ✓ tests/entity-initial-lighting.test.ts (10 tests) 825ms
+ ✓ tests/vegetation-lighting.test.ts (8 tests) 674ms
+ ✓ tests/entity-lighting.test.ts (4 tests) 343ms
+ ✓ tests/lighting-adapter.test.ts (4 tests) 150ms
+ ✓ tests/chest-lighting.test.ts (4 tests) 337ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/lighting-edit-queue.test.ts > edit light queue > commits during a 20 TPS edit stream at 60 FPS and at 30 FPS
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/lighting-edit-queue.test.ts:148:3
+    146|   });
+    147| 
+    148|   it('commits during a 20 TPS edit stream at 60 FPS and at 30 FPS', ()…
+       |   ^
+    149|     expect(WORLD_LIGHT_BUDGET_MS).toBe(2);
+    150|     const reference = preparePlatform('queue-stream');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/lighting-scheduler.test.ts > lighting scheduler flood skip > processLighting resumes a near flood owner instead of stopping at other blocked jobs
+AssertionError: expected 4 to be greater than 4
+ ❯ tests/lighting-scheduler.test.ts:76:34
+     74|     const stats = counters();
+     75|     world.processLighting(2, 8, 8, stats);
+     76|     expect(near.blockScanCursor).toBeGreaterThan(cursorBefore);
+       |                                  ^
+     77|     expect(stats.attempted).toBeGreaterThan(0);
+     78|     expect(stats.yielded + stats.completed).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/lighting-scheduler.test.ts > halo lighting dependencies > preempts a distant in-progress flood when a near unlock job is waiting
+AssertionError: expected 0 to be greater than 0
+ ❯ tests/lighting-scheduler.test.ts:176:63
+    174|     expect(lightingFloodOwner()).not.toBe('4,0');
+    175|     expect(far.lightingReady).toBe(false);
+    176|     expect(stats.attempted + stats.yielded + stats.completed).toBeGrea…
+       |                                                               ^
+    177|     const owner = lightingFloodOwner();
+    178|     const unlockedProgress = [...unlock].some((key) => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/lighting-scheduler.test.ts > lighting scheduler production path / regressions > radius-6 sliced-light flight keeps near wanted holes well below tens of seconds
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/lighting-scheduler.test.ts:316:3
+    314|   });
+    315| 
+    316|   it('radius-6 sliced-light flight keeps near wanted holes well below …
+       |   ^
+    317|     const result = runStreamingPath(new VoxelWorld('light-r6-fly'), {
+    318|       policy: 'fair',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  2 failed | 12 passed (14)
+      Tests  4 failed | 175 passed (179)
+   Start at  18:41:42
+   Duration  89.50s (transform 9.84s, setup 7.79s, collect 12.10s, tests 61.41s, environment 3ms, prepare 2.59s)
+

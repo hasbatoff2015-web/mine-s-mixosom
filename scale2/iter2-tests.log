@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+ ✓ tests/server/player-replication.test.ts (10 tests) 609ms
+   ✓ omits self on dense and sparse paths and preserves held owner frames  347ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  15:06:41
+   Duration  5.66s (transform 2.67s, setup 3.22s, collect 760ms, tests 609ms, environment 0ms, prepare 283ms)
+

@@ -1,0 +1,33 @@
+7bc361fc776348da013890d6c24087fda9117e18
+npm run smoke:server:prod
+
+> frontier-cubes-alpha@0.1.0 smoke:server:prod
+> node scripts/server-production-smoke.mjs
+
+[smoke:server:prod] building server, WORLD_PATH=/tmp/fc-server-prod-0SgDcj
+
+  dist/server/announcement-image-worker.mjs  10.4kb
+
+⚡ Done in 89ms
+
+  dist/server/index.mjs  2.5mb ⚠️
+
+⚡ Done in 2494ms
+[build:server] dist/server/index.mjs
+[build:server] npm packages, including ws and pg, stay external and resolve from node_modules.
+[build:server] builtin plugins are inside the bundle. Disk plugin import() is unchanged.
+[build:server] FC_EXAMPLE_PLUGIN looks beside dist/server/index.mjs via import.meta.url.
+[build:server] server/plugin-examples is not copied there. Example plugins stay a later task.
+[smoke:server:prod] anarchy port=40465 status={"name":"Frontier Cubes Anarchy","world":"anarchy","mode":"anarchy","ready":true,"online":0,"maxPlayers":4,"tickRate":20}
+[smoke:server:prod] anarchy SIGTERM exit 0, lock removed
+[smoke:server:prod] survival port=40295 status={"name":"Frontier Cubes Survival","world":"survival","mode":"survival","ready":true,"online":0,"maxPlayers":4,"tickRate":20}
+[smoke:server:prod] survival SIGTERM exit 0, lock removed
+[smoke:server:prod] peaceful port=40771 status={"name":"Frontier Cubes Peaceful","world":"peaceful","mode":"peaceful","ready":true,"online":0,"maxPlayers":4,"tickRate":20}
+[smoke:server:prod] peaceful SIGTERM exit 0, lock removed
+[smoke:server:prod] anarchy, survival, peaceful ok (graceful SIGTERM exit 0)
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+exit=0

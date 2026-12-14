@@ -1,0 +1,7 @@
+(cd $R/old;bash $D/build oldTerrain $A/tools/terrain.ts)
+bash $D/build newTerrain $A/tools/terrain.ts
+for i in 1 2;do
+for key in old new;do
+ root=$W; if [ "$key" = old ];then root=$R/old;fi
+ taskset -c 2 node "$root/.local/${key}Terrain.mjs" >$A/terrain-$key-$i.json
+done; done

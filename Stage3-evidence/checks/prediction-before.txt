@@ -1,0 +1,4 @@
+   × multiple local states between two fixed steps > coalesces exact one-shot skips including overflow while keeping the jump and latest KB state 25ms
+AssertionError: expected [ Array(40) ] to deeply equal [ 2, 4, 6, 8, 10, 12, 14, 16, …(14) ]
+ Test Files  1 failed (1)
+      Tests  1 failed | 26 passed (27)

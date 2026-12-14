@@ -1,0 +1,8 @@
+65dc2c390849a45f36b29dccfcba41df84b6505f docs(pvp): report stage two registration, timing regressions and reproduction
+fc4fcf4d5f4fd742b92c2118d77e7ce7905eddb1 fix(server): preserve movement compaction under pending melee load
+794cc38059582d561ed357588c7ff818d05c6c51 test(server): cover framed PvP over WebSocket, stale commands, reach, LOS and modes
+54ff7120e117437553258e092a8029b48a2937f9 test(pvp): verify flicks and touch projection and limit online swings to live clicks
+1a939823617787d37e3e25ec4e5cd63a79641254 fix(server): reconstruct melee eyes on adjacent live commands and enforce strict wire checks
+59917a560df8bafcc513ce21eb3f47aa5b604261 fix(pvp): pick from the presented eye before advancing the scene and send each click once
+fef0c7d55ffbd245ac9c3313f58ffdc5c110fdd2 feat(input): capture individual mouse and touch edges in a bounded melee queue
+db924e99335c840d04c87ca4a8007e7d230bebbf test(pvp): reproduce fixed-step eye drift and correlate bounded click diagnostics

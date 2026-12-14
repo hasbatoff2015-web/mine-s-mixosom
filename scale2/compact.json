@@ -1,0 +1,146 @@
+[
+  {
+    "mode": "json",
+    "zip": false,
+    "count": 432,
+    "bytes": 30234.574074074073,
+    "encodeCost": {
+      "wallMs": 0.23319869907407414,
+      "cpuMs": 0.23884027777777778,
+      "heapDelta": -3314160,
+      "rss": 74559488
+    },
+    "decodeCost": {
+      "wallMs": 0.28899712268518524,
+      "cpuMs": 0.2885972222222222,
+      "heapDelta": -4317488,
+      "rss": 75608064
+    }
+  },
+  {
+    "mode": "json",
+    "zip": true,
+    "count": 432,
+    "bytes": 1653.1574074074074,
+    "encodeCost": {
+      "wallMs": 0.6720738124999999,
+      "cpuMs": 0.6714814814814815,
+      "heapDelta": 10829856,
+      "rss": 105623552
+    },
+    "decodeCost": {
+      "wallMs": 0.7603235763888889,
+      "cpuMs": 0.7581712962962962,
+      "heapDelta": -4365456,
+      "rss": 119123968
+    }
+  },
+  {
+    "mode": "tuple",
+    "zip": false,
+    "count": 432,
+    "bytes": 17478.24074074074,
+    "encodeCost": {
+      "wallMs": 0.2477306180555548,
+      "cpuMs": 0.24686805555555558,
+      "heapDelta": 17587568,
+      "rss": 126332928
+    },
+    "decodeCost": {
+      "wallMs": 0.22835593518518468,
+      "cpuMs": 0.2283703703703704,
+      "heapDelta": -704800,
+      "rss": 126464000
+    }
+  },
+  {
+    "mode": "tuple",
+    "zip": true,
+    "count": 432,
+    "bytes": 1582.0925925925926,
+    "encodeCost": {
+      "wallMs": 0.2967561874999997,
+      "cpuMs": 0.29687962962962966,
+      "heapDelta": -8718960,
+      "rss": 130002944
+    },
+    "decodeCost": {
+      "wallMs": 0.28054113425925997,
+      "cpuMs": 0.2803425925925926,
+      "heapDelta": 331760,
+      "rss": 130002944
+    }
+  },
+  {
+    "mode": "binary40",
+    "zip": false,
+    "count": 432,
+    "bytes": 5467.212962962963,
+    "encodeCost": {
+      "wallMs": 1.4517389976851858,
+      "cpuMs": 1.4316203703703705,
+      "heapDelta": 6264896,
+      "rss": 136949760
+    },
+    "decodeCost": {
+      "wallMs": 0.37677967361111087,
+      "cpuMs": 0.3768101851851852,
+      "heapDelta": 591528,
+      "rss": 140226560
+    }
+  },
+  {
+    "mode": "binary40",
+    "zip": true,
+    "count": 432,
+    "bytes": 854.7777777777778,
+    "encodeCost": {
+      "wallMs": 0.8999350578703692,
+      "cpuMs": 0.8995648148148149,
+      "heapDelta": 1094696,
+      "rss": 141406208
+    },
+    "decodeCost": {
+      "wallMs": 0.23212355787037117,
+      "cpuMs": 0.2321527777777778,
+      "heapDelta": 2027136,
+      "rss": 141406208
+    }
+  },
+  {
+    "mode": "binary400",
+    "zip": false,
+    "count": 432,
+    "bytes": 3982.1944444444443,
+    "encodeCost": {
+      "wallMs": 0.8621098865740738,
+      "cpuMs": 0.8442361111111111,
+      "heapDelta": -673696,
+      "rss": 142192640
+    },
+    "decodeCost": {
+      "wallMs": 0.1833553333333342,
+      "cpuMs": 0.1833888888888889,
+      "heapDelta": -1543680,
+      "rss": 142192640
+    }
+  },
+  {
+    "mode": "binary400",
+    "zip": true,
+    "count": 432,
+    "bytes": 778.0462962962963,
+    "encodeCost": {
+      "wallMs": 1.3888421041666665,
+      "cpuMs": 1.388912037037037,
+      "heapDelta": 17472288,
+      "rss": 179941376
+    },
+    "decodeCost": {
+      "wallMs": 0.48217645138888826,
+      "cpuMs": 0.4821944444444444,
+      "heapDelta": -16799120,
+      "rss": 183742464
+    }
+  }
+]

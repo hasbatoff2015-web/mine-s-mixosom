@@ -1,0 +1,25 @@
+a35532eec19778ebfd5372224659acc946447bd2 Record controlled v5 benchmarks, 300-client endurance, remaining regressions and release gates
+1e8a37cf446e75e597848bca9e559db94a4db34a Verify every existing migration through 0012 after concurrent startup, scope upgrades and backup restoration
+a30e428f6352baba115173d9d64425891bc975fe Assert v5 join negotiation, ordered private acknowledgments and steady-state skin metadata
+f578baf45f7d58728fa904fab7bc8ca0a9b48a9b Update ws within v8 to include the automatic pong memory limit
+8d9a14dae2fc88553084c670241f7b9b8b55c4c4 Exercise durable trading, duplicate rejection and restart for 300 inventories and typecheck the labs
+0c0d65c56ec23e66ece4464f913e18849327ccf9 Track live command progress, slow peers and client respawns during sustained combat tests
+1ef2e6f2fbd21cdf0b1758c6161035c3f0ce9a15 Carry invisibility on first remote info and hide labels before the first sampled pose
+718c15f329e823637b98a008ad01b4eed350e8c0 Document stream negotiation, privacy and AOI semantics, load profiles and capacity gates
+4ec58a398e680668648686108af858e1c0f29c50 Format replication, isolated labs and regression tests consistently
+8a8269326bd2e5b52f87340c1920dc3824e598e9 Share dense crowd membership and assembled delta strings only when visibility and baselines agree
+462f83673b1b3b3643a29ebeb506339296d82464 Track actual socket volume, ack progress, autosaves and add farms, drops, circuits and slow readers
+09c5dfb4f46b3bd78ac542745afd6bb9f8bd568f Reuse completed subscriptions and rotate a bounded nearest-first terrain generation budget
+4b04406c16ac5c12bacfe6b241ec9efc4f5a42ad Compare full, positional, binary, deflate and precision-preserving pose encodings offline
+d0422746027aabe5851e0fb6745cc0f7f67de790 Exercise isolated transactional economy with 300 identities in three concurrent scopes
+d293dd4c6197e62def466fc8019ba5ec12cb3ed5 Create WH outline geometry only for marked players and retain model switch behavior
+7c0765f3de035eafd49cd15e1880be4e843b59f9 Track live aim, rotate block actions for creative builders and confine combat pairs on temporary arenas
+a0c01db38e76fd8ed9296a9ea00b365054661115 Exercise simulation 2 movement backoff and sample queue and process trends in the load lab
+4d7a63de2f28a2da19703ad3041cbc8646a94021 Avoid per-move disk reads and repeated plugin view and passenger scans within a tick
+42ad131659cfc8132edfb7c04e27109765a75f63 Coalesce continuous poses before ws under pressure, preserve owner and combat frames and bound stalled sockets
+5fb0a784dfaec14dc18343b5f7fb6d245af0cb18 Cover protocol gate, ACK privacy, v5 fallback, hysteresis, reconnect and lossless combat flags
+621f5af49542d858fc7e63c1d2e7bcb63229fbc9 Merge main 321d1e3 into scalability branch, preserving protocol 5, simulation 2 and optional pose stream
+7654f956f64733d24df209ab086786ca1af838cc Negotiate lossless public pose deltas with socket-local baselines and staggered recovery frames
+dd5f283d07f9016aa501d6ba58314605014aaaf9 Index replication by dimension and spatial cells, prefetch entries and retain boundary occupants
+1897dd7850ce53cc17588fb67349572c26b5e04d Serialize public player poses once per flush and keep ACKs, traces and queue state private
+9fc3f7badc81864ec213f72bfb0fbafa46a2e58b Add isolated loopback load lab with separate WebSocket bot process and tick, queue, GC and ACK telemetry

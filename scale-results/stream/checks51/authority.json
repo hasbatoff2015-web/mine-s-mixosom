@@ -1,0 +1,749 @@
+{
+  "overkill": {
+    "velocity": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "sprinting": false,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 1,
+        "after": 0,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": true
+      }
+    ],
+    "remaining": 0,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 1,
+    "killed": true,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "feedback": {
+    "sounds": [
+      "combat.hit"
+    ],
+    "single": {
+      "clickToSwingMs": {
+        "count": 0,
+        "last": null,
+        "avg": null,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "clickToSendMs": {
+        "count": 0,
+        "last": null,
+        "avg": null,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "clickToConfirmMs": {
+        "count": 0,
+        "last": null,
+        "avg": null,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "confirmToFeedbackMs": {
+        "count": 1,
+        "last": 1.05109999999695,
+        "avg": 1.05109999999695,
+        "min": 1.05109999999695,
+        "p50": 1.05109999999695,
+        "p95": 1.05109999999695,
+        "max": 1.05109999999695
+      },
+      "hurtFlashVsKnockbackMs": {
+        "count": 0,
+        "last": null,
+        "avg": null,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "hurtFlashAbsOffsetMs": {
+        "count": 0,
+        "last": null,
+        "avg": null,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "duplicateEffects": {
+        "sound": 0,
+        "hurtFlash": 0,
+        "swing": 0
+      },
+      "falseConfirms": 0,
+      "lostConfirms": 0,
+      "confirmations": {
+        "fullDamage": 1,
+        "partialDamage": 0,
+        "swordBlocked": 0,
+        "critical": 0,
+        "kills": 1,
+        "noDamage": 0
+      }
+    },
+    "duplicate": {
+      "clickToSwingMs": {
+        "count": 0,
+        "last": null,
+        "avg": null,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "clickToSendMs": {
+        "count": 0,
+        "last": null,
+        "avg": null,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "clickToConfirmMs": {
+        "count": 0,
+        "last": null,
+        "avg": null,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "confirmToFeedbackMs": {
+        "count": 1,
+        "last": 1.05109999999695,
+        "avg": 1.05109999999695,
+        "min": 1.05109999999695,
+        "p50": 1.05109999999695,
+        "p95": 1.05109999999695,
+        "max": 1.05109999999695
+      },
+      "hurtFlashVsKnockbackMs": {
+        "count": 0,
+        "last": null,
+        "avg": null,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "hurtFlashAbsOffsetMs": {
+        "count": 0,
+        "last": null,
+        "avg": null,
+        "min": null,
+        "p50": null,
+        "p95": null,
+        "max": null
+      },
+      "duplicateEffects": {
+        "sound": 1,
+        "hurtFlash": 0,
+        "swing": 0
+      },
+      "falseConfirms": 0,
+      "lostConfirms": 0,
+      "confirmations": {
+        "fullDamage": 1,
+        "partialDamage": 0,
+        "swordBlocked": 0,
+        "critical": 0,
+        "kills": 1,
+        "noDamage": 0
+      }
+    },
+    "firstHurt": false
+  },
+  "totem": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": false,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 1,
+        "after": 1,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": false
+      }
+    ],
+    "remaining": 1,
+    "absorption": 8,
+    "seq": 1,
+    "reported": 1,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "absorb": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": false,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 20,
+        "raw": 8,
+        "absorbed": 8,
+        "dealt": 0,
+        "killed": false
+      }
+    ],
+    "remaining": 20,
+    "absorption": 4,
+    "seq": 1,
+    "reported": 8,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "duplicates": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": false,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "duplicate": 1,
+      "invalid": 1,
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 12,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": false
+      }
+    ],
+    "remaining": 12,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 8,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "slot": {
+    "velocity": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "sprinting": false,
+    "pending": 1,
+    "counts": {
+      "slot_stale": 1
+    },
+    "damage": [],
+    "remaining": 20,
+    "absorption": 0,
+    "seq": 0,
+    "ack": "slot",
+    "liveDx": 0
+  },
+  "wall": {
+    "velocity": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "sprinting": false,
+    "pending": 1,
+    "counts": {
+      "occluded": 1
+    },
+    "damage": [],
+    "remaining": 20,
+    "absorption": 0,
+    "seq": 0,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "moved": {
+    "velocity": {
+      "x": 7.067457681904362,
+      "y": 5.36,
+      "z": -6.763291399544727
+    },
+    "sprinting": false,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 12,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": false
+      }
+    ],
+    "remaining": 12,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 8,
+    "liveDx": 1.2635638212626255,
+    "contact": 1.6999999999999993
+  },
+  "beforeEpoch": {
+    "velocity": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "sprinting": false,
+    "pending": 1,
+    "counts": {
+      "target_epoch_changed": 1
+    },
+    "damage": [],
+    "remaining": 20,
+    "absorption": 0,
+    "seq": 0,
+    "ack": "stale",
+    "liveDx": 0
+  },
+  "earlyBurst": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": false,
+    "pending": 32,
+    "counts": {
+      "pending_queue_full": 68,
+      "hit": 1,
+      "immune": 31
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 12,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": false
+      }
+    ],
+    "remaining": 12,
+    "absorption": 0,
+    "seq": 1,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "exchange": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": false,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 12,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": false
+      }
+    ],
+    "remaining": 12,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 8,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "past": {
+    "velocity": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "sprinting": false,
+    "pending": 0,
+    "counts": {
+      "target_pose_too_old": 1
+    },
+    "damage": [],
+    "remaining": 20,
+    "absorption": 0,
+    "seq": 0,
+    "ack": "stale",
+    "liveDx": 0
+  },
+  "future": {
+    "velocity": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "sprinting": false,
+    "pending": 0,
+    "counts": {
+      "target_pose_future": 1
+    },
+    "damage": [],
+    "remaining": 20,
+    "absorption": 0,
+    "seq": 0,
+    "ack": "stale",
+    "liveDx": 0
+  },
+  "sprint": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": true,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 12,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": false
+      }
+    ],
+    "remaining": 12,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 8,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "turn": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": false,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 12,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": false
+      }
+    ],
+    "remaining": 12,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 8,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "walk": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": false,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 12,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": false
+      }
+    ],
+    "remaining": 12,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 8,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "air": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": false,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 12,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": false
+      }
+    ],
+    "remaining": 12,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 8,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "block": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": false,
+    "full": true,
+    "blocked": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 15.5,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 4.5,
+        "killed": false
+      }
+    ],
+    "remaining": 15.5,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 4.5,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "partial": {
+    "velocity": {
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "sprinting": false,
+    "full": false,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 17,
+        "raw": 3,
+        "absorbed": 0,
+        "dealt": 3,
+        "killed": false
+      },
+      {
+        "before": 17,
+        "after": 12,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 5,
+        "killed": false
+      }
+    ],
+    "remaining": 12,
+    "absorption": 0,
+    "seq": 2,
+    "reported": 5,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "lowfood": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -8
+    },
+    "sprinting": true,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 12,
+        "raw": 8,
+        "absorbed": 0,
+        "dealt": 8,
+        "killed": false
+      }
+    ],
+    "remaining": 12,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 8,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "critical": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -12
+    },
+    "sprinting": false,
+    "critical": true,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 8,
+        "raw": 12,
+        "absorbed": 0,
+        "dealt": 12,
+        "killed": false
+      }
+    ],
+    "remaining": 8,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 12,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "critSprint": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -12
+    },
+    "sprinting": true,
+    "critical": true,
+    "full": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 8,
+        "raw": 12,
+        "absorbed": 0,
+        "dealt": 12,
+        "killed": false
+      }
+    ],
+    "remaining": 8,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 12,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  },
+  "critBlock": {
+    "velocity": {
+      "x": 0,
+      "y": 5.36,
+      "z": -12
+    },
+    "sprinting": false,
+    "critical": true,
+    "full": true,
+    "blocked": true,
+    "pending": 1,
+    "counts": {
+      "hit": 1
+    },
+    "damage": [
+      {
+        "before": 20,
+        "after": 13.5,
+        "raw": 12,
+        "absorbed": 0,
+        "dealt": 6.5,
+        "killed": false
+      }
+    ],
+    "remaining": 13.5,
+    "absorption": 0,
+    "seq": 1,
+    "reported": 6.5,
+    "liveDx": 0,
+    "contact": 1.6999999999999993
+  }
+}

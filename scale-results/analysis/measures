@@ -1,0 +1,29 @@
+set -eu
+date > "$D/start-series"
+node .local/reuse.mjs "$E/codec-isolated.json" "$E/reuse.json" >"$D/reuse" 2>&1 || echo "reuse issue" >>$D/runs
+# Baseline client: identical code and operators to the final lab. Only the server differs.
+export TIME=7
+for pair in spawn:2 spawn:25 spawn:50 spawn:100 pvp:2 pvp:50 pvp:100 spread:25 mixed:50 explore:25;do
+  bash $D/batch ref $pair
+  bash $D/batch head $pair
+done
+bash $D/batch preDense spawn:100 spawn:200
+bash $D/batch head spawn:{10,150,200,250,300,350} pvp:{25,200,300} stress:100 mixed:100 mixed:200 mixed:300
+bash $D/batch head spread:{2,10,50,100,150,200,250,300,350} join:100 join:300 farm:25 farm:100 explore:100
+PAUSE=6000 RTT=45 JITTER=25 TIME=14 bash $D/batch head slow:100
+for n in 25 100 300;do
+ RADIUS=4 TIME=12 bash $D/batch head mixed:$n
+done
+for mode in anarchy survival peaceful;do
+ cp .local/head-ws.mjs .local/$mode-ws.mjs
+ MODE=$mode TIME=15 bash $D/batch $mode spawn:25 &
+done
+wait
+date >>$D/start-series
+cp .local/head-ws.mjs .local/legacy-ws.mjs
+LEGACY=1 TIME=7 bash $D/batch legacy spawn:50 spawn:100
+RADIUS=4 TIME=12 bash $D/batch head mixed:50 mixed:150 mixed:250
+echo "endurance $(date +%T)" >>$D/runs
+cp .local/head-ws.mjs .local/endurance-ws.mjs
+timeout 2110 node --max-old-space-size=2496 .local/endurance-ws.mjs mixed 300 1800 "$E/ws/endurance-mixed300.json" >"$D/endurance" 2>&1 || echo "endurance issue $?" >>$D/runs
+date >>$D/start-series

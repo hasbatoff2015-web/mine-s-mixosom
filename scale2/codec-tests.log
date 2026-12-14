@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+ ✓ tests/server/player-replication.test.ts (10 tests) 587ms
+ ✓ tests/player-nickname.test.ts (5 tests) 30ms
+ ✓ tests/build-compatibility.test.ts (2 tests) 10ms
+
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+   Start at  15:05:19
+   Duration  9.66s (transform 4.16s, setup 3.96s, collect 2.99s, tests 627ms, environment 1ms, prepare 612ms)
+

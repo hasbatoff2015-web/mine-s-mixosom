@@ -1,0 +1,1 @@
+node_modules/.bin/esbuild scripts/scale/lab.ts --bundle --platform=node --format=esm --packages=external --outfile=.local/$1-ws.mjs

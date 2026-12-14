@@ -1,0 +1,28 @@
+
+> frontier-cubes-alpha@0.1.0 smoke:server
+> vite-node scripts/server-headless-smoke.ts
+
+[server] world lock acquired world=anarchy mode=anarchy pid=14669 port=0
+[server] database: disabled
+[server] chunk loaded: 9 around spawn
+[server] world saved
+[server] world saved
+[server] world created: anarchy at /tmp/fc-headless-smoke-vVixfn/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+[server] plugins: discovered 0 from /workspace/worktrees/multiplayer-scalability-300/server/plugins (none)
+[server] plugins: 25 enabled: permissions, plugin-admin, economy, daily-rewards, auction, clan, tpa, spawn, home, friends, trade, duels, kit, donate, mega-zombie, menu, back, rtp, rtpportal, claims, holograms, buyer, wand, world-events, automine
+[server] started
+Frontier Cubes Server listening on ws://127.0.0.1:39137
+[server] mode: anarchy
+[server] yandex auth: disabled
+[server] world loaded: anarchy
+Anarchy server ready
+[server] world saved
+[server] world saved
+[server] world saved
+[server] world saved
+server-headless-smoke: start/tick/mutate/persist OK
+[server] world saved
+[server] world saved
+[server] world lock released world=anarchy pid=14669
+[server] stopped

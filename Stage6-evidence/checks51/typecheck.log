@@ -1,0 +1,19 @@
+7a688a87f52767ea7bd499855eb92a0322d99856
+npm run typecheck
+
+> frontier-cubes-alpha@0.1.0 pretypecheck
+> node scripts/generate-player-skins.mjs
+
+[player-skins] 65 PNG, 64 player, 1 npc, 0 ambiguous model
+[player-skins] rarity metadata covers 64 player skins
+[player-skins] unchanged /tmp/a6/7a688a87/src/player/appearance/generatedPlayerSkins.ts
+
+> frontier-cubes-alpha@0.1.0 typecheck
+> tsc --noEmit
+
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+exit=0

@@ -1,0 +1,27 @@
+✓ tests/local-player-prediction.test.ts (34 tests) 93ms
+❯ tests/classic-combat-integration.test.ts (18 tests | 2 failed) 979ms
+✓ tests/player-command-queue.test.ts (25 tests) 129ms
+✓ tests/server/player-actions.test.ts (32 tests) 9043ms
+✓ tests/remote-player-interpolation.test.ts (32 tests) 30ms
+✓ tests/server/melee-lag-compensation.test.ts (13 tests) 6069ms
+✓ tests/online-creative-flight-prediction.test.ts (13 tests) 62ms
+✓ tests/server/command-queue-overload.test.ts (10 tests) 3993ms
+✓ tests/server/movement-epoch.test.ts (8 tests) 3297ms
+✓ tests/player-physics.test.ts (15 tests) 99ms
+❯ tests/remote-player-view.test.ts (5 tests | 1 failed) 126ms
+✓ tests/combat.test.ts (50 tests) 31ms
+✓ tests/prediction-invariant.test.ts (8 tests) 39ms
+✓ tests/block-action-intent.test.ts (15 tests) 19ms
+❯ tests/block-geometry.test.ts (5 tests | 1 failed) 61ms
+✓ tests/prediction-timeline.test.ts (8 tests) 33ms
+✓ tests/remote-player-fire.test.ts (4 tests) 34ms
+✓ tests/melee-action-intent.test.ts (6 tests) 16ms
+✓ tests/combat-pose-history.test.ts (5 tests) 6ms
+✓ tests/entity-interpolation.test.ts (3 tests) 3ms
+FAIL  tests/block-geometry.test.ts > simulation block geometry import boundary > does not import Three.js or rendering from the geometry module
+FAIL  tests/classic-combat-integration.test.ts > movement and presentation > feeds 20% movement and no sprint through Game while blocking, clearing on release/death/overlay
+FAIL  tests/classic-combat-integration.test.ts > movement and presentation > Anarchy tickOnline sets combat.swordBlocking so first- and third-person transforms leave idle
+FAIL  tests/remote-player-view.test.ts > remote player view presentation > keeps interpolation ownership while rendering the remote through canonical PlayerVisual
+Test Files  3 failed | 17 passed (20)
+Tests  4 failed | 305 passed (309)
+Duration  26.43s (transform 7.50s, setup 6.87s, collect 14.06s, tests 24.16s, environment 4ms, prepare 2.10s)

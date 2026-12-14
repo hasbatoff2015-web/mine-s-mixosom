@@ -1,0 +1,899 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+ ❯ tests/block-geometry.test.ts (5 tests | 1 failed) 272ms
+   × simulation block geometry import boundary > does not import Three.js or rendering from the geometry module 74ms
+     → expected false to be true // Object.is equality
+   ✓ simulation block geometry import boundary > keeps collision / selection / placement / use / rails / ladders off specialBlockGeometry 26ms
+   ✓ shared geometry identity > re-exports the same slab/stair functions rendering meshers call 0ms
+   ✓ shared geometry identity > keeps slab / stair / lantern / rail local boxes on the previous numbers 22ms
+   ✓ shared geometry identity > button/lever simulation AABBs match Three.js envelopes of the mesh cuboids 141ms
+ ✓ tests/worldgen-v2.test.ts (5 tests) 39495ms
+   ✓ Worldgen V2 snowy regions, mixed forest and cave deposits > uses exhaustive biome codes and statistically calibrated contiguous snowy regions  1523ms
+   ✓ Worldgen V2 snowy regions, mixed forest and cave deposits > mixes all forest trees, keeps snowy spruce sparse, and preserves plains oak  14028ms
+   ✓ Worldgen V2 snowy regions, mixed forest and cave deposits > places bounded connected cave patches without fluid, ore, cap, surface, gravity or seam regressions  22809ms
+   ✓ Worldgen V2 snowy regions, mixed forest and cave deposits > is chunk-order independent and keeps spawn ranking explicit  902ms
+ ❯ tests/worldgen-terrain.test.ts (14 tests | 3 failed) 67383ms
+   ✓ worldgen mountains, caves and density > keeps WORLD_HEIGHT 256 while generated terrain stays in the historical surface band 6ms
+   ✓ worldgen mountains, caves and density > is deterministic and varies by seed  458ms
+   ✓ worldgen mountains, caves and density > produces periodic mountains in +10…+20 without flattening the world  465ms
+   ✓ worldgen mountains, caves and density > keeps cross-chunk height changes smooth 157ms
+   ✓ worldgen mountains, caves and density > does not cliff at biome transitions 17ms
+   × worldgen mountains, caves and density > keeps bedrock as a sealed floor and leaves extra underground under typical plains 5972ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ worldgen mountains, caves and density > carves connected caves that continue across chunk borders  4079ms
+   × worldgen mountains, caves and density > does not punch 1×1 cave pinholes through plains, forest, desert or mountain surfaces 26967ms
+     → Test timed out in 20000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ worldgen mountains, caves and density > keeps a solid roof of CAVE_ROOF_DEPTH under ordinary cave air  3312ms
+   × worldgen mountains, caves and density > reduces forest trees ~2–3× and desert cactus ~4× vs the previous generator 24593ms
+     → Test timed out in 20000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ worldgen mountains, caves and density > keeps ores in the shifted bands including the new deep range  795ms
+   ✓ worldgen mountains, caves and density > spawns the player on open plains above sea, not in caves or mountains 262ms
+   ✓ worldgen mountains, caves and density > keeps a single-chunk generation budget after the taller world 150ms
+   ✓ worldgen mountains, caves and density > restores old modification indices after the height change 58ms
+ ❯ tests/worldgen-v3.test.ts (19 tests | 2 failed) 38148ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > records WORLDGEN_VERSION 3 4ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > is deterministic for hydrology and columns 5ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > keeps legacy height when the hydrology mask is zero 1ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > never reports a dry column as lake or ocean waterBiome  1808ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > uses submerged floor materials instead of grass or snow under water  316ms
+   × Worldgen V3 hydrology, gourds and V2 migration > creates lakes and larger oceans 9265ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > does not cliff at hydrology shores 17ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > freezes only exposed snowy water  304ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > does not open cave mouths into hydrology water 205ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > keeps ore rule table and dry-land ore RNG identical across generators  716ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > matches staged and monolithic generation including water and gourds  849ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > is independent of chunk generation order along a shoreline  532ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > does not shift tree/plant RNG when gourd decorations are added 96ms
+   × Worldgen V3 hydrology, gourds and V2 migration > places wild pumpkins and melons above water on allowed biomes 5253ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > places gourd patches independently of chunk order  498ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > accepts a 0.25 subset of unscaled gourd patches without moving survivors  17959ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > migrates a V2 snapshot onto V3 terrain while keeping modifications 180ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > keeps hydrology continuous past the playable plane 16ms
+   ✓ Worldgen V3 hydrology, gourds and V2 migration > rebases an active V2 event snapshot onto current V3 terrain 52ms
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] database: disabled
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination
+[server] world lock acquired world=anarchy mode=anarchy pid=22444 port=0
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-kPdBwn/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] player joined: Ada (356eccb2-a9fb-44eb-8d7b-d7e7e7798d09) conn=[lab] fp=[lab]
+
+stderr | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] break REJECT in_progress Ada/356eccb2 mode=survival at=8,71,5 id=3 after=3 mutated=0 stage=tryBreak.breakBlock cancelled=0 mine=8,71,5@0.000 cmd=24 startCmd=9 applied=-1 queue=17 input.mining=1
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] database: disabled
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination
+[server] world created: anarchy at /tmp/fc-epoch-SexA0b/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination
+[server] player joined: Attacker (0d287a5c-2e85-4931-acd2-c17883786614) conn=[lab] fp=[lab]
+[server] player joined: Victim (3170e837-3551-4b2a-9e30-85757cd7748a) conn=[lab] fp=[lab]
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-cIptFj/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] player joined: Ada (180f15d9-a0bd-4403-90d1-38233b9a5cf0) conn=[lab] fp=[lab]
+
+stderr | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] break REJECT in_progress Ada/180f15d9 mode=survival at=8,71,5 id=3 after=3 mutated=0 stage=tryBreak.breakBlock cancelled=0 mine=8,71,5@0.000 cmd=24 startCmd=9 applied=-1 queue=17 input.mining=1
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] database: disabled
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination
+[server] world lock released world=anarchy pid=22444
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit
+[server] world lock acquired world=anarchy mode=anarchy pid=22444 port=0
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-V1PyAT/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] player joined: A-short (c464d938-a045-4417-ac5b-1f45250b4445) conn=[lab] fp=[lab]
+
+stderr | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] break REJECT empty A-short/c464d938 mode=survival at=8,71,5 id=0 after=— mutated=0 stage=beginMining cancelled=0 mine=— cmd=9 startCmd=— applied=-1 queue=4 input.mining=1
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] database: disabled
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit
+[server] world created: anarchy at /tmp/fc-epoch-P6Ait0/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-X5jwQL/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] player joined: B-long (664fcfae-dd24-4486-b758-d2af2307fcb7) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit
+[server] player joined: Attacker (3334802f-52a4-4d0f-915b-75a180ccca1b) conn=[lab] fp=[lab]
+[server] player joined: Victim (193cc80c-ce6c-4240-a219-bf38c7cfdecf) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit
+[server] world saved
+
+stderr | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] break REJECT empty B-long/664fcfae mode=survival at=8,71,5 id=0 after=— mutated=0 stage=beginMining cancelled=0 mine=— cmd=9 startCmd=— applied=-1 queue=4 input.mining=1
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit
+[server] world lock released world=anarchy pid=22444
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch
+[server] world lock acquired world=anarchy mode=anarchy pid=22444 port=0
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-ndvnpU/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] player joined: Ada (02ad8ebe-46ec-434f-8dfb-1e859ba9a98c) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch
+[server] world created: anarchy at /tmp/fc-epoch-ztlv8o/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stderr | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] break REJECT empty Ada/02ad8ebe mode=survival at=8,71,5 id=0 after=— mutated=0 stage=beginMining cancelled=0 mine=— cmd=7 startCmd=— applied=-1 queue=4 input.mining=1
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] database: disabled
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch
+[server] player joined: Attacker (efd48a24-bcf3-48f9-ab35-27aac6c1ec0c) conn=[lab] fp=[lab]
+[server] player joined: Victim (939a9d48-74b4-4945-bcd4-ea4d0baf7049) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch
+[server] world lock released world=anarchy pid=22444
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > rejects rewind onto a victim pose from before their teleport
+[server] world lock acquired world=anarchy mode=anarchy pid=22444 port=0
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > rejects rewind onto a victim pose from before their teleport
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-pPOw58/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] player joined: dirt (2010c29f-949c-4d5b-9e43-4a1b920de40d) conn=[lab] fp=[lab]
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] database: disabled
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > rejects rewind onto a victim pose from before their teleport
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > rejects rewind onto a victim pose from before their teleport
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > rejects rewind onto a victim pose from before their teleport
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > rejects rewind onto a victim pose from before their teleport
+[server] world created: anarchy at /tmp/fc-epoch-N1bYeo/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-Eln4L2/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] player joined: stone (9c8b7aaf-eadc-4f65-b31f-84d0c3de43de) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > rejects rewind onto a victim pose from before their teleport
+[server] player joined: Attacker (151987d6-37cb-4337-b80f-a964231e0593) conn=[lab] fp=[lab]
+[server] player joined: Victim (bb2b7b39-9ba4-4d49-be0d-f216b1bceda1) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > rejects rewind onto a victim pose from before their teleport
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > rejects rewind onto a victim pose from before their teleport
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > rejects rewind onto a victim pose from before their teleport
+[server] world lock released world=anarchy pid=22444
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > bumps the epoch on respawn without rewinding command seq
+[server] world lock acquired world=anarchy mode=anarchy pid=22444 port=0
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > bumps the epoch on respawn without rewinding command seq
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] database: disabled
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > bumps the epoch on respawn without rewinding command seq
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > bumps the epoch on respawn without rewinding command seq
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > bumps the epoch on respawn without rewinding command seq
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > bumps the epoch on respawn without rewinding command seq
+[server] world created: anarchy at /tmp/fc-epoch-Hxs9Mr/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-qNPvFF/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] player joined: oak_log (8f340c07-cd6b-42cf-838c-f275fa81c888) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > bumps the epoch on respawn without rewinding command seq
+[server] player joined: Attacker (6767170d-5e84-43b6-af1b-faaec92c7381) conn=[lab] fp=[lab]
+[server] player joined: Victim (9bd1adf5-e7db-411f-9082-f9195ae81aad) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > bumps the epoch on respawn without rewinding command seq
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > bumps the epoch on respawn without rewinding command seq
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > bumps the epoch on respawn without rewinding command seq
+[server] world lock released world=anarchy pid=22444
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > does not treat a plain controller teleport as an epoch change
+[server] world lock acquired world=anarchy mode=anarchy pid=22444 port=0
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > does not treat a plain controller teleport as an epoch change
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > does not treat a plain controller teleport as an epoch change
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-5BSc5u/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] player joined: oak_planks (a2c22d4d-12a1-4289-a986-43cb4a4a33dd) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > does not treat a plain controller teleport as an epoch change
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > does not treat a plain controller teleport as an epoch change
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > does not treat a plain controller teleport as an epoch change
+[server] world created: anarchy at /tmp/fc-epoch-P9CWbz/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > does not treat a plain controller teleport as an epoch change
+[server] player joined: Attacker (b50e8ed7-ff50-47c1-8ee1-f9d8657f89eb) conn=[lab] fp=[lab]
+[server] player joined: Victim (17452284-2557-4b06-a5e2-dd7ecb4d4149) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > does not treat a plain controller teleport as an epoch change
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > does not treat a plain controller teleport as an epoch change
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > movement epoch rebase > does not treat a plain controller teleport as an epoch change
+[server] world lock released world=anarchy pid=22444
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination
+[server] world lock acquired world=anarchy mode=anarchy pid=22444 port=0
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-4vQ1pI/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] player joined: Ada (cc607118-ebdf-4eb4-823c-fd4483ac3099) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination
+[server] world created: anarchy at /tmp/fc-epoch-p7gcuL/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stderr | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] break REJECT empty Ada/cc607118 mode=survival at=8,71,5 id=0 after=— mutated=0 stage=beginMining cancelled=0 mine=— cmd=9 startCmd=— applied=-1 queue=4 input.mining=1
+[server] break REJECT empty Ada/cc607118 mode=survival at=9,71,5 id=0 after=— mutated=0 stage=beginMining cancelled=0 mine=— cmd=10 startCmd=— applied=6 queue=4 input.mining=1
+[server] break REJECT empty Ada/cc607118 mode=survival at=10,71,5 id=0 after=— mutated=0 stage=beginMining cancelled=0 mine=— cmd=11 startCmd=— applied=7 queue=4 input.mining=1
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock
+[server] database: disabled
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination
+[server] player joined: Archer (a13b7be8-18fb-47fb-aad2-b5884bc2c833) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination
+[server] world lock released world=anarchy pid=22444
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-tFkdNT/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock
+[server] player joined: Ada (4180b74c-7c7c-4f74-8a26-971d89798c23) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction
+[server] world lock acquired world=anarchy mode=anarchy pid=22444 port=0
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock
+[server] world lock released world=anarchy pid=22423
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] world lock acquired world=anarchy mode=anarchy pid=22423 port=0
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] database: disabled
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] world created: anarchy at /tmp/fc-mine-lifecycle-hsS5ol/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] player joined: Ada (123215a3-1250-4258-a73f-61274f930849) conn=[lab] fp=[lab]
+
+stderr | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] break REJECT in_progress Ada/123215a3 mode=survival at=8,71,5 id=3 after=3 mutated=0 stage=tryBreak.breakBlock cancelled=0 mine=8,71,5@0.000 cmd=16 startCmd=1 applied=-1 queue=4 input.mining=1
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] world saved
+
+stdout | tests/server/mining-lifecycle.test.ts > Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock
+[server] world lock released world=anarchy pid=22423
+
+ ✓ tests/server/mining-lifecycle.test.ts (8 tests) 12579ms
+   ✓ Anarchy mining lifecycle: first FINISH vs server progress 0 > C) first overlay FINISH at server progress 0 must not dry-reset; server then breaks  2267ms
+   ✓ Anarchy mining lifecycle: first FINISH vs server progress 0 > C2) catch-up ticks after in_progress must not abandon into a second overlay  1033ms
+   ✓ Anarchy mining lifecycle: first FINISH vs server progress 0 > A vs B) short hold then retarget B equals long hold then retarget B  1934ms
+   ✓ Anarchy mining lifecycle: first FINISH vs server progress 0 > F) one client tick on A then retarget B still starts B correctly  911ms
+   ✓ Anarchy mining lifecycle: first FINISH vs server progress 0 > D) dirt, stone, oak log, oak planks share the same first-cycle lifecycle  4226ms
+   ✓ Anarchy mining lifecycle: first FINISH vs server progress 0 > E) hold LMB A→B→C→D: each target breaks in one mining cycle after its START  1089ms
+   ✓ Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after START still cancels the server lock  528ms
+   ✓ Anarchy mining lifecycle: first FINISH vs server progress 0 > mouse-up after in_progress still cancels the server lock  583ms
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction
+[server] world created: anarchy at /tmp/fc-epoch-FhKHQP/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction
+[server] player joined: Archer (a7a3ee0c-3b35-4c96-a56f-7b8bf3a15319) conn=[lab] fp=[lab]
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction
+[server] world saved
+
+stdout | tests/server/movement-epoch.test.ts > bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction
+[server] world lock released world=anarchy pid=22444
+
+ ✓ tests/server/movement-epoch.test.ts (8 tests) 12852ms
+   ✓ movement epoch rebase > discards pre-teleport movement, including a held jump, at the destination  3471ms
+   ✓ movement epoch rebase > cancels a pre-teleport attack and lets the next post-teleport attack hit  1685ms
+   ✓ movement epoch rebase > ignores an old-epoch packet and accepts a later seq on the new epoch  1299ms
+   ✓ movement epoch rebase > rejects rewind onto a victim pose from before their teleport  1171ms
+   ✓ movement epoch rebase > bumps the epoch on respawn without rewinding command seq  1049ms
+   ✓ movement epoch rebase > does not treat a plain controller teleport as an epoch change  1438ms
+   ✓ bow and entity-use across a teleport > does not fire a pre-teleport bow release at the destination  1726ms
+   ✓ bow and entity-use across a teleport > protects a pending bow boundary and a pending entity-use boundary from compaction  1003ms
+ ✓ tests/server/player-replication.test.ts (10 tests) 899ms
+   ✓ omits self on dense and sparse paths and preserves held owner frames  541ms
+stdout | tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+[server] world lock acquired world=anarchy mode=anarchy pid=22475 port=0
+
+stdout | tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+[server] database: disabled
+
+stdout | tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+[server] world saved
+
+stdout | tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+[server] world saved
+
+stdout | tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+[server] world created: anarchy at /tmp/fc-crouch-hitbox-yi0eh0/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+ ✓ tests/player-nickname.test.ts (5 tests) 46ms
+stdout | tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+[server] player joined: Attacker (d834fbe2-af58-4105-b2ae-68a2b1a0de7f) conn=[lab] fp=[lab]
+[server] player joined: Victim (d8e603f8-c3ab-4e92-b947-bbfaef93894f) conn=[lab] fp=[lab]
+
+stdout | tests/crouch-hitbox-alignment.test.ts
+[server] world saved
+
+ ❯ tests/crouch-hitbox-alignment.test.ts (4 tests | 1 failed) 7004ms
+   ✓ Crouching remote player hitbox alignment (Stage 1 Task #2) > agrees between client raycast and server rewind for standing (1.8) and crouching (1.5) poses 9ms
+   ✓ Crouching remote player hitbox alignment (Stage 1 Task #2) > matches client interpolated hitboxHeight with server rewind lerpAabb across moving stance transitions 21ms
+   ✓ Crouching remote player hitbox alignment (Stage 1 Task #2) > respects crouching height in blockOverlapsPlayerVolume 3ms
+   × Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims 6969ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+     → ENOTEMPTY: directory not empty, rmdir '/tmp/fc-crouch-hitbox-yi0eh0/anarchy'
+stdout | unknown test
+[server] world saved
+
+stdout | unknown test
+[server] world lock released world=anarchy pid=22475
+
+ ✓ tests/server/block-frame.test.ts (2 tests) 77ms
+ ✓ tests/server/scene-frame.test.ts (2 tests) 102ms
+ ✓ tests/build-compatibility.test.ts (2 tests) 26ms
+ ✓ tests/vertical-noise.test.ts (1 test) 178ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/block-geometry.test.ts > simulation block geometry import boundary > does not import Three.js or rendering from the geometry module
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/block-geometry.test.ts:66:8
+     64|     expect(importSpecifiers(text).every((specifier) =>
+     65|       specifier.startsWith('../blocks') || specifier === './painting',
+     66|     )).toBe(true);
+       |        ^
+     67|     const painting = source('src/world/painting.ts');
+     68|     expect(painting).not.toMatch(/from ['"]three['"]/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯
+
+ FAIL  tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/crouch-hitbox-alignment.test.ts:251:3
+    249|   });
+    250| 
+    251|   it('matches server WorldInstance melee hits and misses on standing, …
+       |   ^
+    252|     const dir = await mkdtemp(join(tmpdir(), 'fc-crouch-hitbox-'));
+    253|     dirs.push(dir);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯
+
+ FAIL  tests/crouch-hitbox-alignment.test.ts > Crouching remote player hitbox alignment (Stage 1 Task #2) > matches server WorldInstance melee hits and misses on standing, crouching, and mid-transition victims
+Error: ENOTEMPTY: directory not empty, rmdir '/tmp/fc-crouch-hitbox-yi0eh0/anarchy'
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯
+
+ FAIL  tests/worldgen-terrain.test.ts > worldgen mountains, caves and density > keeps bedrock as a sealed floor and leaves extra underground under typical plains
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/worldgen-terrain.test.ts:95:3
+     93|   });
+     94| 
+     95|   it('keeps bedrock as a sealed floor and leaves extra underground und…
+       |   ^
+     96|     const gen = new TerrainGenerator('bedrock-depth');
+     97|     const stats = measureWorldgenRegion(gen, 2);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯
+
+ FAIL  tests/worldgen-terrain.test.ts > worldgen mountains, caves and density > does not punch 1×1 cave pinholes through plains, forest, desert or mountain surfaces
+Error: Test timed out in 20000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/worldgen-terrain.test.ts:144:3
+    142|   });
+    143| 
+    144|   it('does not punch 1×1 cave pinholes through plains, forest, desert …
+       |   ^
+    145|     let plains = 0;
+    146|     let forest = 0;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯
+
+ FAIL  tests/worldgen-terrain.test.ts > worldgen mountains, caves and density > reduces forest trees ~2–3× and desert cactus ~4× vs the previous generator
+Error: Test timed out in 20000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/worldgen-terrain.test.ts:191:3
+    189|   });
+    190| 
+    191|   it('reduces forest trees ~2–3× and desert cactus ~4× vs the previous…
+       |   ^
+    192|     let trees = 0;
+    193|     let cactus = 0;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/8]⎯
+
+ FAIL  tests/worldgen-v3.test.ts > Worldgen V3 hydrology, gourds and V2 migration > creates lakes and larger oceans
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/worldgen-v3.test.ts:168:3
+    166|   });
+    167| 
+    168|   it('creates lakes and larger oceans', () => {
+       |   ^
+    169|     const lakes: number[] = [];
+    170|     const oceans: number[] = [];
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/8]⎯
+
+ FAIL  tests/worldgen-v3.test.ts > Worldgen V3 hydrology, gourds and V2 migration > places wild pumpkins and melons above water on allowed biomes
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/worldgen-v3.test.ts:334:3
+    332|   });
+    333| 
+    334|   it('places wild pumpkins and melons above water on allowed biomes', …
+       |   ^
+    335|     const counts = {
+    336|       pumpkin: { plains: 0, forest: 0, desert: 0, snowy_plains: 0, und…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/8]⎯
+
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-worker]: Timeout calling "onTaskUpdate"
+ ❯ Object.onTimeoutError node_modules/vitest/dist/chunks/rpc.-pEldfrD.js:53:10
+ ❯ Timeout._onTimeout node_modules/vitest/dist/chunks/index.B521nVV-.js:59:62
+ ❯ listOnTimeout node:internal/timers:685:17
+ ❯ processTimers node:internal/timers:618:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  4 failed | 9 passed (13)
+      Tests  7 failed | 78 passed (85)
+     Errors  1 error
+   Start at  15:28:53
+   Duration  128.80s (transform 25.20s, setup 17.78s, collect 41.47s, tests 179.06s, environment 8ms, prepare 5.31s)
+

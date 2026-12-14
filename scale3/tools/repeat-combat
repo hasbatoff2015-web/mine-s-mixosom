@@ -1,0 +1,4 @@
+for key in current old old current;do
+ i=$((i+1))
+ VER=F TAG=repeat$i-$key SAMPLES=100 PACE=1 E=$B taskset -c 2 node .local/$key.mjs 300 >$H/repeat-$i 2>&1 || exit 1
+done

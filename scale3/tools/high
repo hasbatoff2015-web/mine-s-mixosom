@@ -1,0 +1,12 @@
+while ! grep -q '^paired-ok' $H/runs; do sleep 3;done
+ulimit -c 0
+for n in 150 200 300; do
+ for profile in daily construction explore pvp; do
+  f=origin-$profile$n
+  echo "$(date +%T) $f" >>$H/runs
+  NODE_OPTIONS=--max-old-space-size=1400 timeout -k 4 65 node .local/origin-ws.mjs "$profile" "$n" 8 "$B/ws/$f.json" anarchy >$H/$f 2>&1
+  rc=$?
+  echo "$f $rc" >>$H/runs
+  if [ $rc -gt 2 ];then grep -E 'Error|timeout|heap limit|FATAL|ACTUAL' $H/$f|tail -4|cut -c1-160 >>$B/failures.log;fi
+ done
+done

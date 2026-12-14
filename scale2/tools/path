@@ -1,0 +1,13 @@
+import os,json,collections
+a=json.load(open(os.environ['A']+'/phase.cpuprofile'))
+nodes={r['id']:r for r in a['nodes']};parent={i:r['id']for r in nodes.values()for i in r.get('children',[])}
+for name in ['seedSkyColumn','fillColumn','floodNode','writev']:
+ c=collections.Counter()
+ for i,r in nodes.items():
+  if r['callFrame']['functionName']!=name:continue
+  p=[]
+  while i in parent:
+   i=parent[i];p.append(nodes[i]['callFrame']['functionName'])
+  c[' '.join(p)]+=r['hitCount']
+ print(name,c.most_common(1))
+print(len(a['samples']))

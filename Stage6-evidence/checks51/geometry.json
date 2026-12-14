@@ -1,0 +1,336 @@
+{
+ "0": {
+  "depth": 0,
+  "kb": 0,
+  "offset": 0,
+  "lag": 2,
+  "early": true,
+  "hint": true,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   20.5,
+   101.62,
+   20.5
+  ],
+  "combat": {
+   "result": "hit",
+   "targetKind": "player",
+   "damageDealt": 1,
+   "fullHurt": true,
+   "targetHurtSeq": 1,
+   "distance": 1.6999999999999993,
+   "requestedRenderTick": 14,
+   "resolvedRenderTick": 14,
+   "rewindTicks": 2,
+   "receivedServerTick": 16,
+   "resolvedServerTick": 17,
+   "pendingTicks": 1
+  },
+  "reported": 100
+ },
+ "1": {
+  "depth": 1,
+  "kb": 1,
+  "offset": 0,
+  "lag": 2,
+  "early": true,
+  "hint": true,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   20.7,
+   101.754,
+   20.5
+  ],
+  "combat": {
+   "result": "hit",
+   "targetKind": "player",
+   "damageDealt": 1,
+   "fullHurt": true,
+   "targetHurtSeq": 1,
+   "distance": 1.6999999999999993,
+   "requestedRenderTick": 14,
+   "resolvedRenderTick": 14,
+   "rewindTicks": 2,
+   "receivedServerTick": 16,
+   "resolvedServerTick": 18,
+   "pendingTicks": 2
+  },
+  "reported": 100
+ },
+ "2": {
+  "depth": 2,
+  "kb": 1,
+  "offset": 0,
+  "lag": 2,
+  "early": true,
+  "hint": true,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   21.0092,
+   101.98012,
+   20.5
+  ],
+  "combat": {
+   "result": "miss",
+   "requestedRenderTick": 14,
+   "resolvedRenderTick": 14,
+   "rewindTicks": 2,
+   "receivedServerTick": 16,
+   "resolvedServerTick": 19,
+   "pendingTicks": 3
+  },
+  "reported": 100
+ },
+ "3": {
+  "depth": 3,
+  "kb": 1,
+  "offset": 0,
+  "lag": 2,
+  "early": true,
+  "hint": true,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   21.217771999999997,
+   102.12331760000001,
+   20.5
+  ],
+  "combat": {
+   "result": "miss",
+   "requestedRenderTick": 14,
+   "resolvedRenderTick": 14,
+   "rewindTicks": 2,
+   "receivedServerTick": 16,
+   "resolvedServerTick": 20,
+   "pendingTicks": 4
+  },
+  "reported": 100
+ },
+ "4": {
+  "depth": 3,
+  "kb": 0,
+  "offset": 0,
+  "lag": 2,
+  "early": true,
+  "hint": true,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   20.5,
+   101.62,
+   20.5
+  ],
+  "combat": {
+   "result": "hit",
+   "targetKind": "player",
+   "damageDealt": 1,
+   "fullHurt": true,
+   "targetHurtSeq": 1,
+   "distance": 1.6999999999999993,
+   "requestedRenderTick": 14,
+   "resolvedRenderTick": 14,
+   "rewindTicks": 2,
+   "receivedServerTick": 16,
+   "resolvedServerTick": 20,
+   "pendingTicks": 4
+  },
+  "reported": 100
+ },
+ "5": {
+  "depth": 3,
+  "kb": 0,
+  "offset": 0.29,
+  "lag": 2,
+  "early": true,
+  "hint": true,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   20.5,
+   101.62,
+   20.5
+  ],
+  "combat": {
+   "result": "hit",
+   "targetKind": "player",
+   "damageDealt": 1,
+   "fullHurt": true,
+   "targetHurtSeq": 1,
+   "distance": 1.6999999999999993,
+   "requestedRenderTick": 14,
+   "resolvedRenderTick": 14,
+   "rewindTicks": 2,
+   "receivedServerTick": 16,
+   "resolvedServerTick": 20,
+   "pendingTicks": 4
+  },
+  "reported": 100
+ },
+ "6": {
+  "depth": 3,
+  "kb": 0,
+  "offset": 0.31,
+  "lag": 2,
+  "early": false,
+  "hint": false,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   20.5,
+   101.62,
+   20.5
+  ],
+  "combat": {
+   "result": "miss",
+   "receivedServerTick": 16,
+   "resolvedServerTick": 20,
+   "pendingTicks": 4
+  },
+  "reported": null
+ },
+ "7": {
+  "depth": 3,
+  "kb": 0,
+  "offset": 0,
+  "lag": 11.981295688878163,
+  "early": true,
+  "hint": true,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   20.5,
+   101.62,
+   20.5
+  ],
+  "combat": {
+   "result": "stale",
+   "staleReason": "target_pose_too_old",
+   "requestedRenderTick": 4.018704311121837,
+   "receivedServerTick": 16,
+   "resolvedServerTick": 16,
+   "pendingTicks": 0
+  },
+  "reported": 599.0647844439081
+ },
+ "8": {
+  "depth": 3,
+  "kb": 0,
+  "offset": 0,
+  "lag": 5,
+  "early": true,
+  "hint": true,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   20.5,
+   101.62,
+   20.5
+  ],
+  "combat": {
+   "result": "hit",
+   "targetKind": "player",
+   "damageDealt": 1,
+   "fullHurt": true,
+   "targetHurtSeq": 1,
+   "distance": 1.6999999999999993,
+   "requestedRenderTick": 11,
+   "resolvedRenderTick": 11,
+   "rewindTicks": 5,
+   "receivedServerTick": 16,
+   "resolvedServerTick": 20,
+   "pendingTicks": 4
+  },
+  "reported": 250
+ },
+ "9": {
+  "depth": 3,
+  "kb": 1,
+  "offset": 0,
+  "lag": 2,
+  "early": false,
+  "hint": true,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   21.217771999999997,
+   102.12331760000001,
+   20.5
+  ],
+  "combat": {
+   "result": "miss",
+   "requestedRenderTick": 14,
+   "resolvedRenderTick": 14,
+   "rewindTicks": 2,
+   "receivedServerTick": 16,
+   "resolvedServerTick": 20,
+   "pendingTicks": 4
+  },
+  "reported": 100
+ },
+ "10": {
+  "depth": 0,
+  "kb": 0,
+  "offset": 0,
+  "lag": 2,
+  "early": false,
+  "hint": true,
+  "eye": {
+   "x": 20.5,
+   "y": 101.62,
+   "z": 20.5
+  },
+  "actual": [
+   20.5,
+   101.62,
+   20.5
+  ],
+  "combat": {
+   "result": "hit",
+   "targetKind": "player",
+   "damageDealt": 1,
+   "fullHurt": true,
+   "targetHurtSeq": 1,
+   "distance": 1.6999999999999993,
+   "requestedRenderTick": 14,
+   "resolvedRenderTick": 14,
+   "rewindTicks": 2,
+   "receivedServerTick": 16,
+   "resolvedServerTick": 17,
+   "pendingTicks": 1
+  },
+  "reported": 100
+ }
+}

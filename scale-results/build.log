@@ -1,0 +1,26 @@
+
+> frontier-cubes-alpha@0.1.0 prebuild
+> node scripts/generate-player-skins.mjs
+
+[player-skins] 65 PNG, 64 player, 1 npc, 0 ambiguous model
+[player-skins] rarity metadata covers 64 player skins
+[player-skins] unchanged /workspace/worktrees/multiplayer-scalability-300/src/player/appearance/generatedPlayerSkins.ts
+
+> frontier-cubes-alpha@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v7.3.6 building client environment for production...
+<script src="/sdk.js"> in "/index.html" can't be bundled without type="module" attribute
+transforming...
+✓ 411 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     1.00 kB │ gzip:   0.55 kB
+dist/assets/index-BwQrE_r7.css    167.69 kB │ gzip:  30.73 kB
+dist/assets/index-kXetYhqZ.js   1,988.51 kB │ gzip: 567.81 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 15.83s

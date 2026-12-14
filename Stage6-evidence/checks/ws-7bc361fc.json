@@ -1,0 +1,33 @@
+{
+  "server": "7bc361fc",
+  "protocol": 4,
+  "joinOk": true,
+  "welcomeHurt": null,
+  "actions": [
+    {
+      "form": "legacy",
+      "ok": false,
+      "reason": "invalid",
+      "damage": null
+    },
+    {
+      "form": "normal",
+      "ok": true,
+      "result": "hit",
+      "damage": 1
+    },
+    {
+      "form": "early",
+      "ok": true,
+      "result": "immune",
+      "damage": null
+    }
+  ],
+  "resumedSame": true,
+  "prev": 0,
+  "preHitPackets": [],
+  "firstAccepted": true,
+  "healthSeqs": [
+    1
+  ]
+}

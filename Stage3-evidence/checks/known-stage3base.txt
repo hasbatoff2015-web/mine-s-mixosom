@@ -1,0 +1,13 @@
+ FAIL  tests/player-main-integration.test.ts > player visuals on the server-authoritative main integration > keeps reach and block targeting on the canonical player eye plus live input look rather than the presentation camera
+ ❯ tests/player-main-integration.test.ts:55:23
+ FAIL  tests/remote-player-view.test.ts > remote player view presentation > keeps interpolation ownership while rendering the remote through canonical PlayerVisual
+ ❯ tests/remote-player-view.test.ts:130:58
+ FAIL  tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+ ❯ tests/server/tick-load-flight.test.ts:86:19
+ FAIL  tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+ ❯ tests/server/tick-load-flight.test.ts:86:19
+ FAIL  tests/server/tick-load-flight.test.ts > server tick load vs streamed chunks > setView into new columns stays cheap even with a large modification map
+ ❯ tests/server/tick-load-flight.test.ts:86:19
+ Test Files  3 failed (3)
+      Tests  3 failed | 9 passed (12)
+   Duration  25.78s (transform 8.61s, setup 3.65s, collect 9.21s, tests 10.62s, environment 1ms, prepare 537ms)

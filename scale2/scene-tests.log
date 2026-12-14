@@ -1,0 +1,2116 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side
+[server] world created: anarchy at /tmp/fc-gameplay-Ged8WP/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side
+[server] player joined: A (0af6eedc-f8d9-4380-a4d9-8deede3f7ecc) conn=[lab] fp=[lab]
+[server] player joined: B (fbc41c18-3e98-4af7-b410-8e24603be70d) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player
+[server] world created: anarchy at /tmp/fc-pets-anarchy-ssVVAE/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] world created: anarchy at /tmp/fc-gameplay-UKJB5q/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player
+[server] player joined: Owner (2c8b4707-d310-42ba-ae38-454215fdafcd) conn=[lab] fp=[lab]
+[server] player joined: Guest (f62107a6-ef1a-4b2e-8294-1036b4784a2c) conn=[lab] fp=[lab]
+
+stderr | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] break REJECT mining Sim/cba148a8 mode=survival at=0,71,2 id=3 after=3 mutated=0 stage=tryBreak.breakBlock cancelled=0 mine=— cmd=— startCmd=— applied=-1 queue=0 input.mining=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] player joined: Sim (cba148a8-79d2-460e-bb69-71b1bc82eac3) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > pickup merges into the collecting player only
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > pickup merges into the collecting player only
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > lets only the owner toggle sit and rejects a guest
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > lets only the owner toggle sit and rejects a guest
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > pickup merges into the collecting player only
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > pickup merges into the collecting player only
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > pickup merges into the collecting player only
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > pickup merges into the collecting player only
+[server] world created: anarchy at /tmp/fc-gameplay-UhMf8Z/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > lets only the owner toggle sit and rejects a guest
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > lets only the owner toggle sit and rejects a guest
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > lets only the owner toggle sit and rejects a guest
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > lets only the owner toggle sit and rejects a guest
+[server] world created: anarchy at /tmp/fc-pets-anarchy-iK9c3g/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > lets only the owner toggle sit and rejects a guest
+[server] player joined: Owner (ed72922c-8c59-4cca-a2f2-da95e2089a7b) conn=[lab] fp=[lab]
+[server] player joined: Guest (84382be2-7a3a-496b-b267-12e73e556a79) conn=[lab] fp=[lab]
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > lets only the owner toggle sit and rejects a guest
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > lets only the owner toggle sit and rejects a guest
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > lets only the owner toggle sit and rejects a guest
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > pickup merges into the collecting player only
+[server] player joined: A (8fbc369f-b218-4e32-97ad-52ca4309c685) conn=[lab] fp=[lab]
+[server] player joined: B (9ac65564-a39b-4344-ab18-211a76bd70e3) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > pickup merges into the collecting player only
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > pickup merges into the collecting player only
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > pickup merges into the collecting player only
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > commands give/time/clear are server authoritative
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > commands give/time/clear are server authoritative
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > commands give/time/clear are server authoritative
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > commands give/time/clear are server authoritative
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > commands give/time/clear are server authoritative
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > commands give/time/clear are server authoritative
+[server] world created: anarchy at /tmp/fc-gameplay-gI9hZl/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > commands give/time/clear are server authoritative
+[server] player joined: Sim (8e7c68a7-5b74-4332-8536-d96265b7e8e8) conn=[lab] fp=[lab]
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > commands give/time/clear are server authoritative
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > commands give/time/clear are server authoritative
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use
+[server] world created: anarchy at /tmp/fc-pets-anarchy-aOKjP3/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > commands give/time/clear are server authoritative
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use
+[server] player joined: Owner (e006a92d-efc8-4118-bdd8-a2cf9cd8d810) conn=[lab] fp=[lab]
+[server] player joined: Guest (d1f67e7b-e0cb-4cc6-9ee7-e3edb690792c) conn=[lab] fp=[lab]
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > does not consume a bone when the pet limit is already reached
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > does not consume a bone when the pet limit is already reached
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world created: anarchy at /tmp/fc-gameplay-VkU9fa/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] player joined: Keeper (760241b7-d14b-407c-8c8c-9d580f4fb29b) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > does not consume a bone when the pet limit is already reached
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > does not consume a bone when the pet limit is already reached
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > does not consume a bone when the pet limit is already reached
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > does not consume a bone when the pet limit is already reached
+[server] world created: anarchy at /tmp/fc-pets-anarchy-4pbwtS/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > does not consume a bone when the pet limit is already reached
+[server] player joined: Owner (85957cf5-d2d3-4bb6-9267-542ea9958452) conn=[lab] fp=[lab]
+[server] player joined: Guest (1bc0e11a-31bd-4832-9126-d66be0399b26) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] chunk loaded: 9 around spawn
+[server] world loaded: anarchy from /tmp/fc-gameplay-VkU9fa/anarchy
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > does not consume a bone when the pet limit is already reached
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > does not consume a bone when the pet limit is already reached
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > does not consume a bone when the pet limit is already reached
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] chunk loaded overworld 2,1
+[server] chunk loaded overworld 1,2
+[server] chunk loaded overworld 2,0
+[server] chunk loaded overworld 0,2
+[server] chunk loaded overworld 2,2
+[server] player joined: Keeper (760241b7-d14b-407c-8c8c-9d580f4fb29b, resume) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists inventory and dropped items across save/load
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > melee combat hits mobs and other players on the server
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > melee combat hits mobs and other players on the server
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away
+[server] world created: anarchy at /tmp/fc-pets-anarchy-BEUaYy/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away
+[server] player joined: Owner (f17e8c4c-9436-4342-a853-ae4a6ea7c31b) conn=[lab] fp=[lab]
+[server] player joined: Guest (cd90c708-5982-47df-8235-a7ba6fac2927) conn=[lab] fp=[lab]
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > melee combat hits mobs and other players on the server
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > melee combat hits mobs and other players on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > melee combat hits mobs and other players on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > melee combat hits mobs and other players on the server
+[server] world created: anarchy at /tmp/fc-gameplay-LWge6N/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > melee combat hits mobs and other players on the server
+[server] player joined: A (b237e10f-b48a-4e28-b3c1-07f9470da32b) conn=[lab] fp=[lab]
+[server] player joined: B (1bae712f-f317-4c6a-8bd5-844fa6e9eafb) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > melee combat hits mobs and other players on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > melee combat hits mobs and other players on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > melee combat hits mobs and other players on the server
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits
+[server] world created: anarchy at /tmp/fc-pets-anarchy-kaj9IC/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits
+[server] player joined: Owner (ef5b954a-b707-4c59-937d-f70f71fd6f26) conn=[lab] fp=[lab]
+[server] player joined: Guest (b3e8e9e4-1324-4cd3-9f35-5845bbf75ba7) conn=[lab] fp=[lab]
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player
+[server] world created: anarchy at /tmp/fc-gameplay-DOTplj/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player
+[server] player joined: InvisibleDecoy (b0c29957-0340-47c0-bb8f-a2303d151c3b) conn=[lab] fp=[lab]
+[server] player joined: ArrowTarget (c16d94bf-9cf9-4c3a-9ba6-6dbb7642d08c) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks
+[server] world created: anarchy at /tmp/fc-pets-anarchy-pErbay/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks
+[server] player joined: Owner (a482b3d3-6f26-49fd-a6f2-99f32e0bc649) conn=[lab] fp=[lab]
+[server] player joined: Guest (ff7845cf-603d-46ee-b1e1-789dc0b5b19f) conn=[lab] fp=[lab]
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > resets tame progress when a second player starts feeding
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > resets tame progress when a second player starts feeding
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events
+[server] world created: anarchy at /tmp/fc-gameplay-MNvZMC/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events
+[server] player joined: ArrowA (7a59750f-baec-4d2f-8173-58d505117518) conn=[lab] fp=[lab]
+[server] player joined: ArrowB (27cdc787-5445-4cce-8a49-c149f704d063) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > resets tame progress when a second player starts feeding
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > resets tame progress when a second player starts feeding
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player
+[server] world created: anarchy at /tmp/fc-gameplay-teZlsV/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > resets tame progress when a second player starts feeding
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > resets tame progress when a second player starts feeding
+[server] world created: anarchy at /tmp/fc-pets-anarchy-ATTLRA/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player
+[server] player joined: ArrowOwner (fb319766-8d11-4854-bec6-30066ce058b8) conn=[lab] fp=[lab]
+[server] player joined: ArrowMiss (b2842d36-4eda-4d42-b82e-d24f3f3f5887) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a wall win swept collision before a Survival player
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a wall win swept collision before a Survival player
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > resets tame progress when a second player starts feeding
+[server] player joined: Owner (b8f4ae09-71c1-497b-ad5f-7cd259a9e7ec) conn=[lab] fp=[lab]
+[server] player joined: Guest (603a35fa-129e-4439-9825-7f22a8a3082b) conn=[lab] fp=[lab]
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > resets tame progress when a second player starts feeding
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > resets tame progress when a second player starts feeding
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > resets tame progress when a second player starts feeding
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a wall win swept collision before a Survival player
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a wall win swept collision before a Survival player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a wall win swept collision before a Survival player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a wall win swept collision before a Survival player
+[server] world created: anarchy at /tmp/fc-gameplay-99S0Lj/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a wall win swept collision before a Survival player
+[server] player joined: ArrowWallA (5c5e85a0-415d-4078-9143-1e788fd9d24a) conn=[lab] fp=[lab]
+[server] player joined: ArrowWallB (889fef0a-33d8-421d-9ff8-e619dceed546) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a wall win swept collision before a Survival player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a wall win swept collision before a Survival player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a wall win swept collision before a Survival player
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync
+[server] world created: anarchy at /tmp/fc-gameplay-zpuPNz/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync
+[server] player joined: FireArrowPickup (d1c1ef02-78a3-46fd-9bd0-f4c8b75ca298) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them
+[server] world created: anarchy at /tmp/fc-gameplay-GXPe95/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player
+[server] world created: anarchy at /tmp/fc-pets-anarchy-GtsOh3/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them
+[server] player joined: ArrowNearA (62d3e234-0850-42d9-9991-98498b6c75e7) conn=[lab] fp=[lab]
+[server] player joined: ArrowNearB (609c9ad7-d343-422d-a8c5-cbb6db05d8d8) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player
+[server] player joined: Owner (6998b156-815a-4280-95ee-ab7b334fe388) conn=[lab] fp=[lab]
+[server] player joined: Guest (adbcfe22-42df-4728-871b-a12b62656569) conn=[lab] fp=[lab]
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets
+[server] world created: anarchy at /tmp/fc-gameplay-9Wx9gd/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets
+[server] player joined: ArrowSurvival (19e94c5f-44a4-401c-a2c2-787ac10eb431) conn=[lab] fp=[lab]
+[server] player joined: ArrowCreative (887d538a-c974-46d9-b17c-0b119f385877) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution
+[server] world created: anarchy at /tmp/fc-gameplay-C9TO1g/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution
+[server] player joined: FireArrowA (515bf3d0-945b-4345-82df-d870f91d032b) conn=[lab] fp=[lab]
+[server] player joined: FireArrowB (6758d78a-7ea1-4d1b-8cdb-56e653431924) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > survival death drops inventory then respawns
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > survival death drops inventory then respawns
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use
+[server] world created: anarchy at /tmp/fc-pets-anarchy-H5TsPd/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use
+[server] player joined: Owner (2538d956-7c9e-48db-a12b-f684765e94ec) conn=[lab] fp=[lab]
+[server] player joined: Guest (f4fd3a21-4b62-4ade-9604-0e43242157d3) conn=[lab] fp=[lab]
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > survival death drops inventory then respawns
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > survival death drops inventory then respawns
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > survival death drops inventory then respawns
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > survival death drops inventory then respawns
+[server] world created: anarchy at /tmp/fc-gameplay-CSP5Ig/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > survival death drops inventory then respawns
+[server] player joined: Sim (f55d7e51-0235-4a13-9c56-f24c55bab9af) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > survival death drops inventory then respawns
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > survival death drops inventory then respawns
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > survival death drops inventory then respawns
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > consumes golden apple effects on the server
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > consumes golden apple effects on the server
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > consumes golden apple effects on the server
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > consumes golden apple effects on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > consumes golden apple effects on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > consumes golden apple effects on the server
+[server] world created: anarchy at /tmp/fc-gameplay-kCxdOK/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > consumes golden apple effects on the server
+[server] player joined: Sim (94393469-fe3b-40d2-9425-8d33b2c65946) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > consumes golden apple effects on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > consumes golden apple effects on the server
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > consumes golden apple effects on the server
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT priming and water flow are server simulated
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT priming and water flow are server simulated
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks
+[server] world created: anarchy at /tmp/fc-pets-anarchy-ayWqRV/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks
+[server] player joined: Owner (dc0071bd-cebf-49d4-a83a-14a067debb1a) conn=[lab] fp=[lab]
+[server] player joined: Guest (bf49fa41-2e4c-46ec-9d52-2e66b390b257) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT priming and water flow are server simulated
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT priming and water flow are server simulated
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT priming and water flow are server simulated
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT priming and water flow are server simulated
+[server] world created: anarchy at /tmp/fc-gameplay-PncPne/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks
+[server] world lock acquired world=anarchy mode=anarchy pid=19449 port=0
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks
+[server] world created: anarchy at /tmp/fc-pets-anarchy-Ff4I3Q/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT priming and water flow are server simulated
+[server] player joined: Sim (49c71d73-a89e-4a80-a928-4a76b211cedc) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT priming and water flow are server simulated
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT priming and water flow are server simulated
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT priming and water flow are server simulated
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] database: disabled
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks
+[server] player joined: Owner (5ad4d21c-69a8-4602-b60e-95687fceeb60) conn=[lab] fp=[lab]
+[server] player joined: Guest (00d9df5e-d71f-4069-85bc-a2fb4440c081) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks
+[server] world saved
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] world created: anarchy at /tmp/fc-gameplay-lLHzDf/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/pets-anarchy.test.ts > anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks
+[server] world lock released world=anarchy pid=19449
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] plugins: discovered 0 from /workspace/worktrees/multiplayer-scalability-300/server/plugins (none)
+
+ ✓ tests/server/pets-anarchy.test.ts (13 tests) 10700ms
+   ✓ anarchy pet entity_use > tames on the server after three bones, sits, and shows the snapshot to another player  2403ms
+   ✓ anarchy pet entity_use > lets only the owner toggle sit and rejects a guest  730ms
+   ✓ anarchy pet entity_use > rejects distant, occluded, stale, duplicate and wrong-slot entity_use  655ms
+   ✓ anarchy pet entity_use > does not consume a bone when the pet limit is already reached  988ms
+   ✓ anarchy pet entity_use > accepts click-time look at the pet when the command-boundary look points away  467ms
+   ✓ anarchy pet entity_use > misses when the click look points away even if the command-boundary look hits  370ms
+   ✓ anarchy pet entity_use > accepts a moving pet at the rendered tick and rejects stale or future ticks  518ms
+   ✓ anarchy pet entity_use > resets tame progress when a second player starts feeding  896ms
+   ✓ anarchy pet entity_use > tames a wild cat with three mixed meats and shows the snapshot to another player  1164ms
+   ✓ anarchy pet entity_use > accepts a moving cat at the rendered tick for entity_use  714ms
+   ✓ anarchy pet entity_use > hits a moving pet at the rendered pose and rejects stale, future, occluded and over-reach attacks  900ms
+   ✓ anarchy pet entity_use > hits a moving cat at the rendered pose and rejects miss, stale, future, occluded, over-reach and dead attacks  873ms
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] plugins: 25 enabled: permissions, plugin-admin, economy, daily-rewards, auction, clan, tpa, spawn, home, friends, trade, duels, kit, donate, mega-zombie, menu, back, rtp, rtpportal, claims, holograms, buyer, wand, world-events, automine
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] started
+Frontier Cubes Server listening on ws://127.0.0.1:36943
+[server] mode: anarchy
+[server] yandex auth: disabled
+[server] world loaded: anarchy
+Anarchy server ready
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] client connected
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] client connected
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] player joined: Ada (40a55e22-9573-4a73-a12c-e0e9885b3313) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] player joined: Bob (e75ef5f8-ddd7-4073-a88e-bf11e6cf7c20) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] player disconnected: Ada (40a55e22-9573-4a73-a12c-e0e9885b3313)
+[server] player disconnected: Bob (e75ef5f8-ddd7-4073-a88e-bf11e6cf7c20)
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] client disconnected
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] client disconnected
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give
+[server] stopped
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input
+[server] world created: anarchy at /tmp/fc-gameplay-KYxoYF/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input
+[server] player joined: Sim (9faa314b-2249-43d8-a37d-931121b36251) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients can move after each respawns
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients can move after each respawns
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients can move after each respawns
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients can move after each respawns
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients can move after each respawns
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients can move after each respawns
+[server] world created: anarchy at /tmp/fc-gameplay-FerJgv/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients can move after each respawns
+[server] player joined: A (f4ca2ad1-73d0-4d45-abb0-8a01587516c6) conn=[lab] fp=[lab]
+[server] player joined: B (4c25e78e-30df-4c38-af88-e206d7fc69b4) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients can move after each respawns
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients can move after each respawns
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients can move after each respawns
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places directional blocks from server look and networks facing state
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places directional blocks from server look and networks facing state
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places directional blocks from server look and networks facing state
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places directional blocks from server look and networks facing state
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places directional blocks from server look and networks facing state
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places directional blocks from server look and networks facing state
+[server] world created: anarchy at /tmp/fc-gameplay-XrJDzL/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places directional blocks from server look and networks facing state
+[server] player joined: Sim (a0f7d174-86f9-4eb8-86b5-19b45d0c382c) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places directional blocks from server look and networks facing state
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places directional blocks from server look and networks facing state
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places directional blocks from server look and networks facing state
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places wall torch vs floor torch from the hit face
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places wall torch vs floor torch from the hit face
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places wall torch vs floor torch from the hit face
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places wall torch vs floor torch from the hit face
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places wall torch vs floor torch from the hit face
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places wall torch vs floor torch from the hit face
+[server] world created: anarchy at /tmp/fc-gameplay-Ybky2i/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places wall torch vs floor torch from the hit face
+[server] player joined: Sim (c3dddf4b-c8bc-4a25-adb8-c905f4e48d56) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places wall torch vs floor torch from the hit face
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places wall torch vs floor torch from the hit face
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places wall torch vs floor torch from the hit face
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places ladder, button, door and applies server interactions
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places ladder, button, door and applies server interactions
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places ladder, button, door and applies server interactions
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places ladder, button, door and applies server interactions
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places ladder, button, door and applies server interactions
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places ladder, button, door and applies server interactions
+[server] world created: anarchy at /tmp/fc-gameplay-SX9aQ0/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places ladder, button, door and applies server interactions
+[server] player joined: Sim (1de304bd-8424-4477-8fa6-2e5ace8571f4) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places ladder, button, door and applies server interactions
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places ladder, button, door and applies server interactions
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > places ladder, button, door and applies server interactions
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server
+[server] world created: anarchy at /tmp/fc-gameplay-euvWPC/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server
+[server] player joined: Sim (9f935cb7-6b29-42c0-a5ef-ad8551595d82) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state
+[server] world created: anarchy at /tmp/fc-gameplay-HhDMIn/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] world lock acquired world=anarchy mode=anarchy pid=19552 port=0
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state
+[server] player joined: A (d7887ed2-37c7-49c4-a89d-b1d77bec9b3b) conn=[lab] fp=[lab]
+[server] player joined: B (86fc6c67-884f-4167-865b-ddb56e9977bf) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world created: anarchy at /tmp/fc-gameplay-hWWODF/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] player joined: Keeper (f4fa8b66-ebb1-4962-8e30-8fd78c92de06) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] world created: anarchy at /tmp/fc-nether-integration-5qocbv/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] plugins: directory missing (/tmp/fc-nether-integration-5qocbv/no-plugins); starting without disk plugins
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] plugins: discovered 0 from /tmp/fc-nether-integration-5qocbv/no-plugins (none)
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > keeps explosions and mob spawns inside the dimension that created them
+[server] world lock released world=anarchy pid=19552
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] world lock acquired world=anarchy mode=anarchy pid=19552 port=0
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] chunk loaded: 9 around spawn
+[server] world loaded: anarchy from /tmp/fc-gameplay-hWWODF/anarchy
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > persists door, button and fluid state across save/load
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] world created: anarchy at /tmp/fc-nether-integration-zUpRd4/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] plugins: directory missing (/tmp/fc-nether-integration-zUpRd4/no-plugins); starting without disk plugins
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] plugins: discovered 0 from /tmp/fc-nether-integration-zUpRd4/no-plugins (none)
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel
+[server] world created: anarchy at /tmp/fc-gameplay-M3x3Al/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel
+[server] player joined: Sim (c94fdeef-7613-4d19-8daa-bd0b7bbad6a5) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] player joined: Ada (3de03ea6-4757-40da-9ed0-25c285710149) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > moves wolf and cat with the owner and leaves no copy behind
+[server] world lock released world=anarchy pid=19552
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] world lock acquired world=anarchy mode=anarchy pid=19552 port=0
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input
+[server] world created: anarchy at /tmp/fc-gameplay-NNmraq/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input
+[server] player joined: Sim (72acd8ee-ee3d-49cc-beac-54868f180b27) conn=[lab] fp=[lab]
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] world created: anarchy at /tmp/fc-nether-integration-IGdjv8/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] plugins: directory missing (/tmp/fc-nether-integration-IGdjv8/no-plugins); starting without disk plugins
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] plugins: discovered 0 from /tmp/fc-nether-integration-IGdjv8/no-plugins (none)
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] player joined: Ada (94afe831-bf8a-4945-bc07-4c7c9c05adfb) conn=[lab] fp=[lab]
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > reattaches a cosmetic pet in the destination dimension
+[server] world lock released world=anarchy pid=19552
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] world lock acquired world=anarchy mode=anarchy pid=19552 port=0
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input
+[server] world created: anarchy at /tmp/fc-gameplay-4FGnsJ/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] world created: anarchy at /tmp/fc-nether-integration-zGHn0f/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] plugins: directory missing (/tmp/fc-nether-integration-zGHn0f/no-plugins); starting without disk plugins
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] plugins: discovered 0 from /tmp/fc-nether-integration-zGHn0f/no-plugins (none)
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input
+[server] player joined: Sim (f3ca6731-3ea0-4163-af36-a87f3ea7eedf) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input
+[server] world created: anarchy at /tmp/fc-gameplay-VoR1KZ/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] player joined: Ada (65ccc4fb-2ac2-4c8d-8b53-75d0eccf4c37) conn=[lab] fp=[lab]
+[server] chunk loaded nether 0,0
+[server] chunk loaded nether 0,-1
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input
+[server] player joined: Sim (60c91db2-e4e8-468d-88a3-e11b6515b003) conn=[lab] fp=[lab]
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > channels an overworld portal into a safe nether stand
+[server] world lock released world=anarchy pid=19552
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] world lock acquired world=anarchy mode=anarchy pid=19552 port=0
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input
+[server] world created: anarchy at /tmp/fc-gameplay-hWvtkX/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input
+[server] player joined: Sim (9520b43f-9fd2-4d1d-91d6-e02349c6037a) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] world created: anarchy at /tmp/fc-nether-integration-3jethP/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] plugins: directory missing (/tmp/fc-nether-integration-3jethP/no-plugins); starting without disk plugins
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] plugins: discovered 0 from /tmp/fc-nether-integration-3jethP/no-plugins (none)
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] player joined: Ada (25d82144-f6ab-4e26-8df3-d9a2927abdde) conn=[lab] fp=[lab]
+[server] player joined: Bob (29fce54f-bd25-4b13-b743-ffdaaeb084ec) conn=[lab] fp=[lab]
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > switches one player without sending the other player a dimension packet or nether mobs
+[server] world lock released world=anarchy pid=19552
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] world lock acquired world=anarchy mode=anarchy pid=19552 port=0
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input
+[server] world created: anarchy at /tmp/fc-gameplay-Y8KTUN/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input
+[server] player joined: Sim (b064008d-7ff5-4be1-bb8d-8fafce748e44) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > multiple consecutive deaths keep accepting input
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > multiple consecutive deaths keep accepting input
+[server] database: disabled
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] world created: anarchy at /tmp/fc-nether-integration-oeCoGT/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] plugins: directory missing (/tmp/fc-nether-integration-oeCoGT/no-plugins); starting without disk plugins
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] plugins: discovered 0 from /tmp/fc-nether-integration-oeCoGT/no-plugins (none)
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] player joined: Ada (b1ecd847-1ec9-4b71-8f7d-4a7b54c57d6b) conn=[lab] fp=[lab]
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] world saved
+
+stdout | tests/server/nether-integration.test.ts > nether integration > opens a nether chest without reading the overworld chest at the same coordinates
+[server] world lock released world=anarchy pid=19552
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > multiple consecutive deaths keep accepting input
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > multiple consecutive deaths keep accepting input
+[server] world saved
+
+ ✓ tests/server/nether-integration.test.ts (6 tests) 4854ms
+   ✓ nether integration > keeps explosions and mob spawns inside the dimension that created them  1511ms
+   ✓ nether integration > moves wolf and cat with the owner and leaves no copy behind  550ms
+   ✓ nether integration > reattaches a cosmetic pet in the destination dimension  394ms
+   ✓ nether integration > channels an overworld portal into a safe nether stand  1327ms
+   ✓ nether integration > switches one player without sending the other player a dimension packet or nether mobs  539ms
+   ✓ nether integration > opens a nether chest without reading the overworld chest at the same coordinates  531ms
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > multiple consecutive deaths keep accepting input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > multiple consecutive deaths keep accepting input
+[server] world created: anarchy at /tmp/fc-gameplay-RfmJ32/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > multiple consecutive deaths keep accepting input
+[server] player joined: Sim (42284bed-717b-4a62-8733-f8053e44f97e) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > multiple consecutive deaths keep accepting input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > multiple consecutive deaths keep accepting input
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > multiple consecutive deaths keep accepting input
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves
+[server] world created: anarchy at /tmp/fc-gameplay-029Fva/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves
+[server] player joined: A (eb6a3470-88a0-4eda-b535-567aa2067901) conn=[lab] fp=[lab]
+[server] player joined: B (74218a6c-d9ce-4e57-a943-6d9641145842) conn=[lab] fp=[lab]
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves
+[server] world lock released world=anarchy pid=19443
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1
+[server] world lock acquired world=anarchy mode=anarchy pid=19443 port=0
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1
+[server] database: disabled
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1
+[server] world created: anarchy at /tmp/fc-gameplay-9oZwSH/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1
+[server] player joined: Sim (4e892b6e-db2a-4f37-8b1c-e6d3c6e32df6) conn=[lab] fp=[lab]
+[server] player disconnected: Sim (4e892b6e-db2a-4f37-8b1c-e6d3c6e32df6)
+[server] player joined: Sim (4e892b6e-db2a-4f37-8b1c-e6d3c6e32df6, resume) conn=[lab] prev=[lab] fp=[lab] resumeCount=1
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1
+[server] world saved
+
+stdout | tests/server/anarchy-gameplay.test.ts > Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1
+[server] world lock released world=anarchy pid=19443
+
+ ✓ tests/server/anarchy-gameplay.test.ts (35 tests) 20223ms
+   ✓ Anarchy server gameplay authority > keeps inventory ownership per player and crafts server-side  1515ms
+   ✓ Anarchy server gameplay authority > rejects survival break without mining progress and drops from a completed mine  897ms
+   ✓ Anarchy server gameplay authority > pickup merges into the collecting player only  780ms
+   ✓ Anarchy server gameplay authority > commands give/time/clear are server authoritative  424ms
+   ✓ Anarchy server gameplay authority > persists inventory and dropped items across save/load  1492ms
+   ✓ Anarchy server gameplay authority > melee combat hits mobs and other players on the server  434ms
+   ✓ Anarchy server gameplay authority > routes a skeleton arrow to its exact target instead of a closer invisible player  499ms
+   ✓ Anarchy server gameplay authority > applies a real server bow shot outside claims and preserves attackerId in both damage events  469ms
+   ✓ Anarchy server gameplay authority > excludes the shooter and misses a nearby off-axis Survival player  344ms
+   ✓ Anarchy server gameplay authority > lets a wall win swept collision before a Survival player  431ms
+   ✓ Anarchy server gameplay authority > round-trips FireArrow through an embedded server projectile and authoritative inventory sync  435ms
+   ✓ Anarchy server gameplay authority > lets a Survival player win swept collision before the wall behind them  356ms
+   ✓ Anarchy server gameplay authority > does not include a Creative victim in server projectile PvP targets  347ms
+   ✓ Anarchy server gameplay authority > applies FireArrow direct damage, ignition, and shooter attribution  367ms
+   ✓ Anarchy server gameplay authority > survival death drops inventory then respawns  377ms
+   ✓ Anarchy server gameplay authority > consumes golden apple effects on the server  324ms
+   ✓ Anarchy server gameplay authority > TNT priming and water flow are server simulated  922ms
+   ✓ Anarchy server gameplay authority > two websocket clients get entity snapshots and isolated give  850ms
+   ✓ Anarchy server gameplay authority > death then respawn still accepts WASD / jump / sneak input  613ms
+   ✓ Anarchy server gameplay authority > two clients can move after each respawns  502ms
+   ✓ Anarchy server gameplay authority > places directional blocks from server look and networks facing state  620ms
+   ✓ Anarchy server gameplay authority > places wall torch vs floor torch from the hit face  418ms
+   ✓ Anarchy server gameplay authority > places ladder, button, door and applies server interactions  534ms
+   ✓ Anarchy server gameplay authority > keeps stairs, rails, lantern and chain orientation on the server  377ms
+   ✓ Anarchy server gameplay authority > networks live water/lava levels and two clients see the same state  789ms
+   ✓ Anarchy server gameplay authority > persists door, button and fluid state across save/load  1197ms
+   ✓ Anarchy server gameplay authority > ticks VoxelWorld fluids once per server tick through GameplayKernel  312ms
+   ✓ Anarchy server gameplay authority > a lethal fall stays alive at 1 HP and still accepts input  463ms
+   ✓ Anarchy server gameplay authority > fire death respawns through dead→alive health and still accepts input  627ms
+   ✓ Anarchy server gameplay authority > lava death respawns through dead→alive health and still accepts input  726ms
+   ✓ Anarchy server gameplay authority > TNT/explosion death respawns through dead→alive health and still accepts input  423ms
+   ✓ Anarchy server gameplay authority > mob melee death respawns through dead→alive health and still accepts input  378ms
+   ✓ Anarchy server gameplay authority > multiple consecutive deaths keep accepting input  377ms
+   ✓ Anarchy server gameplay authority > two clients: A respawns and moves, then B respawns and moves  303ms
+   ✓ Anarchy server gameplay authority > death then disconnect/resume still accepts WASD from seq 1  300ms
+ ✓ tests/server/player-replication.test.ts (10 tests) 345ms
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] world lock acquired world=anarchy mode=anarchy pid=19594 port=0
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] database: disabled
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] world created: anarchy at /tmp/fc-minecart-occupancy-PlcvTx/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] player joined: Ada (ff525879-24c9-4f43-a291-c4c3bf218525) conn=[lab] fp=[lab]
+[server] player joined: Bob (e67ae417-5010-4ea6-bd26-c9fe8beaeb84) conn=[lab] fp=[lab]
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit
+[server] world lock released world=anarchy pid=19594
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] world lock acquired world=anarchy mode=anarchy pid=19594 port=0
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] database: disabled
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] world created: anarchy at /tmp/fc-minecart-occupancy-ATENXa/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] player joined: Ada (e8e29777-5d0e-4f7f-a46e-1af366fae1e7) conn=[lab] fp=[lab]
+[server] player joined: Bob (78a7a21e-a82b-4d83-8519-416ce939584b) conn=[lab] fp=[lab]
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick
+[server] world lock released world=anarchy pid=19594
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] world lock acquired world=anarchy mode=anarchy pid=19594 port=0
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] database: disabled
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] world saved
+
+ ✓ tests/player-nickname.test.ts (5 tests) 80ms
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] world created: anarchy at /tmp/fc-minecart-occupancy-jFDGLb/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] player joined: Ada (684b34ea-645c-42b1-9892-2617c985d384) conn=[lab] fp=[lab]
+[server] player joined: Bob (7bf20c83-ebcc-4a4d-aefe-c02be9b11e27) conn=[lab] fp=[lab]
+[server] player disconnected: Ada (684b34ea-645c-42b1-9892-2617c985d384)
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately
+[server] world lock released world=anarchy pid=19594
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] world lock acquired world=anarchy mode=anarchy pid=19594 port=0
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] database: disabled
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] world created: anarchy at /tmp/fc-minecart-occupancy-HdpdMp/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+ ✓ tests/server/scene-frame.test.ts (2 tests) 65ms
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] player joined: Ada (59877520-052d-4c57-840a-2de203450cb1) conn=[lab] fp=[lab]
+[server] player joined: Bob (25b3d13c-cf56-4df2-8ee6-7762b6bdd3d1) conn=[lab] fp=[lab]
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy
+[server] world lock released world=anarchy pid=19594
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] world lock acquired world=anarchy mode=anarchy pid=19594 port=0
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] database: disabled
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] FC_OPERATORS ignored 1 nickname entry. The allowlist accepts player ids only. See docs/PERMISSIONS.md
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] chunk loaded: 9 around spawn
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] world created: anarchy at /tmp/fc-minecart-occupancy-KHBKuD/anarchy
+[server] Fresh procedural Anarchy world. Browser IndexedDB is not imported. To bake frontier_spawn2.schem: npm run server:import -- --schem --force
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] player joined: Ada (228f05cf-d5b5-4346-a32a-182d996a6bc0) conn=[lab] fp=[lab]
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] world saved
+
+stdout | tests/server/minecart-occupancy.test.ts > Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled
+[server] world lock released world=anarchy pid=19594
+
+ ✓ tests/server/minecart-occupancy.test.ts (5 tests) 5402ms
+   ✓ Anarchy minecart occupancy and per-cart control > rejects a second passenger in the same cart and frees the seat on exit  1774ms
+   ✓ Anarchy minecart occupancy and per-cart control > gives each occupied cart its own rider input in one physics tick  1285ms
+   ✓ Anarchy minecart occupancy and per-cart control > releases occupancy on disconnect so another player can board immediately  788ms
+   ✓ Anarchy minecart occupancy and per-cart control > rejects switching carts without exiting and repairs duplicate occupancy  1045ms
+   ✓ Anarchy minecart occupancy and per-cart control > force-releases on death even if vehicleExit is cancelled  508ms
+ ✓ tests/build-compatibility.test.ts (2 tests) 7ms
+
+ Test Files  8 passed (8)
+      Tests  78 passed (78)
+   Start at  15:13:23
+   Duration  40.21s (transform 10.63s, setup 7.68s, collect 22.96s, tests 41.68s, environment 6ms, prepare 2.07s)
+

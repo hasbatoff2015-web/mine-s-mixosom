@@ -1,0 +1,11 @@
+
+> frontier-cubes-alpha@0.1.0 pretypecheck:server
+> node scripts/generate-player-skins.mjs
+
+[player-skins] 65 PNG, 64 player, 1 npc, 0 ambiguous model
+[player-skins] rarity metadata covers 64 player skins
+[player-skins] unchanged /workspace/worktrees/multiplayer-scalability-300/src/player/appearance/generatedPlayerSkins.ts
+
+> frontier-cubes-alpha@0.1.0 typecheck:server
+> tsc --noEmit -p tsconfig.server.json
+

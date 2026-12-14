@@ -1,0 +1,5 @@
+
+> frontier-cubes-alpha@0.1.0 check:boundaries
+> node scripts/check-import-boundaries.mjs
+
+Import boundaries OK (shared sim ↛ three/DOM persistence/rendering; server ↛ three/rendering).

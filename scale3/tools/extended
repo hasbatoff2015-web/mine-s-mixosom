@@ -1,0 +1,10 @@
+ulimit -c 0
+while ! grep -Eq '^trio-.* 0' $B/dedicated.log 2>/dev/null;do
+ if grep -Eq '^origin-pvp300 [0-9]' $H/runs;then sleep 18;break;fi
+ sleep 4
+done
+for n in 200 300;do
+ if [ -f "$B/ws/origin-daily$n.json" ];then continue;fi
+ KEY=retry NODE_OPTIONS=--max-old-space-size=1400 bash $H/run origin daily:$n
+done
+echo extended-ok >>$H/runs

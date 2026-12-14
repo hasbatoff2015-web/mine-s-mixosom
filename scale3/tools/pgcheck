@@ -1,0 +1,11 @@
+set -eu
+bin=$D/postgres/package/native/bin
+tmp=$(mktemp -d /tmp/ledger-XXXXXX)
+"$bin/initdb" -D "$tmp/data" --locale=C --encoding=UTF8 -U scale -A trust >$H/pginit 2>&1 || { tail $H/pginit;exit 1; }
+"$bin/pg_ctl" -D "$tmp/data" -o "-h '' -k $tmp -p 25465" -l "$tmp/local.log" -w start || { tail "$tmp/local.log";exit 1; }
+trap '"$bin/pg_ctl" -D "$tmp/data" -m fast -w stop' EXIT
+export FC_TEST_DATABASE_URL="postgresql://scale@localhost:25465/postgres?host=$tmp"
+node --input-type=module -e 'import pg from "pg";const client=new pg.Client({connectionString:process.env.FC_TEST_DATABASE_URL});await client.connect();await client.query("create database scale_test");await client.end()'
+export FC_TEST_DATABASE_URL="postgresql://scale@localhost:25465/scale_test?host=$tmp"
+node_modules/.bin/vitest run tests/server/megacoin-gameplay.integration.test.ts --maxWorkers=1 --minWorkers=1 >$B/postgres.log 2>&1 || { tail -23 $B/postgres.log;exit 1; }
+tail -8 $B/postgres.log

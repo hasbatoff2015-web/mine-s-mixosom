@@ -1,0 +1,672 @@
+[
+  {
+    "report": {
+      "alpha": 0,
+      "control": 32,
+      "old": 0,
+      "new": 32,
+      "server": 32,
+      "newOnly": 32,
+      "oldOnly": 0,
+      "maxOld": 0.6926412753775804,
+      "maxNew": 0
+    },
+    "rows": [
+      {
+        "command": 21,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.544606832612007,
+        "afterError": 0
+      },
+      {
+        "command": 23,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6798656342853544,
+        "afterError": 0
+      },
+      {
+        "command": 25,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6915912232101074,
+        "afterError": 0
+      },
+      {
+        "command": 27,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6920553528297207,
+        "afterError": 0
+      },
+      {
+        "command": 29,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6922045610334038,
+        "afterError": 0
+      },
+      {
+        "command": 31,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6923920980801234,
+        "afterError": 0
+      },
+      {
+        "command": 33,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6925161675623763,
+        "afterError": 0
+      },
+      {
+        "command": 35,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6925817026302805,
+        "afterError": 0
+      },
+      {
+        "command": 37,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926134898211032,
+        "afterError": 0
+      },
+      {
+        "command": 39,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926284133007341,
+        "afterError": 0
+      },
+      {
+        "command": 41,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926353365965813,
+        "afterError": 0
+      },
+      {
+        "command": 43,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926385354364039,
+        "afterError": 0
+      },
+      {
+        "command": 45,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926400115482014,
+        "afterError": 0
+      },
+      {
+        "command": 47,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.692640692455462,
+        "afterError": 0
+      },
+      {
+        "command": 49,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926410065176378,
+        "afterError": 0
+      },
+      {
+        "command": 51,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926411513725613,
+        "afterError": 0
+      },
+      {
+        "command": 53,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412181835885,
+        "afterError": 0
+      },
+      {
+        "command": 55,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412489985717,
+        "afterError": 0
+      },
+      {
+        "command": 57,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.692641263211213,
+        "afterError": 0
+      },
+      {
+        "command": 59,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.692641269766437,
+        "afterError": 0
+      },
+      {
+        "command": 61,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412727898666,
+        "afterError": 0
+      },
+      {
+        "command": 63,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412741843465,
+        "afterError": 0
+      },
+      {
+        "command": 65,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.69264127482751,
+        "afterError": 0
+      },
+      {
+        "command": 67,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412751241563,
+        "afterError": 0
+      },
+      {
+        "command": 69,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412752609753,
+        "afterError": 0
+      },
+      {
+        "command": 71,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412753240777,
+        "afterError": 0
+      },
+      {
+        "command": 73,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412753531846,
+        "afterError": 0
+      },
+      {
+        "command": 75,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412753666077,
+        "afterError": 0
+      },
+      {
+        "command": 77,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412753728023,
+        "afterError": 0
+      },
+      {
+        "command": 79,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.692641275375656,
+        "afterError": 0
+      },
+      {
+        "command": 81,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412753769731,
+        "afterError": 0
+      },
+      {
+        "command": 83,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.6926412753775804,
+        "afterError": 0
+      }
+    ]
+  },
+  {
+    "report": {
+      "alpha": 0.6666666666666666,
+      "control": 32,
+      "old": 0,
+      "new": 32,
+      "server": 32,
+      "newOnly": 32,
+      "oldOnly": 0,
+      "maxOld": 0.4620696310283935,
+      "maxNew": 0
+    },
+    "rows": [
+      {
+        "command": 21,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.3889755938324819,
+        "afterError": 0
+      },
+      {
+        "command": 23,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.45604557054074046,
+        "afterError": 0
+      },
+      {
+        "command": 25,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.46152435986859036,
+        "afterError": 0
+      },
+      {
+        "command": 27,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4617063039482719,
+        "afterError": 0
+      },
+      {
+        "command": 29,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4618061011215826,
+        "afterError": 0
+      },
+      {
+        "command": 31,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.46192196727414764,
+        "afterError": 0
+      },
+      {
+        "command": 33,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4619960779033325,
+        "afterError": 0
+      },
+      {
+        "command": 35,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.46203471995730294,
+        "afterError": 0
+      },
+      {
+        "command": 37,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620533679085183,
+        "afterError": 0
+      },
+      {
+        "command": 39,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620621059698992,
+        "afterError": 0
+      },
+      {
+        "command": 41,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620661569773008,
+        "afterError": 0
+      },
+      {
+        "command": 43,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620680282904322,
+        "afterError": 0
+      },
+      {
+        "command": 45,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620688917550867,
+        "afterError": 0
+      },
+      {
+        "command": 47,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.462069290050717,
+        "afterError": 0
+      },
+      {
+        "command": 49,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.46206947376008684,
+        "afterError": 0
+      },
+      {
+        "command": 51,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620695584922827,
+        "afterError": 0
+      },
+      {
+        "command": 53,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.46206959757306043,
+        "afterError": 0
+      },
+      {
+        "command": 55,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620696155981286,
+        "afterError": 0
+      },
+      {
+        "command": 57,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620696239117407,
+        "afterError": 0
+      },
+      {
+        "command": 59,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.46206962774618426,
+        "afterError": 0
+      },
+      {
+        "command": 61,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.46206962951472563,
+        "afterError": 0
+      },
+      {
+        "command": 63,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620696303304186,
+        "afterError": 0
+      },
+      {
+        "command": 65,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.46206963070663293,
+        "afterError": 0
+      },
+      {
+        "command": 67,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620696308801544,
+        "afterError": 0
+      },
+      {
+        "command": 69,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620696309601843,
+        "afterError": 0
+      },
+      {
+        "command": 71,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.46206963099709636,
+        "afterError": 0
+      },
+      {
+        "command": 73,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.46206963101412146,
+        "afterError": 0
+      },
+      {
+        "command": 75,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620696310219742,
+        "afterError": 0
+      },
+      {
+        "command": 77,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620696310255975,
+        "afterError": 0
+      },
+      {
+        "command": 79,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620696310272692,
+        "afterError": 0
+      },
+      {
+        "command": 81,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620696310280365,
+        "afterError": 0
+      },
+      {
+        "command": 83,
+        "control": true,
+        "old": false,
+        "oldServer": false,
+        "next": true,
+        "server": true,
+        "beforeError": 0.4620696310283935,
+        "afterError": 0
+      }
+    ]
+  }
+]

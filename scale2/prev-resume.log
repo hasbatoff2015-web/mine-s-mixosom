@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 /tmp/ms2/old
+
+ ✓ tests/lighting-scheduler.test.ts (19 tests | 17 skipped) 3319ms
+   ✓ lighting scheduler flood skip > processLighting resumes a near flood owner instead of stopping at other blocked jobs  1426ms
+   ✓ halo lighting dependencies > preempts a distant in-progress flood when a near unlock job is waiting  1890ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 17 skipped (19)
+   Start at  18:46:50
+   Duration  6.41s (transform 1.86s, setup 1.71s, collect 790ms, tests 3.32s, environment 0ms, prepare 176ms)
+

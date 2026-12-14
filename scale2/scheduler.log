@@ -1,0 +1,73 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+ ❯ tests/lighting-edit-queue.test.ts (8 tests | 1 failed) 12506ms
+   ✓ edit light queue > documents that the removed 80 ms quiet hold blocks a 20 TPS stream 13ms
+   ✓ edit light queue > coalesces overlapping edits and keeps distant edits apart 15ms
+   ✓ edit light queue > keeps mesh light on the last commit while a new edit arrives mid-flood  1927ms
+   × edit light queue > commits during a 20 TPS edit stream at 60 FPS and at 30 FPS 6645ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ edit light queue > still commits while edits arrive at 30 FPS  1061ms
+   ✓ edit light queue > propagates a deferred source across cardinal and diagonal chunk borders  717ms
+   ✓ edit light queue > does not relight every loaded chunk for edits inside one chunk  2078ms
+   ✓ edit light queue > leaves immediate server lighting off the deferred queue 40ms
+ ❯ tests/lighting-scheduler.test.ts (19 tests | 1 failed) 23183ms
+   ✓ lighting scheduler flood skip > blocked head + ready second: ready job is taken 4ms
+   ✓ lighting scheduler flood skip > 70 blocked + 1 ready still runs the ready job 0ms
+   ✓ lighting scheduler flood skip > processLighting resumes a near flood owner instead of stopping at other blocked jobs  938ms
+   ✓ lighting scheduler flood skip > keeps blocked jobs pending instead of dropping them  695ms
+   ✓ halo lighting dependencies > does not require neighbor light to compute a chunk’s own lighting 22ms
+   ✓ halo lighting dependencies > mesh context waits on unlit neighbors, which is a DAG not a cycle  303ms
+   ✓ halo lighting dependencies > A→B→C mesh wait resolves by lighting the ready leaf  387ms
+   ✓ halo lighting dependencies > nearest wanted dependency outranks a distant halo unlit chunk 90ms
+   ✓ halo lighting dependencies > preempts a distant in-progress flood when a near unlock job is waiting  1608ms
+   ✓ halo lighting dependencies > skips obsolete unlit chunks outside the generate radius  822ms
+   ✓ halo lighting dependencies > clears an orphaned flood mutex after prune  495ms
+   ✓ halo lighting dependencies > drops an obsolete flood owner outside generate radius so nearby lighting can run  1060ms
+   ✓ lighting scheduler production path / regressions > wanted set at render radius 6 is 13×13 0ms
+   ✓ lighting scheduler production path / regressions > sliced lighting still finishes a yielded chunk without a 30 ms slice 34ms
+   ✓ lighting scheduler production path / regressions > torch still crosses a chunk border after scheduler changes 80ms
+   ✓ lighting scheduler production path / regressions > flat skylight still matches across a chunk border 43ms
+   ✓ lighting scheduler production path / regressions > rapid interior breaks still collapse onto one pending mesh job  699ms
+   × lighting scheduler production path / regressions > radius-6 sliced-light flight keeps near wanted holes well below tens of seconds 15887ms
+     → Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   ✓ lighting scheduler production path / regressions > flood-blocked jobs are skipped, not treated as a stop 0ms
+ ✓ tests/lighting-physics-interaction.test.ts (8 tests) 689ms
+   ✓ lighting, physics and interaction polish > propagates torch block light to neighbouring air and keeps occluded cells dark  319ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/lighting-edit-queue.test.ts > edit light queue > commits during a 20 TPS edit stream at 60 FPS and at 30 FPS
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/lighting-edit-queue.test.ts:148:3
+    146|   });
+    147| 
+    148|   it('commits during a 20 TPS edit stream at 60 FPS and at 30 FPS', ()…
+       |   ^
+    149|     expect(WORLD_LIGHT_BUDGET_MS).toBe(2);
+    150|     const reference = preparePlatform('queue-stream');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/lighting-scheduler.test.ts > lighting scheduler production path / regressions > radius-6 sliced-light flight keeps near wanted holes well below tens of seconds
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/lighting-scheduler.test.ts:316:3
+    314|   });
+    315| 
+    316|   it('radius-6 sliced-light flight keeps near wanted holes well below …
+       |   ^
+    317|     const result = runStreamingPath(new VoxelWorld('light-r6-fly'), {
+    318|       policy: 'fair',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 1 passed (3)
+      Tests  2 failed | 33 passed (35)
+   Start at  18:47:37
+   Duration  45.04s (transform 3.90s, setup 3.40s, collect 2.86s, tests 36.38s, environment 1ms, prepare 692ms)
+

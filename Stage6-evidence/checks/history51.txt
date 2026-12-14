@@ -1,0 +1,32 @@
+7a688a87 fix(anim): slow the step cycle to 2.4 radians per block
+009371a4 fix(move): set default ground speed to 5.612 blocks per second
+7bc361fc fix(anim): read movement epoch from snapshots without assuming spawn info
+0de83a0a docs(pvp): record stage 5 gait and the stage 4 follow-up fixes
+4a3a9ecc feat(anim): distance-based gait with strafe, backpedal, and limited body yaw
+c3e5ef0b fix(pvp): require positive damage, drop stale feedback, and stop false absorption hurts
+342933f0 test,docs(pvp): add Stage 4 game feel integration checks and technical report
+254a17db feat(pvp): align remote hurt flash with knockback, deduplicate audio, and add authoritative crit sparks
+3eeeb0f8 feat(pvp): authoritative combat result classification and actionSeq correlation
+e333d7bd feat(pvp): immediate render-frame local swing and smooth high-CPS cadence
+8c17e371 test,diag(pvp): add combat game feel diagnostics and regression baselines
+7b4749e3 Document stage 3 network timing, combat verification and measured tradeoffs
+47f0333d Assert the startup playback clock separately from the only received pose
+b5930bf2 Release pending framed attacks as soon as input compaction removes their eye bracket
+0107be09 Use the partial snapshot fixture convention for coalesced skip notifications
+c5881a38 Validate PvP clicks on the first frame and wait for the exact next movement boundary before execution
+8dec8ca3 Adapt remote playback rate and verify projected melee picks against authoritative sample anchors
+cef4939a fix(prediction): retain exact one-shot skip spans across batched player states
+65dc2c39 docs(pvp): report stage two registration, timing regressions and reproduction
+fc4fcf4d fix(server): preserve movement compaction under pending melee load
+794cc380 test(server): cover framed PvP over WebSocket, stale commands, reach, LOS and modes
+54ff7120 test(pvp): verify flicks and touch projection and limit online swings to live clicks
+1a939823 fix(server): reconstruct melee eyes on adjacent live commands and enforce strict wire checks
+59917a56 fix(pvp): pick from the presented eye before advancing the scene and send each click once
+fef0c7d5 feat(input): capture individual mouse and touch edges in a bounded melee queue
+db924e99 test(pvp): reproduce fixed-step eye drift and correlate bounded click diagnostics
+f9995be4 fix(pvp): harden diagnostics accounting and pending melee gamemode invariants
+c13ef1d8 docs: record PvP modernization stage 1 state and report
+984de265 fix(pvp): validate attacker and target lifecycle on pending melee execution
+f3ce5cf0 fix(pvp): align client remote player crouch hitbox with server rewind
+d0618e68 fix(pvp): sync meleeKnockback in authoritative snapshot and prediction
+121ccbf6 test,diag: fix classic combat InputManager fixture and add PvP session diagnostics

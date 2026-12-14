@@ -1,0 +1,5 @@
+a92c12f10df83eda12d5acfdd642775fa260a115 Report CPU profiles, equivalent-work checks and 900-client capacity limits
+4d4efb3fd0c4b711ac6ddeabdaba375b901580b2 Profile active WebSocket workloads and benchmark deterministic terrain workers
+eaee2202928f4bfa580839f329cc523c508e5192 Reuse serialized local transaction history across synchronous saves
+1cffcf80c65431047b4b5d417894f4f85debf4ac Share v5 timing across recipients and commit validated pose deltas in place
+7c7c615428eb3a2578fa23747db1d3d37b1c42f8 Bound synchronous server light scans with invalidated per-column ranges

@@ -1,0 +1,45 @@
+
+ RUN  v3.2.7 /workspace/worktrees/multiplayer-scalability-300
+
+ ❯ tests/lighting-scheduler.test.ts (19 tests | 1 failed | 17 skipped) 2493ms
+   ↓ lighting scheduler flood skip > blocked head + ready second: ready job is taken
+   ↓ lighting scheduler flood skip > 70 blocked + 1 ready still runs the ready job
+   × lighting scheduler flood skip > processLighting resumes a near flood owner instead of stopping at other blocked jobs 1154ms
+     → expected 4 to be greater than 4
+   ↓ lighting scheduler flood skip > keeps blocked jobs pending instead of dropping them
+   ↓ halo lighting dependencies > does not require neighbor light to compute a chunk’s own lighting
+   ↓ halo lighting dependencies > mesh context waits on unlit neighbors, which is a DAG not a cycle
+   ↓ halo lighting dependencies > A→B→C mesh wait resolves by lighting the ready leaf
+   ↓ halo lighting dependencies > nearest wanted dependency outranks a distant halo unlit chunk
+   ✓ halo lighting dependencies > preempts a distant in-progress flood when a near unlock job is waiting  1335ms
+   ↓ halo lighting dependencies > skips obsolete unlit chunks outside the generate radius
+   ↓ halo lighting dependencies > clears an orphaned flood mutex after prune
+   ↓ halo lighting dependencies > drops an obsolete flood owner outside generate radius so nearby lighting can run
+   ↓ lighting scheduler production path / regressions > wanted set at render radius 6 is 13×13
+   ↓ lighting scheduler production path / regressions > sliced lighting still finishes a yielded chunk without a 30 ms slice
+   ↓ lighting scheduler production path / regressions > torch still crosses a chunk border after scheduler changes
+   ↓ lighting scheduler production path / regressions > flat skylight still matches across a chunk border
+   ↓ lighting scheduler production path / regressions > rapid interior breaks still collapse onto one pending mesh job
+   ↓ lighting scheduler production path / regressions > radius-6 sliced-light flight keeps near wanted holes well below tens of seconds
+   ↓ lighting scheduler production path / regressions > flood-blocked jobs are skipped, not treated as a stop
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/lighting-scheduler.test.ts > lighting scheduler flood skip > processLighting resumes a near flood owner instead of stopping at other blocked jobs
+AssertionError: expected 4 to be greater than 4
+ ❯ tests/lighting-scheduler.test.ts:76:34
+     74|     const stats = counters();
+     75|     world.processLighting(2, 8, 8, stats);
+     76|     expect(near.blockScanCursor).toBeGreaterThan(cursorBefore);
+       |                                  ^
+     77|     expect(stats.attempted).toBeGreaterThan(0);
+     78|     expect(stats.yielded + stats.completed).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed | 17 skipped (19)
+   Start at  18:46:42
+   Duration  6.79s (transform 2.52s, setup 2.77s, collect 906ms, tests 2.49s, environment 0ms, prepare 152ms)
+

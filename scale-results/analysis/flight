@@ -1,0 +1,8 @@
+while [ "$(tail -1 $D/build-status|cut -d' ' -f2)" = start ]; do sleep 3;done
+for name in flightMain flight;do
+ cd "$W"
+ if [ "$name" = flightMain ];then cd "$D/main"; fi
+ node_modules/.bin/vitest run --maxWorkers=1 --minWorkers=1 --reporter=default --reporter=json --outputFile.json="$D/$name.json" tests/server/tick-load-flight.test.ts >"$D/$name.log" 2>&1
+ echo "$name $?" >>$D/retries
+ grep -E 'expected|passed|failed' $D/$name.log|head -4|cut -c1-127
+done
