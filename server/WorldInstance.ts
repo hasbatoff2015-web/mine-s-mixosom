@@ -987,6 +987,7 @@ export class WorldInstance {
       (line) => serverLog(line),
     );
     this.world = new VoxelWorld(config.worldSeed);
+    this.world.indexLightColumns = true;
     this.world.onFurnaceLitChanged = (change) => {
       this.pendingFurnaceLit.push({ ...change, dimension: 'overworld' });
     };
@@ -1015,6 +1016,7 @@ export class WorldInstance {
       return players;
     };
     this.netherWorld = new VoxelWorld(config.worldSeed, 'nether');
+    this.netherWorld.indexLightColumns = true;
     this.netherWorld.onFurnaceLitChanged = (change) => {
       this.pendingFurnaceLit.push({ ...change, dimension: 'nether' });
     };

@@ -257,6 +257,13 @@ function write(state: LightState, entry: Entry, index: number, value: number, ch
   if (previous !== value) touch(state, entry, index, channel);
   if (values[index] === value) return;
   values[index] = value;
+  if (channel === 'sky' && value > 0 && entry.chunk.lightSpans) {
+    // Lateral spill can only lower this bound until the next direct pass.
+    const { darkBelow: bottom, clearAbove } = entry.chunk.lightSpans;
+    const column = index % COLUMNS;
+    if (clearAbove[column] === 1) clearAbove[column] = 2;
+    bottom[column] = Math.min(bottom[column]!, Math.floor(index / COLUMNS));
+  }
   if (channel === 'block' && value > 0) entry.chunk.blockLightTop = Math.max(entry.chunk.blockLightTop, Math.floor(index / COLUMNS));
 }
 function changedBorders(pages: LightPages | undefined, chunk: Chunk, sky: boolean): number {
@@ -422,10 +429,23 @@ function fillColumn(chunk: Chunk, x: number, z: number, state?: LightState): voi
   const entry = state ? entryFor(state, chunk) : undefined;
   const column = z * CHUNK_SIZE + x;
   const storedEnd = (chunk.skyStoredHeights[column] || chunk.occupancyTop + 1) * COLUMNS;
-  for (let index = chunk.scanMaxY() * COLUMNS + column; index >= 0; index -= COLUMNS) {
+  const spans = chunk.lightSpans;
+  const top = chunk.scanMaxY() + 1;
+  const savedFloor = spans?.darkBelow[column] ?? 0;
+  // Above the highest filter every stored voxel already has direct level
+  // 15. A write to this column, growth or a pinned flood forbids reuse.
+  const start = spans?.clearAbove[column] && chunk.skyStoredHeights[column] === top && !state?.blockView
+    ? chunk.skyFilterHeights[column]!
+    : top;
+  // Clean direct columns have no lateral values to erase. Still seed
+  // them below, since a changed neighbor may now need their light.
+  if (spans?.clearAbove[column] === 1 && chunk.skyStoredHeights[column] === top && !state?.blockView) return;
+  let floor = 0;
+  for (let index = (start - 1) * COLUMNS + column; index >= 0; index -= COLUMNS) {
     // Direct light cannot recover below an opaque cell. Clear any old
     // lateral spill, including implicit sky above a previous stored extent.
     if (sky === 0) {
+      if (index < savedFloor * COLUMNS && index < storedEnd) break;
       if (state && entry) {
         if (index >= storedEnd || chunk.skyLight[index]) write(state, entry, index, 0, 'sky');
       } else chunk.skyLight[index] = 0;
@@ -434,9 +454,14 @@ function fillColumn(chunk: Chunk, x: number, z: number, state?: LightState): voi
     const attenuation = FILTER[viewedBlock(state, chunk, index)]!;
     if (attenuation > 0 && filterHeight === 0) filterHeight = Math.floor(index / COLUMNS) + 1;
     if (attenuation === 16) sky = 0;
+    if (sky <= attenuation) floor = Math.floor(index / COLUMNS) + (sky === 0 ? 1 : 0);
     if (state && entry) write(state, entry, index, sky, 'sky');
     else chunk.skyLight[index] = sky;
     sky = Math.max(0, sky - attenuation);
+  }
+  if (spans) {
+    spans.darkBelow[column] = floor;
+    spans.clearAbove[column] = state?.blockView ? 0 : 1;
   }
   chunk.skyFilterHeights[z * CHUNK_SIZE + x] = filterHeight;
   chunk.skyStoredHeights[z * CHUNK_SIZE + x] = chunk.scanMaxY() + 1;
@@ -462,6 +487,7 @@ function seedSkyColumn(state: LightState, entry: Entry, column: number): void {
   const chunk = entry.chunk;
   let maxY = chunk.skyFilterHeights[column]!;
   let boundary = false;
+  let low = chunk.lightSpans?.darkBelow[column] ?? 0;
   // Sky membership only depends on X/Z. Resolve each horizontal neighbor
   // once per column and preserve direction order throughout this sweep.
   const neighbors = state.skyNeighbors;
@@ -476,10 +502,14 @@ function seedSkyColumn(state: LightState, entry: Entry, column: number): void {
     const external = state.region ? !inside(state, other, at, true) : other.chunk !== chunk;
     boundary ||= external;
     if (!other.chunk.skyReady && (!state.region || external)) continue;
-    if (external) externalMask |= 1 << count;
+    if (external) {
+      externalMask |= 1 << count;
+      low = Math.min(low, other.chunk.lightSpans?.darkBelow[at] ?? 0);
+    }
     neighbors[count++] = packed;
   }
-  for (let index = column; index < Math.min(WORLD_HEIGHT, maxY) * COLUMNS; index += COLUMNS) {
+  // Below low neither this column nor any exterior donor has light.
+  for (let index = low * COLUMNS + column; index < Math.min(WORLD_HEIGHT, maxY) * COLUMNS; index += COLUMNS) {
     let value = chunk.skyLightAtIndex(index);
     if (value <= 1 && !boundary) continue;
     const filter = FILTER[viewedBlock(state, chunk, index)]!;
@@ -503,12 +533,16 @@ function seedSkyColumn(state: LightState, entry: Entry, column: number): void {
 }
 function seedBlockColumn(state: LightState, entry: Entry, column: number): void {
   const minY = Math.max(0, Math.ceil(state.region?.minY ?? 0));
-  let top = Math.max(entry.chunk.scanMaxY(), entry.chunk.blockLightTop);
+  let lightTop = entry.chunk.blockLightTop;
   for (const dir of HORIZONTAL) {
     const packed = neighbor(state, entry, column, dir);
-    if (packed >= 0) top = Math.max(top, state.entries[packed >>> SLOT_SHIFT]!.chunk.blockLightTop);
+    if (packed >= 0) lightTop = Math.max(lightTop, state.entries[packed >>> SLOT_SHIFT]!.chunk.blockLightTop);
   }
-  const maxY = Math.min(top, Math.floor(state.region?.maxY ?? WORLD_HEIGHT - 1));
+  // Block clear has already planted every emitter. Neither a source nor
+  // an incoming neighbor can exist above the high water mark plus one.
+  if (entry.chunk.lightSpans && minY > lightTop + 1) return;
+  const top = Math.max(entry.chunk.scanMaxY(), lightTop);
+  const maxY = Math.min(top, entry.chunk.lightSpans ? lightTop + 1 : top, Math.floor(state.region?.maxY ?? WORLD_HEIGHT - 1));
   const x = entry.chunk.x * CHUNK_SIZE + column % CHUNK_SIZE;
   const z = entry.chunk.z * CHUNK_SIZE + Math.floor(column / CHUNK_SIZE);
   const minX = state.region?.minX ?? entry.chunk.x * CHUNK_SIZE;
@@ -627,14 +661,30 @@ function continueWork(state: LightState, deadline?: number): boolean {
         const entry = entryFor(state, chunk);
         if (!inside(state, entry, column, true)) continue;
         lightFrameStats.columns += 1;
+        if (state.world.indexLightColumns && !chunk.lightSpans) {
+          chunk.lightSpans = {
+            darkBelow: new Uint16Array(COLUMNS),
+            clearAbove: new Uint8Array(COLUMNS),
+            noSourceFrom: new Uint16Array(COLUMNS).fill(WORLD_HEIGHT),
+          };
+        }
         if (state.phase === 'sky-clear') fillColumn(chunk, column % CHUNK_SIZE, Math.floor(column / CHUNK_SIZE), state);
         else if (state.phase === 'sky-seed') seedSkyColumn(state, entry, column);
         else if (state.phase === 'block-clear') {
           const minY = Math.max(0, Math.ceil(state.region?.minY ?? 0));
           const maxY = Math.min(Math.max(chunk.scanMaxY(), chunk.blockLightTop), Math.floor(state.region?.maxY ?? WORLD_HEIGHT - 1));
-          for (let y = minY; y <= maxY; y += 1) {
-            const index = y * COLUMNS + column;
-            write(state, entry, index, emissionAt(state, entry, index), 'block');
+          const bounds = chunk.lightSpans?.noSourceFrom;
+          const cached = bounds && !state.blockView && !state.emissionView;
+          if (!cached || minY < bounds[column]! || minY <= chunk.blockLightTop) {
+            let from = minY;
+            for (let y = minY; y <= maxY; y += 1) {
+              const index = y * COLUMNS + column;
+              const level = emissionAt(state, entry, index);
+              // A furnace can ignite without replacing its voxel.
+              if (level || chunk.blocks[index] === BlockId.Furnace) from = y + 1;
+              write(state, entry, index, level, 'block');
+            }
+            if (cached && maxY >= chunk.scanMaxY()) bounds[column] = from;
           }
           if (state.initial) state.initial.blockScanCursor = state.cursor;
         } else seedBlockColumn(state, entry, column);

@@ -324,6 +324,8 @@ export class VoxelWorld {
    * Server/tests leave false so `setBlock` relights before returning.
    */
   deferredLighting = false;
+  /** Only the headless synchronous world opts in. */
+  indexLightColumns = false;
   /**
    * Authoritative servers subscribe here to batch/dedupe resulting voxel writes
    * (fluids, TNT, support, furnaces) without a second world representation.

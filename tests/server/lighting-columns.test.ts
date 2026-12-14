@@ -1,0 +1,40 @@
+import { createHash } from 'node:crypto';
+import { expect, it } from 'vitest';
+import { BlockId } from '../../src/blocks';
+import { VoxelWorld } from '../../src/world/World';
+
+function digest(world: VoxelWorld) {
+  const hash = createHash('sha256');
+  for (const c of world.chunks.values()) {
+    hash.update(c.skyLight).update(c.blockLight).update(c.skyFilterHeights).update(c.skyStoredHeights);
+    hash.update(JSON.stringify([c.lightVersion, c.blockLightTop, c.skyReady, c.lightingReady]));
+  }
+  return hash.digest('hex');
+}
+
+it.each(['overworld', 'nether'] as const)('preserves %s light after spill, growth and source changes', dimension => {
+  const control = new VoxelWorld('columns', dimension);
+  const indexed = new VoxelWorld('columns', dimension);
+  indexed.indexLightColumns = true;
+  function compare(edit: (world: VoxelWorld) => void) {
+    edit(control);
+    edit(indexed);
+    expect(digest(indexed)).toEqual(digest(control));
+  }
+  compare(w => {
+    for (const x of [-1, 0, 1]) w.ensureChunkLighting(w.getChunk(x, 0, true)!);
+    w.getChunk(0, -1, true);
+  });
+  compare(w => w.setBlock(-1, 120, 0, BlockId.Furnace));
+  for (const burning of [true, false, true]) {
+    compare(w => w.applyFurnaceLit(-1, 120, 0, burning));
+    compare(w => w.setBlock(0, 120, 0, burning ? BlockId.Stone : BlockId.Air));
+  }
+  compare(w => w.ensureChunkLighting(w.getChunk(0, -1, true)!));
+  for (const y of [255, 254, 121, 93, 60, 5, 0]) {
+    compare(w => w.setBlock(15, y, 0, BlockId.Torch));
+    compare(w => w.setBlock(16, y, 0, BlockId.Glass));
+    compare(w => w.setBlock(15, y, 0, BlockId.Stone));
+    compare(w => w.setBlock(15, y, 0, BlockId.Air));
+  }
+}, 30000);
