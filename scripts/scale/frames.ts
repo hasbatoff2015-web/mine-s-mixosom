@@ -106,6 +106,8 @@ for (const mode of ['json', 'tuple', 'binary40', 'binary400'])
       return zip ? deflateRawSync(b, { level: 1 }) : b;
     };
     const buffers = frames.map((_, i) => encode(i));
+    if (process.argv[4] && mode === 'binary400' && !zip)
+      writeFileSync(process.argv[4], JSON.stringify(buffers.map((b) => b.toString('base64'))));
     function read(check: boolean) {
       const stream = new PlayerStreamDecoder(),
         bin = new PoseFrameDecoder();

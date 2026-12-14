@@ -42,20 +42,72 @@ const stepKeys = [
   'meleeKnockback',
 ];
 
-function packTrace(rows: readonly object[] | undefined, keys: string[]) {
-  return rows?.map((row) => {
-    const values = keys.map((k) => (row as Record<string, unknown>)[k]);
-    // Preserve version-specific extensions and optional values verbatim.
-    return Object.keys(row).length === keys.length && !values.includes(undefined) ? values : row;
+// These tuples only replace an exact shape. Optional extensions keep their
+// names, so omitted, null and false values remain distinguishable.
+const ownerKeys =
+  'id name x y z yaw pitch vx vy vz health gamemode sneaking sprinting onGround selectedSlot presentation equipment invisible onFire hunger armor dead dimension inputSeq ackCommandSeq flying meleeKnockback meleeKnockbackSeq movementEpoch appliedTicks appliedSteps session netTiming'.split(
+    ' ',
+  );
+const sessionKeys =
+  'tokenFp connectionId joinCount resumeCount activeSockets lastInputConn inputGapMs inputPackets commandQueue pendingMelee commandQueueOverload commandQueueCompacted lastInputSeq appliedCommandSeq'.split(
+    ' ',
+  );
+const clockKeys =
+  'physicsTps snapGen snapSent droppedTicks elapsedMs accumulatorMs physicsTicksThisLoop latenessMs callbackMs eldMean eldP95 eldP99 eldMax tickWallMs entities blockChanges chunkSends chunkGens inputGapMs inputPackets'.split(
+    ' ',
+  );
+const visualKeys =
+  'mining heldItemId offhandItemId bowCharge foodUseProgress swordBlocking bedRest swingSeq armor hurtSeq emote emoteSeq'.split(
+    ' ',
+  );
+
+function packObject(row: object | undefined, keys: string[]) {
+  if (!row) return row;
+  const record = row as Record<string, unknown>;
+  const values: unknown[] = [];
+  for (const key of keys) {
+    const value = record[key];
+    if (value === undefined) return row;
+    values.push(value);
+  }
+  let fields = 0;
+  for (const k in record) if (record[k] !== undefined) fields++;
+  return fields === keys.length ? values : row;
+}
+function unpackObject(row: any, keys: string[]) {
+  if (!Array.isArray(row)) return row;
+  if (row.length !== keys.length) throw Error('tuple width');
+  const expanded: Record<string, unknown> = {};
+  for (let i = 0; i < keys.length; i++) expanded[keys[i]!] = row[i];
+  return expanded;
+}
+function packInputs(rows: PlayerSnapshot['appliedTicks']) {
+  return rows?.map((r) => {
+    if (Object.keys(r).length !== inputKeys.length || !inputKeys.every((k) => Object.hasOwn(r, k))) return r;
+    const flags =
+      +r.jump + 2 * +r.sneak + 4 * +r.descend + 8 * +r.flySprint + 16 * +r.flying + 32 * +r.onGround;
+    return [r.tick, r.seq, r.forward, r.right, r.y, r.vy, flags];
   });
 }
-function unpackTrace(rows: any[], keys: string[]) {
-  return rows.map((row) => {
-    if (!Array.isArray(row)) return row;
-    if (row.length !== keys.length) throw Error('trace width');
-    const expanded: Record<string, unknown> = {};
-    for (let i = 0; i < keys.length; i++) expanded[keys[i]!] = row[i];
-    return expanded;
+function unpackInputs(rows: any[]) {
+  return rows.map((r) => {
+    if (!Array.isArray(r)) return r;
+    const [tick, seq, forward, right, y, vy, f] = r;
+    if (r.length !== 7 || !Number.isInteger(f) || f < 0 || f > 63) throw Error('input flags');
+    return {
+      tick,
+      seq,
+      forward,
+      right,
+      y,
+      vy,
+      jump: !!(f & 1),
+      sneak: !!(f & 2),
+      descend: !!(f & 4),
+      flySprint: !!(f & 8),
+      flying: !!(f & 16),
+      onGround: !!(f & 32),
+    };
   });
 }
 export function frameHeader(
@@ -67,11 +119,20 @@ export function frameHeader(
 ) {
   const local = {
     ...own,
-    appliedTicks: packTrace(own.appliedTicks, inputKeys),
-    appliedSteps: packTrace(own.appliedSteps, stepKeys),
+    session: packObject(own.session, sessionKeys),
+    presentation: packObject(own.presentation, visualKeys),
+    appliedTicks: packInputs(own.appliedTicks),
+    appliedSteps: own.appliedSteps?.map((r) => packObject(r, stepKeys)),
   };
   const json = utf8.encode(
-    JSON.stringify([header.tick, base, header.physicsTicks, header.tickClock, local, remove]),
+    JSON.stringify([
+      header.tick,
+      base,
+      header.physicsTicks,
+      packObject(header.tickClock, clockKeys),
+      packObject(local, ownerKeys),
+      remove,
+    ]),
   );
   const bytes = new Uint8Array(12 + json.length),
     v = new DataView(bytes.buffer);
@@ -218,7 +279,9 @@ export class PoseFrameDecoder {
       at = end;
       return data;
     }
-    const [tick, base, physicsTicks, tickClock, own, removed] = json(dv.getUint32(4, true));
+    const [tick, base, physicsTicks, clock, packed, removed] = json(dv.getUint32(4, true));
+    const own = unpackObject(packed, ownerKeys);
+    const tickClock = unpackObject(clock, clockKeys);
     if (
       !Number.isSafeInteger(tick) ||
       tick <= this.tick ||
@@ -230,8 +293,10 @@ export class PoseFrameDecoder {
       (base === null && removed.length)
     )
       return;
-    if (own.appliedTicks) own.appliedTicks = unpackTrace(own.appliedTicks, inputKeys);
-    if (own.appliedSteps) own.appliedSteps = unpackTrace(own.appliedSteps, stepKeys);
+    if (own.presentation) own.presentation = unpackObject(own.presentation, visualKeys);
+    if (own.session) own.session = unpackObject(own.session, sessionKeys);
+    if (own.appliedTicks) own.appliedTicks = unpackInputs(own.appliedTicks);
+    if (own.appliedSteps) own.appliedSteps = own.appliedSteps.map((r: unknown) => unpackObject(r, stepKeys));
     const next = base === null ? new Map<number, PlayerSnapshot>() : new Map(this.remotes);
     const touched = new Set<number>();
     for (const slot of removed) {
