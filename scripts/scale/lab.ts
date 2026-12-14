@@ -6,7 +6,7 @@ import { shouldHoldMovementCommand } from '../../shared/playerCommand';
 import { SIMULATION_REVISION, joinIsCompatible } from '../../shared/compatibility';
 import { PlayerStreamDecoder } from '../../shared/playerStream';
 // Only runs against the temporary, loopback-only server in this process.
-import { fork } from 'node:child_process';
+import { execFileSync, fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmpdir, cpus } from 'node:os';
 import { join } from 'node:path';
@@ -32,7 +32,7 @@ const radius = Number(env.RADIUS ?? 1),
   jitter = Number(env.JITTER ?? 0);
 // Allocate pairs together for reciprocal combat. The stride spreads roles
 // across both near and distant lanes; record actual counts after rounding.
-const mixes = { daily: [30, 20, 20, 15, 15], town: [15, 40, 10, 10, 25], raid: [15, 10, 15, 45, 15] };
+const mixes = { construction: [0, 100, 0, 0, 0], daily: [30, 20, 20, 15, 15], town: [15, 40, 10, 10, 25], raid: [15, 10, 15, 45, 15] };
 const mix = Object.hasOwn(mixes, profile) ? mixes[profile as keyof typeof mixes] : undefined;
 function role(i: number) {
   if (!mix) return '';
@@ -86,6 +86,10 @@ function stats(a: number[]) {
   };
 }
 function clients(port: number) {
+  // On dedicated Linux hosts move all client threads off server cores.
+  if (env.LAB_CLIENT_CPUS) {
+    execFileSync('taskset', ['-apc', env.LAB_CLIENT_CPUS, String(process.pid)]);
+  }
   const started = now(),
     bots: any[] = [],
     outcomes: Record<string, number> = {},
@@ -541,13 +545,16 @@ async function run() {
     'flushPlayerInventory',
   ])
     wrap(w, key);
+  for (const name of ['applyBlockBatch', 'ensureChunkLighting', 'serializeModifications']) wrap(w.world, name);
+  for (const name of ['saveNether', 'flushWorldSnapshot', 'writeCanonicalSnapshot']) wrap(w, name);
+  wrap(w.worldStore, 'save');
   wrap(w.gameplay, 'snapshotsNear');
   wrap(w.gameplay, 'snapshotIndex');
   wrap(w.gameplay.mobs, 'update');
   wrap(w.gameplay.farming, 'tick');
 
   wrap(w.gameplay, 'updateRedstone');
-  for (const name of ['processLighting', 'ensureChunkLighting', 'takeDueFluids']) wrap(w.world, name);
+  for (const name of ['processLighting', 'takeDueFluids']) wrap(w.world, name);
   const lanes = new Map<string, [number, number, number]>();
   let respawns = 0;
   // Restart another round on the same training lane only AFTER normal client respawn.
@@ -688,6 +695,13 @@ async function run() {
         await sleep(20);
       }
     }
+    const session = env.LAB_PROFILE ? new (await import('node:inspector/promises')).Session() : undefined;
+    if (session) {
+      session.connect();
+      await session.post('Profiler.enable');
+      await session.post('Profiler.setSamplingInterval', { interval: 1500 });
+      await session.post('Profiler.start');
+    }
     const startUtc = Date.now();
     const cpu = process.cpuUsage(),
       start = now(),
@@ -761,10 +775,16 @@ async function run() {
     measuring = false;
     const end = result('done', 30000);
     child.send('end');
+    if (session) {
+      const sample = await session.post('Profiler.stop');
+      session.disconnect();
+      writeFileSync(file + '.cpuprofile', JSON.stringify(sample.profile));
+    }
     const ticks = rows.reduce((s, r) => s + r[2], 0);
     const output = {
       profile,
       startUtc,
+      clientCpus: env.LAB_CLIENT_CPUS,
       roles,
       activity,
       n,
