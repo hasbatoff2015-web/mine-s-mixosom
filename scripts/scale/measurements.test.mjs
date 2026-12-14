@@ -72,15 +72,20 @@ test('merge counters and normalize rates by actual player time', () => {
     ms: 1500,
     cpu: { user: 1000000, system: 20000 },
     profile: 'daily',
-    step: {},
+    step: { count: 24 },
+    loop: { empty: 2, catchUp: 5, overBudget: 4, discardedMs: 0, lateness: { p95: 8 } },
     ticks: 30,
-    trend: [{ online: 5, rss: 1 }],
+    trend: [{ online: 5, rss: 1, high: 35, q: 2 }],
     calls: { bytes: 1000 },
     gc: {},
   };
   const r = combine(server, ready, done);
   assert.equal(r.summary.inputHz, 20);
   assert.equal(r.summary.stateHz, 15);
+  assert.equal(r.summary.flushHz, 16);
+  assert.equal(r.summary.mergedSteps, 6);
+  assert.equal(r.summary.maxBufferedBytes, 35);
+  assert.equal(r.summary.maxCommandQueue, 2);
   assert.equal(r.summary.hits, 2);
   assert.equal(r.summary.complete, true);
   assert.equal(r.client.cpu.user, 600000);

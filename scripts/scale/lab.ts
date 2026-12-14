@@ -586,6 +586,27 @@ async function run() {
     };
   }
   await server.start();
+  // Observe every callback, including those with no physics and no flush.
+  // The legacy dropped counter rounds per callback after MAX_FRAME_DELTA.
+  // Raw wall time minus simulated time and carry also captures longer stalls.
+  const loop = { empty: 0, catchUp: 0, overBudget: 0, discardedMs: 0 };
+  const lateness: number[] = [];
+  let previousWall = w.lastTickWall;
+  let previousCarry = w.lastLoopAccumulatorMs;
+  const note = w.noteTpsWindow.bind(w);
+  w.noteTpsWindow = (steps: number, at: number) => {
+    if (measuring) {
+      if (!steps) loop.empty++;
+      if (steps > 1) loop.catchUp++;
+      if (now() - at > w.dt * 1000) loop.overBudget++;
+      const lost = at - previousWall + previousCarry - w.lastLoopAccumulatorMs - steps * w.dt * 1000;
+      if (lost > 1e-6) loop.discardedMs += lost;
+      lateness.push(w.lastLoopLatenessMs);
+    }
+    previousWall = at;
+    previousCarry = w.lastLoopAccumulatorMs;
+    note(steps, at);
+  };
   for (const key of [
     'tickConnectedPlayers',
     'simulateGameplayTick',
@@ -880,6 +901,7 @@ async function run() {
       ticks,
       tps: (ticks * 1000) / ms,
       dropped,
+      loop: { ...loop, lateness: stats(lateness) },
       step: stats(rows.map((r) => r[1])),
       metrics,
       trend,
