@@ -225,6 +225,15 @@ export function activeRegionLightJob(world: VoxelWorld): PendingLightJob | undef
   if (!state || state.owner !== LIGHT_FLOOD_REGION) return undefined;
   return state.job;
 }
+// A materialized sky page has no implicit 15s. Check once per column
+// instead of reconstructing every byte on snapshot and comparison.
+function storedSkyPage(chunk: Chunk, page: number): boolean {
+  const end = (page + 1) * SNAPSHOT_PAGE_SIZE / COLUMNS;
+  for (const height of chunk.skyStoredHeights) {
+    if ((height || chunk.occupancyTop + 1) < end) return false;
+  }
+  return true;
+}
 function touch(state: LightState, entry: Entry, index: number, channel: 'sky' | 'block'): void {
   const chunk = entry.chunk;
   let snapshot = entry.snapshot ?? state.touched.get(chunk);
@@ -241,7 +250,7 @@ function touch(state: LightState, entry: Entry, index: number, channel: 'sky' | 
       // reads that copy until the job commits; the working arrays may be partial.
       const values = channel === 'sky' ? chunk.skyLight : chunk.blockLight;
       pages[page] = values.slice(page * SNAPSHOT_PAGE_SIZE, (page + 1) * SNAPSHOT_PAGE_SIZE);
-      if (channel === 'sky') {
+      if (channel === 'sky' && !storedSkyPage(chunk, page)) {
         const before = pages[page]!;
         for (let offset = 0; offset < before.length; offset += 1) before[offset] = chunk.skyLightAtIndex(page * SNAPSHOT_PAGE_SIZE + offset);
       }
@@ -272,9 +281,19 @@ function changedBorders(pages: LightPages | undefined, chunk: Chunk, sky: boolea
   for (let page = 0; page < pages.length; page += 1) {
     const before = pages[page];
     if (!before) continue;
+    const implicit = sky && !storedSkyPage(chunk, page);
+    const bytes = sky ? chunk.skyLight : chunk.blockLight;
+    const start = page * SNAPSHOT_PAGE_SIZE;
+    // Flooding often restores a whole page to exactly its original values.
+    const original = new Uint32Array(before.buffer, before.byteOffset, before.length / 4);
+    const current = new Uint32Array(bytes.buffer, bytes.byteOffset + start, original.length);
     for (let offset = 0; offset < before.length; offset += 1) {
-      const i = page * SNAPSHOT_PAGE_SIZE + offset;
-      if (before[offset] === (sky ? chunk.skyLightAtIndex(i) : chunk.blockLight[i])) continue;
+      if (!implicit && !(offset & 3) && original[offset >>> 2] === current[offset >>> 2]) {
+        offset += 3;
+        continue;
+      }
+      const i = start + offset;
+      if (before[offset] === (implicit ? chunk.skyLightAtIndex(i) : bytes[i])) continue;
       if (mask < 0) mask = 0;
       const x = i % CHUNK_SIZE;
       const z = Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE;
@@ -386,6 +405,7 @@ function inside(state: LightState, entry: Entry, index: number, sky: boolean): b
   return x >= region.minX && x <= region.maxX && z >= region.minZ && z <= region.maxZ
     && (sky || (y >= region.minY && y <= region.maxY));
 }
+const NEIGHBOR_STEP = [1, -1, COLUMNS, -COLUMNS, CHUNK_SIZE, -CHUNK_SIZE];
 function floodNode(state: LightState): void {
   const packed = state.queue[state.head]!;
   state.head = (state.head + 1) % state.queue.length;
@@ -396,16 +416,19 @@ function floodNode(state: LightState): void {
   const sky = state.channel === 'sky';
   const level = sky ? entry.chunk.skyLightAtIndex(index) : entry.chunk.blockLight[index]!;
   if (level <= 1) return;
+  const x = index % CHUNK_SIZE;
+  const z = Math.floor(index / CHUNK_SIZE) % CHUNK_SIZE;
+  const interior = x > 0 && x < CHUNK_SIZE - 1 && z > 0 && z < CHUNK_SIZE - 1
+    && index >= COLUMNS && index < VOLUME - COLUMNS;
   for (let dir = 0; dir < 6; dir += 1) {
-    const cell = neighbor(state, entry, index, dir);
+    const cell = interior ? packed + NEIGHBOR_STEP[dir]! : neighbor(state, entry, index, dir);
     if (cell < 0) continue;
     const target = state.entries[cell >>> SLOT_SHIFT]!;
     const at = cell & SLOT_MASK;
-    if (!inside(state, target, at, sky)) continue;
     if (sky && !target.chunk.skyReady && !state.region) continue;
     // Every edge loses at least one unit, even through transparent air.
     const value = sky ? target.chunk.skyLightAtIndex(at) : target.chunk.blockLight[at]!;
-    if (level - 1 <= value) continue;
+    if (level - 1 <= value || !inside(state, target, at, sky)) continue;
     const id = viewedBlock(state, target.chunk, at);
     if (sky ? FILTER[id] === 16 : OCCLUDES[id] && !EMISSION[id]) continue;
     const next = level - 1 - (sky ? FILTER[id]! : 0);
@@ -488,6 +511,20 @@ function seedSkyColumn(state: LightState, entry: Entry, column: number): void {
   let maxY = chunk.skyFilterHeights[column]!;
   let boundary = false;
   let low = chunk.lightSpans?.darkBelow[column] ?? 0;
+  // On flat, fully direct terrain there is no vertical interval to
+  // seed. Only use this shortcut for four internal neighbours, since
+  // exterior donors may carry lateral light below our direct floor.
+  const x = column % CHUNK_SIZE;
+  const z = Math.floor(column / CHUNK_SIZE);
+  const r = state.region;
+  if (low >= maxY && x > 0 && x < CHUNK_SIZE - 1 && z > 0 && z < CHUNK_SIZE - 1) {
+    const wx = chunk.x * CHUNK_SIZE + x;
+    const wz = chunk.z * CHUNK_SIZE + z;
+    const tops = chunk.skyFilterHeights;
+    if ((!r || (wx - 1 >= r.minX && wx + 1 <= r.maxX && wz - 1 >= r.minZ && wz + 1 <= r.maxZ))
+      && low >= tops[column - 1]! && low >= tops[column + 1]!
+      && low >= tops[column - CHUNK_SIZE]! && low >= tops[column + CHUNK_SIZE]!) return;
+  }
   // Sky membership only depends on X/Z. Resolve each horizontal neighbor
   // once per column and preserve direction order throughout this sweep.
   const neighbors = state.skyNeighbors;
@@ -534,6 +571,11 @@ function seedSkyColumn(state: LightState, entry: Entry, column: number): void {
 function seedBlockColumn(state: LightState, entry: Entry, column: number): void {
   const minY = Math.max(0, Math.ceil(state.region?.minY ?? 0));
   let lightTop = entry.chunk.blockLightTop;
+  // All four donors of an interior column have the same high water mark.
+  const xLocal = column % CHUNK_SIZE;
+  const zLocal = Math.floor(column / CHUNK_SIZE);
+  if (entry.chunk.lightSpans && minY > lightTop + 1 &&
+      xLocal > 0 && xLocal < CHUNK_SIZE - 1 && zLocal > 0 && zLocal < CHUNK_SIZE - 1) return;
   for (const dir of HORIZONTAL) {
     const packed = neighbor(state, entry, column, dir);
     if (packed >= 0) lightTop = Math.max(lightTop, state.entries[packed >>> SLOT_SHIFT]!.chunk.blockLightTop);
@@ -573,6 +615,27 @@ function seedBlockColumn(state: LightState, entry: Entry, column: number): void 
     }
   }
 }
+function regionTargets(world: VoxelWorld, r: LightRegion): Chunk[] {
+  const x0 = floorDiv(r.minX, CHUNK_SIZE), x1 = floorDiv(r.maxX, CHUNK_SIZE);
+  const z0 = floorDiv(r.minZ, CHUNK_SIZE), z1 = floorDiv(r.maxZ, CHUNK_SIZE);
+  const targets: Chunk[] = [];
+  // Local edits are independent of the number of explored chunks. Fall
+  // back for sparse, very large imports and preserve client slice order.
+  if (world.indexLightColumns && (x1 - x0 + 1) * (z1 - z0 + 1) <= world.chunks.size
+    && Number.isSafeInteger(x1) && Number.isSafeInteger(z1)) {
+    for (let z = z0; z <= z1; z++) {
+      for (let x = x0; x <= x1; x++) {
+        const chunk = world.chunks.get(chunkKey(x, z));
+        if (chunk) targets.push(chunk);
+      }
+    }
+  } else {
+    for (const chunk of world.chunks.values()) {
+      if (chunk.x >= x0 && chunk.x <= x1 && chunk.z >= z0 && chunk.z <= z1) targets.push(chunk);
+    }
+  }
+  return targets;
+}
 function startWork(state: LightState, owner: string, sky: boolean, block: boolean, initial?: Chunk, job?: PendingLightJob): void {
   clearQueue(state);
   state.emitters = [];
@@ -583,11 +646,7 @@ function startWork(state: LightState, owner: string, sky: boolean, block: boolea
   state.initial = initial;
   state.job = job;
   state.region = job?.region;
-  state.targets = initial ? [initial] : [...state.world.chunks.values()].filter((chunk) => {
-    const r = state.region!;
-    return chunk.x * CHUNK_SIZE <= r.maxX && (chunk.x + 1) * CHUNK_SIZE > r.minX
-      && chunk.z * CHUNK_SIZE <= r.maxZ && (chunk.z + 1) * CHUNK_SIZE > r.minZ;
-  });
+  state.targets = initial ? [initial] : regionTargets(state.world, state.region!);
   state.phase = sky ? (initial ? 'sky-seed' : 'sky-clear') : 'block-clear';
   state.channel = sky ? 'sky' : 'block';
   state.block = block;
@@ -651,6 +710,7 @@ function continueWork(state: LightState, deadline?: number): boolean {
         lightFrameStats.nodes += 1;
       }
     } else {
+      let active: Entry | undefined;
       while (state.cursor < state.targets.length * COLUMNS) {
         if (deadline !== undefined && (columns >= MAX_LIGHT_COLUMNS_PER_SLICE
           || (columns > 0 && columns % 4 === 0 && performance.now() >= deadline))) return false;
@@ -658,7 +718,8 @@ function continueWork(state: LightState, deadline?: number): boolean {
         const column = state.cursor % COLUMNS;
         state.cursor += 1;
         columns += 1;
-        const entry = entryFor(state, chunk);
+        if (active?.chunk !== chunk) active = entryFor(state, chunk);
+        const entry = active;
         if (!inside(state, entry, column, true)) continue;
         lightFrameStats.columns += 1;
         if (state.world.indexLightColumns && !chunk.lightSpans) {

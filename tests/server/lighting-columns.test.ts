@@ -38,3 +38,21 @@ it.each(['overworld', 'nether'] as const)('preserves %s light after spill, growt
     compare(w => w.setBlock(15, y, 0, BlockId.Air));
   }
 }, 30000);
+
+it('keeps indexed regional light identical across reordered chunk boundaries and sparse imports', () => {
+  const reference = new VoxelWorld('region');
+  const indexed = new VoxelWorld('region');
+  indexed.indexLightColumns = true;
+  for (const w of [reference, indexed]) {
+    for (const x of [1, -1, 0]) {
+      for (const z of [1, -1, 0]) w.ensureChunkLighting(w.getChunk(x, z, true)!);
+    }
+  }
+  for (const block of [BlockId.Stone, BlockId.Glass, BlockId.Torch, BlockId.Air]) {
+    for (const w of [reference, indexed]) {
+      w.applyBlockBatch([{ x: -1, y: 120, z: -1, block }, { x: 0, y: 121, z: 0, block }]);
+      w.applyBlockBatch([{ x: -16, y: 75, z: 15, block }, { x: 30, y: 74, z: -16, block }]);
+    }
+    expect(digest(indexed)).toEqual(digest(reference));
+  }
+}, 30000);
