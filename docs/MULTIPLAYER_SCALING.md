@@ -27,6 +27,7 @@
 
 ```bash
 mkdir -p .local/measurements
+node_modules/.bin/tsc -p scripts/scale
 node scripts/scale/run.mjs spawn 2 10 .local/measurements/check.json
 for size in 2 10 25 50 100 150 200 250 300 350
 do
@@ -35,11 +36,13 @@ do
     node .local/scale.mjs "$profile" "$size" 60 ".local/measurements/$profile-$size.json"
   done
 done
-RADIUS=4 node .local/scale.mjs mixed 300 1800 .local/measurements/soak.json
+RADIUS=1 node .local/scale.mjs mixed 300 1800 .local/measurements/endurance-mixed300.json
+RADIUS=4 node .local/scale.mjs mixed 300 12 .local/measurements/head-mixed300-r4.json
 PERIOD=1 node .local/scale.mjs stress 100 60 .local/measurements/stress.json
 RTT=45 JITTER=25 PAUSE=6000 node .local/scale.mjs slow 100 60 .local/measurements/stalled.json
 node --cpu-prof --cpu-prof-dir=.local/measurements .local/scale.mjs pvp 100 60 .local/measurements/profile.json
 node_modules/.bin/vite-node scripts/scale/codec.ts .local/measurements/formats.json
+node_modules/.bin/vite-node scripts/scale/market.ts .local/measurements/market.json 300
 ```
 
 Аргументы — сценарий, численность, длительность измерений в секундах, новый файл результатов и необязательный режим. Вход и прогрев учитываются отдельно. По умолчанию RADIUS равен 1, WARM равен 1500 мс, PERIOD равен пяти командам или одной в stress. Воспроизводимы seed и сценарии ввода. UUID, решения AI и тайминг ОС могут отличаться. Период кадров ботов равен 50 мс, фактическое количество в client.steps. Если клиентский процесс отстаёт, нельзя описывать нагрузку номинальной частотой.
@@ -52,6 +55,10 @@ node_modules/.bin/vite-node scripts/scale/codec.ts .local/measurements/formats.j
 | explore | Старт на отдельных площадках с последующим движением в разных направлениях и обновлением view |
 | farm | На пару создаются грядка, вода, редстоун, предмет и попытка спавна трёх мобов |
 | slow | Каждый десятый клиент приостанавливает чтение. Входящая задержка у него 150 мс, у остальных заданная RTT с jitter. Это имитация ожидания перед отправкой по loopback, без сетевого эмулятора потерь или реального двустороннего RTT |
+
+В pvp, stress и mixed после штатного запроса respawn стенд возвращает игрока на его дорожку. Число возрождений и количество живых хранятся в trend. Поле advanced показывает количество игроков с продвинувшимся номером команды за интервал наблюдения. Последний интервал может быть неполным. В client.recentAck хранится число игроков с подтверждением за последние две секунды. Не выдавать факт открытия сокета за подтверждение активности.
+
+Сценарий market создаёт временный файловый мир, выставляет лоты, проверяет покупку и отказ при повторе, затем сверяет инвентари и балансы в новом экземпляре мира. Он не использует PostgreSQL. Воспроизведение контрольной ветки требует тех же драйверов нагрузки и библиотеки ws 8.23.2. Точные параметры коротких серий приведены в приложенном архиве.
 
 Для трёх режимов сначала собрать стенд одиночным запуском. На машине с запасом CPU, диска и RAM после успешного одиночного теста выполнить следующее.
 
