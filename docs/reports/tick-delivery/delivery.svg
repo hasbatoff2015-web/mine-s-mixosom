@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="418" viewBox="0 0 1000 418" role="img" aria-labelledby="title description">
+<title id="title">Частота симуляции и доставки на EPYC 9554</title>
+<desc id="description">До изменений частота рассылок практически совпадает с частотой доставки. При 450 игроках на четырёх ядрах клиенты получают 12,75 обновления в секунду при 19,97 TPS.</desc>
+<rect width="1000" height="418" rx="14" fill="#f7fafc"/><g font-family="DejaVu Sans, sans-serif" fill="#142d47">
+<text x="40" y="38" text-anchor="start" font-size="23" font-weight="bold">EPYC 9554  /  Три мира до изменений</text>
+<path d="M624 32h22" stroke="#125096" stroke-width="4"/>
+<text x="654" y="37" text-anchor="start" font-size="14" font-weight="normal">Симуляция, TPS</text>
+<path d="M808 32h22" stroke="#b34317" stroke-width="4"/>
+<text x="838" y="37" text-anchor="start" font-size="14" font-weight="normal">Доставка, Гц</text>
+<text x="68" y="86" text-anchor="start" font-size="19" font-weight="bold">4 vCPU</text>
+<path d="M68 332h388" stroke="#cad6df" stroke-width="1"/>
+<text x="58" y="337" text-anchor="end" font-size="13" font-weight="normal">0</text>
+<path d="M68 277h388" stroke="#cad6df" stroke-width="1"/>
+<text x="58" y="282" text-anchor="end" font-size="13" font-weight="normal">5</text>
+<path d="M68 222h388" stroke="#cad6df" stroke-width="1"/>
+<text x="58" y="227" text-anchor="end" font-size="13" font-weight="normal">10</text>
+<path d="M68 167h388" stroke="#cad6df" stroke-width="1"/>
+<text x="58" y="172" text-anchor="end" font-size="13" font-weight="normal">15</text>
+<path d="M68 112h388" stroke="#cad6df" stroke-width="1"/>
+<text x="58" y="117" text-anchor="end" font-size="13" font-weight="normal">20</text>
+<text x="68.0" y="355" text-anchor="middle" font-size="13" font-weight="normal">150</text>
+<text x="145.6" y="355" text-anchor="middle" font-size="13" font-weight="normal">300</text>
+<text x="223.2" y="355" text-anchor="middle" font-size="13" font-weight="normal">450</text>
+<text x="300.8" y="355" text-anchor="middle" font-size="13" font-weight="normal">600</text>
+<text x="456.0" y="355" text-anchor="middle" font-size="13" font-weight="normal">900</text>
+<polyline fill="none" stroke="#125096" stroke-width="3.5" points="68.0,112.0 145.6,112.0 223.2,112.3 300.8,119.6 456.0,186.2"/>
+<circle cx="68.0" cy="112.0" r="4.3" fill="#125096"/>
+<circle cx="145.6" cy="112.0" r="4.3" fill="#125096"/>
+<circle cx="223.2" cy="112.3" r="4.3" fill="#125096"/>
+<circle cx="300.8" cy="119.6" r="4.3" fill="#125096"/>
+<circle cx="456.0" cy="186.2" r="4.3" fill="#125096"/>
+<text x="223.2" y="101.32130999999998" text-anchor="middle" font-size="14" font-weight="bold">19,97</text>
+<polyline fill="none" stroke="#b34317" stroke-width="3.5" points="68.0,131.2 145.6,151.1 223.2,191.8 300.8,246.3 456.0,293.3"/>
+<circle cx="68.0" cy="131.2" r="4.3" fill="#b34317"/>
+<circle cx="145.6" cy="151.1" r="4.3" fill="#b34317"/>
+<circle cx="223.2" cy="191.8" r="4.3" fill="#b34317"/>
+<circle cx="300.8" cy="246.3" r="4.3" fill="#b34317"/>
+<circle cx="456.0" cy="293.3" r="4.3" fill="#b34317"/>
+<text x="209.2" y="216.77200000000002" text-anchor="middle" font-size="14" font-weight="bold">12,75</text>
+<text x="262" y="390" text-anchor="middle" font-size="15" font-weight="normal">Игроки суммарно</text>
+<text x="558" y="86" text-anchor="start" font-size="19" font-weight="bold">8 vCPU</text>
+<path d="M558 332h388" stroke="#cad6df" stroke-width="1"/>
+<text x="548" y="337" text-anchor="end" font-size="13" font-weight="normal">0</text>
+<path d="M558 277h388" stroke="#cad6df" stroke-width="1"/>
+<text x="548" y="282" text-anchor="end" font-size="13" font-weight="normal">5</text>
+<path d="M558 222h388" stroke="#cad6df" stroke-width="1"/>
+<text x="548" y="227" text-anchor="end" font-size="13" font-weight="normal">10</text>
+<path d="M558 167h388" stroke="#cad6df" stroke-width="1"/>
+<text x="548" y="172" text-anchor="end" font-size="13" font-weight="normal">15</text>
+<path d="M558 112h388" stroke="#cad6df" stroke-width="1"/>
+<text x="548" y="117" text-anchor="end" font-size="13" font-weight="normal">20</text>
+<text x="558.0" y="355" text-anchor="middle" font-size="13" font-weight="normal">150</text>
+<text x="635.6" y="355" text-anchor="middle" font-size="13" font-weight="normal">300</text>
+<text x="713.2" y="355" text-anchor="middle" font-size="13" font-weight="normal">450</text>
+<text x="790.8" y="355" text-anchor="middle" font-size="13" font-weight="normal">600</text>
+<text x="946.0" y="355" text-anchor="middle" font-size="13" font-weight="normal">900</text>
+<polyline fill="none" stroke="#125096" stroke-width="3.5" points="558.0,112.0 635.6,112.1 713.2,112.2 790.8,112.1 946.0,132.4"/>
+<circle cx="558.0" cy="112.0" r="4.3" fill="#125096"/>
+<circle cx="635.6" cy="112.1" r="4.3" fill="#125096"/>
+<circle cx="713.2" cy="112.2" r="4.3" fill="#125096"/>
+<circle cx="790.8" cy="112.1" r="4.3" fill="#125096"/>
+<circle cx="946.0" cy="132.4" r="4.3" fill="#125096"/>
+<text x="713.2" y="101.24617999999998" text-anchor="middle" font-size="14" font-weight="bold">19,98</text>
+<polyline fill="none" stroke="#b34317" stroke-width="3.5" points="558.0,112.1 635.6,151.7 713.2,150.2 790.8,198.5 946.0,267.2"/>
+<circle cx="558.0" cy="112.1" r="4.3" fill="#b34317"/>
+<circle cx="635.6" cy="151.7" r="4.3" fill="#b34317"/>
+<circle cx="713.2" cy="150.2" r="4.3" fill="#b34317"/>
+<circle cx="790.8" cy="198.5" r="4.3" fill="#b34317"/>
+<circle cx="946.0" cy="267.2" r="4.3" fill="#b34317"/>
+<text x="699.2" y="175.19266" text-anchor="middle" font-size="14" font-weight="bold">16,53</text>
+<text x="752" y="390" text-anchor="middle" font-size="15" font-weight="normal">Игроки суммарно</text>
+</g></svg>
