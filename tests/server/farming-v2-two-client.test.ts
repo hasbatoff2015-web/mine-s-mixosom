@@ -81,7 +81,7 @@ describe('two Anarchy clients: Farming V1 + Networking V2', () => {
     return { ...result, sink };
   }
 
-  it('walks A on FIFO ticks; B sees ackCommandSeq snapshots without latest-input skip', async () => {
+  it('walks A in FIFO order and acknowledges commands only to A while B sees the same pose', async () => {
     const world = await boot();
     const a = join(world, 'Walker');
     const b = join(world, 'Watcher');
@@ -101,7 +101,16 @@ describe('two Anarchy clients: Farming V1 + Networking V2', () => {
     const last = states[states.length - 1]!;
     expect(last.tick).toBe(world.tickNumber);
     const remoteA = last.players.find((player) => player.id === a.player.id);
-    expect(remoteA?.ackCommandSeq).toBe(2);
+    expect(remoteA).toMatchObject({
+      x: a.player.controller.position.x,
+      y: a.player.controller.position.y,
+      z: a.player.controller.position.z,
+    });
+    expect(remoteA).not.toHaveProperty('ackCommandSeq');
+    expect(remoteA).not.toHaveProperty('session');
+    const ownStates = a.sink.payloads.filter((m): m is ServerPlayerStateMessage =>
+      (m as { type?: string })?.type === 'player_state');
+    expect(ownStates.map((m) => m.players.find((p) => p.id === a.player.id)?.ackCommandSeq)).toEqual([1, 2]);
     expect(world.lastTickMs).toBeLessThan(50);
   });
 

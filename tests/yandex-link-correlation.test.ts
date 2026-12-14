@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { PROTOCOL_VERSION } from '../shared/config';
+import { SIMULATION_REVISION } from '../shared/compatibility';
 import { parseClientMessage, parseServerMessage } from '../shared/protocol';
 import { yandexLinkResultApplies, type YandexLinkWait } from '../src/net/yandexLinkCorrelation';
 
@@ -49,10 +51,11 @@ describe('yandex link request correlation', () => {
       action: 'link',
       status: 'linked',
     });
-    expect(parseClientMessage({ type: 'join', protocol: 4 })).toHaveProperty('type', 'join');
+    const join = { type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION };
+    expect(parseClientMessage({ type: 'join', protocol: 4 })).toEqual({ error: 'incompatible_build' });
+    expect(parseClientMessage(join)).toHaveProperty('type', 'join');
     const auto = parseClientMessage({
-      type: 'join',
-      protocol: 4,
+      ...join,
       authMode: 'yandex_auto',
       yandexProof: 'signed-proof',
       isAuthorized: true,
@@ -63,7 +66,7 @@ describe('yandex link request correlation', () => {
     expect(auto).not.toHaveProperty('isAuthorized');
     expect(auto).not.toHaveProperty('uniqueID');
     expect(auto).not.toHaveProperty('verified');
-    expect(parseClientMessage({ type: 'join', protocol: 4, authMode: 'yandex_auto' })).toEqual({
+    expect(parseClientMessage({ ...join, authMode: 'yandex_auto' })).toEqual({
       error: 'join.proof required',
     });
     expect(parseServerMessage({
