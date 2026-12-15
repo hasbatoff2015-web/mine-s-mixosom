@@ -1,4 +1,4 @@
-import { HUD_DESKTOP_SCALE_MAX, HUD_HOTBAR_SLOT_SIZE_PX } from './hudStatusLayout';
+import { HUD_CLUSTER_SCALE, HUD_DESKTOP_SCALE_MAX, HUD_HOTBAR_SLOT_SIZE_PX, HUD_PLAY_INFO_SCALE } from './hudStatusLayout';
 import { isCoarsePointerMedia } from '../input/pointerLock';
 import { viewportMetrics } from './visualViewport';
 
@@ -137,6 +137,8 @@ export function applyInterfaceScale(hud: HTMLElement | null = null): number {
     root.style.setProperty('--ui-css-comp', comp.toFixed(4));
     root.style.setProperty('--ui-base-scale', String(UI_BASE_SCALE));
     root.style.setProperty('--ui-scale', scale.toFixed(4));
+    root.style.setProperty('--hud-cluster', coarse ? '1' : String(HUD_CLUSTER_SCALE));
+    root.style.setProperty('--hud-play-info', coarse ? '1' : String(HUD_PLAY_INFO_SCALE));
   }
   if (!hud) return scale;
   if (coarse && zoom === 1) hud.style.removeProperty('--hud-scale');

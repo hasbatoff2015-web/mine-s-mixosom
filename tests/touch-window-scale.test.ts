@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MC_SLOT_PITCH } from '../src/ui/containerTheme';
 import {
   touchContainerUiScale,
+  touchMenuUiScale,
   touchOccupiedWidth,
   touchPanelLogicalWidth,
   usesTouchWindowScale,
@@ -33,9 +34,12 @@ describe('touch window scale', () => {
 
     const creative = touchContainerUiScale(852, 393, 195, 166);
     expect(touchOccupiedWidth(195, creative)).toBeLessThanOrEqual(852 - 16 + 0.01);
-    expect(MC_SLOT_PITCH * creative).toBeGreaterThanOrEqual(44);
+    expect(MC_SLOT_PITCH * creative).toBeGreaterThanOrEqual(36);
     const inventory = touchContainerUiScale(852, 393, 176, 166);
     expect(touchOccupiedWidth(176, inventory)).toBeLessThanOrEqual(852 - 16 + 0.01);
+    expect(166 * inventory).toBeLessThanOrEqual(393 - 16 + 0.01);
+    expect(touchMenuUiScale(852, 393, 248, 300)).toBeLessThanOrEqual(2);
+    expect(touchMenuUiScale(852, 393, 248, 300)).toBeGreaterThanOrEqual(1.6);
   });
 
   it('does not change the desktop fit', () => {

@@ -87,6 +87,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       armor: armorParam === null ? 20 : Number(armorParam),
       absorption,
       miningProgress: 0,
+      playInfo: 'Игроков: 12\nX: 128  Y: 72  Z: -46',
       ...(airParam === null
         ? {}
         : { airTicks: Number(airParam), airVisible: true }),

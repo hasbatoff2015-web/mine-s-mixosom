@@ -116,21 +116,31 @@ export function touchPanelLogicalWidth(authored: number, fieldWidth: number): nu
   return Math.max(220, Math.min(authored, widthForFingerSlots));
 }
 
-/** Width-fit scale for a short touch screen. Height overflow scrolls. */
+/**
+ * Narrow windows fit their height so a fixed grid stays on screen.
+ * Wide catalogs keep a finger-sized slot and scroll the rest.
+ */
 export function touchContainerUiScale(
   viewportWidth: number,
-  _viewportHeight: number,
+  viewportHeight: number,
   logicalWidth: number,
-  _logicalHeight: number,
+  logicalHeight: number,
 ): number {
   const availableW = Math.max(160, viewportWidth - TOUCH_VIEW_PAD);
+  const availableH = Math.max(140, viewportHeight - TOUCH_VIEW_PAD);
   const widthFit = availableW / Math.max(1, logicalWidth);
-  let scale = Math.floor(Math.min(widthFit, MC_MAX_UI_SCALE) * 10) / 10;
+  const heightFit = availableH / Math.max(1, logicalHeight);
+  const floor = logicalWidth > 200 ? TOUCH_SLOT_MIN_PX / MC_SLOT_PITCH : 1.6;
+  const raw = Math.min(widthFit, Math.max(heightFit, floor), MC_MAX_UI_SCALE);
+  let scale = Math.floor(raw * 10) / 10;
   while (scale > MC_MIN_UI_SCALE && touchOccupiedWidth(logicalWidth, scale) > availableW) {
     scale = Math.round((scale - 0.1) * 10) / 10;
   }
   return Math.min(MC_MAX_UI_SCALE, Math.max(MC_MIN_UI_SCALE, scale));
 }
+
+/** Phone menus stay readable, and the layout — not a larger scale — fits the short side. */
+export const TOUCH_MENU_MAX_SCALE = 2;
 
 /** Same idea for the social menu: do not drop the type below a readable size to satisfy height. */
 export function touchMenuUiScale(
@@ -140,10 +150,10 @@ export function touchMenuUiScale(
   _logicalHeight: number,
 ): number {
   const availableW = Math.max(160, viewportWidth - TOUCH_VIEW_PAD);
-  const raw = Math.min(availableW / Math.max(1, logicalWidth), MC_MENU_MAX_SCALE);
+  const raw = Math.min(availableW / Math.max(1, logicalWidth), TOUCH_MENU_MAX_SCALE);
   if (raw < 1) return 1;
   const quantized = Math.floor(raw * 10) / 10;
-  return Math.min(MC_MENU_MAX_SCALE, Math.max(1, quantized));
+  return Math.min(TOUCH_MENU_MAX_SCALE, Math.max(1, quantized));
 }
 
 export function containerUiScale(

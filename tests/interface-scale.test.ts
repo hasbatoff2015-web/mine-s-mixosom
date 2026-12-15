@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUD_DESKTOP_SCALE_MAX, HUD_HOTBAR_SLOT_SIZE_PX } from '../src/ui/hudStatusLayout';
+import { HUD_CLUSTER_SCALE, HUD_DESKTOP_SCALE_MAX, HUD_HOTBAR_SLOT_SIZE_PX, HUD_PLAY_INFO_SCALE } from '../src/ui/hudStatusLayout';
 import { UI_BASE_SCALE, compensatedHudScale, readBrowserZoom, resolveHudScale } from '../src/ui/interfaceScale';
 import { shouldBlockCtrlWheel } from '../src/ui/browserZoom';
 
@@ -9,6 +9,9 @@ const SIDES = (HUD_HOTBAR_SLOT_SIZE_PX + 24) * 2;
 describe('interface scale', () => {
   it('keeps the desktop cap and shrinks when the visual viewport gets smaller', () => {
     expect(HUD_DESKTOP_SCALE_MAX).toBe(1.2);
+    expect(HUD_CLUSTER_SCALE).toBeGreaterThanOrEqual(1.1);
+    expect(HUD_CLUSTER_SCALE).toBeLessThanOrEqual(1.15);
+    expect(HUD_PLAY_INFO_SCALE).toBe(1.5);
     expect(resolveHudScale(1920, 1080, false)).toBe(1.2);
     expect(resolveHudScale(1280, 720, false)).toBeLessThanOrEqual(1.2);
     const zoomed = resolveHudScale(960, 540, false);

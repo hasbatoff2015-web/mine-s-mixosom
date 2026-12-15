@@ -1,4 +1,6 @@
 :root {
+  --hud-cluster: 1;
+  --hud-play-info: 1;
   color: #f7f2df;
   background: var(--ui-bg);
   font-family: var(--font-ui);
@@ -455,10 +457,10 @@ textarea,
 #hud {
   --hud-scale: 1;
   /* Definite slot length. The hotbar reads this directly so a bad scale cannot drop its tracks. */
-  --hotbar-slot: calc(50px * var(--hud-scale));
+  --hotbar-slot: calc(50px * var(--hud-scale) * var(--hud-cluster));
   --hud-slot-size: var(--hotbar-slot);
   --hud-slot-gap: calc(2px * var(--hud-scale));
-  --hud-status-icon-size: calc(18px * var(--hud-scale));
+  --hud-status-icon-size: calc(18px * var(--hud-scale) * var(--hud-cluster));
   --hud-status-icon-gap: calc(1px * var(--hud-scale));
   --hud-hotbar-width: calc(9 * var(--hud-slot-size) + 8 * var(--hud-slot-gap));
   --hud-hotbar-half-width: calc(4.5 * var(--hud-slot-size) + 4 * var(--hud-slot-gap));
@@ -606,6 +608,18 @@ textarea,
   #hud { --hud-scale: 1.2; }
 }
 
+/* Wide desktop: the coordinate plaque sits in the corner, clear of the hotbar and offhand. */
+@media (pointer: fine) and (min-width: 1500px) {
+  #play-info {
+    left: max(8px, env(safe-area-inset-left));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    max-width: min(
+      calc(220px * var(--hud-scale) * var(--hud-play-info)),
+      calc(50vw - var(--hud-hotbar-half-width) - var(--hud-slot-size) - 36px)
+    );
+  }
+}
+
 .heart-icon,
 .armor-icon,
 .hunger-icon,
@@ -639,12 +653,12 @@ textarea,
   z-index: 4;
   left: max(10px, env(safe-area-inset-left));
   bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--hud-slot-size) + calc(4px * var(--hud-scale)));
-  max-width: min(calc(220px * var(--hud-scale)), 42vw);
-  padding: calc(4px * var(--hud-scale)) calc(7px * var(--hud-scale));
-  border-radius: calc(4px * var(--hud-scale));
+  max-width: min(calc(220px * var(--hud-scale) * var(--hud-play-info)), 42vw);
+  padding: calc(4px * var(--hud-scale) * var(--hud-play-info)) calc(7px * var(--hud-scale) * var(--hud-play-info));
+  border-radius: calc(4px * var(--hud-scale) * var(--hud-play-info));
   background: rgba(0, 0, 0, 0.48);
   color: #f4f7ff;
-  font: 600 calc(12px * var(--hud-scale))/1.35 var(--font-ui);
+  font: 600 calc(12px * var(--hud-scale) * var(--hud-play-info))/1.35 var(--font-ui);
   white-space: pre;
   text-shadow: 0 1px 2px #000;
   pointer-events: none;
@@ -8690,98 +8704,298 @@ textarea,
   }
 }
 
-/* Short landscape phones. Windows use the width and scroll; they do not shrink to the short side. */
+/* Short landscape phones: layout changes, not a bigger copy of the desktop windows. */
 @media (pointer: coarse) and (max-height: 520px) and (orientation: landscape) {
   .modal-backdrop.mc-backdrop {
     align-items: center;
     padding:
-      max(6px, env(safe-area-inset-top))
-      max(6px, env(safe-area-inset-right))
-      max(6px, env(safe-area-inset-bottom))
-      max(6px, env(safe-area-inset-left));
+      max(4px, env(safe-area-inset-top))
+      max(4px, env(safe-area-inset-right))
+      max(4px, env(safe-area-inset-bottom))
+      max(4px, env(safe-area-inset-left));
   }
 
   .modal-backdrop.mc-backdrop .mc-panel,
-  .modal-backdrop.mc-backdrop .mc-panel.mc-ah-wide,
   .modal-backdrop.mc-backdrop .mc-panel.mc-creative,
   .modal-backdrop.mc-backdrop .mc-panel.mc-craft-panel {
-    max-height: calc(var(--app-height, 100dvh) - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-height: calc(var(--app-height, 100dvh) - 8px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     overflow: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
   }
 
+  .mc-menu-panel:has(.mc-menu-root) {
+    width: min(860px, calc(100vw - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    max-width: calc(100vw - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    max-height: calc(var(--app-height, 100dvh) - 8px);
+    padding: 8px 10px 10px;
+    overflow: hidden;
+  }
+
+  .mc-menu-root {
+    gap: 6px;
+    padding-top: 2px;
+    overflow: visible;
+  }
+
+  .mc-menu-root .mc-menu-heading {
+    padding-right: 48px;
+    font-size: 18px;
+  }
+
+  .mc-menu-root .mc-menu-balance {
+    min-height: 0;
+    gap: 6px;
+    font-size: 14px;
+  }
+
+  .mc-menu-root .mc-menu-coin-wrap {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    min-height: 16px;
+  }
+
+  .mc-menu-root .mc-menu-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .mc-menu-root .mc-menu-grid-row {
+    display: contents;
+  }
+
+  .mc-menu-root .mc-menu-tile {
+    height: 72px;
+    min-height: 64px;
+    gap: 4px;
+    padding: 4px 2px;
+  }
+
+  .mc-menu-root .mc-menu-tile-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  .mc-menu-root .mc-menu-tile-label {
+    font-size: 13px;
+  }
+
+  .mc-panel.mc-ah-wide {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 10px;
+    overflow: hidden;
+    max-height: calc(var(--app-height, 100dvh) - 8px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
+
+  .mc-ah-back-row {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    z-index: 4;
+    margin: 0;
+  }
+
+  .mc-ah-tabs {
+    margin-left: 52px;
+  }
+
+  .mc-ah-body.mc-ah-market {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .mc-ah-layout {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .mc-ah-main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  .mc-ah-tabs {
+    flex: none;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .mc-ah-tab {
+    min-height: 36px;
+    font-size: 14px;
+  }
+
+  .mc-ah-cats {
+    flex: none;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 4px;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .mc-ah-cat {
+    flex: none;
+    min-height: 36px;
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+
   .mc-ah-toolbar {
-    flex-wrap: wrap;
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0;
   }
 
   .mc-ah-toolbar .mc-ah-search {
-    flex: 1 1 100%;
+    flex: 1 1 auto;
     min-width: 0;
+    margin: 0;
   }
 
   .mc-ah-toolbar .mc-ah-sort {
-    flex: 1 1 140px;
+    flex: 0 1 168px;
     min-width: 0;
+    min-height: 36px;
+    font-size: 13px;
   }
 
-  .mc-ah-tab,
-  .mc-ah-cat,
-  .mc-ah-sort,
   .mc-ah-search input,
-  .mc-ah-field input,
-  .mc-ah-toolbar .mc-ah-btn,
+  .mc-ah-field input {
+    min-height: 36px;
+    margin-top: 0;
+    font-size: 16px;
+  }
+
+  .mc-ah-body.mc-ah-market,
+  .mc-ah-layout,
+  .mc-ah-main {
+    gap: 4px;
+  }
+
+  .mc-panel.mc-ah-wide .mc-ah-slots {
+    flex: none;
+    width: max-content;
+    max-width: 100%;
+    margin-inline: auto;
+    grid-template-columns: repeat(9, 56px);
+  }
+
+  .mc-panel.mc-ah-wide .mc-ah-cell,
+  .mc-panel.mc-ah-wide .mc-ah-slots .mc-slot {
+    width: 56px;
+    height: 56px;
+    max-width: none;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+
+  .mc-ah-detail,
+  .mc-ah-empty,
+  .mc-ah-page {
+    flex: none;
+    margin: 0;
+    min-height: 0;
+    font-size: 13px;
+  }
+
+  .mc-ah-icon {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .mc-menu-panel:not(:has(.mc-menu-root)) {
+    width: min(680px, calc(100vw - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+    max-width: calc(100vw - 12px);
+  }
+
+  .mc-trade-body {
+    gap: 4px;
+    padding-top: 4px;
+  }
+
+  .mc-trade-boards {
+    gap: 8px;
+  }
+
+  .mc-trade-grid {
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(2, 44px);
+    gap: 4px;
+  }
+
+  .mc-trade-ready {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+
+  .mc-trade-body .mc-ah-btn {
+    min-height: 40px;
+  }
+
+  .mc-social-menu-body {
+    gap: 4px;
+    min-height: 0;
+  }
+
+  .mc-social-menu-body .mc-menu-list {
+    min-height: 0;
+    max-height: none;
+  }
+
+  .mc-social-menu-body .mc-menu-list:last-of-type {
+    flex: 1 1 auto;
+    overflow: auto;
+  }
+
+  .mc-social-menu-body .mc-menu-list:not(:last-of-type) {
+    flex: none;
+    max-height: 32px;
+  }
+
+  .mc-friend-row {
+    overflow: visible;
+    align-items: center;
+    min-height: 48px;
+  }
+
   .mc-ah-actions .mc-ah-btn,
   .mc-menu-panel .mc-ah-btn,
-  .mc-menu-panel input[type="text"],
   .mc-creative-tabs button,
   #chat.open #chat-input {
-    min-height: 44px;
+    min-height: 40px;
   }
 
-  .mc-ah-search input,
-  .mc-ah-field input,
   .mc-menu-panel input[type="text"],
   #chat.open #chat-input {
     font-size: 16px;
   }
 
-  .mc-ah-icon {
-    width: max(44px, var(--mc-slot));
-    height: max(44px, var(--mc-slot));
-    min-width: 44px;
-    min-height: 44px;
-  }
-
   .mc-panel.mc-ah-wide,
-  .mc-ah-page,
-  .mc-ah-detail,
-  .mc-ah-empty,
   .mc-ah-prompt,
-  .mc-ah-search,
-  .mc-ah-field,
-  .mc-ah-tab,
-  .mc-ah-cat,
   .mc-ah-btn {
-    font-size: max(14px, calc(7px * var(--mc-ui-scale, 2)));
+    font-size: 14px;
   }
 
-  .mc-ah-cats {
-    max-height: min(36vh, 180px);
-  }
-
-  .mc-ah-slots {
-    width: 100%;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
-  }
-
-  .mc-ah-slots .mc-slot {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1;
-  }
-
-  /* Clan puts Back and Close beside the panel. On a phone they overlay the corners. */
   .mc-clan-stage > .mc-close {
     position: absolute;
     top: 6px;
@@ -8798,6 +9012,6 @@ textarea,
   }
 
   .mc-clan-panel {
-    padding-top: calc(10px + max(44px, calc(22px * var(--mc-ui-scale, 3))));
+    padding-top: calc(8px + max(40px, calc(22px * var(--mc-ui-scale, 2))));
   }
 }
