@@ -52,7 +52,8 @@ describe('player visuals on the server-authoritative main integration', () => {
   it('keeps reach and block targeting on the canonical player eye plus live input look rather than the presentation camera', () => {
     const targeting = section('private sampleLocalAim(', 'private miningDelta(');
     expect(targeting).toContain('localInteractionAim(');
-    expect(targeting).toContain('session.world.raycast(origin, direction, PLAYER_REACH)');
+    const aim = section('function pickAim(', 'export class Game');
+    expect(aim).toContain('session.world.raycast(origin, direction, PLAYER_REACH)');
     expect(targeting).toContain('this.refreshLocalCrosshair(session)');
     expect(targeting).not.toContain('session.player.viewDirection()');
     expect(targeting).not.toContain('this.camera.position');

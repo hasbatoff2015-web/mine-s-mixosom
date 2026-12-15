@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -528,7 +529,7 @@ describe('Anarchy server gameplay authority', () => {
         messages,
         async join() {
           await ready;
-          socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, name }));
+          socket.send(JSON.stringify({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, name }));
           await new Promise((resolve) => setTimeout(resolve, 80));
         },
         send(payload: unknown) {

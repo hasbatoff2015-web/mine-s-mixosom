@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { PlayerCommandQueue } from '../server/playerCommandQueue';
-import { COMMAND_QUEUE_LATENCY_BUDGET, COMMAND_QUEUE_MAX, type PlayerCommand } from '../shared/playerCommand';
+import { COMMAND_QUEUE_LATENCY_BUDGET, COMMAND_QUEUE_MAX, shouldHoldMovementCommand, type PlayerCommand } from '../shared/playerCommand';
 import { commandEdgeSensitive, compactContinuousCommands, mergeDroppedRange } from '../shared/commandCompaction';
 import { MAX_SKIPPED_RANGES_PER_SNAPSHOT, recordDroppedRange } from '../shared/commandCompaction';
 import type { PlayerSnapshot } from '../shared/protocol';
 import {
   createPredictionBuffer,
+  coalesceLocalSnapshot,
   discardCompactedPrediction,
   discardSkippedPredictions,
   inspectPredictedPlayer,
@@ -45,6 +46,60 @@ describe('PlayerCommandQueue FIFO', () => {
     expect(queue.enqueue(cmd(3))).toBe('ok');
     expect(queue.enqueue(cmd(3))).toBe('duplicate');
     expect(queue.enqueue(cmd(2))).toBe('stale');
+  });
+
+  it('a paced sender clears a burst debt while an unpaced sender keeps it', () => {
+    function run(paced: boolean): number[] {
+      const queue = new PlayerCommandQueue();
+      let seq = 1;
+      for (; seq <= 6; seq += 1) queue.enqueue(cmd(seq, { forward: 1 }));
+      let reported = queue.length;
+      const samples: number[] = [];
+      for (let tick = 0; tick < 12; tick += 1) {
+        queue.takeForTick();
+        const hold = paced && shouldHoldMovementCommand({
+          serverQueueDepth: reported, jumpEdge: false, useEdge: false, slotChanged: false,
+        });
+        if (!hold) queue.enqueue(cmd(seq, { forward: 1 }));
+        if (!hold) seq += 1;
+        reported = queue.length;
+        samples.push(queue.length);
+      }
+      return samples;
+    }
+    const paced = run(true);
+    const unpaced = run(false);
+    expect(paced[paced.length - 1]).toBeLessThanOrEqual(1);
+    expect(Math.max(...paced.slice(6))).toBeLessThanOrEqual(2);
+    expect(unpaced[unpaced.length - 1]).toBeGreaterThan(1);
+  });
+
+  it('a two-tick-late depth report still drains and then stays unpaused', () => {
+    const queue = new PlayerCommandQueue();
+    let seq = 1;
+    for (; seq <= 6; seq += 1) queue.enqueue(cmd(seq, { forward: 1 }));
+    const depths = [queue.length];
+    const holds: boolean[] = [];
+    for (let tick = 0; tick < 20; tick += 1) {
+      queue.takeForTick();
+      const reported = depths[Math.max(0, depths.length - 3)] ?? 0;
+      const hold = shouldHoldMovementCommand({
+        serverQueueDepth: reported, jumpEdge: false, useEdge: false, slotChanged: false,
+      });
+      holds.push(hold);
+      if (!hold) queue.enqueue(cmd(seq++, { forward: 1 }));
+      depths.push(queue.length);
+    }
+    expect(depths[depths.length - 1]).toBeLessThanOrEqual(1);
+    expect(holds.slice(-6).some(Boolean)).toBe(false);
+  });
+
+  it('stops ordinary movement while a server queue debt remains, and still sends edges', () => {
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jumpEdge: false, useEdge: false, slotChanged: false })).toBe(true);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 1, jumpEdge: false, useEdge: false, slotChanged: false })).toBe(false);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jumpEdge: true, useEdge: false, slotChanged: false })).toBe(false);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jumpEdge: false, useEdge: true, slotChanged: false })).toBe(false);
+    expect(shouldHoldMovementCommand({ serverQueueDepth: 3, jumpEdge: false, useEdge: false, slotChanged: true })).toBe(false);
   });
 
   it('compacts a continuous burst down to the latency budget, not the hard cap', () => {
@@ -493,5 +548,35 @@ describe('skipped-range overflow suffix', () => {
     for (let seq = overflow!.fromCommandSeq; seq <= overflow!.toCommandSeq; seq += 1) {
       expect(queue.isQueued(seq)).toBe(false);
     }
+  });
+});
+
+describe('multiple local states between two fixed steps', () => {
+  it('coalesces exact one-shot skips including overflow while keeping the jump and latest KB state', () => {
+    const buffer = predictionEntries(1, 40, 18);
+    let local: PlayerSnapshot | undefined;
+    for (let seq = 1; seq <= 23; seq += 2) {
+      local = coalesceLocalSnapshot(buffer, local, {
+        movementEpoch: 4, queueSkippedRanges: [{ fromCommandSeq: seq, toCommandSeq: seq }],
+        queueSkippedOverflow: { fromCommandSeq: 30, toCommandSeq: 35 },
+      } as unknown as PlayerSnapshot);
+    }
+    const newest = { movementEpoch: 4, meleeKnockback: true } as PlayerSnapshot;
+    local = coalesceLocalSnapshot(buffer, local, newest);
+    inspectPredictedPlayer(buffer, local);
+    expect(buffer.entries.map(e => e.seq)).toEqual([
+      2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 25, 26, 27, 28, 29, 36, 37, 38, 39, 40,
+    ]);
+    expect(buffer.entries.find(e => e.seq === 18)?.input.jump).toBe(true);
+    expect(local.meleeKnockback).toBe(true);
+    expect(newest.queueSkippedRanges).toBeUndefined();
+  });
+
+  it('drops earlier skips on epoch change and never carries an old ACK or impulse', () => {
+    const buffer = predictionEntries(1, 10, 4);
+    const old = { movementEpoch: 1, ackCommandSeq: 1, meleeKnockback: true,
+      queueCompacted: { fromCommandSeq: 2, toCommandSeq: 3 } } as PlayerSnapshot;
+    const latest = { movementEpoch: 2, ackCommandSeq: 7, meleeKnockback: false } as PlayerSnapshot;
+    expect(coalesceLocalSnapshot(buffer, old, latest)).toBe(latest);
   });
 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { isEmoteId, type EmoteId } from '../../shared/emotes';
-import type { PlayerSnapshot, RemotePlayerInfo } from '../../shared/protocol';
+import type { PlayerEquipmentState, PlayerSnapshot, RemotePlayerInfo } from '../../shared/protocol';
 import {
   IDLE_PLAYER_PRESENTATION,
   REMOTE_ACTION_STALE_MS,
@@ -12,10 +12,12 @@ import { applySeatVisualRoot } from '../rendering/player/seatVisual';
 import { EMPTY_PLAYER_EQUIPMENT } from '../inventory';
 import type { VoxelWorld } from '../world/World';
 import {
+  isRemoteDiagQueryEnabled,
   maybeLogRemoteTimeline,
 } from './remoteInterpDiagnostics';
 import {
   REMOTE_INTERP_DELAY_MS,
+  REMOTE_TELEPORT_DISTANCE,
   RemoteInterpolationBuffer,
   remoteSampleFromSnapshot,
   type RemoteInterpDiagnostics,
@@ -33,6 +35,7 @@ import {
   humanoidDeathProgress,
 } from '../entities/humanoidDeath';
 import { remotePlayerPresence } from './spectatorPresence';
+import { playerHitboxHeight } from '../player/playerHitbox';
 
 export { REMOTE_INTERP_DELAY_MS };
 
@@ -46,12 +49,34 @@ function nameplateStyleFrom(value: unknown): { prefix?: string; prefixColor?: st
   };
 }
 
+export interface RemoteHurtFlashEvent {
+  readonly hurtSeq: number;
+  readonly serverTick: number;
+  readonly renderTick: number;
+  /** Positive = fired slightly after the knockback tick; negative = fired early. */
+  readonly alignmentMs: number;
+}
+
 export interface RemotePlayerViewOptions {
   readonly visual: PlayerVisual;
   readonly world: VoxelWorld;
   readonly onMining?: (id: string, mining: PlayerPresentationState['mining'], now: number) => void;
   readonly onRemove?: (id: string) => void;
+  readonly onHurtFlash?: (id: string, event: RemoteHurtFlashEvent) => void;
 }
+
+interface PendingRemoteHurt {
+  readonly tick: number;
+  readonly hurtSeq: number;
+}
+
+interface PendingRemoteSwing {
+  readonly tick: number;
+  readonly swingSeq: number;
+}
+
+const MAX_PENDING_REMOTE_EVENTS = 16;
+const TICK_DURATION_MS = 50;
 
 export class RemotePlayerView {
   readonly group = new THREE.Group();
@@ -66,10 +91,31 @@ export class RemotePlayerView {
   private presentationTick = -1;
   private presentationReceivedAt = 0;
   private swingSeq = 0;
+  private triggeredSwingSeq = 0;
   private hurtSeq = 0;
+  private triggeredHurtSeq = 0;
+  private readonly pendingHurts: PendingRemoteHurt[] = [];
+  private readonly pendingSwings: PendingRemoteSwing[] = [];
+  private pendingDeathTick: number | null = null;
+  private trackedEpoch?: number;
+  private trackedX = 0;
+  private trackedY = 0;
+  private trackedZ = 0;
+  private trackedDead = false;
+  private hasTrackedSample = false;
+  private knocked = false;
+  private forcePrivate = false;
+  private readonly pendingPresentation: Array<{
+    tick: number;
+    held?: string;
+    offhand?: string;
+    knocked: boolean;
+    armor: PlayerEquipmentState;
+  }> = [];
   private emoteId: EmoteId | null = null;
   private emoteSeq = 0;
   private emoteElapsed = 0;
+  private readonly logTimeline = isRemoteDiagQueryEnabled();
   private lastRenderedPose?: RemoteSampledPose;
   private lastInvisible = false;
   private spectator = false;
@@ -114,11 +160,26 @@ export class RemotePlayerView {
     this.group.position.set(info.x, info.y, info.z);
     this.visual.animator.reset(info.yaw);
     this.deathSeconds = info.dead === true ? 0 : -1;
+    this.pendingDeathTick = null;
     this.presentationTick = -1;
     this.presentation = info.presentation ?? IDLE_PLAYER_PRESENTATION;
     this.presentationReceivedAt = _now;
     this.swingSeq = this.presentation.swingSeq;
+    this.triggeredSwingSeq = this.swingSeq;
     this.hurtSeq = presentationHurtSeq(this.presentation);
+    this.triggeredHurtSeq = this.hurtSeq;
+    this.pendingHurts.length = 0;
+    this.pendingSwings.length = 0;
+    this.trackedEpoch = (info as { movementEpoch?: number }).movementEpoch;
+    this.trackedX = info.x;
+    this.trackedY = info.y;
+    this.trackedZ = info.z;
+    this.trackedDead = info.dead === true;
+    this.hasTrackedSample = true;
+    this.knocked = false;
+    this.forcePrivate = info.gamemode === 'spectator'
+      || ('invisible' in info && (info as { invisible?: boolean }).invisible === true);
+    this.pendingPresentation.length = 0;
     this.emoteId = isEmoteId(this.presentation.emote) ? this.presentation.emote : null;
     this.emoteSeq = this.presentation.emoteSeq ?? 0;
     this.emoteElapsed = 0;
@@ -164,23 +225,129 @@ export class RemotePlayerView {
     });
   }
 
+  /** Drop deferred presentation from the previous epoch, teleport, or respawn. */
+  private discardDeferredPresentation(): void {
+    this.pendingHurts.length = 0;
+    this.pendingSwings.length = 0;
+    this.pendingDeathTick = null;
+    this.pendingPresentation.length = 0;
+    this.visual.cancelSwing?.();
+  }
+
+  private applyDuePresentation(renderTick: number): void {
+    let due: (typeof this.pendingPresentation)[number] | undefined;
+    while (this.pendingPresentation.length > 0 && this.pendingPresentation[0]!.tick <= renderTick + 1e-4) {
+      due = this.pendingPresentation.shift();
+    }
+    if (!due) return;
+    this.knocked = due.knocked;
+    this.visual.setHeldItem(due.held);
+    this.visual.setOffhandItem(due.offhand);
+    this.visual.setArmor(due.armor);
+  }
+
+  get movementEpoch(): number | undefined {
+    return this.trackedEpoch;
+  }
+
+  get showsSpatialCombatFeedback(): boolean {
+    return this.lastRenderedPose !== undefined && !this.lastInvisible && !this.spectator;
+  }
+
+  private triggerRemoteSwing(swingSeq: number): void {
+    if (swingSeq <= this.triggeredSwingSeq) return;
+    this.triggeredSwingSeq = swingSeq;
+    this.visual.swing();
+  }
+
+  private triggerRemoteHurtFlash(hurtSeq: number, serverTick: number, renderTick: number): void {
+    if (hurtSeq <= this.triggeredHurtSeq) return;
+    this.triggeredHurtSeq = hurtSeq;
+    this.visual.triggerHurtFlash();
+    this.options.onHurtFlash?.(this.id, {
+      hurtSeq,
+      serverTick,
+      renderTick,
+      alignmentMs: (renderTick - serverTick) * TICK_DURATION_MS,
+    });
+  }
+
   applySnapshot(snapshot: PlayerSnapshot | RemotePlayerInfo, now = 0, tick?: number): void {
     this.spectator = 'gamemode' in snapshot && snapshot.gamemode === 'spectator';
     if (tick === undefined || !Number.isInteger(tick)) return;
+    const epoch = 'movementEpoch' in snapshot ? snapshot.movementEpoch : undefined;
+    const deadNow = 'dead' in snapshot && snapshot.dead === true;
+    const jumped = this.hasTrackedSample && Math.hypot(
+      snapshot.x - this.trackedX,
+      snapshot.y - this.trackedY,
+      snapshot.z - this.trackedZ,
+    ) >= REMOTE_TELEPORT_DISTANCE;
+    const epochChanged = this.hasTrackedSample
+      && this.trackedEpoch !== undefined
+      && epoch !== undefined
+      && epoch !== this.trackedEpoch;
+    const respawned = this.hasTrackedSample && this.trackedDead && !deadNow;
+    if (jumped || epochChanged || respawned) {
+      this.discardDeferredPresentation();
+      const incoming = snapshot.presentation ?? IDLE_PLAYER_PRESENTATION;
+      const incomingHurt = presentationHurtSeq(incoming);
+      this.hurtSeq = Math.max(this.hurtSeq, incomingHurt);
+      this.triggeredHurtSeq = this.hurtSeq;
+      this.swingSeq = Math.max(this.swingSeq, incoming.swingSeq);
+      this.triggeredSwingSeq = this.swingSeq;
+      if (respawned || !deadNow) {
+        this.deathSeconds = -1;
+        this.pendingDeathTick = null;
+      }
+    }
+    this.trackedEpoch = epoch ?? this.trackedEpoch;
+    this.trackedX = snapshot.x;
+    this.trackedY = snapshot.y;
+    this.trackedZ = snapshot.z;
+    this.trackedDead = deadNow;
+    this.hasTrackedSample = true;
+    this.forcePrivate = this.spectator || ('invisible' in snapshot && snapshot.invisible === true);
+    const knockedNow = 'meleeKnockback' in snapshot && snapshot.meleeKnockback === true;
     this.buffer.push(remoteSampleFromSnapshot(snapshot, tick, now));
     if (tick <= this.presentationTick) return;
     this.presentationTick = tick;
     this.presentationReceivedAt = now;
     const dead = 'dead' in snapshot && snapshot.dead === true;
     const next = snapshot.presentation ?? IDLE_PLAYER_PRESENTATION;
+    const deferToRenderTimeline = this.lastRenderedPose !== undefined
+      && tick > this.lastRenderedPose.renderTick + 1e-4;
     if (dead) {
-      if (this.deathSeconds < 0) this.deathSeconds = 0;
+      if (this.deathSeconds < 0) {
+        if (deferToRenderTimeline) {
+          this.pendingDeathTick = this.pendingDeathTick === null
+            ? tick
+            : Math.min(this.pendingDeathTick, tick);
+        } else {
+          this.deathSeconds = 0;
+          this.pendingDeathTick = null;
+        }
+      }
     } else {
       this.deathSeconds = -1;
-      if (next.swingSeq > this.swingSeq) this.visual.swing();
+      this.pendingDeathTick = null;
+      if (next.swingSeq > this.swingSeq) {
+        if (deferToRenderTimeline) {
+          if (this.pendingSwings.length >= MAX_PENDING_REMOTE_EVENTS) this.pendingSwings.shift();
+          this.pendingSwings.push({ tick, swingSeq: next.swingSeq });
+        } else {
+          this.triggerRemoteSwing(next.swingSeq);
+        }
+      }
     }
     const nextHurt = presentationHurtSeq(next);
-    if (nextHurt > this.hurtSeq) this.visual.triggerHurtFlash();
+    if (nextHurt > this.hurtSeq) {
+      if (deferToRenderTimeline) {
+        if (this.pendingHurts.length >= MAX_PENDING_REMOTE_EVENTS) this.pendingHurts.shift();
+        this.pendingHurts.push({ tick, hurtSeq: nextHurt });
+      } else {
+        this.triggerRemoteHurtFlash(nextHurt, tick, this.lastRenderedPose?.renderTick ?? tick);
+      }
+    }
     this.swingSeq = Math.max(this.swingSeq, next.swingSeq);
     this.hurtSeq = Math.max(this.hurtSeq, nextHurt);
     const nextEmote = !dead && isEmoteId(next.emote) ? next.emote : null;
@@ -197,9 +364,20 @@ export class RemotePlayerView {
         hurtSeq: this.hurtSeq,
       }
       : next;
-    this.visual.setHeldItem(this.presentation.heldItemId ?? undefined);
-    this.visual.setOffhandItem(this.presentation.offhandItemId ?? undefined);
-    this.visual.setArmor(dead ? EMPTY_PLAYER_EQUIPMENT : snapshot.equipment ?? EMPTY_PLAYER_EQUIPMENT);
+    const heldNow = this.presentation.heldItemId ?? undefined;
+    const offhandNow = this.presentation.offhandItemId ?? undefined;
+    const armorNow = dead ? EMPTY_PLAYER_EQUIPMENT : snapshot.equipment ?? EMPTY_PLAYER_EQUIPMENT;
+    if (deferToRenderTimeline) {
+      if (this.pendingPresentation.length >= MAX_PENDING_REMOTE_EVENTS) this.pendingPresentation.shift();
+      this.pendingPresentation.push({
+        tick, held: heldNow, offhand: offhandNow, knocked: knockedNow, armor: armorNow,
+      });
+    } else {
+      this.knocked = knockedNow;
+      this.visual.setHeldItem(heldNow);
+      this.visual.setOffhandItem(offhandNow);
+      this.visual.setArmor(armorNow);
+    }
     this.seated = !dead && Boolean('ridingEntityId' in snapshot && snapshot.ridingEntityId);
     const plateStyle = nameplateStyleFrom('nameStyle' in snapshot ? snapshot.nameStyle : undefined);
     if ('health' in snapshot && typeof snapshot.health === 'number') {
@@ -222,6 +400,28 @@ export class RemotePlayerView {
       foodUseProgress: actions.foodUseProgress,
     };
     const pose = this.buffer.sample(now);
+    if (pose) {
+      if (this.pendingDeathTick !== null && pose.renderTick >= this.pendingDeathTick) {
+        if (this.deathSeconds < 0) this.deathSeconds = 0;
+        this.pendingDeathTick = null;
+      }
+      let dueSwingSeq = -1;
+      while (this.pendingSwings.length > 0 && this.pendingSwings[0]!.tick <= pose.renderTick) {
+        const entry = this.pendingSwings.shift()!;
+        if (entry.swingSeq > dueSwingSeq) dueSwingSeq = entry.swingSeq;
+      }
+      if (dueSwingSeq > this.triggeredSwingSeq && this.deathSeconds < 0) {
+        this.triggerRemoteSwing(dueSwingSeq);
+      }
+      let dueHurt: PendingRemoteHurt | undefined;
+      while (this.pendingHurts.length > 0 && this.pendingHurts[0]!.tick <= pose.renderTick) {
+        const entry = this.pendingHurts.shift()!;
+        if (!dueHurt || entry.hurtSeq > dueHurt.hurtSeq) dueHurt = entry;
+      }
+      if (dueHurt) {
+        this.triggerRemoteHurtFlash(dueHurt.hurtSeq, dueHurt.tick, pose.renderTick);
+      }
+    }
     const dying = this.deathSeconds >= 0;
     if (dying) this.deathSeconds += Math.max(0, deltaSeconds);
     const deathProgress = dying ? humanoidDeathProgress(this.deathSeconds) : 0;
@@ -238,6 +438,9 @@ export class RemotePlayerView {
         viewYaw: this.spawnYaw,
         viewPitch: this.spawnPitch,
         movementSpeed: 0,
+        velocityX: 0,
+        velocityZ: 0,
+        knocked: false,
         onGround: true,
         sneaking: false,
         sprinting: false,
@@ -246,7 +449,7 @@ export class RemotePlayerView {
         seated,
         emote,
         emoteTime,
-        invisible: presence.hideModel,
+        invisible: presence.hideModel || this.forcePrivate,
         spectator: this.spectator,
         hurtFlash: 0,
         deathProgress,
@@ -257,13 +460,25 @@ export class RemotePlayerView {
       this.lastInvisible = presence.hideNameplate;
       return undefined;
     }
+    const previousX = this.group.position.x;
+    const previousZ = this.group.position.z;
+    const moved = Math.hypot(pose.x - previousX, pose.z - previousZ);
+    const networkSpeed = Math.hypot(pose.vx, pose.vz);
+    const visualSpeed = moved > 1.5 || deltaSeconds <= 0
+      ? 0
+      : Math.min(networkSpeed, moved / deltaSeconds);
+    const visualScale = networkSpeed > 0.05 ? visualSpeed / networkSpeed : 0;
+    this.applyDuePresentation(pose.renderTick);
     this.group.position.set(pose.x, pose.y, pose.z);
     this.lastRenderedPose = pose;
     const seated = this.seated && !dying;
     const visualPose = this.visual.update(deltaSeconds, {
       viewYaw: pose.yaw,
       viewPitch: pose.pitch,
-      movementSpeed: dying || actionFrame.bedRest ? 0 : Math.hypot(pose.vx, pose.vz),
+      movementSpeed: dying || actionFrame.bedRest ? 0 : visualSpeed,
+      velocityX: dying || actionFrame.bedRest ? 0 : pose.vx * visualScale,
+      velocityZ: dying || actionFrame.bedRest ? 0 : pose.vz * visualScale,
+      knocked: !dying && this.knocked,
       onGround: pose.onGround,
       sneaking: dying ? false : pose.sneaking,
       sprinting: dying ? false : pose.sprinting,
@@ -272,7 +487,7 @@ export class RemotePlayerView {
       seated,
       emote,
       emoteTime,
-      invisible: presence.hideModel,
+      invisible: presence.hideModel || this.forcePrivate,
       spectator: this.spectator,
       hurtFlash: 0,
       deathProgress,
@@ -283,13 +498,22 @@ export class RemotePlayerView {
     this.lastInvisible = presence.hideNameplate;
     this.nameplate.setInvisible(this.lastInvisible);
     this.visual.applyWorldLight(this.options.world, pose.x, pose.y, pose.z, daylight);
-    maybeLogRemoteTimeline(this.id.slice(0, 8), this.buffer.snapshots(), this.buffer.diagnostics(now), now);
+    if (this.logTimeline) maybeLogRemoteTimeline(this.id.slice(0, 8), this.buffer.snapshots(), this.buffer.diagnostics(now), now);
     return pose;
   }
 
   /** Read-only timeline of the pose already applied to group.position this frame. */
   get lastRenderTick(): number | undefined {
     return this.lastRenderedPose?.renderTick;
+  }
+
+  get combatAnchor() {
+    return this.lastRenderedPose?.combatAnchor;
+  }
+
+  /** Combat hitbox height of the displayed historical pose (1.8 standing, 1.5 crouching, lerped across transitions). */
+  get renderedHitboxHeight(): number {
+    return this.lastRenderedPose?.hitboxHeight ?? playerHitboxHeight(false);
   }
 
   showChatBubble(text: string, now = performance.now()): void {
@@ -309,6 +533,9 @@ export class RemotePlayerView {
 
   dispose(): void {
     this.options.onRemove?.(this.id);
+    this.pendingHurts.length = 0;
+    this.pendingSwings.length = 0;
+    this.pendingDeathTick = null;
     this.buffer.reset();
     this.chatBubble.dispose();
     this.nameplate.dispose();

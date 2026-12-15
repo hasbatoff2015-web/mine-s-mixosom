@@ -77,8 +77,13 @@ function moveItemsDevRoutePlugin(): Plugin {
 }
 
 // `vite build` loads `.env.production` (`VITE_ANARCHY_URL`). `npm run dev` does not.
+const fcBuildId = process.env.FC_BUILD_ID?.slice(0, 64) || 'dev';
+
 export default defineConfig({
   base: './',
+  define: {
+    __FC_BUILD_ID__: JSON.stringify(fcBuildId),
+  },
   plugins: [playerSkinHashPlugin(), moveItemsDevRoutePlugin(), rebasePublicCssPlugin()],
   build: {
     outDir: 'dist',

@@ -58,10 +58,13 @@ export const PLAYER_NET_REACH = PLAYER_REACH + PLAYER_NET_REACH_SLACK;
 
 /** Java 1.9 walk (m/s). Minecart cap and historical probes still use this. */
 export const WALK_SPEED = 4.317;
-/** Default WASD ground speed (always-run). Shared client/server. */
-export const PLAYER_MOVE_SPEED = 7;
-/** Java 1.9 sprint (m/s). Unused for default WASD; always-run uses PLAYER_MOVE_SPEED. */
+/**
+ * Java Edition sprint pace (m/s). Default WASD uses this speed.
+ * The sprint key still only marks the combat-sprint pose; it does not add speed.
+ */
 export const SPRINT_SPEED = 5.612;
+/** Default ground speed. Shared by the client and the authoritative server. */
+export const PLAYER_MOVE_SPEED = SPRINT_SPEED;
 /** Crouch/sneak ground speed. Shared client/server. */
 export const SNEAK_SPEED = 2;
 /**

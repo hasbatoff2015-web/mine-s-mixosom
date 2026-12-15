@@ -1,3 +1,4 @@
+import { SIMULATION_REVISION } from '../shared/compatibility';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,13 +37,13 @@ function command(seq: number, extra: Partial<PlayerCommand> = {}): PlayerCommand
 
 describe('Farming V1 + Networking V2 union', () => {
   it('speaks protocol 4 and rejects protocol 1 and 3 joins', () => {
-    expect(PROTOCOL_VERSION).toBe(4);
+    expect(PROTOCOL_VERSION).toBe(5);
     const rejected = parseClientMessage({ type: 'join', protocol: 1, name: 'old' });
-    expect(rejected).toMatchObject({ error: expect.stringMatching(/protocol/i) });
+    expect(rejected).toEqual({ error: 'incompatible_build' });
     const v3 = parseClientMessage({ type: 'join', protocol: 3, name: 'v3' });
-    expect(v3).toEqual({ error: 'unsupported protocol 3' });
-    const ok = parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, name: 'ok' });
-    expect(ok).toMatchObject({ type: 'join', protocol: 4 });
+    expect(v3).toEqual({ error: 'incompatible_build' });
+    const ok = parseClientMessage({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, name: 'ok' });
+    expect(ok).toMatchObject({ type: 'join', protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION });
   });
 
   it('keeps Networking V2 modules on disk', () => {

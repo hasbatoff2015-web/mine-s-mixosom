@@ -21,6 +21,7 @@ export function formatRemoteInterpHud(
 ): string {
   return (
     `Remote ${label} tick=${diag.serverTick} render=${diag.renderTick.toFixed(2)} ${diag.mode} `
+    + `clock=${(diag.clockTick ?? diag.renderTick).toFixed(2)} history=${(diag.combatTick ?? diag.renderTick).toFixed(2)} `
     + `buf=${diag.bufferDepth}/${diag.bufferTargetDepth.toFixed(1)} n=${diag.sampleCount} `
     + `bufMs=${(diag.bufferDepthMs ?? 0).toFixed(0)} delay=${diag.renderDelayMs.toFixed(0)}ms `
     + `snap/s=${diag.snapshotsPerSecond} `

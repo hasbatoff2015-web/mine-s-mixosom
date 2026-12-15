@@ -306,6 +306,10 @@ export class PlayerVisual {
     this.animator.triggerSwing();
   }
 
+  cancelSwing(): void {
+    this.animator.cancelSwing();
+  }
+
   triggerHurtFlash(nowMs = typeof performance !== 'undefined' ? performance.now() : 0): void {
     this.hurtFlashStartedAt = nowMs;
   }
@@ -339,7 +343,7 @@ export class PlayerVisual {
     this.applyPose(resting ? {
       ...pose, bodyYaw: 0, headYaw: 0, headPitch: 0, bodyPitch: 0, bodyYOffset: 0, bodyZOffset: 0,
       rightArmX: 0, rightArmY: 0, rightArmZ: 0, leftArmX: 0, leftArmY: 0, leftArmZ: 0,
-      rightLegX: 0, leftLegX: 0, swingProgress: 0, blockingProgress: 0,
+      rightLegX: 0, leftLegX: 0, rightLegZ: 0, leftLegZ: 0, swingProgress: 0, blockingProgress: 0,
     } : pose);
     const restYaw = state.bedRest?.facing === 'east' ? -Math.PI / 2
       : state.bedRest?.facing === 'south' ? Math.PI
@@ -424,14 +428,15 @@ export class PlayerVisual {
     this.rig.head.position.set(0, 12 * pixel, 0);
     this.rig.body.position.set(0, 0, 0);
     this.rig.body.rotation.set(0, 0, 0);
-    this.rig.rightLeg.position.set(-1.9 * pixel, 12 * pixel, 0);
-    this.rig.leftLeg.position.set(1.9 * pixel, 12 * pixel, 0);
+    // The model faces −Z, so anatomical right is +X.
+    this.rig.rightLeg.position.set(1.9 * pixel, 12 * pixel, 0);
+    this.rig.leftLeg.position.set(-1.9 * pixel, 12 * pixel, 0);
     const shoulderY = (slim ? 21.5 : 22) * pixel - UPPER_BODY_PIVOT_Y;
-    this.rig.rightArm.position.set(-5 * pixel, shoulderY, 0);
-    this.rig.leftArm.position.set(5 * pixel, shoulderY, 0);
+    this.rig.rightArm.position.set(5 * pixel, shoulderY, 0);
+    this.rig.leftArm.position.set(-5 * pixel, shoulderY, 0);
     const armCenterX = (slim ? 0.5 : 1) * pixel;
-    this.rig.heldItem.position.set(-armCenterX, -10 * pixel, -1.5 * pixel);
-    this.rig.offhandItem.position.set(armCenterX, -10 * pixel, -1.5 * pixel);
+    this.rig.heldItem.position.set(armCenterX, -10 * pixel, -1.5 * pixel);
+    this.rig.offhandItem.position.set(-armCenterX, -10 * pixel, -1.5 * pixel);
   }
 
   private rebuildMeshes(): void {
@@ -499,7 +504,7 @@ export class PlayerVisual {
     else if (part === 'body') y = 6 * pixel;
     else if (part === 'rightLeg' || part === 'leftLeg') y = -6 * pixel;
     else {
-      x = (part === 'rightArm' ? -1 : 1) * (slim ? 0.5 : 1) * pixel;
+      x = (part === 'rightArm' ? 1 : -1) * (slim ? 0.5 : 1) * pixel;
       y = -4 * pixel;
     }
     for (const mesh of meshes) mesh.position.set(x, y, 0);
@@ -544,6 +549,8 @@ export class PlayerVisual {
     this.rig.leftArm.rotation.set(pose.leftArmX, pose.leftArmY, pose.leftArmZ, 'YXZ');
     this.rig.rightLeg.rotation.x = pose.rightLegX;
     this.rig.leftLeg.rotation.x = pose.leftLegX;
+    this.rig.rightLeg.rotation.z = pose.rightLegZ;
+    this.rig.leftLeg.rotation.z = pose.leftLegZ;
   }
 
   private applyHeldItemVisual(): void {

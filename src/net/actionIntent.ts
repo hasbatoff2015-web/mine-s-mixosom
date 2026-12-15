@@ -169,8 +169,10 @@ export function captureAttack(
   source: ActionSeqSource,
   look?: { readonly yaw: number; readonly pitch: number },
   target?: { readonly id: string; readonly renderTick: number },
+  frame?: Pick<AttackAction, 'beforeInput' | 'eyeAlpha' | 'movementEpoch' | 'cartId'>,
 ): AttackAction {
   return {
+    ...frame,
     kind: 'attack',
     actionSeq: nextActionSeq(source),
     commandSeq: source.inputSeq,

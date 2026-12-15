@@ -334,6 +334,41 @@ describe('Minecraft-compatible player skins', () => {
     registry.dispose();
   });
 
+  it('aligns both hands, skin layers and armor on classic and slim rigs facing −Z', () => {
+    const fixture = createVisual();
+    const { visual } = fixture;
+    const { rig } = visual;
+    visual.setHeldItem('diamond_sword');
+    visual.setOffhandItem('totem_of_undying');
+    visual.setArmor({ head: null, chest: 'iron_chestplate', legs: 'iron_leggings', feet: 'iron_boots' });
+    const worldX = (node: THREE.Object3D) => node.getWorldPosition(new THREE.Vector3()).x;
+    for (const model of ['classic', 'slim'] as const) {
+      visual.setAppearance(createPlayerAppearance({ ...DEFAULT_PLAYER_APPEARANCE, model }));
+      for (const [arm, leg, hand, sign] of [
+        ['rightArm', 'rightLeg', rig.heldItem, 1],
+        ['leftArm', 'leftLeg', rig.offhandItem, -1],
+      ] as const) {
+        expect(hand.parent).toBe(rig[arm]);
+        expect(worldX(hand)).toBeCloseTo(sign * (model === 'slim' ? 5.5 : 6) * PLAYER_MODEL_PIXEL);
+        expect(worldX(rig[leg]) * sign).toBeGreaterThan(0);
+        for (const layer of ['base', 'outer'] as const) {
+          expect(worldX(skinMesh(visual, arm, layer))).toBeCloseTo(worldX(hand));
+          expect(worldX(skinMesh(visual, leg, layer))).toBeCloseTo(worldX(rig[leg]));
+          expect(skinMesh(visual, arm, layer).matrixWorld.determinant()).toBeGreaterThan(0);
+        }
+        for (const slot of ['chest', 'legs', 'feet'] as const) {
+          const part = slot === 'chest' ? arm : leg;
+          const pair = visual.armor.meshes(slot).find(piece => piece.part === part)!;
+          for (const mesh of [pair.base, pair.overlay]) {
+            expect(mesh.parent).toBe(rig[part]);
+            expect(worldX(mesh)).toBeCloseTo(worldX(skinMesh(visual, part, 'base')));
+          }
+        }
+      }
+    }
+    fixture.dispose();
+  });
+
   it('places feet at the root and keeps the canonical base model 1.8 blocks tall', () => {
     const registry = new MinecraftSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();

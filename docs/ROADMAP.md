@@ -12,6 +12,17 @@
 - [x] `/ah` catalog, my lots, and personal history use server-side filters. The existing anti-dupe path is unchanged.
 - [ ] Live manual pass of the new mob behavior, doors, swim, and auction screens. Not deployed. PR #156 was not modified.
 
+## PvP · 2026-12-13
+
+- [x] Этап 2. Отдельные клики и касания, выбор в показанном кадре, реконструкция глаз и негативные проверки сервера. [Отчёт](reports/2026-12-13_pvp-hit-registration-stage2.md).
+- [x] Этап 3. Адаптивное воспроизведение, проверка источника позы, ранняя отправка PvP и объединение пропусков. [Отчёт](reports/2026-12-13_pvp-network-sync-stage3.md).
+- [x] Этап 4. Мгновенный локальный взмах на RAF, плавный автомат взмахов при высоком CPS, авторитетное подтверждение урона по `actionSeq`, дедупликация звуков, сдержанные крит-искры и синхронизация `hurt flash` с отображаемым knockback. [Отчёт](reports/2026-12-13_pvp-combat-game-feel-stage4.md).
+- [x] Этап 5. Походка от пройденного пути, читаемые стрейфы и шаг назад, ограниченный доворот корпуса, сброс цикла на knockback. [Отчёт](reports/2026-12-13_pvp-player-animation-stage5.md).
+- [x] Этап 5.1. Обычная скорость `5.612` блока/с и шаг `2.4` рад/блок после живого PvP. [Отчёт](reports/2026-12-13_pvp-speed-and-gait-stage5-1.md).
+- [x] Этап 7. Совместимость сборок, пауза ввода при глубокой очереди, учёт урона и часть диагностики. V12 не входит. [Отчёт](reports/2026-12-13_pvp-audit-fixes-stage7.md).
+- [x] Этап 7.1. Фронт прыжка в паузе очереди, эпоха эффекта удара, показ экипировки по `renderTick`, поведенческий `pickAim`, счётчик импульсов. [Отчёт](reports/2026-12-13_pvp-final-fixes-stage7-1.md).
+- [ ] Ручные дуэли и решение по различию флага sprint на телефоне и ПК — после технического аудита. Это изменение баланса, в этапе 5 не делалось.
+
 ## 2026-12-11: Announcement boards
 
 - [x] Operator-only `announcement_board`, 4×3 wall object, HTTP image publish, live socket invalidation, per-world files.

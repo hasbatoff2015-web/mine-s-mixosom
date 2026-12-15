@@ -242,6 +242,33 @@ export function seedPredictionCheckpoint(
   if (input) buffer.lastAckedInput = input;
 }
 
+function skippedRanges(snapshot: PlayerSnapshot, cap = PREDICTION_HISTORY): DroppedCommandRange[] {
+  const ranges = snapshot.queueSkippedRanges?.slice(0, cap)
+    ?? (snapshot.queueCompacted ? [snapshot.queueCompacted] : []);
+  if (snapshot.queueSkippedOverflow) ranges.push(snapshot.queueSkippedOverflow);
+  return ranges;
+}
+
+/** ACK, state and impulses are replaceable. Skip notifications are cleared on server flush.
+ * Project them onto the bounded unacked history, preserving every hole between spans.
+ * Only the local copy can span more than one packet's eight ranges. */
+export function coalesceLocalSnapshot(
+  buffer: PredictionBuffer, previous: PlayerSnapshot | undefined, next: PlayerSnapshot,
+): PlayerSnapshot {
+  if (!previous || previous.movementEpoch !== next.movementEpoch
+    || (!previous.queueSkippedRanges?.length && !previous.queueCompacted && !previous.queueSkippedOverflow)) return next;
+  const spans = skippedRanges(previous).concat(skippedRanges(next, MAX_SKIPPED_RANGES_PER_SNAPSHOT));
+  const retained: DroppedCommandRange[] = [];
+  for (const { seq } of buffer.entries) {
+    if (!spans.some(r => r.fromCommandSeq <= seq && seq <= r.toCommandSeq)) continue;
+    const tail = retained[retained.length - 1];
+    if (tail && tail.toCommandSeq + 1 === seq) {
+      retained[retained.length - 1] = { fromCommandSeq: tail.fromCommandSeq, toCommandSeq: seq };
+    } else retained.push({ fromCommandSeq: seq, toCommandSeq: seq });
+  }
+  return { ...next, queueSkippedRanges: retained, queueCompacted: undefined, queueSkippedOverflow: undefined };
+}
+
 export function overwriteLatestSlot<T>(current: T | undefined, next: T): { value: T; overwritten: boolean } {
   return { value: next, overwritten: current !== undefined };
 }
@@ -411,7 +438,7 @@ export function discardSkippedPredictions(
   world?: VoxelWorld,
   dt = FIXED_DT,
 ): number {
-  const spans = ranges.slice(0, MAX_SKIPPED_RANGES_PER_SNAPSHOT + 1);
+  const spans = ranges.slice(0, PREDICTION_HISTORY + 1);
   if (spans.length === 0) return 0;
   const before = buffer.entries.length;
   buffer.entries = buffer.entries.filter((entry) => !spans.some(
@@ -545,7 +572,7 @@ export function rebasePredictedPlayerAfterMovementEpoch(
     flyIgnoreGroundTicks: 0,
     onLadder: false,
     fallDistance: 0,
-    meleeKnockback: false,
+    meleeKnockback: snapshot.meleeKnockback === true,
   });
   player.previousPosition.set(snapshot.x, snapshot.y, snapshot.z);
   buffer.entries.length = 0;
@@ -627,6 +654,9 @@ export function ackRejectReason(
   if (error.speed > PREDICTION_EQUIV_SPEED) return 'speed';
   if (predicted.onGround !== snapshot.onGround) return 'onGround';
   if (snapshot.flying !== undefined && predicted.isFlying !== snapshot.flying) return 'flying';
+  if (snapshot.meleeKnockback !== undefined && predicted.meleeKnockback !== snapshot.meleeKnockback) {
+    return 'meleeKnockback';
+  }
   return 'none';
 }
 
@@ -655,6 +685,9 @@ export function firstDivergedMovementField(
   if (predicted.sneaking !== snapshot.sneaking) return 'sneaking';
   if (predicted.sprinting !== snapshot.sprinting) return 'sprinting';
   if (snapshot.flying !== undefined && predicted.isFlying !== snapshot.flying) return 'flying';
+  if (snapshot.meleeKnockback !== undefined && predicted.meleeKnockback !== snapshot.meleeKnockback) {
+    return 'meleeKnockback';
+  }
   return undefined;
 }
 
@@ -684,7 +717,7 @@ export function isAcceptableAckError(
   return ackRejectReason(predicted, snapshot, error) === 'none';
 }
 
-function movementStateFromSnapshot(
+export function movementStateFromSnapshot(
   snapshot: PlayerSnapshot,
   predictedAtAck: PlayerMovementState | undefined,
   player: PlayerController,
@@ -707,7 +740,7 @@ function movementStateFromSnapshot(
     flyIgnoreGroundTicks: base.flyIgnoreGroundTicks,
     onLadder: base.onLadder,
     fallDistance: base.fallDistance,
-    meleeKnockback: false,
+    meleeKnockback: typeof snapshot.meleeKnockback === 'boolean' ? snapshot.meleeKnockback : false,
   };
 }
 
@@ -790,12 +823,7 @@ export function inspectPredictedPlayer(
     readonly dt?: number;
   },
 ): SnapshotInspect {
-  const skipped = [
-    ...(snapshot.queueSkippedRanges
-      ?? (snapshot.queueCompacted ? [snapshot.queueCompacted] : [])
-    ).slice(0, MAX_SKIPPED_RANGES_PER_SNAPSHOT),
-    ...(snapshot.queueSkippedOverflow ? [snapshot.queueSkippedOverflow] : []),
-  ];
+  const skipped = skippedRanges(snapshot);
   if (skipped.length > 0) {
     discardSkippedPredictions(buffer, skipped, player, options?.world, options?.dt);
   }

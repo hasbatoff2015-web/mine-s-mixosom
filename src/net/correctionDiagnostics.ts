@@ -139,6 +139,7 @@ export interface CorrectionDiag {
     readonly sneaking: boolean;
     readonly sprinting: boolean;
     readonly flying: boolean | undefined;
+    readonly meleeKnockback?: boolean;
   };
   readonly liveBefore: {
     readonly x: number; readonly y: number; readonly z: number;
@@ -149,6 +150,7 @@ export interface CorrectionDiag {
     readonly sprinting: boolean;
     readonly isFlying: boolean;
     readonly jumpHeld: boolean;
+    readonly meleeKnockback?: boolean;
     readonly creativeFlightAllowed?: boolean;
   };
   readonly pending: number;
@@ -318,6 +320,7 @@ export function buildCorrectionDiag(input: {
       sneaking: input.snapshot.sneaking,
       sprinting: input.snapshot.sprinting,
       flying: input.snapshot.flying,
+      meleeKnockback: input.snapshot.meleeKnockback,
     },
     liveBefore: {
       x: live.x, y: live.y, z: live.z,
@@ -330,6 +333,7 @@ export function buildCorrectionDiag(input: {
       sprinting: live.sprinting,
       isFlying: live.isFlying,
       jumpHeld: live.jumpHeld,
+      meleeKnockback: live.meleeKnockback,
       creativeFlightAllowed: input.player.creativeFlightAllowed,
     },
     pending: input.buffer.entries.length,
@@ -437,9 +441,9 @@ export function formatCorrectionDiag(diag: CorrectionDiag): string {
     + `predictedFlying=${diag.flight?.predictedFlying ?? comparable?.isFlying ?? '—'} `
     + `snapshotFlying=${diag.flight?.snapshotFlying ?? diag.snapshot.flying ?? '—'}`,
     `STATE:`,
-    `  hist ground/fly/sneak/sprint/jumpHeld=${history?.onGround}/${history?.isFlying}/${history?.sneaking}/${history?.sprinting}/${history?.jumpHeld}`,
-    `  snap ground/fly/sneak/sprint=${diag.snapshot.onGround}/${diag.snapshot.flying}/${diag.snapshot.sneaking}/${diag.snapshot.sprinting}`,
-    `  live ground/fly/sneak/sprint/jumpHeld=${diag.liveBefore.onGround}/${diag.liveBefore.isFlying}/${diag.liveBefore.sneaking}/${diag.liveBefore.sprinting}/${diag.liveBefore.jumpHeld}`,
+    `  hist ground/fly/sneak/sprint/jumpHeld/kb=${history?.onGround}/${history?.isFlying}/${history?.sneaking}/${history?.sprinting}/${history?.jumpHeld}/${history?.meleeKnockback}`,
+    `  snap ground/fly/sneak/sprint/kb=${diag.snapshot.onGround}/${diag.snapshot.flying}/${diag.snapshot.sneaking}/${diag.snapshot.sprinting}/${diag.snapshot.meleeKnockback}`,
+    `  live ground/fly/sneak/sprint/jumpHeld/kb=${diag.liveBefore.onGround}/${diag.liveBefore.isFlying}/${diag.liveBefore.sneaking}/${diag.liveBefore.sprinting}/${diag.liveBefore.jumpHeld}/${diag.liveBefore.meleeKnockback}`,
     `WORLD:`,
     `  feet=${diag.world.feetBlock} below=${diag.world.belowBlock} ahead=${diag.world.aheadBlock}`,
     `  aabb=${diag.world.aabbBlocks ?? '—'} chunk=${diag.world.chunkKey ?? '—'} loaded=${diag.world.chunkLoaded ?? '—'}`,

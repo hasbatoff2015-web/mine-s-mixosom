@@ -5,6 +5,11 @@ import {
   advanceSwordBlockingProgress,
 } from './swordBlockingVisual';
 import { createEmotePose, writeEmotePose } from './emotePose';
+import {
+  SwingAnimationState,
+  THIRD_PERSON_SWING_DURATION,
+} from '../swingAnimation';
+import { LocomotionCycle, planarLocalMotion } from './locomotionPose';
 
 export interface PlayerAnimationState {
   readonly viewYaw: number;
@@ -14,6 +19,11 @@ export interface PlayerAnimationState {
   readonly sneaking: boolean;
   readonly sprinting: boolean;
   readonly verticalVelocity: number;
+  /** World-space horizontal velocity. Omitted tests are treated as forward motion. */
+  readonly velocityX?: number;
+  readonly velocityZ?: number;
+  /** Authoritative melee knockback. The gait stops reading as a voluntary run. */
+  readonly knocked?: boolean;
   readonly mining: boolean;
   readonly bowCharge: number;
   readonly swordBlocking: boolean;
@@ -41,6 +51,8 @@ export interface PlayerVisualPose {
   readonly leftArmZ: number;
   readonly rightLegX: number;
   readonly leftLegX: number;
+  readonly rightLegZ: number;
+  readonly leftLegZ: number;
   readonly swingProgress: number;
   /** 0 = idle held pose, 1 = fully blocking. Render-only; not networked. */
   readonly blockingProgress: number;
@@ -57,21 +69,19 @@ export function dampAngle(current: number, target: number, rate: number, deltaSe
 /** Render-frame animator. It consumes fixed-tick state but never mutates gameplay authority. */
 export class PlayerVisualAnimator {
   private bodyYaw = 0;
+  private bodyPitch = 0;
   private initialized = false;
-  private walkPhase = 0;
-  private walkStrength = 0;
-  private swingSeconds = 1;
-  private elapsedSeconds = 0;
+  private readonly gait = new LocomotionCycle();
+  private readonly swingState = new SwingAnimationState(THIRD_PERSON_SWING_DURATION);
   private blockingProgress = 0;
   private readonly emotePose = createEmotePose();
 
   reset(viewYaw = 0): void {
     this.bodyYaw = viewYaw;
+    this.bodyPitch = 0;
     this.initialized = true;
-    this.walkPhase = 0;
-    this.walkStrength = 0;
-    this.swingSeconds = 1;
-    this.elapsedSeconds = 0;
+    this.gait.reset();
+    this.swingState.reset();
     this.blockingProgress = 0;
   }
 
@@ -80,52 +90,75 @@ export class PlayerVisualAnimator {
   }
 
   triggerSwing(): void {
-    this.swingSeconds = 0;
+    this.swingState.trigger();
+  }
+
+  /** Drop a swing that belonged to the previous life or epoch. */
+  cancelSwing(): void {
+    this.swingState.reset();
   }
 
   advance(deltaSeconds: number, state: Readonly<PlayerAnimationState>): PlayerVisualPose {
     const delta = THREE.MathUtils.clamp(deltaSeconds, 0, 0.1);
     if (!this.initialized) this.reset(state.viewYaw);
-    this.swingSeconds += delta;
-    this.elapsedSeconds += delta;
 
-    const moving = state.movementSpeed > 0.05;
+    const planar = state.velocityX !== undefined && state.velocityZ !== undefined
+      ? { vx: state.velocityX, vz: state.velocityZ }
+      : {
+        vx: -Math.sin(state.viewYaw) * state.movementSpeed,
+        vz: -Math.cos(state.viewYaw) * state.movementSpeed,
+      };
+    const gait = this.gait.advance({
+      deltaSeconds: delta,
+      yaw: state.viewYaw,
+      vx: planar.vx,
+      vz: planar.vz,
+      onGround: state.onGround,
+      sneaking: state.sneaking,
+      sprinting: state.sprinting,
+      verticalVelocity: state.verticalVelocity,
+      knocked: state.knocked === true,
+      seated: state.seated === true,
+    });
+    const moving = planarLocalMotion(state.viewYaw, planar.vx, planar.vz).speed > 0.05;
     const relativeHead = wrapRadians(state.viewYaw - this.bodyYaw);
     const maximumHeadYaw = THREE.MathUtils.degToRad(72);
-    const desiredBodyYaw = moving
-      ? state.viewYaw
-      : Math.abs(relativeHead) > maximumHeadYaw
-        ? state.viewYaw - Math.sign(relativeHead) * maximumHeadYaw
-        : this.bodyYaw;
-    this.bodyYaw = dampAngle(this.bodyYaw, desiredBodyYaw, moving ? 9 : 6, delta);
+    const lookBody = Math.abs(relativeHead) > maximumHeadYaw
+      ? state.viewYaw - Math.sign(relativeHead) * maximumHeadYaw
+      : this.bodyYaw;
+    const desiredBodyYaw = moving ? state.viewYaw + gait.bodyYawBias : lookBody;
+    this.bodyYaw = dampAngle(this.bodyYaw, desiredBodyYaw, moving ? 8 : 6, delta);
     const headYaw = THREE.MathUtils.clamp(wrapRadians(state.viewYaw - this.bodyYaw), -maximumHeadYaw, maximumHeadYaw);
 
-    const targetWalk = state.seated || !state.onGround
-      ? 0
-      : THREE.MathUtils.clamp(state.movementSpeed / 4.3, 0, 1) * (state.sprinting ? 1.18 : 1);
-    this.walkStrength += (targetWalk - this.walkStrength) * Math.min(1, delta * 10);
-    if (!state.seated) this.walkPhase += delta * (4.8 + state.movementSpeed * 1.55);
-    const stride = Math.sin(this.walkPhase) * this.walkStrength;
-    let rightLegX = stride;
-    let leftLegX = -stride;
-    let rightArmX = -stride * 0.78;
-    let leftArmX = stride * 0.78;
+    let rightLegX = gait.rightLegX;
+    let leftLegX = gait.leftLegX;
+    let rightLegZ = gait.rightLegZ;
+    let leftLegZ = gait.leftLegZ;
+    let rightArmX = state.onGround && !state.knocked ? -rightLegX * 0.78 : 0;
+    let leftArmX = state.onGround && !state.knocked ? -leftLegX * 0.78 : 0;
     let rightArmY = 0;
     let leftArmY = 0;
     let rightArmZ = 0.04;
     let leftArmZ = -0.04;
     const seated = state.seated === true;
-    let bodyPitch = seated ? 0 : state.sneaking ? -0.48 : 0;
+    const pitchTarget = seated ? 0 : state.sneaking ? -0.48 : (!state.onGround && state.verticalVelocity < -3 ? 0.08 : 0);
+    if (seated || delta === 0) this.bodyPitch = pitchTarget;
+    else this.bodyPitch += (pitchTarget - this.bodyPitch) * Math.min(1, delta * 14);
+    let bodyPitch = this.bodyPitch;
     let bodyYOffset = 0;
 
     if (seated) {
-      this.walkStrength = 0;
       // Hip 90°: a −Y limb with +X rotation lies along local −Z (model front).
       // Seat height is a presentation root offset, not upper-body deformation.
       rightLegX = Math.PI / 2;
       leftLegX = Math.PI / 2;
+      rightLegZ = 0;
+      leftLegZ = 0;
       rightArmX = 0;
       leftArmX = 0;
+    } else if (state.knocked) {
+      rightArmX = 0.2;
+      leftArmX = 0.2;
     } else if (!state.onGround) {
       const falling = state.verticalVelocity < -0.05;
       rightLegX = falling ? 0.18 : -0.18;
@@ -134,22 +167,19 @@ export class PlayerVisualAnimator {
       leftArmX -= falling ? 0.16 : -0.12;
     }
 
-    const explicitProgress = THREE.MathUtils.clamp(this.swingSeconds / 0.32, 0, 1);
-    const miningProgress = (this.elapsedSeconds * 3.2) % 1;
-    const swingProgress = explicitProgress < 1 ? explicitProgress : state.mining ? miningProgress : 1;
-    const swinging = explicitProgress < 1 || state.mining;
-    const swingArc = swinging ? Math.sin(Math.sqrt(swingProgress) * Math.PI) : 0;
-    if (swinging) {
-      rightArmX += 1.65 * swingArc;
-      rightArmY -= 0.42 * swingArc;
-      rightArmZ += 0.24 * swingArc;
+    const swingSample = this.swingState.advance(delta, state.mining, 3.2);
+    const swingProgress = swingSample.progress;
+    if (swingSample.active) {
+      rightArmX += 1.65 * swingSample.arc;
+      rightArmY += 0.42 * swingSample.arc;
+      rightArmZ -= 0.24 * swingSample.arc;
     }
 
     if (state.foodUseProgress > 0) {
       const cadence = Math.abs(Math.cos(state.foodUseProgress * Math.PI * 8));
       rightArmX = 1.18 - cadence * 0.12;
-      rightArmY = -0.38;
-      rightArmZ = 0.18;
+      rightArmY = 0.38;
+      rightArmZ = -0.18;
     }
 
     this.blockingProgress = advanceSwordBlockingProgress(
@@ -172,8 +202,8 @@ export class PlayerVisualAnimator {
       const aim = Math.PI / 2 + state.viewPitch - bodyPitch;
       rightArmX = aim;
       leftArmX = aim;
-      rightArmY = headYaw - 0.12;
-      leftArmY = headYaw + 0.62;
+      rightArmY = headYaw + 0.12;
+      leftArmY = headYaw - 0.62;
       rightArmZ = 0;
       leftArmZ = 0;
     }
@@ -209,6 +239,8 @@ export class PlayerVisualAnimator {
       leftArmZ,
       rightLegX,
       leftLegX,
+      rightLegZ,
+      leftLegZ,
       swingProgress,
       blockingProgress: this.blockingProgress,
     };

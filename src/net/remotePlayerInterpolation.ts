@@ -1,12 +1,13 @@
 import { TICK_RATE } from '../core/constants';
 import { lerpAngle } from '../core/entityInterpolation';
+import { playerHitboxHeight } from '../player/playerHitbox';
 
 /** 20 TPS server tick length. Remote samples are keyed by this, not arrival time. */
 export const REMOTE_TICK_MS = 1000 / TICK_RATE;
 
-/** Render this far behind the estimated server tick. 100 ms = 2 ticks at 20 TPS. */
+/** Startup delay until we have enough arrival history to adjust playback. */
 export const REMOTE_INTERP_DELAY_MS = 100;
-export const REMOTE_INTERP_DELAY_MIN_MS = 80;
+export const REMOTE_INTERP_DELAY_MIN_MS = 60;
 export const REMOTE_INTERP_DELAY_MAX_MS = 180;
 
 /** After the last snapshot, coast on velocity for at most this long, then hold. */
@@ -27,19 +28,8 @@ export const REMOTE_EXTRAPOLATION_TICKS = REMOTE_EXTRAPOLATION_MS / REMOTE_TICK_
 const DIAG_WINDOW_MS = 1000;
 const JITTER_WINDOW = 32;
 
-/**
- * Clock:
- *   clockTick = latestServerTick + (now - latestReceivedAt) / REMOTE_TICK_MS
- *   renderTick = max(previousRenderTick, clockTick - delayTicks)
- *
- * Sample simulation time is `serverTick`, never packet arrival. `receivedAt` is
- * telemetry and the elapsed term of the *latest* sample only.
- *
- * Delay starts at 100 ms (BASE LAN smoothness). It grows toward
- * clamp(100 + jitterP95, 80, 180) only after underflow, and shrinks when the
- * buffer is healthy. Instant delay jumps are rejected: they freeze renderTick
- * via the monotonic clock.
- */
+/** Render clock follows server tick + elapsed time with bounded rate correction.
+ * A displayed time is not proof of an authoritative sample. See combatAnchor. */
 export type RemoteInterpMode = 'hold' | 'interpolate' | 'extrapolate' | 'capped';
 export type RemotePushResult = 'accepted' | 'stale' | 'duplicate';
 
@@ -66,7 +56,19 @@ export interface RemoteInterpSample {
   readonly movementEpoch?: number;
 }
 
+export interface RemoteCombatAnchor {
+  readonly tick: number;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly hitboxHeight: number;
+}
+
 export interface RemoteSampledPose {
+  /** Present when the visible pose cannot be reconstructed at renderTick. */
+  readonly combatAnchor?: RemoteCombatAnchor;
+  readonly recovering?: boolean;
+  readonly clockTick?: number;
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -78,6 +80,8 @@ export interface RemoteSampledPose {
   readonly onGround: boolean;
   readonly sprinting: boolean;
   readonly sneaking: boolean;
+  /** Combat/physical hitbox height matching the displayed historical stance (interpolated across transitions). */
+  readonly hitboxHeight: number;
   readonly flying: boolean;
   readonly invisible: boolean;
   readonly onFire: boolean;
@@ -116,6 +120,8 @@ export interface RemoteInterpDiagnostics {
   readonly renderTick: number;
   readonly mode: RemoteInterpMode | 'empty';
   readonly latestReceivedAt: number;
+  readonly combatTick?: number;
+  readonly clockTick?: number;
 }
 
 type DiagEventKind = 'accept' | 'stale' | 'duplicate' | 'underflow' | 'extrap' | 'late' | 'recover';
@@ -170,6 +176,7 @@ function poseFromSample(sample: RemoteInterpSample, extras: PoseExtras): RemoteS
     onGround: sample.onGround,
     sprinting: sample.sprinting,
     sneaking: sample.sneaking,
+    hitboxHeight: playerHitboxHeight(sample.sneaking),
     flying: sample.flying,
     invisible: sample.invisible,
     onFire: sample.onFire,
@@ -194,6 +201,7 @@ function extrapolateSample(
     onGround: sample.onGround,
     sprinting: sample.sprinting,
     sneaking: sample.sneaking,
+    hitboxHeight: playerHitboxHeight(sample.sneaking),
     flying: sample.flying,
     invisible: sample.invisible,
     onFire: sample.onFire,
@@ -208,6 +216,8 @@ function lerpPose(
 ): Omit<RemoteSampledPose, 'renderTick' | 'mode' | 't' | 'extrapolationMs' | 'bufferDepth' | 'bufferDepthMs' | 'fromTick' | 'toTick'> {
   const clamped = Math.max(0, Math.min(1, t));
   const discrete = discreteFrom(previous, next, clamped);
+  const prevHeight = playerHitboxHeight(previous.sneaking);
+  const nextHeight = playerHitboxHeight(next.sneaking);
   return {
     x: previous.x + (next.x - previous.x) * clamped,
     y: previous.y + (next.y - previous.y) * clamped,
@@ -218,6 +228,7 @@ function lerpPose(
     vy: previous.vy + (next.vy - previous.vy) * clamped,
     vz: previous.vz + (next.vz - previous.vz) * clamped,
     ...discrete,
+    hitboxHeight: prevHeight + (nextHeight - prevHeight) * clamped,
   };
 }
 
@@ -245,6 +256,8 @@ function clamp(value: number, min: number, max: number): number {
  * Per-remote server-tick timeline. Node-safe: no Three / DOM / IndexedDB.
  */
 export class RemoteInterpolationBuffer {
+  private sampledAt?: number;
+  private tickPeriodMs = REMOTE_TICK_MS;
   private samples: RemoteInterpSample[] = [];
   private lastAcceptedTick = -1;
   private latestReceivedAt = 0;
@@ -275,6 +288,8 @@ export class RemoteInterpolationBuffer {
   }
 
   reset(): void {
+    this.sampledAt = undefined;
+    this.tickPeriodMs = REMOTE_TICK_MS;
     this.samples = [];
     this.lastAcceptedTick = -1;
     this.latestReceivedAt = 0;
@@ -317,21 +332,31 @@ export class RemoteInterpolationBuffer {
     }
 
     if (this.lastAcceptedTick >= 0) {
+      const priorInterval = this.lastInterArrivalMs;
       this.lastInterArrivalMs = sample.receivedAt - this.latestReceivedAt;
       const tickGap = Math.max(1, sample.serverTick - this.lastAcceptedTick);
       const expectedMs = tickGap * REMOTE_TICK_MS;
+      // Sustained slow ticks need a slower clock. Never infer TPS from one
+      // delayed packet or a batch, and never feed this estimate to authority.
+      const current = this.lastInterArrivalMs;
+      this.tickPeriodMs = tickGap === 1 && priorInterval >= 80 && current >= 80
+        && current <= 120 && Math.abs(current - priorInterval) <= 10
+        ? clamp((priorInterval + current) / 2, REMOTE_TICK_MS, 100) : REMOTE_TICK_MS;
       this.arrivalDeltas.push(this.lastInterArrivalMs - expectedMs);
       if (this.arrivalDeltas.length > JITTER_WINDOW) this.arrivalDeltas.shift();
       if (this.lastInterArrivalMs > expectedMs * 1.5) this.note(sample.receivedAt, 'late');
       this.targetDelayMs = clamp(
-        REMOTE_INTERP_DELAY_MS + percentileAbs(this.arrivalDeltas, 0.95),
+        REMOTE_INTERP_DELAY_MIN_MS + percentileAbs(this.arrivalDeltas, 0.95),
         REMOTE_INTERP_DELAY_MIN_MS,
         REMOTE_INTERP_DELAY_MAX_MS,
       );
     }
 
-    if (this.lastPose && (this.lastMode === 'extrapolate' || this.lastMode === 'capped')) {
+    if (this.lastPose && !this.recoveryPose && (this.lastMode === 'capped'
+      || this.lastMode === 'extrapolate')) {
       this.recoveryPose = this.lastPose;
+      // Restart a depleted timeline with slack. The blend masks the clock reset.
+      if (this.lastMode === 'capped') this.currentDelayMs = REMOTE_INTERP_DELAY_MAX_MS;
       this.recoveryStartedAt = sample.receivedAt;
       this.lastRenderTick = Number.NEGATIVE_INFINITY;
       this.note(sample.receivedAt, 'recover');
@@ -340,7 +365,7 @@ export class RemoteInterpolationBuffer {
     this.lastAcceptedTick = sample.serverTick;
     this.latestReceivedAt = sample.receivedAt;
     this.samples.push(cloneSample(sample));
-    this.samples.sort((a, b) => a.serverTick - b.serverTick);
+    // Strict tick admission above already orders the ring.
     while (this.samples.length > REMOTE_BUFFER_MAX_SAMPLES) this.samples.shift();
     this.cappedPose = undefined;
     this.note(sample.receivedAt, 'accept');
@@ -356,14 +381,14 @@ export class RemoteInterpolationBuffer {
     if (this.samples.length === 0) return undefined;
     const first = this.samples[0]!;
     const last = this.samples[this.samples.length - 1]!;
-    const renderTick = this.advanceRenderTick(this.clockTick(now) - this.delayTicks());
+    const renderTick = this.advanceRenderTick(now);
     const bufferDepth = this.futureSampleCount(renderTick);
     const bufferDepthMs = Math.max(0, (last.serverTick - renderTick) * REMOTE_TICK_MS);
 
     if (this.samples.length === 1) {
       this.lastMode = 'hold';
       return this.storePose(poseFromSample(first, {
-        renderTick,
+        renderTick: first.serverTick,
         mode: 'hold',
         t: 0,
         extrapolationMs: 0,
@@ -377,7 +402,7 @@ export class RemoteInterpolationBuffer {
     if (renderTick <= first.serverTick) {
       this.lastMode = 'hold';
       return this.storePose(poseFromSample(first, {
-        renderTick,
+        renderTick: first.serverTick,
         mode: 'hold',
         t: 0,
         extrapolationMs: 0,
@@ -395,7 +420,7 @@ export class RemoteInterpolationBuffer {
         && previous.movementEpoch !== next.movementEpoch) {
         this.lastMode = 'hold';
         return this.storePose(poseFromSample(next, {
-          renderTick,
+          renderTick: next.serverTick,
           mode: 'hold',
           t: 0,
           extrapolationMs: 0,
@@ -409,7 +434,7 @@ export class RemoteInterpolationBuffer {
       const t = (renderTick - previous.serverTick) / span;
       const lerped = lerpPose(previous, next, t);
       this.lastMode = 'interpolate';
-      this.nudgeDelayTowardTarget(false);
+
       return this.storePose({
         ...lerped,
         renderTick,
@@ -439,8 +464,11 @@ export class RemoteInterpolationBuffer {
       }), now);
     }
 
-    if (this.lastMode !== 'extrapolate' && this.lastMode !== 'capped') this.note(now, 'underflow');
-    this.nudgeDelayTowardTarget(true);
+    if (this.lastMode !== 'extrapolate' && this.lastMode !== 'capped') {
+      this.note(now, 'underflow');
+      // A late packet is not in the jitter history yet. Reserve slack once per outage.
+      this.currentDelayMs = Math.min(REMOTE_INTERP_DELAY_MAX_MS, this.currentDelayMs + 12);
+    }
     if (extraMs <= REMOTE_EXTRAPOLATION_MS) {
       if (this.lastMode !== 'extrapolate') this.note(now, 'extrap');
       this.lastMode = 'extrapolate';
@@ -464,7 +492,7 @@ export class RemoteInterpolationBuffer {
       const coast = extrapolateSample(last, REMOTE_EXTRAPOLATION_MS / 1000);
       this.cappedPose = {
         ...coast,
-        renderTick,
+        renderTick: last.serverTick + REMOTE_EXTRAPOLATION_TICKS,
         mode: 'capped',
         t: 1,
         extrapolationMs: REMOTE_EXTRAPOLATION_MS,
@@ -474,7 +502,7 @@ export class RemoteInterpolationBuffer {
         toTick: last.serverTick,
       };
     }
-    return this.storePose({ ...this.cappedPose, renderTick, bufferDepth: 0, bufferDepthMs: 0 }, now);
+    return this.storePose(this.cappedPose, now);
   }
 
   diagnostics(now: number): RemoteInterpDiagnostics {
@@ -503,6 +531,8 @@ export class RemoteInterpolationBuffer {
       extrapolationEventsPerSecond: countWindow(this.events, 'extrap', now),
       staleSnapshotsPerSecond: countWindow(this.events, 'stale', now) + countWindow(this.events, 'duplicate', now),
       renderTick: pose?.renderTick ?? 0,
+      clockTick: pose?.clockTick ?? pose?.renderTick,
+      combatTick: pose?.combatAnchor?.tick ?? pose?.renderTick,
       mode: pose?.mode ?? 'empty',
       latestReceivedAt: this.latestReceivedAt,
     };
@@ -511,8 +541,9 @@ export class RemoteInterpolationBuffer {
   private storePose(pose: RemoteSampledPose, now: number): RemoteSampledPose {
     let rendered = pose;
     if (this.recoveryPose) {
-      const linear = clamp((now - this.recoveryStartedAt) / REMOTE_RECOVERY_MS, 0, 1);
-      const t = linear * linear * (3 - 2 * linear);
+      const progress = clamp((now - this.recoveryStartedAt) / REMOTE_RECOVERY_MS, 0, 1);
+      // Ease out slightly to avoid a speed peak at the moving end of the blend.
+      const t = progress / (0.65 + 0.35 * progress);
       const from = this.recoveryPose;
       rendered = {
         ...pose,
@@ -524,8 +555,10 @@ export class RemoteInterpolationBuffer {
         vx: from.vx + (pose.vx - from.vx) * t,
         vy: from.vy + (pose.vy - from.vy) * t,
         vz: from.vz + (pose.vz - from.vz) * t,
+        sneaking: t < 0.5 ? from.sneaking : pose.sneaking,
+        hitboxHeight: from.hitboxHeight + (pose.hitboxHeight - from.hitboxHeight) * t,
       };
-      if (linear >= 1) this.recoveryPose = undefined;
+      if (t >= 1) this.recoveryPose = undefined;
     }
     if (this.lastPose) {
       const step = Math.hypot(
@@ -539,40 +572,50 @@ export class RemoteInterpolationBuffer {
       const denom = Math.max(0.05, prevSpeed, nextSpeed);
       this.lastVelocityContinuity = 1 - Math.min(1, Math.abs(nextSpeed - prevSpeed) / denom);
     }
+    // A gap can hide arbitrary intermediate movement. Verify the visible ray against
+    // a real endpoint too. Recovery uses the unblended timeline if it is exact.
+    const uncertain = pose.mode === 'extrapolate' || pose.mode === 'capped'
+      || (pose.toTick - pose.fromTick > 1 && pose.t > 0 && pose.t < 1);
+    const recovering = this.recoveryPose !== undefined;
+    if (uncertain || recovering) {
+      const endpoint = uncertain ? this.samples.find(s => s.serverTick === (
+        pose.mode === 'interpolate' && pose.t < 0.5 ? pose.fromTick : pose.toTick
+      )) : undefined;
+      const combatAnchor = endpoint
+        ? { tick: endpoint.serverTick, x: endpoint.x, y: endpoint.y, z: endpoint.z,
+          hitboxHeight: playerHitboxHeight(endpoint.sneaking) }
+        : { tick: pose.renderTick, x: pose.x, y: pose.y, z: pose.z, hitboxHeight: pose.hitboxHeight };
+      rendered = { ...rendered, recovering, combatAnchor, clockTick: this.lastRenderTick };
+    } else if (pose.mode === 'hold') rendered = { ...rendered, clockTick: this.lastRenderTick };
     this.lastPose = rendered;
     return rendered;
   }
 
   private clockTick(now: number): number {
     if (this.lastAcceptedTick < 0) return 0;
-    return this.lastAcceptedTick + (now - this.latestReceivedAt) / REMOTE_TICK_MS;
+    return this.lastAcceptedTick + (now - this.latestReceivedAt) / this.tickPeriodMs;
   }
 
   private delayTicks(): number {
     return this.currentDelayMs / REMOTE_TICK_MS;
   }
 
-  /**
-   * Delay grows only after underflow (need more buffer). Instant donor-style
-   * bumps during healthy interpolate freeze renderTick and add visual lag.
-   */
-  private nudgeDelayTowardTarget(underflow: boolean): void {
-    if (underflow && this.targetDelayMs > this.currentDelayMs) {
-      this.currentDelayMs = this.targetDelayMs;
-      return;
+  /** Slew on local elapsed time, not on packet count or FPS. Never chase every
+   * arrival edge: a batch would otherwise alternate between jumps and freezes. */
+  private advanceRenderTick(now: number): number {
+    const elapsed = this.sampledAt === undefined ? 0 : Math.max(0, now - this.sampledAt);
+    this.sampledAt = now;
+    if (this.arrivalDeltas.length >= 10 && elapsed > 0) {
+      this.currentDelayMs += clamp(this.targetDelayMs - this.currentDelayMs, -elapsed * 0.10, elapsed * 0.18);
     }
-    if (!underflow && this.currentDelayMs > this.targetDelayMs) {
-      this.currentDelayMs = this.targetDelayMs;
-    }
-    if (!underflow && this.currentDelayMs > REMOTE_INTERP_DELAY_MS && this.targetDelayMs <= REMOTE_INTERP_DELAY_MS) {
-      this.currentDelayMs = REMOTE_INTERP_DELAY_MS;
-    }
-  }
-
-  private advanceRenderTick(raw: number): number {
-    const tick = this.lastRenderTick > raw ? this.lastRenderTick : raw;
-    this.lastRenderTick = tick;
-    return tick;
+    const desired = this.clockTick(now) - this.delayTicks();
+    if (!Number.isFinite(this.lastRenderTick)) return this.lastRenderTick = desired;
+    const dt = elapsed / this.tickPeriodMs;
+    const predicted = this.lastRenderTick + dt;
+    const error = desired - predicted;
+    const correction = clamp(error * Math.min(1, elapsed / 100), -dt * 0.18, dt * 0.18);
+    this.lastRenderTick = predicted + correction;
+    return this.lastRenderTick;
   }
 
   private futureSampleCount(renderTick: number): number {

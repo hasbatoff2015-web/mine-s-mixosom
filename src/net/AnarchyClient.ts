@@ -7,6 +7,7 @@ import {
   defaultWsUrl,
   type LocalServerName,
 } from '../../shared/config';
+import { CLIENT_OUTDATED_MESSAGE, SIMULATION_REVISION, currentBuildId, joinIsCompatible } from '../../shared/compatibility';
 import {
   decodeJson,
   encodeMessage,
@@ -692,6 +693,11 @@ export class AnarchyClient {
       if (attempt.settled) return;
       const parseMs = performance.now() - parseStart;
       if (payload.type === 'welcome') {
+        if (!joinIsCompatible(payload)) {
+          fail(CLIENT_OUTDATED_MESSAGE, 'client_outdated');
+          socket.close();
+          return;
+        }
         if (plan.outcome !== 'untrusted' && plan.scope && payload.worldId !== plan.scope.worldId) {
           fail('Сервер открыл другой мир. Прежний ключ не записан.', 'world_mismatch');
           socket.close();
@@ -716,6 +722,10 @@ export class AnarchyClient {
         return;
       }
       if (payload.type === 'error' && this.state === 'connecting') {
+        if (payload.code === 'client_outdated' || /unsupported protocol|incompatible/i.test(payload.message)) {
+          fail(CLIENT_OUTDATED_MESSAGE, 'client_outdated');
+          return;
+        }
         if (payload.code === 'unknown_guest' && plan.outcome === 'ready_existing' && plan.scope && plan.sendToken) {
           this.freshGuestOffer = {
             reason: 'unknown_guest',
@@ -912,9 +922,10 @@ export class AnarchyClient {
     });
   }
 
-  send(message: ClientMessage): void {
-    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return;
+  send(message: ClientMessage): boolean {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return false;
     this.socket.send(encodeMessage(message));
+    return true;
   }
 
   disconnect(): void {
@@ -962,6 +973,8 @@ export function buildAnarchyJoinMessage(
   return {
     type: 'join',
     protocol: PROTOCOL_VERSION,
+    simulationRevision: SIMULATION_REVISION,
+    buildId: currentBuildId(),
     ...(sanitized ? { name: sanitized } : {}),
     ...(freshGuest ? { freshGuest: true } : {}),
     ...(!freshGuest && sessionToken ? { sessionToken } : {}),

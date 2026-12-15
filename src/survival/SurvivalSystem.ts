@@ -200,6 +200,8 @@ export class SurvivalSystem {
   saturation: number;
   exhaustion = 0;
   absorption = 0;
+  /** Accepted damage events only. Absorption expiry and heals do not advance it. */
+  private damageEventSeq = 0;
   airTicks = MAX_AIR_TICKS;
   fireTicks = 0;
   arrowFireTicks = 0;
@@ -284,6 +286,11 @@ export class SurvivalSystem {
   /** Called once per accepted living-target melee hit, never for an air click. */
   recordAttack(): void { this.addExhaustion(0.3); }
 
+  /** Monotonic count of accepted damage, including damage absorbed by absorption. */
+  get hurtSeq(): number {
+    return this.damageEventSeq;
+  }
+
   damage(amount: number, source: DamageSource = 'generic', options: DamageOptions = {}): DamageResult {
     const requested = Number.isFinite(amount) ? Math.max(0, amount) : 0;
     const healthBefore = this.health;
@@ -355,6 +362,7 @@ export class SurvivalSystem {
       ...(deathProtected ? { deathProtected: true } : {}),
       ...(armorWorn ? { armorWorn: true } : {}),
     };
+    this.damageEventSeq += 1;
     this.lastDamage = result;
     options.onDamage?.(result);
     this.onDamage?.(result);
