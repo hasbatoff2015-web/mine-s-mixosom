@@ -446,6 +446,13 @@ function emissionAt(state: LightState, entry: Entry, index: number): number {
   return state.world.blockEmissionAt(entry.chunk.x * CHUNK_SIZE + index % CHUNK_SIZE, Math.floor(index / COLUMNS),
     entry.chunk.z * CHUNK_SIZE + Math.floor(index / CHUNK_SIZE) % CHUNK_SIZE);
 }
+function indexColumns(chunk: Chunk): void {
+  chunk.lightSpans = {
+    darkBelow: new Uint16Array(COLUMNS),
+    clearAbove: new Uint8Array(COLUMNS),
+    noSourceFrom: new Uint16Array(COLUMNS).fill(WORLD_HEIGHT),
+  };
+}
 function fillColumn(chunk: Chunk, x: number, z: number, state?: LightState): void {
   let sky = 15;
   let filterHeight = 0;
@@ -506,24 +513,39 @@ export function continueSkyFill(chunk: Chunk, deadline?: number): boolean {
   lightEngineStats.skyRecomputes += 1;
   return true;
 }
+function acceptsSky(chunk: Chunk, at: number, level: number): boolean {
+  const other = chunk.skyLightAtIndex(at);
+  return level > other && level - FILTER[chunk.blocks[at]!]! > other;
+}
 function seedSkyColumn(state: LightState, entry: Entry, column: number): void {
   const chunk = entry.chunk;
   let maxY = chunk.skyFilterHeights[column]!;
   let boundary = false;
   let low = chunk.lightSpans?.darkBelow[column] ?? 0;
-  // On flat, fully direct terrain there is no vertical interval to
-  // seed. Only use this shortcut for four internal neighbours, since
-  // exterior donors may carry lateral light below our direct floor.
+  // Interior columns only enqueue outgoing seeds. The queue is a
+  // bitset, so finding one receiving neighbour suffices. External donors
+  // and pinned block views need the ordered boundary pass below.
   const x = column % CHUNK_SIZE;
   const z = Math.floor(column / CHUNK_SIZE);
   const r = state.region;
-  if (low >= maxY && x > 0 && x < CHUNK_SIZE - 1 && z > 0 && z < CHUNK_SIZE - 1) {
+  if (chunk.lightSpans && !state.blockView && chunk.skyReady &&
+      x > 0 && x < CHUNK_SIZE - 1 && z > 0 && z < CHUNK_SIZE - 1) {
     const wx = chunk.x * CHUNK_SIZE + x;
     const wz = chunk.z * CHUNK_SIZE + z;
-    const tops = chunk.skyFilterHeights;
-    if ((!r || (wx - 1 >= r.minX && wx + 1 <= r.maxX && wz - 1 >= r.minZ && wz + 1 <= r.maxZ))
-      && low >= tops[column - 1]! && low >= tops[column + 1]!
-      && low >= tops[column - CHUNK_SIZE]! && low >= tops[column + CHUNK_SIZE]!) return;
+    if (!r || (wx - 1 >= r.minX && wx + 1 <= r.maxX && wz - 1 >= r.minZ && wz + 1 <= r.maxZ)) {
+      const tops = chunk.skyFilterHeights;
+      const end = Math.max(maxY, tops[column - 1]!, tops[column + 1]!,
+        tops[column - CHUNK_SIZE]!, tops[column + CHUNK_SIZE]!);
+      for (let at = low * COLUMNS + column; at < end * COLUMNS; at += COLUMNS) {
+        const level = chunk.skyLightAtIndex(at) - 1;
+        if (level <= 0 || FILTER[chunk.blocks[at]!] === 16) continue;
+        if (acceptsSky(chunk, at + 1, level) || acceptsSky(chunk, at - 1, level)
+          || acceptsSky(chunk, at + CHUNK_SIZE, level) || acceptsSky(chunk, at - CHUNK_SIZE, level)) {
+          push(state, entry, at);
+        }
+      }
+      return;
+    }
   }
   // Sky membership only depends on X/Z. Resolve each horizontal neighbor
   // once per column and preserve direction order throughout this sweep.
@@ -722,13 +744,7 @@ function continueWork(state: LightState, deadline?: number): boolean {
         const entry = active;
         if (!inside(state, entry, column, true)) continue;
         lightFrameStats.columns += 1;
-        if (state.world.indexLightColumns && !chunk.lightSpans) {
-          chunk.lightSpans = {
-            darkBelow: new Uint16Array(COLUMNS),
-            clearAbove: new Uint8Array(COLUMNS),
-            noSourceFrom: new Uint16Array(COLUMNS).fill(WORLD_HEIGHT),
-          };
-        }
+        if (state.world.indexLightColumns && !chunk.lightSpans) indexColumns(chunk);
         if (state.phase === 'sky-clear') fillColumn(chunk, column % CHUNK_SIZE, Math.floor(column / CHUNK_SIZE), state);
         else if (state.phase === 'sky-seed') seedSkyColumn(state, entry, column);
         else if (state.phase === 'block-clear') {
@@ -797,6 +813,9 @@ export function processChunkLighting(world: VoxelWorld, chunk: Chunk, deadline?:
   const owner = chunkKey(chunk.x, chunk.z);
   lightFrameStats.jobsActive += 1;
   if (state.owner && state.owner !== owner) return false;
+  // Build darkBelow during the first direct fill too. Otherwise the
+  // initial seed pass visits every layer down to bedrock.
+  if (world.indexLightColumns && !chunk.lightSpans) indexColumns(chunk);
   if (!continueSkyFill(chunk, deadline)) { recordSlice(started); return false; }
   if (state.owner !== owner) startWork(state, owner, !chunk.skyLateralReady, !chunk.blockLightReady, chunk);
   const done = continueWork(state, deadline);

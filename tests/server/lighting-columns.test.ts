@@ -56,3 +56,26 @@ it('keeps indexed regional light identical across reordered chunk boundaries and
     expect(digest(indexed)).toEqual(digest(reference));
   }
 }, 30000);
+
+it('matches the unindexed pass for filtered interior sky and late boundary donors', () => {
+  const reference = new VoxelWorld('sky-donors');
+  const indexed = new VoxelWorld('sky-donors');
+  indexed.indexLightColumns = true;
+  for (const x of [0, -1, 1]) {
+    for (const w of [reference, indexed]) {
+      const c = w.getChunk(x, 0, true)!;
+      for (let z = 0; z < 16; z++) {
+        for (let local = 0; local < 16; local++) {
+          if ((local + z) % 7 === 0) continue;
+          c.set(local, 112 + z % 3, z, local % 2 ? BlockId.Stone : BlockId.Water);
+        }
+      }
+      w.ensureChunkLighting(c);
+    }
+    expect(digest(indexed)).toEqual(digest(reference));
+  }
+  for (const block of [BlockId.Stone, BlockId.Glass, BlockId.Air]) {
+    for (const w of [reference, indexed]) w.setBlock(7, 113, 7, block);
+    expect(digest(indexed)).toEqual(digest(reference));
+  }
+});

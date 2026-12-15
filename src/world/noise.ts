@@ -99,19 +99,52 @@ export class VerticalNoise {
   at(x: number, y: number, z: number): number {
     const iy = Math.floor(y);
     if (x !== this.x || z !== this.z || iy !== this.iy) {
-      this.x = x;
-      this.z = z;
-      this.iy = iy;
-      const ix = Math.floor(x);
-      const iz = Math.floor(z);
-      const tx = smooth(x - ix);
-      this.tz = smooth(z - iz);
-      this.x00 = this.edge(ix, iy, iz, tx);
-      this.x10 = this.edge(ix, iy + 1, iz, tx);
-      this.x01 = this.edge(ix, iy, iz + 1, tx);
-      this.x11 = this.edge(ix, iy + 1, iz + 1, tx);
+      this.prepare(x, iy, z);
     }
-    const ty = smooth(y - iy);
+    return this.interpolate(smooth(y - iy));
+  }
+
+  private prepare(x: number, iy: number, z: number): void {
+    this.x = x;
+    this.z = z;
+    this.iy = iy;
+    const ix = Math.floor(x);
+    const iz = Math.floor(z);
+    const tx = smooth(x - ix);
+    this.tz = smooth(z - iz);
+    this.x00 = this.edge(ix, iy, iz, tx);
+    this.x10 = this.edge(ix, iy + 1, iz, tx);
+    this.x01 = this.edge(ix, iy, iz + 1, tx);
+    this.x11 = this.edge(ix, iy + 1, iz + 1, tx);
+  }
+
+  // Integer terrain sweeps reuse the vertical interpolation weights.
+  // Keep the same divisions and X/Y/Z evaluation order as at().
+  fillColumn(x: number, z: number, scale: number, low: number, high: number, out: Float64Array): void {
+    if (high < low) return;
+    if (!Number.isSafeInteger(scale) || scale < 1 || !Number.isInteger(low) || !Number.isInteger(high)
+      || low < 0 || high >= out.length) {
+      throw new RangeError('Invalid noise column extent or scale');
+    }
+    if (this.scale !== scale || this.weights.length < out.length) {
+      this.scale = scale;
+      this.weights = Float64Array.from({ length: out.length }, (_, y) => smooth(y / scale - Math.floor(y / scale)));
+    }
+    for (let y = low; y <= high;) {
+      const iy = Math.floor(y / scale);
+      this.prepare(x, iy, z);
+      const end = Math.min(high + 1, (iy + 1) * scale);
+      while (y < end) {
+        out[y] = this.interpolate(this.weights[y]!);
+        y++;
+      }
+    }
+  }
+
+  private scale = 0;
+  private weights = new Float64Array(0);
+
+  private interpolate(ty: number): number {
     return mix(mix(this.x00, this.x10, ty), mix(this.x01, this.x11, ty), this.tz);
   }
 

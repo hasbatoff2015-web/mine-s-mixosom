@@ -239,6 +239,8 @@ export interface TerrainGenJob {
 
 export class TerrainGenerator {
   readonly numericSeed: number;
+  private readonly mainColumn = new Float64Array(WORLD_HEIGHT);
+  private readonly slowColumn = new Float64Array(WORLD_HEIGHT);
   private readonly mainNoise: VerticalNoise;
   private readonly slowNoise: VerticalNoise;
   private readonly branchNoise: VerticalNoise;
@@ -420,6 +422,10 @@ export class TerrainGenerator {
     const floor = this.bedrockHeight(x, z);
     const cap = stoneCapY(floor);
     const fillTop = Math.max(height, SEA_LEVEL);
+    const first = Math.max(cap + 1, minCaveY(floor));
+    const last = Math.min(roof, height - 1);
+    this.mainNoise.fillColumn(x / 52, z / 52, 22, first, last, this.mainColumn);
+    this.slowNoise.fillColumn(x / 78, z / 78, 26, first, last, this.slowColumn);
     for (let y = 0; y <= fillTop; y += 1) {
       let block = BlockId.Air;
       if (y <= floor) block = BlockId.Bedrock;
@@ -432,7 +438,7 @@ export class TerrainGenerator {
           : desert ? BlockId.Sand : snowy ? BlockId.SnowBlock : BlockId.GrassBlock;
       } else if (y <= SEA_LEVEL) block = snowy && y === SEA_LEVEL ? BlockId.Ice : BlockId.Water;
 
-      if (y > cap && y <= roof && this.isCave(x, y, z, height)) {
+      if (y >= first && y <= last && this.caveAt(x, y, z, Math.abs(this.mainColumn[y]!), this.slowColumn[y]!)) {
         block = BlockId.Air;
       }
       chunk.set(localX, y, localZ, block);
@@ -462,6 +468,10 @@ export class TerrainGenerator {
     if (y < minCaveY(floor) || y >= surfaceY) return false;
     const main = Math.abs(this.mainNoise.at(x / 52, y / 22, z / 52));
     const slow = this.slowNoise.at(x / 78, y / 26, z / 78);
+    return this.caveAt(x, y, z, main, slow);
+  }
+
+  private caveAt(x: number, y: number, z: number, main: number, slow: number): boolean {
     if (main < 0.10 + Math.max(0, slow) * 0.02) return true;
     if (slow > 0.12) {
       const branch = Math.abs(this.branchNoise.at(x / 34, y / 18, z / 34));
