@@ -100,9 +100,9 @@ const EMPTY_PLAN: CavePlan = {
   pillars: 0,
 };
 
-interface ColumnCarve {
-  readonly segments: readonly CaveSegment[];
-  readonly chambers: readonly CaveChamber[];
+interface ColumnCarve extends ChunkCarve {
+  readonly x: number;
+  readonly z: number;
 }
 
 interface ChunkCarve {
@@ -435,22 +435,43 @@ function chamberHits(numericSeed: number, chamber: CaveChamber, x: number, y: nu
   return true;
 }
 
+// A cell can be considered by dozens of chunks inside the reach halo.
+// Bound actual features once so distant chunks can skip the segment scan.
+function indexPlan(plan: CavePlan) {
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  for (const list of [plan.segments, plan.chambers]) {
+    for (const feature of list) {
+      minX = Math.min(minX, feature.minX);
+      minZ = Math.min(minZ, feature.minZ);
+      maxX = Math.max(maxX, feature.maxX);
+      maxZ = Math.max(maxZ, feature.maxZ);
+    }
+  }
+  return { plan, minX, minZ, maxX, maxZ };
+}
+
 /**
  * Cached world-space cave field. Feature plans and per-chunk segment lists are
  * reused across columns; a voxel never replans a cell.
  */
 export class CaveField {
-  private readonly plans = new Map<string, CavePlan>();
+  private readonly plans = new Map<string, ReturnType<typeof indexPlan>>();
   private readonly chunks = new Map<string, ChunkCarve>();
-  private readonly columns = new Map<string, ColumnCarve>();
+  // Exact coordinate tags make collisions cost a refill only. Avoid a
+  // string key on every block and FIFO eviction during long traversals.
+  private readonly columns = new Array<ColumnCarve | undefined>(128 * 128);
 
   constructor(readonly numericSeed: number) {}
 
   planAt(cellX: number, cellY: number, cellZ: number): CavePlan {
+    return this.indexedPlan(cellX, cellY, cellZ).plan;
+  }
+
+  private indexedPlan(cellX: number, cellY: number, cellZ: number) {
     const key = `${cellX},${cellY},${cellZ}`;
     const cached = this.plans.get(key);
     if (cached) return cached;
-    const plan = cavePlan(this.numericSeed, cellX, cellY, cellZ);
+    const plan = indexPlan(cavePlan(this.numericSeed, cellX, cellY, cellZ));
     if (this.plans.size > 12_000) {
       const oldest = this.plans.keys().next().value as string | undefined;
       if (oldest !== undefined) this.plans.delete(oldest);
@@ -474,7 +495,9 @@ export class CaveField {
     for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ += 1) {
       for (let cellX = minCellX; cellX <= maxCellX; cellX += 1) {
         for (let cellY = 0; cellY <= 2; cellY += 1) {
-          const plan = this.planAt(cellX, cellY, cellZ);
+          const bounds = this.indexedPlan(cellX, cellY, cellZ);
+          if (bounds.maxX < wx || bounds.minX > wx + 15 || bounds.maxZ < wz || bounds.minZ > wz + 15) continue;
+          const plan = bounds.plan;
           for (const segment of plan.segments) {
             if (segment.maxX < wx || segment.minX > wx + 15) continue;
             if (segment.maxZ < wz || segment.minZ > wz + 15) continue;
@@ -498,9 +521,9 @@ export class CaveField {
   }
 
   private columnCarve(x: number, z: number): ColumnCarve {
-    const key = `${x},${z}`;
-    const cached = this.columns.get(key);
-    if (cached) return cached;
+    const slot = (z & 127) * 128 + (x & 127);
+    const cached = this.columns[slot];
+    if (cached && cached.x === x && cached.z === z) return cached;
     const chunkX = Math.floor(x / 16);
     const chunkZ = Math.floor(z / 16);
     const index = this.chunkCarve(chunkX, chunkZ);
@@ -514,12 +537,8 @@ export class CaveField {
       if (x < chamber.minX || x > chamber.maxX || z < chamber.minZ || z > chamber.maxZ) continue;
       chambers.push(chamber);
     }
-    const column = { segments, chambers };
-    if (this.columns.size > 48_000) {
-      const oldest = this.columns.keys().next().value as string | undefined;
-      if (oldest !== undefined) this.columns.delete(oldest);
-    }
-    this.columns.set(key, column);
+    const column = { x, z, segments, chambers };
+    this.columns[slot] = column;
     return column;
   }
 
@@ -527,6 +546,26 @@ export class CaveField {
   mayCarve(x: number, z: number): boolean {
     const column = this.columnCarve(x, z);
     return column.segments.length > 0 || column.chambers.length > 0;
+  }
+
+  /** Same center tests as isCarved, restricted to each feature's vertical extent. */
+  fillCarvedColumn(x: number, z: number, mask: Uint8Array): void {
+    mask.fill(0);
+    const column = this.columnCarve(x, z);
+    const px = x + 0.5;
+    const pz = z + 0.5;
+    for (const segment of column.segments) {
+      const high = Math.min(78, segment.maxY);
+      for (let y = Math.max(4, segment.minY); y <= high; y++) {
+        if (!mask[y] && segmentHits(segment, px, y + 0.5, pz)) mask[y] = 1;
+      }
+    }
+    for (const chamber of column.chambers) {
+      const high = Math.min(78, chamber.maxY);
+      for (let y = Math.max(4, chamber.minY); y <= high; y++) {
+        if (!mask[y] && chamberHits(this.numericSeed, chamber, px, y + 0.5, pz)) mask[y] = 1;
+      }
+    }
   }
 
   /** Block center at (x+0.5, y+0.5, z+0.5). Ignores surface and bedrock guards. */
