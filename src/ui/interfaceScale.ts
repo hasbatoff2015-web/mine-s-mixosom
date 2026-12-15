@@ -2,18 +2,95 @@ import { HUD_DESKTOP_SCALE_MAX, HUD_HOTBAR_SLOT_SIZE_PX } from './hudStatusLayou
 import { isCoarsePointerMedia } from '../input/pointerLock';
 import { viewportMetrics } from './visualViewport';
 
-/** Unscaled hotbar: 9 slots and the 8 gaps of 2px. */
+/**
+ * One knob for the whole interface.
+ * 1 matches the look at 100% browser zoom. A future settings slider multiplies this.
+ */
+export const UI_BASE_SCALE = 1;
+
+/** Steps Chrome and Yandex Browser actually offer. */
+export const BROWSER_ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3] as const;
+
+/** OS and display scales. Browser zoom is not one of these. */
+const DISPLAY_SCALES = [1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 3, 4];
+
 const HOTBAR_TRACK = 9 * HUD_HOTBAR_SLOT_SIZE_PX + 8 * 2;
-/** Offhand sits beside the hotbar. Both sides stay clear so the bar stays centered. */
 const SIDE_RESERVE = HUD_HOTBAR_SLOT_SIZE_PX + 24;
-/** Height budget for hotbar, hearts, hunger, and one notice. */
 const VERTICAL_BUDGET = 600;
 
+export interface ZoomSample {
+  readonly devicePixelRatio: number;
+  readonly innerWidth: number;
+  readonly outerWidth: number;
+}
+
+export interface InterfaceField {
+  readonly browserZoom: number;
+  /** CSS pixels of the visual viewport, after browser zoom. */
+  readonly cssWidth: number;
+  readonly cssHeight: number;
+  /** Same physical field measured as CSS pixels at 100% browser zoom. */
+  readonly fieldWidth: number;
+  readonly fieldHeight: number;
+  /** Multiply a length that was authored in 100%-zoom CSS pixels. */
+  readonly cssComp: number;
+}
+
 /**
- * One HUD multiplier for the visual viewport.
- * Browser zoom changes CSS pixels, so this reads the visual viewport and
- * shrinks the whole HUD together instead of letting fixed pixels collide.
- * Touch layout keeps the stylesheet scale: those controls have their own sizes.
+ * Browser page zoom relative to 100%.
+ * `devicePixelRatio` also contains the display and Windows scale, so it is not
+ * used as the zoom. The window frame is in zoom-stable DIPs and the layout
+ * width is in zoomed CSS pixels; their ratio snaps to a real browser step.
+ * A cross-origin iframe hides `outerWidth`. That case stays at 1 rather than
+ * guessing a retina display is 200% zoom.
+ */
+export function readBrowserZoom(sample: ZoomSample): number {
+  const dpr = sample.devicePixelRatio > 0 && Number.isFinite(sample.devicePixelRatio) ? sample.devicePixelRatio : 1;
+  const inner = sample.innerWidth > 0 && Number.isFinite(sample.innerWidth) ? sample.innerWidth : 0;
+  const outer = sample.outerWidth > 0 && Number.isFinite(sample.outerWidth) ? sample.outerWidth : 0;
+  // A cross-origin iframe reports outerWidth equal to innerWidth. Fullscreen at
+  // 100% zoom is the same. Zoom-out makes innerWidth larger than outerWidth.
+  if (inner <= 0 || outer <= 0 || Math.abs(outer - inner) < 8) return 1;
+  let bestZoom: number = 1;
+  let bestScore = Infinity;
+  for (const zoom of BROWSER_ZOOM_STEPS) {
+    const frame = outer - inner * zoom;
+    const framePenalty = frame < -16 ? 500 + Math.abs(frame)
+      : frame > 160 ? 80 + frame
+        : Math.abs(frame - 32) * 0.15;
+    const displayPenalty = displayDistance(dpr / zoom) * 200;
+    const ratioPenalty = Math.abs(outer / inner - zoom) * 30;
+    const score = framePenalty + displayPenalty + ratioPenalty;
+    const closerToReference = Math.abs(score - bestScore) <= 1e-6 && Math.abs(zoom - 1) < Math.abs(bestZoom - 1);
+    if (score < bestScore - 1e-6 || closerToReference) {
+      bestScore = score;
+      bestZoom = zoom;
+    }
+  }
+  return bestZoom;
+}
+
+function displayDistance(base: number): number {
+  let best = Math.abs(base - 1);
+  for (const scale of DISPLAY_SCALES) best = Math.min(best, Math.abs(base - scale));
+  return best;
+}
+
+export function interfaceField(cssWidth: number, cssHeight: number, browserZoom: number): InterfaceField {
+  const zoom = browserZoom > 0 && Number.isFinite(browserZoom) ? browserZoom : 1;
+  return {
+    browserZoom: zoom,
+    cssWidth,
+    cssHeight,
+    fieldWidth: cssWidth * zoom,
+    fieldHeight: cssHeight * zoom,
+    cssComp: UI_BASE_SCALE / zoom,
+  };
+}
+
+/**
+ * HUD multiplier for the unzoomed field. 1.2 is the desktop cap used at 100% zoom.
+ * Pass the field size, not the zoomed CSS viewport.
  */
 export function resolveHudScale(width: number, height: number, coarse = false): number {
   const safeWidth = Math.max(1, width);
@@ -27,16 +104,42 @@ export function resolveHudScale(width: number, height: number, coarse = false): 
   return Math.min(HUD_DESKTOP_SCALE_MAX, Math.max(min, quantized));
 }
 
-/** Writes `--hud-scale` on the HUD. A coarse pointer leaves the mobile stylesheet in charge. */
-export function applyInterfaceScale(hud: HTMLElement | null): number {
-  const size = viewportMetrics();
+/** CSS `--hud-scale`. At zoom 1 this is `resolveHudScale`. Zoom divides it once. */
+export function compensatedHudScale(cssWidth: number, cssHeight: number, browserZoom: number, coarse = false): number {
+  const field = interfaceField(cssWidth, cssHeight, browserZoom);
+  return resolveHudScale(field.fieldWidth, field.fieldHeight, coarse) * field.cssComp;
+}
+
+export function readLiveZoomSample(): ZoomSample {
+  if (typeof window === 'undefined') return { devicePixelRatio: 1, innerWidth: 1, outerWidth: 0 };
+  return {
+    devicePixelRatio: window.devicePixelRatio || 1,
+    innerWidth: window.innerWidth || 1,
+    outerWidth: window.outerWidth || 0,
+  };
+}
+
+export function readLiveInterfaceField(): InterfaceField {
+  const css = viewportMetrics();
+  return interfaceField(css.width, css.height, readBrowserZoom(readLiveZoomSample()));
+}
+
+/** Writes the shared variables. A coarse pointer at 100% zoom keeps the touch stylesheet. */
+export function applyInterfaceScale(hud: HTMLElement | null = null): number {
+  const css = viewportMetrics();
+  const zoom = readBrowserZoom(readLiveZoomSample());
   const coarse = isCoarsePointerMedia();
-  const scale = resolveHudScale(size.width, size.height, coarse);
+  const scale = compensatedHudScale(css.width, css.height, zoom, coarse);
+  const comp = interfaceField(css.width, css.height, zoom).cssComp;
   if (typeof document !== 'undefined') {
-    document.documentElement.style.setProperty('--ui-scale', scale.toFixed(2));
+    const root = document.documentElement;
+    root.style.setProperty('--ui-browser-zoom', String(zoom));
+    root.style.setProperty('--ui-css-comp', comp.toFixed(4));
+    root.style.setProperty('--ui-base-scale', String(UI_BASE_SCALE));
+    root.style.setProperty('--ui-scale', scale.toFixed(4));
   }
   if (!hud) return scale;
-  if (coarse) hud.style.removeProperty('--hud-scale');
-  else hud.style.setProperty('--hud-scale', scale.toFixed(2));
+  if (coarse && zoom === 1) hud.style.removeProperty('--hud-scale');
+  else hud.style.setProperty('--hud-scale', scale.toFixed(4));
   return scale;
 }

@@ -635,12 +635,12 @@ describe('play info and hotbar layout', () => {
     expect(style).toContain('--touch-action-gap');
     expect(style).toContain('--touch-action-right-offset');
     expect(style).toContain('--touch-action-bottom-offset');
-    expect(style).toContain('--touch-stick: 124px');
-    expect(style).toContain('--touch-stick: 116px');
-    expect(style).toContain('--touch-stick: 108px');
-    expect(style).toContain('--touch-action-size: 72px');
-    expect(style).toContain('--touch-action-size: 68px');
-    expect(style).toContain('--touch-action-size: 64px');
+    expect(style).toContain('--touch-stick: calc(124px * var(--ui-css-comp, 1))');
+    expect(style).toContain('--touch-stick: calc(116px * var(--ui-css-comp, 1))');
+    expect(style).toContain('--touch-stick: calc(108px * var(--ui-css-comp, 1))');
+    expect(style).toContain('--touch-action-size: calc(72px * var(--ui-css-comp, 1))');
+    expect(style).toContain('--touch-action-size: calc(68px * var(--ui-css-comp, 1))');
+    expect(style).toContain('--touch-action-size: calc(64px * var(--ui-css-comp, 1))');
     expect(inputSource).toContain('touchStickRadius(rect.width)');
     expect(touchStickRadius(92)).toBeCloseTo(92 * 0.34, 5);
     expect(touchStickRadius(116)).toBe(TOUCH_STICK_TRAVEL_CAP);

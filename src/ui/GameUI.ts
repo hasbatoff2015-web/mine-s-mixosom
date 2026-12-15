@@ -25,7 +25,7 @@ import {
   CONTAINER_STRINGS,
 } from './containerStrings';
 import { auctionBackButtonHtml, auctionClaimableClass, auctionFormContext, auctionIconStack, auctionLogicalHeight, auctionLogicalWidth, auctionShowsBack, auctionSlotHint, clampAuctionAmount } from './auctionGui';
-import { applyInterfaceScale } from './interfaceScale';
+import { applyInterfaceScale, readLiveInterfaceField } from './interfaceScale';
 import {
   clanBalanceHtml,
   clanIconHtml,
@@ -664,6 +664,7 @@ export class GameUI {
         <span>Нажмите, чтобы продолжить</span>
       </button>`;
     this.hud = this.root.querySelector('#hud')!;
+    this.syncInterfaceScale();
     this.hotbar = this.root.querySelector('#hotbar')!;
     this.playInfo = this.root.querySelector('#play-info')!;
     this.offhandHud = this.root.querySelector('#offhand-hud')!;
@@ -3270,13 +3271,17 @@ export class GameUI {
   }
 
   private containerScale(logicalWidth: number, logicalHeight: number): number {
-    const { width, height } = viewportMetrics();
-    return containerUiScaleWithClose(width, height, logicalWidth, logicalHeight);
+    const field = readLiveInterfaceField();
+    return containerUiScaleWithClose(field.fieldWidth, field.fieldHeight, logicalWidth, logicalHeight) * field.cssComp;
   }
 
   private menuScale(logicalWidth: number, logicalHeight: number): number {
-    const { width, height } = viewportMetrics();
-    return menuUiScale(width, height, logicalWidth, logicalHeight);
+    const field = readLiveInterfaceField();
+    return menuUiScale(field.fieldWidth, field.fieldHeight, logicalWidth, logicalHeight) * field.cssComp;
+  }
+
+  private menuFieldWidth(): number {
+    return readLiveInterfaceField().fieldWidth;
   }
 
   private rememberCursorPointer(event: { clientX: number; clientY: number; pointerType: string }): void {
@@ -5993,7 +5998,7 @@ export class GameUI {
       && (liveMenu.dataset.menuContext ?? '') === (state.screen === 'claim-settings' ? (state.claimId ?? '') : (liveMenu?.dataset.menuContext ?? ''))
       && (state.screen !== 'friend-chat' || liveMenu?.dataset.friendId === (state.activeFriendId ?? ''));
     const keep = sameMenu ? this.captureMenuInputFocus() : undefined;
-    const logicalWidth = menuLogicalWidth(state.screen, viewportMetrics().width);
+    const logicalWidth = menuLogicalWidth(state.screen, this.menuFieldWidth());
     const logicalHeight = menuLogicalHeight(state.screen);
     const scale = this.menuScale(logicalWidth, logicalHeight);
     this.itemTooltip?.dispose();
@@ -6725,7 +6730,7 @@ export class GameUI {
     const sameTrade = (liveTrade?.dataset.tradeId ?? '') === (state.tradeId ?? '')
       && (liveTrade?.dataset.partnerId ?? '') === (state.partnerId ?? '');
     const keep = sameTrade ? this.captureTradeInputFocus() : undefined;
-    const logicalWidth = menuLogicalWidth('trade', viewportMetrics().width);
+    const logicalWidth = menuLogicalWidth('trade', this.menuFieldWidth());
     const scale = this.menuScale(logicalWidth, 248);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;

@@ -123,7 +123,7 @@ describe('UI visual pass on the authoritative main contracts', () => {
     expect(styleSource).not.toContain('.frontier-logo');
     expect(styleSource).toMatch(/\.megacraft-logo__image \{[^}]*object-fit: contain/s);
     expect(styleSource).toMatch(/\.studio-logo__image \{[^}]*object-fit: contain/s);
-    expect(styleSource).toMatch(/\.main-menu-center \{[^}]*width: min\(1180px, calc\(100vw - 48px\)\)/);
+    expect(styleSource).toMatch(/\.main-menu-center \{[^}]*width: min\(calc\(1180px \* var\(--ui-css-comp, 1\)\), calc\(100vw - 48px\)\)/);
     expect(styleSource).toMatch(/\.main-menu-screen \.main-menu-actions \.game-button \{[^}]*min-height: 70px/);
     expect(styleSource).toContain('--menu-fluid: clamp(0.35px, min(0.0586vw, 0.1042dvh), 3px)');
     expect(styleSource).toMatch(/\.main-menu-layout \{[^}]*grid-template-columns:[^}]*calc\(840 \* var\(--menu-fluid\)\)[^}]*calc\(400 \* var\(--menu-fluid\)\)/s);
