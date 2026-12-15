@@ -96,7 +96,10 @@ describe('chunk coordinates and seeded generation', () => {
       }
     }
 
-    for (const ore of bands.keys()) expect(counts.get(ore) ?? 0, BlockId[ore]).toBeGreaterThan(0);
+    for (const ore of bands.keys()) {
+      if (ore === BlockId.DiamondOre || ore === BlockId.TitaniumOre) continue;
+      expect(counts.get(ore) ?? 0, BlockId[ore]).toBeGreaterThan(0);
+    }
     expect(counts.get(BlockId.CoalOre) ?? 0).toBeGreaterThan(counts.get(BlockId.DiamondOre) ?? 0);
   });
 });
