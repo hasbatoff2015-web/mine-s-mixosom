@@ -10,7 +10,9 @@ import {
   type HydrologyRegion,
   type WaterBiome,
 } from './hydrology';
-import { fbm2D, hashCoords, mulberry32, random01, smoothstep, valueNoise2D, VerticalNoise } from './noise';
+import { CaveField } from './caves';
+import { fbm2D, hashCoords, mulberry32, random01, smoothstep, valueNoise2D } from './noise';
+import { ORE_RULES, planOreBlocks, type OreBlock, type OreRule } from './ores';
 import { treeCells, type TreeKind } from './trees';
 
 export type { HydrologyRegion, WaterBiome };
@@ -45,17 +47,8 @@ const BIOME_SPAWN_PENALTY: Readonly<Record<Biome, number>> = {
   desert: 80,
 };
 
-export interface OreRule {
-  readonly block: BlockId;
-  readonly minY: number;
-  readonly maxY: number;
-  readonly veins: number;
-  readonly size: number;
-  /** Extra independent vein attempt with this probability. Diamond only. */
-  readonly extraVeinChance?: number;
-  /** Optional whole-rule chance. Absent rules consume no additional RNG call. */
-  readonly spawnChance?: number;
-}
+export type { OreBlock, OreRule } from './ores';
+export { ORE_RULES, planOreBlocks, sampleOreY } from './ores';
 
 /**
  * Ordinary cave carving stops this many blocks below the local (3×3 min) terrain roof.
@@ -135,20 +128,6 @@ interface LavaPondColumn {
   readonly z: number;
   readonly depth: number;
 }
-
-/**
- * Absolute Y bands after the +15 stack shift. Relative shape matches the old
- * compact-world layout (diamond/redstone near bedrock, coal higher).
- * Vein *attempts* are ~2× the previous pass; vein `size` is unchanged.
- */
-export const ORE_RULES: readonly OreRule[] = [
-  { block: BlockId.CoalOre, minY: 28, maxY: 61, veins: 24, size: 7 },
-  { block: BlockId.IronOre, minY: 8, maxY: 52, veins: 22, size: 6 },
-  { block: BlockId.GoldOre, minY: 4, maxY: 32, veins: 8, size: 5 },
-  { block: BlockId.RedstoneOre, minY: 3, maxY: 18, veins: 10, size: 5 },
-  { block: BlockId.DiamondOre, minY: 3, maxY: 16, veins: 1, size: 4, extraVeinChance: 1 / 3 },
-  { block: BlockId.TitaniumOre, minY: 4, maxY: 12, veins: 1, size: 3, spawnChance: 0.75 },
-];
 
 export interface ColumnInfo {
   biome: Biome;
@@ -239,21 +218,17 @@ export interface TerrainGenJob {
 
 export class TerrainGenerator {
   readonly numericSeed: number;
-  private readonly mainColumn = new Float64Array(WORLD_HEIGHT);
-  private readonly slowColumn = new Float64Array(WORLD_HEIGHT);
-  private readonly mainNoise: VerticalNoise;
-  private readonly slowNoise: VerticalNoise;
-  private readonly branchNoise: VerticalNoise;
+  readonly caves: CaveField;
   private readonly caveDepositCache = new Map<string, readonly CaveDepositVoxel[] | null>();
   // Shared by the height halo and deposits. Each slot is tagged with both
   // coordinates, so eviction and traversal order cannot change terrain.
   private readonly caveColumnCache = new Array<{ x: number; z: number; column: ColumnInfo } | undefined>(8192);
+  private readonly orePlanCache = new Map<string, readonly OreBlock[]>();
+  private readonly caveRoofCache = new Map<string, number>();
 
   constructor(readonly seed: string) {
     this.numericSeed = hashCoords(0x51f15e, ...this.seedParts(seed));
-    this.mainNoise = new VerticalNoise(this.numericSeed + 191);
-    this.slowNoise = new VerticalNoise(this.numericSeed + 419);
-    this.branchNoise = new VerticalNoise(this.numericSeed + 811);
+    this.caves = new CaveField(this.numericSeed);
   }
 
   columnAt(x: number, z: number): ColumnInfo {
@@ -345,6 +320,7 @@ export class TerrainGenerator {
       }
       job.cursor += limit;
       if (job.cursor >= total) {
+        this.clearEnclosedRemnants(job.chunk);
         job.phase = 'lava';
         job.cursor = 0;
       }
@@ -379,6 +355,67 @@ export class TerrainGenerator {
     job.chunk.generated = true;
     job.chunk.dirty = true;
     return true;
+  }
+
+  /** Drop fully enclosed 1–4 block stone remnants after the column carve. */
+  private clearEnclosedRemnants(chunk: Chunk): void {
+    const worldX = chunk.x * CHUNK_SIZE;
+    const worldZ = chunk.z * CHUNK_SIZE;
+    const pending: Array<[number, number, number]> = [];
+    for (let z = 0; z < CHUNK_SIZE; z += 1) {
+      for (let x = 0; x < CHUNK_SIZE; x += 1) {
+        const height = chunk.surfaceHeights[z * CHUNK_SIZE + x] ?? 0;
+        const cap = stoneCapY(this.bedrockHeight(worldX + x, worldZ + z));
+        for (let y = cap + 1; y < height; y += 1) {
+          const block = chunk.get(x, y, z);
+          if (block === BlockId.Air || block === BlockId.Water || block === BlockId.Lava) continue;
+          if (!this.touchesCaveAir(chunk, x, y, z)) continue;
+          if (this.solidNeighborCount(chunk, x, y, z) > 1) continue;
+          const remnant = this.enclosedRemnant(worldX + x, y, worldZ + z, chunk);
+          if (remnant) {
+            for (const cell of remnant) {
+              const localX = cell[0] - worldX;
+              const localZ = cell[2] - worldZ;
+              if (localX < 0 || localX >= CHUNK_SIZE || localZ < 0 || localZ >= CHUNK_SIZE) continue;
+              pending.push([localX, cell[1], localZ]);
+            }
+          }
+        }
+      }
+    }
+    for (const [x, y, z] of pending) chunk.set(x, y, z, BlockId.Air);
+  }
+
+  private solidNeighborCount(chunk: Chunk, x: number, y: number, z: number): number {
+    let solid = 0;
+    const neighbors = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
+    for (const [dx, dy, dz] of neighbors) {
+      const nx = x + dx;
+      const ny = y + dy;
+      const nz = z + dz;
+      if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE) {
+        if (!this.baseCaveAir(chunk.x * CHUNK_SIZE + nx, ny, chunk.z * CHUNK_SIZE + nz)) solid += 1;
+        continue;
+      }
+      const block = chunk.get(nx, ny, nz);
+      if (block !== BlockId.Air && block !== BlockId.Water && block !== BlockId.Lava) solid += 1;
+    }
+    return solid;
+  }
+
+  private touchesCaveAir(chunk: Chunk, x: number, y: number, z: number): boolean {
+    const neighbors = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
+    for (const [dx, dy, dz] of neighbors) {
+      const nx = x + dx;
+      const ny = y + dy;
+      const nz = z + dz;
+      if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE) {
+        if (this.baseCaveAir(chunk.x * CHUNK_SIZE + nx, ny, chunk.z * CHUNK_SIZE + nz)) return true;
+        continue;
+      }
+      if (chunk.get(nx, ny, nz) === BlockId.Air) return true;
+    }
+    return false;
   }
 
   private fillHeightRow(job: TerrainGenJob, hz: number): void {
@@ -422,10 +459,6 @@ export class TerrainGenerator {
     const floor = this.bedrockHeight(x, z);
     const cap = stoneCapY(floor);
     const fillTop = Math.max(height, SEA_LEVEL);
-    const first = Math.max(cap + 1, minCaveY(floor));
-    const last = Math.min(roof, height - 1);
-    this.mainNoise.fillColumn(x / 52, z / 52, 22, first, last, this.mainColumn);
-    this.slowNoise.fillColumn(x / 78, z / 78, 26, first, last, this.slowColumn);
     for (let y = 0; y <= fillTop; y += 1) {
       let block = BlockId.Air;
       if (y <= floor) block = BlockId.Bedrock;
@@ -438,7 +471,7 @@ export class TerrainGenerator {
           : desert ? BlockId.Sand : snowy ? BlockId.SnowBlock : BlockId.GrassBlock;
       } else if (y <= SEA_LEVEL) block = snowy && y === SEA_LEVEL ? BlockId.Ice : BlockId.Water;
 
-      if (y >= first && y <= last && this.caveAt(x, y, z, Math.abs(this.mainColumn[y]!), this.slowColumn[y]!)) {
+      if (y > cap && y <= roof && this.isCave(x, y, z, height)) {
         block = BlockId.Air;
       }
       chunk.set(localX, y, localZ, block);
@@ -465,34 +498,102 @@ export class TerrainGenerator {
 
   isCave(x: number, y: number, z: number, surfaceY: number): boolean {
     const floor = this.bedrockHeight(x, z);
-    if (y < minCaveY(floor) || y >= surfaceY) return false;
-    const main = Math.abs(this.mainNoise.at(x / 52, y / 22, z / 52));
-    const slow = this.slowNoise.at(x / 78, y / 26, z / 78);
-    return this.caveAt(x, y, z, main, slow);
+    if (y < minCaveY(floor) || y >= surfaceY || y > 78) return false;
+    return this.caves.isCarved(x, y, z);
   }
 
-  private caveAt(x: number, y: number, z: number, main: number, slow: number): boolean {
-    if (main < 0.10 + Math.max(0, slow) * 0.02) return true;
-    if (slow > 0.12) {
-      const branch = Math.abs(this.branchNoise.at(x / 34, y / 18, z / 34));
-      if (branch < 0.07) return true;
-    }
-    return slow > 0.50 && main < 0.18;
-  }
-
-  /** Exact terrain-pass cave Air query, including the local 3×3 roof guard. */
-  isNaturalCaveAir(x: number, y: number, z: number): boolean {
-    if (y < CAVE_DEPOSIT_MIN_Y - 1 || y >= WORLD_HEIGHT) return false;
+  /** Stone that the ore pass is allowed to replace. Ignores lava, which runs first. */
+  isReplaceableStone(x: number, y: number, z: number): boolean {
+    if (y <= STONE_CAP_TOP_Y) return false;
     const column = this.caveColumnAt(x, z);
-    let roof = column.height;
+    const soil = column.biome === 'desert' ? 4 : 3;
+    if (y >= column.height - soil) return false;
+    return !this.isCave(x, y, z, column.height);
+  }
+
+  /**
+   * Cave air on any of the six neighbors, including across a chunk border.
+   * Uses the carver mask. A one-block remnant is rare enough that the exposure
+   * roll does not also flood-fill it.
+   */
+  isExposedToCave(x: number, y: number, z: number): boolean {
+    return this.baseCaveAir(x + 1, y, z)
+      || this.baseCaveAir(x - 1, y, z)
+      || this.baseCaveAir(x, y + 1, z)
+      || this.baseCaveAir(x, y - 1, z)
+      || this.baseCaveAir(x, y, z + 1)
+      || this.baseCaveAir(x, y, z - 1);
+  }
+
+  /** Local 3×3 terrain roof minus {@link CAVE_ROOF_DEPTH}, cached per column. */
+  private carveRoof(x: number, z: number): number {
+    const key = `${x},${z}`;
+    const cached = this.caveRoofCache.get(key);
+    if (cached !== undefined) return cached;
+    let roof = this.caveColumnAt(x, z).height;
     for (let dz = -1; dz <= 1; dz += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         roof = Math.min(roof, this.caveColumnAt(x + dx, z + dz).height);
       }
     }
     roof -= CAVE_ROOF_DEPTH;
+    if (this.caveRoofCache.size > 48_000) {
+      const oldest = this.caveRoofCache.keys().next().value as string | undefined;
+      if (oldest !== undefined) this.caveRoofCache.delete(oldest);
+    }
+    this.caveRoofCache.set(key, roof);
+    return roof;
+  }
+
+  /** Cave air from the carver only. Does not include singleton cleanup. */
+  private baseCaveAir(x: number, y: number, z: number): boolean {
+    if (y <= STONE_CAP_TOP_Y || y >= WORLD_HEIGHT) return false;
+    const column = this.caveColumnAt(x, z);
     const cap = stoneCapY(this.bedrockHeight(x, z));
-    return y > cap && y <= roof && this.isCave(x, y, z, column.height);
+    return y > cap && y <= this.carveRoof(x, z) && this.isCave(x, y, z, column.height);
+  }
+
+  /**
+   * Stone component of at most four blocks whose every outside face is cave
+   * air. Curved tunnels can pinch off a one- to three-block remnant. Anything
+   * that connects to the cap, the roof, or a larger stone mass stays.
+   */
+  private enclosedRemnant(x: number, y: number, z: number, chunk?: Chunk): Array<[number, number, number]> | undefined {
+    if (!this.caves.mayCarve(x, z)) return undefined;
+    const cells: Array<[number, number, number]> = [[x, y, z]];
+    const neighbors = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
+    const open = (nx: number, ny: number, nz: number): boolean => {
+      if (!chunk) return this.baseCaveAir(nx, ny, nz);
+      const localX = nx - chunk.x * CHUNK_SIZE;
+      const localZ = nz - chunk.z * CHUNK_SIZE;
+      if (localX < 0 || localX >= CHUNK_SIZE || localZ < 0 || localZ >= CHUNK_SIZE) {
+        return this.baseCaveAir(nx, ny, nz);
+      }
+      const block = chunk.get(localX, ny, localZ);
+      return block === BlockId.Air || block === BlockId.Water;
+    };
+    for (let index = 0; index < cells.length; index += 1) {
+      const [cx, cy, cz] = cells[index]!;
+      for (const [dx, dy, dz] of neighbors) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        const nz = cz + dz;
+        if (open(nx, ny, nz)) continue;
+        if (ny <= STONE_CAP_TOP_Y || ny >= WORLD_HEIGHT || ny > this.carveRoof(nx, nz)) return undefined;
+        if (cells.some(([sx, sy, sz]) => sx === nx && sy === ny && sz === nz)) continue;
+        cells.push([nx, ny, nz]);
+        if (cells.length > 4) return undefined;
+      }
+    }
+    return cells;
+  }
+
+  /** Exact terrain-pass cave Air query, including the local 3×3 roof guard. */
+  isNaturalCaveAir(x: number, y: number, z: number): boolean {
+    if (y <= STONE_CAP_TOP_Y || y >= WORLD_HEIGHT) return false;
+    if (this.baseCaveAir(x, y, z)) return true;
+    if (y > this.carveRoof(x, z)) return false;
+    return this.enclosedRemnant(x, y, z) !== undefined;
   }
 
   private caveColumnAt(x: number, z: number): ColumnInfo {
@@ -741,27 +842,34 @@ export class TerrainGenerator {
     return getBlockDefinition(block).solid === true && getBlockDefinition(block).liquid !== true;
   }
 
+  private orePlan(rule: OreRule, originChunkX: number, originChunkZ: number): readonly OreBlock[] {
+    const key = `${rule.salt}:${originChunkX}:${originChunkZ}`;
+    const cached = this.orePlanCache.get(key);
+    if (cached) return cached;
+    const planned = planOreBlocks(this, rule, originChunkX, originChunkZ);
+    if (this.orePlanCache.size > 8_000) {
+      const oldest = this.orePlanCache.keys().next().value as string | undefined;
+      if (oldest !== undefined) this.orePlanCache.delete(oldest);
+    }
+    this.orePlanCache.set(key, planned);
+    return planned;
+  }
+
   private generateOres(chunk: Chunk): void {
-    const rng = mulberry32(hashCoords(this.numericSeed + 991, chunk.x, 0, chunk.z));
     const worldX = chunk.x * CHUNK_SIZE;
     const worldZ = chunk.z * CHUNK_SIZE;
-    for (const ore of ORE_RULES) {
-      if (ore.spawnChance !== undefined && rng() > ore.spawnChance) continue;
-      let veins = ore.veins;
-      if ((ore.extraVeinChance ?? 0) > 0 && rng() < (ore.extraVeinChance ?? 0)) veins += 1;
-      for (let vein = 0; vein < veins; vein += 1) {
-        let x = Math.floor(rng() * CHUNK_SIZE);
-        let y = ore.minY + Math.floor(rng() * (ore.maxY - ore.minY + 1));
-        let z = Math.floor(rng() * CHUNK_SIZE);
-        for (let step = 0; step < ore.size; step += 1) {
-          const wx = worldX + x;
-          const wz = worldZ + z;
-          if (y > stoneCapY(this.bedrockHeight(wx, wz)) && chunk.get(x, y, z) === BlockId.Stone) {
-            chunk.set(x, y, z, ore.block);
+    for (const rule of ORE_RULES) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const planned = this.orePlan(rule, chunk.x + dx, chunk.z + dz);
+          for (const block of planned) {
+            if (block.x < worldX || block.x >= worldX + CHUNK_SIZE) continue;
+            if (block.z < worldZ || block.z >= worldZ + CHUNK_SIZE) continue;
+            const localX = block.x - worldX;
+            const localZ = block.z - worldZ;
+            if (chunk.get(localX, block.y, localZ) !== BlockId.Stone) continue;
+            chunk.set(localX, block.y, localZ, rule.block);
           }
-          x = Math.max(0, Math.min(CHUNK_SIZE - 1, x + Math.floor(rng() * 3) - 1));
-          y = Math.max(ore.minY, Math.min(ore.maxY, y + Math.floor(rng() * 3) - 1));
-          z = Math.max(0, Math.min(CHUNK_SIZE - 1, z + Math.floor(rng() * 3) - 1));
         }
       }
     }

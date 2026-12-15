@@ -541,7 +541,7 @@ export class WorldEventsManager {
       this.store.journal = undefined;
       this.store.active = undefined;
       this.persist();
-      this.host.log('world-events: skipped V2 snapshot restore during V3 terrain migration');
+      this.host.log(`world-events: skipped snapshot restore during Worldgen V${WORLDGEN_VERSION} terrain migration`);
       this.finishGeneratorMigration();
       return;
     }
@@ -558,7 +558,7 @@ export class WorldEventsManager {
     source.snapshot = snapshotVolumeDetailed(this.host.world, source.volume);
     if (placing) this.store.active = placing;
     this.persist();
-    this.host.log('world-events: rebased event snapshot onto Worldgen V3 terrain');
+    this.host.log(`world-events: rebased event snapshot onto Worldgen V${WORLDGEN_VERSION} terrain`);
     this.finishGeneratorMigration();
   }
 

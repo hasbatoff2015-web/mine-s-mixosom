@@ -2,7 +2,7 @@
 
 ## Подготовка колонок и восстановление игрока · 2026-12-15
 
-[Контроль эквивалентности и измерения](reports/2026-12-15_server-final.md). TerrainGenerator использует собственные Float64Array для двух вертикальных проходов шума пещер. Углы интерполяции меняются на границах ячеек, значения Y делятся на тот же масштаб. Массивы не публикуются и не выходят за время жизни генератора. После наложения сохранённых блоков активатор жидкости читает внутренние клетки из этого чанка в прежнем порядке. На швах доступность соседа проверяется через мир. При включённом indexLightColumns нижняя граница света записывается уже при первичном заполнении. Для внутренних колонок в пределах области пересчёта достаточно одного получателя на источник в битовой очереди. Внешние доноры и закреплённые состояния блоков обслуживает общий алгоритм.
+[Контроль эквивалентности и измерения](reports/2026-12-15_server-final.md). В V4 поле CaveField заменило три слоя вертикального шума V3. Кэш высот переиспользуется в ореоле, планировании залежей и растительности. После наложения сохранённых блоков активатор жидкости читает внутренние клетки из этого чанка в прежнем порядке. На швах доступность соседа проверяется через мир. При включённом indexLightColumns нижняя граница света записывается уже при первичном заполнении. Для внутренних колонок в пределах области пересчёта достаточно одного получателя на источник в битовой очереди. Внешние доноры и закреплённые состояния блоков обслуживает общий алгоритм.
 
 При создании игрока из записи на диске начальный lastInput сохраняет yaw/pitch контроллера до первой команды. Состояние очереди и порядок применения команд не изменены. Общие сетевые данные остаются ограничены публичной проекцией.
 
@@ -460,6 +460,12 @@ Online melee reuses the RMB rewind window. Client `refreshLocalCrosshair` rays `
 ## Pet entity_use rewind / budgets — 2026-09-20
 
 Online pet interaction samples `networkRenderPose` (`raycastRendered`) and sends `targetRenderTick` as a hint. Server `entity_use` freezes the target pose at packet receive, waits for `combatPoseForCommand` (same pending FIFO as melee), then rays with command-boundary **eye** plus click-time `action.yaw/pitch` against that frozen pose (`MOB_POSE_HISTORY_TICKS = 16`, `MAX_MOB_REWIND_TICKS = 8`). Client position is not authority. Wild `maxMobs` counts only untamed mobs; `maxTamedPets` is a restore-safe global ceiling and does not replace `pets.limit.N`.
+
+## Worldgen V4 caves and ore bands — 2026-12-15
+
+`WORLDGEN_VERSION = 4`. Surface climate, hydrology, and the bedrock/stone cap are unchanged. Underground air comes from `CaveField` in `src/world/caves.ts`: a world-space lattice (`48×32×48`) plans tunnels, branches, noodles and ellipsoid chambers. A block is carved when its center lies inside a swept segment radius or a chamber, including features from neighboring cells, so chunk order and negative coordinates do not move the network. `isNaturalCaveAir` uses that predicate plus the existing 3×3 roof guard. Fully enclosed solid remnants of at most four blocks are removed; larger stone, including floor-to-ceiling pillars in large chambers, stays.
+
+Ores live in `src/world/ores.ts`. Each metal has its own salt, a triangular Y weight, and a vein walk that may cross a chunk border. Coal, diamond and titanium skip some attempts that touch cave air. Diamond and titanium also have a per-chunk spawn chance. Saves still store modifications separately from the generator. `WORLD_SCHEMA_VERSION` stays 1.
 
 ## Merge origin/main into Worldgen V3 — 2026-09-21
 
@@ -2024,7 +2030,7 @@ flowchart LR
   FS --> ServerRestore["WorldInstance restore"]
 ```
 
-`WorldSnapshot` is the canonical gameplay record (`SerializedWorldState` is the same type). `WORLD_SCHEMA_VERSION` is 1. Future schema versions fail parse instead of wiping the world. Additive `worldgenVersion?: number` records `WORLDGEN_VERSION = 3` for newly saved SP/server/import worlds; missing or older metadata remains valid to parse. The field does not select a legacy generator: Worldgen V3 migration A rematerializes natural terrain with the current generator and overlays stored modifications. Visual clocks and Three.js objects are not stored.
+`WorldSnapshot` is the canonical gameplay record (`SerializedWorldState` is the same type). `WORLD_SCHEMA_VERSION` is 1. Future schema versions fail parse instead of wiping the world. Additive `worldgenVersion?: number` records `WORLDGEN_VERSION = 4` for newly saved SP/server/import worlds; missing or older metadata remains valid to parse. The field does not select a legacy generator: loading a V2 or V3 save rematerializes natural terrain with the current generator and overlays stored modifications. Visual clocks and Three.js objects are not stored.
 
 `IdbWorldStore` wraps `SaveService`: IndexedDB database `frontier-cubes-saves`, store `worlds`, key `summary.id`. Structured clone on the storage boundary; summaries sorted by `updatedAt`; autosaves still chained in `Game`. Missing IndexedDB falls back to an in-memory Map (not durable).
 

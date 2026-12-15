@@ -71,7 +71,7 @@ describe('cave lava ponds, bedrock cap and ore doubling', () => {
     }
   });
 
-  it('bounds lava ponds, hides Bedrock, and roughly doubles ores across 20 seeds', () => {
+  it('bounds lava ponds, hides Bedrock, and keeps V4 ore totals below the V3 sample', () => {
     let exposed = 0;
     let totalPonds = 0;
     let hanging = 0;
@@ -144,19 +144,18 @@ describe('cave lava ponds, bedrock cap and ore doubling', () => {
     expect(maxFill).toBeLessThan(0.92);
     expect(minSupport).toBeGreaterThan(0.7);
     expect(borderContinued).toBeGreaterThanOrEqual(0);
-    const ratio = {
-      coal: totals.coal / ORE_BASELINE.coal,
-      iron: totals.iron / ORE_BASELINE.iron,
-      gold: totals.gold / ORE_BASELINE.gold,
-      redstone: totals.redstone / ORE_BASELINE.redstone,
-    };
-    for (const [name, value] of Object.entries(ratio)) {
-      expect(value, `${name}=${value.toFixed(3)}`).toBeGreaterThan(1.7);
-      expect(value, `${name}=${value.toFixed(3)}`).toBeLessThan(2.4);
-    }
-    const diamondVsCurrent = totals.diamond / DIAMOND_AFTER_ORE_INCREASE;
-    expect(diamondVsCurrent, `diamond=${totals.diamond}`).toBeGreaterThan(0.28);
-    expect(diamondVsCurrent, `diamond=${totals.diamond}`).toBeLessThan(0.38);
+    // V3 measured on this same 20×5×5 sample: coal 53459, iron 45840, gold 14106,
+    // redstone 15897, diamond 1634. V4 must stay under those placed-block totals.
+    expect(totals.coal, `coal=${totals.coal}`).toBeGreaterThan(8_000);
+    expect(totals.coal, `coal=${totals.coal}`).toBeLessThan(ORE_BASELINE.coal * 1.6);
+    expect(totals.iron, `iron=${totals.iron}`).toBeGreaterThan(4_000);
+    expect(totals.iron, `iron=${totals.iron}`).toBeLessThan(ORE_BASELINE.iron * 1.4);
+    expect(totals.gold, `gold=${totals.gold}`).toBeGreaterThan(800);
+    expect(totals.gold, `gold=${totals.gold}`).toBeLessThan(10_000);
+    expect(totals.redstone, `redstone=${totals.redstone}`).toBeGreaterThan(800);
+    expect(totals.redstone, `redstone=${totals.redstone}`).toBeLessThan(ORE_BASELINE.redstone * 1.2);
+    expect(totals.diamond, `diamond=${totals.diamond}`).toBeGreaterThan(40);
+    expect(totals.diamond, `diamond=${totals.diamond}`).toBeLessThan(DIAMOND_AFTER_ORE_INCREASE * 0.2);
     const sorted = [...sizes].sort((a, b) => a - b);
     expect(percentile(sorted, 0.5)).toBeLessThan(80);
     expect(percentile(sorted, 0.95)).toBeLessThan(140);
@@ -359,15 +358,16 @@ describe('cave lava ponds, bedrock cap and ore doubling', () => {
 
   it('keeps ore Y bands and vein size, and stays deterministic', () => {
     expect(ORE_RULES.map((rule) => [rule.block, rule.minY, rule.maxY, rule.size, rule.veins])).toEqual([
-      [BlockId.CoalOre, 28, 61, 7, 24],
-      [BlockId.IronOre, 8, 52, 6, 22],
-      [BlockId.GoldOre, 4, 32, 5, 8],
-      [BlockId.RedstoneOre, 3, 18, 5, 10],
-      [BlockId.DiamondOre, 3, 16, 4, 1],
-      [BlockId.TitaniumOre, 4, 12, 3, 1],
+      [BlockId.CoalOre, 28, 61, 6, 12],
+      [BlockId.IronOre, 8, 52, 5, 10],
+      [BlockId.GoldOre, 4, 32, 4, 4],
+      [BlockId.RedstoneOre, 3, 18, 4, 5],
+      [BlockId.DiamondOre, 3, 12, 4, 1],
+      [BlockId.TitaniumOre, 4, 10, 3, 1],
     ]);
-    expect(ORE_RULES.find((rule) => rule.block === BlockId.DiamondOre)?.extraVeinChance).toBeCloseTo(1 / 3);
-    expect(ORE_RULES.find((rule) => rule.block === BlockId.TitaniumOre)?.spawnChance).toBe(0.75);
+    expect(ORE_RULES.find((rule) => rule.block === BlockId.DiamondOre)?.extraVeinChance).toBeCloseTo(0.08);
+    expect(ORE_RULES.find((rule) => rule.block === BlockId.DiamondOre)?.spawnChance).toBe(0.25);
+    expect(ORE_RULES.find((rule) => rule.block === BlockId.TitaniumOre)?.spawnChance).toBe(0.12);
     const a = new TerrainGenerator('ore-det');
     const b = new TerrainGenerator('ore-det');
     const chunkA = new Chunk(2, -1);
