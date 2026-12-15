@@ -8483,6 +8483,9 @@ export class WorldInstance {
       survival,
       sanitizeRegisteredAppearance(stored.appearance) ?? DEFAULT_PLAYER_APPEARANCE,
     );
+    // A cold resume can tick before any command arrives. The idle input
+    // must not overwrite the orientation just restored from the snapshot.
+    player.lastInput = { ...player.lastInput, yaw: controller.yaw, pitch: controller.pitch };
     this.bindNameStyle(player);
     if (stored.cursor) {
       try {

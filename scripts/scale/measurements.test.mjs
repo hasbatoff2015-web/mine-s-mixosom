@@ -1,6 +1,8 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import { combine, ranges, pooled, hostUsage } from './measurements.mjs';
+
+// The lab also runs directly with node --test on generator machines.
+const { test } = process.env.VITEST ? await import('vitest') : await import('node:test');
 
 test('cover each bot exactly once, keeping pairs and the final odd bot', () => {
   for (const n of [1, 2, 7, 25, 50, 100, 150, 200, 300]) {

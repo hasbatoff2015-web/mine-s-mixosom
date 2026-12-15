@@ -24,6 +24,9 @@ describe('player appearance network metadata', () => {
     expect(join).toEqual({
       type: 'join',
       stateStream: 1,
+      poseCodec: 1,
+      sceneCodec: 1,
+      blockCodec: 1,
       protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
       name: 'Misha',
       appearance: {
