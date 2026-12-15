@@ -457,9 +457,11 @@ describe('local authoritative Anarchy server', { timeout: 20_000 }, () => {
 
     const updatesBeforeReject = b.messages.filter((message) => message.type === 'block_update').length;
     a.send({ type: 'break_block', x: px + 80, y: py, z: pz });
+    const rejection = await a.waitForMatch('block_result', (message) =>
+      message.action === 'break' && message.x === px + 80 && message.y === py && message.z === pz);
+    expect(rejection).toMatchObject({ ok: false, action: 'break', reason: 'reach' });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(b.messages.filter((message) => message.type === 'block_update').length).toBe(updatesBeforeReject);
-    expect(a.latest('block_result')).toMatchObject({ ok: false, action: 'break', reason: 'reach' });
 
     a.send({ type: 'chat', text: 'hello anarchy' });
     await b.waitForMatch('chat', (message) => message.text === 'hello anarchy');
