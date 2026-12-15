@@ -55,9 +55,9 @@ export function readBrowserZoom(sample: ZoomSample): number {
   let bestScore = Infinity;
   for (const zoom of BROWSER_ZOOM_STEPS) {
     const frame = outer - inner * zoom;
-    const framePenalty = frame < -16 ? 500 + Math.abs(frame)
-      : frame > 160 ? 80 + frame
-        : Math.abs(frame - 32) * 0.15;
+    // A real browser zoom leaves about one window border between outer and inner*zoom.
+    // Device-mode viewports leave a much larger gap, so they must not look like zoom.
+    const framePenalty = frame < -8 || frame > 80 ? 1000 + Math.abs(frame) : Math.abs(frame - 28);
     const displayPenalty = displayDistance(dpr / zoom) * 200;
     const ratioPenalty = Math.abs(outer / inner - zoom) * 30;
     const score = framePenalty + displayPenalty + ratioPenalty;
@@ -67,7 +67,7 @@ export function readBrowserZoom(sample: ZoomSample): number {
       bestZoom = zoom;
     }
   }
-  return bestZoom;
+  return bestScore > 400 ? 1 : bestZoom;
 }
 
 function displayDistance(base: number): number {

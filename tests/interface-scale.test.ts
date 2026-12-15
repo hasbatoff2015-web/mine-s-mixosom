@@ -38,6 +38,7 @@ describe('interface scale', () => {
     expect(readBrowserZoom({ devicePixelRatio: 1.5, innerWidth: 1280, outerWidth: 1312 })).toBe(1);
     expect(readBrowserZoom({ devicePixelRatio: 3, innerWidth: 640, outerWidth: 1312 })).toBe(2);
     expect(readBrowserZoom({ devicePixelRatio: 2, innerWidth: 960, outerWidth: 0 })).toBe(1);
+    expect(readBrowserZoom({ devicePixelRatio: 3, innerWidth: 852, outerWidth: 1402 })).toBe(1);
   });
 
   it('blocks ctrl+wheel and leaves a normal wheel alone', () => {

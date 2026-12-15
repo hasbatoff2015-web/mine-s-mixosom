@@ -25,7 +25,8 @@ export type UiQaScene =
   | 'clan-ranking'
   | 'trade-session'
   | 'chat-open'
-  | 'pause';
+  | 'pause'
+  | 'auction';
 
 const HUD_ITEMS = [
   ['tnt', 64],
@@ -435,6 +436,60 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     ui.appendChat({ id: '2', kind: 'player', text: 'Рядом есть железо', createdAtMs: Date.now(), channel: 'nearby', from: 'Bob' });
     ui.appendChat({ id: '3', kind: 'system', text: 'Добро пожаловать на сервер.', createdAtMs: Date.now() });
     ui.openChat();
+  } else if (scene === 'auction') {
+    showHud(20, 20);
+    ui.openAuction({
+      type: 'auction',
+      screen: 'browse',
+      title: 'Аукцион',
+      search: '',
+      page: 1,
+      totalPages: 3,
+      totalCount: 30,
+      category: 'blocks',
+      sort: 'price_asc',
+      balance: 1250,
+      source: 'menu',
+      categories: [
+        { id: 'all', count: 30 },
+        { id: 'blocks', count: 12 },
+        { id: 'resources', count: 8 },
+        { id: 'gear', count: 4 },
+        { id: 'tools', count: 2 },
+        { id: 'food', count: 3 },
+        { id: 'potions', count: 0 },
+        { id: 'decor', count: 1 },
+      ],
+      listings: [
+        {
+          listingId: 'own',
+          sellerName: 'Вы',
+          sellerPlayerId: 'me',
+          price: 100,
+          createdAt: 1,
+          expiresAt: 9,
+          remainingMs: 3_600_000,
+          status: 'ACTIVE',
+          item: { itemId: 'stone', count: 64 },
+          itemName: 'Камень',
+          tooltip: 'Камень\nЦена: 100\n64 шт.\nЗа штуку: 1,56\nВаш лот',
+          own: true,
+        },
+        {
+          listingId: 'oak',
+          sellerName: 'Боб',
+          sellerPlayerId: 'bob',
+          price: 40,
+          createdAt: 1,
+          expiresAt: 9,
+          remainingMs: 3_600_000,
+          status: 'ACTIVE',
+          item: { itemId: 'oak_log', count: 16 },
+          itemName: 'Дуб',
+          tooltip: 'Дуб\nЦена: 40\n16 шт.\nЗа штуку: 2,5',
+        },
+      ],
+    }, { send() {}, close() {} });
   } else if (scene === 'pause') {
     showHud(20, 20);
     ui.showPause({

@@ -5313,7 +5313,7 @@ textarea,
    */
   #app,
   #hud {
-    --hotbar-slot: clamp(calc(38px * var(--ui-css-comp, 1)), 5vw, calc(42px * var(--ui-css-comp, 1)));
+    --hotbar-slot: clamp(calc(44px * var(--ui-css-comp, 1)), 6vw, calc(52px * var(--ui-css-comp, 1)));
     --hud-slot-gap: 2px;
     --hud-hotbar-half-width: calc(4.5 * var(--hotbar-slot) + 4 * var(--hud-slot-gap));
     --touch-action-size: calc(72px * var(--ui-css-comp, 1));
@@ -8687,5 +8687,117 @@ textarea,
     height: min(calc(840 * var(--menu-fluid)), calc(100dvh - calc(18 * var(--menu-fluid))));
     min-height: 0;
     max-height: calc(100dvh - calc(18 * var(--menu-fluid)));
+  }
+}
+
+/* Short landscape phones. Windows use the width and scroll; they do not shrink to the short side. */
+@media (pointer: coarse) and (max-height: 520px) and (orientation: landscape) {
+  .modal-backdrop.mc-backdrop {
+    align-items: center;
+    padding:
+      max(6px, env(safe-area-inset-top))
+      max(6px, env(safe-area-inset-right))
+      max(6px, env(safe-area-inset-bottom))
+      max(6px, env(safe-area-inset-left));
+  }
+
+  .modal-backdrop.mc-backdrop .mc-panel,
+  .modal-backdrop.mc-backdrop .mc-panel.mc-ah-wide,
+  .modal-backdrop.mc-backdrop .mc-panel.mc-creative,
+  .modal-backdrop.mc-backdrop .mc-panel.mc-craft-panel {
+    max-height: calc(var(--app-height, 100dvh) - 12px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .mc-ah-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .mc-ah-toolbar .mc-ah-search {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .mc-ah-toolbar .mc-ah-sort {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
+  .mc-ah-tab,
+  .mc-ah-cat,
+  .mc-ah-sort,
+  .mc-ah-search input,
+  .mc-ah-field input,
+  .mc-ah-toolbar .mc-ah-btn,
+  .mc-ah-actions .mc-ah-btn,
+  .mc-menu-panel .mc-ah-btn,
+  .mc-menu-panel input[type="text"],
+  .mc-creative-tabs button,
+  #chat.open #chat-input {
+    min-height: 44px;
+  }
+
+  .mc-ah-search input,
+  .mc-ah-field input,
+  .mc-menu-panel input[type="text"],
+  #chat.open #chat-input {
+    font-size: 16px;
+  }
+
+  .mc-ah-icon {
+    width: max(44px, var(--mc-slot));
+    height: max(44px, var(--mc-slot));
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .mc-panel.mc-ah-wide,
+  .mc-ah-page,
+  .mc-ah-detail,
+  .mc-ah-empty,
+  .mc-ah-prompt,
+  .mc-ah-search,
+  .mc-ah-field,
+  .mc-ah-tab,
+  .mc-ah-cat,
+  .mc-ah-btn {
+    font-size: max(14px, calc(7px * var(--mc-ui-scale, 2)));
+  }
+
+  .mc-ah-cats {
+    max-height: min(36vh, 180px);
+  }
+
+  .mc-ah-slots {
+    width: 100%;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+
+  .mc-ah-slots .mc-slot {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+
+  /* Clan puts Back and Close beside the panel. On a phone they overlay the corners. */
+  .mc-clan-stage > .mc-close {
+    position: absolute;
+    top: 6px;
+    margin: 0;
+    z-index: 6;
+  }
+
+  .mc-clan-stage > .mc-close.mc-back {
+    left: 6px;
+  }
+
+  .mc-clan-stage > .mc-close:not(.mc-back) {
+    right: 6px;
+  }
+
+  .mc-clan-panel {
+    padding-top: calc(10px + max(44px, calc(22px * var(--mc-ui-scale, 3))));
   }
 }

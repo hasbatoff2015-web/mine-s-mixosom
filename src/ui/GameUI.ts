@@ -46,6 +46,10 @@ import {
   menuLogicalHeight,
   menuLogicalWidth,
   menuUiScale,
+  touchContainerUiScale,
+  touchMenuUiScale,
+  touchPanelLogicalWidth,
+  usesTouchWindowScale,
 } from './containerTheme';
 import { viewportMetrics } from './visualViewport';
 import { isCoarsePointerMedia } from '../input/pointerLock';
@@ -2702,31 +2706,33 @@ export class GameUI {
     const stage = this.modal?.querySelector<HTMLElement>('.mc-stage');
     if (!stage) return;
     if (this.isGameMenuOpen() && this.menuState && this.menuState.screen !== 'closed') {
-      const logicalWidth = menuLogicalWidth(this.menuState.screen, size.width);
-      const logicalHeight = menuLogicalHeight(this.menuState.screen);
-      this.applyStageScale(stage, menuUiScale(size.width, size.height, logicalWidth, logicalHeight), logicalWidth);
+      const authored = menuLogicalWidth(this.menuState.screen, this.menuFieldWidth());
+      const presented = this.presentMenu(authored, menuLogicalHeight(this.menuState.screen));
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isTradeOpen()) {
-      const logicalWidth = menuLogicalWidth('trade', size.width);
-      this.applyStageScale(stage, menuUiScale(size.width, size.height, logicalWidth, 248), logicalWidth);
+      const presented = this.presentMenu(menuLogicalWidth('trade', this.menuFieldWidth()), 248);
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isAuctionOpen() && this.auctionState && this.auctionState.screen !== 'closed') {
-      const logicalWidth = auctionLogicalWidth(this.auctionState.screen);
       const logicalHeight = auctionLogicalHeight(this.auctionState.screen);
+      const presented = this.presentWindow(auctionLogicalWidth(this.auctionState.screen), logicalHeight);
       stage.style.setProperty('--ah-logical-height', String(logicalHeight));
-      this.applyStageScale(stage, this.containerScale(logicalWidth, logicalHeight), logicalWidth);
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isClanOpen()) {
       const logicalHeight = Number(stage.dataset.logicalHeight) || 248;
-      this.applyStageScale(stage, this.containerScale(220, logicalHeight), 220);
+      const presented = this.presentWindow(220, logicalHeight);
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isBuyerOpen()) {
       const logicalHeight = Number(stage.dataset.logicalHeight) || 218;
-      this.applyStageScale(stage, this.containerScale(176, logicalHeight), 176);
+      const presented = this.presentWindow(176, logicalHeight);
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.inventoryContext && this.isInventoryOpen()) {
@@ -2735,7 +2741,8 @@ export class GameUI {
         this.craftMenuOpen ? 'craft' : creative ? 'creative' : this.inventoryContext.kind,
         this.recipeBookOpen && !creative && !this.craftMenuOpen,
       );
-      this.applyStageScale(stage, this.containerScale(stageSize.width, stageSize.height), stageSize.width);
+      const presented = this.presentWindow(stageSize.width, stageSize.height);
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
     }
   }
 
@@ -3107,9 +3114,9 @@ export class GameUI {
     this.itemTooltip = undefined;
     this.resetOverlayModal();
     const stage = containerStageSize('craft', false);
-    const scale = this.containerScale(stage.width, stage.height);
+    const presented = this.presentWindow(stage.width, stage.height);
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, stage.width)}">
+      <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         <div class="mc-panel mc-craft-panel" data-container-kind="inventory" data-craft-screen>
           <div class="mc-label">${CONTAINER_STRINGS.crafting}</div>
           <div class="mc-craft-layout">
@@ -3194,12 +3201,12 @@ export class GameUI {
     this.itemTooltip = undefined;
     this.resetOverlayModal();
     const stage = containerStageSize('creative', false);
-    const scale = this.containerScale(stage.width, stage.height);
+    const presented = this.presentWindow(stage.width, stage.height);
     const catalog = creativeCatalogItems();
     const catalogHidden = this.creativeTab !== 'catalog';
     const inventoryHidden = this.creativeTab !== 'inventory';
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, stage.width)}">
+      <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         <div class="mc-panel mc-creative" data-container-kind="inventory" data-creative-current="${this.creativeTab}">
           <div class="mc-creative-tabs" role="tablist" aria-label="Разделы творческого инвентаря">
             <button type="button" role="tab" aria-selected="${this.creativeTab === 'catalog'}" data-creative-tab="catalog" class="${this.creativeTab === 'catalog' ? 'active' : ''}">${CONTAINER_STRINGS.catalog}</button>
@@ -3236,7 +3243,7 @@ export class GameUI {
     const bookOpen = this.isRecipeBookOpen(context.kind);
     const showBook = this.showsRecipeBook(context);
     const stage = containerStageSize(context.kind, bookOpen && showBook);
-    const scale = this.containerScale(stage.width, stage.height);
+    const presented = this.presentWindow(stage.width, stage.height);
     const body = this.containerBodyHtml(context);
     const player = this.playerInventoryHtml(context, context.kind !== 'inventory');
     const recipe = showBook ? this.recipeBookHtml(context) : '';
@@ -3245,7 +3252,7 @@ export class GameUI {
     if (this.modal?.classList.contains('mc-backdrop')
       && this.modal.dataset.bookUi === layoutKey
       && patchContainerDynamic(this.modal, { body, player, recipeGrid: this.recipeGridHtml(context), cursor })) {
-      this.applyContainerScale(scale, stage.width);
+      this.applyContainerScale(presented.scale, presented.logicalWidth);
       this.syncRecipeBookChrome(context);
       this.finishInventoryChrome();
       return;
@@ -3255,7 +3262,7 @@ export class GameUI {
     this.resetOverlayModal();
     this.modal!.dataset.bookUi = layoutKey;
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, stage.width)}">
+      <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         ${recipe}
         <div class="mc-panel" data-container-kind="${context.kind}">
           <div data-container-body>${body}</div>
@@ -3270,14 +3277,33 @@ export class GameUI {
     this.finishInventoryChrome();
   }
 
-  private containerScale(logicalWidth: number, logicalHeight: number): number {
+  private touchWindows(): boolean {
     const field = readLiveInterfaceField();
-    return containerUiScaleWithClose(field.fieldWidth, field.fieldHeight, logicalWidth, logicalHeight) * field.cssComp;
+    return usesTouchWindowScale(isCoarsePointerMedia(), field.fieldWidth, field.fieldHeight);
+  }
+
+  /** Scale and the logical width that must be written together so slots stay on screen. */
+  private presentWindow(authoredWidth: number, authoredHeight: number): { scale: number; logicalWidth: number } {
+    const field = readLiveInterfaceField();
+    const touch = usesTouchWindowScale(isCoarsePointerMedia(), field.fieldWidth, field.fieldHeight);
+    const logicalWidth = touch ? touchPanelLogicalWidth(authoredWidth, field.fieldWidth) : authoredWidth;
+    const fitted = touch
+      ? touchContainerUiScale(field.fieldWidth, field.fieldHeight, logicalWidth, authoredHeight)
+      : containerUiScaleWithClose(field.fieldWidth, field.fieldHeight, logicalWidth, authoredHeight);
+    return { scale: fitted * field.cssComp, logicalWidth };
+  }
+
+  private presentMenu(authoredWidth: number, authoredHeight: number): { scale: number; logicalWidth: number } {
+    const field = readLiveInterfaceField();
+    const touch = usesTouchWindowScale(isCoarsePointerMedia(), field.fieldWidth, field.fieldHeight);
+    const fitted = touch
+      ? touchMenuUiScale(field.fieldWidth, field.fieldHeight, authoredWidth, authoredHeight)
+      : menuUiScale(field.fieldWidth, field.fieldHeight, authoredWidth, authoredHeight);
+    return { scale: fitted * field.cssComp, logicalWidth: authoredWidth };
   }
 
   private menuScale(logicalWidth: number, logicalHeight: number): number {
-    const field = readLiveInterfaceField();
-    return menuUiScale(field.fieldWidth, field.fieldHeight, logicalWidth, logicalHeight) * field.cssComp;
+    return this.presentMenu(logicalWidth, logicalHeight).scale;
   }
 
   private menuFieldWidth(): number {
@@ -4766,9 +4792,9 @@ export class GameUI {
       && (liveAuction.dataset.ahContext ?? '') === auctionFormContext(state);
     const keep = sameAuction ? this.captureAuctionInputFocus() : undefined;
     const logicalHeight = auctionLogicalHeight(state.screen);
-    const logicalWidth = auctionLogicalWidth(state.screen);
-    const wide = logicalWidth > 176;
-    const scale = this.containerScale(logicalWidth, logicalHeight);
+    const authoredWidth = auctionLogicalWidth(state.screen);
+    const wide = authoredWidth > 176;
+    const presented = this.presentWindow(authoredWidth, logicalHeight);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     this.resetOverlayModal();
@@ -4776,7 +4802,7 @@ export class GameUI {
       ? `<div class="mc-ah-back-row">${auctionBackButtonHtml()}</div>`
       : '';
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, logicalWidth)}">
+      <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         <div class="mc-panel${wide ? ' mc-ah-wide' : ''}" data-container-kind="chest">
           ${back}
           ${this.presentAuctionBody(state)}
@@ -5212,7 +5238,7 @@ export class GameUI {
     const logicalHeight = state.screen === 'create' || state.screen === 'card' || state.screen === 'member-card' || state.screen === 'announce' ? 268
       : state.screen === 'ranking' || state.screen === 'requests' || state.screen === 'accept' ? 252
         : 220;
-    const scale = this.containerScale(220, logicalHeight);
+    const presented = this.presentWindow(220, logicalHeight);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     const modal = this.resetOverlayModal();
@@ -5220,7 +5246,7 @@ export class GameUI {
       ? `<button type="button" class="mc-close mc-back" data-clan-action="back" aria-label="Назад">←</button>`
       : '';
     modal.innerHTML = `
-      <div class="mc-stage mc-clan-stage" style="${overlayStageStyle(scale, 220)}">
+      <div class="mc-stage mc-clan-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         ${back}
         <div class="mc-panel mc-clan-panel" data-container-kind="clan">
           ${this.presentClanBody(state)}
@@ -5811,12 +5837,12 @@ export class GameUI {
     const logicalHeight = state.screen === 'pick-item' ? 222
       : state.screen === 'trade' ? (state.role === 'seller' ? 268 : 248)
         : state.role === 'seller' ? 318 : 286;
-    const scale = this.containerScale(176, logicalHeight);
+    const presented = this.presentWindow(176, logicalHeight);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     this.resetOverlayModal();
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, 176)}">
+      <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         <div class="mc-panel" data-container-kind="chest">
           ${this.presentBuyerBody(state)}
         </div>
