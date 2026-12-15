@@ -380,14 +380,16 @@ describe('AuctionService', () => {
     expect(inventory.getSlot(0)?.count).toBe(64);
   });
 
-  it('omits quantity from listing tooltips and keeps name and price first', async () => {
+  it('keeps name and price first and shows the stack size and unit price', async () => {
     const { auction } = await setup(() => 0);
     const inventory = new Inventory();
     fill(inventory, 'glass_bottle', 64);
     const created = syncAuction(auction.createListing('seller', 'Игрок', inventory, 0, 64, 123));
     const text = listingTooltip(created.listing!, 0);
     expect(text.startsWith('Стеклянная бутылочка\n')).toBe(true);
+    expect(text).toContain('64 шт.');
     expect(text).toContain('Цена: 123 Мегакоина');
+    expect(text).toContain('За штуку: 1,92');
     expect(text).toContain('Продавец: Игрок');
     expect(text).toContain('Осталось:');
     expect(text).not.toMatch(/Количество/);

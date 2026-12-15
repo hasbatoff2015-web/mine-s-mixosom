@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Inventory, createItemStack } from '../../src/inventory';
-import { auctionCategoryOf } from '../../src/items/auctionCategories';
+import { auctionCategoryOf, formatAuctionUnitPrice } from '../../src/items/auctionCategories';
 import { parseClientMessage } from '../../shared/protocol';
 import { JsonFileStore } from '../../server/services/jsonStore';
 import { EconomyService } from '../../server/services/economy';
@@ -21,6 +21,9 @@ describe('auction categories', () => {
     expect(auctionCategoryOf('white_wool')).toBe('decor');
     expect(auctionCategoryOf('painting_01_villager_hmm')).toBe('decor');
     expect(auctionCategoryOf('not_a_real_item_yet')).toBe('resources');
+    expect(formatAuctionUnitPrice(100, 64)).toBe('1,56');
+    expect(formatAuctionUnitPrice(80, 8)).toBe('10');
+    expect(formatAuctionUnitPrice(1, 1)).toBe('1');
   });
 });
 
@@ -80,6 +83,34 @@ describe('auction catalog query', () => {
     expect(message.history).toHaveLength(1);
     expect(message.balance).toBe(economy.getBalance('buyer'));
     expect(message.history?.some((row) => row.kind === 'sell')).toBe(false);
+  });
+
+  it('keeps the seller lot in the catalog and still refuses the purchase', async () => {
+    const { auction } = await setup();
+    const created = list(auction, 'seller', 'stone', 64, 100);
+    const visible = auction.queryBrowse({});
+    expect(visible.listings.map((row) => row.sellerPlayerId)).toEqual(['seller']);
+    auction.openBrowse('seller');
+    const message = auction.buildMessage('seller', new Inventory());
+    expect(message.listings).toHaveLength(1);
+    expect(message.listings[0]?.own).toBe(true);
+    expect(message.listings[0]?.tooltip).toContain('Ваш лот');
+    expect(message.listings[0]?.tooltip).toContain('1,56');
+    expect(message.listings[0]?.price).toBe(100);
+    const denied = syncAuction(auction.buyListing('seller', 'Seller', new Inventory(), created.listing!.listingId));
+    expect(denied.ok).toBe(false);
+    expect(denied.error).toContain('собственн');
+  });
+
+  it('drops a catalog request that is older than the one already applied', async () => {
+    const { auction } = await setup();
+    auction.noteViewSeq('buyer', 4);
+    auction.setCategory('buyer', 'tools');
+    expect(auction.isStaleView('buyer', 4)).toBe(false);
+    expect(auction.isStaleView('buyer', 3)).toBe(true);
+    auction.noteViewSeq('buyer', 3);
+    expect(auction.session('buyer').viewSeq).toBe(4);
+    expect(auction.session('buyer').category).toBe('tools');
   });
 
   it('accepts catalog actions and ignores a forged price on browse filters', () => {

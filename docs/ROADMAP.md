@@ -1,5 +1,14 @@
 # Roadmap
 
+## 2026-12-15: Auction slots, door support power, UI scale
+
+- [x] A lever or button on the block beside a door powers that door. A block farther away does not.
+- [x] `/ah` uses inventory slots, shows the player's own lots, and blocks buying them on the server.
+- [x] Unit price keeps two decimal digits. The lot total stays an integer coin amount.
+- [x] A newer catalog request wins over an older reply.
+- [x] HUD chrome shares `resolveHudScale`. Notices share one stack above the hotbar.
+- [ ] Manual pass on DEV: closed house, diagonal lever, auction on a phone, browser zoom 80–125% and a short window. Not deployed.
+
 ## 2026-12-13: Gameplay fixes and auction marketplace
 
 - [x] Hostile mobs acquire a target only with line of sight, keep a short last-seen memory, and drop a chase that makes no progress.

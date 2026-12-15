@@ -128,4 +128,59 @@ describe('doors follow redstone power', () => {
     expect(doorOpen(world, 4, y, 4)).toBe(true);
     redstone.dispose();
   });
+
+  it('opens from a lever or button on the block beside the door, not from a farther block', () => {
+    const world = new VoxelWorld('door-support');
+    const y = 70;
+    placeDoor(world, 4, y, 4);
+    world.setBlock(5, y, 4, BlockId.Stone);
+    world.setBlock(6, y, 4, BlockId.Lever);
+    world.setBlockState(6, y, 4, { attachment: 'wall', facing: 'east' });
+    world.setBlock(5, y, 5, BlockId.StoneButton);
+    world.setBlockState(5, y, 5, { attachment: 'wall', facing: 'south' });
+    const redstone = new RedstoneSystem(world);
+    redstone.setLeverOrientation(6, y, 4, 'wall', 'east');
+    redstone.setButtonOrientation(5, y, 5, 'wall', 'south');
+    redstone.notifyBlockChanged(4, y, 4);
+    redstone.flushPropagation();
+    expect(doorOpen(world, 4, y, 4)).toBe(false);
+
+    redstone.setLever(6, y, 4, true);
+    redstone.flushPropagation();
+    expect(doorOpen(world, 4, y, 4)).toBe(true);
+    expect(world.getBlockState(4, y + 1, 4)?.open).toBe(true);
+
+    redstone.setLever(6, y, 4, false);
+    redstone.flushPropagation();
+    expect(doorOpen(world, 4, y, 4)).toBe(false);
+
+    redstone.pressButton(5, y, 5, 0.2);
+    redstone.flushPropagation();
+    expect(doorOpen(world, 4, y, 4)).toBe(true);
+    redstone.setLever(6, y, 4, true);
+    redstone.flushPropagation();
+    redstone.update(0.25);
+    redstone.flushPropagation();
+    expect(redstone.getSource(5, y, 5)?.active).toBe(false);
+    expect(doorOpen(world, 4, y, 4)).toBe(true);
+
+    redstone.setLever(6, y, 4, false);
+    redstone.flushPropagation();
+    expect(doorOpen(world, 4, y, 4)).toBe(false);
+
+    world.setBlock(7, y, 4, BlockId.Stone);
+    world.setBlock(8, y, 4, BlockId.Lever);
+    world.setBlockState(8, y, 4, { attachment: 'wall', facing: 'east' });
+    redstone.setLeverOrientation(8, y, 4, 'wall', 'east');
+    redstone.setLever(8, y, 4, true);
+    redstone.flushPropagation();
+    expect(doorOpen(world, 4, y, 4)).toBe(false);
+
+    world.setBlock(5, y + 1, 4, BlockId.Lever);
+    world.setBlockState(5, y + 1, 4, { attachment: 'floor', facing: 'north' });
+    redstone.setLever(5, y + 1, 4, true);
+    redstone.flushPropagation();
+    expect(doorOpen(world, 4, y, 4)).toBe(true);
+    redstone.dispose();
+  });
 });

@@ -8638,6 +8638,7 @@ export class Game {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.firstPerson?.resize(width, height);
+    this.ui.syncInterfaceScale();
     this.ui.relayoutOpenOverlays();
   }
 }

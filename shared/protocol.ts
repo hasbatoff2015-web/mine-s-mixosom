@@ -645,6 +645,7 @@ export interface ClientAuctionActionMessage {
   readonly sort?: string;
   readonly view?: string;
   readonly historyFilter?: string;
+  readonly viewSeq?: number;
 }
 
 export type ClanActionKind =
@@ -1409,6 +1410,8 @@ export interface NetworkAuctionListing {
   readonly item: unknown;
   readonly itemName: string;
   readonly tooltip: string;
+  /** True when the viewer is the seller. The lot still appears in the catalog. */
+  readonly own?: boolean;
 }
 
 export interface ServerAuctionMessage {
@@ -1431,6 +1434,8 @@ export interface ServerAuctionMessage {
   readonly categories?: readonly { id: string; count: number }[];
   readonly history?: readonly NetworkAuctionHistoryRow[];
   readonly historyFilter?: 'all' | 'buy' | 'sell';
+  /** Catalog generation. The client ignores a reply older than the last request. */
+  readonly viewSeq?: number;
   readonly selected?: {
     readonly listingId?: string;
     readonly slot?: number;
@@ -2990,6 +2995,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       const sort = optionalString(raw.sort, 16);
       const view = optionalString(raw.view, 16);
       const historyFilter = optionalString(raw.historyFilter, 8);
+      const viewSeq = raw.viewSeq === undefined ? undefined : finite(raw.viewSeq) ? Math.max(0, Math.floor(raw.viewSeq)) : undefined;
+      if (raw.viewSeq !== undefined && viewSeq === undefined) return { error: 'auction_action.viewSeq invalid' };
       const clientRequestId = parseEconomyRequestId(raw.clientRequestId, 'auction_action.clientRequestId invalid');
       if (clientRequestId && typeof clientRequestId === 'object') return clientRequestId;
       return {
@@ -3005,6 +3012,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         ...(sort ? { sort } : {}),
         ...(view ? { view } : {}),
         ...(historyFilter ? { historyFilter } : {}),
+        ...(viewSeq !== undefined ? { viewSeq } : {}),
         ...(clientRequestId ? { clientRequestId } : {}),
       };
     }

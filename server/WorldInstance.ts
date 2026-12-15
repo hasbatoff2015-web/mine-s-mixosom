@@ -3214,6 +3214,14 @@ export class WorldInstance {
       return;
     }
     this.auction.expireDue();
+    this.auction.noteViewSeq(player.id, message.viewSeq);
+    const catalogAction = message.action === 'search'
+      || message.action === 'page'
+      || message.action === 'category'
+      || message.action === 'sort'
+      || message.action === 'history_filter'
+      || message.action === 'tab';
+    if (catalogAction && this.auction.isStaleView(player.id, message.viewSeq)) return;
     const session = this.auction.session(player.id);
     session.message = undefined;
     const action = message.action;

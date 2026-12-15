@@ -80,3 +80,17 @@ export function auctionUnitPrice(price: number, count: number): number {
   const units = Math.max(1, Math.floor(count));
   return price / units;
 }
+
+/**
+ * Per-item display only. The lot total stays an integer coin amount.
+ * 100 coins for 64 items is 1,56, not 1 and not 2.
+ */
+export function formatAuctionUnitPrice(price: number, count: number): string {
+  const unit = auctionUnitPrice(price, count);
+  if (!Number.isFinite(unit) || unit < 0) return '0';
+  const rounded = Math.round(unit * 100) / 100;
+  const [whole, frac] = rounded.toFixed(2).split('.');
+  const grouped = whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  if (!frac || frac === '00') return grouped;
+  return `${grouped},${frac.endsWith('0') ? frac[0] : frac}`;
+}

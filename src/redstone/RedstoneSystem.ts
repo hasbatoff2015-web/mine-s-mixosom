@@ -11,6 +11,7 @@ import {
 } from '../blocks';
 import { blockKey, lerp } from '../core/constants';
 import { pointOnPressurePlate } from './pressurePlates';
+import { attachmentNormal } from '../world/blockGeometry';
 import type { VoxelWorld } from '../world/World';
 import {
   getTntProfile,
@@ -303,10 +304,12 @@ export class RedstoneSystem {
     const source = this.ensureSource(x, y, z, 'lever');
     if (!source) return false;
     if (source.attachment !== attachment || source.facing !== facing) {
+      if (source.active) this.enqueueStrongListeners(source);
       source.attachment = attachment;
       source.facing = facing;
       this.publishSourceState(x, y, z);
       this.options.onSourceChanged?.(x, y, z);
+      if (source.active) this.enqueueStrongListeners(source);
     }
     return true;
   }
@@ -323,10 +326,12 @@ export class RedstoneSystem {
     const source = this.ensureSource(x, y, z, 'button');
     if (!source) return false;
     if (source.attachment !== attachment || source.facing !== facing) {
+      if (source.active) this.enqueueStrongListeners(source);
       source.attachment = attachment;
       source.facing = facing;
       this.publishSourceState(x, y, z);
       this.options.onSourceChanged?.(x, y, z);
+      if (source.active) this.enqueueStrongListeners(source);
     }
     return true;
   }
@@ -707,7 +712,43 @@ export class RedstoneSystem {
 
   private doorHalfReceivesPower(x: number, y: number, z: number): boolean {
     if (this.world.getBlock(x, y, z, false) !== BlockId.OakDoor) return false;
-    return this.getReceivedPower(x, y, z) > 0;
+    if (this.getReceivedPower(x, y, z) > 0) return true;
+    for (const [dx, dy, dz] of NEIGHBOURS) {
+      if (this.isStronglyPowered(x + dx, y + dy, z + dz)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * A lever, button, or plate strongly powers only the block it is attached to.
+   * A door beside that block reacts. Power does not travel through a second block.
+   */
+  private isStronglyPowered(x: number, y: number, z: number): boolean {
+    const block = this.world.getBlock(x, y, z, false);
+    if (!getBlockDefinition(block).solid) return false;
+    for (const [dx, dy, dz] of NEIGHBOURS) {
+      const source = this.sources.get(blockKey(x + dx, y + dy, z + dz));
+      if (!source?.active) continue;
+      if (source.kind !== 'lever' && source.kind !== 'button' && source.kind !== 'pressure_plate') continue;
+      const support = this.supportOf(source);
+      if (support.x === x && support.y === y && support.z === z) return true;
+    }
+    return false;
+  }
+
+  private supportOf(source: MutableSourceState): { x: number; y: number; z: number } {
+    const normal = attachmentNormal(source.attachment, source.facing);
+    return {
+      x: source.x - normal.x,
+      y: source.y - normal.y,
+      z: source.z - normal.z,
+    };
+  }
+
+  private enqueueStrongListeners(source: MutableSourceState): void {
+    const support = this.supportOf(source);
+    this.enqueue(support.x, support.y, support.z);
+    this.enqueueNeighbours(support.x, support.y, support.z);
   }
 
   private doorHalves(x: number, y: number, z: number): { lowerY: number; upperY: number } | undefined {
@@ -749,6 +790,7 @@ export class RedstoneSystem {
     this.options.onSourceChanged?.(source.x, source.y, source.z);
     this.enqueue(source.x, source.y, source.z);
     this.enqueueNeighbours(source.x, source.y, source.z);
+    this.enqueueStrongListeners(source);
     if (source.active) this.primeAdjacentTnt(source.x, source.y, source.z);
   }
 
@@ -760,7 +802,10 @@ export class RedstoneSystem {
     if (!kind) {
       if (existing) {
         this.sources.delete(key);
-        if (existing.active) this.enqueueNeighbours(x, y, z);
+        if (existing.active) {
+          this.enqueueNeighbours(x, y, z);
+          this.enqueueStrongListeners(existing);
+        }
       }
       return;
     }

@@ -13,6 +13,7 @@ import {
   AUCTION_CATEGORIES,
   auctionCategoryOf,
   auctionUnitPrice,
+  formatAuctionUnitPrice,
   isAuctionCategoryId,
   isAuctionSortId,
   type AuctionCategoryId,
@@ -138,6 +139,8 @@ export interface AuctionSession {
   category: AuctionCategoryId;
   sort: AuctionSortId;
   historyFilter: 'all' | 'buy' | 'sell';
+  /** Latest catalog request the client has sent. Older replies must not win. */
+  viewSeq?: number;
   listingLimit?: number;
   listingId?: string;
   slot?: number;
@@ -282,14 +285,22 @@ function jsonSame(left: unknown, right: unknown): boolean {
   return true;
 }
 
-export function listingTooltip(listing: AuctionListing, now: number): string {
-  const name = getItemDefinition(listing.item.itemId).name;
+export function listingTooltip(listing: AuctionListing, now: number, own = false): string {
+  const definition = getItemDefinition(listing.item.itemId);
+  const name = definition.name;
   const remaining = listing.expiresAt - now;
   const lines = [
     name,
+    `${listing.item.count} шт.`,
     `Цена: ${formatMegacoins(listing.price)}`,
+    `За штуку: ${formatAuctionUnitPrice(listing.price, listing.item.count)}`,
     `Продавец: ${listing.sellerName}`,
   ];
+  if (own) lines.push('Ваш лот');
+  const maxDurability = 'durability' in definition ? definition.durability : undefined;
+  if (listing.item.durability !== undefined && typeof maxDurability === 'number' && maxDurability > 0) {
+    lines.push(`Прочность: ${listing.item.durability}/${maxDurability}`);
+  }
   if (listing.status === 'ACTIVE') lines.push(`Осталось: ${formatRemaining(remaining)}`);
   else if (listing.status === 'EXPIRED') lines.push('Срок истёк');
   else if (listing.status === 'CANCELLED') lines.push('Товар снят с продажи');
@@ -424,6 +435,7 @@ export class AuctionService {
       category: 'all',
       sort: 'newest',
       historyFilter: 'all',
+      viewSeq: 0,
       priceText: '',
     };
     this.sessions.set(playerId, created);
@@ -485,6 +497,19 @@ export class AuctionService {
     session.listingId = undefined;
     session.message = undefined;
     return session;
+  }
+
+  noteViewSeq(playerId: string, viewSeq: number | undefined): void {
+    if (viewSeq === undefined || !Number.isFinite(viewSeq)) return;
+    const session = this.session(playerId);
+    const next = Math.max(0, Math.floor(viewSeq));
+    if (next > (session.viewSeq ?? 0)) session.viewSeq = next;
+  }
+
+  /** True when a later catalog request already moved the session past this reply. */
+  isStaleView(playerId: string, viewSeq: number | undefined): boolean {
+    if (viewSeq === undefined || !Number.isFinite(viewSeq)) return false;
+    return Math.floor(viewSeq) < (this.session(playerId).viewSeq ?? 0);
   }
 
   setCategory(playerId: string, category: string): AuctionSession {
@@ -1237,7 +1262,8 @@ export class AuctionService {
     if (persist) this.persistHistory();
   }
 
-  toNetworkListing(listing: AuctionListing, now = this.now()): NetworkAuctionListing {
+  toNetworkListing(listing: AuctionListing, now = this.now(), viewerId?: string): NetworkAuctionListing {
+    const own = viewerId !== undefined && listing.sellerPlayerId === viewerId;
     return {
       listingId: listing.listingId,
       sellerName: listing.sellerName,
@@ -1249,7 +1275,8 @@ export class AuctionService {
       status: listing.status,
       item: cloneStack(listing.item),
       itemName: getItemDefinition(listing.item.itemId).name,
-      tooltip: listingTooltip(listing, now),
+      tooltip: listingTooltip(listing, now, own),
+      ...(own ? { own: true } : {}),
     };
   }
 
@@ -1262,7 +1289,7 @@ export class AuctionService {
       balance: this.economy.getBalance(playerId),
       listingLimit: session.listingLimit,
       activeListingCount: this.activeCount(playerId),
-      categories: this.categoryCounts(playerId),
+      categories: this.categoryCounts(),
       category: session.category,
       sort: session.sort,
     };
@@ -1270,9 +1297,11 @@ export class AuctionService {
 
   buildMessage(playerId: string, inventory: Inventory): ServerAuctionMessage {
     const session = this.session(playerId);
-    const withSource = (message: ServerAuctionMessage): ServerAuctionMessage => (
-      session.openedFromMenu ? { ...message, source: 'menu' } : message
-    );
+    const withSource = (message: ServerAuctionMessage): ServerAuctionMessage => ({
+      ...message,
+      ...(session.openedFromMenu ? { source: 'menu' as const } : {}),
+      viewSeq: session.viewSeq ?? 0,
+    });
     if (session.screen === 'closed') {
       return withSource({
         type: 'auction',
@@ -1290,16 +1319,14 @@ export class AuctionService {
       const page = this.queryBrowse({
         search: session.search,
         page: session.page,
-        excludeSellerId: playerId,
         category: session.category,
         sort: session.sort,
       });
       session.page = page.page;
       const selected = session.listingId ? this.listings.get(session.listingId) : undefined;
       const balance = this.economy.getBalance(playerId);
-      const unit = selected ? auctionUnitPrice(selected.price, selected.item.count) : 0;
       const buyPrompt = selected
-        ? `${selected.item.count} шт. · ${formatMegacoins(unit)} / шт · всего ${formatMegacoins(selected.price)}`
+        ? `${selected.item.count} шт. · ${formatAuctionUnitPrice(selected.price, selected.item.count)} / шт · всего ${formatMegacoins(selected.price)}`
           + (balance < selected.price ? '. Недостаточно средств.' : '. Подтвердите покупку.')
         : '';
       return withSource({
@@ -1310,7 +1337,7 @@ export class AuctionService {
         page: page.page,
         totalPages: page.totalPages,
         totalCount: page.totalCount,
-        listings: page.listings.map((listing) => this.toNetworkListing(listing, now)),
+        listings: page.listings.map((listing) => this.toNetworkListing(listing, now, playerId)),
         ...this.marketFields(playerId),
         ...(session.message ? { message: session.message } : {}),
         ...(selected ? {
