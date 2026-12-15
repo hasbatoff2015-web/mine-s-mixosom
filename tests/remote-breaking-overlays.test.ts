@@ -10,7 +10,7 @@ function harness() {
   const blocks = new Map([['1,70,1', BlockId.Stone], ['2,70,1', BlockId.Stone]]);
   const world = {
     getBlock: vi.fn((x, y, z) => blocks.get(`${x},${y},${z}`) ?? BlockId.Air),
-    skyLightAt: () => 15, blockLightAt: () => 0,
+    readMeshSkyLight: () => 15, readMeshBlockLight: () => 0,
   } as unknown as VoxelWorld;
   const local = new BlockBreakingOverlay(world);
   const visible = vi.fn(() => true);
