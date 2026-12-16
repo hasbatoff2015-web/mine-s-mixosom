@@ -28,7 +28,7 @@ export interface OreRule {
    * 0 is a strict triangle. 1 is uniform.
    */
   readonly weightFloor: number;
-  /** V5 never suppresses a placement next to cave air. */
+  /** From V5 onward, the generator never suppresses a placement next to cave air. */
   readonly exposureSkip: 0;
   readonly extraVeinChance?: number;
   readonly spawnChance?: number;
