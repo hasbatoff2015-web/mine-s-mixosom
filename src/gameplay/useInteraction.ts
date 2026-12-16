@@ -1057,7 +1057,7 @@ function applyEmptyBucket(
   const changed = pickupFluidSource(bucketContext(ctx), origin, direction, ctx.reach);
   if (!changed) return;
   ctx.redstone.notifyBlockChanged(changed.x, changed.y, changed.z);
-  if (changed.block === BlockId.Water) {
+  if (changed.block === BlockId.Water || changed.block === BlockId.Lava) {
     ctx.effects?.playWorld?.('water.splash', changed.x + 0.5, changed.y + 0.5, changed.z + 0.5);
   }
   ctx.effects?.swing?.();
@@ -1068,7 +1068,7 @@ function applyFilledBucket(ctx: UseSimulationContext, hit: VoxelHit | undefined)
   const changed = placeBucketFluid(bucketContext(ctx), hit);
   if (!changed) return;
   ctx.redstone.notifyBlockChanged(changed.x, changed.y, changed.z);
-  if (changed.block === BlockId.Water) {
+  if (changed.block === BlockId.Water || changed.block === BlockId.Lava) {
     ctx.effects?.playWorld?.('water.splash', changed.x + 0.5, changed.y + 0.5, changed.z + 0.5);
   }
   ctx.effects?.swing?.();

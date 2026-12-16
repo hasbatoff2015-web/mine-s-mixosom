@@ -36,13 +36,22 @@ describe('menu button click', () => {
     root.querySelector<HTMLButtonElement>('#hud-pause')!.click();
     expect(play).toHaveBeenCalledTimes(2);
 
+    const window = document.createElement('div');
+    window.className = 'modal-backdrop';
+    window.innerHTML = '<button type="button" data-ui="close">Закрыть</button><button type="button" class="slot" data-slot="hotbar-0">Предмет</button>';
+    root.append(window);
+    window.querySelector<HTMLButtonElement>('[data-ui="close"]')!.click();
+    expect(play).toHaveBeenCalledTimes(3);
+    window.querySelector<HTMLButtonElement>('[data-slot]')!.click();
+    expect(play).toHaveBeenCalledTimes(3);
+
     ui.showPause({ resume: () => {}, settings: () => {}, saveAndQuit: () => {} });
     root.querySelector<HTMLButtonElement>('[data-action="resume"]')!.click();
-    expect(play).toHaveBeenCalledTimes(3);
+    expect(play).toHaveBeenCalledTimes(4);
 
     const resume = root.querySelector<HTMLButtonElement>('[data-action="resume"]')!;
     resume.addEventListener('click', (event) => event.stopPropagation());
     resume.click();
-    expect(play).toHaveBeenCalledTimes(4);
+    expect(play).toHaveBeenCalledTimes(5);
   });
 });

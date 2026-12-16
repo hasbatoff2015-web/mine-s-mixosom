@@ -13,7 +13,7 @@ Rebuilt 2026-12-14 from the supplied replacement archive. Gameplay volumes, pitc
 | `block.*.dirt` | `dirt_1.mp3`, `dirt_2.mp3` | dirt | same family | same family | yes | `block/rooted_dirt/break1.ogg`, `break3.ogg` |
 | `block.*.sand` | `sand_1.mp3`, `sand_2.mp3` | sand | hit 0.256, break 0.576, place 0.384, step 0.128 | same family | yes | `dig/sand1.ogg`, `dig/sand3.ogg`. 20% quieter than the other materials. Gravel uses this group. |
 | `block.*.wool` | `wool_1.mp3`, `wool_2.mp3` | wool | same family | same family | yes | `dig/cloth2.ogg`, `dig/cloth4.ogg` |
-| `block.*.glass` / `glass.break` | `glass_1.mp3` | glass | same family | same family | yes | `random/glass2.ogg` |
+| `block.*.glass` / `glass.break` | `stone_1.mp3`, `stone_2.mp3` | glass group plays stone hit, place, break and step | same as stone | same as stone | yes | Glass, ice and glowstone have no separate sample. |
 | `explosion` | `explosion.mp3` | — | 1.0 | 0.94–1.06 | yes, max 48 | `explosion/freesound-medium-explosion-40472.mp3` (TNT sample; the only explosion event) |
 | `bow.shoot` | `bow_shoot.mp3` | — | 0.55 | 0.96–1.06 | no (player-local) | `random/bow.ogg` |
 | `arrow.hit` | `arrow_hit.mp3` | — | 0.55 | 0.94–1.08 | yes | `combat/bowhit3.ogg` |

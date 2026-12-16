@@ -39,7 +39,7 @@ import {
 } from '../src/audio/explosionDedupe';
 import { consumableSoundEvent } from '../src/audio/consumableSounds';
 import { soundForNetworkBlockUpdate } from '../src/audio/blockUpdateSound';
-import { footstepEventForGroup, materialSoundEvent } from '../src/audio/soundEvents';
+import { blockActionSoundEvent, footstepEventForGroup, materialSoundEvent } from '../src/audio/soundEvents';
 import { AudioManager } from '../src/core/AudioManager';
 import { ItemId } from '../src/items';
 
@@ -47,7 +47,7 @@ describe('sound catalog', () => {
   it('stays within the bounded source-file budget including the Totem cue', () => {
     const files = catalogFiles();
     expect(files.length).toBe(PRODUCTION_SFX_FILE_BUDGET);
-    expect(files.length).toBe(32);
+    expect(files.length).toBe(31);
     expect(files.length).toBeLessThanOrEqual(32);
     expect(files.length).toBeGreaterThanOrEqual(20);
     expect(new Set(files).size).toBe(files.length);
@@ -57,7 +57,7 @@ describe('sound catalog', () => {
   it('lists the production audio pack without duplicate filenames', () => {
     const files = catalogFiles();
     expect(files).toEqual(expect.arrayContaining([
-      'stone_1.mp3', 'wood_1.mp3', 'dirt_1.mp3', 'sand_1.mp3', 'wool_1.mp3', 'glass_1.mp3',
+      'stone_1.mp3', 'wood_1.mp3', 'dirt_1.mp3', 'sand_1.mp3', 'wool_1.mp3',
       'explosion.mp3', 'bow_shoot.mp3', 'arrow_hit.mp3', 'item_pickup.mp3', 'water_splash.mp3',
       'combat_hit_1.mp3', 'combat_hit_5.mp3', 'totem-sound.mp3',
     ]));
@@ -89,7 +89,7 @@ describe('sound catalog', () => {
     expect(resolveCatalogEvent('totem.activate')?.files).toEqual(['totem-sound.mp3']);
     expect(resolveCatalogEvent('totem.activate')).toMatchObject({ volume: 0.225, startOffsetSeconds: 0.7 });
     expect(resolveCatalogEvent('player.hurt')?.startOffsetSeconds).toBeUndefined();
-    expect(resolveCatalogEvent('glass.break')?.files).toEqual(['glass_1.mp3']);
+    expect(resolveCatalogEvent('glass.break')?.files).toEqual(['stone_1.mp3', 'stone_2.mp3']);
     expect(SFX_BASE_PATH).toBe('audio/sfx/');
     expect(sfxAssetBaseUrl('./')).toBe('./audio/sfx/');
     expect(sfxAssetBaseUrl('/games/frontier/')).toBe('/games/frontier/audio/sfx/');
@@ -162,17 +162,20 @@ describe('block sound groups', () => {
     expect(materialSoundEvent('break', 'stone')).toBe('block.break.stone');
   });
 
-  it('stays silent while walking on glass-group blocks and still breaks glass', () => {
+  it('walks on glass-group blocks with stone steps and breaks them with the stone sample', () => {
     expect(getBlockDefinition(BlockId.Glass).soundGroup).toBe('glass');
     expect(getBlockDefinition(BlockId.Ice).soundGroup).toBe('glass');
     expect(getBlockDefinition(BlockId.Glowstone).soundGroup).toBe('glass');
-    expect(footstepEventForGroup('glass')).toBeUndefined();
+    expect(footstepEventForGroup('glass')).toBe('block.step.stone');
     expect(footstepEventForGroup(undefined)).toBeUndefined();
     expect(footstepEventForGroup('stone')).toBe('block.step.stone');
+    expect(blockActionSoundEvent('hit', 'glass')).toBe('block.hit.stone');
+    expect(blockActionSoundEvent('place', 'glass')).toBe('block.place.stone');
+    expect(blockActionSoundEvent('break', 'glass')).toBe('block.break.stone');
     expect(footstepEventForGroup('wood')).toBe('block.step.wood');
     expect(materialSoundEvent('break', 'glass')).toBe('block.break.glass');
     expect(materialSoundEvent('place', 'glass')).toBe('block.place.glass');
-    expect(resolveCatalogEvent('glass.break')?.files).toEqual(['glass_1.mp3']);
+    expect(resolveCatalogEvent('glass.break')?.files).toEqual(['stone_1.mp3', 'stone_2.mp3']);
   });
 });
 

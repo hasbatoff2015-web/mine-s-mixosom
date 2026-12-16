@@ -16,8 +16,8 @@ import {
   stereoPan,
 } from '../audio/audioMath';
 import {
+  blockActionSoundEvent,
   footstepEventForGroup,
-  materialSoundEvent,
   type AudioListenerPose,
   type AudioVec3,
   type BlockSoundAction,
@@ -228,10 +228,7 @@ export class AudioManager {
       this.playInternal(step, worldPosition, listener, options);
       return;
     }
-    const event = action === 'break' && group === 'glass'
-      ? 'glass.break'
-      : materialSoundEvent(action, group);
-    this.playInternal(event, worldPosition, listener, options);
+    this.playInternal(blockActionSoundEvent(action, group), worldPosition, listener, options);
   }
 
   /**

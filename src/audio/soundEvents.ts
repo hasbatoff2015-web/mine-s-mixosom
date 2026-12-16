@@ -79,11 +79,17 @@ export function materialSoundEvent(
 }
 
 /**
- * Walking sample for a block. Glass-group blocks (glass, ice, glowstone) share
- * the glass break file, so footsteps on them stay silent. Break and place do not
- * use this helper.
+ * Walking sample for a block. Glass-group blocks (glass, ice, glowstone) have no
+ * own step sample, so they use stone footsteps. Air and liquids stay silent.
  */
 export function footstepEventForGroup(group: BlockSoundGroup | undefined): MaterialSoundEventId | undefined {
-  if (!group || group === 'glass') return undefined;
+  if (!group) return undefined;
+  if (group === 'glass') return materialSoundEvent('step', 'stone');
   return materialSoundEvent('step', group);
+}
+
+/** Hit, break and place for glass-group blocks use the matching stone sample. */
+export function blockActionSoundEvent(action: BlockSoundAction, group: BlockSoundGroup): MaterialSoundEventId {
+  const material = group === 'glass' ? 'stone' : group;
+  return materialSoundEvent(action, material);
 }

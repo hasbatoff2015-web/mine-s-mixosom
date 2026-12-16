@@ -35,7 +35,6 @@ export const SOUND_PACK_MAP = [
   ['sand_2.mp3', 'dig/sand3.ogg'],
   ['wool_1.mp3', 'dig/cloth2.ogg'],
   ['wool_2.mp3', 'dig/cloth4.ogg'],
-  ['glass_1.mp3', 'random/glass2.ogg'],
   ['explosion.mp3', 'explosion/freesound-medium-explosion-40472.mp3'],
   ['bow_shoot.mp3', 'random/bow.ogg'],
   ['arrow_hit.mp3', 'combat/bowhit3.ogg'],

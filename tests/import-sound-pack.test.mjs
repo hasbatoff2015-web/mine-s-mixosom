@@ -49,7 +49,7 @@ describe('sound pack trim', () => {
 
   it('maps thirty outputs and does not replace the preserved Totem file', () => {
     expect(new Set(SOUND_PACK_OUTPUTS).size).toBe(SOUND_PACK_MAP.length);
-    expect(SOUND_PACK_OUTPUTS).toHaveLength(31);
+    expect(SOUND_PACK_OUTPUTS).toHaveLength(30);
     expect(SOUND_PACK_OUTPUTS).not.toContain('totem-sound.mp3');
     expect(SOUND_PACK_OUTPUTS).not.toContain('combat_hit.mp3');
     expect(PRESERVED_SFX).toEqual(['totem-sound.mp3']);

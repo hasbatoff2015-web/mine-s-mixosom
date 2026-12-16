@@ -13,7 +13,7 @@ const MATERIAL_FILES: Readonly<Record<BlockSoundGroup, readonly string[]>> = {
   dirt: ['dirt_1.mp3', 'dirt_2.mp3'],
   sand: ['sand_1.mp3', 'sand_2.mp3'],
   wool: ['wool_1.mp3', 'wool_2.mp3'],
-  glass: ['glass_1.mp3'],
+  glass: ['stone_1.mp3', 'stone_2.mp3'],
 };
 
 const MATERIAL_ACTIONS: Readonly<Record<BlockSoundAction, {
@@ -114,7 +114,7 @@ const NAMED: readonly SoundEventProfile[] = [
     volume: 0.5, pitchMin: 0.94, pitchMax: 1.08, positional: true,
     maxDistance: 16, bus: 'world', maxConcurrent: 3, priority: 5,
   }),
-  named('glass.break', ['glass_1.mp3'], {
+  named('glass.break', ['stone_1.mp3', 'stone_2.mp3'], {
     volume: 0.72, pitchMin: 0.96, pitchMax: 1.08, positional: true,
     maxDistance: 20, bus: 'blockBreak', maxConcurrent: 6, priority: 5,
   }),
@@ -194,9 +194,9 @@ export function catalogFiles(): readonly string[] {
 }
 
 export function resolveCatalogEvent(event: SoundEventId): SoundEventProfile | undefined {
-  if (event === 'glass.break') return SOUND_CATALOG.get('block.break.glass') ?? SOUND_CATALOG.get(event);
+  if (event === 'glass.break') return SOUND_CATALOG.get('block.break.stone') ?? SOUND_CATALOG.get(event);
   return SOUND_CATALOG.get(event);
 }
 
 /** Production source-file budget: material variants, five combat hits, the menu click, and named one-shots. */
-export const PRODUCTION_SFX_FILE_BUDGET = 32;
+export const PRODUCTION_SFX_FILE_BUDGET = 31;
