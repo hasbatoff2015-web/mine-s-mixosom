@@ -161,7 +161,7 @@ export function spawnColumnScore(column: SpawnColumn, originX = 0, originZ = 0):
 }
 
 /**
- * Rank nearby grass columns for a new-world spawn. Uses only column noise,
+ * Rank nearby grass columns for a new-world spawn. Uses column noise and the entrance plan,
  * so it does not generate chunks during menu/create.
  */
 export function collectSpawnColumns(
@@ -230,7 +230,7 @@ export class TerrainGenerator {
 
   constructor(readonly seed: string) {
     this.numericSeed = hashCoords(0x51f15e, ...this.seedParts(seed));
-    this.caves = new CaveField(this.numericSeed);
+    this.caves = new CaveField(this.numericSeed, (x, z) => this.caveColumnAt(x, z).height);
   }
 
   columnAt(x: number, z: number): ColumnInfo {
@@ -471,7 +471,7 @@ export class TerrainGenerator {
           : desert ? BlockId.Sand : snowy ? BlockId.SnowBlock : BlockId.GrassBlock;
       } else if (y <= SEA_LEVEL) block = snowy && y === SEA_LEVEL ? BlockId.Ice : BlockId.Water;
 
-      if (y >= first && y <= roof && this.carved[y]) {
+      if (y >= first && this.carved[y] && (y <= roof || this.canOpenRamp(x, y, z, roof))) {
         block = BlockId.Air;
       }
       chunk.set(localX, y, localZ, block);
@@ -498,8 +498,8 @@ export class TerrainGenerator {
 
   isCave(x: number, y: number, z: number, surfaceY: number): boolean {
     const floor = this.bedrockHeight(x, z);
-    if (y < minCaveY(floor) || y >= surfaceY || y > 78) return false;
-    return this.caves.isCarved(x, y, z);
+    if (y < minCaveY(floor) || y > surfaceY || y > MAX_GENERATED_SURFACE) return false;
+    return this.baseCaveAir(x, y, z);
   }
 
   /** Local 3×3 terrain roof minus {@link CAVE_ROOF_DEPTH}, cached per column. */
@@ -517,12 +517,34 @@ export class TerrainGenerator {
     return roof;
   }
 
+  // Keep the entire 3×3 apron dry so no sea or lake drains into a ramp.
+  private canOpenRamp(x: number, y: number, z: number, roof: number): boolean {
+    if (roof + CAVE_ROOF_DEPTH < SEA_LEVEL || !this.caves.isEntrance(x, y, z)) return false;
+    const top = this.caveColumnAt(x, z).height;
+    if (y !== top) return y < top;
+    // At the rim, keep only cells belonging to a complete 2×2 opening.
+    // Test the raw plan across chunk borders, without recursive cleanup.
+    for (const dx of [-1, 1]) {
+      if (!this.rawOpening(x + dx, z)) continue;
+      for (const dz of [-1, 1]) {
+        if (this.rawOpening(x, z + dz) && this.rawOpening(x + dx, z + dz)) return true;
+      }
+    }
+    return false;
+  }
+
+  private rawOpening(x: number, z: number): boolean {
+    return this.caves.isEntrance(x, this.caveColumnAt(x, z).height, z)
+      && this.carveRoof(x, z) + CAVE_ROOF_DEPTH >= SEA_LEVEL;
+  }
+
   /** Cave air from the carver only. Does not include singleton cleanup. */
   private baseCaveAir(x: number, y: number, z: number): boolean {
     // Exposure queries are mostly solid. Resolve the 3x3 roof only when
     // the carver actually hits. The roof includes the center's height.
-    return y > STONE_CAP_TOP_Y && y < WORLD_HEIGHT && this.caves.isCarved(x, y, z)
-      && y <= this.carveRoof(x, z);
+    if (y <= STONE_CAP_TOP_Y || !this.caves.isCarved(x, y, z)) return false;
+    const roof = this.carveRoof(x, z);
+    return y <= roof || this.canOpenRamp(x, y, z, roof);
   }
 
   /**
@@ -583,7 +605,7 @@ export class TerrainGenerator {
   isSafeSpawnColumn(x: number, z: number): boolean {
     const column = this.columnAt(x, z);
     if (column.biome === 'desert' || column.height <= SEA_LEVEL) return false;
-    return true;
+    return !this.caves.isEntrance(x, column.height, z);
   }
 
   /** Lowest deep-cave stone floor in the lava band, or undefined if none. */
@@ -959,7 +981,7 @@ export class TerrainGenerator {
     }
     const naturalAir = (x: number, y: number, z: number): boolean => {
       const at = index(x, z);
-      return y > caps[at]! && y <= roofs[at]! && this.isCave(x, y, z, columns[at]!.height);
+      return y > caps[at]! && y <= roofs[at]! && this.caves.isCarved(x, y, z);
     };
     const naturalStone = (x: number, y: number, z: number): boolean => {
       const at = index(x, z);

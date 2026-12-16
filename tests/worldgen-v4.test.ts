@@ -125,7 +125,8 @@ describe('worldgen v4 cave carvers', () => {
       const chunks = generateChunkGrid(generator, 2);
       const stats = measureCaveStructure(chunks, generator);
       const integrity = measureSurfaceIntegrity(chunks, generator);
-      expect(integrity.surfaceHoles, seed).toBe(0);
+      expect(integrity.unplannedOpenings, seed).toBe(0);
+      expect(integrity.tinyOpenings, seed).toBe(0);
       expect(integrity.thinRoofCells, seed).toBe(0);
       expect(stats.floatingComponents, seed).toBe(0);
       expect(stats.meanWidth, seed).toBeGreaterThan(1.6);

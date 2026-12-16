@@ -263,6 +263,7 @@ export function surfaceAtWorld(chunks: Map<string, Chunk>, x: number, z: number)
 }
 
 export interface SurfaceIntegrity {
+  readonly unplannedOpenings: number;
   readonly surfaceHoles: number;
   readonly pinholeOpenings: number;
   readonly tinyOpenings: number;
@@ -278,6 +279,7 @@ export function measureSurfaceIntegrity(
   generator: TerrainGenerator,
 ): SurfaceIntegrity {
   const holes = new Set<string>();
+  let unplannedOpenings = 0;
   let thinRoofCells = 0;
   let hillsideExposures = 0;
   const holeKey = (x: number, z: number) => `${x},${z}`;
@@ -289,7 +291,10 @@ export function measureSurfaceIntegrity(
         const z = chunk.z * CHUNK_SIZE + lz;
         const height = chunk.surfaceHeights[lz * CHUNK_SIZE + lx]!;
         const surface = chunk.get(lx, height, lz);
-        if (SURFACE_HOLE_BLOCKS.has(surface)) holes.add(holeKey(x, z));
+        if (SURFACE_HOLE_BLOCKS.has(surface)) {
+          holes.add(holeKey(x, z));
+          if (surface !== BlockId.Air || !generator.caves.isEntrance(x, height, z)) unplannedOpenings++;
+        }
 
         let localMin = height;
         for (let dz = -1; dz <= 1; dz += 1) {
@@ -301,7 +306,7 @@ export function measureSurfaceIntegrity(
               const exposedY = neighbor + 1;
               const exposed = chunk.get(lx, exposedY, lz);
               if (exposedY < height && (exposed === BlockId.Air || exposed === BlockId.Lava)) {
-                hillsideExposures += 1;
+                if (!generator.caves.isEntrance(x, exposedY, z)) hillsideExposures += 1;
               }
             }
           }
@@ -309,15 +314,27 @@ export function measureSurfaceIntegrity(
         for (let y = generator.bedrockHeight(x, z) + 1; y < height; y += 1) {
           const block = chunk.get(lx, y, lz);
           if (block !== BlockId.Air && block !== BlockId.Lava) continue;
-          if (localMin - y < CAVE_ROOF_DEPTH) thinRoofCells += 1;
+          if (localMin - y < CAVE_ROOF_DEPTH && !generator.caves.isEntrance(x, y, z)) thinRoofCells += 1;
         }
       }
     }
   }
 
+  const surfaceHoles = holes.size;
+  // Include the real neighbouring rim when an opening clips the sample.
+  for (const key of [...holes]) {
+    const [x, z] = key.split(',').map(Number) as [number, number];
+    for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) {
+      const nx = x + dx, nz = z + dz;
+      if (surfaceAt(chunks, nx, nz)) continue;
+      const top = generator.columnAt(nx, nz).height;
+      if (generator.isNaturalCaveAir(nx, top, nz)) holes.add(holeKey(nx, nz));
+    }
+  }
   const sizes = openingComponentSizes(holes);
   return {
-    surfaceHoles: holes.size,
+    surfaceHoles,
+    unplannedOpenings,
     pinholeOpenings: sizes.filter((size) => size === 1).length,
     tinyOpenings: sizes.filter((size) => size > 0 && size <= 2).length,
     largestOpening: sizes.length === 0 ? 0 : Math.max(...sizes),
