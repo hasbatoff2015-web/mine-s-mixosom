@@ -46,7 +46,7 @@ export const ORE_RULES: readonly OreRule[] = [
   },
   {
     block: BlockId.GoldOre, minY: 4, maxY: 32, veins: 4, size: 5,
-    salt: GOLD_ORE_SALT, peakY: 14, weightFloor: 0.22, exposureSkip: 0,
+    salt: GOLD_ORE_SALT, peakY: 14, weightFloor: 0.22, exposureSkip: 0, extraVeinChance: 0.5,
   },
   {
     block: BlockId.RedstoneOre, minY: 3, maxY: 18, veins: 5, size: 5,
@@ -55,12 +55,12 @@ export const ORE_RULES: readonly OreRule[] = [
   {
     block: BlockId.DiamondOre, minY: 3, maxY: 12, veins: 1, size: 4,
     salt: DIAMOND_ORE_SALT, peakY: 5, weightFloor: 0.08, exposureSkip: 0,
-    spawnChance: 0.5, extraVeinChance: 0.08,
+    spawnChance: 0.86, extraVeinChance: 0.08,
   },
   {
     block: BlockId.TitaniumOre, minY: 4, maxY: 10, veins: 1, size: 3,
     salt: TITANIUM_ORE_SALT, peakY: 6, weightFloor: 0.04, exposureSkip: 0,
-    spawnChance: 0.36,
+    spawnChance: 0.55,
   },
 ];
 

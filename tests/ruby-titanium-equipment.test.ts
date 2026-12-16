@@ -322,7 +322,7 @@ describe('Titanium deterministic world generation', () => {
       expect(maxTitaniumY).toBeLessThanOrEqual(10);
     }
     expect(ORE_RULES.at(-1)).toMatchObject({
-      block: BlockId.TitaniumOre, minY: 4, maxY: 10, veins: 1, size: 3, spawnChance: 0.36,
+      block: BlockId.TitaniumOre, minY: 4, maxY: 10, veins: 1, size: 3, spawnChance: 0.55,
     });
   });
 });

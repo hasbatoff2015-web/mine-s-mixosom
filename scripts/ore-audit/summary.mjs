@@ -4,7 +4,7 @@ import { ores } from './routes.mjs';
 
 // Input files are produced by generate.ts and measure.mjs, one pair per version.
 const [dir, dest] = process.argv.slice(2);
-const versions = ['v3', 'v4', 'v5'];
+const versions = process.argv[4] === '--v6' ? ['v5', 'v6'] : ['v3', 'v4', 'v5'];
 const load = path => readFileSync(path, 'utf8').trim().split('\n');
 const data = versions.map(tag => load(dir + '/' + tag + '.jsonl').map(line => JSON.parse(line)));
 const seeds = versions.map(tag => load(dir + '/' + tag + '.csv').map(row => row.split(',').slice(0, 3)));
@@ -12,7 +12,7 @@ const fields = ['total', 'open', 'exposed', 'faces', 'veins', 'multi', 'encounte
 const bins = Array.from({length: 8}, (_, i) => 'y' + i * 10 + '_' + (i * 10 + 9));
 const header = ['version', 'ore', 'paths', 'surface', ...fields, ...bins];
 const detail = [['index', 'seed', ...header]];
-const results = [[...header, 'facesPer1000', 'per100', 'percentV3', 'distancePerFind', 'meanGap']];
+const results = [[...header, 'facesPer1000', 'per100', 'percent' + versions[0].toUpperCase(), 'distancePerFind', 'meanGap']];
 const rates = [];
 const round = value => Number(value.toFixed(5));
 const roundRow = row => row.map(v => typeof v === 'number' ? round(v) : v);
@@ -25,7 +25,7 @@ for (const [j, tag] of versions.entries()) {
     for (const [i, region] of regions.entries()) {
       assert.equal(region.i, i);
       const stat = region.stats[k];
-      if (j === 2) {
+      if (tag === 'v5' && versions[j - 1] === 'v4') {
         assert.equal(region.surface, data[1][i].surface);
         assert.equal(region.paths, data[1][i].paths);
         assert.equal(stat.distance, data[1][i].stats[k].distance);

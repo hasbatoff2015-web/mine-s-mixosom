@@ -59,7 +59,7 @@ describe('cave lava ponds, bedrock cap and ore placement', () => {
     }
   });
 
-  it('bounds lava ponds, hides Bedrock, and matches V5 cave exposure on 500 chunks', () => {
+  it('bounds lava ponds, hides Bedrock, and matches V6 cave exposure on 500 chunks', () => {
     let exposed = 0;
     let totalPonds = 0;
     let hanging = 0;
@@ -134,7 +134,7 @@ describe('cave lava ponds, bedrock cap and ore placement', () => {
     expect(minSupport).toBeGreaterThan(0.7);
     expect(borderContinued).toBeGreaterThanOrEqual(0);
     // Natural air in the observed region only. Route rates use the larger offline audit.
-    expect(totals).toEqual({ coal: 3442, iron: 3148, gold: 571, redstone: 840, diamond: 47, titanium: 38 });
+    expect(totals).toEqual({ coal: 3011, iron: 3505, gold: 677, redstone: 813, diamond: 108, titanium: 53 });
     const sorted = [...sizes].sort((a, b) => a - b);
     expect(percentile(sorted, 0.5)).toBeLessThan(80);
     expect(percentile(sorted, 0.95)).toBeLessThan(140);
@@ -345,8 +345,8 @@ describe('cave lava ponds, bedrock cap and ore placement', () => {
       [BlockId.TitaniumOre, 4, 10, 3, 1],
     ]);
     expect(ORE_RULES.find((rule) => rule.block === BlockId.DiamondOre)?.extraVeinChance).toBeCloseTo(0.08);
-    expect(ORE_RULES.find((rule) => rule.block === BlockId.DiamondOre)?.spawnChance).toBe(0.5);
-    expect(ORE_RULES.find((rule) => rule.block === BlockId.TitaniumOre)?.spawnChance).toBe(0.36);
+    expect(ORE_RULES.find((rule) => rule.block === BlockId.DiamondOre)?.spawnChance).toBe(0.86);
+    expect(ORE_RULES.find((rule) => rule.block === BlockId.TitaniumOre)?.spawnChance).toBe(0.55);
     const a = new TerrainGenerator('ore-det');
     const b = new TerrainGenerator('ore-det');
     const chunkA = new Chunk(2, -1);
@@ -371,8 +371,9 @@ describe('cave lava ponds, bedrock cap and ore placement', () => {
   it('keeps ordinary generated ponds enclosed, idle, and irregular', () => {
     const world = new VoxelWorld('lava-enclosed-idle');
     world.setViewCenter(8, 8, 3);
-    for (let cz = -2; cz <= 2; cz += 1) {
-      for (let cx = -2; cx <= 2; cx += 1) world.getChunk(cx, cz);
+    // Inspect the real waterline even where a pond crosses the sample edge.
+    for (let cz = -3; cz <= 3; cz += 1) {
+      for (let cx = -3; cx <= 3; cx += 1) world.getChunk(cx, cz);
     }
     let lavaCells = 0;
     let exposed = 0;

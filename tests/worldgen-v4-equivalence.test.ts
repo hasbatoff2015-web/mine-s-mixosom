@@ -6,13 +6,13 @@ import { Chunk } from '../src/world/Chunk';
 import type { CaveChamber } from '../src/world/caves';
 import { TerrainGenerator } from '../src/world/Generator';
 
-// V4 reference (0afdbf18) for geometry, fluids, heights and biomes.
-// V5 reference for material IDs. Generated sequentially, verified interleaved.
+// Sequential V6 reference. Verify materials and the independent carve mask
+// with cache collisions and interleaved generation jobs.
 it.each([
-  ['alpha', '5a1f9f41bc6feef7e30953021b107e8fdc1fbf2276207110968755330510708c', 'd1096e65728ebb5859a942358768f86a31ba03094692caca80cfce5db1f02757'],
-  ['bravo', 'a759fbd7419cd04ac28ecd5425e966d61fcbbf40c5e0d7fea986485bc76cb0a3', '380ac66099327d4915459843266d4fa25953501c97d2b91a7897c2399afdd4ca'],
-  ['delta', '71f7c5b0823ccc46de2ce3c707f718e8502fe51bf1397b645c51cf30753ba915', 'a7939b2d182f38b61acbd09041996fc0e42c946eee8c1fe8db8249527a8bc437'],
-] as const)('preserves V4 geometry and V5 materials for %s across cache collisions and interleaved jobs', (seed, reference, geometry) => {
+  ['alpha', 'af70a7c6c525fafbad41444986c30cefea726e31ab8f5f912bd8b7e32d5bb3bf', '7005c29db72a4b9f84c6c52dad68a1f290349505704d04fd8876b5a9e46283d8'],
+  ['bravo', '75f4e5df519b1bd2d8aec33f22106cf1621ab171b0606a635bedba6e20728101', '59142861070a690dfc82c8501d389f32582f3177107b8a35d43d92eafe62450f'],
+  ['delta', '67b68c2622ccdd93d13972d0db6d38204de9e02407e54b99a52f2e86814f5ef7', '9921644a0c1b2e07ad91d38d249877bd6fd3edbbb1ebb657a61f9206d38ee347'],
+] as const)('preserves V6 geometry and materials for %s across cache collisions and interleaved jobs', (seed, reference, geometry) => {
   const generator = new TerrainGenerator(seed);
   const chunks = [new Chunk(-1, -1), new Chunk(0, -1), new Chunk(-1, 0), new Chunk(0, 0), new Chunk(2, 2)];
   const jobs = chunks.map(chunk => generator.beginGenerate(chunk));
