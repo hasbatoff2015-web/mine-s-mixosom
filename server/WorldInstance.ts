@@ -307,9 +307,6 @@ import {
 } from './combatPoseHistory';
 import type { RewoundMobPose } from '../src/entities/mobPoseHistory';
 
-/** New terrain columns generated inside one `syncChunksFor`. Already-known columns still stream. */
-const MAX_NEW_CHUNK_GENERATES_PER_SYNC = 2;
-
 export interface ConnectedSink {
   readonly stateStream?: 1;
   readonly poseCodec?: 1;
@@ -6354,8 +6351,9 @@ export class WorldInstance {
     player.viewCx = cx;
     player.viewCz = cz;
     player.viewRadius = radius;
-    // Live view updates can arrive in bursts. New work is admitted by the next loop.
-    if (!this.tickTimer) this.syncChunksFor(player);
+    // A view packet must not open another generation budget between ticks.
+    // Manually stepped worlds can still subscribe to already loaded columns.
+    if (!this.tickTimer) this.syncChunksFor(player, { maxNewGenerates: 0 });
   }
 
   setActiveSocketCount(playerId: string, count: number): void {
@@ -8183,14 +8181,14 @@ export class WorldInstance {
 
   private syncChunksFor(
     player: ServerPlayer,
-    options?: { readonly maxNewGenerates?: number },
+    options: { readonly maxNewGenerates: number },
   ): number {
     const radius = player.viewRadius;
     const layout = nearColumns(radius);
     const signature = player.dimension + ':' + player.viewCx + ',' + player.viewCz + ':' + radius;
     if (player.knownChunks.size === layout.length && this.completeViews.get(player) === signature) return 0;
     this.completeViews.delete(player);
-    const maxNew = options?.maxNewGenerates ?? MAX_NEW_CHUNK_GENERATES_PER_SYNC;
+    const maxNew = options.maxNewGenerates;
     const memory = this.chunkMemory(player.dimension);
     const world = this.worldFor(player);
     const wanted = new Set<string>();

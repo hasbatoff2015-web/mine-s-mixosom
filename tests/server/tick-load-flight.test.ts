@@ -99,3 +99,33 @@ describe('server tick load vs streamed chunks', { timeout: 20_000 }, () => {
     expect(restoreMs).toBeLessThan(250);
   });
 });
+
+it('shares generation across view changes and drains the full final radius', async () => {
+  const dir = await tempDir();
+  const instance = new WorldInstance({
+    ...loadServerConfig({ HOST: '127.0.0.1', PORT: '0', WORLD: 'anarchy', WORLD_SEED: ANARCHY_WORLD_SEED }, dir),
+    dataDir: dir,
+    port: 0,
+    chunkViewRadius: 4,
+  });
+  try {
+    await instance.initialize();
+    const joined = instance.join({ sink: { send() {} }, name: 'Viewer' });
+    if ('error' in joined) throw new Error(joined.error);
+    const { player } = joined;
+    const before = instance.world.chunks.size;
+    for (let x = 110; x <= 115; x++) instance.setView(player, x, -5, 4);
+    expect(instance.world.chunks.size).toBe(before);
+    instance.tick();
+    expect(player.knownChunks.has(chunkKey(115, -5))).toBe(true);
+    for (let step = 0; step < 81 && player.knownChunks.size < 81; step++) instance.tick();
+    const expected = new Set<string>();
+    for (let x = 111; x <= 119; x++) {
+      for (let z = -9; z <= -1; z++) expected.add(chunkKey(x, z));
+    }
+    expect(player.knownChunks).toEqual(expected);
+  } finally {
+    await instance.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 30000);

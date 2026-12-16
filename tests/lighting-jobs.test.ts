@@ -81,8 +81,7 @@ describe('localized lighting jobs', () => {
     expect(world.dirtyChunkCount).toBeLessThanOrEqual(2);
   });
 
-  it('settles lava emitter light without remesh churn after the flood completes', () => {
-    expect(WORLD_LIGHT_BUDGET_MS).toBe(2);
+  function lavaChamber(sealed: boolean): VoxelWorld {
     const world = new VoxelWorld('lava-light-stable');
     world.setViewCenter(8, 8, 2);
     world.ensureChunks(8, 8, 2);
@@ -93,10 +92,67 @@ describe('localized lighting jobs', () => {
         for (let y = 40; y <= 48; y += 1) chamber.push({ x, y, z, block: BlockId.Air });
       }
     }
+    // V4 opens a cave under this site. Bound the stationary pool explicitly
+    // so the 30-tick no-remesh check measures an unchanged light field.
+    if (sealed) {
+      for (let x = 3; x <= 13; x++) {
+        for (let z = 3; z <= 13; z++) {
+          chamber.push({ x, y: 39, z, block: BlockId.Stone });
+          if (x === 3 || x === 13 || z === 3 || z === 13) {
+            chamber.push({ x, y: 40, z, block: BlockId.Stone });
+          }
+        }
+      }
+    }
     world.applyBlockBatch(chamber);
     world.setBlock(8, 40, 8, BlockId.Stone);
     world.applyBlockBatch([{ x: 8, y: 41, z: 8, block: BlockId.Lava }], { deferLighting: true, scheduleNeighbors: true });
     world.applyBlockBatch([{ x: 9, y: 41, z: 8, block: BlockId.Air }], { deferLighting: true, scheduleNeighbors: true });
+    return world;
+  }
+
+  it('lights the later V4 lava spill across the seam and stops remeshing when flow ends', () => {
+    const world = lavaChamber(false);
+    for (let tick = 0; tick < 280; tick++) {
+      world.tick();
+      world.processLighting(WORLD_LIGHT_BUDGET_MS, 8, 8);
+    }
+    expect(world.pendingLightJobs).toBe(0);
+    const sample = world.blockLightAt(9, 41, 8);
+    expect(sample).toBeGreaterThan(0);
+    const across = world.getChunk(0, -1, false)!;
+    const before = across.lightVersion;
+    expect(world.getBlock(7, 37, 3)).toBe(BlockId.Air);
+    expect(world.getBlock(8, 37, 2)).toBe(BlockId.Air);
+    for (let step = 0; step < 30; step++) {
+      world.setViewCenter(8 + (step % 2), 8, 2);
+      world.processLighting(WORLD_LIGHT_BUDGET_MS, 8, 8);
+      world.tick();
+      expect(world.blockLightAt(9, 41, 8)).toBe(sample);
+    }
+    expect(world.getBlock(7, 37, 3)).toBe(BlockId.Lava);
+    expect(world.getBlock(8, 37, 2)).toBe(BlockId.Lava);
+    expect(world.blockLightAt(8, 37, 2)).toBe(15);
+    expect(across.lightVersion).toBeGreaterThan(before);
+    for (let tick = 310; tick < 480; tick++) {
+      world.tick();
+      world.processLighting(WORLD_LIGHT_BUDGET_MS, 8, 8);
+    }
+    expect(world.pendingLightJobs).toBe(0);
+    const versions = [...world.chunks.values()].map(chunk => chunk.lightVersion);
+    for (let step = 0; step < 30; step++) {
+      world.setViewCenter(8 + (step % 2), 8, 2);
+      world.processLighting(WORLD_LIGHT_BUDGET_MS, 8, 8);
+      world.tick();
+      expect(world.fluidWrites).toBe(0);
+      expect(world.blockLightAt(9, 41, 8)).toBe(sample);
+    }
+    expect([...world.chunks.values()].map(chunk => chunk.lightVersion)).toEqual(versions);
+  });
+
+  it('settles lava emitter light without remesh churn after the flood completes', () => {
+    expect(WORLD_LIGHT_BUDGET_MS).toBe(2);
+    const world = lavaChamber(true);
     for (let tick = 0; tick < 240; tick += 1) {
       world.tick();
       world.processLighting(WORLD_LIGHT_BUDGET_MS, 8, 8);

@@ -946,6 +946,15 @@ export class VoxelWorld {
     const mutationMs = performance.now() - mutationStart;
     let relightMs = 0;
     const skyBefore = this.skyRecomputeSnapshot();
+    // In a fully dark air cell, increasing sky attenuation cannot remove
+    // any sky light. Lava still transmits block light, so only its emission
+    // needs propagation. Mixed edits and unfinished sky work require a reset.
+    if (updateLighting && deferLighting && regionSky && regionBlock && committed.length > 0
+      && committed.every(edit => edit.previous === BlockId.Air && edit.block === BlockId.Lava
+        && this.hasSettledDarkSky(edit.x, edit.y, edit.z))) {
+      for (const { x, y, z } of committed) addedEmitters.push([x, y, z]);
+      regionSky = regionBlock = false;
+    }
     const hasRegion = Number.isFinite(rMinX) && (regionSky || regionBlock);
     if (applied > 0 && updateLighting) {
       const relightStart = performance.now();
@@ -984,6 +993,19 @@ export class VoxelWorld {
       mutationMs,
       relightMs,
     };
+  }
+
+  private hasSettledDarkSky(x: number, y: number, z: number): boolean {
+    const chunk = this.getChunk(floorDiv(x, CHUNK_SIZE), floorDiv(z, CHUNK_SIZE), false);
+    // An emitter flood only updates block light. Its pinned view and the
+    // pending emitter batch already handle new sources arriving mid-flood.
+    if (!chunk?.lightingReady || this.lightJobs.length > 0) return false;
+    const owner = lightingFloodOwner(this);
+    if (owner && owner !== LIGHT_FLOOD_ADD_EMITTER) return false;
+    const lx = positiveMod(x, CHUNK_SIZE);
+    const lz = positiveMod(z, CHUNK_SIZE);
+    return y < chunk.skyFilterHeights[lz * CHUNK_SIZE + lx]!
+      && chunk.skyLightAtIndex(Chunk.index(lx, y, lz)) === 0;
   }
 
   private invalidateImportedChunkLighting(dirtyChunks: Set<string>): void {
