@@ -1,0 +1,5 @@
+run,ticksToFull,known12,mean12,peak12,totalMs,generationCount
+settle-old-1,38,30,46.88,132.84,938.92,99
+settle-old-2,38,30,43.34,127.91,951.61,99
+settle-post-1,47,12,29.66,73.95,875.21,93
+settle-post-2,47,12,29.21,80.27,1716.32,93

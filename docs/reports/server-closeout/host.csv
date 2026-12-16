@@ -1,0 +1,5 @@
+run,user,nice,system,idle,iowait,irq,softirq,steal,stealPercent
+qpost-1,5248,0,686,6775,2,0,13,7553,37.25
+qfinal-5,5294,0,717,6886,1,0,17,7754,37.52
+qfinal-6,5366,0,758,6882,0,0,14,7934,37.86
+qpost-2,5770,0,776,8629,1,0,21,11135,42.29

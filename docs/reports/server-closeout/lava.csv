@@ -1,0 +1,19 @@
+run,seed,last,idle280,wall,cpu,lightMs,cols,nodes,sha,changes,jobs,initial
+lamp-fixed-1,lava-light-stable,361,9,184.781,371.908,145.438,0,2876,1eb006bfaddb2df49ac248a96ded99ea60362acf9a845b621b95d8ca70cbdf41,{'0>12 sky=0': 40},0,
+lamp-fixed-1,alpha,152,128,120.667,206.735,81.624,0,3129,3efe4630e2613e555ec7d370f01f0b99afa1751e181447212f3564134ec1e4e7,{'0>12 sky=0': 45},0,
+lamp-fixed-1,delta,180,100,55.204,54.816,31.496,0,1965,d0e149bc5bb2f598edc0dcaafdf3d927fcadfb47511d1c7f5d35c146e568c6bf,{'0>12 sky=0': 21},0,
+lamp-fixed-2,lava-light-stable,362,9,226.751,449.844,159.915,0,2876,1eb006bfaddb2df49ac248a96ded99ea60362acf9a845b621b95d8ca70cbdf41,{'0>12 sky=0': 40},0,
+lamp-fixed-2,alpha,151,129,176.99,342.771,131.169,0,3129,3efe4630e2613e555ec7d370f01f0b99afa1751e181447212f3564134ec1e4e7,{'0>12 sky=0': 45},0,
+lamp-fixed-2,delta,180,100,36.929,48.931,30.341,0,1965,d0e149bc5bb2f598edc0dcaafdf3d927fcadfb47511d1c7f5d35c146e568c6bf,{'0>12 sky=0': 21},0,
+lamp-old-1,lava-light-stable,415,0,892.662,1701.546,722.192,42920,9236,1eb006bfaddb2df49ac248a96ded99ea60362acf9a845b621b95d8ca70cbdf41,{'0>12 sky=0': 40},33,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-1,alpha,226,54,388.085,509.729,328.069,29016,13252,3efe4630e2613e555ec7d370f01f0b99afa1751e181447212f3564134ec1e4e7,{'0>12 sky=0': 45},28,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-1,delta,216,64,74.521,89.289,69.114,25888,6746,d0e149bc5bb2f598edc0dcaafdf3d927fcadfb47511d1c7f5d35c146e568c6bf,{'0>12 sky=0': 21},17,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-2,lava-light-stable,398,0,522.548,1020.047,410.398,43188,9224,1eb006bfaddb2df49ac248a96ded99ea60362acf9a845b621b95d8ca70cbdf41,{'0>12 sky=0': 40},33,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-2,alpha,193,87,287.427,364.355,261.071,23540,10773,3efe4630e2613e555ec7d370f01f0b99afa1751e181447212f3564134ec1e4e7,{'0>12 sky=0': 45},26,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-2,delta,220,60,183.895,204.852,165.482,25888,6746,d0e149bc5bb2f598edc0dcaafdf3d927fcadfb47511d1c7f5d35c146e568c6bf,{'0>12 sky=0': 21},17,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-3,lava-light-stable,427,0,511.835,1006.38,436.306,47152,10164,1eb006bfaddb2df49ac248a96ded99ea60362acf9a845b621b95d8ca70cbdf41,{'0>12 sky=0': 40},33,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-3,alpha,223,57,163.507,262.196,143.159,29016,13252,3efe4630e2613e555ec7d370f01f0b99afa1751e181447212f3564134ec1e4e7,{'0>12 sky=0': 45},27,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-3,delta,220,60,119.664,145.4,110.591,25888,6746,d0e149bc5bb2f598edc0dcaafdf3d927fcadfb47511d1c7f5d35c146e568c6bf,{'0>12 sky=0': 21},17,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-4,lava-light-stable,428,0,507.698,934.175,380.21,47152,10164,1eb006bfaddb2df49ac248a96ded99ea60362acf9a845b621b95d8ca70cbdf41,{'0>12 sky=0': 40},33,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-4,alpha,205,75,266.645,380.805,215.523,24116,11030,3efe4630e2613e555ec7d370f01f0b99afa1751e181447212f3564134ec1e4e7,{'0>12 sky=0': 45},30,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
+lamp-old-4,delta,221,59,129.44,137.6,124.301,25888,6746,d0e149bc5bb2f598edc0dcaafdf3d927fcadfb47511d1c7f5d35c146e568c6bf,{'0>12 sky=0': 21},17,"[{'minX': -7, 'minY': 26, 'minZ': -7, 'maxX': 23, 'maxY': 56, 'maxZ': 23}, True, True, 'edit']"
