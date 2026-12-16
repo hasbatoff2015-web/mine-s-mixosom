@@ -156,7 +156,7 @@ import {
   type FieldEcho,
 } from './preserveFocusedField';
 import { TRADE_MONEY_ERROR } from '../../shared/trade';
-import { tradeSlotCount, tradeWindowChrome } from './tradeGui';
+import { tradeLayout, tradeSlotCount, tradeWindowChrome } from './tradeGui';
 import type { ClientAuctionActionMessage, ClientBuyerActionMessage, ClientClanActionMessage, ClientInventoryActionMessage, ClientMenuActionMessage, ClientTradeActionMessage, NetworkHologram, ServerAuctionMessage, ServerBuyerMessage, ServerClanMessage, ServerMenuMessage, ServerTradeMessage } from '../../shared/protocol';
 import {
   isClanActionKind,
@@ -2742,7 +2742,7 @@ export class GameUI {
       return;
     }
     if (this.isTradeOpen()) {
-      const presented = this.presentMenu('trade', 248, field);
+      const presented = tradeLayout(field);
       this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
@@ -2791,6 +2791,9 @@ export class GameUI {
     if (!alreadyOpen) this.closeSiblingOverlays('trade');
     this.tradeState = state;
     this.renderTrade();
+    const cursor = this.modal?.querySelector('#cursor-stack');
+    const held = this.tradeStack(state.heldStack);
+    if (cursor) cursor.innerHTML = held ? this.slotHtml(held, 'cursor') : '';
     this.setControlsSuppressed(true);
   }
 
@@ -4486,10 +4489,10 @@ export class GameUI {
     return `<img class="air-icon" src="${import.meta.env.BASE_URL}textures/gui/air_${icon}.svg" alt="" draggable="false" />`;
   }
 
-  private closeButtonHtml(): string {
+  private closeButtonHtml(hotkey: string = CONTAINER_STRINGS.closeHotkey): string {
     return `<button type="button" class="mc-close" data-ui="close" aria-label="${CONTAINER_STRINGS.close}">`
       + `<span class="mc-close-x" aria-hidden="true">×</span>`
-      + `<span class="mc-close-hotkey">${CONTAINER_STRINGS.closeHotkey}</span>`
+      + `<span class="mc-close-hotkey">${hotkey}</span>`
       + `</button>`;
   }
 
@@ -6768,19 +6771,23 @@ export class GameUI {
     const sameTrade = (liveTrade?.dataset.tradeId ?? '') === (state.tradeId ?? '')
       && (liveTrade?.dataset.partnerId ?? '') === (state.partnerId ?? '');
     const keep = sameTrade ? this.captureTradeInputFocus() : undefined;
-    const { scale, logicalWidth } = this.presentMenu('trade', 248);
+    const { scale, logicalWidth } = tradeLayout(readLiveInterfaceField());
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     this.resetOverlayModal();
     this.modal!.innerHTML = `
-      <div class="mc-stage mc-menu-stage" style="${overlayStageStyle(scale, logicalWidth)}">
-        <div class="mc-panel mc-menu-panel" data-container-kind="chest" data-menu-panel>
-          ${menuChromeHtml('', this.closeButtonHtml())}
+      <div class="mc-stage trade-stage" style="${overlayStageStyle(scale, logicalWidth)}">
+        <div class="mc-panel trade-scroll" data-container-kind="chest">
           ${tradeWindowChrome(state, (value) => this.escape(value), {
             self: this.tradeSlotCells(state.selfSlots, 'self'),
             partner: this.tradeSlotCells(state.partnerSlots, 'partner'),
             inventory: this.tradeInventoryCells(state),
           })}
+        </div>
+        <div class="trade-rail">
+          ${this.closeButtonHtml('TAB')}
+          <button type="button" data-trade-split aria-pressed="false" aria-label="Взять половину или положить один предмет">½ / 1</button>
+          <div id="cursor-stack" style="pointer-events:none"></div>
         </div>
         <div class="mc-item-tooltip"></div>
       </div>`;
@@ -6809,7 +6816,7 @@ export class GameUI {
     const slots = state.inventorySlots ?? [];
     const cell = (index: number) => {
       const stack = this.tradeStack(slots[index]);
-      return `<div data-trade-inv="${index}">${this.slotHtml(stack, `trade-inv-${index}`)}</div>`;
+      return `<div data-trade-inv="${index}">${this.slotHtml(stack, `trade-inv-${index}`, index === state.selectedSlot)}</div>`;
     };
     const main = Array.from({ length: 27 }, (_unused, index) => cell(index + 9)).join('');
     const hotbar = Array.from({ length: 9 }, (_unused, index) => cell(index)).join('');
@@ -6851,27 +6858,40 @@ export class GameUI {
       const digits = money.value.replace(/[^\d]/g, '');
       if (money.value !== digits) money.value = digits;
       this.noteFieldSend(money, digits || '0');
-      this.tradeActions?.send({ type: 'trade_action', action: 'set_money', money: digits || '0' });
+      this.tradeActions?.send({ type: 'trade_action', action: 'set_money', tradeId: this.tradeState?.tradeId, money: digits || '0' });
     });
-    this.modal!.addEventListener('click', (event) => {
+    const modal = this.modal!;
+    const split = modal.querySelector<HTMLButtonElement>('[data-trade-split]')!;
+    split.onclick = () => split.setAttribute('aria-pressed', String(split.getAttribute('aria-pressed') !== 'true'));
+    const cursor = modal.querySelector<HTMLElement>('#cursor-stack')!;
+    const follow = (event: MouseEvent): void => {
+      const position = cursorStackClientPosition(event.clientX, event.clientY, 'mouse');
+      cursor.style.left = `${position.left}px`;
+      cursor.style.top = `${position.top}px`;
+    };
+    modal.addEventListener('pointermove', follow);
+    const clickCell = (event: MouseEvent, button: 'left' | 'right'): boolean => {
+      const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-trade-inv], [data-trade-slot]');
+      if (!cell) return false;
+      follow(event);
+      const target = cell.dataset.tradeInv !== undefined
+        ? { slot: Number(cell.dataset.tradeInv) } : { tradeSlot: Number(cell.dataset.tradeSlot) };
+      this.tradeActions?.send({ type: 'trade_action', action: 'click_slot', tradeId: this.tradeState?.tradeId, button, ...target });
+      return true;
+    };
+    modal.addEventListener('contextmenu', event => {
+      if (!isCoarsePointerMedia()) clickCell(event, 'right');
+    });
+    modal.addEventListener('click', (event) => {
       const actions = this.tradeActions;
       if (!actions) return;
+      if (clickCell(event, split.getAttribute('aria-pressed') === 'true' ? 'right' : 'left')) return;
       const target = event.target as HTMLElement;
-      const inv = target.closest<HTMLElement>('[data-trade-inv]');
-      if (inv?.dataset.tradeInv) {
-        actions.send({ type: 'trade_action', action: 'put_item', slot: Number(inv.dataset.tradeInv) });
-        return;
-      }
-      const slot = target.closest<HTMLElement>('[data-trade-slot]');
-      if (slot?.dataset.tradeSlot) {
-        actions.send({ type: 'trade_action', action: 'return_item', tradeSlot: Number(slot.dataset.tradeSlot) });
-        return;
-      }
       const button = target.closest<HTMLElement>('[data-trade-action]');
       const kind = button?.dataset.tradeAction;
       if (!kind) return;
       if (button instanceof HTMLButtonElement && button.disabled) return;
-      actions.send({ type: 'trade_action', action: kind as ClientTradeActionMessage['action'] });
+      actions.send({ type: 'trade_action', tradeId: this.tradeState?.tradeId, action: kind as ClientTradeActionMessage['action'] });
     });
   }
 

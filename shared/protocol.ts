@@ -873,6 +873,7 @@ export interface ClientMenuActionMessage {
 export type TradeActionKind =
   | 'close'
   | 'cancel'
+  | 'click_slot'
   | 'put_item'
   | 'return_item'
   | 'set_money'
@@ -882,6 +883,8 @@ export type TradeActionKind =
 export interface ClientTradeActionMessage {
   readonly type: 'trade_action';
   readonly action: TradeActionKind;
+  readonly tradeId?: string;
+  readonly button?: 'left' | 'right';
   readonly slot?: number;
   readonly tradeSlot?: number;
   readonly money?: string | number;
@@ -1949,6 +1952,8 @@ export interface ServerTradeMessage {
   readonly partnerMoneyText?: string;
   readonly partnerMoney?: number;
   readonly balance?: number;
+  readonly selectedSlot?: number;
+  readonly heldStack?: unknown;
   readonly selfSlots?: readonly unknown[];
   readonly partnerSlots?: readonly unknown[];
   readonly inventorySlots?: readonly unknown[];
@@ -2209,7 +2214,7 @@ void _menuActionsMatch;
 void _menuScreensMatch;
 
 const TRADE_ACTIONS: readonly TradeActionKind[] = [
-  'close', 'cancel', 'put_item', 'return_item', 'set_money', 'ready', 'accept',
+  'close', 'cancel', 'click_slot', 'put_item', 'return_item', 'set_money', 'ready', 'accept',
 ];
 
 const VEHICLE_ACTIONS: readonly VehicleAction[] = ['enter', 'exit', 'steer'];
@@ -3166,6 +3171,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (typeof raw.action !== 'string' || !(TRADE_ACTIONS as readonly string[]).includes(raw.action)) {
         return { error: 'trade_action.action invalid' };
       }
+      if (raw.action === 'click_slot') {
+        if (typeof raw.tradeId !== 'string' || !raw.tradeId || (raw.button !== 'left' && raw.button !== 'right')
+          || (raw.slot === undefined) === (raw.tradeSlot === undefined)
+          || !Number.isInteger(raw.slot === undefined ? raw.tradeSlot : raw.slot)) {
+          return { error: 'trade_action.click_slot invalid' };
+        }
+      }
       const slot = raw.slot === undefined ? undefined : finite(raw.slot) ? Math.floor(raw.slot) : undefined;
       if (raw.slot !== undefined && slot === undefined) return { error: 'trade_action.slot invalid' };
       const tradeSlot = raw.tradeSlot === undefined ? undefined : finite(raw.tradeSlot) ? Math.floor(raw.tradeSlot) : undefined;
@@ -3176,6 +3188,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       return {
         type: 'trade_action',
         action: raw.action as TradeActionKind,
+        ...(typeof raw.tradeId === 'string' ? { tradeId: raw.tradeId } : {}),
+        ...(raw.action === 'click_slot' ? { button: raw.button as 'left' | 'right' } : {}),
         ...(slot !== undefined ? { slot } : {}),
         ...(tradeSlot !== undefined ? { tradeSlot } : {}),
         ...(money !== undefined ? { money } : {}),

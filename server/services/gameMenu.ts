@@ -147,6 +147,7 @@ export function buildTradeMessage(
     moneyText: String(self.money),
     partnerMoney: partner.money,
     partnerMoneyText: String(partner.money),
+    heldStack: session.offers[playerId]?.heldStack ?? null,
     selfSlots: self.slots,
     partnerSlots: partner.slots,
     inventorySlots,

@@ -1,5 +1,12 @@
 # Roadmap
 
+## Окно обмена · 2026-12-16
+
+- [x] Выбор количества и ячейки обмена, серверный возврат курсора, проверка сделки через два WebSocket.
+- [ ] Проверка обмена на DEV с сенсорными устройствами и рабочим хранилищем монет.
+
+[Отчёт и проверки](reports/2026-12-16_trade-window.md)
+
 ## 2026-12-16 · Touch layout
 
 - [x] Remove the 520 px switch for landscape touch panels and measure space beside the hotbar and offhand.

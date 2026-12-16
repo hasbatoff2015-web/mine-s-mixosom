@@ -3838,6 +3838,14 @@ export class WorldInstance {
   }
 
   handleTradeAction(player: ServerPlayer, message: ClientTradeActionMessage): void {
+    if (message.tradeId !== undefined && message.tradeId !== this.trade.sessionFor(player.id)?.tradeId) return;
+    if (message.action === 'click_slot') {
+      if (!message.tradeId || !message.button) return;
+      const result = this.trade.clickSlot(player.id, message.tradeId, message.slot, message.tradeSlot, message.button);
+      if (result.ok) this.flushTradeResult(result);
+      else this.flushTrade(player, { message: result.error });
+      return;
+    }
     if (message.action === 'close' || message.action === 'cancel') {
       const result = this.trade.cancel(player.id);
       this.flushTradeResult(result);
@@ -3861,7 +3869,8 @@ export class WorldInstance {
             ? this.trade.ready(player.id)
             : this.trade.accept(player.id, message.clientRequestId);
     const finishTrade = (done: Awaited<typeof result>): void => {
-      this.flushTradeResult(done, done.ok ? undefined : done.error);
+      if (!done.ok && !done.affected?.length) this.flushTrade(player, { message: done.error });
+      else this.flushTradeResult(done, done.ok ? undefined : done.error);
     };
     if (isPromise(result)) {
       this.money.track?.(result.then(finishTrade, () => finishTrade({ ok: false, error: 'Экономика временно недоступна.' })));
@@ -4140,6 +4149,7 @@ export class WorldInstance {
       const partnerId = session.playerA === player.id ? session.playerB : session.playerA;
       this.sendTo(player, {
         ...payload,
+        selectedSlot: player.selectedSlot,
         partnerName: this.players.get(partnerId)?.name
           ?? this.storedPlayers[partnerId]?.name
           ?? this.money.displayName(partnerId),
