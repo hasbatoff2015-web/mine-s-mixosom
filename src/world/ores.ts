@@ -28,49 +28,44 @@ export interface OreRule {
    * 0 is a strict triangle. 1 is uniform.
    */
   readonly weightFloor: number;
-  /** Chance to skip a block that touches cave air. 0 disables the roll. */
-  readonly exposureSkip: number;
+  /** V5 never suppresses a placement next to cave air. */
+  readonly exposureSkip: 0;
   readonly extraVeinChance?: number;
   readonly spawnChance?: number;
 }
 
-/**
- * Starting point for the V4 pass. Counts below are placed blocks, measured
- * on 20 seeds × 5×5 chunks, not these attempt budgets.
- */
+/** Calibrated against visible veins per distance travelled in natural caves. */
 export const ORE_RULES: readonly OreRule[] = [
   {
-    block: BlockId.CoalOre, minY: 28, maxY: 61, veins: 12, size: 6,
-    salt: COAL_ORE_SALT, peakY: 52, weightFloor: 0.28, exposureSkip: 0.4,
+    block: BlockId.CoalOre, minY: 28, maxY: 61, veins: 21, size: 7,
+    salt: COAL_ORE_SALT, peakY: 52, weightFloor: 0.28, exposureSkip: 0,
   },
   {
-    block: BlockId.IronOre, minY: 8, maxY: 52, veins: 10, size: 5,
+    block: BlockId.IronOre, minY: 8, maxY: 52, veins: 21, size: 6,
     salt: IRON_ORE_SALT, peakY: 34, weightFloor: 0.55, exposureSkip: 0,
   },
   {
-    block: BlockId.GoldOre, minY: 4, maxY: 32, veins: 4, size: 4,
+    block: BlockId.GoldOre, minY: 4, maxY: 32, veins: 4, size: 5,
     salt: GOLD_ORE_SALT, peakY: 14, weightFloor: 0.22, exposureSkip: 0,
   },
   {
-    block: BlockId.RedstoneOre, minY: 3, maxY: 18, veins: 5, size: 4,
+    block: BlockId.RedstoneOre, minY: 3, maxY: 18, veins: 5, size: 5,
     salt: REDSTONE_ORE_SALT, peakY: 8, weightFloor: 0.18, exposureSkip: 0,
   },
   {
     block: BlockId.DiamondOre, minY: 3, maxY: 12, veins: 1, size: 4,
-    salt: DIAMOND_ORE_SALT, peakY: 5, weightFloor: 0.08, exposureSkip: 0.75,
-    spawnChance: 0.25, extraVeinChance: 0.08,
+    salt: DIAMOND_ORE_SALT, peakY: 5, weightFloor: 0.08, exposureSkip: 0,
+    spawnChance: 0.5, extraVeinChance: 0.08,
   },
   {
     block: BlockId.TitaniumOre, minY: 4, maxY: 10, veins: 1, size: 3,
-    salt: TITANIUM_ORE_SALT, peakY: 6, weightFloor: 0.04, exposureSkip: 0.9,
-    spawnChance: 0.12,
+    salt: TITANIUM_ORE_SALT, peakY: 6, weightFloor: 0.04, exposureSkip: 0,
+    spawnChance: 0.36,
   },
 ];
 
 export interface OreHost {
   readonly numericSeed: number;
-  isReplaceableStone(x: number, y: number, z: number): boolean;
-  isExposedToCave(x: number, y: number, z: number): boolean;
 }
 
 export interface OreBlock {
@@ -142,10 +137,9 @@ export function planOreBlocks(
     let y = sampleOreY(rule, rng);
     let z = baseZ + Math.floor(rng() * 16);
     for (let step = 0; step < rule.size; step += 1) {
-      const stone = host.isReplaceableStone(x, y, z);
-      const exposed = stone && rule.exposureSkip > 0 && host.isExposedToCave(x, y, z);
-      const skipped = exposed && rng() < rule.exposureSkip;
-      if (stone && !skipped) placed.push({ x, y, z });
+      // Candidate only. The owning chunk already has the exact terrain and
+      // lakes, including across seams. No extra cave sampling or random roll.
+      placed.push({ x, y, z });
       x += Math.floor(rng() * 3) - 1;
       const nextY = y + Math.floor(rng() * 3) - 1;
       y = Math.max(rule.minY, Math.min(rule.maxY, nextY));

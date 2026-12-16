@@ -81,8 +81,8 @@ function oreFingerprint(chunk: Chunk): string {
 }
 
 describe('Worldgen V3 hydrology, gourds and V2 migration', () => {
-  it('records WORLDGEN_VERSION 4', () => {
-    expect(WORLDGEN_VERSION).toBe(4);
+  it('records WORLDGEN_VERSION 5', () => {
+    expect(WORLDGEN_VERSION).toBe(5);
   });
 
   it('is deterministic for hydrology and columns', () => {
@@ -446,7 +446,7 @@ describe('Worldgen V3 hydrology, gourds and V2 migration', () => {
     expect(melonRatio).toBeLessThanOrEqual(0.30);
   });
 
-  it('migrates a V2 snapshot onto V3 terrain while keeping modifications', () => {
+  it('migrates a V2 snapshot onto V5 terrain while keeping modifications', () => {
     const seed = 'migrate-v2';
     const generator = new TerrainGenerator(seed);
     const column = generator.columnAt(8, 8);
@@ -492,9 +492,9 @@ describe('Worldgen V3 hydrology, gourds and V2 migration', () => {
       droppedItems: [],
     });
     expect(snapshot.worldgenVersion).toBe(2);
-    expect(WORLDGEN_VERSION).toBe(4);
+    expect(WORLDGEN_VERSION).toBe(5);
     const next = parseWorldSnapshot({ ...snapshot, worldgenVersion: WORLDGEN_VERSION });
-    expect(next.worldgenVersion).toBe(4);
+    expect(next.worldgenVersion).toBe(5);
     expect(next.modifications).toEqual(snapshot.modifications);
     expect(world.serializeModifications()['0,0']?.[String(Chunk.index(4, column.height, 7))]).toBe(BlockId.GoldBlock);
   });
@@ -508,7 +508,7 @@ describe('Worldgen V3 hydrology, gourds and V2 migration', () => {
     expect(chunk.generated).toBe(true);
   });
 
-  it('rebases an active V2 event snapshot onto current V3 terrain', () => {
+  it('rebases an active V2 event snapshot onto current V5 terrain', () => {
     const world = new VoxelWorld('event-migrate');
     const x = 32;
     const z = 32;

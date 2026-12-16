@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { parseClientMessage } from '../../shared/protocol';
 import { PlayerStreamDecoder } from '../../shared/playerStream';
 import { replicatePlayers } from '../../server/playerReplication';
@@ -55,7 +56,7 @@ function flush(tick: number, ...players: any[]) {
 
 describe('protocol 5, simulation 2 player replication', () => {
   it('only negotiates after the existing compatibility check', () => {
-    const join = { type: 'join', protocol: 5, simulationRevision: 2, buildId: 'test', stateStream: 1 };
+    const join = { type: 'join', protocol: 5, simulationRevision: SIMULATION_REVISION, buildId: 'test', stateStream: 1 };
     expect(parseClientMessage(join)).toMatchObject(join);
     for (const bad of [{ protocol: 4 }, { simulationRevision: 1 }, { simulationRevision: undefined }]) {
       expect(parseClientMessage({ ...join, ...bad })).toEqual({ error: 'incompatible_build' });
@@ -239,7 +240,7 @@ function binaryActor(id: string, x: number) {
 }
 
 it('only enables the binary extension together with a supported stream and valid simulation', () => {
-  const join = { type: 'join', protocol: 5, simulationRevision: 2, poseCodec: 1 };
+  const join = { type: 'join', protocol: 5, simulationRevision: SIMULATION_REVISION, poseCodec: 1 };
   expect(parseClientMessage(join)).not.toHaveProperty('poseCodec');
   expect(parseClientMessage({ ...join, stateStream: 1 })).toMatchObject({ poseCodec: 1 });
   expect(parseClientMessage({ ...join, stateStream: 1, poseCodec: 2 })).not.toHaveProperty('poseCodec');

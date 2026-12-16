@@ -1,3 +1,4 @@
+import { VoxelWorld } from '../../src/world/World';
 import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -238,6 +239,34 @@ describe('local authoritative Anarchy server', { timeout: 20_000 }, () => {
     await server.start();
     return server;
   }
+
+  it('rejects a V4 client before welcome and agrees on natural terrain with a current client', async () => {
+    const server = await boot();
+    const old = new WebSocket(server.wsUrl());
+    const messages: unknown[] = [];
+    await new Promise<void>((resolve, reject) => {
+      old.once('error', reject);
+      old.once('open', () => old.send(JSON.stringify({ type: 'join', protocol: 5, simulationRevision: 2, name: 'Old' })));
+      old.on('message', data => messages.push(JSON.parse(String(data))));
+      old.once('close', () => resolve());
+    });
+    expect(messages).toEqual([expect.objectContaining({ type: 'error', code: 'client_outdated' })]);
+    expect(server.world.players.size).toBe(0);
+    const client = new TestClient();
+    try {
+      const welcome = await client.connect(server.wsUrl(), { name: 'Current' });
+      expect(welcome.simulationRevision).toBe(SIMULATION_REVISION);
+      const local = new VoxelWorld(welcome.seed);
+      local.restore({ timeOfDay: welcome.timeOfDay, modifications: welcome.modifications, chests: {}, furnaces: {} });
+      for (const cx of [-4, -3]) {
+        const a = local.getChunk(cx, -3)!;
+        const b = server.world.world.getChunk(cx, -3)!;
+        expect(a.blocks).toEqual(b.blocks);
+      }
+    } finally {
+      client.close();
+    }
+  });
 
   it('starts, loads Anarchy, and serves status', async () => {
     const server = await boot();

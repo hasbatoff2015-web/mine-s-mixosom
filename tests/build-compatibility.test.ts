@@ -23,6 +23,12 @@ describe('client and server build compatibility', () => {
     })).toEqual({ error: 'incompatible_build' });
   });
 
+  it('requires matching natural terrain in both directions even with protocol 5', () => {
+    const old = { protocol: 5, simulationRevision: 2 };
+    expect(joinIsCompatible(old)).toBe(false);
+    expect(parseClientMessage({ type: 'join', ...old })).toEqual({ error: 'incompatible_build' });
+  });
+
   it('accepts a different build id when the simulation revision matches', () => {
     const parsed = parseClientMessage({
       type: 'join',

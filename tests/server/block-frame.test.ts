@@ -2,10 +2,11 @@ import { it, expect } from 'vitest';
 import { WebSocket } from 'ws';
 import { sendBlockRow, sendText } from '../../server/socketPressure';
 import { decodeBlocks, encodeBlockRow } from '../../shared/blockFrame';
+import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { parseClientMessage } from '../../shared/protocol';
 
 it('requires explicit v5 negotiation for each extension', () => {
-  const join = { type: 'join', protocol: 5, simulationRevision: 2, blockCodec: 1, sceneCodec: 1 };
+  const join = { type: 'join', protocol: 5, simulationRevision: SIMULATION_REVISION, blockCodec: 1, sceneCodec: 1 };
   expect(parseClientMessage(join)).not.toHaveProperty('blockCodec');
   expect(parseClientMessage({ ...join, stateStream: 1 })).toMatchObject({ blockCodec: 1, sceneCodec: 1 });
   expect(parseClientMessage({ ...join, stateStream: 1, blockCodec: 2 })).not.toHaveProperty('blockCodec');

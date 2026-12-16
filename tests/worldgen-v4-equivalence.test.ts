@@ -1,3 +1,4 @@
+import { BlockId } from '../src/blocks';
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { WORLD_HEIGHT } from '../src/core/constants';
@@ -5,13 +6,13 @@ import { Chunk } from '../src/world/Chunk';
 import type { CaveChamber } from '../src/world/caves';
 import { TerrainGenerator } from '../src/world/Generator';
 
-// Captured from main d90c3a0b. Include all block IDs (ores and deposits),
-// heights and biomes, with the origin seam in both horizontal directions.
+// V4 reference (0afdbf18) for geometry, fluids, heights and biomes.
+// V5 reference for material IDs. Generated sequentially, verified interleaved.
 it.each([
-  ['alpha', '83241b01adf68cee246ce1c03ed8f9e10ecb401e6ed4378c30fa5461a94afece'],
-  ['bravo', '81b2b217282012ef480b5a2ef6e11aa027a374ceed171f29bab1ba5d358d49ca'],
-  ['delta', '4a582ff7b5ea84c03b6e6f11ca3fd7d2244d9c0ca2c4ca00a5ebad13930e7f70'],
-] as const)('preserves V4 terrain for %s across cache collisions and interleaved jobs', (seed, reference) => {
+  ['alpha', '5a1f9f41bc6feef7e30953021b107e8fdc1fbf2276207110968755330510708c', 'd1096e65728ebb5859a942358768f86a31ba03094692caca80cfce5db1f02757'],
+  ['bravo', 'a759fbd7419cd04ac28ecd5425e966d61fcbbf40c5e0d7fea986485bc76cb0a3', '380ac66099327d4915459843266d4fa25953501c97d2b91a7897c2399afdd4ca'],
+  ['delta', '71f7c5b0823ccc46de2ce3c707f718e8502fe51bf1397b645c51cf30753ba915', 'a7939b2d182f38b61acbd09041996fc0e42c946eee8c1fe8db8249527a8bc437'],
+] as const)('preserves V4 geometry and V5 materials for %s across cache collisions and interleaved jobs', (seed, reference, geometry) => {
   const generator = new TerrainGenerator(seed);
   const chunks = [new Chunk(-1, -1), new Chunk(0, -1), new Chunk(-1, 0), new Chunk(0, 0), new Chunk(2, 2)];
   const jobs = chunks.map(chunk => generator.beginGenerate(chunk));
@@ -22,9 +23,14 @@ it.each([
     }
   }
   const digest = createHash('sha256');
+  const shape = createHash('sha256');
   for (const chunk of chunks) {
+    const mask = Uint8Array.from(chunk.blocks, id =>
+      id === BlockId.Air ? 0 : id === BlockId.Water || id === BlockId.Lava ? id : 1);
+    shape.update(mask).update(chunk.surfaceHeights).update(chunk.biomeCodes);
     digest.update(chunk.blocks).update(chunk.surfaceHeights).update(chunk.biomeCodes);
   }
+  expect(shape.digest('hex')).toBe(geometry);
   expect(digest.digest('hex')).toBe(reference);
 });
 

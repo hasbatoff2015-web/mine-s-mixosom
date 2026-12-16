@@ -502,29 +502,6 @@ export class TerrainGenerator {
     return this.caves.isCarved(x, y, z);
   }
 
-  /** Stone that the ore pass is allowed to replace. Ignores lava, which runs first. */
-  isReplaceableStone(x: number, y: number, z: number): boolean {
-    if (y <= STONE_CAP_TOP_Y) return false;
-    const column = this.caveColumnAt(x, z);
-    const soil = column.biome === 'desert' ? 4 : 3;
-    if (y >= column.height - soil) return false;
-    return !this.isCave(x, y, z, column.height);
-  }
-
-  /**
-   * Cave air on any of the six neighbors, including across a chunk border.
-   * Uses the carver mask. A one-block remnant is rare enough that the exposure
-   * roll does not also flood-fill it.
-   */
-  isExposedToCave(x: number, y: number, z: number): boolean {
-    return this.baseCaveAir(x + 1, y, z)
-      || this.baseCaveAir(x - 1, y, z)
-      || this.baseCaveAir(x, y + 1, z)
-      || this.baseCaveAir(x, y - 1, z)
-      || this.baseCaveAir(x, y, z + 1)
-      || this.baseCaveAir(x, y, z - 1);
-  }
-
   /** Local 3×3 terrain roof minus {@link CAVE_ROOF_DEPTH}, cached per column. */
   private carveRoof(x: number, z: number): number {
     const entry = this.terrainEntry(x, z);
@@ -865,7 +842,12 @@ export class TerrainGenerator {
             if (block.z < worldZ || block.z >= worldZ + CHUNK_SIZE) continue;
             const localX = block.x - worldX;
             const localZ = block.z - worldZ;
-            if (chunk.get(localX, block.y, localZ) !== BlockId.Stone) continue;
+            // Check the material after carving, remnant cleanup and lava.
+            // Protect the stone cap and submerged surface stone as before.
+            if (block.y <= STONE_CAP_TOP_Y || chunk.get(localX, block.y, localZ) !== BlockId.Stone) continue;
+            const column = localZ * CHUNK_SIZE + localX;
+            const soil = chunk.biomeCodes[column] === BIOME_CODES.desert ? 4 : 3;
+            if (block.y >= chunk.surfaceHeights[column]! - soil) continue;
             chunk.set(localX, block.y, localZ, rule.block);
           }
         }

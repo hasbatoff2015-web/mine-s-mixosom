@@ -194,7 +194,7 @@ describe('worldgen v4 cave carvers', () => {
   });
 });
 
-describe('worldgen v4 ore placement', () => {
+describe('worldgen v5 ore placement', () => {
   it('uses an independent stream per ore and only the configured Y band', () => {
     const generator = new TerrainGenerator('ore-streams');
     const iron = ORE_RULES.find((rule) => rule.block === BlockId.IronOre)!;
@@ -240,50 +240,27 @@ describe('worldgen v4 ore placement', () => {
     expect(spread.largestVein.titanium).toBeLessThan(10);
   });
 
-  it('places fewer diamond and titanium blocks than the V3 sample rate', () => {
-    let diamond = 0;
-    let titanium = 0;
-    let diamondChunks = 0;
-    let titaniumChunks = 0;
-    let chunks = 0;
-    let coalOpen = 0;
-    let coalTotal = 0;
-    let diamondOpen = 0;
-    let diamondTotal = 0;
-    let titaniumOpen = 0;
-    let titaniumTotal = 0;
-    for (const seed of STRUCTURE_SEEDS) {
-      const spread = measureOreSpread(generateChunkGrid(new TerrainGenerator(seed), 2));
-      diamond += spread.totals.diamond;
-      titanium += spread.totals.titanium;
-      diamondChunks += spread.chunksWithDiamond;
-      titaniumChunks += spread.chunksWithTitanium;
-      chunks += spread.chunks;
-      coalOpen += spread.exposed.coal.open;
-      coalTotal += spread.exposed.coal.total;
-      diamondOpen += spread.exposed.diamond.open;
-      diamondTotal += spread.exposed.diamond.total;
-      titaniumOpen += spread.exposed.titanium.open;
-      titaniumTotal += spread.exposed.titanium.total;
-      expect(spread.totals.coal).toBeGreaterThan(spread.totals.iron * 0.4);
-      expect(spread.totals.iron).toBeGreaterThan(spread.totals.diamond);
+  it('counts genuine cave exposure across a seam, excluding missing chunks and sky', () => {
+    expect(ORE_RULES.every(rule => rule.exposureSkip === 0)).toBe(true);
+    const west = new Chunk(-1, 0);
+    const east = new Chunk(0, 0);
+    const grid = new Map([['-1,0', west]]);
+    for (const chunk of [west, east]) {
+      chunk.surfaceHeights.fill(64);
+      for (let y = 6; y <= 8; y++) {
+        for (let x = 0; x < CHUNK_SIZE; x++) {
+          for (let z = 0; z < CHUNK_SIZE; z++) chunk.set(x, y, z, BlockId.Stone);
+        }
+      }
     }
-    // V3 on 500 chunks: diamond 1634 (3.27/chunk), titanium 788 (1.58/chunk),
-    // diamond chunks 413/500, titanium chunks 304/500.
-    expect(diamond / chunks).toBeLessThan(1.4);
-    expect(titanium / chunks).toBeLessThan(0.7);
-    expect(diamond).toBeGreaterThan(titanium);
-    expect(diamondChunks / chunks).toBeLessThan(0.55);
-    expect(titaniumChunks / chunks).toBeLessThan(0.28);
-    expect(diamondChunks).toBeGreaterThan(0);
-    expect(titaniumChunks).toBeGreaterThan(0);
-    expect(diamondTotal).toBeGreaterThan(0);
-    expect(diamondOpen / diamondTotal).toBeLessThan(0.45);
-    expect(titaniumOpen / Math.max(1, titaniumTotal)).toBeLessThan(0.35);
-    expect(coalTotal).toBeGreaterThan(0);
-    expect(coalOpen / coalTotal).toBeGreaterThan(0);
-    expect(coalOpen / coalTotal).toBeLessThan(0.55);
-  }, 40_000);
+    west.set(15, 7, 7, BlockId.DiamondOre);
+    expect(measureOreSpread(grid).exposed.diamond).toEqual({ open: 0, total: 1 });
+    grid.set('0,0', east);
+    east.set(0, 7, 7, BlockId.Air);
+    expect(measureOreSpread(grid).exposed.diamond.open).toBe(1);
+    east.surfaceHeights[7 * CHUNK_SIZE] = 6;
+    expect(measureOreSpread(grid).exposed.diamond.open).toBe(0);
+  });
 });
 
 describe('ruby and titanium crafting chain', () => {
@@ -342,11 +319,21 @@ describe('ruby and titanium crafting chain', () => {
   });
 });
 
-describe('worldgen v3 save migration onto v4 terrain', () => {
-  it('keeps player state, containers, signs, block state, nether edits, and build modifications', () => {
+describe('save migration onto V5 terrain', () => {
+  it('keeps a mined V4 stone cell empty even where V5 now places a diamond', () => {
+    const seed = 'ore-route-37';
+    const index = Chunk.index(1, 9, 8);
+    expect(generateChunk(new TerrainGenerator(seed), 2, 1).get(1, 9, 8)).toBe(BlockId.DiamondOre);
+    const world = new VoxelWorld(seed);
+    world.restore({ timeOfDay: 0, modifications: { '2,1': { [index]: BlockId.Air } }, chests: {}, furnaces: {} });
+    expect(world.getBlock(33, 9, 24)).toBe(BlockId.Air);
+    expect(world.serializeModifications()['2,1']?.[index]).toBe(BlockId.Air);
+  });
+
+  it.each([3, 4])('keeps V%i player state, containers, signs, block state, nether edits, and build modifications', (version) => {
     expect(WORLD_SCHEMA_VERSION).toBe(1);
-    expect(WORLDGEN_VERSION).toBe(4);
-    const seed = 'migrate-v3-to-v4';
+    expect(WORLDGEN_VERSION).toBe(5);
+    const seed = `migrate-v${version}-to-v5`;
     const generator = new TerrainGenerator(seed);
     const column = generator.columnAt(8, 8);
     const placedIndex = Chunk.index(4, column.height, 7);
@@ -357,7 +344,7 @@ describe('worldgen v3 save migration onto v4 terrain', () => {
     };
     const parsed = parseWorldSnapshot({
       schemaVersion: WORLD_SCHEMA_VERSION,
-      worldgenVersion: 3,
+      worldgenVersion: version,
       summary: {
         id: 'migrate-v4',
         name: 'migrate-v4',
@@ -398,7 +385,7 @@ describe('worldgen v3 save migration onto v4 terrain', () => {
       },
     });
     expect(parsed.schemaVersion).toBe(1);
-    expect(parsed.worldgenVersion).toBe(3);
+    expect(parsed.worldgenVersion).toBe(version);
     expect(parsed.player.position).toEqual([8.5, column.height + 1, 8.5]);
     expect(parsed.player.health).toBe(17);
     expect(parsed.player.inventory).toEqual(inventory);
@@ -411,7 +398,7 @@ describe('worldgen v3 save migration onto v4 terrain', () => {
     expect(parsed.nether?.timeOfDay).toBe(18000);
 
     const current = parseWorldSnapshot({ ...parsed, worldgenVersion: WORLDGEN_VERSION });
-    expect(current.worldgenVersion).toBe(4);
+    expect(current.worldgenVersion).toBe(5);
     expect(current.modifications).toEqual(parsed.modifications);
     expect(current.player).toEqual(parsed.player);
     expect(current.nether).toEqual(parsed.nether);

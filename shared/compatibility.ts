@@ -1,10 +1,10 @@
 /**
  * Join gate. Protocol rejects an old packet shape. Simulation revision rejects
- * a client whose movement or combat rules differ even if the packet shape matches.
+ * a client whose terrain, movement or combat rules differ even if the packet shape matches.
  * Build id is diagnostic only: a cosmetic build may differ and still play.
  */
 export const PROTOCOL_VERSION = 5;
-export const SIMULATION_REVISION = 2;
+export const SIMULATION_REVISION = 3;
 export const CLIENT_OUTDATED_MESSAGE = 'Игра обновлена. Перезагрузите страницу, чтобы продолжить';
 
 declare const __FC_BUILD_ID__: string | undefined;

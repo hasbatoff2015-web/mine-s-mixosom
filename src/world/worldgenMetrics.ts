@@ -845,12 +845,17 @@ export interface OreSpread {
   readonly chunksWithDiamond: number;
   readonly chunksWithTitanium: number;
   readonly chunks: number;
-  readonly exposed: Readonly<Record<'coal' | 'diamond' | 'titanium', { open: number; total: number }>>;
+  readonly exposed: Readonly<Record<keyof OreCounts, { open: number; total: number }>>;
   readonly meanY: Readonly<Record<keyof OreCounts, number>>;
   readonly largestVein: Readonly<Record<keyof OreCounts, number>>;
 }
 
 type MutableOreCounts = { -readonly [K in keyof OreCounts]: number };
+
+const oreNames = new Map<number, keyof OreCounts>([
+  [BlockId.CoalOre, 'coal'], [BlockId.IronOre, 'iron'], [BlockId.GoldOre, 'gold'],
+  [BlockId.RedstoneOre, 'redstone'], [BlockId.DiamondOre, 'diamond'], [BlockId.TitaniumOre, 'titanium'],
+]);
 
 export function measureOreSpread(chunks: Map<string, Chunk>): OreSpread {
   const totals: MutableOreCounts = { coal: 0, iron: 0, gold: 0, redstone: 0, diamond: 0, titanium: 0 };
@@ -860,6 +865,9 @@ export function measureOreSpread(chunks: Map<string, Chunk>): OreSpread {
   };
   const exposed = {
     coal: { open: 0, total: 0 },
+    iron: { open: 0, total: 0 },
+    gold: { open: 0, total: 0 },
+    redstone: { open: 0, total: 0 },
     diamond: { open: 0, total: 0 },
     titanium: { open: 0, total: 0 },
   };
@@ -873,24 +881,12 @@ export function measureOreSpread(chunks: Map<string, Chunk>): OreSpread {
         const wz = chunk.z * CHUNK_SIZE + z;
         for (let y = 0; y <= chunk.scanMaxY(); y += 1) {
           const block = chunk.get(x, y, z);
-          let name: keyof OreCounts | undefined;
-          if (block === BlockId.CoalOre) name = 'coal';
-          else if (block === BlockId.IronOre) name = 'iron';
-          else if (block === BlockId.GoldOre) name = 'gold';
-          else if (block === BlockId.RedstoneOre) name = 'redstone';
-          else if (block === BlockId.DiamondOre) name = 'diamond';
-          else if (block === BlockId.TitaniumOre) name = 'titanium';
+          const name = oreNames.get(block);
           if (!name) continue;
           counts[name] += 1;
           ySum[name] += y;
-          if (name === 'coal' || name === 'diamond' || name === 'titanium') {
-            let open = false;
-            for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const) {
-              if (blockAt(chunks, wx + dx, y + dy, wz + dz) === BlockId.Air) open = true;
-            }
-            exposed[name].total += 1;
-            if (open) exposed[name].open += 1;
-          }
+          exposed[name].total += 1;
+          if (touchesUndergroundAir(chunks, wx, y, wz)) exposed[name].open += 1;
         }
       }
     }
@@ -941,19 +937,29 @@ export function measureOreSpread(chunks: Map<string, Chunk>): OreSpread {
   };
 }
 
-export function measureOreCounts(chunks: Map<string, Chunk>): OreCounts {
+const oreFaces = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
+
+function touchesUndergroundAir(chunks: Map<string, Chunk>, x: number, y: number, z: number): boolean {
+  for (const [dx, dy, dz] of oreFaces) {
+    // surfaceAt returns zero outside the sample. Missing neighbours are not air.
+    if (y + dy <= surfaceAt(chunks, x + dx, z + dz) - CAVE_ROOF_DEPTH
+      && blockAt(chunks, x + dx, y + dy, z + dz) === BlockId.Air) return true;
+  }
+  return false;
+}
+
+export function measureOreCounts(chunks: Map<string, Chunk>, exposedOnly = false): OreCounts {
   const counts = { coal: 0, iron: 0, gold: 0, redstone: 0, diamond: 0, titanium: 0 };
   for (const chunk of chunks.values()) {
     for (let z = 0; z < CHUNK_SIZE; z += 1) {
       for (let x = 0; x < CHUNK_SIZE; x += 1) {
         for (let y = 0; y <= chunk.scanMaxY(); y += 1) {
           const block = chunk.get(x, y, z);
-          if (block === BlockId.CoalOre) counts.coal += 1;
-          else if (block === BlockId.IronOre) counts.iron += 1;
-          else if (block === BlockId.GoldOre) counts.gold += 1;
-          else if (block === BlockId.RedstoneOre) counts.redstone += 1;
-          else if (block === BlockId.DiamondOre) counts.diamond += 1;
-          else if (block === BlockId.TitaniumOre) counts.titanium += 1;
+          const name = oreNames.get(block);
+          if (!name) continue;
+          if (!exposedOnly || touchesUndergroundAir(chunks, chunk.x * CHUNK_SIZE + x, y, chunk.z * CHUNK_SIZE + z)) {
+            counts[name] += 1;
+          }
         }
       }
     }
