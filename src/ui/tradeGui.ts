@@ -7,7 +7,8 @@ import type { ServerTradeMessage } from '../../shared/protocol';
 export function tradeReadyLabel(selfReady: boolean | undefined, partnerReady: boolean | undefined): string {
   const self = selfReady ? 'Вы готовы' : 'Вы не готовы';
   const partner = partnerReady ? 'Партнёр готов' : 'Партнёр не готов';
-  return `<span>${self}</span><span>${partner}</span>`;
+  const status = (text: string, ready?: boolean) => `<span${ready ? ' class="mc-menu-online"' : ''}>${text}</span>`;
+  return status(self, selfReady) + status(partner, partnerReady);
 }
 
 export function tradeAcceptEnabled(state: Pick<ServerTradeMessage, 'bothReady' | 'selfAccepted' | 'partnerAccepted'>): boolean {
@@ -54,9 +55,9 @@ export function tradeWindowChrome(state: ServerTradeMessage, escape: (value: str
       </div>
       <div class="mc-trade-ready">${tradeReadyLabel(state.selfReady, state.partnerReady)}</div>
       <div class="trade-buttons">
-        <button type="button" data-trade-action="ready"${state.heldStack ? ' disabled' : ''}>Готов</button>
-        <button type="button" data-trade-action="accept"${acceptDisabled}>${state.selfAccepted ? 'Ожидание…' : 'Принять обмен'}</button>
-        <button type="button" data-trade-action="cancel">Отклонить</button>
+        <button type="button" class="mc-ah-btn" data-trade-action="ready"${state.heldStack ? ' disabled' : ''}>Готов</button>
+        <button type="button" class="mc-ah-btn mc-btn-positive" data-trade-action="accept"${acceptDisabled}>${state.selfAccepted ? 'Ожидание…' : 'Принять обмен'}</button>
+        <button type="button" class="mc-ah-btn mc-btn-danger" data-trade-action="cancel">Отклонить</button>
       </div>
       <div data-trade-message role="status"${state.message ? '' : ' hidden'}>${escape(state.message ?? '')}</div>
     </div>

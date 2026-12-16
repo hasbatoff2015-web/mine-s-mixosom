@@ -6784,9 +6784,9 @@ export class GameUI {
             inventory: this.tradeInventoryCells(state),
           })}
         </div>
-        <div class="trade-rail">
-          ${this.closeButtonHtml('TAB')}
-          <button type="button" data-trade-split aria-pressed="false" aria-label="Взять половину или положить один предмет">½ / 1</button>
+        <div class="mc-container-side-rail trade-rail">
+          ${this.closeButtonHtml()}
+          <button type="button" class="mc-ah-btn" data-trade-split aria-pressed="false" aria-label="Взять половину или положить один предмет">½ / 1</button>
           <div id="cursor-stack" style="pointer-events:none"></div>
         </div>
         <div class="mc-item-tooltip"></div>
