@@ -240,13 +240,13 @@ describe('local authoritative Anarchy server', { timeout: 20_000 }, () => {
     return server;
   }
 
-  it('rejects a V4 client before welcome and agrees on natural terrain with a current client', async () => {
+  it('rejects a V5 client before welcome and agrees on natural terrain with a current client', async () => {
     const server = await boot();
     const old = new WebSocket(server.wsUrl());
     const messages: unknown[] = [];
     await new Promise<void>((resolve, reject) => {
       old.once('error', reject);
-      old.once('open', () => old.send(JSON.stringify({ type: 'join', protocol: 5, simulationRevision: 2, name: 'Old' })));
+      old.once('open', () => old.send(JSON.stringify({ type: 'join', protocol: 5, simulationRevision: 3, name: 'Old' })));
       old.on('message', data => messages.push(JSON.parse(String(data))));
       old.once('close', () => resolve());
     });

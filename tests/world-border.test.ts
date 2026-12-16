@@ -337,7 +337,7 @@ describe('login relocate and world-event footprint', () => {
   });
 
   it('rejects world-event candidates whose footprint crosses the border', () => {
-    expect(WORLDGEN_VERSION).toBe(5);
+    expect(WORLDGEN_VERSION).toBe(6);
     const world = new VoxelWorld('event-border');
     const host: WorldEventsHost = {
       world,

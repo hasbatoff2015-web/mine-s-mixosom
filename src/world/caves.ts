@@ -15,10 +15,11 @@ import { hashCoords, mulberry32, random01 } from './noise';
  */
 
 export const CAVE_CELL_XZ = 48;
-export const CAVE_CELL_Y = 32;
+export const CAVE_CELL_Y = 18;
 /** Farthest a feature can reach from its cell origin, including the chamber radius. */
 export const CAVE_FEATURE_REACH = 112;
 
+const JUNCTION_SALT = 190_361;
 const TUNNEL_SALT = 190_411;
 const NOODLE_SALT = 190_487;
 const CHAMBER_WARP_SALT = 190_613;
@@ -203,7 +204,7 @@ function walkControls(
       x,
       y,
       z,
-      radius: Math.max(0.75, baseRadius * taper(t) * wobble),
+      radius: Math.max(1.35, baseRadius * taper(t) * wobble),
     });
     yaw += (rng() - 0.5) * yawTurn;
     if (lockY) pitch = 0;
@@ -287,14 +288,44 @@ function addBranch(
   appendSpline(segments, [...first, ...rest.slice(1)]);
 }
 
+// Each layer owns the east and south edges. Both ends are functions of
+// the junction coordinates only, independent of edge RNG and chunk order.
+function junction(seed: number, x: number, layer: number, z: number): ControlPoint {
+  const rng = mulberry32(hashCoords(seed + JUNCTION_SALT, x, layer, z));
+  return {
+    x: x * CAVE_CELL_XZ + 12 + rng() * 24,
+    z: z * CAVE_CELL_XZ + 12 + rng() * 24,
+    y: 10 + layer * CAVE_CELL_Y + (rng() - 0.5) * (layer === 0 ? 4 : 9),
+    radius: 2.1,
+  };
+}
+
+function linkControls(rng: () => number, a: ControlPoint, b: ControlPoint): ControlPoint[] {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const length = Math.hypot(dx, dz);
+  const count = Math.max(3, Math.round(length / 9));
+  const phase = rng() * Math.PI * 2;
+  const bend = 4 + rng() * 5;
+  const controls = [a];
+  for (let i = 1; i < count; i++) {
+    const t = i / count;
+    const wave = Math.sin(Math.PI * t);
+    const lateral = wave * (bend * Math.sin(phase + 5 * t) + (rng() - 0.5) * 5);
+    controls.push({
+      x: a.x + t * dx - lateral * dz / length,
+      z: a.z + t * dz + lateral * dx / length,
+      y: a.y + t * (b.y - a.y) + wave * Math.sin(phase + t * 4) * 2,
+      radius: 1.8 + rng() * 0.45,
+    });
+  }
+  controls.push(b);
+  return controls;
+}
+
 function buildTunnel(
   rng: () => number,
-  cellX: number,
-  cellZ: number,
-  originY: number,
-  length: number,
-  baseRadius: number,
-  level: boolean,
+  start: ControlPoint,
+  end: ControlPoint,
 ): {
   segments: CaveSegment[];
   chambers: CaveChamber[];
@@ -306,13 +337,8 @@ function buildTunnel(
 } {
   const segments: CaveSegment[] = [];
   const chambers: CaveChamber[] = [];
-  const originX = cellX * CAVE_CELL_XZ + 4 + Math.floor(rng() * (CAVE_CELL_XZ - 8));
-  const originZ = cellZ * CAVE_CELL_XZ + 4 + Math.floor(rng() * (CAVE_CELL_XZ - 8));
-  const yaw = rng() * Math.PI * 2;
-  const pitch = level ? 0 : (rng() - 0.5) * 0.28;
-  const controls = walkControls(
-    rng, originX, originY, originZ, length, baseRadius, yaw, pitch, 8, level ? 0.45 : 0.72, level,
-  );
+  const yaw = Math.atan2(end.z - start.z, end.x - start.x);
+  const controls = linkControls(rng, start, end);
   appendSpline(segments, controls);
   const shape = rng();
   let branches = 0;
@@ -343,19 +369,6 @@ function buildTunnel(
   return { segments, chambers, branches, small, medium, large, pillars };
 }
 
-function buildNoodle(rng: () => number, cellX: number, cellY: number, cellZ: number): CaveSegment[] {
-  const segments: CaveSegment[] = [];
-  const originX = cellX * CAVE_CELL_XZ + 4 + Math.floor(rng() * (CAVE_CELL_XZ - 8));
-  const originZ = cellZ * CAVE_CELL_XZ + 4 + Math.floor(rng() * (CAVE_CELL_XZ - 8));
-  const originY = cellY * CAVE_CELL_Y + 8 + Math.floor(rng() * (CAVE_CELL_Y - 14));
-  const length = 24 + rng() * 22;
-  const baseRadius = 0.7 + rng() * (rng() < 0.7 ? 0.7 : 1.15);
-  const yaw = rng() * Math.PI * 2;
-  const pitch = (rng() - 0.5) * 0.4;
-  appendSpline(segments, walkControls(rng, originX, originY, originZ, length, baseRadius, yaw, pitch, 6, 1.15));
-  return segments;
-}
-
 export function cavePlan(numericSeed: number, cellX: number, cellY: number, cellZ: number): CavePlan {
   if (cellY < 0 || cellY > 2) return EMPTY_PLAN;
   const tunnelRng = mulberry32(hashCoords(numericSeed + TUNNEL_SALT, cellX, cellY, cellZ));
@@ -367,18 +380,18 @@ export function cavePlan(numericSeed: number, cellX: number, cellY: number, cell
   let medium = 0;
   let large = 0;
   let pillars = 0;
-  const slots = cellY === 2 ? 1 : 5;
-  for (let slot = 0; slot < slots; slot += 1) {
-    const chance = cellY === 2 ? 0.4 : 1;
-    if (tunnelRng() > chance) continue;
-    const bandBottom = cellY * CAVE_CELL_Y + 6;
-    const deep = cellY === 0 && slot === 0;
-    const originY = deep
-      ? 8 + Math.floor(tunnelRng() * 4)
-      : bandBottom + Math.floor(tunnelRng() * Math.max(8, CAVE_CELL_Y - 14));
-    const length = (deep ? 48 : 56) + tunnelRng() * 24;
-    const baseRadius = deep ? 1.5 + tunnelRng() * 0.9 : 1.4 + tunnelRng() * 1.05;
-    const tunnel = buildTunnel(tunnelRng, cellX, cellZ, originY, length, baseRadius, deep);
+  const start = junction(numericSeed, cellX, cellY, cellZ);
+  const goals = [
+    junction(numericSeed, cellX + 1, cellY, cellZ),
+    junction(numericSeed, cellX, cellY, cellZ + 1),
+  ];
+  // Offset the next level horizontally so a height change is a sloping
+  // passage, not a shaft. Choose between the two diagonals independently.
+  if (cellY < 2 && tunnelRng() < 0.8) {
+    goals.push(junction(numericSeed, cellX + 1, cellY + 1, cellZ + (tunnelRng() < 0.5 ? 1 : -1)));
+  }
+  for (const goal of goals) {
+    const tunnel = buildTunnel(tunnelRng, start, goal);
     segments.push(...tunnel.segments);
     chambers.push(...tunnel.chambers);
     tunnels += 1;
@@ -391,7 +404,9 @@ export function cavePlan(numericSeed: number, cellX: number, cellY: number, cell
   const noodleRng = mulberry32(hashCoords(numericSeed + NOODLE_SALT, cellX, cellY, cellZ));
   let noodles = 0;
   if (cellY < 2 && noodleRng() < NOODLE_CHANCE) {
-    segments.push(...buildNoodle(noodleRng, cellX, cellY, cellZ));
+    // A small winding spur always starts in a main passage.
+    appendSpline(segments, walkControls(noodleRng, start.x, start.y, start.z,
+      20 + noodleRng() * 18, 1.45, noodleRng() * Math.PI * 2, 0, 6, 1.15));
     noodles += 1;
   }
   if (segments.length === 0 && chambers.length === 0) return EMPTY_PLAN;

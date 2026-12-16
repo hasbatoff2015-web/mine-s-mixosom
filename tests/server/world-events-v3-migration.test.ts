@@ -150,7 +150,7 @@ describe('world-events generator migration', () => {
     expect(world.getBlock(site.x, site.y, site.z, false)).not.toBe(BlockId.GoldBlock);
   });
 
-  it.each([2, 3, 4])('skips restoring a cleaning-journal V%i snapshot', (version) => {
+  it.each([2, 3, 4, 5])('skips restoring a cleaning-journal V%i snapshot', (version) => {
     const world = new VoxelWorld('event-cleaning');
     const site = v2Event(world, 56, 8);
     const base = naturalAt(world, site.x, site.y, site.z);
@@ -198,7 +198,7 @@ describe('worldgenVersion persistence after loading an older save', { timeout: 3
     await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
 
-  it.each([2, 3, 4])('upgrades a V%i save on first persist and keeps edits across a restart', async (version) => {
+  it.each([2, 3, 4, 5])('upgrades a V%i save on first persist and keeps edits across a restart', async (version) => {
     const dir = await mkdtemp(join(tmpdir(), 'fc-v2-persist-'));
     dirs.push(dir);
     const store = new FsWorldStore(dir);

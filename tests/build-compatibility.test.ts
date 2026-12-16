@@ -24,7 +24,7 @@ describe('client and server build compatibility', () => {
   });
 
   it('requires matching natural terrain in both directions even with protocol 5', () => {
-    const old = { protocol: 5, simulationRevision: 2 };
+    const old = { protocol: 5, simulationRevision: 3 };
     expect(joinIsCompatible(old)).toBe(false);
     expect(parseClientMessage({ type: 'join', ...old })).toEqual({ error: 'incompatible_build' });
   });

@@ -319,7 +319,7 @@ describe('ruby and titanium crafting chain', () => {
   });
 });
 
-describe('save migration onto V5 terrain', () => {
+describe('save migration onto V6 terrain', () => {
   it('keeps a mined V4 stone cell empty even where V5 now places a diamond', () => {
     const seed = 'ore-route-37';
     const index = Chunk.index(1, 9, 8);
@@ -330,10 +330,10 @@ describe('save migration onto V5 terrain', () => {
     expect(world.serializeModifications()['2,1']?.[index]).toBe(BlockId.Air);
   });
 
-  it.each([3, 4])('keeps V%i player state, containers, signs, block state, nether edits, and build modifications', (version) => {
+  it.each([3, 4, 5])('keeps V%i player state, containers, signs, block state, nether edits, and build modifications', (version) => {
     expect(WORLD_SCHEMA_VERSION).toBe(1);
-    expect(WORLDGEN_VERSION).toBe(5);
-    const seed = `migrate-v${version}-to-v5`;
+    expect(WORLDGEN_VERSION).toBe(6);
+    const seed = `migrate-v${version}-to-v6`;
     const generator = new TerrainGenerator(seed);
     const column = generator.columnAt(8, 8);
     const placedIndex = Chunk.index(4, column.height, 7);
@@ -398,7 +398,7 @@ describe('save migration onto V5 terrain', () => {
     expect(parsed.nether?.timeOfDay).toBe(18000);
 
     const current = parseWorldSnapshot({ ...parsed, worldgenVersion: WORLDGEN_VERSION });
-    expect(current.worldgenVersion).toBe(5);
+    expect(current.worldgenVersion).toBe(6);
     expect(current.modifications).toEqual(parsed.modifications);
     expect(current.player).toEqual(parsed.player);
     expect(current.nether).toEqual(parsed.nether);
