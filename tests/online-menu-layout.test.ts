@@ -608,7 +608,7 @@ describe('online menu geometry in Chrome', () => {
     }
     cdp = undefined;
     await new Promise((resolve) => setTimeout(resolve, 200));
-    if (userData) rmSync(userData, { recursive: true, force: true });
+    if (userData) rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
 
   async function browser(): Promise<Cdp> {

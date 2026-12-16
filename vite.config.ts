@@ -90,6 +90,8 @@ export default defineConfig({
     assetsDir: 'assets',
     sourcemap: false,
     target: 'es2020',
+    // Flatten nested touch selectors for WebViews that support :has() but lack CSS nesting.
+    cssTarget: 'chrome105',
   },
   server: {
     host: true,

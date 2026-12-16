@@ -114,6 +114,7 @@ export function startHudEditorHarness(canvas: HTMLCanvasElement, uiRoot: HTMLEle
   document.head.append(style);
 
   const ui = new GameUI(uiRoot);
+  const unbindInterfaceResize = ui.bindInterfaceResize();
   ui.enterGame();
   ui.updateHud({
     inventory: new Inventory(),
@@ -251,6 +252,7 @@ export function startHudEditorHarness(canvas: HTMLCanvasElement, uiRoot: HTMLEle
   render();
 
   return () => {
+    unbindInterfaceResize();
     style.remove();
     guides.remove();
     panel.remove();

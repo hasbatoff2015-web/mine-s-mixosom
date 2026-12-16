@@ -1,5 +1,18 @@
 # Roadmap
 
+## 2026-12-16 · Touch layout
+
+- [x] Remove the 520 px switch for landscape touch panels and measure space beside the hotbar and offhand.
+- [x] Test long names and focused fields with reduced visual viewport height.
+- [ ] Check native keyboards, touch ergonomics and the actual Yandex Games host on DEV.
+
+
+## 2026-12-15 · Responsive UI experiment
+
+- [x] Share the window layout decision across TypeScript and CSS, ignore host frame width and test the auction through live resizes.
+- [ ] Check the actual Yandex host, mobile keyboard, notches and browser zoom on real devices.
+- [x] Review the 520/521 px touch transition and the space reserved for coordinates and status icons on small screens.
+
 ## 2026-12-15: Auction slots, door support power, UI scale
 
 - [x] A lever or button on the block beside a door powers that door. A block farther away does not.

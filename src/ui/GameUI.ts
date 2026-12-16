@@ -49,9 +49,8 @@ import {
   touchContainerUiScale,
   touchMenuUiScale,
   touchPanelLogicalWidth,
-  usesTouchWindowScale,
 } from './containerTheme';
-import { viewportMetrics } from './visualViewport';
+import { TOUCH_LAYOUT_QUERY } from '../input/touchLayout';
 import { isCoarsePointerMedia } from '../input/pointerLock';
 import { inventoryKeyDecision } from './inventoryKeys';
 import {
@@ -668,7 +667,7 @@ export class GameUI {
         <span>Нажмите, чтобы продолжить</span>
       </button>`;
     this.hud = this.root.querySelector('#hud')!;
-    this.syncInterfaceScale();
+    this.relayoutOpenOverlays();
     this.hotbar = this.root.querySelector('#hotbar')!;
     this.playInfo = this.root.querySelector('#play-info')!;
     this.offhandHud = this.root.querySelector('#offhand-hud')!;
@@ -2521,8 +2520,39 @@ export class GameUI {
     this.announcementImageListener?.(boardId, imageUrl);
   }
 
-  syncInterfaceScale(): void {
-    applyInterfaceScale(this.hud);
+  /** The game and UI previews use the same resize path, including a change of primary pointer. */
+  bindInterfaceResize(): () => void {
+    const pointer = window.matchMedia(TOUCH_LAYOUT_QUERY);
+    // Keep the original bottom corner whenever the actual text fits beside the slots.
+    const placeInfo = (): void => {
+      const firstSlot = this.offhandHud.childElementCount ? this.offhandHud : this.hotbar;
+      const crowded = pointer.matches && this.playInfo.getBoundingClientRect().right + 4 > firstSlot.getBoundingClientRect().left;
+      this.playInfo.toggleAttribute('data-above-stick', crowded);
+    };
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(placeInfo);
+    for (const element of [this.playInfo, this.hotbar, this.offhandHud]) observer?.observe(element);
+    let frame = 0;
+    const resize = (): void => {
+      this.relayoutOpenOverlays();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        placeInfo();
+        const active = document.activeElement;
+        if (pointer.matches && active instanceof HTMLElement && this.modal?.contains(active) && active.matches('input, textarea')) {
+          active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      });
+    };
+    window.addEventListener('resize', resize);
+    window.visualViewport?.addEventListener('resize', resize);
+    pointer.addEventListener?.('change', resize);
+    return () => {
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
+      pointer.removeEventListener?.('change', resize);
+    };
   }
 
   openAuction(state: ServerAuctionMessage, actions: AuctionGuiActions): void {
@@ -2697,41 +2727,41 @@ export class GameUI {
    * A real size change drops an in-progress inventory drag without sending an action.
    */
   relayoutOpenOverlays(): void {
-    const size = viewportMetrics();
-    const key = `${size.width}x${size.height}`;
+    const field = readLiveInterfaceField();
+    const key = `${field.cssWidth}x${field.cssHeight}:${field.browserZoom}:${field.coarse}`;
     if (key === this.overlayViewportKey) return;
     const resized = this.overlayViewportKey !== '';
     this.overlayViewportKey = key;
+    applyInterfaceScale(this.hud, field);
     if (resized) this.cancelInventoryGesture();
     const stage = this.modal?.querySelector<HTMLElement>('.mc-stage');
     if (!stage) return;
     if (this.isGameMenuOpen() && this.menuState && this.menuState.screen !== 'closed') {
-      const authored = menuLogicalWidth(this.menuState.screen, this.menuFieldWidth());
-      const presented = this.presentMenu(authored, menuLogicalHeight(this.menuState.screen));
+      const presented = this.presentMenu(this.menuState.screen, menuLogicalHeight(this.menuState.screen), field);
       this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isTradeOpen()) {
-      const presented = this.presentMenu(menuLogicalWidth('trade', this.menuFieldWidth()), 248);
+      const presented = this.presentMenu('trade', 248, field);
       this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isAuctionOpen() && this.auctionState && this.auctionState.screen !== 'closed') {
       const logicalHeight = auctionLogicalHeight(this.auctionState.screen);
-      const presented = this.presentWindow(auctionLogicalWidth(this.auctionState.screen), logicalHeight);
+      const presented = this.presentWindow(auctionLogicalWidth(this.auctionState.screen), logicalHeight, field);
       stage.style.setProperty('--ah-logical-height', String(logicalHeight));
       this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isClanOpen()) {
       const logicalHeight = Number(stage.dataset.logicalHeight) || 248;
-      const presented = this.presentWindow(220, logicalHeight);
+      const presented = this.presentWindow(220, logicalHeight, field);
       this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isBuyerOpen()) {
       const logicalHeight = Number(stage.dataset.logicalHeight) || 218;
-      const presented = this.presentWindow(176, logicalHeight);
+      const presented = this.presentWindow(176, logicalHeight, field);
       this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
@@ -2741,7 +2771,7 @@ export class GameUI {
         this.craftMenuOpen ? 'craft' : creative ? 'creative' : this.inventoryContext.kind,
         this.recipeBookOpen && !creative && !this.craftMenuOpen,
       );
-      const presented = this.presentWindow(stageSize.width, stageSize.height);
+      const presented = this.presentWindow(stageSize.width, stageSize.height, field);
       this.applyStageScale(stage, presented.scale, presented.logicalWidth);
     }
   }
@@ -3277,37 +3307,21 @@ export class GameUI {
     this.finishInventoryChrome();
   }
 
-  private touchWindows(): boolean {
-    const field = readLiveInterfaceField();
-    return usesTouchWindowScale(isCoarsePointerMedia(), field.fieldWidth, field.fieldHeight);
-  }
-
   /** Scale and the logical width that must be written together so slots stay on screen. */
-  private presentWindow(authoredWidth: number, authoredHeight: number): { scale: number; logicalWidth: number } {
-    const field = readLiveInterfaceField();
-    const touch = usesTouchWindowScale(isCoarsePointerMedia(), field.fieldWidth, field.fieldHeight);
-    const logicalWidth = touch ? touchPanelLogicalWidth(authoredWidth, field.fieldWidth) : authoredWidth;
-    const fitted = touch
+  private presentWindow(authoredWidth: number, authoredHeight: number, field = readLiveInterfaceField()): { scale: number; logicalWidth: number } {
+    const logicalWidth = field.touchWindows ? touchPanelLogicalWidth(authoredWidth, field.fieldWidth) : authoredWidth;
+    const fitted = field.touchWindows
       ? touchContainerUiScale(field.fieldWidth, field.fieldHeight, logicalWidth, authoredHeight)
       : containerUiScaleWithClose(field.fieldWidth, field.fieldHeight, logicalWidth, authoredHeight);
     return { scale: fitted * field.cssComp, logicalWidth };
   }
 
-  private presentMenu(authoredWidth: number, authoredHeight: number): { scale: number; logicalWidth: number } {
-    const field = readLiveInterfaceField();
-    const touch = usesTouchWindowScale(isCoarsePointerMedia(), field.fieldWidth, field.fieldHeight);
-    const fitted = touch
+  private presentMenu(screen: string, authoredHeight: number, field = readLiveInterfaceField()): { scale: number; logicalWidth: number } {
+    const authoredWidth = menuLogicalWidth(screen, field.fieldWidth);
+    const fitted = field.touchWindows
       ? touchMenuUiScale(field.fieldWidth, field.fieldHeight, authoredWidth, authoredHeight)
       : menuUiScale(field.fieldWidth, field.fieldHeight, authoredWidth, authoredHeight);
     return { scale: fitted * field.cssComp, logicalWidth: authoredWidth };
-  }
-
-  private menuScale(logicalWidth: number, logicalHeight: number): number {
-    return this.presentMenu(logicalWidth, logicalHeight).scale;
-  }
-
-  private menuFieldWidth(): number {
-    return readLiveInterfaceField().fieldWidth;
   }
 
   private rememberCursorPointer(event: { clientX: number; clientY: number; pointerType: string }): void {
@@ -6024,9 +6038,7 @@ export class GameUI {
       && (liveMenu.dataset.menuContext ?? '') === (state.screen === 'claim-settings' ? (state.claimId ?? '') : (liveMenu?.dataset.menuContext ?? ''))
       && (state.screen !== 'friend-chat' || liveMenu?.dataset.friendId === (state.activeFriendId ?? ''));
     const keep = sameMenu ? this.captureMenuInputFocus() : undefined;
-    const logicalWidth = menuLogicalWidth(state.screen, this.menuFieldWidth());
-    const logicalHeight = menuLogicalHeight(state.screen);
-    const scale = this.menuScale(logicalWidth, logicalHeight);
+    const { scale, logicalWidth } = this.presentMenu(state.screen, menuLogicalHeight(state.screen));
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     const panelClass = state.screen === 'friend-chat' || state.screen === 'dm-review'
@@ -6756,8 +6768,7 @@ export class GameUI {
     const sameTrade = (liveTrade?.dataset.tradeId ?? '') === (state.tradeId ?? '')
       && (liveTrade?.dataset.partnerId ?? '') === (state.partnerId ?? '');
     const keep = sameTrade ? this.captureTradeInputFocus() : undefined;
-    const logicalWidth = menuLogicalWidth('trade', this.menuFieldWidth());
-    const scale = this.menuScale(logicalWidth, 248);
+    const { scale, logicalWidth } = this.presentMenu('trade', 248);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     this.resetOverlayModal();

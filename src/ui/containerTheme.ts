@@ -78,11 +78,6 @@ export function containerUiScaleWithClose(
   return scale;
 }
 
-/**
- * Landscape phones are short. A mouse window that is merely narrow is not.
- * Height is the field at 100% browser zoom, not a User-Agent check.
- */
-export const TOUCH_SHORT_FIELD_HEIGHT = 520;
 /** Inventory slot of 18 logical px. 40 CSS px is the finger floor when the width allows. */
 export const TOUCH_SLOT_MIN_PX = 40;
 /** Backdrop padding on a phone. The window plus its outside close control must fit inside this. */
@@ -90,8 +85,9 @@ export const TOUCH_VIEW_PAD = 16;
 /** `.mc-stage > .mc-close` draws the control at 22 logical px, and never under 44 CSS px. */
 export const TOUCH_CLOSE_LOGICAL = 22;
 
+/** Landscape touch uses one layout. Width and height constrain each panel independently. */
 export function usesTouchWindowScale(coarse: boolean, fieldWidth: number, fieldHeight: number): boolean {
-  return coarse && fieldHeight > 0 && fieldHeight < fieldWidth && fieldHeight <= TOUCH_SHORT_FIELD_HEIGHT;
+  return coarse && fieldHeight > 0 && fieldHeight < fieldWidth;
 }
 
 export function touchCloseReserve(scale: number): number {

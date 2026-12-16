@@ -1,7 +1,6 @@
 import './uiTokens.css';
 import './style.css';
 import { bindBrowserZoomLock } from './ui/browserZoom';
-import { applyInterfaceScale } from './ui/interfaceScale';
 import { bindVisualViewport } from './ui/visualViewport';
 import { Game } from './core/Game';
 import type { MobKind } from './entities/mobDefinitions';
@@ -16,9 +15,6 @@ if (!canvas || !uiRoot) throw new Error('Required application roots are missing.
 
 bindVisualViewport();
 bindBrowserZoomLock();
-applyInterfaceScale(document.querySelector<HTMLElement>('#hud'));
-window.visualViewport?.addEventListener('resize', () => applyInterfaceScale(document.querySelector<HTMLElement>('#hud')));
-window.addEventListener('resize', () => applyInterfaceScale(document.querySelector<HTMLElement>('#hud')));
 
 let disposeApplication = (): void => {};
 let runningDevHarness = false;

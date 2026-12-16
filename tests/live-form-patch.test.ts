@@ -846,6 +846,8 @@ describe('donate resize', () => {
     typeInto(field, 'жирный текст');
     const stage = root.querySelector<HTMLElement>('.mc-stage')!;
     const setViewport = (width: number, height: number): void => {
+      // Resize the whole window at 100% zoom, including the frame sampled by readBrowserZoom.
+      Object.defineProperty(window, 'outerWidth', { configurable: true, value: width });
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
       Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
       Object.defineProperty(window, 'visualViewport', {

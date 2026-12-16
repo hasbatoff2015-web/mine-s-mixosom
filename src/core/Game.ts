@@ -728,6 +728,7 @@ export class Game {
   private audioDebugTimer?: number;
   private readonly canvas: HTMLCanvasElement;
   private readonly ui: GameUI;
+  private readonly unbindInterfaceResize: () => void;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(85, 1, 0.05, 650);
@@ -918,6 +919,7 @@ export class Game {
     this.debugTickOrder = typeof location !== 'undefined'
       && new URLSearchParams(location.search).get('debugTick') === '1';
     this.ui = new GameUI(uiRoot);
+    this.unbindInterfaceResize = this.ui.bindInterfaceResize();
     this.ui.adoptClientSettings(this.settings);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !isCoarsePointer(), powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1084,6 +1086,7 @@ export class Game {
 
   dispose(): void {
     cancelAnimationFrame(this.frameHandle);
+    this.unbindInterfaceResize();
     this.input.disposeDebug();
     this.disposeAudioDebug();
     this.disposeSession();
@@ -8638,8 +8641,6 @@ export class Game {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.firstPerson?.resize(width, height);
-    this.ui.syncInterfaceScale();
-    this.ui.relayoutOpenOverlays();
   }
 }
 

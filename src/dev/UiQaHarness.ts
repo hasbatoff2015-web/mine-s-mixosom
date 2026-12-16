@@ -75,6 +75,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     ? 'linear-gradient(180deg, #6eb7ff 0 42%, #7bc15a 42% 58%, #4a8a3a 58% 78%, #2f5c28 78% 100%)'
     : `linear-gradient(rgba(4, 11, 10, 0.28), rgba(4, 11, 10, 0.48)), url('${import.meta.env.BASE_URL}ui/menu-background.png') center / cover`;
   const ui = new GameUI(uiRoot);
+  const unbindInterfaceResize = ui.bindInterfaceResize();
   const inventory = fixtureInventory();
 
   const showHud = (health: number, hunger: number, absorption = 0): void => {
@@ -575,6 +576,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
   }
 
   return () => {
+    unbindInterfaceResize();
     ui.closeInventory(false);
     uiRoot.replaceChildren();
     if (previousCanvasStyle === null) canvas.removeAttribute('style');

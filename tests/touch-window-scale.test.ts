@@ -13,7 +13,7 @@ describe('touch window scale', () => {
   it('keeps a phone catalog large enough to tap and inside the width', () => {
     expect(usesTouchWindowScale(true, 852, 393)).toBe(true);
     expect(usesTouchWindowScale(false, 852, 393)).toBe(false);
-    expect(usesTouchWindowScale(true, 1024, 768)).toBe(false);
+    expect(usesTouchWindowScale(true, 1024, 768)).toBe(true);
     expect(usesTouchWindowScale(true, 393, 852)).toBe(false);
 
     const phones = [

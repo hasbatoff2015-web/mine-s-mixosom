@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HUD_CLUSTER_SCALE, HUD_DESKTOP_SCALE_MAX, HUD_HOTBAR_SLOT_SIZE_PX, HUD_PLAY_INFO_SCALE } from '../src/ui/hudStatusLayout';
-import { UI_BASE_SCALE, compensatedHudScale, readBrowserZoom, resolveHudScale } from '../src/ui/interfaceScale';
+import { UI_BASE_SCALE, compensatedHudScale, interfaceField, readBrowserZoom, resolveHudScale } from '../src/ui/interfaceScale';
 import { shouldBlockCtrlWheel } from '../src/ui/browserZoom';
 
 const HOTBAR = 9 * HUD_HOTBAR_SLOT_SIZE_PX + 8 * 2;
@@ -42,6 +42,21 @@ describe('interface scale', () => {
     expect(readBrowserZoom({ devicePixelRatio: 3, innerWidth: 640, outerWidth: 1312 })).toBe(2);
     expect(readBrowserZoom({ devicePixelRatio: 2, innerWidth: 960, outerWidth: 0 })).toBe(1);
     expect(readBrowserZoom({ devicePixelRatio: 3, innerWidth: 852, outerWidth: 1402 })).toBe(1);
+  });
+
+  it('ignores the host window width in frames even when the ratio matches a zoom step', () => {
+    const sample = { devicePixelRatio: 2, innerWidth: 640, outerWidth: 1280 };
+    expect(readBrowserZoom(sample)).toBe(2);
+    expect(readBrowserZoom({ ...sample, embedded: true })).toBe(1);
+    expect(readBrowserZoom({ ...sample, innerWidth: 852, embedded: true })).toBe(1);
+  });
+
+  it('selects the window layout from the same field as the fit calculation', () => {
+    expect(interfaceField(852, 393, 1, true).touchWindows).toBe(true);
+    expect(interfaceField(852, 393, 1.5, true).touchWindows).toBe(true);
+    expect(interfaceField(1024, 520, 1, true).touchWindows).toBe(true);
+    expect(interfaceField(1024, 521, 1, true).touchWindows).toBe(true);
+    expect(interfaceField(852, 393, 1, false).touchWindows).toBe(false);
   });
 
   it('blocks ctrl+wheel and leaves a normal wheel alone', () => {

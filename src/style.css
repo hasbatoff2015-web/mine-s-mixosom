@@ -5334,7 +5334,8 @@ textarea,
     --touch-action-gap: 8px;
     --touch-stick: calc(124px * var(--ui-css-comp, 1));
     --touch-action-right-offset: 30px;
-    --touch-action-bottom-offset: 28px;
+    /* Keep both thumbs above the inventory row even as its slots grow with width. */
+    --touch-action-bottom-offset: calc(var(--hotbar-slot) + 4px);
   }
 
   #hud {
@@ -5357,7 +5358,7 @@ textarea,
     position: absolute;
     z-index: 4;
     left: calc(max(8px, env(safe-area-inset-left)) + 40px);
-    bottom: calc(max(4px, env(safe-area-inset-bottom)) + 50px);
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--touch-action-bottom-offset));
     display: block;
     width: var(--touch-stick);
     aspect-ratio: 1;
@@ -5514,6 +5515,10 @@ textarea,
     font-size: 13px;
   }
 
+  #play-info[data-above-stick] {
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--touch-action-bottom-offset) + var(--touch-stick) + 6px);
+  }
+
   #status-bars {
     bottom: calc(max(6px, env(safe-area-inset-bottom)) + var(--hud-slot-size) + 6px);
     width: min(var(--hud-hotbar-width), calc(100vw - 18px));
@@ -5603,7 +5608,6 @@ textarea,
     --touch-action-gap: 8px;
     --touch-stick: calc(116px * var(--ui-css-comp, 1));
     --touch-action-right-offset: 40px;
-    --touch-action-bottom-offset: 38px;
   }
   #hud-corner { width: calc(44px * 3 + 6px * 2); }
   #hud-corner button,
@@ -5622,7 +5626,6 @@ textarea,
     --touch-action-gap: 8px;
     --touch-stick: calc(108px * var(--ui-css-comp, 1));
     --touch-action-right-offset: 36px;
-    --touch-action-bottom-offset: 36px;
   }
 }
 /* Frontier menu redesign */
@@ -8704,10 +8707,12 @@ textarea,
   }
 }
 
-/* Short landscape phones: layout changes, not a bigger copy of the desktop windows. */
-@media (pointer: coarse) and (max-height: 520px) and (orientation: landscape) {
+/* Same visual viewport and pointer decision as GameUI. Keep selector specificity unchanged. */
+:where(html[data-touch-windows]) {
   .modal-backdrop.mc-backdrop {
-    align-items: center;
+    --window-width: calc(var(--app-width, 100vw) - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    --window-height: calc(var(--app-height, 100dvh) - 8px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    grid-template-columns: minmax(0, 1fr);
     padding:
       max(4px, env(safe-area-inset-top))
       max(4px, env(safe-area-inset-right))
@@ -8715,19 +8720,32 @@ textarea,
       max(4px, env(safe-area-inset-left));
   }
 
-  .modal-backdrop.mc-backdrop .mc-panel,
-  .modal-backdrop.mc-backdrop .mc-panel.mc-creative,
-  .modal-backdrop.mc-backdrop .mc-panel.mc-craft-panel {
-    max-height: calc(var(--app-height, 100dvh) - 8px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    overflow: auto;
+  .mc-stage {
+    max-width: 100%;
+  }
+
+  .mc-stage > .mc-close {
+    margin-right: 0;
+  }
+
+  /* Menus already scroll their body under fixed controls. Other panels own the scroll. */
+  .modal-backdrop.mc-backdrop .mc-panel {
+    max-height: var(--window-height);
     overscroll-behavior: contain;
-    -webkit-overflow-scrolling: touch;
+  }
+
+  .modal-backdrop.mc-backdrop .mc-panel:not(.mc-menu-panel) {
+    min-width: 0;
+    overflow: auto;
+  }
+
+  .mc-panel.mc-menu-panel {
+    width: min(680px, var(--window-width));
+    max-width: var(--window-width);
   }
 
   .mc-menu-panel:has(.mc-menu-root) {
-    width: min(860px, calc(100vw - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
-    max-width: calc(100vw - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-    max-height: calc(var(--app-height, 100dvh) - 8px);
+    width: min(860px, var(--window-width));
     padding: 8px 10px 10px;
     overflow: hidden;
   }
@@ -8784,11 +8802,7 @@ textarea,
 
   .mc-panel.mc-ah-wide {
     position: relative;
-    display: flex;
-    flex-direction: column;
     padding: 8px 10px;
-    overflow: hidden;
-    max-height: calc(var(--app-height, 100dvh) - 8px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
 
   .mc-panel.mc-ah-wide .mc-ah-back-row {
@@ -8799,37 +8813,16 @@ textarea,
     margin: 0;
   }
 
-  .mc-ah-tabs {
-    margin-left: 52px;
-  }
-
-  .mc-ah-body.mc-ah-market {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .mc-ah-layout {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-height: 0;
-    gap: 6px;
-    overflow: hidden;
-  }
-
+  .mc-ah-body.mc-ah-market,
+  .mc-ah-layout,
   .mc-ah-main {
     display: flex;
-    flex: 1 1 auto;
     flex-direction: column;
-    min-height: 0;
     gap: 4px;
-    overflow: hidden;
   }
 
   .mc-ah-tabs {
+    margin-left: 52px;
     flex: none;
     gap: 4px;
     margin-bottom: 4px;
@@ -8884,27 +8877,34 @@ textarea,
     font-size: 16px;
   }
 
-  .mc-ah-body.mc-ah-market,
-  .mc-ah-layout,
-  .mc-ah-main {
-    gap: 4px;
+  /* The grid owns the pitch. Cells and their buttons fill the same square. */
+  .mc-ah-body .mc-grid-9 {
+    width: 100%;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
   }
 
   .mc-panel.mc-ah-wide .mc-ah-slots {
-    flex: none;
-    width: max-content;
-    max-width: 100%;
+    width: min(100%, calc(9 * 56px));
+    min-width: calc(9 * var(--touch-target));
     margin-inline: auto;
-    grid-template-columns: repeat(9, 56px);
   }
 
-  .mc-panel.mc-ah-wide .mc-ah-cell,
-  .mc-panel.mc-ah-wide .mc-ah-slots .mc-slot {
-    width: 56px;
-    height: 56px;
+  /* Auction cells respond to clicks. Keep inventory drag rules out of this scroll area. */
+  .mc-ah-body [data-slot] {
+    touch-action: pan-x pan-y;
+  }
+
+  .mc-ah-body .mc-grid-9 > *,
+  .mc-ah-body .mc-grid-9 .mc-slot {
+    width: 100%;
     max-width: none;
+    height: auto;
     max-height: none;
-    aspect-ratio: auto;
+    aspect-ratio: 1;
+  }
+
+  .mc-ah-detail {
+    overflow-wrap: anywhere;
   }
 
   .mc-ah-detail,
@@ -8923,11 +8923,6 @@ textarea,
     min-height: 40px;
   }
 
-  .mc-menu-panel:not(:has(.mc-menu-root)) {
-    width: min(680px, calc(100vw - 12px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
-    max-width: calc(100vw - 12px);
-  }
-
   .mc-trade-body {
     gap: 4px;
     padding-top: 4px;
@@ -8938,8 +8933,9 @@ textarea,
   }
 
   .mc-trade-grid {
-    grid-template-columns: repeat(3, 44px);
-    grid-template-rows: repeat(2, 44px);
+    --mc-slot: var(--touch-target);
+    grid-template-columns: repeat(3, var(--mc-slot));
+    grid-template-rows: repeat(2, var(--mc-slot));
     gap: 4px;
   }
 
@@ -8966,8 +8962,7 @@ textarea,
   }
 
   .mc-panel:has([data-ah-screen]):not(.mc-ah-wide) {
-    width: min(620px, calc(100vw - 68px));
-    max-width: calc(100vw - 68px);
+    width: min(620px, var(--window-width));
     padding: 10px 12px 12px;
   }
 
@@ -8979,27 +8974,21 @@ textarea,
     line-height: 1.25;
   }
 
-  .mc-panel:has([data-ah-screen]):not(.mc-ah-wide) .mc-grid-9 {
-    width: 100%;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
-  }
-
-  .mc-panel:has([data-ah-screen]):not(.mc-ah-wide) .mc-grid-9 > *,
-  .mc-panel:has([data-ah-screen]):not(.mc-ah-wide) .mc-grid-9 .mc-slot,
-  .mc-panel:has([data-ah-screen]):not(.mc-ah-wide) .mc-ah-center .mc-slot,
-  .mc-panel:has([data-ah-screen]):not(.mc-ah-wide) .mc-ah-amount .mc-slot {
-    width: 100%;
-    max-width: none;
-    height: auto;
-    max-height: none;
-    aspect-ratio: 1;
-  }
-
   .mc-panel:has([data-ah-screen]):not(.mc-ah-wide) .mc-ah-amount .mc-slot,
   .mc-panel:has([data-ah-screen]):not(.mc-ah-wide) .mc-ah-center .mc-slot {
     width: 64px;
     height: 64px;
+    max-width: none;
+    max-height: none;
     flex: none;
+  }
+
+  .mc-ah-actions .mc-ah-btn:not(.mc-ah-btn-2line, .mc-clan-btn-2line) {
+    height: auto;
+    padding-inline: min(5%, calc(8px * var(--mc-ui-scale)));
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
   }
 
   .mc-ah-actions .mc-ah-btn,
@@ -9007,6 +8996,38 @@ textarea,
   .mc-creative-tabs button,
   #chat.open #chat-input {
     min-height: 40px;
+  }
+
+  /* An unbroken display name must not expand the track shared by the composer. */
+  .mc-menu-panel-chat .mc-friend-chat {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mc-friend-row .mc-player-name {
+    max-width: 100%;
+  }
+
+  .mc-menu-panel-chat:has(.mc-friend-chat-compose) {
+    padding-bottom: 6px;
+  }
+
+  .mc-menu-panel-chat .mc-friend-chat:has(.mc-friend-chat-compose) {
+    gap: 4px;
+    grid-template-rows: auto auto minmax(20px, 1fr) auto;
+  }
+
+  .mc-friend-chat-status {
+    padding-inline: max(48px, calc(28px * var(--mc-ui-scale)));
+  }
+
+  .mc-panel :is(input, textarea) {
+    min-width: 0;
+    scroll-margin-block: 4px;
+  }
+
+  .mc-panel .mc-ah-message,
+  .mc-menu-panel .mc-menu-empty {
+    overflow-wrap: anywhere;
   }
 
   .mc-menu-panel input[type="text"],

@@ -1,10 +1,11 @@
 import { HUD_CLUSTER_SCALE, HUD_DESKTOP_SCALE_MAX, HUD_HOTBAR_SLOT_SIZE_PX, HUD_PLAY_INFO_SCALE } from './hudStatusLayout';
 import { isCoarsePointerMedia } from '../input/pointerLock';
+import { usesTouchWindowScale } from './containerTheme';
 import { viewportMetrics } from './visualViewport';
 
 /**
- * One knob for the whole interface.
- * 1 matches the look at 100% browser zoom. A future settings slider multiplies this.
+ * Base multiplier for compensated lengths. Fixed touch targets and the fluid
+ * main menu have separate constraints. 1 preserves the authored size at 100% zoom.
  */
 export const UI_BASE_SCALE = 1;
 
@@ -22,10 +23,13 @@ export interface ZoomSample {
   readonly devicePixelRatio: number;
   readonly innerWidth: number;
   readonly outerWidth: number;
+  readonly embedded?: boolean;
 }
 
 export interface InterfaceField {
   readonly browserZoom: number;
+  readonly coarse: boolean;
+  readonly touchWindows: boolean;
   /** CSS pixels of the visual viewport, after browser zoom. */
   readonly cssWidth: number;
   readonly cssHeight: number;
@@ -41,15 +45,14 @@ export interface InterfaceField {
  * `devicePixelRatio` also contains the display and Windows scale, so it is not
  * used as the zoom. The window frame is in zoom-stable DIPs and the layout
  * width is in zoomed CSS pixels; their ratio snaps to a real browser step.
- * A cross-origin iframe hides `outerWidth`. That case stays at 1 rather than
- * guessing a retina display is 200% zoom.
+ * An iframe can expose the host window width. Its ratio to the game width
+ * measures the embed layout and cannot identify page zoom.
  */
 export function readBrowserZoom(sample: ZoomSample): number {
+  if (sample.embedded) return 1;
   const dpr = sample.devicePixelRatio > 0 && Number.isFinite(sample.devicePixelRatio) ? sample.devicePixelRatio : 1;
   const inner = sample.innerWidth > 0 && Number.isFinite(sample.innerWidth) ? sample.innerWidth : 0;
   const outer = sample.outerWidth > 0 && Number.isFinite(sample.outerWidth) ? sample.outerWidth : 0;
-  // A cross-origin iframe reports outerWidth equal to innerWidth. Fullscreen at
-  // 100% zoom is the same. Zoom-out makes innerWidth larger than outerWidth.
   if (inner <= 0 || outer <= 0 || Math.abs(outer - inner) < 8) return 1;
   let bestZoom: number = 1;
   let bestScore = Infinity;
@@ -76,10 +79,12 @@ function displayDistance(base: number): number {
   return best;
 }
 
-export function interfaceField(cssWidth: number, cssHeight: number, browserZoom: number): InterfaceField {
+export function interfaceField(cssWidth: number, cssHeight: number, browserZoom: number, coarse = false): InterfaceField {
   const zoom = browserZoom > 0 && Number.isFinite(browserZoom) ? browserZoom : 1;
   return {
     browserZoom: zoom,
+    coarse,
+    touchWindows: usesTouchWindowScale(coarse, cssWidth * zoom, cssHeight * zoom),
     cssWidth,
     cssHeight,
     fieldWidth: cssWidth * zoom,
@@ -116,23 +121,22 @@ export function readLiveZoomSample(): ZoomSample {
     devicePixelRatio: window.devicePixelRatio || 1,
     innerWidth: window.innerWidth || 1,
     outerWidth: window.outerWidth || 0,
+    embedded: window.self !== window.top,
   };
 }
 
 export function readLiveInterfaceField(): InterfaceField {
   const css = viewportMetrics();
-  return interfaceField(css.width, css.height, readBrowserZoom(readLiveZoomSample()));
+  return interfaceField(css.width, css.height, readBrowserZoom(readLiveZoomSample()), isCoarsePointerMedia());
 }
 
 /** Writes the shared variables. A coarse pointer at 100% zoom keeps the touch stylesheet. */
-export function applyInterfaceScale(hud: HTMLElement | null = null): number {
-  const css = viewportMetrics();
-  const zoom = readBrowserZoom(readLiveZoomSample());
-  const coarse = isCoarsePointerMedia();
-  const scale = compensatedHudScale(css.width, css.height, zoom, coarse);
-  const comp = interfaceField(css.width, css.height, zoom).cssComp;
+export function applyInterfaceScale(hud: HTMLElement | null = null, field = readLiveInterfaceField()): number {
+  const { browserZoom: zoom, cssComp: comp, coarse } = field;
+  const scale = resolveHudScale(field.fieldWidth, field.fieldHeight, coarse) * comp;
   if (typeof document !== 'undefined') {
     const root = document.documentElement;
+    root.toggleAttribute('data-touch-windows', field.touchWindows);
     root.style.setProperty('--ui-browser-zoom', String(zoom));
     root.style.setProperty('--ui-css-comp', comp.toFixed(4));
     root.style.setProperty('--ui-base-scale', String(UI_BASE_SCALE));
