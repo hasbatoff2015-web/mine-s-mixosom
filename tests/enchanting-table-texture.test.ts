@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { inflateSync } from 'node:zlib';
+// @ts-expect-error Shared build-time PNG decoder has no TypeScript declarations.
+import { decodeRgbaPng } from '../scripts/png-rgba.mjs';
 import { describe, expect, it } from 'vitest';
 import { BlockId } from '../src/blocks/types';
 import { getBlockDefinition } from '../src/blocks/registry';
@@ -8,65 +9,23 @@ import { getBlockDefinition } from '../src/blocks/registry';
 const SIDE = 'public/textures/block/enchanting_table_side.png';
 const TOP = 'public/textures/block/enchanting_table_top.png';
 const BOTTOM = 'public/textures/block/enchanting_table_bottom.png';
-const KEPT_ROWS = 'e4903e07929b67407d8bac24d7a684c660984569669530e93c6f54e1fff816b3';
+const INGOT = 'public/textures/item/mithrite_ingot.png';
 
-function decodeIndexed8(bytes: Buffer): { width: number; height: number; indices: Buffer; alpha: Uint8Array } {
-  if (bytes.readUInt32BE(16) === 0) throw new Error('empty png');
-  const width = bytes.readUInt32BE(16);
-  const height = bytes.readUInt32BE(20);
-  expect(bytes[24]).toBe(8);
-  expect(bytes[25]).toBe(3);
-  const idat: Buffer[] = [];
-  let trns = Buffer.alloc(0);
-  for (let offset = 8; offset < bytes.length;) {
-    const size = bytes.readUInt32BE(offset);
-    const type = bytes.toString('ascii', offset + 4, offset + 8);
-    const data = bytes.subarray(offset + 8, offset + 8 + size);
-    if (type === 'tRNS') trns = Buffer.from(data);
-    if (type === 'IDAT') idat.push(Buffer.from(data));
-    offset += size + 12;
-  }
-  const raw = inflateSync(Buffer.concat(idat));
-  const indices = Buffer.alloc(width * height);
-  for (let y = 0; y < height; y += 1) {
-    const filter = raw[y * (width + 1)];
-    for (let x = 0; x < width; x += 1) {
-      const i = y * width + x;
-      const left = x > 0 ? indices[i - 1]! : 0;
-      const up = y > 0 ? indices[i - width]! : 0;
-      const upperLeft = y > 0 && x > 0 ? indices[i - width - 1]! : 0;
-      const estimate = left + up - upperLeft;
-      const predictor = filter === 0 ? 0
-        : filter === 1 ? left
-          : filter === 2 ? up
-            : filter === 3 ? Math.floor((left + up) / 2)
-              : Math.abs(estimate - left) <= Math.abs(estimate - up)
-                && Math.abs(estimate - left) <= Math.abs(estimate - upperLeft) ? left
-                : Math.abs(estimate - up) <= Math.abs(estimate - upperLeft) ? up
-                  : upperLeft;
-      indices[i] = (raw[y * (width + 1) + 1 + x]! + predictor) & 255;
-    }
-  }
-  const alpha = new Uint8Array(256).fill(255);
-  for (let index = 0; index < trns.length; index += 1) alpha[index] = trns[index]!;
-  return { width, height, indices, alpha };
-}
-
-describe('enchanting table side texture', () => {
-  it('keeps the original transparent cap and the painted lower rows', () => {
-    const side = decodeIndexed8(readFileSync(SIDE));
-    expect(side.width).toBe(32);
-    expect(side.height).toBe(32);
-    for (let y = 0; y < 8; y += 1) {
-      for (let x = 0; x < side.width; x += 1) {
-        expect(side.alpha[side.indices[y * side.width + x]!]).toBe(0);
-      }
-    }
-    expect(createHash('sha256').update(side.indices.subarray(8 * side.width)).digest('hex')).toBe(KEPT_ROWS);
-    expect(createHash('sha256').update(readFileSync(TOP)).digest('hex'))
-      .toBe('627b644ec31566578b47d0ea4006b713a0f65d5d3ae8b68cf92e2b2f54e91cfb');
-    expect(createHash('sha256').update(readFileSync(BOTTOM)).digest('hex'))
-      .toBe('99786c5049d698eff2bb5617be72b26c9b5aada4d54aa52705482a778b04bb81');
+describe('enchanting textures', () => {
+  it.each([
+    [TOP, 'f9b4311ba1a378c00cd13e10378e4c6eebf068ce26abd37fca57360e5df1273c'],
+    [SIDE, '8f8addc76fd47478546a8b123be423daf36c606a580c70767f2213d7bb7aefcb'],
+    [BOTTOM, '829ccb0ac30fd7e2bf6a17775226940058d3ad611056b15e5df020d46179ebbf'],
+    [INGOT, '7bcb843cc9869f48482ec18902de60ec31b8bc11da66f2098addbfcc6a8dc2ac'],
+  ])('preserves the supplied 32px texture and table alpha mask for %s', (path, hash) => {
+    const bytes = readFileSync(path);
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(hash);
+    const { width, height, data } = decodeRgbaPng(bytes);
+    expect([width, height]).toEqual([32, 32]);
+    if (path === INGOT) return;
+    const alpha = Buffer.alloc(width * height, 255);
+    if (path === SIDE) alpha.fill(0, 0, 8 * width);
+    expect(data.filter((_: number, i: number) => i % 4 === 3)).toEqual(alpha);
   });
 
   it('keeps the table opaque with the original face textures', () => {

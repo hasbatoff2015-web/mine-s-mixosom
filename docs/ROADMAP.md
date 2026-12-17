@@ -3,7 +3,7 @@
 ## 2026-12-02: Enchanting table
 
 - [x] One `metadata.enchantment` id per item. No levels, books, anvil, or bookshelves.
-- [x] Shapeless table recipe: 2 diamonds, 5 enchantment shards, 5 obsidian.
+- [x] Shapeless table recipe: 1 mithrite ingot (smelt one mythril ore), 5 enchantment shards, 5 obsidian.
 - [x] Server transaction spends shards and flowers and writes the enchantment. Replay of the same request does not spend again.
 - [x] Durability, sharpness, fire aspect, efficiency, magnetism, protection, and fireproofing change the existing combat, mining, and damage paths.
 - [ ] Draft PR is based on the open Nether branch. Not merged. Production is unchanged.
@@ -129,7 +129,7 @@
 
 ## 2026-10-12: Stage 3C valuable resource quantities
 
-- [x] Diamond, gold ingot, ruby ingot, titanium ingot, and iron ingot quantities are counted from the same physical holders as Stage 3B.
+- [x] Diamond, gold ingot, ruby ingot, titanium ingot, mithrite ingot, and iron ingot quantities are counted from the same physical holders as Stage 3B.
 - [x] The first observation is a baseline. Mining, grants, Creative, boss loot, event-chest loot, smelting, and crafting explain later changes.
 - [x] Transfers, auction delivery, trade, and settlement return do not mint. An unexplained increase is stored and does not delete items.
 - [x] A refused craft, a partial Shift-craft, a cancelled block drop, and a recovered buyer sale match the committed quantities.

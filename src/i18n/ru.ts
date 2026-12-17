@@ -149,6 +149,7 @@ export const RU_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   diamond: 'Алмаз',
   ruby_ingot: 'Рубиновый слиток',
   titanium_ingot: 'Титановый слиток',
+  mithrite_ingot: 'Мифритовый слиток',
   redstone_dust: 'Редстоуновая пыль',
   flint: 'Кремень',
   clay_ball: 'Комок глины',

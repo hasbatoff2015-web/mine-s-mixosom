@@ -112,6 +112,37 @@ describe('craft_recipe protocol and authority', () => {
     expect(joined.player.inventory.serialize()).toEqual(before);
   });
 
+  it('rejects the old diamond recipe and charges exactly one table per request', async () => {
+    const dir = await tempDir();
+    dirs.push(dir);
+    const world = new WorldInstance(testConfig(dir));
+    worlds.push(world);
+    await world.initialize();
+    const joined = world.join({ sink: new MemorySink(), name: 'Enchanter' });
+    if ('error' in joined) throw new Error(joined.error);
+    const { inventory } = joined.player;
+    inventory.clear();
+    inventory.addItem('diamond', 2);
+    inventory.addItem('obsidian', 5);
+    inventory.addItem('enchantment_shard', 5);
+    const craft = () => world.applyInventoryAction(joined.player, {
+      type: 'inventory_action', action: 'craft_recipe', recipeId: 'enchanting_table',
+    });
+    const before = inventory.serialize();
+    craft();
+    expect(inventory.serialize()).toEqual(before);
+
+    inventory.addItem('mithrite_ingot', 1);
+    craft();
+    expect(inventory.count('enchanting_table')).toBe(1);
+    expect(inventory.count('diamond')).toBe(2);
+    for (const id of ['mithrite_ingot', 'obsidian', 'enchantment_shard']) {
+      expect(inventory.count(id)).toBe(0);
+    }
+    craft();
+    expect(inventory.count('enchanting_table')).toBe(1);
+  });
+
   it('does not consume ingredients when the result cannot fully fit', async () => {
     const dir = await tempDir();
     dirs.push(dir);

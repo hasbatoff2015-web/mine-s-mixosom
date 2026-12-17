@@ -113,6 +113,7 @@ export const ItemId = Object.freeze({
   Diamond: 'diamond',
   RubyIngot: 'ruby_ingot',
   TitaniumIngot: 'titanium_ingot',
+  MithriteIngot: 'mithrite_ingot',
   RedstoneDust: 'redstone_dust',
   Flint: 'flint',
   ClayBall: 'clay_ball',

@@ -223,9 +223,9 @@ describe('harvest magnetism', () => {
 });
 
 describe('enchanting table recipe and transaction', () => {
-  it('crafts one table from two diamonds, five shards and five obsidian', () => {
+  it('crafts one table from one mithrite ingot, five shards and five obsidian', () => {
     const grid = [
-      createItemStack(ItemId.Diamond, 2),
+      createItemStack(ItemId.MithriteIngot),
       createItemStack(ItemId.EnchantmentShard, 5),
       createItemStack('obsidian', 5),
       null, null, null, null, null, null,
@@ -233,9 +233,9 @@ describe('enchanting table recipe and transaction', () => {
     const match = matchCraftingRecipe(grid, 3, 3);
     expect(match?.recipe.id).toBe('enchanting_table');
     expect(match?.output).toMatchObject({ itemId: 'enchanting_table', count: 1 });
-    expect(match?.consumption.slice(0, 3)).toEqual([2, 5, 5]);
+    expect(match?.consumption.slice(0, 3)).toEqual([1, 5, 5]);
     expect(matchCraftingRecipe([
-      createItemStack(ItemId.Diamond, 2),
+      createItemStack(ItemId.MithriteIngot),
       createItemStack(ItemId.EnchantmentShard, 4),
       createItemStack('obsidian', 5),
       null, null, null, null, null, null,
