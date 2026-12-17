@@ -3,6 +3,7 @@ import { MAX_WORLD_Y, MIN_WORLD_Y } from '../core/constants';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import type { VoxelWorld } from '../world/World';
 import { moveVoxelBody } from './voxelPhysics';
+import { pickSafeDirection } from './mobRoute';
 import { clampHorizontalCenterToWorldBorder } from '../world/worldBorder';
 import { findSafePetTeleport } from './petTeleport';
 import {
@@ -38,6 +39,10 @@ export interface CosmeticFlightBody {
   cosmeticAnchorY?: number;
   cosmeticAnchorZ?: number;
   readonly definition: { readonly width: number; readonly height: number };
+  routeCooldown?: number;
+  routeX?: number;
+  routeZ?: number;
+  routeValid?: boolean;
 }
 
 export interface CosmeticStepResult {
@@ -346,10 +351,36 @@ export function stepMiniCreeperFollow(
   if (distance > 8) maxSpeed = 8;
   else if (distance > 4.5) maxSpeed = 6.4;
   const desired = Math.min(maxSpeed, Math.max(0, distance - MINI_CREEPER_STOP_DISTANCE) * 3.1);
-  const scale = distance > 1e-4 ? desired / distance : 0;
+  const shape = { width: body.definition.width, height: body.definition.height };
+  const desiredX = dx;
+  const desiredZ = dz;
+  let steerX = desiredX;
+  let steerZ = desiredZ;
+  const aligned = body.routeValid === true
+    && ((body.routeX ?? 0) * desiredX + (body.routeZ ?? 0) * desiredZ) > 0;
+  if ((body.routeCooldown ?? 0) > 0 && aligned) {
+    steerX = body.routeX ?? desiredX;
+    steerZ = body.routeZ ?? desiredZ;
+  } else {
+    const picked = pickSafeDirection(world, body.position, shape, desiredX, desiredZ);
+    body.routeCooldown = 0.45;
+    if (!picked) {
+      body.routeValid = false;
+      body.velocity.x = 0;
+      body.velocity.z = 0;
+      body.locomotionSpeed = 0;
+      return { teleported: false };
+    }
+    body.routeX = picked.x;
+    body.routeZ = picked.z;
+    body.routeValid = true;
+    steerX = picked.x;
+    steerZ = picked.z;
+  }
+  const safeLength = Math.hypot(steerX, steerZ) || 1;
   const accel = 28 * delta;
-  body.velocity.x = approach(body.velocity.x, dx * scale, accel);
-  body.velocity.z = approach(body.velocity.z, dz * scale, accel);
+  body.velocity.x = approach(body.velocity.x, (steerX / safeLength) * desired, accel);
+  body.velocity.z = approach(body.velocity.z, (steerZ / safeLength) * desired, accel);
   body.locomotionSpeed = desired;
   body.facingYaw = approachAngle(body.facingYaw, Math.atan2(body.velocity.x, body.velocity.z) + Math.PI, 7 * delta);
   return { teleported: false };

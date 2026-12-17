@@ -9,6 +9,16 @@ import {
   type ItemStack,
 } from '../../src/inventory';
 import { getItemDefinition } from '../../src/items';
+import {
+  AUCTION_CATEGORIES,
+  auctionCategoryOf,
+  auctionUnitPrice,
+  formatAuctionUnitPrice,
+  isAuctionCategoryId,
+  isAuctionSortId,
+  type AuctionCategoryId,
+  type AuctionSortId,
+} from '../../src/items/auctionCategories';
 import type { NetworkAuctionHistoryRow, NetworkAuctionListing, ServerAuctionMessage } from '../../shared/protocol';
 import {
   AUCTION_HISTORY_UI_LIMIT,
@@ -55,6 +65,7 @@ export type AuctionScreen =
   | 'manage'
   | 'claim'
   | 'relist'
+  | 'history'
   | 'closed';
 
 export interface AuctionListing {
@@ -110,6 +121,8 @@ export interface AuctionQuery {
   readonly page?: number;
   readonly pageSize?: number;
   readonly excludeSellerId?: string;
+  readonly category?: AuctionCategoryId;
+  readonly sort?: AuctionSortId;
 }
 
 export interface AuctionPage {
@@ -123,6 +136,12 @@ export interface AuctionSession {
   screen: AuctionScreen;
   search: string;
   page: number;
+  category: AuctionCategoryId;
+  sort: AuctionSortId;
+  historyFilter: 'all' | 'buy' | 'sell';
+  /** Latest catalog request the client has sent. Older replies must not win. */
+  viewSeq?: number;
+  listingLimit?: number;
   listingId?: string;
   slot?: number;
   expectedItem?: ItemStack;
@@ -179,6 +198,17 @@ export function auctionPriceError(raw: string | number | undefined): string | un
   if (isAuctionPriceEmpty(raw)) return AUCTION_PRICE_EMPTY_ERROR;
   if (parseAuctionPrice(raw) !== undefined) return undefined;
   return AUCTION_PRICE_RANGE_ERROR;
+}
+
+function compareAuctionListings(sort: AuctionSortId) {
+  return (a: AuctionListing, b: AuctionListing): number => {
+    if (sort === 'oldest') return a.createdAt - b.createdAt || a.listingId.localeCompare(b.listingId);
+    if (sort === 'price_asc' || sort === 'price_desc') {
+      const delta = auctionUnitPrice(a.price, a.item.count) - auctionUnitPrice(b.price, b.item.count);
+      if (delta !== 0) return sort === 'price_asc' ? delta : -delta;
+    }
+    return b.createdAt - a.createdAt || a.listingId.localeCompare(b.listingId);
+  };
 }
 
 export function itemSearchText(stack: ItemStack): string {
@@ -255,14 +285,22 @@ function jsonSame(left: unknown, right: unknown): boolean {
   return true;
 }
 
-export function listingTooltip(listing: AuctionListing, now: number): string {
-  const name = getItemDefinition(listing.item.itemId).name;
+export function listingTooltip(listing: AuctionListing, now: number, own = false): string {
+  const definition = getItemDefinition(listing.item.itemId);
+  const name = definition.name;
   const remaining = listing.expiresAt - now;
   const lines = [
     name,
+    `${listing.item.count} шт.`,
     `Цена: ${formatMegacoins(listing.price)}`,
+    `За штуку: ${formatAuctionUnitPrice(listing.price, listing.item.count)}`,
     `Продавец: ${listing.sellerName}`,
   ];
+  if (own) lines.push('Ваш лот');
+  const maxDurability = 'durability' in definition ? definition.durability : undefined;
+  if (listing.item.durability !== undefined && typeof maxDurability === 'number' && maxDurability > 0) {
+    lines.push(`Прочность: ${listing.item.durability}/${maxDurability}`);
+  }
   if (listing.status === 'ACTIVE') lines.push(`Осталось: ${formatRemaining(remaining)}`);
   else if (listing.status === 'EXPIRED') lines.push('Срок истёк');
   else if (listing.status === 'CANCELLED') lines.push('Товар снят с продажи');
@@ -390,7 +428,16 @@ export class AuctionService {
   session(playerId: string): AuctionSession {
     const existing = this.sessions.get(playerId);
     if (existing) return existing;
-    const created: AuctionSession = { screen: 'closed', search: '', page: 1, priceText: '' };
+    const created: AuctionSession = {
+      screen: 'closed',
+      search: '',
+      page: 1,
+      category: 'all',
+      sort: 'newest',
+      historyFilter: 'all',
+      viewSeq: 0,
+      priceText: '',
+    };
     this.sessions.set(playerId, created);
     return created;
   }
@@ -443,6 +490,56 @@ export class AuctionService {
     return session;
   }
 
+  openHistory(playerId: string): AuctionSession {
+    const session = this.session(playerId);
+    session.screen = 'history';
+    session.page = 1;
+    session.listingId = undefined;
+    session.message = undefined;
+    return session;
+  }
+
+  noteViewSeq(playerId: string, viewSeq: number | undefined): void {
+    if (viewSeq === undefined || !Number.isFinite(viewSeq)) return;
+    const session = this.session(playerId);
+    const next = Math.max(0, Math.floor(viewSeq));
+    if (next > (session.viewSeq ?? 0)) session.viewSeq = next;
+  }
+
+  /** True when a later catalog request already moved the session past this reply. */
+  isStaleView(playerId: string, viewSeq: number | undefined): boolean {
+    if (viewSeq === undefined || !Number.isFinite(viewSeq)) return false;
+    return Math.floor(viewSeq) < (this.session(playerId).viewSeq ?? 0);
+  }
+
+  setCategory(playerId: string, category: string): AuctionSession {
+    const session = this.session(playerId);
+    session.category = isAuctionCategoryId(category) ? category : 'all';
+    session.page = 1;
+    if (session.screen !== 'browse') session.screen = 'browse';
+    return session;
+  }
+
+  setSort(playerId: string, sort: string): AuctionSession {
+    const session = this.session(playerId);
+    session.sort = isAuctionSortId(sort) ? sort : 'newest';
+    session.page = 1;
+    if (session.screen !== 'browse') session.screen = 'browse';
+    return session;
+  }
+
+  setHistoryFilter(playerId: string, filter: string): AuctionSession {
+    const session = this.session(playerId);
+    session.historyFilter = filter === 'buy' || filter === 'sell' ? filter : 'all';
+    session.screen = 'history';
+    return session;
+  }
+
+  noteListingLimit(playerId: string, limit: number): void {
+    const session = this.session(playerId);
+    session.listingLimit = Number.isInteger(limit) && limit > 0 ? limit : session.listingLimit;
+  }
+
   setSearch(playerId: string, search: string): AuctionSession {
     const session = this.session(playerId);
     session.search = search;
@@ -484,13 +581,29 @@ export class AuctionService {
     this.expireDue();
     const pageSize = Math.max(1, Math.min(query.pageSize ?? AUCTION_PAGE_SIZE, AUCTION_PAGE_SIZE));
     const search = query.search ?? '';
+    const category = query.category && query.category !== 'all' ? query.category : undefined;
+    const sort = query.sort ?? 'newest';
     const matched = [...this.listings.values()]
       .filter((listing) => listing.status === 'ACTIVE')
       .filter((listing) => listing.expiresAt > this.now())
       .filter((listing) => !query.excludeSellerId || listing.sellerPlayerId !== query.excludeSellerId)
       .filter((listing) => listingMatchesSearch(listing, search))
-      .sort((a, b) => b.createdAt - a.createdAt || a.listingId.localeCompare(b.listingId));
+      .filter((listing) => !category || auctionCategoryOf(listing.item.itemId) === category)
+      .sort(compareAuctionListings(sort));
     return paginate(matched, query.page ?? 1, pageSize);
+  }
+
+  categoryCounts(excludeSellerId?: string): { id: AuctionCategoryId; count: number }[] {
+    this.expireDue();
+    const counts = new Map<AuctionCategoryId, number>(AUCTION_CATEGORIES.map((entry) => [entry.id, 0]));
+    for (const listing of this.listings.values()) {
+      if (listing.status !== 'ACTIVE' || listing.expiresAt <= this.now()) continue;
+      if (excludeSellerId && listing.sellerPlayerId === excludeSellerId) continue;
+      const category = auctionCategoryOf(listing.item.itemId);
+      counts.set('all', (counts.get('all') ?? 0) + 1);
+      counts.set(category, (counts.get(category) ?? 0) + 1);
+    }
+    return AUCTION_CATEGORIES.map((entry) => ({ id: entry.id, count: counts.get(entry.id) ?? 0 }));
   }
 
   queryMine(playerId: string, page = 1): AuctionPage {
@@ -1071,16 +1184,21 @@ export class AuctionService {
     }
   }
 
-  historyRows(playerId: string): NetworkAuctionHistoryRow[] {
+  historyRows(playerId: string, filter: 'all' | 'buy' | 'sell' = 'all'): NetworkAuctionHistoryRow[] {
     this.purgeHistory();
     const now = this.now();
     return this.history
       .filter((entry) => entry.playerId === playerId)
+      .filter((entry) => filter === 'all' || entry.type === filter)
       .sort((a, b) => b.timestamp - a.timestamp || b.id.localeCompare(a.id))
       .slice(0, AUCTION_HISTORY_UI_LIMIT)
       .map((entry) => ({
         id: entry.id,
         kind: entry.type,
+        itemId: entry.itemId,
+        quantity: entry.quantity,
+        totalPrice: entry.totalPrice,
+        unitPrice: auctionUnitPrice(entry.totalPrice, entry.quantity),
         title: auctionHistoryTitle(
           entry.type,
           entry.quantity,
@@ -1144,7 +1262,8 @@ export class AuctionService {
     if (persist) this.persistHistory();
   }
 
-  toNetworkListing(listing: AuctionListing, now = this.now()): NetworkAuctionListing {
+  toNetworkListing(listing: AuctionListing, now = this.now(), viewerId?: string): NetworkAuctionListing {
+    const own = viewerId !== undefined && listing.sellerPlayerId === viewerId;
     return {
       listingId: listing.listingId,
       sellerName: listing.sellerName,
@@ -1156,15 +1275,33 @@ export class AuctionService {
       status: listing.status,
       item: cloneStack(listing.item),
       itemName: getItemDefinition(listing.item.itemId).name,
-      tooltip: listingTooltip(listing, now),
+      tooltip: listingTooltip(listing, now, own),
+      ...(own ? { own: true } : {}),
+    };
+  }
+
+  private marketFields(playerId: string): Pick<
+    ServerAuctionMessage,
+    'balance' | 'listingLimit' | 'activeListingCount' | 'categories' | 'category' | 'sort'
+  > {
+    const session = this.session(playerId);
+    return {
+      balance: this.economy.getBalance(playerId),
+      listingLimit: session.listingLimit,
+      activeListingCount: this.activeCount(playerId),
+      categories: this.categoryCounts(),
+      category: session.category,
+      sort: session.sort,
     };
   }
 
   buildMessage(playerId: string, inventory: Inventory): ServerAuctionMessage {
     const session = this.session(playerId);
-    const withSource = (message: ServerAuctionMessage): ServerAuctionMessage => (
-      session.openedFromMenu ? { ...message, source: 'menu' } : message
-    );
+    const withSource = (message: ServerAuctionMessage): ServerAuctionMessage => ({
+      ...message,
+      ...(session.openedFromMenu ? { source: 'menu' as const } : {}),
+      viewSeq: session.viewSeq ?? 0,
+    });
     if (session.screen === 'closed') {
       return withSource({
         type: 'auction',
@@ -1182,10 +1319,16 @@ export class AuctionService {
       const page = this.queryBrowse({
         search: session.search,
         page: session.page,
-        excludeSellerId: playerId,
+        category: session.category,
+        sort: session.sort,
       });
       session.page = page.page;
       const selected = session.listingId ? this.listings.get(session.listingId) : undefined;
+      const balance = this.economy.getBalance(playerId);
+      const buyPrompt = selected
+        ? `${selected.item.count} шт. · ${formatAuctionUnitPrice(selected.price, selected.item.count)} / шт · всего ${formatMegacoins(selected.price)}`
+          + (balance < selected.price ? '. Недостаточно средств.' : '. Подтвердите покупку.')
+        : '';
       return withSource({
         type: 'auction',
         screen: session.screen === 'buy' && selected ? 'buy' : 'browse',
@@ -1194,15 +1337,33 @@ export class AuctionService {
         page: page.page,
         totalPages: page.totalPages,
         totalCount: page.totalCount,
-        listings: page.listings.map((listing) => this.toNetworkListing(listing, now)),
+        listings: page.listings.map((listing) => this.toNetworkListing(listing, now, playerId)),
+        ...this.marketFields(playerId),
         ...(session.message ? { message: session.message } : {}),
         ...(selected ? {
           selected: {
             listingId: selected.listingId,
             item: cloneStack(selected.item),
-            prompt: `Вы уверены, что хотите купить этот предмет за ${formatMegacoins(selected.price)}?`,
+            prompt: buyPrompt,
           },
         } : {}),
+      });
+    }
+    if (session.screen === 'history') {
+      const history = this.historyRows(playerId, session.historyFilter);
+      return withSource({
+        type: 'auction',
+        screen: 'history',
+        title: 'История',
+        search: '',
+        page: 1,
+        totalPages: 1,
+        totalCount: history.length,
+        listings: [],
+        history,
+        historyFilter: session.historyFilter,
+        ...this.marketFields(playerId),
+        ...(session.message ? { message: session.message } : {}),
       });
     }
     if (session.screen === 'sell-pick' || session.screen === 'sell-confirm') {
@@ -1257,6 +1418,7 @@ export class AuctionService {
         totalPages: page.totalPages,
         totalCount: page.totalCount,
         listings: page.listings.map((listing) => this.toNetworkListing(listing, now)),
+        ...this.marketFields(playerId),
         ...(session.message ? { message: session.message } : {}),
         ...(selected ? {
           selected: {

@@ -562,6 +562,7 @@ export class InputManager {
     this.canvas.addEventListener('contextmenu', (event) => event.preventDefault());
     this.canvas.addEventListener('wheel', (event) => {
       event.preventDefault();
+      if (event.ctrlKey) return;
       const current = Number(this.canvas.dataset.hotbar ?? 0);
       const next = (current + Math.sign(event.deltaY) + 9) % 9;
       this.callbacks.selectHotbar(next);

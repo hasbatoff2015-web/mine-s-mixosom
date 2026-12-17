@@ -3227,6 +3227,14 @@ export class WorldInstance {
       return;
     }
     this.auction.expireDue();
+    this.auction.noteViewSeq(player.id, message.viewSeq);
+    const catalogAction = message.action === 'search'
+      || message.action === 'page'
+      || message.action === 'category'
+      || message.action === 'sort'
+      || message.action === 'history_filter'
+      || message.action === 'tab';
+    if (catalogAction && this.auction.isStaleView(player.id, message.viewSeq)) return;
     const session = this.auction.session(player.id);
     session.message = undefined;
     const action = message.action;
@@ -3243,6 +3251,30 @@ export class WorldInstance {
     }
     if (action === 'page') {
       this.auction.setPage(player.id, message.page ?? session.page);
+      this.flushAuction(player);
+      return;
+    }
+    if (action === 'category') {
+      this.auction.setCategory(player.id, message.category ?? 'all');
+      this.flushAuction(player);
+      return;
+    }
+    if (action === 'sort') {
+      this.auction.setSort(player.id, message.sort ?? 'newest');
+      this.flushAuction(player);
+      return;
+    }
+    if (action === 'history_filter') {
+      this.auction.setHistoryFilter(player.id, message.historyFilter ?? 'all');
+      this.flushAuction(player);
+      return;
+    }
+    if (action === 'tab') {
+      const view = message.view;
+      if (view === 'mine') this.auction.openMine(player.id);
+      else if (view === 'history') this.auction.openHistory(player.id);
+      else if (view === 'sell') this.auction.openSell(player.id);
+      else this.auction.openBrowse(player.id, session.search);
       this.flushAuction(player);
       return;
     }
@@ -3559,6 +3591,7 @@ export class WorldInstance {
   }
 
   private flushAuction(player: ServerPlayer): void {
+    this.auction.noteListingLimit(player.id, this.auctionLimitFor(player));
     this.sendTo(player, this.auction.buildMessage(player.id, player.inventory));
   }
 
@@ -3818,6 +3851,14 @@ export class WorldInstance {
   }
 
   handleTradeAction(player: ServerPlayer, message: ClientTradeActionMessage): void {
+    if (message.tradeId !== undefined && message.tradeId !== this.trade.sessionFor(player.id)?.tradeId) return;
+    if (message.action === 'click_slot') {
+      if (!message.tradeId || !message.button) return;
+      const result = this.trade.clickSlot(player.id, message.tradeId, message.slot, message.tradeSlot, message.button);
+      if (result.ok) this.flushTradeResult(result);
+      else this.flushTrade(player, { message: result.error });
+      return;
+    }
     if (message.action === 'close' || message.action === 'cancel') {
       const result = this.trade.cancel(player.id);
       this.flushTradeResult(result);
@@ -3841,7 +3882,8 @@ export class WorldInstance {
             ? this.trade.ready(player.id)
             : this.trade.accept(player.id, message.clientRequestId);
     const finishTrade = (done: Awaited<typeof result>): void => {
-      this.flushTradeResult(done, done.ok ? undefined : done.error);
+      if (!done.ok && !done.affected?.length) this.flushTrade(player, { message: done.error });
+      else this.flushTradeResult(done, done.ok ? undefined : done.error);
     };
     if (isPromise(result)) {
       this.money.track?.(result.then(finishTrade, () => finishTrade({ ok: false, error: 'Экономика временно недоступна.' })));
@@ -4120,6 +4162,7 @@ export class WorldInstance {
       const partnerId = session.playerA === player.id ? session.playerB : session.playerA;
       this.sendTo(player, {
         ...payload,
+        selectedSlot: player.selectedSlot,
         partnerName: this.players.get(partnerId)?.name
           ?? this.storedPlayers[partnerId]?.name
           ?? this.money.displayName(partnerId),

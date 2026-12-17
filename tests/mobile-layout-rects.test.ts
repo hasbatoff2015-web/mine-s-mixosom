@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { CROUCH_ICON, INVENTORY_ICON, JUMP_ICON } from '../src/input/touchIcons';
 
@@ -222,8 +222,7 @@ async function launchChrome(width: number, height: number, pageUrl: string): Pro
     '--use-gl=angle',
     '--use-angle=swiftshader',
     '--enable-unsafe-swiftshader',
-    // Headless Chrome 148's content height is 87px shorter than --window-size.
-    `--window-size=${width},${height + 87}`,
+    `--window-size=${width},${height}`,
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${userData}`,
     '--no-first-run',
@@ -245,6 +244,8 @@ async function launchChrome(width: number, height: number, pageUrl: string): Pro
   const cdp = new Cdp(socket);
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
+  // Window decorations vary by Chromium build. Set the actual CSS viewport explicitly.
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
   await cdp.send('Page.navigate', { url: pageUrl });
   return { chrome, socket, cdp, userData };
@@ -254,11 +255,11 @@ describe('coarse mobile layout rects', () => {
   let server: Server | undefined;
   const chromeJobs: Array<{ chrome: ChildProcess; userData: string }> = [];
 
-  afterAll(async () => {
+  afterEach(async () => {
     server?.close();
     for (const job of chromeJobs) job.chrome.kill();
     await new Promise((resolve) => setTimeout(resolve, 250));
-    for (const job of chromeJobs) {
+    for (const job of chromeJobs.splice(0)) {
       try {
         rmSync(job.userData, { recursive: true, force: true });
       } catch {
@@ -362,6 +363,99 @@ describe('coarse mobile layout rects', () => {
     assertStack(landscape, 38, 72, 124, 34, 48);
   }, 90_000);
 
+  it('keeps touch auction and chat inputs reachable across resizes and keyboard changes', async () => {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({ server: { host: '127.0.0.1', port: 0, hmr: false } });
+    try {
+      await vite.listen();
+      const url = vite.resolvedUrls!.local[0]!;
+      const launched = await launchChrome(568, 320, 'about:blank');
+      chromeJobs.push(launched);
+      const { cdp } = launched;
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 568, height: 320, deviceScaleFactor: 2, mobile: true });
+      await cdp.send('Page.navigate', { url: url + '?qaUi=auction' });
+      const probe = await cdp.send('Runtime.evaluate', {
+        awaitPromise: true,
+        returnByValue: true,
+        expression: `(async () => {
+          for (let i = 0; i < 200 && !document.querySelector('[data-ah-search]'); i++) {
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          window.searchField = document.querySelector('[data-ah-search]');
+          window.searchField.focus();
+          window.searchField.value = 'дуб';
+          await document.fonts.ready;
+          return true;
+        })()`,
+      });
+      expect(probe.exceptionDetails).toBeUndefined();
+      for (const [width, height] of [[568, 320], [640, 360], [852, 393], [852, 154], [1024, 519], [1024, 520], [1024, 521], [1024, 640], [1024, 768]] as const) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+        const result = await cdp.send('Runtime.evaluate', {
+          awaitPromise: true,
+          returnByValue: true,
+          expression: `(async () => {
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const panel = document.querySelector('.mc-ah-wide');
+            const main = panel.querySelector('.mc-ah-main');
+            const slots = [...panel.querySelectorAll('.mc-ah-cell .mc-slot')];
+            const box = panel.getBoundingClientRect();
+            const fits = slots.every(slot => {
+              const r = slot.getBoundingClientRect();
+              return r.left >= box.left && r.right <= box.right && r.width >= (innerWidth >= 852 ? 55.9 : 44) && Math.abs(r.width - r.height) < 1;
+            });
+            panel.scrollTop = panel.scrollHeight;
+            const bottom = main.querySelector('.mc-ah-detail').getBoundingClientRect().bottom;
+            panel.scrollTop = 0;
+            return {
+              count: slots.length, fits, reachable: bottom <= box.bottom + 1 && main.scrollHeight <= main.clientHeight + 1,
+              focused: document.activeElement === window.searchField && window.searchField.value === 'дуб',
+              scrollable: getComputedStyle(slots[0]).touchAction !== 'none',
+              close: document.querySelector('.mc-stage > .mc-close').getBoundingClientRect().right <= innerWidth,
+            };
+          })()`,
+        });
+        expect((result.result as { value: unknown }).value, `${width}x${height}`).toEqual({
+          count: 27, fits: true, reachable: true, focused: true, scrollable: true, close: true,
+        });
+      }
+      await cdp.send('Page.navigate', { url: url + '?qaUi=menu-friend-chat' });
+      const chat = await cdp.send('Runtime.evaluate', {
+        awaitPromise: true,
+        returnByValue: true,
+        expression: `(async () => {
+          const field = '[data-friend-chat-input]';
+          for (let i = 0; i < 200 && !document.querySelector(field); i++) {
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          const input = document.querySelector(field);
+          const title = document.querySelector('.mc-friend-chat-head .mc-menu-heading');
+          title.textContent = 'ДлинноеИмя'.repeat(20);
+          input.value = 'Сообщение'.repeat(12);
+          input.focus();
+          await document.fonts.ready;
+          const visible = [];
+          for (const height of [180, 142, 393]) {
+            Object.defineProperty(visualViewport, 'height', { configurable: true, value: height });
+            visualViewport.dispatchEvent(new Event('resize'));
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const reachable = [input, document.querySelector('[data-friend-chat-send]')].every(element => {
+              const r = element.getBoundingClientRect();
+              return r.top >= 0 && r.bottom <= height &&
+                element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+            });
+            visible.push(reachable && document.activeElement === input && input.value === 'Сообщение'.repeat(12));
+          }
+          return visible;
+        })()`,
+      });
+      expect(chat.exceptionDetails).toBeUndefined();
+      expect((chat.result as { value: boolean[] }).value).toEqual([true, true, true]);
+    } finally {
+      await vite.close();
+    }
+  }, 60_000);
+
   it('sizes the creative inventory from the viewport scale alone', async () => {
     server?.close();
     const { containerUiScaleWithClose, MC_CREATIVE_WIDTH, MC_CREATIVE_HEIGHT, MC_SLOT_PITCH } = await import('../src/ui/containerTheme');
@@ -451,10 +545,10 @@ describe('coarse mobile layout rects', () => {
       [1280, 720],
       [1920, 1080],
     ] as const;
+    const launched = await launchChrome(844, 390, 'about:blank');
+    chromeJobs.push(launched);
     for (const screen of ['homes', 'trade', 'root'] as const) {
       for (const [width, height] of viewports) {
-        const launched = await launchChrome(width, height, 'about:blank');
-        chromeJobs.push(launched);
         await launched.cdp.send('Emulation.setDeviceMetricsOverride', {
           width,
           height,
@@ -1516,7 +1610,9 @@ function assertStack(
   expect(layout.jump.right).toBeLessThanOrEqual(layout.viewport.width + 0.5);
   expect(layout.slot.width).toBeGreaterThanOrEqual(minSlot);
   expect(layout.slot.height).toBeGreaterThanOrEqual(minSlot);
-  expect(layout.slot.width).toBeLessThanOrEqual(42.5);
+  const expectedSlot = Math.max(44, Math.min(52, layout.viewport.width * 0.06));
+  expect(layout.slot.width).toBeCloseTo(expectedSlot, 1);
+  expect(layout.slot.height).toBeCloseTo(expectedSlot, 1);
   expect(layout.inventory.width).toBeGreaterThanOrEqual(layout.slot.width - 0.5);
   expect(layout.inventory.height).toBeGreaterThanOrEqual(layout.slot.height - 0.5);
   const rightGap = layout.inventory.left - layout.hotbar.right;
@@ -1545,7 +1641,9 @@ function assertStack(
   expect(rightInset).toBeLessThanOrEqual(rightGapMax);
   expect(layout.crouch.right).toBeLessThanOrEqual(layout.viewport.width - 10);
   expect(layout.viewport.height - layout.crouch.bottom).toBeGreaterThanOrEqual(36);
-  expect(layout.jump.left - layout.inventory.right).toBeGreaterThanOrEqual(20);
+  // These buttons are stacked, so the separation is vertical.
+  expect(layout.inventory.top - layout.jump.bottom).toBeGreaterThanOrEqual(20);
+  expect(layout.inventory.top - layout.crouch.bottom).toBeGreaterThanOrEqual(4);
   expect(layout.effect.bottom).toBeLessThanOrEqual(layout.jump.top + 1);
   expect(overlaps(layout.effect, layout.jump)).toBe(false);
   expect(overlaps(layout.effect, layout.crouch)).toBe(false);

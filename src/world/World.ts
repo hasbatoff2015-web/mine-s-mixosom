@@ -78,6 +78,16 @@ export interface VoxelRaycastOptions {
   readonly stopOnLiquids?: boolean;
   /** Selection is player targeting; collision is projectile/physics blocking. */
   readonly geometry?: 'selection' | 'collision';
+  /**
+   * When false, missing chunks are read with getBlock(..., false) and are not generated.
+   * Default true keeps existing targeting and projectile scans.
+   */
+  readonly generate?: boolean;
+  /**
+   * When true, only opaque blocks and doors stop the ray. Glass, leaves,
+   * plants and other non-occluders stay see-through.
+   */
+  readonly occludersOnly?: boolean;
 }
 
 export interface VoxelHit {
@@ -1598,10 +1608,12 @@ export class VoxelWorld {
     let maxZ = dir.z === 0 ? Infinity : ((stepZ > 0 ? z + 1 : z) - origin.z) / dir.z;
     let distance = 0;
     const geometry = options.geometry ?? 'selection';
+    const generate = options.generate !== false;
     while (distance <= maxDistance) {
-      const block = this.getBlock(x, y, z);
+      const block = this.getBlock(x, y, z, generate);
       const definition = getBlockDefinition(block);
-      if (block !== BlockId.Air && (!definition.liquid || options.stopOnLiquids)) {
+      const occludes = !options.occludersOnly || definition.opaque || definition.renderShape === 'door';
+      if (occludes && block !== BlockId.Air && (!definition.liquid || options.stopOnLiquids)) {
         const hit = this.hitVoxelBoxes(origin, dir, x, y, z, block, maxDistance, definition.liquid === true, geometry);
         if (hit) return hit;
       }

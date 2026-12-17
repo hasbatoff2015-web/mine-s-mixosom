@@ -31,7 +31,7 @@ export function defaultClientSettings(coarsePointer = false): ClientSettings {
     volume: 0.7,
     sensitivity: 0.0022,
     renderDistance: coarsePointer ? 2 : 4,
-    fov: 75,
+    fov: 85,
     clouds: true,
   };
 }

@@ -55,6 +55,47 @@
 - [ ] До допуска 900 пользователей проверить три нагруженных мира с общей БД и реальным каналом. [Повторение](MULTIPLAYER_SCALING.md).
 
 
+## Окно обмена · 2026-12-16
+
+- [x] Выбор количества и ячейки обмена, серверный возврат курсора, проверка сделки через два WebSocket.
+- [ ] Проверка обмена на DEV с сенсорными устройствами и рабочим хранилищем монет.
+
+[Отчёт и проверки](reports/2026-12-16_trade-window.md)
+
+## 2026-12-16 · Touch layout
+
+- [x] Remove the 520 px switch for landscape touch panels and measure space beside the hotbar and offhand.
+- [x] Test long names and focused fields with reduced visual viewport height.
+- [ ] Check native keyboards, touch ergonomics and the actual Yandex Games host on DEV.
+
+
+## 2026-12-15 · Responsive UI experiment
+
+- [x] Share the window layout decision across TypeScript and CSS, ignore host frame width and test the auction through live resizes.
+- [ ] Check the actual Yandex host, mobile keyboard, notches and browser zoom on real devices.
+- [x] Review the 520/521 px touch transition and the space reserved for coordinates and status icons on small screens.
+
+## 2026-12-15: Auction slots, door support power, UI scale
+
+- [x] A lever or button on the block beside a door powers that door. A block farther away does not.
+- [x] `/ah` uses inventory slots, shows the player's own lots, and blocks buying them on the server.
+- [x] Unit price keeps two decimal digits. The lot total stays an integer coin amount.
+- [x] A newer catalog request wins over an older reply.
+- [x] HUD chrome shares `resolveHudScale`. Notices share one stack above the hotbar.
+- [ ] Manual pass on DEV: closed house, diagonal lever, auction on a phone, browser zoom 80–125% and a short window. Not deployed.
+
+## 2026-12-13: Gameplay fixes and auction marketplace
+
+- [x] Hostile mobs acquire a target only with line of sight, keep a short last-seen memory, and drop a chase that makes no progress.
+- [x] Ground mobs and pets avoid lava and pits deeper than one block. Route probes are cached and do not generate chunks.
+- [x] Pressure plates use a hitbox intersection. A player standing on the block above no longer triggers the plate.
+- [x] Oak doors follow levers, buttons, plates, and adjacent redstone dust. Both halves stay together. Manual use remains.
+- [x] Dropped items spin and bob on the client only.
+- [x] Default FOV is 85. Saved values stay.
+- [x] Active water climb settles at 1.32 m/s. Lava and horizontal swim stay.
+- [x] `/ah` catalog, my lots, and personal history use server-side filters. The existing anti-dupe path is unchanged.
+- [ ] Live manual pass of the new mob behavior, doors, swim, and auction screens. Not deployed. PR #156 was not modified.
+
 ## PvP · 2026-12-13
 
 - [x] Этап 2. Отдельные клики и касания, выбор в показанном кадре, реконструкция глаз и негативные проверки сервера. [Отчёт](reports/2026-12-13_pvp-hit-registration-stage2.md).

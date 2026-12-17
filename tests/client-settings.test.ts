@@ -57,7 +57,7 @@ describe('client settings persistence', () => {
     expect(loadClientSettings(storage, false)).toEqual(defaultClientSettings(false));
     storage.fail = true;
     expect(loadClientSettings(storage, false)).toEqual(defaultClientSettings(false));
-    expect(saveClientSettings(defaultClientSettings(false), storage).fov).toBe(75);
+    expect(saveClientSettings(defaultClientSettings(false), storage).fov).toBe(85);
   });
 
   it('keeps known fields from a partial object and defaults the rest', () => {
@@ -84,7 +84,7 @@ describe('client settings persistence', () => {
     expect(loaded.renderDistance).toBe(6);
     expect(loaded.fov).toBe(defaultClientSettings(false).fov);
     expect(loaded.clouds).toBe(false);
-    expect(sanitizeClientSettings({ fov: Number.POSITIVE_INFINITY, volume: 'nope' }).fov).toBe(75);
+    expect(sanitizeClientSettings({ fov: Number.POSITIVE_INFINITY, volume: 'nope' }).fov).toBe(85);
     expect(sanitizeClientSettings({ fov: Number.POSITIVE_INFINITY, volume: 'nope' }).volume).toBe(0.7);
   });
 

@@ -681,7 +681,9 @@ export class PlayerController {
   private updateFluidVerticalVelocity(movement: MoveInput, dt: number): void {
     const gravity = this.inLava ? WATER_GRAVITY * 0.45 : WATER_GRAVITY;
     this.velocity.y -= gravity * dt;
-    if (movement.jump) this.velocity.y += (this.inLava ? 6 : 10) * dt;
+    // Water-only. 11.6 settles near 1.32 m/s, about 32% above the previous 1.00 m/s.
+    // Lava stays at 6. Passive gravity and sneak are unchanged.
+    if (movement.jump) this.velocity.y += (this.inLava ? 6 : 11.6) * dt;
     if (movement.sneak) this.velocity.y -= (this.inLava ? 4 : 7) * dt;
     const drag = Math.pow(this.inLava ? 0.5 : 0.8, dt / 0.05);
     this.velocity.y = clamp(this.velocity.y * drag, -4, 3.5);

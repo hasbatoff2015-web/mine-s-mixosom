@@ -1,6 +1,7 @@
 import { getItemDefinition } from '../../src/items';
 import {
   Inventory,
+  applySlotClick,
   canStacksMerge,
   cloneStack,
   splitItemStack,
@@ -35,6 +36,8 @@ import { SETTLEMENT_RECOVERING } from '../settlements/messages';
 export { TRADE_PLUGIN_NAME, TRADE_SLOT_COUNT };
 
 export interface TradeOffer {
+  /** Owned by this player, never part of the partner's payout. */
+  heldStack: ItemStack | null;
   slots: Array<ItemStack | null>;
   money: number;
   ready: boolean;
@@ -81,6 +84,7 @@ export interface TradeRuntime {
 
 function emptyOffer(): TradeOffer {
   return {
+    heldStack: null,
     slots: Array.from({ length: TRADE_SLOT_COUNT }, () => null),
     money: 0,
     ready: false,
@@ -183,7 +187,7 @@ export class TradeService {
     if (receipts.has(tradeEscrowReceipt(session.settlementId))) return [];
     const offer = session.offers[playerId];
     if (!offer) return [];
-    return offer.slots.filter((slot): slot is ItemStack => slot !== null);
+    return [...offer.slots, offer.heldStack].filter((slot): slot is ItemStack => slot !== null);
   }
 
   sessionFor(playerId: string): TradeSession | undefined {
@@ -208,7 +212,7 @@ export class TradeService {
     }> = [];
     for (const session of this.sessions.values()) {
       for (const [playerId, offer] of Object.entries(session.offers)) {
-        offer.slots.forEach((stack, slot) => {
+        [...offer.slots, offer.heldStack].forEach((stack, slot) => {
           if (stack) rows.push({
             tradeId: session.tradeId,
             settling: session.settling === true,
@@ -284,6 +288,25 @@ export class TradeService {
     return { ok: true, affected: [request.fromPlayerId, request.toPlayerId] };
   }
 
+  clickSlot(playerId: string, tradeId: string, slot: number | undefined, tradeSlot: number | undefined, button: 'left' | 'right'): TradeResult {
+    if (this.sessionFor(playerId)?.tradeId !== tradeId || (button !== 'left' && button !== 'right')
+      || (slot === undefined) === (tradeSlot === undefined)) return { ok: false, error: TRADE_STALE_ERROR };
+    return this.mutateOffer(playerId, (offer, inventory) => {
+      if (slot !== undefined) {
+        if (!Number.isInteger(slot) || slot < 0 || slot >= Inventory.SLOT_COUNT) return { ok: false, error: TRADE_ITEM_MISSING_ERROR };
+        offer.heldStack = inventory.clickSlot(slot, offer.heldStack, button);
+      } else {
+        if (tradeSlot === undefined || !Number.isInteger(tradeSlot) || tradeSlot < 0 || tradeSlot >= TRADE_SLOT_COUNT) {
+          return { ok: false, error: TRADE_ITEM_MISSING_ERROR };
+        }
+        const next = applySlotClick(offer.slots[tradeSlot] ?? null, offer.heldStack, button);
+        offer.slots[tradeSlot] = next.slot;
+        offer.heldStack = next.cursor;
+      }
+      return { ok: true };
+    });
+  }
+
   putItem(playerId: string, inventorySlot: number, tradeSlot?: number): TradeResult {
     return this.mutateOffer(playerId, (offer, inventory) => {
       if (!Number.isInteger(inventorySlot) || inventorySlot < 0 || inventorySlot >= Inventory.SLOT_COUNT) {
@@ -348,6 +371,7 @@ export class TradeService {
     if (!session) return { ok: false, error: TRADE_STALE_ERROR };
     if (session.settling) return { ok: false, error: 'Обмен уже выполняется.' };
     const offer = offerOf(session, playerId);
+    if (offer.heldStack) return { ok: false, error: 'Сначала положите предмет с курсора в ячейку.' };
     offer.ready = true;
     offer.accepted = false;
     const other = partnerOf(session, playerId);
@@ -363,7 +387,7 @@ export class TradeService {
     if (!other) return { ok: false, error: TRADE_STALE_ERROR };
     const self = offerOf(session, playerId);
     const partner = offerOf(session, other);
-    if (!self.ready || !partner.ready) return { ok: false, error: TRADE_NOT_READY_ERROR };
+    if (self.heldStack || partner.heldStack || !self.ready || !partner.ready) return { ok: false, error: TRADE_NOT_READY_ERROR };
     self.accepted = true;
     if (!partner.accepted) return { ok: true, affected: [session.playerA, session.playerB] };
     return this.complete(session, clientRequestId) as TradeResult;
@@ -388,10 +412,8 @@ export class TradeService {
   }
 
   offerFingerprint(offer: TradeOffer): string {
-    return JSON.stringify({
-      money: offer.money,
-      slots: offer.slots.map((slot) => slot ? { itemId: slot.itemId, count: slot.count, durability: slot.durability } : null),
-    });
+    // Include metadata and instance IDs even when item type and count match.
+    return JSON.stringify([offer.money, offer.slots, offer.heldStack]);
   }
 
   private mutateOffer(
@@ -616,6 +638,14 @@ export class TradeService {
       const inventory = this.runtime.inventory(playerId);
       const offer = session.offers[playerId];
       if (!offer) continue;
+      offer.ready = offer.accepted = false;
+      if (offer.heldStack) {
+        const restored = inventory
+          ? this.placeOfferStack(playerId, inventory, offer.heldStack)
+          : this.runtime.retainStack?.(playerId, offer.heldStack) === true;
+        if (restored) offer.heldStack = null;
+        else complete = false;
+      }
       for (let index = 0; index < offer.slots.length; index += 1) {
         const stack = offer.slots[index];
         if (!stack) continue;

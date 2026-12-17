@@ -48,6 +48,49 @@
 
 Актуальная пара совместимости — 5/2. Игроки получают приватный checkpoint и публичные позы в области интереса. Поддержка stateStream 1 договаривается внутри v5. Состав удалённых игроков не является общим онлайном. [Жизненный цикл, восстановление и ограничения](MULTIPLAYER_SCALING.md).
 
+## Окно обмена · 2026-12-16
+
+В активной сделке серверный курсор TradeOffer.heldStack учитывается при сохранении и возврате, отдельно от предметов для расчёта. Сервер применяет Inventory.clickSlot и applySlotClick. Клиент передаёт идентификатор сделки, индекс и кнопку. Масштаб окна вычисляет tradeLayout из InterfaceField. Лобби сохраняет общую компоновку меню.
+
+[Отчёт и проверки](reports/2026-12-16_trade-window.md)
+
+## Игровое поле и адаптивные окна · 2026-12-15
+
+`bindVisualViewport` задаёт размеры и смещение приложения. `GameUI.bindInterfaceResize` следит за размерами страницы, видимой области и основным указателем. При изменении `GameUI.relayoutOpenOverlays` передаёт один `InterfaceField` в расчёт HUD и активной панели. Ключ включает ширину, высоту, zoom и тип указателя. Открытая форма сохраняет DOM и фокус.
+
+В iframe `window.self !== window.top` означает, что CSS-размеры принадлежат игре, а `outerWidth` может относиться к хосту. Компенсация равна 1 независимо от DPR. Размеры в физических пикселях при смене масштаба родительской страницы могут меняться. В отдельной вкладке оценка по рамке остаётся эвристикой.
+
+Режим сенсорного окна выбирает `usesTouchWindowScale`. CSS читает `data-touch-windows` на корневом элементе. В новых окнах нужно ограничить панель доступным пространством, выбрать единственную область вертикальной прокрутки и привязать размеры кнопок к ячейкам сетки. У меню прокручивается тело под закреплёнными кнопками. У аукциона прокручивается панель, а закрытие остаётся снаружи. Вкладки категорий можно листать по горизонтали. Подробности и ограничения собраны в [аудите](reports/2026-12-15_responsive-ui-audit.md).
+
+## Независимость от zoom браузера — 2026-12-15
+
+`UI_BASE_SCALE` в `src/ui/interfaceScale.ts` задаёт базовый коэффициент. Часть размеров в CSS фиксирована. В отдельной вкладке `readBrowserZoom` оценивает zoom страницы по доступным данным. Функция делит внешнюю ширину в DIP на внутреннюю ширину в CSS-пикселях и учитывает шаги Chrome, рамку и DPR. `interfaceField` восстанавливает размер поля при zoom 100%. `resolveHudScale`, `containerUiScale` и `menuUiScale` считают по этому полю. В переменные `--hud-scale`, `--mc-ui-scale` и `--ui-css-comp` результат попадает уже разделённый на zoom. Повторного деления нет. При zoom 1 числа совпадают с прежним видом.
+
+Ctrl+колёсико перехватывается в `bindBrowserZoomLock` и не уходит в zoom браузера. Колесо без Ctrl по-прежнему крутит хотбар и прокручивает списки.
+
+Для окон GameUI функция `usesTouchWindowScale` выбирает сенсорную раскладку по основному указателю и альбомному формату. Порог высоты 520 px исключён. `touchPanelLogicalWidth` и `touchContainerUiScale` учитывают место для панели и закрытия. Меню M использует пять столбцов при сенсорном вводе и три при управлении мышью. Сетка каталога ограничивает ячейки диапазоном 44–56 CSS-пикселей. При нехватке высоты доступна прокрутка. В портрете остаётся подсказка о повороте устройства.
+
+`GameUI.bindInterfaceResize` наблюдает за размерами хотбара, второй руки и координат. Если текст с зазором 4 px пересекает левую границу слотов, CSS перемещает плашку над джойстиком. После изменения видимой высоты активное поле сенсорного окна прокручивается в видимую область. В переписке единственная колонка ограничена шириной панели, длинное имя сокращается. См. [проверки адаптивности](reports/2026-12-16_responsive-ui-final.md).
+
+Нижний HUD компьютера читает `--hud-cluster` (`HUD_CLUSTER_SCALE`, сейчас 1.12) только для хотбара и иконок состояния. `#toast-stack` стоит на `var(--hud-slot-size)` и `var(--hud-status-icon-size)`, поэтому поднимается вместе с ними. Плашка `#play-info` умножается на `--hud-play-info` (`HUD_PLAY_INFO_SCALE`, 1.5). На грубом указателе оба коэффициента равны 1.
+
+## Масштаб интерфейса и плашки — 2026-12-15
+
+`resolveHudScale` в `src/ui/interfaceScale.ts` читает визуальный вьюпорт и пишет `--hud-scale` на `#hud`. Хотбар, сердца, угловые кнопки, координаты, босс-бар и плашки используют эту одну переменную. Окна инвентаря, меню и аукциона по-прежнему вписываются в логический размер через `containerUiScale` и `menuUiScale`: это тот же вьюпорт, но другой логический прямоугольник. Грубая мышь не получает inline-переменную, чтобы не сбить сенсорные размеры из таблицы стилей.
+
+`#toast-stack` — единственная колонка временных сообщений. Портал и значок PvP живут в ней постоянно и обновляются на месте. `GameUI.toast` повторяет уже показанный текст, не добавляя вторую плашку, и держит не больше четырёх тостов.
+
+Дверь в `RedstoneSystem` считает сильное питание только у блока, к которому прикреплены рычаг, кнопка или плита. Сосед этой опоры реагирует. Следующий твёрдый блок сигнал не проводит.
+
+Каталог аукциона — сетка из 27 ячеек. `viewSeq` в пакете `auction_action` отбрасывает устаревший запрос и на сервере, и на клиенте. Сумма сделки остаётся целым числом `listing.price`.
+
+## Мобы, плиты, двери и аукцион — 2026-12-13
+
+Навигация мобов остаётся прямым рулением в `MobManager`. Проверки видимости, лавы и опоры живут в `mobRoute.ts` и вызываются из `steerToward`, а не из второго поисковика пути. Видимость — луч `occludersOnly` по непрозрачным блокам и дверям. Шаг в незагруженный чанк отвергается через `getChunk(..., false)`.
+
+Плиты и двери используют тот же `RedstoneSystem`. Занятость плиты считается в `pressurePlates.ts` и одинаково вызывается из одиночной игры и `ServerGameplay`. Дверь обновляется в `processCoordinate`, когда меняется соседний источник или пыль. Поле `powered` уже было в `BlockRenderState`.
+
+Аукцион по-прежнему `AuctionService` и пакет `auction`. Категория предмета — `auctionCategoryOf`. Сортировка и страница применяются ко всему списку до отдачи страницы. Баланс и лимит лотов читаются на сервере в момент `flushAuction`. История не получила новую таблицу: это прежний `plugin-data/auction/history.json`.
 
 ## Очередь, эффект удара и показ удалённого игрока · 2026-12-13
 
@@ -155,7 +198,7 @@ Creative catalog slots set `catalogScroll` on the existing inventory gesture. A 
 
 `#hud-emote` calls `beginEmoteWheel`, `EmoteSession.point`, and `releaseEmoteWheel`. It does not synthesize Z. Pointer-lock mouse still nudges the same session.
 
-Game menu and trade put back and close in `.mc-menu-chrome` inside the panel. `menuLogicalWidth` is the width both `renderGameMenu` and `relayoutGameMenu` scale. Auction `source: 'menu'` is set before the first `flushAuction`. Nested screens show one back control. The server parent map is unchanged: buy → browse, sell-confirm → sell-pick, manage/claim/relist → mine, and a menu-opened top screen restores the auction section.
+Game menu and the trade lobby put back and close in `.mc-menu-chrome` inside the panel. `menuLogicalWidth` is the width both `renderGameMenu` and `relayoutGameMenu` scale. Auction `source: 'menu'` is set before the first `flushAuction`. Nested screens show one back control. The server parent map is unchanged: buy → browse, sell-confirm → sell-pick, manage/claim/relist → mine, and a menu-opened top screen restores the auction section.
 
 A later snapshot of the same screen patches the open body with `patchPreservingFocus`. The focused text node stays in place, so the mobile keyboard is not recreated. Lists, counts, buttons, partner trade slots, and messages take the server state. `planAuthoritativeField` keeps a draft that is ahead of the last echo, clears it after that echo is accepted and the server sends an empty value, and replaces trade money only when the server returns `TRADE_MONEY_ERROR` for the exact amount just sent. A different screen, claim, listing, buyer, or trade partner still rebuilds the form and drops the old draft. Setting a field value during a patch does not dispatch `input`, so the patch does not send another action.
 
