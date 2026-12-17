@@ -4,7 +4,7 @@ Frontier Cubes core SFX pack. Gameplay talks to `SoundEventId` / `AudioManager.p
 
 ## Production pack
 
-Rebuilt 2026-12-14 from the supplied replacement archive. Gameplay volumes, pitch ranges, buses, distances and positional flags are unchanged. Files are peak-normalized to about −3 dBFS so those coefficients still describe the mix. Leading and trailing digital silence is removed inside the file, so playback starts on the transient and a voice does not hold its bus after the sound ends. `totem.activate` is the previous file: the archive has no totem sample, and `startOffsetSeconds` stays `0.7`.
+The importer builds 36 mono MP3s. The original pack targets approximately −3 dBFS. The five additional sources have individual gains based on loudness and transient levels. See [measurements and playback rules](reports/2026-12-17_sound-pack-events.md).
 
 | Event / use | File(s) | Group | Volume | Pitch | Positional | Source in `assets/audio/selected-pack/` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -20,17 +20,22 @@ Rebuilt 2026-12-14 from the supplied replacement archive. Gameplay volumes, pitc
 | `combat.hit` | `combat_hit_1.mp3` … `combat_hit_5.mp3` | — | 0.62 | 0.94–1.08 | yes | `combat/hit1.ogg` … `hit5.ogg` |
 | `player.hurt` | `player_hurt.mp3` | — | 0.70 | 0.94–1.06 | no | `damage/hit1.ogg` |
 | `item.pickup` | `item_pickup.mp3` | — | 0.40 | 0.96–1.08 | no | `random/pop2.ogg` |
-| `totem.activate` | `totem-sound.mp3` | — | 0.225 | 0.98–1.02, start 0.7 s | yes, max 32 | previous file, not in the archive |
+| `tnt.prime` | `tnt_prime.mp3` | — | 0.78 | 1 | yes, max 24 | `extra/activate tnt.mp3` |
+| `player.death` | `death.mp3` | — | 0.95 | 1 | no | `extra/death.mp3` |
+| `firework.launch` | `firework_launch.mp3` | — | 0.72 | 1 | yes, max 40 | `extra/firework.mp3` |
+| `firework.burst` | `firework_burst.mp3` | — | 0.96 | 1 | yes, max 48 | `extra/firework.mp3` |
+| `water.loop` | `water_loop.mp3` | — | 0.22 | 1 | no | `extra/swiming.mp3` |
+| `totem.activate` | `totem-sound.mp3` | — | 0.56 | 0.98–1.02 | yes, max 32 | `extra/totem.mp3` |
 | `food.eat` | `food_eat.mp3` | — | 0.45 | 0.94–1.08 | no | `random/eat1.ogg` |
 | `potion.drink` | `potion_drink.mp3` | — | 0.50 | 0.96–1.05 | no | `random/drink.ogg` |
 | `door.open` / `door.close` | `door_open.mp3` / `door_close.mp3` | — | 0.55 | 0.96–1.04 | yes | `block/wooden_door/open4.ogg`, `close2.ogg` |
 | `chest.open` / `chest.close` | `chest_open.mp3` / `chest_close.mp3` | — | 0.55 | 0.96–1.04 | yes | `block/chest/open.ogg`, `close2.ogg` |
 | `redstone.click` | `click.mp3` | — | 0.40 | 0.92–1.08 (ON higher / OFF lower) | yes | `click/click.ogg` |
-| `ui.click` | `ui_click.mp3` | — | 0.50 | 0.98–1.02 | no | `ui/menu-click.mp3`. Main menu and Escape pause buttons only. Audible while world audio is suspended. |
+| `ui.click` | `ui_click.mp3` | — | 0.50 | 0.98–1.02 | no | `ui/menu-click.mp3`. Menu, pause and modal buttons, excluding inventory slots. Audible while world audio is suspended. |
 | `fire.ignite` | `fire_ignite.mp3` | — | 0.50 | 0.94–1.08 | yes | `fire/ignite.ogg` |
 | `water.splash` | `water_splash.mp3` | — | 0.50 | 0.94–1.08 | yes | `liquid/splash2.ogg` |
 
-Runtime files live in `public/audio/sfx/`. Replacement files are **mono MPEG-1 Layer III, 44.1 kHz, 96 kbps**. Vorbis is not shipped: WebKit `decodeAudioData` does not decode it, so iOS Safari and the iOS Yandex browser would stay silent. The supplied explosion was stereo 24 kHz and is downmixed to one channel before the panner. `totem-sound.mp3` is the previous joint-stereo file and was not re-encoded, so its 0.7 s offset still lands on the transient. The rear-footstep bug was spatial routing, not stereo assets.
+Runtime files live in `public/audio/sfx/`. Replacement files are **mono MPEG-1 Layer III, 44.1 kHz, 96 kbps**. Vorbis is not shipped: WebKit `decodeAudioData` does not decode it, so iOS Safari and the iOS Yandex browser would stay silent. The supplied explosion was stereo 24 kHz and is downmixed to one channel before the panner. The rear-footstep bug was spatial routing, not stereo assets.
 
 Catalog `block.*.step` stays positional (`yes` above) for world/mob callers. The **player** footstep caller passes `{ positional: false }` so first-person steps are centered. Hit, break, place and step of one material still share that material's files.
 

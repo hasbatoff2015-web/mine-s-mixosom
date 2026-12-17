@@ -146,7 +146,7 @@ export interface UseHostEffects {
     facing: HorizontalFacing;
   }): void;
   onInventoryChanged?(): void;
-  onFlintIgnite?(): void;
+  onFlintIgnite?(target?: 'tnt'): void;
   onFlintAlreadyPrimed?(): void;
   onMounted?(): void;
   dropOverflow?(stack: ItemStack): void;
@@ -1114,22 +1114,24 @@ function applyFlint(
     if (ctx.allowBreak && !ctx.allowBreak(action.x, action.y, action.z, block)) return;
     ctx.redstone.primeTnt(action.x, action.y, action.z);
     if (ctx.gamemode === 'survival') wearHeld(ctx);
-    ctx.effects?.onFlintIgnite?.();
+    ctx.effects?.onFlintIgnite?.('tnt');
     return;
   }
-  if (action.type === 'ignite-cell' && isValidWorldY(action.y) && igniteCell(ctx, action.x, action.y, action.z)) {
+  if (action.type === 'ignite-cell' && isValidWorldY(action.y)) {
+    const result = igniteCell(ctx, action.x, action.y, action.z);
+    if (!result) return;
     if (ctx.gamemode === 'survival') wearHeld(ctx);
-    ctx.effects?.onFlintIgnite?.();
+    ctx.effects?.onFlintIgnite?.(result === 'tnt' ? result : undefined);
   }
 }
 
-function igniteCell(ctx: UseSimulationContext, x: number, y: number, z: number): boolean {
+function igniteCell(ctx: UseSimulationContext, x: number, y: number, z: number): boolean | 'tnt' {
   if (!gameplayMayMutateBlock(x, z)) return false;
   const block = ctx.world.getBlock(x, y, z, false);
   if (isTntBlock(block)) {
     if (ctx.allowBreak && !ctx.allowBreak(x, y, z, block)) return false;
     ctx.redstone.primeTnt(x, y, z);
-    return true;
+    return 'tnt';
   }
   const frame = findNetherPortalFrame(ctx.world, x, y, z);
   if (frame) {

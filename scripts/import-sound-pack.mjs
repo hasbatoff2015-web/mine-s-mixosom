@@ -2,15 +2,14 @@
 /**
  * Build the production SFX pack from the curated replacement sources.
  *
- * Sources are Vorbis (and one stereo MP3). WebKit decodeAudioData, including
+ * Sources are Vorbis (and stereo MP3s). WebKit decodeAudioData, including
  * iOS Safari and the iOS Yandex browser, does not decode Vorbis, so the
  * shipped files are mono MPEG-1 Layer III at 44.1 kHz. Leading and trailing
  * digital silence is cut in the file. That is not a playback delay: the voice
  * starts at the transient and does not keep its bus after the sound ends.
  * Peak level is brought to about -3 dBFS so the existing catalog volumes stay
  * in the same range as the previous pack.
- *
- * `totem-sound.mp3` is not in the source pack and is left in place.
+ * Extra cues use measured mix gains and explicit edit windows.
  */
 import { spawn } from 'node:child_process';
 import { copyFile, mkdir, readFile, readdir, rm } from 'node:fs/promises';
@@ -25,6 +24,12 @@ export const SOUND_PACK_OUTPUT_DIR = join(ROOT, 'public', 'audio', 'sfx');
 
 /** Production filename, source relative to the selected-pack directory. */
 export const SOUND_PACK_MAP = [
+  ['tnt_prime.mp3', 'extra/activate tnt.mp3'],
+  ['death.mp3', 'extra/death.mp3'],
+  ['firework_launch.mp3', 'extra/firework.mp3'],
+  ['firework_burst.mp3', 'extra/firework.mp3'],
+  ['water_loop.mp3', 'extra/swiming.mp3'],
+  ['totem-sound.mp3', 'extra/totem.mp3'],
   ['stone_1.mp3', 'dig/stone1.ogg'],
   ['stone_2.mp3', 'dig/stone4.ogg'],
   ['wood_1.mp3', 'dig/wood3.ogg'],
@@ -57,8 +62,21 @@ export const SOUND_PACK_MAP = [
   ['water_splash.mp3', 'liquid/splash2.ogg'],
 ];
 
-/** Already in the production folder and absent from the replacement pack. */
-export const PRESERVED_SFX = ['totem-sound.mp3'];
+// Split the rocket in its quiet gap. The simulation supplies the actual delay.
+// Overlap two copies of the water with an equal-power crossfade. Keep the
+// 900 ms cycle so Web Audio can loop inside the MP3, away from codec padding.
+const edits = {
+  'tnt_prime.mp3': { start: 0, end: 2.25, gain: -1 },
+  'death.mp3': { start: 0, end: 0.91, gain: -2 },
+  'firework_launch.mp3': { start: 0.024, end: 0.95, gain: -2 },
+  'firework_burst.mp3': { start: 1.677, end: 3.14, gain: 0 },
+  'totem-sound.mp3': { start: 0, end: 3.22, gain: -8 },
+  'water_loop.mp3': {
+    start: 0.12, end: 1.12, gain: 16,
+    duration: 1.5,
+    filter: '[a][b]acrossfade=d=0.1:c1=qsin:c2=qsin,atrim=start_sample=8820:end_sample=74970,asetpts=PTS-STARTPTS',
+  },
+};
 
 export const SOUND_PACK_OUTPUTS = SOUND_PACK_MAP.map(([file]) => file);
 
@@ -173,32 +191,41 @@ export async function importSoundPack({
     for (const [output, relativeSource] of selected) {
       const source = join(sourceDir, relativeSource);
       if (!existsSync(source)) throw new Error(`Missing source ${relativeSource}`);
-      const duration = await probeDuration(source);
-      const regions = await detectRegions(source);
-      const window = trimWindow(duration, regions);
-      const analyzed = await run('ffmpeg', [
-        '-nostdin', '-y', '-hide_banner', '-loglevel', 'info',
-        '-i', source,
-        '-af', `atrim=start=${window.start.toFixed(4)}:end=${window.end.toFixed(4)},asetpts=PTS-STARTPTS,volumedetect`,
-        '-ac', '1', '-ar', String(SAMPLE_RATE),
-        '-f', 'null', '-',
-      ]);
-      const peak = maxVolumeDb(analyzed.stderr);
-      if (peak === undefined) throw new Error(`No peak for ${output}`);
-      const gain = PEAK_TARGET_DB - peak;
+      const edit = edits[output];
+      const window = edit ?? trimWindow(await probeDuration(source), await detectRegions(source));
+      const trim = [
+        `atrim=start=${window.start.toFixed(4)}:end=${window.end.toFixed(4)}`, 'asetpts=PTS-STARTPTS',
+        ...(edit ? ['pan=mono|c0=0.5*c0+0.5*c1'] : []),
+      ].join(',');
+      const input = edit?.filter ? ['-i', source, '-i', source, '-filter_complex'] : ['-i', source, '-af'];
+      const filters = edit?.filter ? `[0:a]${trim}[a];[1:a]${trim}[b];${edit.filter}` : trim;
+      let gain = edit?.gain;
+      if (gain === undefined) {
+        const analyzed = await run('ffmpeg', [
+          '-nostdin', '-y', '-hide_banner', '-loglevel', 'info',
+          ...input, `${filters},volumedetect`,
+          '-ac', '1', '-ar', String(SAMPLE_RATE),
+          '-f', 'null', '-',
+        ]);
+        const peak = maxVolumeDb(analyzed.stderr);
+        if (peak === undefined) throw new Error(`No peak for ${output}`);
+        gain = PEAK_TARGET_DB - peak;
+      }
       if (gain > 18 || gain < -12) throw new Error(`Refusing gain ${gain.toFixed(1)} dB on ${output}`);
       const encoded = join(scratch, output);
       await run('ffmpeg', [
         '-nostdin', '-y', '-hide_banner', '-loglevel', 'error',
-        '-i', source,
-        '-af', `atrim=start=${window.start.toFixed(4)}:end=${window.end.toFixed(4)},asetpts=PTS-STARTPTS,volume=${gain.toFixed(3)}dB`,
+        ...input, `${filters},volume=${gain.toFixed(3)}dB`,
         '-ac', '1', '-ar', String(SAMPLE_RATE),
         '-codec:a', 'libmp3lame', '-b:a', '96k',
         encoded,
       ]);
       const encodedDuration = await probeDuration(encoded);
-      if (encodedDuration < 0.04 || encodedDuration > MAX_OUTPUT_SECONDS) {
-        throw new Error(`${output} duration ${encodedDuration.toFixed(3)}s is outside 0.04..${MAX_OUTPUT_SECONDS}`);
+      // MP3 frame padding can add up to two frames.
+      const expected = edit && (edit.duration ?? edit.end - edit.start);
+      if (expected ? Math.abs(encodedDuration - expected) > 0.06
+        : encodedDuration < 0.04 || encodedDuration > MAX_OUTPUT_SECONDS) {
+        throw new Error(`${output} unexpected duration: ${encodedDuration.toFixed(3)}s`);
       }
       const bytes = await readFile(encoded);
       if (mp3ChannelCount(bytes) !== 1) throw new Error(`${output} is not mono`);
@@ -216,16 +243,13 @@ export async function importSoundPack({
       await copyFile(join(scratch, row.output), join(outDir, row.output));
     }
     if (!only?.length) {
-      const keep = new Set([...SOUND_PACK_OUTPUTS, ...PRESERVED_SFX]);
+      const keep = new Set(SOUND_PACK_OUTPUTS);
       for (const name of await readdir(outDir)) {
         if (keep.has(name)) continue;
         if (!/\.(mp3|ogg|wav|m4a)$/i.test(name)) continue;
         await rm(join(outDir, name));
         report.push({ output: name, removed: true });
       }
-    }
-    for (const name of PRESERVED_SFX) {
-      if (!existsSync(join(outDir, name))) throw new Error(`Preserved file missing: ${name}`);
     }
   } finally {
     await rm(scratch, { recursive: true, force: true });

@@ -268,6 +268,29 @@ describe('utility items server authority', { timeout: 30_000 }, () => {
     expect(world.world.signText(8, 90, 9)).toEqual(['One', 'Two', 'Three', 'Four']);
   });
 
+  it('sends one prime cue without a second flint cue or snapshot echoes', async () => {
+    const { world, add } = await boot();
+    const a = add('Igniter');
+    const b = add('Observer');
+    a.player.inventory.clear();
+    a.player.inventory.setSlot(0, createItemStack(ItemId.FlintAndSteel, 1));
+    a.player.selectedSlot = 0;
+    a.player.controller.yaw = 0;
+    a.player.controller.pitch = 0;
+    world.world.setBlock(8, 91, 8, BlockId.Air);
+    world.world.setBlock(8, 91, 7, BlockId.Air);
+    world.world.setBlock(8, 91, 6, BlockId.Tnt);
+    expect(world.interact(a.player)).toEqual({ ok: true });
+    expect(world.gameplay.redstone.primedTntCount).toBe(1);
+    for (let i = 0; i < 4; i++) world.tick();
+    for (const { sink } of [a, b]) {
+      const sounds = sink.payloads.flatMap((packet) =>
+        packet.type === 'world_sound' && Array.isArray(packet.sounds) ? packet.sounds : []);
+      expect(sounds.filter((sound) => ['tnt.prime', 'fire.ignite'].includes(sound.event)))
+        .toEqual([{ event: 'tnt.prime', x: 8.5, y: 91.5, z: 6.5 }]);
+    }
+  });
+
   it('launches metadata-flight rockets on the server and sends them to another player', async () => {
     const { world, add } = await boot();
     const a = add('Launcher');
@@ -285,6 +308,13 @@ describe('utility items server authority', { timeout: 30_000 }, () => {
     for (let i = 0; i < 70; i += 1) world.tick();
     expect(world.gameplay.fireworks.entities).toHaveLength(0);
     expect(world.gameplay.persistEntities()).not.toHaveProperty('fireworks');
+    for (const { sink } of [a, b]) {
+      const events = sink.payloads.flatMap((packet) =>
+        packet.type === 'world_sound' && Array.isArray(packet.sounds)
+          ? packet.sounds.map((sound) => sound.event) : []);
+      expect(events.filter((event) => event.startsWith('firework.') || event === 'explosion'))
+        .toEqual(['firework.launch', 'firework.burst']);
+    }
   });
 
   it('fires WH ammo through the ordinary bow and preserves its projectile variant', async () => {

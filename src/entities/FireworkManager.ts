@@ -27,7 +27,10 @@ export class FireworkManager {
   private nextId = 0;
   readonly cap = 32;
 
-  constructor(private world?: VoxelWorld) {}
+  constructor(
+    private world?: VoxelWorld,
+    private readonly onSound?: (event: 'firework.launch' | 'firework.burst', position: Vec3Like) => void,
+  ) {}
 
   bindWorld(world: VoxelWorld): void {
     this.world = world;
@@ -47,6 +50,7 @@ export class FireworkManager {
       exploded: false,
     };
     this.active.push(entity);
+    this.onSound?.('firework.launch', entity.position);
     return entity;
   }
 
@@ -63,11 +67,12 @@ export class FireworkManager {
       if (hit) {
         rocket.position.copy(hit.point).addScaledVector(hit.normal, 0.035);
         rocket.exploded = true;
-        continue;
+      } else {
+        rocket.position.add(movement);
+        rocket.velocity.y = Math.min(0.33, rocket.velocity.y + 0.004);
+        if (rocket.ageTicks >= rocket.fuseTicks) rocket.exploded = true;
       }
-      rocket.position.add(movement);
-      rocket.velocity.y = Math.min(0.33, rocket.velocity.y + 0.004);
-      if (rocket.ageTicks >= rocket.fuseTicks) rocket.exploded = true;
+      if (rocket.exploded) this.onSound?.('firework.burst', rocket.position);
     }
   }
 

@@ -926,7 +926,8 @@ export class RedstoneSystem {
       launch,
     );
     this.primedById.set(id, entity);
-    this.options.onTntPrimed?.(entity);
+    // Snapshots and saves supply an existing id. Only fresh activations make sound.
+    if (requestedId === undefined) this.options.onTntPrimed?.(entity);
     return entity;
   }
 

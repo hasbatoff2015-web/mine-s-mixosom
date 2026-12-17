@@ -379,7 +379,8 @@ describe('milk, rockets, WH marks and totem', () => {
   it('bursts a rising rocket on the underside of a solid ceiling', () => {
     const world = new VoxelWorld('rocket-ceiling');
     world.setBlock(5, 101, 5, BlockId.Stone);
-    const manager = new FireworkManager(world);
+    const sounds: string[] = [];
+    const manager = new FireworkManager(world, (event) => sounds.push(event));
     const rocket = manager.spawn({ x: 5.5, y: 100.8, z: 5.5 }, 3);
     for (let tick = 0; tick < 5 && !rocket.exploded; tick += 1) manager.tick();
     expect(rocket.exploded).toBe(true);
@@ -388,6 +389,7 @@ describe('milk, rockets, WH marks and totem', () => {
     expect(world.getBlock(5, 101, 5)).toBe(BlockId.Stone);
     manager.tick();
     expect(manager.entities).not.toContain(rocket);
+    expect(sounds).toEqual(['firework.launch', 'firework.burst']);
   });
 
   it('isolates marks per shooter, refreshes and expires at exactly 200 ticks', () => {

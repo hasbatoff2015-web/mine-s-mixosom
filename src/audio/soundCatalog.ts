@@ -70,8 +70,28 @@ const NAMED: readonly SoundEventProfile[] = [
     volume: 0.4, pitchMin: 0.96, pitchMax: 1.08, positional: false,
     maxDistance: 12, bus: 'ui', maxConcurrent: 3, priority: 5,
   }),
+  named('tnt.prime', ['tnt_prime.mp3'], {
+    volume: 0.78, pitchMin: 1, pitchMax: 1, positional: true,
+    maxDistance: 24, bus: 'world', maxConcurrent: 6, priority: 6,
+  }),
+  named('player.death', ['death.mp3'], {
+    volume: 0.95, pitchMin: 1, pitchMax: 1, positional: false,
+    maxDistance: 16, bus: 'combat', maxConcurrent: 3, priority: 11,
+  }),
+  named('firework.launch', ['firework_launch.mp3'], {
+    volume: 0.72, pitchMin: 1, pitchMax: 1, positional: true,
+    maxDistance: 40, bus: 'world', maxConcurrent: 6, priority: 5,
+  }),
+  named('firework.burst', ['firework_burst.mp3'], {
+    volume: 0.96, pitchMin: 1, pitchMax: 1, positional: true,
+    maxDistance: 48, bus: 'world', maxConcurrent: 8, priority: 7,
+  }),
+  named('water.loop', ['water_loop.mp3'], {
+    volume: 0.22, pitchMin: 1, pitchMax: 1, positional: false,
+    maxDistance: 12, bus: 'ambience', maxConcurrent: 1, priority: 1,
+  }),
   named('totem.activate', ['totem-sound.mp3'], {
-    volume: 0.225, pitchMin: 0.98, pitchMax: 1.02, positional: true, startOffsetSeconds: 0.7,
+    volume: 0.56, pitchMin: 0.98, pitchMax: 1.02, positional: true,
     maxDistance: 32, refDistance: 4, bus: 'combat', maxConcurrent: 2, priority: 9,
   }),
   named('food.eat', ['food_eat.mp3'], {
@@ -199,4 +219,4 @@ export function resolveCatalogEvent(event: SoundEventId): SoundEventProfile | un
 }
 
 /** Production source-file budget: material variants, five combat hits, the menu click, and named one-shots. */
-export const PRODUCTION_SFX_FILE_BUDGET = 31;
+export const PRODUCTION_SFX_FILE_BUDGET = 36;

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PRODUCTION_SFX_FILE_BUDGET, catalogFiles } from '../src/audio/soundCatalog.ts';
 import {
-  PRESERVED_SFX,
   SOUND_PACK_MAP,
   SOUND_PACK_OUTPUTS,
   parseSilenceLog,
@@ -47,13 +46,12 @@ describe('sound pack trim', () => {
     ]);
   });
 
-  it('maps thirty outputs and does not replace the preserved Totem file', () => {
+  it('imports every production file including Totem and both rocket phases', () => {
     expect(new Set(SOUND_PACK_OUTPUTS).size).toBe(SOUND_PACK_MAP.length);
-    expect(SOUND_PACK_OUTPUTS).toHaveLength(30);
-    expect(SOUND_PACK_OUTPUTS).not.toContain('totem-sound.mp3');
+    expect(SOUND_PACK_OUTPUTS).toHaveLength(36);
+    expect(SOUND_PACK_OUTPUTS).toContain('totem-sound.mp3');
     expect(SOUND_PACK_OUTPUTS).not.toContain('combat_hit.mp3');
-    expect(PRESERVED_SFX).toEqual(['totem-sound.mp3']);
-    expect([...SOUND_PACK_OUTPUTS, ...PRESERVED_SFX].sort()).toEqual([...catalogFiles()]);
+    expect([...SOUND_PACK_OUTPUTS].sort()).toEqual([...catalogFiles()]);
     expect(catalogFiles().length).toBe(PRODUCTION_SFX_FILE_BUDGET);
   });
 });

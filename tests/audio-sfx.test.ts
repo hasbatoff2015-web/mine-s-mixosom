@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { inferBlockSoundGroup } from '../src/blocks/soundGroups';
 import { BLOCKS, BlockId, getBlockDefinition } from '../src/blocks';
 import {
   PRODUCTION_SFX_FILE_BUDGET,
@@ -47,8 +48,7 @@ describe('sound catalog', () => {
   it('stays within the bounded source-file budget including the Totem cue', () => {
     const files = catalogFiles();
     expect(files.length).toBe(PRODUCTION_SFX_FILE_BUDGET);
-    expect(files.length).toBe(31);
-    expect(files.length).toBeLessThanOrEqual(32);
+    expect(files.length).toBe(36);
     expect(files.length).toBeGreaterThanOrEqual(20);
     expect(new Set(files).size).toBe(files.length);
     expect(files).not.toContain('combat_hit.mp3');
@@ -87,7 +87,8 @@ describe('sound catalog', () => {
     expect(getSoundProfile('player.hurt')?.positional).toBe(false);
     expect(getSoundProfile('totem.activate')?.positional).toBe(true);
     expect(resolveCatalogEvent('totem.activate')?.files).toEqual(['totem-sound.mp3']);
-    expect(resolveCatalogEvent('totem.activate')).toMatchObject({ volume: 0.225, startOffsetSeconds: 0.7 });
+    expect(resolveCatalogEvent('totem.activate')?.startOffsetSeconds).toBeUndefined();
+    expect(resolveCatalogEvent('totem.activate')).toMatchObject({ volume: 0.56 });
     expect(resolveCatalogEvent('player.hurt')?.startOffsetSeconds).toBeUndefined();
     expect(resolveCatalogEvent('glass.break')?.files).toEqual(['stone_1.mp3', 'stone_2.mp3']);
     expect(SFX_BASE_PATH).toBe('audio/sfx/');
@@ -146,6 +147,11 @@ describe('block sound groups', () => {
     expect(getBlockDefinition(BlockId.Air).soundGroup).toBeUndefined();
     expect(getBlockDefinition(BlockId.Water).soundGroup).toBeUndefined();
     expect(getBlockDefinition(BlockId.Lava).soundGroup).toBeUndefined();
+  });
+
+  it('uses stone footsteps for a solid block without a material hint', () => {
+    const group = inferBlockSoundGroup(BlockId.Stone, 'unclassified_solid');
+    expect(footstepEventForGroup(group)).toBe('block.step.stone');
   });
 
   it('covers every registered block with a group or an explicit silent liquid/air', () => {
@@ -341,7 +347,7 @@ describe('AudioManager samples, pause, mute, missing files', () => {
         return source;
       },
       createGain: () => ({
-        gain: { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+        gain: { value: 1, cancelScheduledValues: vi.fn(), linearRampToValueAtTime: vi.fn(), setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
         connect: vi.fn(), disconnect: vi.fn(),
       }),
       createPanner: () => {
@@ -366,7 +372,38 @@ describe('AudioManager samples, pause, mute, missing files', () => {
     return { context: context as unknown as AudioContext, created, panners };
   }
 
-  it('starts Totem immediately at sample time 0.7 with half gain and leaves other samples untrimmed', async () => {
+  it('loops once while stationary and stops on exit, pause, teleport or mute', async () => {
+    const { context, created } = mockContext();
+    const audio = new AudioManager({
+      fetch: async () => new Response(new ArrayBuffer(8)), audioContextFactory: () => context,
+    });
+    audio.resume();
+    await audio.preload();
+    for (let tick = 0; tick < 50; tick++) audio.setInWater(true);
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({ loop: true, loopStart: 0.3, loopEnd: 1.2 });
+    audio.setInWater(false);
+    audio.setInWater(false);
+    expect(created[0]!.stop.mock.calls).toEqual([[0.18]]);
+    audio.setInWater(true);
+    expect(created).toHaveLength(1);
+    created[0]!.onended!();
+    for (const stop of [() => audio.stopWaterLoop(), () => audio.setMuted(true),
+      () => audio.setVolume(0), () => audio.pause()]) {
+      audio.setInWater(true);
+      expect(audio.debugSnapshot().voiceCount).toBe(1);
+      stop();
+      expect(audio.debugSnapshot().voiceCount).toBe(0);
+      audio.setMuted(false);
+      audio.setVolume(1);
+    }
+    audio.setInWater(true);
+    expect(audio.debugSnapshot().voiceCount).toBe(0);
+    audio.play('player.death', { audibleWhilePaused: true });
+    expect(audio.debugSnapshot().recentPlays.at(-1)).toMatchObject({ event: 'player.death', positional: false });
+  });
+
+  it('starts the new Totem from sample zero', async () => {
     const { context, created } = mockContext();
     (context.decodeAudioData as ReturnType<typeof vi.fn>).mockResolvedValue({ duration: 2 } as AudioBuffer);
     const audio = new AudioManager({
@@ -375,8 +412,8 @@ describe('AudioManager samples, pause, mute, missing files', () => {
     });
     await audio.preload();
     audio.playAt('totem.activate', { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
-    expect(created[0]!.start.mock.calls).toEqual([[0, 0.7]]);
-    expect(audio.debugSnapshot().recentPlays.at(-1)).toMatchObject({ event: 'totem.activate', volume: 0.225 });
+    expect(created[0]!.start.mock.calls).toEqual([[0]]);
+    expect(audio.debugSnapshot().recentPlays.at(-1)).toMatchObject({ event: 'totem.activate', volume: 0.56 });
     audio.play('player.hurt');
     expect(created[1]!.start.mock.calls).toEqual([[0]]);
 
@@ -385,7 +422,7 @@ describe('AudioManager samples, pause, mute, missing files', () => {
       fetch: (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })) as unknown as typeof fetch,
       audioContextFactory: () => short.context, isDev: false, random: () => 0,
     });
-    await shortAudio.preload(); // The mock's 0.2-second buffer is shorter than the requested offset.
+    await shortAudio.preload();
     shortAudio.playAt('totem.activate', { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
     expect(short.created[0]!.start.mock.calls).toEqual([[0]]);
     expect(shortAudio.debugSnapshot().recentDrops).toEqual([]);

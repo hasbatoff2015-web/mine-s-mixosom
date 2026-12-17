@@ -1743,6 +1743,7 @@ export class Game {
         return;
       case 'world_sound':
         for (const sound of message.sounds) {
+          if (sound.event === 'player.death' || sound.event === 'water.loop') continue;
           if (!resolveCatalogEvent(sound.event as SoundEventId)) continue;
           this.playWorld(sound.event as SoundEventId, sound.x, sound.y, sound.z, worldSoundPlayOptions({
             ...(sound.pitch !== undefined ? { pitch: sound.pitch } : {}),
@@ -2519,6 +2520,7 @@ export class Game {
       });
     }
     this.syncMobileSneakMode(session);
+    if (epochChanged || result.snapped) this.audio.stopWaterLoop();
     if (this.pvpDiag.enabled && !forceResync) {
       const hurtSeq = local.presentation ? presentationHurtSeq(local.presentation) : undefined;
       this.pvpDiag.noteReconcile({
@@ -4045,6 +4047,9 @@ export class Game {
     });
     const redstone = new RedstoneSystem(world, {
       host: entityHost,
+      onTntPrimed: ({ position: p }) => {
+        if (!this.session?.online) this.playWorld('tnt.prime', p.x, p.y + 0.5, p.z);
+      },
       onSourceChanged: (x, _y, z) => world.markBlockDirty(x, z),
     });
     const farming = new FarmingSystem(world, { random: this.simRandom });
@@ -4099,9 +4104,9 @@ export class Game {
       if (summary.mode !== 'survival') return false;
       if (!consumeOffhandTotem(inventory)) return false;
       this.ui.playTotemActivation();
-      this.playLocal('totem.activate');
       const actor = this.session?.player;
       if (actor) {
+        if (!this.session?.online) this.playWorld('totem.activate', actor.position.x, actor.position.y + 1, actor.position.z);
         this.session?.totemParticles.burst(
           actor.position.x,
           actor.position.y + 1,
@@ -4149,7 +4154,7 @@ export class Game {
         igniteMinecartTntFromFireArrow(session.minecarts, session.redstone, cart);
       },
     });
-    const fireworks = new FireworkManager(world);
+    const fireworks = new FireworkManager(world, (event, p) => this.playWorld(event, p.x, p.y, p.z));
     const fireworkVisuals = new FireworkVisuals();
     this.scene.add(fireworkVisuals.group);
     const totemParticles = new TotemParticles();
@@ -4222,6 +4227,7 @@ export class Game {
   }
 
   private syncLocalRenderFromPlayer(): void {
+    this.audio.stopWaterLoop();
     this.meleeClicks.clear();
     this.offlineVisualSwingsConsumed = 0;
     const player = this.session?.player;
@@ -5841,6 +5847,7 @@ export class Game {
     predictLocalMove(session.player, session.world, online.prediction,
       session.restingBed ? { ...predicted, resting: true } : predicted);
     }
+    this.audio.setInWater(session.player.inWater && !session.survival.dead && !session.restingBed);
     this.syncMobileSneakMode(session);
     if (gameplayAllowed) {
       this.updateFootsteps(session, Math.hypot(
@@ -6000,6 +6007,7 @@ export class Game {
         this.syncMobileSneakMode(session);
         this.refreshMobileAutoJump(session);
         motionProbe.notePredictionTick();
+        this.audio.setInWater(session.player.inWater && !session.survival.dead && !session.restingBed);
         this.updateFootsteps(session, playerResult.horizontalDistance);
         if (session.summary.mode === 'survival') {
           const survivalResult = session.survival.tick(FIXED_DT, {
@@ -7016,8 +7024,8 @@ export class Game {
           game.syncLocalRenderFromPlayer();
         },
         onSignUsed: (x, y, z) => game.openSignEditor(x, y, z),
-        onFlintIgnite: () => {
-          game.playWorld(
+        onFlintIgnite: (target) => {
+          if (target !== 'tnt') game.playWorld(
             'fire.ignite',
             session.player.position.x,
             session.player.position.y + 1,
@@ -7708,6 +7716,7 @@ export class Game {
     this.ui.closeGameMenu();
     this.ui.closeTrade();
     this.lifecycle.setState('DEAD');
+    this.playLocal('player.death', { audibleWhilePaused: true });
     this.ui.hidePointerLockFallback();
     this.input.releasePointerLock();
     this.input.releaseActions();
@@ -8230,6 +8239,7 @@ export class Game {
   }
 
   private disposeSession(): void {
+    this.audio.stopWaterLoop();
     this.meleeClicks.clear();
     this.attackFeedback.reset();
     this.offlineVisualSwingsConsumed = 0;
@@ -8499,7 +8509,8 @@ export class Game {
         this.yandex.gameplayStart();
       } else {
         this.session?.combat.updateUse(false, false, false);
-        this.audio.pause();
+        // The local death cue starts on entry to DEAD. Avoid a suspend/resume race on mobile.
+        this.audio.pause(state === 'DEAD');
         this.yandex.gameplayStop();
       }
       this.handleVisibilityLifecycle(previous, state);

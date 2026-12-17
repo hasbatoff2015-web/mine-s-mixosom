@@ -338,7 +338,7 @@ export class ServerGameplay {
     options?: { readonly maxTamedPets?: number; readonly spawnProfile?: 'overworld' | 'nether' },
   ) {
     this.dimension = options?.spawnProfile === 'nether' ? 'nether' : 'overworld';
-    this.fireworks = new FireworkManager(world);
+    this.fireworks = new FireworkManager(world, (event, p) => this.emitWorldSound(event, p.x, p.y, p.z));
     world.deferredLighting = false;
     world.onCommittedBlocks = (changes) => {
       for (const change of changes) {
@@ -409,7 +409,9 @@ export class ServerGameplay {
         }
       },
     });
-    this.redstone = new RedstoneSystem(world);
+    this.redstone = new RedstoneSystem(world, {
+      onTntPrimed: ({ position: p }) => this.emitWorldSound('tnt.prime', p.x, p.y + 0.5, p.z),
+    });
     this.farming = new FarmingSystem(world, { random: this.random });
   }
 
@@ -1380,8 +1382,9 @@ export class ServerGameplay {
         },
         onSignUsed: (x, y, z) => { player.pendingSignEdit = { x, y, z }; },
         onAnnouncementUsed: (x, y, z) => { player.pendingAnnouncement = { x, y, z }; },
-        onFlintIgnite: () => {
+        onFlintIgnite: (target) => {
           player.presentSwing?.();
+          if (target === 'tnt') return;
           const pos = player.controller.position;
           gameplay.emitWorldSound('fire.ignite', pos.x, pos.y + 1, pos.z);
         },

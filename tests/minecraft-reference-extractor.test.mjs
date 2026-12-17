@@ -16,7 +16,7 @@ import {
 describe('production SFX files', () => {
   it('ships the core MP3 pack under public/audio/sfx', () => {
     const files = readdirSync('public/audio/sfx').filter((name) => name.endsWith('.mp3'));
-    expect(files.length).toBe(31);
+    expect(files.length).toBe(36);
     for (const name of [
       'stone_1.mp3', 'wood_2.mp3', 'dirt_1.mp3', 'sand_2.mp3', 'wool_1.mp3',
       'explosion.mp3', 'bow_shoot.mp3', 'arrow_hit.mp3', 'food_eat.mp3', 'water_splash.mp3',
@@ -26,18 +26,16 @@ describe('production SFX files', () => {
     }
   });
 
-  it('ships every replacement MP3 as mono MPEG-1 Layer III and leaves the Totem file untouched', () => {
+  it('ships every replacement MP3 as mono MPEG-1 Layer III including the Totem', () => {
     const names = readdirSync('public/audio/sfx');
     expect(names.filter((name) => !name.endsWith('.mp3'))).toEqual([]);
     const files = names.filter((name) => name.endsWith('.mp3'));
-    expect(files.length).toBe(31);
+    expect(files.length).toBe(36);
     for (const name of files) {
       const frame = firstMp3Frame(readFileSync(join('public/audio/sfx', name)));
       expect(frame, name).toMatchObject({ version: 3, layer: 1 });
-      if (name === 'totem-sound.mp3') continue;
       expect(frame.channels, name).toBe(1);
     }
-    expect(readFileSync(join('public/audio/sfx', 'totem-sound.mp3')).toString('hex').slice(0, 16)).toBe('4944330400000002');
   });
 });
 
