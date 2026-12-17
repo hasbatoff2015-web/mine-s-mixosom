@@ -92,15 +92,26 @@ describe('localized lighting jobs', () => {
         for (let y = 40; y <= 48; y += 1) chamber.push({ x, y, z, block: BlockId.Air });
       }
     }
-    // V4 opens a cave under this site. Bound the stationary pool explicitly
-    // so the 30-tick no-remesh check measures an unchanged light field.
-    if (sealed) {
-      for (let x = 3; x <= 13; x++) {
-        for (let z = 3; z <= 13; z++) {
-          chamber.push({ x, y: 39, z, block: BlockId.Stone });
-          if (x === 3 || x === 13 || z === 3 || z === 13) {
-            chamber.push({ x, y: 40, z, block: BlockId.Stone });
-          }
+    // Keep the pool independent of the current terrain recipe. The spill
+    // case recreates the V4 descent northwards under the floor, then opens
+    // into the next chunk so light must propagate across z = 0.
+    for (let x = 3; x <= 13; x++) {
+      for (let z = 3; z <= 13; z++) {
+        const drain = !sealed && x === 8 && (z === 7 || z === 6);
+        chamber.push({ x, y: 39, z, block: drain ? BlockId.Air : BlockId.Stone });
+        if (x === 3 || x === 13 || z === 3 || z === 13) {
+          chamber.push({ x, y: 40, z, block: BlockId.Stone });
+        }
+      }
+    }
+    if (!sealed) {
+      for (let x = 6; x <= 10; x++) {
+        for (let z = -4; z <= 8; z++) {
+          chamber.push({ x, y: 36, z, block: BlockId.Stone });
+          const channel = x === 8 && z >= 3 && z <= 6;
+          const outlet = x >= 7 && x <= 9 && z >= -3 && z <= 3;
+          chamber.push({ x, y: 38, z, block: channel ? BlockId.Air : BlockId.Stone });
+          chamber.push({ x, y: 37, z, block: outlet ? BlockId.Air : BlockId.Stone });
         }
       }
     }
@@ -122,6 +133,7 @@ describe('localized lighting jobs', () => {
     expect(sample).toBeGreaterThan(0);
     const across = world.getChunk(0, -1, false)!;
     const before = across.lightVersion;
+    const lightBefore = world.blockLightAt(8, 37, -1);
     expect(world.getBlock(7, 37, 3)).toBe(BlockId.Air);
     expect(world.getBlock(8, 37, 2)).toBe(BlockId.Air);
     for (let step = 0; step < 30; step++) {
@@ -134,6 +146,7 @@ describe('localized lighting jobs', () => {
     expect(world.getBlock(8, 37, 2)).toBe(BlockId.Lava);
     expect(world.blockLightAt(8, 37, 2)).toBe(15);
     expect(across.lightVersion).toBeGreaterThan(before);
+    expect(world.blockLightAt(8, 37, -1)).toBeGreaterThan(lightBefore);
     for (let tick = 310; tick < 480; tick++) {
       world.tick();
       world.processLighting(WORLD_LIGHT_BUDGET_MS, 8, 8);
