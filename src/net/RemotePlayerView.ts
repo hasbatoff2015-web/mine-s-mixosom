@@ -146,8 +146,6 @@ export class RemotePlayerView {
     this.group.add(this.nameplate.sprite);
     this.chatBubble = new PlayerChatBubble();
     this.group.add(this.chatBubble.sprite);
-    if (info.appearance) this.visual.setAppearance(createPlayerAppearance(info.appearance));
-    this.rebuildWhOutline();
     this.reset(info, now);
   }
 
@@ -177,8 +175,9 @@ export class RemotePlayerView {
     this.trackedDead = info.dead === true;
     this.hasTrackedSample = true;
     this.knocked = false;
-    this.forcePrivate = info.gamemode === 'spectator'
-      || ('invisible' in info && (info as { invisible?: boolean }).invisible === true);
+    this.spectator = info.gamemode === 'spectator';
+    this.forcePrivate = this.spectator || info.invisible === true;
+    this.lastInvisible = this.forcePrivate;
     this.pendingPresentation.length = 0;
     this.emoteId = isEmoteId(this.presentation.emote) ? this.presentation.emote : null;
     this.emoteSeq = this.presentation.emoteSeq ?? 0;
@@ -196,11 +195,14 @@ export class RemotePlayerView {
   setAppearance(appearance: PlayerAppearance): void {
     const previousModel = this.visual.appearance.model;
     this.visual.setAppearance(createPlayerAppearance(appearance ?? DEFAULT_PLAYER_APPEARANCE));
-    if (this.visual.appearance.model !== previousModel) this.rebuildWhOutline();
+    if (this.whOutline.length && this.visual.appearance.model !== previousModel) this.rebuildWhOutline();
   }
 
   setWhMarked(marked: boolean): void {
+    if (this.whMarked === marked) return;
     this.whMarked = marked;
+    // EdgesGeometry scans all six meshes. Most remote players are never marked.
+    if (marked && !this.whOutline.length) this.rebuildWhOutline();
     for (const line of this.whOutline) line.visible = marked;
   }
 
@@ -457,7 +459,7 @@ export class RemotePlayerView {
       });
       applySeatVisualRoot(this.visual.root, { x: 0, y: 0, z: 0 }, visualPose.bodyYaw, seated);
       this.visual.updateWorldParticles(deltaSeconds);
-      this.lastInvisible = presence.hideNameplate;
+      this.lastInvisible = presence.hideNameplate || this.forcePrivate;
       return undefined;
     }
     const previousX = this.group.position.x;
@@ -495,7 +497,7 @@ export class RemotePlayerView {
     });
     applySeatVisualRoot(this.visual.root, { x: 0, y: 0, z: 0 }, visualPose.bodyYaw, seated);
     this.visual.updateWorldParticles(deltaSeconds);
-    this.lastInvisible = presence.hideNameplate;
+    this.lastInvisible = presence.hideNameplate || this.forcePrivate;
     this.nameplate.setInvisible(this.lastInvisible);
     this.visual.applyWorldLight(this.options.world, pose.x, pose.y, pose.z, daylight);
     if (this.logTimeline) maybeLogRemoteTimeline(this.id.slice(0, 8), this.buffer.snapshots(), this.buffer.diagnostics(now), now);

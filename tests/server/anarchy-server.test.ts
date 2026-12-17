@@ -1,3 +1,4 @@
+import { VoxelWorld } from '../../src/world/World';
 import { SIMULATION_REVISION } from '../../shared/compatibility';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -239,6 +240,34 @@ describe('local authoritative Anarchy server', { timeout: 20_000 }, () => {
     return server;
   }
 
+  it('rejects a V5 client before welcome and agrees on natural terrain with a current client', async () => {
+    const server = await boot();
+    const old = new WebSocket(server.wsUrl());
+    const messages: unknown[] = [];
+    await new Promise<void>((resolve, reject) => {
+      old.once('error', reject);
+      old.once('open', () => old.send(JSON.stringify({ type: 'join', protocol: 5, simulationRevision: 3, name: 'Old' })));
+      old.on('message', data => messages.push(JSON.parse(String(data))));
+      old.once('close', () => resolve());
+    });
+    expect(messages).toEqual([expect.objectContaining({ type: 'error', code: 'client_outdated' })]);
+    expect(server.world.players.size).toBe(0);
+    const client = new TestClient();
+    try {
+      const welcome = await client.connect(server.wsUrl(), { name: 'Current' });
+      expect(welcome.simulationRevision).toBe(SIMULATION_REVISION);
+      const local = new VoxelWorld(welcome.seed);
+      local.restore({ timeOfDay: welcome.timeOfDay, modifications: welcome.modifications, chests: {}, furnaces: {} });
+      for (const cx of [-4, -3]) {
+        const a = local.getChunk(cx, -3)!;
+        const b = server.world.world.getChunk(cx, -3)!;
+        expect(a.blocks).toEqual(b.blocks);
+      }
+    } finally {
+      client.close();
+    }
+  });
+
   it('starts, loads Anarchy, and serves status', async () => {
     const server = await boot();
     expect(server.world.readyState).toBe('READY');
@@ -457,9 +486,11 @@ describe('local authoritative Anarchy server', { timeout: 20_000 }, () => {
 
     const updatesBeforeReject = b.messages.filter((message) => message.type === 'block_update').length;
     a.send({ type: 'break_block', x: px + 80, y: py, z: pz });
+    const rejection = await a.waitForMatch('block_result', (message) =>
+      message.action === 'break' && message.x === px + 80 && message.y === py && message.z === pz);
+    expect(rejection).toMatchObject({ ok: false, action: 'break', reason: 'reach' });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(b.messages.filter((message) => message.type === 'block_update').length).toBe(updatesBeforeReject);
-    expect(a.latest('block_result')).toMatchObject({ ok: false, action: 'break', reason: 'reach' });
 
     a.send({ type: 'chat', text: 'hello anarchy' });
     await b.waitForMatch('chat', (message) => message.text === 'hello anarchy');

@@ -677,6 +677,30 @@ describe('donate pending color and player search', () => {
 });
 
 describe('trade window patch', () => {
+  it('sends only slot intents and renders the held stack from the server echo', () => {
+    const { ui, root } = mount();
+    const sent: ClientTradeActionMessage[] = [];
+    const state: ServerTradeMessage = {
+      type: 'trade', screen: 'session', title: 'Обмен', tradeId: 'live',
+      inventorySlots: [createItemStack('bread', 8)],
+    };
+    ui.openTrade(state, { send: message => sent.push(message), close() {} });
+    const button = (selector: string) => root.querySelector<HTMLButtonElement>(selector)!;
+    button('[data-trade-inv="0"] button').click();
+    expect(sent[0]).toEqual({ type: 'trade_action', action: 'click_slot', tradeId: 'live', slot: 0, button: 'left' });
+    expect(root.querySelector('#cursor-stack img')).toBeNull();
+    ui.applyTrade({ ...state, heldStack: state.inventorySlots![0], inventorySlots: [] });
+    expect(root.querySelector('#cursor-stack .count')?.textContent).toBe('8');
+    expect(button('[data-trade-action="ready"]').disabled).toBe(true);
+    button('[data-trade-slot="2"] button').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+    button('[data-trade-split]').click();
+    button('[data-trade-slot="1"] button').click();
+    button('[data-trade-partner] button').click();
+    expect(sent.slice(1)).toEqual([2, 1].map(tradeSlot => ({
+      type: 'trade_action', action: 'click_slot', tradeId: 'live', tradeSlot, button: 'right',
+    })));
+  });
+
   it('keeps the money field while the partner offer, ready state, and buttons update', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'fc-trade-ui-'));
     dirs.push(dir);
@@ -846,6 +870,8 @@ describe('donate resize', () => {
     typeInto(field, 'жирный текст');
     const stage = root.querySelector<HTMLElement>('.mc-stage')!;
     const setViewport = (width: number, height: number): void => {
+      // Resize the whole window at 100% zoom, including the frame sampled by readBrowserZoom.
+      Object.defineProperty(window, 'outerWidth', { configurable: true, value: width });
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
       Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
       Object.defineProperty(window, 'visualViewport', {

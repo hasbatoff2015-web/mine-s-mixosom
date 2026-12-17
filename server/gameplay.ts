@@ -1,6 +1,10 @@
+import { entityInterest } from './entityInterest';
 import type { CommittedCraft } from '../src/crafting/types';
 import { MEGA_ZOMBIE_DEATH_FIREWORK_FLIGHTS, megaZombieLootMotion } from '../src/entities/megaZombie';
 import { splitMegaZombieStacks } from '../src/entities/megaZombieLoot';
+import { aabbFromBody } from '../src/combat/fireSources';
+import { DROPPED_ITEM_HEIGHT, DROPPED_ITEM_WIDTH } from '../src/entities/DroppedItemManager';
+import { pressurePlateActivationKeys, type PressureBody } from '../src/redstone/pressurePlates';
 import { Vec3, type Vec3Like } from '../src/math/vec3';
 import { clearMiningLock, survivalFinishLockReject } from './miningLock';
 import { clearCarryState, replaceCarryState } from './carryState';
@@ -16,7 +20,6 @@ import { isSharedWorldChestBlock } from '../src/inventory/portalChest';
 import {
   BlockId,
   getBlockDefinition,
-  isPressurePlateBlock,
   isSlabBlock,
   miningProgressPerTick,
   miningToolFromItemId,
@@ -719,7 +722,16 @@ export class ServerGameplay {
   }
 
   snapshotsNear(origin: Vec3, passengers?: ReadonlyMap<string, string>): EntitySnapshot[] {
+    return this.collectSnapshots(origin,passengers);
+  }
+
+  snapshotIndex(passengers:ReadonlyMap<string,string>) {
+    return entityInterest(this.collectSnapshots(undefined,passengers),ENTITY_INTEREST_RADIUS,ENTITY_SNAPSHOT_CAP);
+  }
+
+  private collectSnapshots(origin: Vec3|undefined, passengers?:ReadonlyMap<string,string>): EntitySnapshot[]{
     const inRange = (x: number, y: number, z: number): boolean => {
+      if(!origin)return true;
       const dx = x - origin.x;
       const dy = y - origin.y;
       const dz = z - origin.z;
@@ -837,7 +849,7 @@ export class ServerGameplay {
         itemId: item.stack.itemId, count: item.stack.count,
       });
     }
-    const packed = packEntitySnapshots({ arrows, fireworks, tnt, falling, minecarts, mobs, items });
+    const packed = packEntitySnapshots({ arrows, fireworks, tnt, falling, minecarts, mobs, items }, origin ? ENTITY_SNAPSHOT_CAP : Infinity);
     const boss = mobs.find((snapshot) => snapshot.mobKind === 'mega_zombie');
     if (boss && !packed.some((snapshot) => snapshot.id === boss.id)) {
       return [boss, ...packed.slice(0, ENTITY_SNAPSHOT_CAP - 1)];
@@ -2033,24 +2045,30 @@ export class ServerGameplay {
   }
 
   private updateRedstone(players: readonly GameplayPlayer[]): void {
-    const occupied = new Set<string>();
-    const occupy = (positions: readonly Readonly<Vec3>[]): void => {
-      for (const position of positions) {
-        const x = Math.floor(position.x);
-        const z = Math.floor(position.z);
-        const feetY = Math.floor(position.y + 0.05);
-        for (const y of [feetY, feetY - 1]) {
-          if (!isPressurePlateBlock(this.world.getBlock(x, y, z))) continue;
-          const key = blockKey(x, y, z);
-          if (occupied.has(key)) continue;
-          occupied.add(key);
-          this.redstone.setPressurePlateOccupied(x, y, z, true);
-        }
-      }
-    };
-    occupy(players.map((player) => player.controller.position));
-    occupy(this.mobs.entities.map((mob) => mob.position));
-    occupy(this.drops.entities.map((drop) => drop.position));
+    const bodies: PressureBody[] = [];
+    for (const player of players) {
+      const box = player.controller.aabb;
+      bodies.push({ ...box, living: true });
+    }
+    for (const mob of this.mobs.entities) {
+      if (!mob.alive) continue;
+      bodies.push({
+        ...aabbFromBody(mob.position.x, mob.position.y, mob.position.z, mob.definition.width, mob.definition.height),
+        living: true,
+      });
+    }
+    for (const drop of this.drops.entities) {
+      bodies.push({
+        ...aabbFromBody(drop.position.x, drop.position.y, drop.position.z, DROPPED_ITEM_WIDTH, DROPPED_ITEM_HEIGHT),
+        living: false,
+      });
+    }
+    const occupied = pressurePlateActivationKeys(this.world, bodies);
+    for (const key of occupied) {
+      if (this.activePressurePlates.has(key)) continue;
+      const [x, y, z] = key.split(',').map(Number) as [number, number, number];
+      this.redstone.setPressurePlateOccupied(x, y, z, true);
+    }
     for (const key of this.activePressurePlates) {
       if (occupied.has(key)) continue;
       const [x, y, z] = key.split(',').map(Number) as [number, number, number];

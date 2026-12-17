@@ -3,6 +3,97 @@
 ## Звуковой пакет · 2026-12-14
 
 `public/audio/sfx/` — 32 MP3. Тридцать один новый файл собран `scripts/import-sound-pack.mjs` из `assets/audio/selected-pack/`: Vorbis и стереовзрыв приведены к моно MPEG-1 Layer III, 44.1 кГц, пик около −3 dBFS. `totem-sound.mp3` не перекодировался. Цифровая тишина снята с краёв файла, поэтому `startOffsetSeconds` по-прежнему задан только у `totem.activate` (`0.7`). `combat.hit` выбирает один из пяти ударов. Песок на 20% тише остальных материалов. `soundForNetworkBlockUpdate` не ставит звук установки, если id блока остаётся рычагом. `ui.click` играет с кнопок `.menu-screen` и `.pause-overlay` и слышен при `paused`, не снимая паузу с остальных событий. [Отчёт](reports/2026-12-14_sound-pack-replacement.md).
+## Связная генерация V6 · 2026-12-16
+
+[Алгоритм и проверка Survival](reports/2026-12-16_cave-v6.md). В src/world/caves.ts три слоя общих узлов. Каждая ячейка владеет исходящими связями и независимо воспроизводит конечный узел соседней ячейки. Наклонный ход верхнего слоя использует высоты естественной поверхности. Только такой ход может пересечь защитную кровлю. Генератор проверяет сухое окружение и площадь устья по координатам мира. Изменения длины ходов требуют проверки CAVE_FEATURE_REACH и стыков. Общая генерация на клиенте и сервере требует симуляцию 4 при протоколе 5. Схема сохранений 1.
+
+## Генерация руд V5 · 2026-12-16
+
+[Методика и эталоны](reports/2026-12-16_ore-v5.md). Рецепт мира 5, схема 1, протокол 5, ревизия симуляции 3. Клиент локально восстанавливает природный рельеф, поэтому несовпадение рецепта требует барьера совместимости до welcome. Уровень схемы сохранения от этого не зависит.
+
+В src/world/ores.ts план жилы зависит от seed, соли материала, координат исходного чанка и параметров правила. План содержит кандидатов и может пересекать границы. В TerrainGenerator.generateOres чанк принимает только кандидатов своей области из окрестности 3×3. Материал проверяется после вырезания пещер, удаления остатков и заполнения лавой, до залежей глины и гравия. Защищены нижняя каменная прослойка и поверхность. Размер шага не более одного блока на ось, длина жилы меньше ширины чанка. При изменении этих границ пересмотреть ореол. Выбор кандидатов не запрашивает соседние чанки или повторные пробы маски пещер.
+
+## Смена обзора и подземная лава · 2026-12-16
+
+В WorldInstance без активного таймера setView может подписать игрока на готовые колонки. Новую генерацию при смене обзора допускает streamColumns в тике, все вызовы syncChunksFor задают лимит явно. В живом цикле приём пакета по-прежнему только обновляет обзор. Проверка времени между игроками не может прервать генерацию одной колонки.
+
+В VoxelWorld отложенная группа замен только Air → Lava может идти через очередь добавления источников. В каждой клетке требуется готовый свет, нулевой skyLight и высота строго ниже верхнего фильтра. Очередь регионов должна быть пустой. Из активных обходов допускается только добавление источников. Изменения неба, смешанные правки и удаления требуют общего пути. [Инварианты и измерения](reports/2026-12-16_server-closeout.md).
+
+## Колонки пещер V4 · 2026-12-16
+
+[Измерения и проверка эквивалентности](reports/2026-12-16_server-v4.md). CaveField хранит границы планов XZ и 128×128 записей с полными координатами. TerrainGenerator хранит 8192 записи высот с вычисляемым потолком. При совпадении индекса и разных координатах данные вычисляются заново. Буфер WORLD_HEIGHT заполняется для целой колонки с теми же segmentHits и chamberHits, что и у одиночной пробы. Его нельзя сохранять в TerrainGenJob или использовать между двумя колонками без повторного заполнения. Сначала определяются все удаляемые остатки, затем применяются правки. Состояние кэшей не сериализуется. Изменения этого пути следует сверять с эталонами в tests/worldgen-v4-equivalence.test.ts и с миграцией мира.
+
+## Подготовка колонок и восстановление игрока · 2026-12-15
+
+[Контроль эквивалентности и измерения](reports/2026-12-15_server-final.md). В V4 поле CaveField заменило три слоя вертикального шума V3. Кэш высот переиспользуется в ореоле, планировании залежей и растительности. После наложения сохранённых блоков активатор жидкости читает внутренние клетки из этого чанка в прежнем порядке. На швах доступность соседа проверяется через мир. При включённом indexLightColumns нижняя граница света записывается уже при первичном заполнении. Для внутренних колонок в пределах области пересчёта достаточно одного получателя на источник в битовой очереди. Внешние доноры и закреплённые состояния блоков обслуживает общий алгоритм.
+
+При создании игрока из записи на диске начальный lastInput сохраняет yaw/pitch контроллера до первой команды. Состояние очереди и порядок применения команд не изменены. Общие сетевые данные остаются ограничены публичной проекцией.
+
+## Таймер и репликация · 2026-12-15
+
+Срок пробуждения равен времени старта callback плюс шаг минус остаток аккумулятора. После опоздания следующий callback получает управление через таймер с нижней границей 1 мс. Физика по-прежнему выполняет до четырёх шагов за вызов, затем публикуется одно актуальное состояние с историей команд. В разреженном обзоре бинарный поток повторно использует состав подписки только при точном совпадении последовательности слотов экземпляров и базового тика. Байты публичных изменений вычисляются заново, частное состояние принадлежит владельцу.
+
+В TerrainGenerator кэш высот и биомов хранит 8192 позиции с проверкой обеих координат. Локальные пересчёты LightEngine в индексируемом мире выбирают чанки в пределах области. При больших диапазонах остаётся обход загруженных чанков. Рабочие данные и оптимизации границ не сериализуются. [Замеры и условия эквивалентности](reports/2026-12-15_tick-delivery.md).
+
+## Распределённые испытания · 2026-12-14
+
+В scripts/scale распределённый координатор запускает прежний lab.ts в отдельных ролях через IPC. Один серверный процесс владеет каждым временным миром. На генераторе разделяются диапазоны целых пар игроков. Служебные команды идут по SSH, игровой WebSocket каждого бота через приватный Unix-сокет туннеля. Публичный протокол игры и её код не менялись. См. [схему запуска](DISTRIBUTED_LOAD.md).
+
+## Вычислительная стоимость мира · 2026-12-14
+
+Ветка #158 оставляет один авторитетный цикл на мир. Только серверные VoxelWorld включают консервативные границы прямого света и эмиссии на столбец. Все изменения блоков после генерации должны идти через Chunk.writeIndex, а боковой свет через LightEngine.write. Индексы производные и не сохраняются. Общая для получателей часть бинарного v5 ограничена временем тика и публичными строками. База владельца остаётся отдельной. TransactionHistory кэширует JSON неизменяемых локальных операций, переинициализируется при загрузке и обрезке. Запись через JsonFileStore остаётся синхронной. Отдельные потоки генерации есть только в стенде.
+
+## Дополнительные форматы v5 · 2026-12-14
+
+После валидации 5/2 при stateStream 1 клиент и сервер независимо согласуют poseCodec, sceneCodec и blockCodec через join и welcome. При отсутствии поддержки сохраняется JSON. Новый клиент разворачивает сетевые кадры до существующих игровых событий. Двоичный MCP1 несёт собственную контрольную точку получателя и список изменений публичных слотов с абсолютными Float64. Разрыв базы вызывает pose_resync. Публичные буферы повторно используются в пределах одной выдачи при точном совпадении видимости. Индекс сущностей существует одну выдачу, учитывает измерение, сферу и порядок приоритета. Маркеры видимости индивидуальны. Одиночные правки блоков разделены с массовыми и передаются до следующего пакета любого другого вида. [Подробности](reports/2026-12-14_multiplayer-efficiency.md).
+
+## Репликация одного мира · 2026-12-14
+
+Актуальная пара совместимости — 5/2. Игроки получают приватный checkpoint и публичные позы в области интереса. Поддержка stateStream 1 договаривается внутри v5. Состав удалённых игроков не является общим онлайном. [Жизненный цикл, восстановление и ограничения](MULTIPLAYER_SCALING.md).
+
+## Окно обмена · 2026-12-16
+
+В активной сделке серверный курсор TradeOffer.heldStack учитывается при сохранении и возврате, отдельно от предметов для расчёта. Сервер применяет Inventory.clickSlot и applySlotClick. Клиент передаёт идентификатор сделки, индекс и кнопку. Масштаб окна вычисляет tradeLayout из InterfaceField. Лобби сохраняет общую компоновку меню.
+
+[Отчёт и проверки](reports/2026-12-16_trade-window.md)
+
+## Игровое поле и адаптивные окна · 2026-12-15
+
+`bindVisualViewport` задаёт размеры и смещение приложения. `GameUI.bindInterfaceResize` следит за размерами страницы, видимой области и основным указателем. При изменении `GameUI.relayoutOpenOverlays` передаёт один `InterfaceField` в расчёт HUD и активной панели. Ключ включает ширину, высоту, zoom и тип указателя. Открытая форма сохраняет DOM и фокус.
+
+В iframe `window.self !== window.top` означает, что CSS-размеры принадлежат игре, а `outerWidth` может относиться к хосту. Компенсация равна 1 независимо от DPR. Размеры в физических пикселях при смене масштаба родительской страницы могут меняться. В отдельной вкладке оценка по рамке остаётся эвристикой.
+
+Режим сенсорного окна выбирает `usesTouchWindowScale`. CSS читает `data-touch-windows` на корневом элементе. В новых окнах нужно ограничить панель доступным пространством, выбрать единственную область вертикальной прокрутки и привязать размеры кнопок к ячейкам сетки. У меню прокручивается тело под закреплёнными кнопками. У аукциона прокручивается панель, а закрытие остаётся снаружи. Вкладки категорий можно листать по горизонтали. Подробности и ограничения собраны в [аудите](reports/2026-12-15_responsive-ui-audit.md).
+
+## Независимость от zoom браузера — 2026-12-15
+
+`UI_BASE_SCALE` в `src/ui/interfaceScale.ts` задаёт базовый коэффициент. Часть размеров в CSS фиксирована. В отдельной вкладке `readBrowserZoom` оценивает zoom страницы по доступным данным. Функция делит внешнюю ширину в DIP на внутреннюю ширину в CSS-пикселях и учитывает шаги Chrome, рамку и DPR. `interfaceField` восстанавливает размер поля при zoom 100%. `resolveHudScale`, `containerUiScale` и `menuUiScale` считают по этому полю. В переменные `--hud-scale`, `--mc-ui-scale` и `--ui-css-comp` результат попадает уже разделённый на zoom. Повторного деления нет. При zoom 1 числа совпадают с прежним видом.
+
+Ctrl+колёсико перехватывается в `bindBrowserZoomLock` и не уходит в zoom браузера. Колесо без Ctrl по-прежнему крутит хотбар и прокручивает списки.
+
+Для окон GameUI функция `usesTouchWindowScale` выбирает сенсорную раскладку по основному указателю и альбомному формату. Порог высоты 520 px исключён. `touchPanelLogicalWidth` и `touchContainerUiScale` учитывают место для панели и закрытия. Меню M использует пять столбцов при сенсорном вводе и три при управлении мышью. Сетка каталога ограничивает ячейки диапазоном 44–56 CSS-пикселей. При нехватке высоты доступна прокрутка. В портрете остаётся подсказка о повороте устройства.
+
+`GameUI.bindInterfaceResize` наблюдает за размерами хотбара, второй руки и координат. Если текст с зазором 4 px пересекает левую границу слотов, CSS перемещает плашку над джойстиком. После изменения видимой высоты активное поле сенсорного окна прокручивается в видимую область. В переписке единственная колонка ограничена шириной панели, длинное имя сокращается. См. [проверки адаптивности](reports/2026-12-16_responsive-ui-final.md).
+
+Нижний HUD компьютера читает `--hud-cluster` (`HUD_CLUSTER_SCALE`, сейчас 1.12) только для хотбара и иконок состояния. `#toast-stack` стоит на `var(--hud-slot-size)` и `var(--hud-status-icon-size)`, поэтому поднимается вместе с ними. Плашка `#play-info` умножается на `--hud-play-info` (`HUD_PLAY_INFO_SCALE`, 1.5). На грубом указателе оба коэффициента равны 1.
+
+## Масштаб интерфейса и плашки — 2026-12-15
+
+`resolveHudScale` в `src/ui/interfaceScale.ts` читает визуальный вьюпорт и пишет `--hud-scale` на `#hud`. Хотбар, сердца, угловые кнопки, координаты, босс-бар и плашки используют эту одну переменную. Окна инвентаря, меню и аукциона по-прежнему вписываются в логический размер через `containerUiScale` и `menuUiScale`: это тот же вьюпорт, но другой логический прямоугольник. Грубая мышь не получает inline-переменную, чтобы не сбить сенсорные размеры из таблицы стилей.
+
+`#toast-stack` — единственная колонка временных сообщений. Портал и значок PvP живут в ней постоянно и обновляются на месте. `GameUI.toast` повторяет уже показанный текст, не добавляя вторую плашку, и держит не больше четырёх тостов.
+
+Дверь в `RedstoneSystem` считает сильное питание только у блока, к которому прикреплены рычаг, кнопка или плита. Сосед этой опоры реагирует. Следующий твёрдый блок сигнал не проводит.
+
+Каталог аукциона — сетка из 27 ячеек. `viewSeq` в пакете `auction_action` отбрасывает устаревший запрос и на сервере, и на клиенте. Сумма сделки остаётся целым числом `listing.price`.
+
+## Мобы, плиты, двери и аукцион — 2026-12-13
+
+Навигация мобов остаётся прямым рулением в `MobManager`. Проверки видимости, лавы и опоры живут в `mobRoute.ts` и вызываются из `steerToward`, а не из второго поисковика пути. Видимость — луч `occludersOnly` по непрозрачным блокам и дверям. Шаг в незагруженный чанк отвергается через `getChunk(..., false)`.
+
+Плиты и двери используют тот же `RedstoneSystem`. Занятость плиты считается в `pressurePlates.ts` и одинаково вызывается из одиночной игры и `ServerGameplay`. Дверь обновляется в `processCoordinate`, когда меняется соседний источник или пыль. Поле `powered` уже было в `BlockRenderState`.
+
+Аукцион по-прежнему `AuctionService` и пакет `auction`. Категория предмета — `auctionCategoryOf`. Сортировка и страница применяются ко всему списку до отдачи страницы. Баланс и лимит лотов читаются на сервере в момент `flushAuction`. История не получила новую таблицу: это прежний `plugin-data/auction/history.json`.
 
 ## Очередь, эффект удара и показ удалённого игрока · 2026-12-13
 
@@ -110,7 +201,7 @@ Creative catalog slots set `catalogScroll` on the existing inventory gesture. A 
 
 `#hud-emote` calls `beginEmoteWheel`, `EmoteSession.point`, and `releaseEmoteWheel`. It does not synthesize Z. Pointer-lock mouse still nudges the same session.
 
-Game menu and trade put back and close in `.mc-menu-chrome` inside the panel. `menuLogicalWidth` is the width both `renderGameMenu` and `relayoutGameMenu` scale. Auction `source: 'menu'` is set before the first `flushAuction`. Nested screens show one back control. The server parent map is unchanged: buy → browse, sell-confirm → sell-pick, manage/claim/relist → mine, and a menu-opened top screen restores the auction section.
+Game menu and the trade lobby put back and close in `.mc-menu-chrome` inside the panel. `menuLogicalWidth` is the width both `renderGameMenu` and `relayoutGameMenu` scale. Auction `source: 'menu'` is set before the first `flushAuction`. Nested screens show one back control. The server parent map is unchanged: buy → browse, sell-confirm → sell-pick, manage/claim/relist → mine, and a menu-opened top screen restores the auction section.
 
 A later snapshot of the same screen patches the open body with `patchPreservingFocus`. The focused text node stays in place, so the mobile keyboard is not recreated. Lists, counts, buttons, partner trade slots, and messages take the server state. `planAuthoritativeField` keeps a draft that is ahead of the last echo, clears it after that echo is accepted and the server sends an empty value, and replaces trade money only when the server returns `TRADE_MONEY_ERROR` for the exact amount just sent. A different screen, claim, listing, buyer, or trade partner still rebuilds the form and drops the old draft. Setting a field value during a patch does not dispatch `input`, so the patch does not send another action.
 
@@ -435,6 +526,12 @@ Online melee reuses the RMB rewind window. Client `refreshLocalCrosshair` rays `
 ## Pet entity_use rewind / budgets — 2026-09-20
 
 Online pet interaction samples `networkRenderPose` (`raycastRendered`) and sends `targetRenderTick` as a hint. Server `entity_use` freezes the target pose at packet receive, waits for `combatPoseForCommand` (same pending FIFO as melee), then rays with command-boundary **eye** plus click-time `action.yaw/pitch` against that frozen pose (`MOB_POSE_HISTORY_TICKS = 16`, `MAX_MOB_REWIND_TICKS = 8`). Client position is not authority. Wild `maxMobs` counts only untamed mobs; `maxTamedPets` is a restore-safe global ceiling and does not replace `pets.limit.N`.
+
+## Worldgen V4 caves and ore bands — 2026-12-15
+
+`WORLDGEN_VERSION = 4`. Surface climate, hydrology, and the bedrock/stone cap are unchanged. Underground air comes from `CaveField` in `src/world/caves.ts`: a world-space lattice (`48×32×48`) plans tunnels, branches, noodles and ellipsoid chambers. A block is carved when its center lies inside a swept segment radius or a chamber, including features from neighboring cells, so chunk order and negative coordinates do not move the network. `isNaturalCaveAir` uses that predicate plus the existing 3×3 roof guard. Fully enclosed solid remnants of at most four blocks are removed; larger stone, including floor-to-ceiling pillars in large chambers, stays.
+
+Ores live in `src/world/ores.ts`. Each metal has its own salt, a triangular Y weight, and a vein walk that may cross a chunk border. Coal, diamond and titanium skip some attempts that touch cave air. Diamond and titanium also have a per-chunk spawn chance. Saves still store modifications separately from the generator. `WORLD_SCHEMA_VERSION` stays 1.
 
 ## Merge origin/main into Worldgen V3 — 2026-09-21
 
@@ -1999,7 +2096,7 @@ flowchart LR
   FS --> ServerRestore["WorldInstance restore"]
 ```
 
-`WorldSnapshot` is the canonical gameplay record (`SerializedWorldState` is the same type). `WORLD_SCHEMA_VERSION` is 1. Future schema versions fail parse instead of wiping the world. Additive `worldgenVersion?: number` records `WORLDGEN_VERSION = 3` for newly saved SP/server/import worlds; missing or older metadata remains valid to parse. The field does not select a legacy generator: Worldgen V3 migration A rematerializes natural terrain with the current generator and overlays stored modifications. Visual clocks and Three.js objects are not stored.
+`WorldSnapshot` is the canonical gameplay record (`SerializedWorldState` is the same type). `WORLD_SCHEMA_VERSION` is 1. Future schema versions fail parse instead of wiping the world. Additive `worldgenVersion?: number` records `WORLDGEN_VERSION = 4` for newly saved SP/server/import worlds; missing or older metadata remains valid to parse. The field does not select a legacy generator: loading a V2 or V3 save rematerializes natural terrain with the current generator and overlays stored modifications. Visual clocks and Three.js objects are not stored.
 
 `IdbWorldStore` wraps `SaveService`: IndexedDB database `frontier-cubes-saves`, store `worlds`, key `summary.id`. Structured clone on the storage boundary; summaries sorted by `updatedAt`; autosaves still chained in `Game`. Missing IndexedDB falls back to an in-memory Map (not durable).
 

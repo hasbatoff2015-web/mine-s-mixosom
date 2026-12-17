@@ -7,6 +7,7 @@ import {
   type ItemStack,
 } from '../inventory';
 import { creativeCatalogItems, getItemDefinition, tryGetItemDefinition, readBookContent, sanitizeBookDraft, MAX_BOOK_PAGES, type BookContent } from '../items';
+import { AUCTION_CATEGORIES, auctionSorts, formatAuctionUnitPrice } from '../items/auctionCategories';
 import { applyInventoryUiAction, type InventoryUiState } from '../inventory/inventoryUiAction';
 import { stampInventoryIntent } from '../net/inventoryIntent';
 import { referralIntentCode, referralLinkFromApp, settleReferralIntent } from '../yandex/referralIntent';
@@ -24,7 +25,8 @@ import { inventoryPaintMode, patchContainerDynamic, patchCreativeDynamic, patchR
 import {
   CONTAINER_STRINGS,
 } from './containerStrings';
-import { auctionBackButtonHtml, auctionClaimableClass, auctionFormContext, auctionIconStack, auctionLogicalHeight, auctionShowsBack, auctionSlotHint, clampAuctionAmount } from './auctionGui';
+import { auctionBackButtonHtml, auctionClaimableClass, auctionFormContext, auctionIconStack, auctionLogicalHeight, auctionLogicalWidth, auctionShowsBack, auctionSlotHint, clampAuctionAmount } from './auctionGui';
+import { applyInterfaceScale, readLiveInterfaceField } from './interfaceScale';
 import {
   clanBalanceHtml,
   clanIconHtml,
@@ -45,8 +47,11 @@ import {
   menuLogicalHeight,
   menuLogicalWidth,
   menuUiScale,
+  touchContainerUiScale,
+  touchMenuUiScale,
+  touchPanelLogicalWidth,
 } from './containerTheme';
-import { viewportMetrics } from './visualViewport';
+import { TOUCH_LAYOUT_QUERY } from '../input/touchLayout';
 import { isCoarsePointerMedia } from '../input/pointerLock';
 import { inventoryKeyDecision } from './inventoryKeys';
 import {
@@ -123,6 +128,7 @@ import {
   menuBackHtml,
   menuChromeHtml,
   menuBodyHtml,
+  menuAssetUrl,
   overlayStageStyle,
 } from './gameMenuGui';
 import { applyDonatePlayerFilter } from './donateMenuGui';
@@ -151,7 +157,7 @@ import {
   type FieldEcho,
 } from './preserveFocusedField';
 import { TRADE_MONEY_ERROR } from '../../shared/trade';
-import { tradeSlotCount, tradeWindowChrome } from './tradeGui';
+import { tradeLayout, tradeSlotCount, tradeWindowChrome } from './tradeGui';
 import type { ClientAuctionActionMessage, ClientBuyerActionMessage, ClientClanActionMessage, ClientInventoryActionMessage, ClientMenuActionMessage, ClientTradeActionMessage, NetworkHologram, ServerAuctionMessage, ServerBuyerMessage, ServerClanMessage, ServerMenuMessage, ServerTradeMessage } from '../../shared/protocol';
 import {
   isClanActionKind,
@@ -497,6 +503,7 @@ export class GameUI {
   private auctionState?: ServerAuctionMessage;
   private auctionActions?: AuctionGuiActions;
   private auctionSearchTimer?: number;
+  private auctionViewSeq = 0;
   private clanState?: ServerClanMessage;
   private clanActions?: ClanGuiActions;
   private clanSearchTimer?: number;
@@ -559,7 +566,7 @@ export class GameUI {
   private effectsHtml = '';
   private playInfoText = '';
   private playInfo: HTMLElement;
-  private settings = { volume: 0.7, sensitivity: 0.0022, renderDistance: 4, fov: 75, clouds: true };
+  private settings = { volume: 0.7, sensitivity: 0.0022, renderDistance: 4, fov: 85, clouds: true };
   private itemIconResolver?: (itemId: string) => string;
   private onScreenEscape?: () => void;
   private onlineActions?: OnlineServersActions;
@@ -587,7 +594,6 @@ export class GameUI {
           <div class="boss-bar-percent">100%</div>
         </div>
         <div id="mining-progress" class="hidden"><span></span></div>
-        <div id="portal-countdown" hidden></div>
         <div id="status-bars">
           <div class="status-left">
             <div class="armor hidden"></div>
@@ -599,7 +605,10 @@ export class GameUI {
           </div>
         </div>
         <div id="selected-item"></div>
-        <div id="pvp-badge" hidden></div>
+        <div id="toast-stack" class="notice-stack">
+          <div id="pvp-badge" class="notice notice-pvp" hidden></div>
+          <div id="portal-countdown" class="notice notice-portal" hidden></div>
+        </div>
         <div id="hotbar"></div>
         <div id="play-info" aria-live="polite"></div>
         <div id="offhand-hud" aria-label="Вторая рука"></div>
@@ -659,12 +668,12 @@ export class GameUI {
         </div>
         ${emoteWheelHtml()}
         <div id="debug-panel" class="hidden"></div>
-        <div id="toast-stack"></div>
       </div>
       <button type="button" id="pointer-lock-fallback" class="hidden">
         <span>Нажмите, чтобы продолжить</span>
       </button>`;
     this.hud = this.root.querySelector('#hud')!;
+    this.relayoutOpenOverlays();
     this.hotbar = this.root.querySelector('#hotbar')!;
     this.playInfo = this.root.querySelector('#play-info')!;
     this.offhandHud = this.root.querySelector('#offhand-hud')!;
@@ -1657,11 +1666,22 @@ export class GameUI {
   }
 
   toast(message: string, timeout = 1900): void {
-    const toast = document.createElement('div');
-    toast.className = 'toast';
+    const id = `toast:${message}`;
+    const existing = [...this.toasts.querySelectorAll<HTMLElement>('.toast')]
+      .find((node) => node.dataset.noticeId === id);
+    const toast = existing ?? document.createElement('div');
+    if (!existing) {
+      toast.className = 'toast notice';
+      toast.dataset.noticeId = id;
+      this.toasts.append(toast);
+    }
     toast.textContent = message;
-    this.toasts.append(toast);
-    window.setTimeout(() => toast.remove(), timeout);
+    const previous = Number(toast.dataset.noticeTimer);
+    if (previous) window.clearTimeout(previous);
+    const handle = window.setTimeout(() => toast.remove(), timeout);
+    toast.dataset.noticeTimer = String(handle);
+    const extras = [...this.toasts.querySelectorAll('.toast')];
+    while (extras.length > 4) extras.shift()?.remove();
   }
 
   appendChat(message: ChatMessage): void {
@@ -2510,7 +2530,43 @@ export class GameUI {
     this.announcementImageListener?.(boardId, imageUrl);
   }
 
+  /** The game and UI previews use the same resize path, including a change of primary pointer. */
+  bindInterfaceResize(): () => void {
+    const pointer = window.matchMedia(TOUCH_LAYOUT_QUERY);
+    // Keep the original bottom corner whenever the actual text fits beside the slots.
+    const placeInfo = (): void => {
+      const firstSlot = this.offhandHud.childElementCount ? this.offhandHud : this.hotbar;
+      const crowded = pointer.matches && this.playInfo.getBoundingClientRect().right + 4 > firstSlot.getBoundingClientRect().left;
+      this.playInfo.toggleAttribute('data-above-stick', crowded);
+    };
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(placeInfo);
+    for (const element of [this.playInfo, this.hotbar, this.offhandHud]) observer?.observe(element);
+    let frame = 0;
+    const resize = (): void => {
+      this.relayoutOpenOverlays();
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        placeInfo();
+        const active = document.activeElement;
+        if (pointer.matches && active instanceof HTMLElement && this.modal?.contains(active) && active.matches('input, textarea')) {
+          active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      });
+    };
+    window.addEventListener('resize', resize);
+    window.visualViewport?.addEventListener('resize', resize);
+    pointer.addEventListener?.('change', resize);
+    return () => {
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
+      pointer.removeEventListener?.('change', resize);
+    };
+  }
+
   openAuction(state: ServerAuctionMessage, actions: AuctionGuiActions): void {
+    if (!this.acceptAuctionView(state)) return;
     this.auctionActions = actions;
     if (state.screen === 'closed') {
       this.closeAuction();
@@ -2681,38 +2737,42 @@ export class GameUI {
    * A real size change drops an in-progress inventory drag without sending an action.
    */
   relayoutOpenOverlays(): void {
-    const size = viewportMetrics();
-    const key = `${size.width}x${size.height}`;
+    const field = readLiveInterfaceField();
+    const key = `${field.cssWidth}x${field.cssHeight}:${field.browserZoom}:${field.coarse}`;
     if (key === this.overlayViewportKey) return;
     const resized = this.overlayViewportKey !== '';
     this.overlayViewportKey = key;
+    applyInterfaceScale(this.hud, field);
     if (resized) this.cancelInventoryGesture();
     const stage = this.modal?.querySelector<HTMLElement>('.mc-stage');
     if (!stage) return;
     if (this.isGameMenuOpen() && this.menuState && this.menuState.screen !== 'closed') {
-      const logicalWidth = menuLogicalWidth(this.menuState.screen, size.width);
-      const logicalHeight = menuLogicalHeight(this.menuState.screen);
-      this.applyStageScale(stage, menuUiScale(size.width, size.height, logicalWidth, logicalHeight), logicalWidth);
+      const presented = this.presentMenu(this.menuState.screen, menuLogicalHeight(this.menuState.screen), field);
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isTradeOpen()) {
-      const logicalWidth = menuLogicalWidth('trade', size.width);
-      this.applyStageScale(stage, menuUiScale(size.width, size.height, logicalWidth, 248), logicalWidth);
+      const presented = tradeLayout(field);
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isAuctionOpen() && this.auctionState && this.auctionState.screen !== 'closed') {
       const logicalHeight = auctionLogicalHeight(this.auctionState.screen);
-      this.applyStageScale(stage, this.containerScale(176, logicalHeight), 176);
+      const presented = this.presentWindow(auctionLogicalWidth(this.auctionState.screen), logicalHeight, field);
+      stage.style.setProperty('--ah-logical-height', String(logicalHeight));
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isClanOpen()) {
       const logicalHeight = Number(stage.dataset.logicalHeight) || 248;
-      this.applyStageScale(stage, this.containerScale(220, logicalHeight), 220);
+      const presented = this.presentWindow(220, logicalHeight, field);
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.isBuyerOpen()) {
       const logicalHeight = Number(stage.dataset.logicalHeight) || 218;
-      this.applyStageScale(stage, this.containerScale(176, logicalHeight), 176);
+      const presented = this.presentWindow(176, logicalHeight, field);
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
     if (this.inventoryContext && this.isInventoryOpen()) {
@@ -2721,7 +2781,8 @@ export class GameUI {
         this.craftMenuOpen ? 'craft' : creative ? 'creative' : this.inventoryContext.kind,
         this.recipeBookOpen && !creative && !this.craftMenuOpen,
       );
-      this.applyStageScale(stage, this.containerScale(stageSize.width, stageSize.height), stageSize.width);
+      const presented = this.presentWindow(stageSize.width, stageSize.height, field);
+      this.applyStageScale(stage, presented.scale, presented.logicalWidth);
     }
   }
 
@@ -2740,6 +2801,9 @@ export class GameUI {
     if (!alreadyOpen) this.closeSiblingOverlays('trade');
     this.tradeState = state;
     this.renderTrade();
+    const cursor = this.modal?.querySelector('#cursor-stack');
+    const held = this.tradeStack(state.heldStack);
+    if (cursor) cursor.innerHTML = held ? this.slotHtml(held, 'cursor') : '';
     this.setControlsSuppressed(true);
   }
 
@@ -3093,9 +3157,9 @@ export class GameUI {
     this.itemTooltip = undefined;
     this.resetOverlayModal();
     const stage = containerStageSize('craft', false);
-    const scale = this.containerScale(stage.width, stage.height);
+    const presented = this.presentWindow(stage.width, stage.height);
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, stage.width)}">
+      <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         <div class="mc-panel mc-craft-panel" data-container-kind="inventory" data-craft-screen>
           <div class="mc-label">${CONTAINER_STRINGS.crafting}</div>
           <div class="mc-craft-layout">
@@ -3180,12 +3244,12 @@ export class GameUI {
     this.itemTooltip = undefined;
     this.resetOverlayModal();
     const stage = containerStageSize('creative', false);
-    const scale = this.containerScale(stage.width, stage.height);
+    const presented = this.presentWindow(stage.width, stage.height);
     const catalog = creativeCatalogItems();
     const catalogHidden = this.creativeTab !== 'catalog';
     const inventoryHidden = this.creativeTab !== 'inventory';
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, stage.width)}">
+      <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         <div class="mc-panel mc-creative" data-container-kind="inventory" data-creative-current="${this.creativeTab}">
           <div class="mc-creative-tabs" role="tablist" aria-label="Разделы творческого инвентаря">
             <button type="button" role="tab" aria-selected="${this.creativeTab === 'catalog'}" data-creative-tab="catalog" class="${this.creativeTab === 'catalog' ? 'active' : ''}">${CONTAINER_STRINGS.catalog}</button>
@@ -3222,7 +3286,7 @@ export class GameUI {
     const bookOpen = this.isRecipeBookOpen(context.kind);
     const showBook = this.showsRecipeBook(context);
     const stage = containerStageSize(context.kind, bookOpen && showBook);
-    const scale = this.containerScale(stage.width, stage.height);
+    const presented = this.presentWindow(stage.width, stage.height);
     const body = this.containerBodyHtml(context);
     const player = this.playerInventoryHtml(context, context.kind !== 'inventory');
     const recipe = showBook ? this.recipeBookHtml(context) : '';
@@ -3231,7 +3295,7 @@ export class GameUI {
     if (this.modal?.classList.contains('mc-backdrop')
       && this.modal.dataset.bookUi === layoutKey
       && patchContainerDynamic(this.modal, { body, player, recipeGrid: this.recipeGridHtml(context), cursor })) {
-      this.applyContainerScale(scale, stage.width);
+      this.applyContainerScale(presented.scale, presented.logicalWidth);
       this.syncRecipeBookChrome(context);
       this.finishInventoryChrome();
       return;
@@ -3241,7 +3305,7 @@ export class GameUI {
     this.resetOverlayModal();
     this.modal!.dataset.bookUi = layoutKey;
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, stage.width)}">
+      <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         ${recipe}
         <div class="mc-panel" data-container-kind="${context.kind}">
           <div data-container-body>${body}</div>
@@ -3256,14 +3320,21 @@ export class GameUI {
     this.finishInventoryChrome();
   }
 
-  private containerScale(logicalWidth: number, logicalHeight: number): number {
-    const { width, height } = viewportMetrics();
-    return containerUiScaleWithClose(width, height, logicalWidth, logicalHeight);
+  /** Scale and the logical width that must be written together so slots stay on screen. */
+  private presentWindow(authoredWidth: number, authoredHeight: number, field = readLiveInterfaceField()): { scale: number; logicalWidth: number } {
+    const logicalWidth = field.touchWindows ? touchPanelLogicalWidth(authoredWidth, field.fieldWidth) : authoredWidth;
+    const fitted = field.touchWindows
+      ? touchContainerUiScale(field.fieldWidth, field.fieldHeight, logicalWidth, authoredHeight)
+      : containerUiScaleWithClose(field.fieldWidth, field.fieldHeight, logicalWidth, authoredHeight);
+    return { scale: fitted * field.cssComp, logicalWidth };
   }
 
-  private menuScale(logicalWidth: number, logicalHeight: number): number {
-    const { width, height } = viewportMetrics();
-    return menuUiScale(width, height, logicalWidth, logicalHeight);
+  private presentMenu(screen: string, authoredHeight: number, field = readLiveInterfaceField()): { scale: number; logicalWidth: number } {
+    const authoredWidth = menuLogicalWidth(screen, field.fieldWidth);
+    const fitted = field.touchWindows
+      ? touchMenuUiScale(field.fieldWidth, field.fieldHeight, authoredWidth, authoredHeight)
+      : menuUiScale(field.fieldWidth, field.fieldHeight, authoredWidth, authoredHeight);
+    return { scale: fitted * field.cssComp, logicalWidth: authoredWidth };
   }
 
   private rememberCursorPointer(event: { clientX: number; clientY: number; pointerType: string }): void {
@@ -4428,10 +4499,10 @@ export class GameUI {
     return `<img class="air-icon" src="${import.meta.env.BASE_URL}textures/gui/air_${icon}.svg" alt="" draggable="false" />`;
   }
 
-  private closeButtonHtml(): string {
+  private closeButtonHtml(hotkey: string = CONTAINER_STRINGS.closeHotkey): string {
     return `<button type="button" class="mc-close" data-ui="close" aria-label="${CONTAINER_STRINGS.close}">`
       + `<span class="mc-close-x" aria-hidden="true">×</span>`
-      + `<span class="mc-close-hotkey">${CONTAINER_STRINGS.closeHotkey}</span>`
+      + `<span class="mc-close-hotkey">${hotkey}</span>`
       + `</button>`;
   }
 
@@ -4526,15 +4597,65 @@ export class GameUI {
     }
   }
 
+  private formatCoins(value: number): string {
+    const amount = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+    return amount.toLocaleString('ru-RU');
+  }
+
+  private auctionTabsHtml(state: ServerAuctionMessage, active: 'browse' | 'mine' | 'history'): string {
+    const used = state.activeListingCount ?? 0;
+    const limit = state.listingLimit && state.listingLimit > 0 ? state.listingLimit : '—';
+    const tab = (id: 'browse' | 'mine' | 'history', label: string) =>
+      `<button type="button" class="mc-ah-tab${active === id ? ' is-on' : ''}" data-ah-tab="${id}" aria-selected="${active === id}">${label}</button>`;
+    return `<div class="mc-ah-tabs">
+      ${tab('browse', 'Каталог')}
+      ${tab('mine', `Мои лоты ${used}/${limit}`)}
+      ${tab('history', 'История')}
+    </div>`;
+  }
+
+  private auctionSidebarHtml(state: ServerAuctionMessage): string {
+    const counts = new Map((state.categories ?? []).map((entry) => [entry.id, entry.count]));
+    const selected = state.category ?? 'all';
+    const rows = AUCTION_CATEGORIES.map((entry) => {
+      const count = counts.get(entry.id) ?? 0;
+      return `<button type="button" class="mc-ah-cat${selected === entry.id ? ' is-on' : ''}" data-ah-category="${entry.id}">
+        <img src="${this.itemIcon(entry.iconItemId)}" alt="" draggable="false" />
+        <span>${entry.label}</span>
+        <b>${count}</b>
+      </button>`;
+    }).join('');
+    return `<aside class="mc-ah-side">
+      <div class="mc-ah-balance">
+        <img src="${menuAssetUrl('icon_coin.png')}" alt="" draggable="false" />
+        <span data-ah-balance>${this.formatCoins(state.balance ?? 0)}</span>
+      </div>
+      <div class="mc-ah-cats">${rows}</div>
+    </aside>`;
+  }
+
   private auctionListingCells(state: ServerAuctionMessage): string {
     return Array.from({ length: 27 }, (_unused, index) => {
       const listing = state.listings[index];
-      if (!listing) return this.slotHtml(null, `ah-${index}`);
+      if (!listing) return `<div class="mc-ah-cell">${this.slotHtml(null, `ah-${index}`)}</div>`;
       const stack = this.auctionStack(listing.item);
       const extra = auctionClaimableClass(listing.status);
-      const hint = auctionSlotHint(listing.status, stack ? tryGetItemDefinition(stack.itemId)?.description : undefined);
-      const wrapClass = extra ? ` class="${extra}"` : '';
-      return `<div data-ah-listing="${this.escape(listing.listingId)}"${wrapClass}>${this.slotHtml(stack, `ah-${index}`, false, listing.tooltip, hint, 'auction')}</div>`;
+      const ownHint = listing.own ? 'Ваш лот' : undefined;
+      const hint = ownHint ?? auctionSlotHint(listing.status, stack ? tryGetItemDefinition(stack.itemId)?.description : undefined);
+      const classes = ['mc-ah-cell', extra, listing.own ? 'mc-ah-own' : ''].filter(Boolean).join(' ');
+      return `<div class="${classes}" data-ah-listing="${this.escape(listing.listingId)}" data-ah-detail="${this.escape(listing.tooltip)}">${this.slotHtml(stack, `ah-${index}`, false, listing.tooltip, hint, 'auction')}</div>`;
+    }).join('');
+  }
+
+  private auctionHistoryCells(state: ServerAuctionMessage): string {
+    return (state.history ?? []).map((row, index) => {
+      const stack = row.itemId ? createItemStack(row.itemId, row.quantity ?? 1) : null;
+      const kind = row.kind === 'sell' ? 'Продажа' : 'Покупка';
+      const total = row.totalPrice ?? 0;
+      const unit = formatAuctionUnitPrice(total, row.quantity ?? 1);
+      const detail = `${kind}\n${row.title}\n${unit} / шт · всего ${this.formatCoins(total)}\n${row.ago}`;
+      const tone = row.kind === 'sell' ? 'is-sell' : 'is-buy';
+      return `<div class="mc-ah-cell ${tone}" data-ah-detail="${this.escape(detail)}">${this.slotHtml(stack, `ah-hist-${index}`, false, detail, kind, 'auction')}</div>`;
     }).join('');
   }
 
@@ -4578,6 +4699,7 @@ export class GameUI {
     }
     this.auctionState = state;
     if (state.screen === 'browse' || state.screen === 'mine') {
+      this.patchAuctionSidebar(state);
       this.patchAuctionList(state);
       return;
     }
@@ -4599,7 +4721,7 @@ export class GameUI {
       return;
     }
     listings.innerHTML = this.auctionListingCells(state);
-    pageLabel.textContent = `Страница ${state.page} из ${state.totalPages}`;
+    pageLabel.textContent = `${state.page}/${state.totalPages}`;
     prev.disabled = state.page <= 1;
     next.disabled = state.page >= state.totalPages;
     empty.hidden = state.totalCount !== 0;
@@ -4624,6 +4746,44 @@ export class GameUI {
     this.writeAuctionMessage(state.message);
     const price = this.modal?.querySelector<HTMLInputElement>('[data-ah-price]');
     if (price) this.applyEchoValue(price, state.selected?.priceText ?? '', false);
+  }
+
+  private acceptAuctionView(state: ServerAuctionMessage): boolean {
+    if (state.viewSeq === undefined) return true;
+    if (state.viewSeq < this.auctionViewSeq) return false;
+    this.auctionViewSeq = state.viewSeq;
+    return true;
+  }
+
+  private nextAuctionView(): number {
+    this.auctionViewSeq += 1;
+    return this.auctionViewSeq;
+  }
+
+  private patchAuctionSidebar(state: ServerAuctionMessage): void {
+    const selected = state.category ?? 'all';
+    const counts = new Map((state.categories ?? []).map((entry) => [entry.id, entry.count]));
+    for (const button of this.modal?.querySelectorAll<HTMLElement>('[data-ah-category]') ?? []) {
+      const id = button.dataset.ahCategory ?? '';
+      button.classList.toggle('is-on', id === selected);
+      button.setAttribute('aria-pressed', id === selected ? 'true' : 'false');
+      const badge = button.querySelector('b');
+      if (badge) badge.textContent = String(counts.get(id) ?? 0);
+    }
+    const sort = this.modal?.querySelector<HTMLSelectElement>('[data-ah-sort]');
+    if (sort && state.sort && sort.value !== state.sort) sort.value = state.sort;
+    const balance = this.modal?.querySelector('[data-ah-balance]');
+    if (balance && state.balance !== undefined) balance.textContent = this.formatCoins(state.balance);
+    const filters = this.modal?.querySelectorAll<HTMLElement>('[data-ah-history]');
+    filters?.forEach((button) => {
+      button.classList.toggle('is-on', button.dataset.ahHistory === (state.historyFilter ?? 'all'));
+    });
+  }
+
+  private writeAuctionDetail(text: string): void {
+    const node = this.modal?.querySelector<HTMLElement>('[data-ah-detail-text]');
+    if (!node) return;
+    node.textContent = text;
   }
 
   private presentAuctionBody(state: ServerAuctionMessage): string {
@@ -4659,7 +4819,9 @@ export class GameUI {
       && (liveAuction.dataset.ahContext ?? '') === auctionFormContext(state);
     const keep = sameAuction ? this.captureAuctionInputFocus() : undefined;
     const logicalHeight = auctionLogicalHeight(state.screen);
-    const scale = this.containerScale(176, logicalHeight);
+    const authoredWidth = auctionLogicalWidth(state.screen);
+    const wide = authoredWidth > 176;
+    const presented = this.presentWindow(authoredWidth, logicalHeight);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     this.resetOverlayModal();
@@ -4667,8 +4829,8 @@ export class GameUI {
       ? `<div class="mc-ah-back-row">${auctionBackButtonHtml()}</div>`
       : '';
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, 176)}">
-        <div class="mc-panel" data-container-kind="chest">
+      <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
+        <div class="mc-panel${wide ? ' mc-ah-wide' : ''}" data-container-kind="chest">
           ${back}
           ${this.presentAuctionBody(state)}
         </div>
@@ -4676,7 +4838,9 @@ export class GameUI {
         <div class="mc-item-tooltip"></div>
       </div>`;
     this.bindAuctionChrome();
-    this.modal?.querySelector<HTMLElement>('.mc-stage')?.setAttribute('data-logical-height', String(logicalHeight));
+    const auctionStage = this.modal?.querySelector<HTMLElement>('.mc-stage');
+    auctionStage?.setAttribute('data-logical-height', String(logicalHeight));
+    auctionStage?.style.setProperty('--ah-logical-height', String(logicalHeight));
     this.resetFieldEcho(this.modal!);
     this.restoreAuctionInputFocus(keep);
   }
@@ -4684,20 +4848,26 @@ export class GameUI {
   private auctionBodyHtml(state: ServerAuctionMessage): string {
     const message = this.auctionMessageHtml(state.message);
     if (state.screen === 'browse') {
-      return `<div class="mc-ah-body" data-ah-screen="browse">
-        <div class="mc-label">${this.escape(state.title)}</div>
-        <div class="mc-ah-toolbar">
-          <label class="mc-ah-search"><input data-ah-search type="text" maxlength="64" placeholder="${CONTAINER_STRINGS.search}" value="${this.escape(state.search)}" autocomplete="off" spellcheck="false" name="ah-search" aria-label="${CONTAINER_STRINGS.search}" /></label>
-          <button type="button" class="mc-ah-btn" data-ah-action="refresh" aria-label="Обновить">Обновить</button>
+      return `<div class="mc-ah-body mc-ah-market" data-ah-screen="browse">
+        ${this.auctionTabsHtml(state, 'browse')}
+        <div class="mc-ah-layout">
+          ${this.auctionSidebarHtml(state)}
+          <div class="mc-ah-main">
+            <div class="mc-ah-toolbar">
+              <label class="mc-ah-search"><input data-ah-search type="text" maxlength="64" placeholder="Название предмета" value="${this.escape(state.search)}" autocomplete="off" spellcheck="false" name="ah-search" aria-label="Название предмета" /></label>
+              <select class="mc-ah-sort" data-ah-sort aria-label="Сортировка">
+                ${auctionSorts().map((entry) => `<option value="${entry.id}"${state.sort === entry.id || (!state.sort && entry.id === 'newest') ? ' selected' : ''}>${entry.label}</option>`).join('')}
+              </select>
+              <button type="button" class="mc-slot mc-ah-icon" data-ah-page="prev" ${state.page <= 1 ? 'disabled' : ''} aria-label="Предыдущая страница">←</button>
+              <span class="mc-ah-page" data-ah-page-label>${state.page}/${state.totalPages}</span>
+              <button type="button" class="mc-slot mc-ah-icon" data-ah-page="next" ${state.page >= state.totalPages ? 'disabled' : ''} aria-label="Следующая страница">→</button>
+            </div>
+            <div class="mc-grid mc-grid-9 mc-ah-slots" data-ah-listings>${this.auctionListingCells(state)}</div>
+            <div class="mc-ah-detail" data-ah-detail-text>Наведите или нажмите на предмет</div>
+            <div class="mc-ah-empty" data-ah-empty${state.totalCount === 0 ? '' : ' hidden'}>${state.category && state.category !== 'all' ? 'В этой категории нет лотов.' : 'На аукционе пока нет товаров.'}</div>
+            ${message}
+          </div>
         </div>
-        <div class="mc-grid mc-grid-9" data-ah-listings>${this.auctionListingCells(state)}</div>
-        <div class="mc-ah-nav">
-          <button type="button" class="mc-slot mc-ah-icon" data-ah-page="prev" ${state.page <= 1 ? 'disabled' : ''}>←</button>
-          <span class="mc-ah-page" data-ah-page-label>Страница ${state.page} из ${state.totalPages}</span>
-          <button type="button" class="mc-slot mc-ah-icon" data-ah-page="next" ${state.page >= state.totalPages ? 'disabled' : ''}>→</button>
-        </div>
-        <div class="mc-ah-empty" data-ah-empty${state.totalCount === 0 ? '' : ' hidden'}>На аукционе пока нет товаров.</div>
-        ${message}
       </div>`;
     }
     if (state.screen === 'sell-pick') {
@@ -4747,15 +4917,42 @@ export class GameUI {
       </div>`;
     }
     if (state.screen === 'mine') {
-      return `<div class="mc-ah-body" data-ah-screen="mine">
-        <div class="mc-label">${this.escape(state.title)}</div>
-        <div class="mc-grid mc-grid-9" data-ah-listings>${this.auctionListingCells(state)}</div>
-        <div class="mc-ah-nav">
-          <button type="button" class="mc-slot mc-ah-icon" data-ah-page="prev" ${state.page <= 1 ? 'disabled' : ''}>←</button>
-          <span class="mc-ah-page" data-ah-page-label>Страница ${state.page} из ${state.totalPages}</span>
-          <button type="button" class="mc-slot mc-ah-icon" data-ah-page="next" ${state.page >= state.totalPages ? 'disabled' : ''}>→</button>
+      const used = state.activeListingCount ?? 0;
+      const limit = state.listingLimit && state.listingLimit > 0 ? state.listingLimit : used;
+      return `<div class="mc-ah-body mc-ah-market" data-ah-screen="mine">
+        ${this.auctionTabsHtml(state, 'mine')}
+        <div class="mc-ah-main">
+          <div class="mc-ah-toolbar">
+            <button type="button" class="mc-ah-btn mc-btn-positive" data-ah-tab="sell">Выставить предмет</button>
+            <span class="mc-ah-page">Занято ${used}/${limit}</span>
+          </div>
+          <div class="mc-grid mc-grid-9 mc-ah-slots" data-ah-listings>${this.auctionListingCells(state)}</div>
+          <div class="mc-ah-detail" data-ah-detail-text>Наведите или нажмите на предмет</div>
+          <div class="mc-ah-nav">
+            <button type="button" class="mc-slot mc-ah-icon" data-ah-page="prev" ${state.page <= 1 ? 'disabled' : ''}>←</button>
+            <span class="mc-ah-page" data-ah-page-label>${state.page}/${state.totalPages}</span>
+            <button type="button" class="mc-slot mc-ah-icon" data-ah-page="next" ${state.page >= state.totalPages ? 'disabled' : ''}>→</button>
+          </div>
+          <div class="mc-ah-empty" data-ah-empty${state.totalCount === 0 ? '' : ' hidden'}>У вас нет лотов.</div>
+          ${message}
         </div>
-        <div class="mc-ah-empty" data-ah-empty${state.totalCount === 0 ? '' : ' hidden'}>У вас нет лотов.</div>
+      </div>`;
+    }
+    if (state.screen === 'history') {
+      const filter = state.historyFilter ?? 'all';
+      const rows = state.history ?? [];
+      const grid = rows.length === 0
+        ? '<div class="mc-ah-empty">История сделок пуста.</div>'
+        : `<div class="mc-grid mc-grid-9 mc-ah-slots">${this.auctionHistoryCells(state)}</div>`;
+      return `<div class="mc-ah-body mc-ah-market" data-ah-screen="history">
+        ${this.auctionTabsHtml(state, 'history')}
+        <div class="mc-ah-toolbar">
+          <button type="button" class="mc-ah-btn${filter === 'all' ? ' is-on' : ''}" data-ah-history="all">Все операции</button>
+          <button type="button" class="mc-ah-btn${filter === 'buy' ? ' is-on' : ''}" data-ah-history="buy">Покупки</button>
+          <button type="button" class="mc-ah-btn${filter === 'sell' ? ' is-on' : ''}" data-ah-history="sell">Продажи</button>
+        </div>
+        ${grid}
+        <div class="mc-ah-detail" data-ah-detail-text>${rows.length === 0 ? 'История пуста' : 'Наведите или нажмите на предмет. Зелёная кромка — продажа, жёлтая — покупка.'}</div>
         ${message}
       </div>`;
     }
@@ -4808,8 +5005,22 @@ export class GameUI {
       this.noteFieldSend(search);
       window.clearTimeout(this.auctionSearchTimer);
       this.auctionSearchTimer = window.setTimeout(() => {
-        this.auctionActions?.send({ type: 'auction_action', action: 'search', search: search.value });
+        this.auctionActions?.send({
+          type: 'auction_action',
+          action: 'search',
+          search: search.value,
+          viewSeq: this.nextAuctionView(),
+        });
       }, 160);
+    });
+    this.modal!.querySelector<HTMLSelectElement>('[data-ah-sort]')?.addEventListener('change', (event) => {
+      const value = (event.target as HTMLSelectElement).value;
+      this.auctionActions?.send({
+        type: 'auction_action',
+        action: 'sort',
+        sort: value,
+        viewSeq: this.nextAuctionView(),
+      });
     });
     const price = this.modal!.querySelector<HTMLInputElement>('[data-ah-price]');
     if (price) watchFieldComposition(price);
@@ -4822,14 +5033,56 @@ export class GameUI {
       this.noteFieldSend(price, digits);
       this.auctionActions?.send({ type: 'auction_action', action: 'set_price', price: digits });
     });
+    this.modal!.addEventListener('pointerover', (event) => {
+      const detailHost = (event.target as HTMLElement).closest<HTMLElement>('[data-ah-detail]');
+      if (detailHost?.dataset.ahDetail) this.writeAuctionDetail(detailHost.dataset.ahDetail);
+    });
     this.modal!.addEventListener('click', (event) => {
       const current = this.auctionState;
       const actions = this.auctionActions;
       if (!current || !actions) return;
       const target = event.target as HTMLElement;
+      const detailHost = target.closest<HTMLElement>('[data-ah-detail]');
+      if (detailHost?.dataset.ahDetail) this.writeAuctionDetail(detailHost.dataset.ahDetail);
       const listing = target.closest<HTMLElement>('[data-ah-listing]');
       if (listing?.dataset.ahListing) {
         actions.send({ type: 'auction_action', action: 'select', listingId: listing.dataset.ahListing });
+        return;
+      }
+      if (detailHost) return;
+      const tab = target.closest<HTMLElement>('[data-ah-tab]');
+      if (tab?.dataset.ahTab) {
+        actions.send({
+          type: 'auction_action',
+          action: 'tab',
+          view: tab.dataset.ahTab,
+          viewSeq: this.nextAuctionView(),
+        });
+        return;
+      }
+      const category = target.closest<HTMLElement>('[data-ah-category]');
+      if (category?.dataset.ahCategory) {
+        const id = category.dataset.ahCategory;
+        for (const button of this.modal!.querySelectorAll<HTMLElement>('[data-ah-category]')) {
+          button.classList.toggle('is-on', button.dataset.ahCategory === id);
+        }
+        if (this.auctionState) this.auctionState = { ...this.auctionState, category: id, page: 1 };
+        actions.send({
+          type: 'auction_action',
+          action: 'category',
+          category: id,
+          viewSeq: this.nextAuctionView(),
+        });
+        return;
+      }
+      const historyFilter = target.closest<HTMLElement>('[data-ah-history]');
+      if (historyFilter?.dataset.ahHistory) {
+        actions.send({
+          type: 'auction_action',
+          action: 'history_filter',
+          historyFilter: historyFilter.dataset.ahHistory,
+          viewSeq: this.nextAuctionView(),
+        });
         return;
       }
       const slot = target.closest<HTMLElement>('[data-ah-slot]');
@@ -4839,11 +5092,21 @@ export class GameUI {
       }
       const page = target.closest<HTMLElement>('[data-ah-page]');
       if (page?.dataset.ahPage === 'prev' && current.page > 1) {
-        actions.send({ type: 'auction_action', action: 'page', page: current.page - 1 });
+        actions.send({
+          type: 'auction_action',
+          action: 'page',
+          page: current.page - 1,
+          viewSeq: this.nextAuctionView(),
+        });
         return;
       }
       if (page?.dataset.ahPage === 'next' && current.page < current.totalPages) {
-        actions.send({ type: 'auction_action', action: 'page', page: current.page + 1 });
+        actions.send({
+          type: 'auction_action',
+          action: 'page',
+          page: current.page + 1,
+          viewSeq: this.nextAuctionView(),
+        });
         return;
       }
       const delta = target.closest<HTMLElement>('[data-ah-delta]');
@@ -5002,7 +5265,7 @@ export class GameUI {
     const logicalHeight = state.screen === 'create' || state.screen === 'card' || state.screen === 'member-card' || state.screen === 'announce' ? 268
       : state.screen === 'ranking' || state.screen === 'requests' || state.screen === 'accept' ? 252
         : 220;
-    const scale = this.containerScale(220, logicalHeight);
+    const presented = this.presentWindow(220, logicalHeight);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     const modal = this.resetOverlayModal();
@@ -5010,7 +5273,7 @@ export class GameUI {
       ? `<button type="button" class="mc-close mc-back" data-clan-action="back" aria-label="Назад">←</button>`
       : '';
     modal.innerHTML = `
-      <div class="mc-stage mc-clan-stage" style="${overlayStageStyle(scale, 220)}">
+      <div class="mc-stage mc-clan-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         ${back}
         <div class="mc-panel mc-clan-panel" data-container-kind="clan">
           ${this.presentClanBody(state)}
@@ -5601,12 +5864,12 @@ export class GameUI {
     const logicalHeight = state.screen === 'pick-item' ? 222
       : state.screen === 'trade' ? (state.role === 'seller' ? 268 : 248)
         : state.role === 'seller' ? 318 : 286;
-    const scale = this.containerScale(176, logicalHeight);
+    const presented = this.presentWindow(176, logicalHeight);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     this.resetOverlayModal();
     this.modal!.innerHTML = `
-      <div class="mc-stage" style="${overlayStageStyle(scale, 176)}">
+      <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
         <div class="mc-panel" data-container-kind="chest">
           ${this.presentBuyerBody(state)}
         </div>
@@ -5788,9 +6051,7 @@ export class GameUI {
       && (liveMenu.dataset.menuContext ?? '') === (state.screen === 'claim-settings' ? (state.claimId ?? '') : (liveMenu?.dataset.menuContext ?? ''))
       && (state.screen !== 'friend-chat' || liveMenu?.dataset.friendId === (state.activeFriendId ?? ''));
     const keep = sameMenu ? this.captureMenuInputFocus() : undefined;
-    const logicalWidth = menuLogicalWidth(state.screen, viewportMetrics().width);
-    const logicalHeight = menuLogicalHeight(state.screen);
-    const scale = this.menuScale(logicalWidth, logicalHeight);
+    const { scale, logicalWidth } = this.presentMenu(state.screen, menuLogicalHeight(state.screen));
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     const panelClass = state.screen === 'friend-chat' || state.screen === 'dm-review'
@@ -6520,20 +6781,23 @@ export class GameUI {
     const sameTrade = (liveTrade?.dataset.tradeId ?? '') === (state.tradeId ?? '')
       && (liveTrade?.dataset.partnerId ?? '') === (state.partnerId ?? '');
     const keep = sameTrade ? this.captureTradeInputFocus() : undefined;
-    const logicalWidth = menuLogicalWidth('trade', viewportMetrics().width);
-    const scale = this.menuScale(logicalWidth, 248);
+    const { scale, logicalWidth } = tradeLayout(readLiveInterfaceField());
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     this.resetOverlayModal();
     this.modal!.innerHTML = `
-      <div class="mc-stage mc-menu-stage" style="${overlayStageStyle(scale, logicalWidth)}">
-        <div class="mc-panel mc-menu-panel" data-container-kind="chest" data-menu-panel>
-          ${menuChromeHtml('', this.closeButtonHtml())}
+      <div class="mc-stage trade-stage" style="${overlayStageStyle(scale, logicalWidth)}">
+        <div class="mc-panel trade-scroll" data-container-kind="chest">
           ${tradeWindowChrome(state, (value) => this.escape(value), {
             self: this.tradeSlotCells(state.selfSlots, 'self'),
             partner: this.tradeSlotCells(state.partnerSlots, 'partner'),
             inventory: this.tradeInventoryCells(state),
           })}
+        </div>
+        <div class="mc-container-side-rail trade-rail">
+          ${this.closeButtonHtml()}
+          <button type="button" class="mc-ah-btn" data-trade-split aria-pressed="false" aria-label="Взять половину или положить один предмет">½ / 1</button>
+          <div id="cursor-stack" style="pointer-events:none"></div>
         </div>
         <div class="mc-item-tooltip"></div>
       </div>`;
@@ -6562,7 +6826,7 @@ export class GameUI {
     const slots = state.inventorySlots ?? [];
     const cell = (index: number) => {
       const stack = this.tradeStack(slots[index]);
-      return `<div data-trade-inv="${index}">${this.slotHtml(stack, `trade-inv-${index}`)}</div>`;
+      return `<div data-trade-inv="${index}">${this.slotHtml(stack, `trade-inv-${index}`, index === state.selectedSlot)}</div>`;
     };
     const main = Array.from({ length: 27 }, (_unused, index) => cell(index + 9)).join('');
     const hotbar = Array.from({ length: 9 }, (_unused, index) => cell(index)).join('');
@@ -6604,27 +6868,40 @@ export class GameUI {
       const digits = money.value.replace(/[^\d]/g, '');
       if (money.value !== digits) money.value = digits;
       this.noteFieldSend(money, digits || '0');
-      this.tradeActions?.send({ type: 'trade_action', action: 'set_money', money: digits || '0' });
+      this.tradeActions?.send({ type: 'trade_action', action: 'set_money', tradeId: this.tradeState?.tradeId, money: digits || '0' });
     });
-    this.modal!.addEventListener('click', (event) => {
+    const modal = this.modal!;
+    const split = modal.querySelector<HTMLButtonElement>('[data-trade-split]')!;
+    split.onclick = () => split.setAttribute('aria-pressed', String(split.getAttribute('aria-pressed') !== 'true'));
+    const cursor = modal.querySelector<HTMLElement>('#cursor-stack')!;
+    const follow = (event: MouseEvent): void => {
+      const position = cursorStackClientPosition(event.clientX, event.clientY, 'mouse');
+      cursor.style.left = `${position.left}px`;
+      cursor.style.top = `${position.top}px`;
+    };
+    modal.addEventListener('pointermove', follow);
+    const clickCell = (event: MouseEvent, button: 'left' | 'right'): boolean => {
+      const cell = (event.target as HTMLElement).closest<HTMLElement>('[data-trade-inv], [data-trade-slot]');
+      if (!cell) return false;
+      follow(event);
+      const target = cell.dataset.tradeInv !== undefined
+        ? { slot: Number(cell.dataset.tradeInv) } : { tradeSlot: Number(cell.dataset.tradeSlot) };
+      this.tradeActions?.send({ type: 'trade_action', action: 'click_slot', tradeId: this.tradeState?.tradeId, button, ...target });
+      return true;
+    };
+    modal.addEventListener('contextmenu', event => {
+      if (!isCoarsePointerMedia()) clickCell(event, 'right');
+    });
+    modal.addEventListener('click', (event) => {
       const actions = this.tradeActions;
       if (!actions) return;
+      if (clickCell(event, split.getAttribute('aria-pressed') === 'true' ? 'right' : 'left')) return;
       const target = event.target as HTMLElement;
-      const inv = target.closest<HTMLElement>('[data-trade-inv]');
-      if (inv?.dataset.tradeInv) {
-        actions.send({ type: 'trade_action', action: 'put_item', slot: Number(inv.dataset.tradeInv) });
-        return;
-      }
-      const slot = target.closest<HTMLElement>('[data-trade-slot]');
-      if (slot?.dataset.tradeSlot) {
-        actions.send({ type: 'trade_action', action: 'return_item', tradeSlot: Number(slot.dataset.tradeSlot) });
-        return;
-      }
       const button = target.closest<HTMLElement>('[data-trade-action]');
       const kind = button?.dataset.tradeAction;
       if (!kind) return;
       if (button instanceof HTMLButtonElement && button.disabled) return;
-      actions.send({ type: 'trade_action', action: kind as ClientTradeActionMessage['action'] });
+      actions.send({ type: 'trade_action', tradeId: this.tradeState?.tradeId, action: kind as ClientTradeActionMessage['action'] });
     });
   }
 

@@ -25,7 +25,11 @@ export type UiQaScene =
   | 'clan-ranking'
   | 'trade-session'
   | 'chat-open'
-  | 'pause';
+  | 'pause'
+  | 'auction'
+  | 'auction-sell'
+  | 'auction-sell-confirm'
+  | 'menu-trade-full';
 
 const HUD_ITEMS = [
   ['tnt', 64],
@@ -71,6 +75,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     ? 'linear-gradient(180deg, #6eb7ff 0 42%, #7bc15a 42% 58%, #4a8a3a 58% 78%, #2f5c28 78% 100%)'
     : `linear-gradient(rgba(4, 11, 10, 0.28), rgba(4, 11, 10, 0.48)), url('${import.meta.env.BASE_URL}ui/menu-background.png') center / cover`;
   const ui = new GameUI(uiRoot);
+  const unbindInterfaceResize = ui.bindInterfaceResize();
   const inventory = fixtureInventory();
 
   const showHud = (health: number, hunger: number, absorption = 0): void => {
@@ -86,6 +91,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       armor: armorParam === null ? 20 : Number(armorParam),
       absorption,
       miningProgress: 0,
+      playInfo: 'Игроков: 12\nX: 128  Y: 72  Z: -46',
       ...(airParam === null
         ? {}
         : { airTicks: Number(airParam), airVisible: true }),
@@ -178,6 +184,9 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       allowFriendTeleport: true,
       friendCount: 4,
       friendMax: 50,
+      friendRequests: [
+        { playerId: 'req-player', name: 'NewPlayer', online: true, canTeleport: false, requestId: 'req-1' },
+      ],
       friends: [
         { playerId: '1', name: 'ThirteenChars', online: true, canTeleport: true, unreadCount: 3 },
         { playerId: '2', name: 'Bo', online: true, canTeleport: false, unreadCount: 0 },
@@ -314,10 +323,22 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       type: 'menu',
       screen: 'trade',
       title: 'Обмен',
+    });
+  } else if (scene === 'menu-trade-full') {
+    openMenu({
+      type: 'menu',
+      screen: 'trade',
+      title: 'Обмен',
       tradeNearby: [
         { playerId: '1', name: 'PlayerOne', distance: 5 },
         { playerId: '2', name: 'NotchFan', distance: 12 },
         { playerId: '3', name: 'Steve123', distance: 18 },
+      ],
+      tradeIncoming: [
+        { playerId: '4', name: 'Ada', requestId: 'in-1' },
+      ],
+      tradeOutgoing: [
+        { playerId: '5', name: 'Bob', requestId: 'out-1' },
       ],
     });
   } else if (scene === 'menu-rating') {
@@ -416,17 +437,13 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       type: 'trade',
       screen: 'session',
       title: 'Обмен',
-      partnerName: 'Bob',
-      selfReady: false,
-      partnerReady: false,
-      bothReady: false,
-      money: 100,
-      moneyText: '100',
-      partnerMoney: 500,
-      partnerMoneyText: '500',
-      selfSlots: emptySlots,
-      partnerSlots: emptySlots,
-      inventorySlots: Array.from({ length: 36 }, () => null),
+      tradeId: 'qa-trade',
+      partnerName: 'DARKKING',
+      balance: 4148,
+      selectedSlot: 6,
+      selfSlots: [createItemStack('bread', 1), ...emptySlots.slice(1)],
+      partnerSlots: [null, null, createItemStack('iron_ingot', 1), ...emptySlots.slice(3)],
+      inventorySlots: inventory.slots.map((stack, index) => index === 10 ? createItemStack('bread', 40) : stack),
     };
     ui.openTrade(trade, { send: () => {}, close: () => {} });
   } else if (scene === 'chat-open') {
@@ -435,6 +452,104 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     ui.appendChat({ id: '2', kind: 'player', text: 'Рядом есть железо', createdAtMs: Date.now(), channel: 'nearby', from: 'Bob' });
     ui.appendChat({ id: '3', kind: 'system', text: 'Добро пожаловать на сервер.', createdAtMs: Date.now() });
     ui.openChat();
+  } else if (scene === 'auction') {
+    showHud(20, 20);
+    ui.openAuction({
+      type: 'auction',
+      screen: 'browse',
+      title: 'Аукцион',
+      search: '',
+      page: 1,
+      totalPages: 3,
+      totalCount: 30,
+      category: 'blocks',
+      sort: 'price_asc',
+      balance: 1250,
+      source: 'menu',
+      categories: [
+        { id: 'all', count: 30 },
+        { id: 'blocks', count: 12 },
+        { id: 'resources', count: 8 },
+        { id: 'gear', count: 4 },
+        { id: 'tools', count: 2 },
+        { id: 'food', count: 3 },
+        { id: 'potions', count: 0 },
+        { id: 'decor', count: 1 },
+      ],
+      listings: [
+        {
+          listingId: 'own',
+          sellerName: 'Вы',
+          sellerPlayerId: 'me',
+          price: 100,
+          createdAt: 1,
+          expiresAt: 9,
+          remainingMs: 3_600_000,
+          status: 'ACTIVE',
+          item: { itemId: 'stone', count: 64 },
+          itemName: 'Камень',
+          tooltip: 'Камень\nЦена: 100\n64 шт.\nЗа штуку: 1,56\nВаш лот',
+          own: true,
+        },
+        {
+          listingId: 'oak',
+          sellerName: 'Боб',
+          sellerPlayerId: 'bob',
+          price: 40,
+          createdAt: 1,
+          expiresAt: 9,
+          remainingMs: 3_600_000,
+          status: 'ACTIVE',
+          item: { itemId: 'oak_log', count: 16 },
+          itemName: 'Дуб',
+          tooltip: 'Дуб\nЦена: 40\n16 шт.\nЗа штуку: 2,5',
+        },
+      ],
+    }, { send() {}, close() {} });
+  } else if (scene === 'auction-sell' || scene === 'auction-sell-confirm') {
+    showHud(20, 20);
+    const inventorySlots = Array.from({ length: 36 }, (_, index) => {
+      if (index === 0) return createItemStack('arrow', 2);
+      if (index === 1) return createItemStack('torch', 2);
+      if (index === 2) return createItemStack('beef', 2);
+      if (index === 3) return createItemStack('cooked_beef', 3);
+      if (index === 4) return createItemStack('gold_ingot', 64);
+      return null;
+    });
+    if (scene === 'auction-sell') {
+      ui.openAuction({
+        type: 'auction',
+        screen: 'sell-pick',
+        title: 'Выставить на продажу',
+        search: '',
+        page: 1,
+        totalPages: 1,
+        totalCount: 0,
+        listings: [],
+        source: 'menu',
+        inventorySlots,
+      }, { send() {}, close() {} });
+    } else {
+      ui.openAuction({
+        type: 'auction',
+        screen: 'sell-confirm',
+        title: 'Выставить на продажу',
+        search: '',
+        page: 1,
+        totalPages: 1,
+        totalCount: 0,
+        listings: [],
+        source: 'menu',
+        selected: {
+          slot: 4,
+          amount: 16,
+          maxAmount: 64,
+          priceText: '100',
+          item: createItemStack('gold_ingot', 16),
+          prompt: 'Золотой слиток',
+        },
+      }, { send() {}, close() {} });
+    }
   } else if (scene === 'pause') {
     showHud(20, 20);
     ui.showPause({
@@ -457,6 +572,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
   }
 
   return () => {
+    unbindInterfaceResize();
     ui.closeInventory(false);
     uiRoot.replaceChildren();
     if (previousCanvasStyle === null) canvas.removeAttribute('style');

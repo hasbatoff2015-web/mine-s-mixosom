@@ -116,8 +116,11 @@ describe('MobManager', () => {
     const world = new VoxelWorld('skeleton-arrow');
     const scene = new THREE.Scene();
     const manager = new MobManager(scene, world, { automaticSpawning: false });
-    manager.spawn('skeleton', new THREE.Vector3(0, 72, 8), { force: true });
-    manager.update(0.05, { playerPosition: new THREE.Vector3(0, 72, 0) });
+    for (let z = 0; z <= 8; z += 1) {
+      for (let y = 71; y <= 76; y += 1) world.setBlock(0, y, z, y === 71 ? BlockId.Stone : BlockId.Air);
+    }
+    manager.spawn('skeleton', new THREE.Vector3(0.5, 72, 8.5), { force: true });
+    manager.update(0.05, { playerPosition: new THREE.Vector3(0.5, 72, 0.5) });
     expect(manager.projectileCount).toBe(1);
     const projectile = scene.getObjectByName('arrow-projectile') as THREE.Mesh;
     expect(projectile).toBeInstanceOf(THREE.Mesh);

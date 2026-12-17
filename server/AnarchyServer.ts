@@ -1,3 +1,6 @@
+import { requestPoseRefresh } from './playerReplication';
+import { sendBlockRow, sendText, POSE_WATERMARK } from './socketPressure';
+import { canObserve } from './playerInterest';
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http';
 import {
   AnnouncementUploadGate,
@@ -51,11 +54,27 @@ function readyLabel(mode: ServerConfig['serverMode']): string {
 }
 
 class WsSink implements ConnectedSink {
-  constructor(private readonly socket: WebSocket) {}
+  constructor(private readonly socket: WebSocket, readonly stateStream?: 1, readonly poseCodec?: 1, readonly sceneCodec?: 1, readonly blockCodec?: 1) {}
+
+  sendBlock(row: string): void {
+    sendBlockRow(this.socket, row);
+  }
+
+  sendFrame(bytes: Uint8Array): void {
+    sendText(this.socket, bytes);
+  }
+
+  get congested(): boolean {
+    return this.socket.bufferedAmount >= POSE_WATERMARK;
+  }
+
+  sendEncoded(text: string): void {
+    sendText(this.socket, text);
+  }
 
   send(payload: unknown): void {
     if (this.socket.readyState !== WebSocket.OPEN) return;
-    this.socket.send(encodeMessage(payload as ServerMessage));
+    sendText(this.socket, encodeMessage(payload as ServerMessage));
   }
 }
 
@@ -459,7 +478,7 @@ export class AnarchyServer {
     }
     const flight: JoinFlight = { id: this.nextJoinFlight++ };
     this.pendingJoins.set(socket, flight);
-    const sink = new WsSink(socket);
+    const sink = new WsSink(socket, message.stateStream, message.poseCodec, message.sceneCodec, message.blockCodec);
     const subjectRate = (identity: { providerUserId: string; proofHash: string }): boolean => {
       const subjectOk = this.authLimiter.allowVerifiedSubject(identity.providerUserId);
       const proofOk = this.authLimiter.allowProof(identity.proofHash);
@@ -547,11 +566,14 @@ export class AnarchyServer {
     this.supersedeOtherSockets(player.id, socket);
     this.refreshActiveSocketCount(player.id);
     const others = this.world.connectedPlayers()
-      .filter((other) => other.id !== player.id && other.dimension === player.dimension)
+      .filter((other) => other.id !== player.id && canObserve(player, other))
       .map((other) => other.remoteInfo());
     const welcomeStarted = performance.now();
     const welcome: ServerWelcomeMessage = {
       type: 'welcome',
+      ...(player.sink?.blockCodec ? { blockCodec: 1 } : {}),
+      ...(player.sink?.sceneCodec ? { sceneCodec: 1 } : {}),
+      ...(player.sink?.poseCodec ? { poseCodec: player.sink?.poseCodec } : {}),
       protocol: PROTOCOL_VERSION,
       simulationRevision: SIMULATION_REVISION,
       buildId: currentBuildId(),
@@ -592,16 +614,17 @@ export class AnarchyServer {
         'warn',
       );
     }
-    if (socket.readyState === WebSocket.OPEN) socket.send(encoded);
+    sendText(socket, encoded);
     this.send(socket, { type: 'holograms', holograms: [...this.world.hologramsForDimension(player.dimension)] });
     this.world.sendAnnouncementBoards(player);
     this.send(socket, { type: 'buyers', buyers: this.world.buyer.networkBuyers() });
     // Resume after disconnect still needs a full remoteInfo (appearance, fire,
     // pose). `player_appearance` alone no-ops on clients that already ran
     // player_left and would then spawn from player_state with the default skin.
+    const joined = player.remoteInfo();
     for (const other of this.world.connectedPlayers()) {
-      if (other.id !== player.id && other.dimension === player.dimension) {
-        this.world.sendTo(other, { type: 'player_joined', player: player.remoteInfo() });
+      if (other.id !== player.id && canObserve(other, player)) {
+        this.world.sendTo(other, { type: 'player_joined', player: joined });
       }
     }
     this.world.broadcast({
@@ -617,6 +640,9 @@ export class AnarchyServer {
     message: ClientMessage,
   ): void {
     switch (message.type) {
+      case 'pose_resync':
+        if (player.sink?.poseCodec) requestPoseRefresh(player.sink);
+        return;
       case 'join':
         return;
       case 'auth_link':
@@ -1052,7 +1078,7 @@ export class AnarchyServer {
 
   private send(socket: WebSocket, payload: ServerMessage): void {
     if (socket.readyState !== WebSocket.OPEN) return;
-    socket.send(encodeMessage(payload));
+    sendText(socket, encodeMessage(payload));
   }
 }
 

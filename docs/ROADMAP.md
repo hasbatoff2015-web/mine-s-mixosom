@@ -9,6 +9,101 @@
 - [x] Удалить заменённый `combat_hit.mp3` из `public/audio/sfx/`. Процедурный генератор не перезаписывает папку.
 - [x] Рычаг: только `redstone.click`. Кнопки главного меню и паузы: отдельный `ui.click` без дубля. Песок тише на 20%.
 - [ ] Прослушать пакет в игре на desktop и телефоне. Слияние и деплой не делались. [Отчёт](reports/2026-12-14_sound-pack-replacement.md).
+## Связность V6 · 2026-12-16
+
+- [x] Измерить [сети, проходы от поверхности и частоту находок](reports/2026-12-16_cave-v6.md), проверить вход со старой сборки и миграцию V5.
+- [ ] Пройти входы alpha и juliet с обычным освещением, проверить старые постройки над изменившимися пещерами на тестовой копии.
+
+## Баланс руд V5 · 2026-12-16
+
+- [x] Сравнить [видимые жилы на маршрутах V3, V4 и V5](reports/2026-12-16_ore-v5.md) для шести ресурсов и убрать подавление возле воздуха.
+- [x] Проверить неизменность пещер V4, сохранения и отказ при подключении старого клиента.
+- [ ] При ручной приёмке оценить редкие жилы на глубоких маршрутах с обычным освещением.
+
+## Контроль перед слиянием PR #158 · 2026-12-16
+
+- [x] Интегрировать V4, сверить результат [с main на 26 seed](reports/2026-12-16_server-v4.md), проверить перенос V2/V3, повтор PvP и сравнить CPU при интенсивной генерации.
+- [x] [Разобрать перелёт, освещение лавы и p99 при 3×200](reports/2026-12-16_server-closeout.md). Устранены повторная генерация между ручными тиками и лишние пересчёты в тёмных пещерах.
+- [ ] Подтвердить пределы 50/80 мс при перелёте без повторных попыток. Разобрать [оставшиеся ошибки общего набора](reports/server-closeout/checks.csv) отдельно от оптимизации.
+- [ ] Подтвердить устойчивую доставку и сохранения на изолированном [распределённом стенде](MULTIPLAYER_SCALING.md) с отдельным генератором и целевым VPS.
+
+## Worldgen V4 · 2026-12-15
+
+- [x] Заменить шумовую маску пещер на карверы: тоннели, ветки, noodles, камеры и редкие колонны.
+- [x] Сохранить непрерывность на границах чанков и отрицательных координатах.
+- [x] Снизить фактическое число алмазов и титана отдельными RNG-потоками и весом по высоте.
+- [x] Оставить `WORLD_SCHEMA_VERSION` и перенос построек при `WORLDGEN_VERSION = 4`.
+- [ ] Пройти три сида в игре камерой: развилки, редкая большая камера, алмаз на глубине, сохранение старого мира.
+
+## Проверка перед запуском на V3 · 2026-12-15
+
+[Итог цикла](reports/2026-12-15_server-final.md). До решения о слиянии разобрать оставшиеся ошибки тестов. До утверждения вместимости сравнить 0c39f0c9 и итоговую сборку на изолированном EPYC 7763 4 vCPU / 8 ГБ с независимыми генераторами. На каждом из трёх миров проверить 100 и 150 активных игроков, отдельно cold/warm explore, массовый бой и продолжительное сохранение. Учитывать частоту входа, доставки, хвосты задержек, пропуски и память по каждому миру. Пик 3×200 оценивать только после стабильного 3×150.
+
+## Приоритет запуска · 2026-12-15
+
+[Испытания на EPYC 9554 и изменения сервера](reports/2026-12-15_tick-delivery.md) завершены. Следующий контроль — [две машины](DISTRIBUTED_LOAD.md#сравнение-на-4-vcpu-после-изменения-планировщика) с игровым EPYC 7763, 4 vCPU, 8 ГБ. Сначала 3×100, 3×150 и 3×200, затем длительный тест при устойчивой нагрузке. Цель 3×300 остаётся долгосрочной. Для решения о запуске учитывать доставку, очередь и ACK, потерю времени, цикл P95 и CPU всей машины по каждому прогону.
+
+## Распределённые испытания · 2026-12-14
+
+[Стенд с удалённым VPS и несколькими процессами ботов](DISTRIBUTED_LOAD.md) подготовлен. До следующей оптимизации провести лестницу в один и три мира на тестовом Selectel, проверить узкие места генераторов и SSH, повторить пограничные ступени с длительным удержанием нагрузки.
+
+## Стоимость симуляции · 2026-12-14
+
+Проверить [профиль CPU](reports/2026-12-14_multiplayer-architecture.md) на выделенных физических ядрах с радиусом 4 и подтверждённым вводом. Следующие эксперименты — ограниченная предгенерация чистого рельефа, резидентность чанков и репликация плотных арен с измерением всех доставленных состояний. Цель 3×300 при 20 TPS остаётся открытой.
+
+## Экономика мультиплеера · 2026-12-14
+
+- [x] Сравнить двоичные кадры, JSON и deflate, внедрить гибрид 5/2 и проверить 91 сценарий боя.
+- [x] Разделить нагрузки сервера и ботов, оценить бытовые сценарии, плотные группы, фермы и три одновременных мира. [Результаты](reports/2026-12-14_multiplayer-efficiency.md).
+- [ ] Вынести генераторы с игрового узла. Проверить доставку 20 Гц при толпе, стоимость writev, хвосты сохранения и задержку на точной копии Selectel. Сравнить только после проверки полноты действий и подтверждений.
+
+## Масштабирование · 2026-12-14
+
+- [x] Изолированный WebSocket-стенд, разделение данных, AOI, восстановление дельт, ограничение очередей и затрат стриминга.
+- [ ] Подтвердить на выделенных генераторах запас сервера при 300 активных игроках, P99 действий и кадров на целевых устройствах.
+- [ ] До допуска 900 пользователей проверить три нагруженных мира с общей БД и реальным каналом. [Повторение](MULTIPLAYER_SCALING.md).
+
+
+## Окно обмена · 2026-12-16
+
+- [x] Выбор количества и ячейки обмена, серверный возврат курсора, проверка сделки через два WebSocket.
+- [ ] Проверка обмена на DEV с сенсорными устройствами и рабочим хранилищем монет.
+
+[Отчёт и проверки](reports/2026-12-16_trade-window.md)
+
+## 2026-12-16 · Touch layout
+
+- [x] Remove the 520 px switch for landscape touch panels and measure space beside the hotbar and offhand.
+- [x] Test long names and focused fields with reduced visual viewport height.
+- [ ] Check native keyboards, touch ergonomics and the actual Yandex Games host on DEV.
+
+
+## 2026-12-15 · Responsive UI experiment
+
+- [x] Share the window layout decision across TypeScript and CSS, ignore host frame width and test the auction through live resizes.
+- [ ] Check the actual Yandex host, mobile keyboard, notches and browser zoom on real devices.
+- [x] Review the 520/521 px touch transition and the space reserved for coordinates and status icons on small screens.
+
+## 2026-12-15: Auction slots, door support power, UI scale
+
+- [x] A lever or button on the block beside a door powers that door. A block farther away does not.
+- [x] `/ah` uses inventory slots, shows the player's own lots, and blocks buying them on the server.
+- [x] Unit price keeps two decimal digits. The lot total stays an integer coin amount.
+- [x] A newer catalog request wins over an older reply.
+- [x] HUD chrome shares `resolveHudScale`. Notices share one stack above the hotbar.
+- [ ] Manual pass on DEV: closed house, diagonal lever, auction on a phone, browser zoom 80–125% and a short window. Not deployed.
+
+## 2026-12-13: Gameplay fixes and auction marketplace
+
+- [x] Hostile mobs acquire a target only with line of sight, keep a short last-seen memory, and drop a chase that makes no progress.
+- [x] Ground mobs and pets avoid lava and pits deeper than one block. Route probes are cached and do not generate chunks.
+- [x] Pressure plates use a hitbox intersection. A player standing on the block above no longer triggers the plate.
+- [x] Oak doors follow levers, buttons, plates, and adjacent redstone dust. Both halves stay together. Manual use remains.
+- [x] Dropped items spin and bob on the client only.
+- [x] Default FOV is 85. Saved values stay.
+- [x] Active water climb settles at 1.32 m/s. Lava and horizontal swim stay.
+- [x] `/ah` catalog, my lots, and personal history use server-side filters. The existing anti-dupe path is unchanged.
+- [ ] Live manual pass of the new mob behavior, doors, swim, and auction screens. Not deployed. PR #156 was not modified.
 
 ## PvP · 2026-12-13
 

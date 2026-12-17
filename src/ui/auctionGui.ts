@@ -15,7 +15,7 @@ export function auctionBackParent(
   if (screen === 'buy') return 'browse';
   if (screen === 'sell-confirm') return 'sell-pick';
   if (screen === 'manage' || screen === 'claim' || screen === 'relist') return 'mine';
-  if (source === 'menu' && (screen === 'browse' || screen === 'sell-pick' || screen === 'mine')) return 'menu';
+  if (source === 'menu' && (screen === 'browse' || screen === 'sell-pick' || screen === 'mine' || screen === 'history')) return 'menu';
   return null;
 }
 
@@ -42,10 +42,18 @@ export function auctionFormContext(state: Pick<ServerAuctionMessage, 'screen' | 
   return '';
 }
 
+export function auctionMarketScreen(screen: string): boolean {
+  return screen === 'browse' || screen === 'mine' || screen === 'history';
+}
+
+/** Chest-width catalog plus the category column. Sell forms stay on the inventory width. */
+export function auctionLogicalWidth(screen: string): number {
+  return auctionMarketScreen(screen) ? 352 : 176;
+}
+
 export function auctionLogicalHeight(screen: string): number {
   if (screen === 'sell-pick') return 222;
-  if (screen === 'browse') return 216;
-  if (screen === 'mine') return 200;
+  if (auctionMarketScreen(screen)) return 292;
   if (screen === 'manage') return 236;
   if (screen === 'sell-confirm') return 204;
   return 218;

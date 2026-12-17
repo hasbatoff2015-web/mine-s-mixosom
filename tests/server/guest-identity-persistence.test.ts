@@ -60,6 +60,30 @@ async function durableJoin(world: WorldInstance, name: string, sessionToken?: st
 }
 
 describe('guest identity persistence', () => {
+  it('keeps restored view angles across idle ticks before the first command', async () => {
+    const dataDir = await mkdtemp(join(tmpdir(), 'fc-guest-'));
+    dirs.push(dataDir);
+    const first = await openWorld(dataDir);
+    const created = await durableJoin(first, 'Keeper');
+    if ('error' in created) throw new Error(created.error);
+    created.player.controller.yaw = 1.25;
+    created.player.controller.pitch = -0.4;
+    await first.stop();
+
+    const second = await openWorld(dataDir);
+    try {
+      const resumed = await durableJoin(second, 'Keeper', created.player.sessionToken);
+      if ('error' in resumed) throw new Error(resumed.error);
+      const controller = resumed.player.controller;
+      expect([controller.yaw, controller.pitch]).toEqual([1.25, -0.4]);
+      second.tick();
+      second.tick();
+      expect([controller.yaw, controller.pitch]).toEqual([1.25, -0.4]);
+    } finally {
+      await second.stop();
+    }
+  });
+
   it('keeps the same player id, inventory, OP and home across a restart', async () => {
     const dataDir = await mkdtemp(join(tmpdir(), 'fc-guest-'));
     dirs.push(dataDir);

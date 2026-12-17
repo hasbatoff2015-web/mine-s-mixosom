@@ -37,6 +37,19 @@ import {
   type MegaZombieRuntime,
 } from './megaZombie';
 import { hasVoxelLineOfSight, isSpaceClear, moveVoxelBody } from './voxelPhysics';
+import {
+  MOB_AGGRO_MEMORY_SECONDS,
+  MOB_ROUTE_RECHECK_SECONDS,
+  MOB_UNREACHABLE_SECONDS,
+  footprintTouchesLava,
+  forwardStepVerdict,
+  hasMobVisibility,
+  lavaEscapeDirection,
+  mobIgnoresLava,
+  mobUsesGroundRoute,
+  pickSafeDirection,
+  trappedExitDirection,
+} from './mobRoute';
 import { interpolatePose, interpolateVec3, shouldSnapPose } from '../core/entityInterpolation';
 import {
   CHUNK_SIZE,
@@ -369,6 +382,11 @@ export function nearestMobProjectilePlayerHit(
   return nearest;
 }
 
+type HostileIntent =
+  | { kind: 'idle' }
+  | { kind: 'visible'; target: MobPlayerFocus; distance: number; horizontal: Vec3 }
+  | { kind: 'remembered'; horizontal: Vec3; distanceToMemory: number };
+
 export class MobEntity {
   readonly definition: MobDefinition;
   readonly position: Vec3;
@@ -450,6 +468,23 @@ export class MobEntity {
   /** Render-only bee clock. Not part of the 20 TPS snapshot. */
   beeAnimSeconds = 0;
   beeClockMs?: number;
+  /** Hostile sight memory. Not serialized: a reload may look again. */
+  aggroTargetId?: string;
+  aggroSeenX = 0;
+  aggroSeenY = 0;
+  aggroSeenZ = 0;
+  aggroSeen = false;
+  sinceSeenSeconds = 0;
+  unreachableSeconds = 0;
+  goalDistance = -1;
+  progressSampleSeconds = 0;
+  /** Cached safe heading. Recomputed on MOB_ROUTE_RECHECK_SECONDS, not every tick. */
+  routeCooldown = 0;
+  routeX = 0;
+  routeZ = 0;
+  routeValid = false;
+  yieldSeconds = 0;
+  stuckSeconds = 0;
 
   constructor(
     readonly id: string,
@@ -873,6 +908,9 @@ export class MobManager {
       mob.attackCooldownSeconds = Math.max(0, mob.attackCooldownSeconds - delta);
       mob.stateSeconds += delta;
       mob.decisionSeconds -= delta;
+      mob.routeCooldown = Math.max(0, mob.routeCooldown - delta);
+      mob.yieldSeconds = Math.max(0, mob.yieldSeconds - delta);
+      mob.progressSampleSeconds = Math.max(0, mob.progressSampleSeconds - delta);
       mob.fleeSeconds = Math.max(0, mob.fleeSeconds - delta);
       mob.teleportCooldown = Math.max(0, mob.teleportCooldown - delta);
       if (mob.combatTargetSeconds > 0) {
@@ -911,6 +949,7 @@ export class MobManager {
         this.snapMobRender(mob);
         continue;
       }
+      this.releaseTrappedMob(mob);
       this.simulateMobPhysics(mob, delta);
       if (mob.kind === 'mega_zombie' && mob.boss?.arena) {
         clampBossToArena(mob.position, mob.velocity, mob.boss.arena, mob.definition.width, mob.definition.height);
@@ -1073,6 +1112,15 @@ export class MobManager {
         }
       }
       mob.wanderDirection.set(nx, 0, nz);
+      if (damageOptions.attackerPosition && isHostileMob(mob.kind)) {
+        mob.aggroSeen = true;
+        mob.aggroTargetId = damageOptions.attackerId ?? mob.aggroTargetId;
+        mob.aggroSeenX = damageOptions.attackerPosition.x;
+        mob.aggroSeenY = damageOptions.attackerPosition.y;
+        mob.aggroSeenZ = damageOptions.attackerPosition.z;
+        mob.sinceSeenSeconds = 0;
+        mob.unreachableSeconds = 0;
+      }
       if (mob.definition.disposition === 'passive' && !isPetKind(mob.kind)) {
         mob.fleeSeconds = 3;
       } else if (mob.kind === 'cat' && !mob.ownerId) {
@@ -1445,47 +1493,126 @@ export class MobManager {
       this.updatePassiveAi(mob, delta);
       return;
     }
-    if (!target) {
-      this.updateWander(mob, delta, 0.55);
-      return;
-    }
-    const playerPosition = target.position;
-    const playerEye = this.focusEye(target);
-    const horizontal = new Vec3().subVectors(playerPosition, mob.position);
-    horizontal.y = 0;
-    const distance = mob.eyePosition.distanceTo(playerEye);
-    if (distance > mob.definition.detectionRange) {
+    const intent = this.perceiveHostile(mob, delta, target);
+    if (intent.kind === 'idle') {
       mob.fuseSeconds = Math.max(0, mob.fuseSeconds - delta * 2);
       this.updateWander(mob, delta, 0.55);
       return;
     }
+    const horizontal = intent.horizontal;
     if (horizontal.lengthSq() > 1e-8) mob.facingYaw = Math.atan2(horizontal.x, horizontal.z) + Math.PI;
+    const daylightNeutral = mob.kind === 'spider'
+      && daylight > 0.8
+      && (intent.kind !== 'visible' || intent.distance > 5);
+    if (daylightNeutral) {
+      this.updateWander(mob, delta, 0.65);
+      return;
+    }
 
     if (mob.kind === 'creeper') {
-      this.updateCreeper(mob, delta, target, distance, context);
+      this.updateCreeper(mob, delta, intent, context);
       return;
     }
     if (mob.kind === 'skeleton') {
-      this.updateSkeleton(mob, target, context, distance);
+      this.updateSkeleton(mob, intent, context);
       return;
     }
 
-    const lineOfSight = hasVoxelLineOfSight(this.world, mob.eyePosition, playerEye);
-    if (distance <= mob.definition.attackRange && lineOfSight) {
+    if (intent.kind === 'visible' && intent.distance <= mob.definition.attackRange && this.attackSight(mob, intent.target)) {
       this.changeState(mob, 'attack');
       mob.velocity.x *= 0.25;
       mob.velocity.z *= 0.25;
       if (mob.attackCooldownSeconds <= 0) {
-        this.emitPlayerDamage(mob, target, mob.definition.attackDamage, 'melee', context);
+        this.emitPlayerDamage(mob, intent.target, mob.definition.attackDamage, 'melee', context);
         mob.attackCooldownSeconds = mob.definition.attackCooldownSeconds;
       }
-    } else {
-      this.changeState(mob, 'chase');
-      this.steerToward(mob, horizontal, mob.definition.speed * (mob.kind === 'spider' ? 1.05 : 1));
+      return;
+    }
+    this.changeState(mob, 'chase');
+    this.steerToward(mob, horizontal, mob.definition.speed * (mob.kind === 'spider' ? 1.05 : 1));
+  }
+
+  private attackSight(mob: MobEntity, target: MobPlayerFocus): boolean {
+    return hasVoxelLineOfSight(this.world, mob.eyePosition, this.focusEye(target));
+  }
+
+  /**
+   * Visibility, short memory, and giving up are separate from steering.
+   * Distance alone never starts a chase through an opaque wall.
+   */
+  private perceiveHostile(
+    mob: MobEntity,
+    delta: number,
+    target: MobPlayerFocus | undefined,
+  ): HostileIntent {
+    const forget = (): void => {
+      mob.aggroSeen = false;
+      mob.aggroTargetId = undefined;
+      mob.unreachableSeconds = 0;
+      mob.goalDistance = -1;
+    };
+    if (!target) {
+      forget();
+      return { kind: 'idle' };
+    }
+    const playerEye = this.focusEye(target);
+    const distance = mob.eyePosition.distanceTo(playerEye);
+    const horizontalToPlayer = new Vec3().subVectors(target.position, mob.position);
+    horizontalToPlayer.y = 0;
+    if (distance > mob.definition.detectionRange) {
+      forget();
+      return { kind: 'idle' };
     }
 
-    // Spiders become mostly neutral in full daylight unless already close enough to fight.
-    if (mob.kind === 'spider' && daylight > 0.8 && distance > 5) this.updateWander(mob, delta, 0.65);
+    const noteProgress = (goalDistance: number): void => {
+      if (mob.progressSampleSeconds > 0) return;
+      if (mob.goalDistance >= 0 && mob.goalDistance - goalDistance < 0.25) {
+        mob.unreachableSeconds += 0.5;
+      } else {
+        mob.unreachableSeconds = 0;
+      }
+      mob.goalDistance = goalDistance;
+      mob.progressSampleSeconds = 0.5;
+    };
+
+    if (hasMobVisibility(this.world, mob.eyePosition, playerEye)) {
+      mob.aggroSeen = true;
+      mob.aggroTargetId = target.id;
+      mob.aggroSeenX = target.position.x;
+      mob.aggroSeenY = target.position.y;
+      mob.aggroSeenZ = target.position.z;
+      mob.sinceSeenSeconds = 0;
+      const goal = Math.hypot(horizontalToPlayer.x, horizontalToPlayer.z);
+      if (distance > mob.definition.attackRange + 0.35) noteProgress(goal);
+      else mob.unreachableSeconds = 0;
+      if (mob.unreachableSeconds >= MOB_UNREACHABLE_SECONDS) {
+        return { kind: 'idle' };
+      }
+      return { kind: 'visible', target, distance, horizontal: horizontalToPlayer };
+    }
+
+    const remembers = mob.aggroSeen
+      && mob.aggroTargetId === target.id
+      && mob.sinceSeenSeconds < MOB_AGGRO_MEMORY_SECONDS;
+    if (remembers) {
+      mob.sinceSeenSeconds += delta;
+      const dx = mob.aggroSeenX - mob.position.x;
+      const dz = mob.aggroSeenZ - mob.position.z;
+      const memoryDistance = Math.hypot(dx, dz);
+      if (memoryDistance < 1.15) {
+        forget();
+        return { kind: 'idle' };
+      }
+      noteProgress(memoryDistance);
+      if (mob.unreachableSeconds >= MOB_UNREACHABLE_SECONDS) {
+        forget();
+        return { kind: 'idle' };
+      }
+      return { kind: 'remembered', horizontal: new Vec3(dx, 0, dz), distanceToMemory: memoryDistance };
+    }
+
+    forget();
+    return { kind: 'idle' };
   }
 
   private updateMegaZombie(mob: MobEntity, delta: number, context: MobUpdateContext): void {
@@ -1850,52 +1977,75 @@ export class MobManager {
   private updateCreeper(
     mob: MobEntity,
     delta: number,
-    target: MobPlayerFocus,
-    distance: number,
+    intent: Exclude<HostileIntent, { kind: 'idle' }>,
     context: MobUpdateContext,
   ): void {
-    const playerPosition = target.position;
-    const lineOfSight = hasVoxelLineOfSight(this.world, mob.eyePosition, this.focusEye(target));
-    if (distance <= 3.2 && lineOfSight) {
+    const canFuse = intent.kind === 'visible'
+      && intent.distance <= 3.2
+      && this.attackSight(mob, intent.target);
+    if (canFuse) {
       this.changeState(mob, 'attack');
       mob.velocity.x *= 0.2;
       mob.velocity.z *= 0.2;
       mob.fuseSeconds += delta;
       if (mob.fuseSeconds >= 1.5) this.explodeCreeper(mob, context);
-    } else {
-      mob.fuseSeconds = Math.max(0, mob.fuseSeconds - delta * 1.8);
-      this.changeState(mob, 'chase');
-      const direction = new Vec3().subVectors(playerPosition, mob.position);
-      direction.y = 0;
-      this.steerToward(mob, direction, mob.definition.speed);
+      return;
     }
+    mob.fuseSeconds = Math.max(0, mob.fuseSeconds - delta * 1.8);
+    this.changeState(mob, 'chase');
+    this.steerToward(mob, intent.horizontal, mob.definition.speed);
   }
 
   private updateSkeleton(
     mob: MobEntity,
-    target: MobPlayerFocus,
+    intent: Exclude<HostileIntent, { kind: 'idle' }>,
     context: MobUpdateContext,
-    distance: number,
   ): void {
-    const playerPosition = target.position;
-    const targetEye = this.focusEye(target);
-    const lineOfSight = hasVoxelLineOfSight(this.world, mob.eyePosition, targetEye);
-    const horizontal = new Vec3().subVectors(playerPosition, mob.position);
-    horizontal.y = 0;
-    if (lineOfSight && distance <= mob.definition.attackRange) {
+    const canShoot = intent.kind === 'visible'
+      && intent.distance <= mob.definition.attackRange
+      && this.attackSight(mob, intent.target);
+    if (canShoot && intent.kind === 'visible') {
       this.changeState(mob, 'attack');
-      if (distance < 5) this.steerToward(mob, horizontal.multiplyScalar(-1), mob.definition.speed, false);
+      if (intent.distance < 5) this.steerToward(mob, intent.horizontal.clone().multiplyScalar(-1), mob.definition.speed, false);
       else {
         mob.velocity.x *= 0.5;
         mob.velocity.z *= 0.5;
       }
       if (mob.attackCooldownSeconds <= 0) {
-        this.spawnArrow(mob, targetEye, context);
+        this.spawnArrow(mob, this.focusEye(intent.target), context);
         mob.attackCooldownSeconds = mob.definition.attackCooldownSeconds;
       }
-    } else {
-      this.changeState(mob, 'chase');
-      this.steerToward(mob, horizontal, mob.definition.speed);
+      return;
+    }
+    this.changeState(mob, 'chase');
+    this.steerToward(mob, intent.horizontal, mob.definition.speed);
+  }
+
+  private cancelHazardousStep(mob: MobEntity, step: number): void {
+    if (!mobUsesGroundRoute(mob.kind) || mob.meleeKnockback) return;
+    if (mob.locomotionSpeed < 0.15) return;
+    const speed = Math.hypot(mob.velocity.x, mob.velocity.z);
+    if (speed < 0.05) return;
+    const shape = { width: mob.definition.width, height: mob.definition.height };
+    if (
+      !mobIgnoresLava(mob.kind)
+      && footprintTouchesLava(this.world, mob.position.x, mob.position.y, mob.position.z, shape)
+    ) {
+      return;
+    }
+    const verdict = forwardStepVerdict(
+      this.world,
+      mob.position,
+      shape,
+      mob.velocity.x,
+      mob.velocity.z,
+      Math.min(0.9, speed * step + 0.4),
+    );
+    if (verdict === 'hazard' || verdict === 'unloaded') {
+      mob.velocity.x = 0;
+      mob.velocity.z = 0;
+      mob.locomotionSpeed = 0;
+      mob.routeValid = false;
     }
   }
 
@@ -1905,6 +2055,7 @@ export class MobManager {
     const step = delta / substeps;
     for (let index = 0; index < substeps; index += 1) {
       const groundedBeforeMove = mob.onGround;
+      this.cancelHazardousStep(mob, step);
       const sampled = getBlockDefinition(this.world.getBlock(
         Math.floor(mob.position.x),
         Math.floor(mob.position.y + mob.definition.height * 0.5),
@@ -1929,6 +2080,8 @@ export class MobManager {
       if (web === BlockId.Cobweb) {
         mob.velocity.multiplyScalar(0.15);
       }
+      const beforeX = mob.position.x;
+      const beforeZ = mob.position.z;
       const result = moveVoxelBody(
         this.world,
         mob.position,
@@ -1939,6 +2092,22 @@ export class MobManager {
       );
       mob.onGround = result.onGround;
       if (result.hitY || result.stepped) mob.velocity.y = 0;
+      const movedHorizontal = Math.hypot(mob.position.x - beforeX, mob.position.z - beforeZ);
+      if ((result.hitX || result.hitZ) && !result.stepped && mob.locomotionSpeed > 0.15 && !mob.meleeKnockback) {
+        mob.stuckSeconds += step;
+      } else if (movedHorizontal > 0.02) {
+        mob.stuckSeconds = 0;
+      }
+      if (mob.stuckSeconds > 1.2) {
+        mob.velocity.x = 0;
+        mob.velocity.z = 0;
+        mob.wanderDirection.set(0, 0, 0);
+        mob.stuckSeconds = 0;
+        mob.yieldSeconds = 0.9;
+        mob.routeValid = false;
+        mob.routeCooldown = 0;
+        mob.decisionSeconds = Math.min(mob.decisionSeconds, 0.35);
+      }
       if (result.hitX) {
         mob.velocity.x = 0;
         if (!result.stepped) mob.wanderDirection.x *= -1;
@@ -2120,12 +2289,98 @@ export class MobManager {
   }
 
   private steerToward(mob: MobEntity, direction: Readonly<Vec3>, speed: number, faceMovement = true): void {
+    if (!mobUsesGroundRoute(mob.kind)) {
+      this.steerTowardRaw(mob, direction, speed, faceMovement);
+      return;
+    }
+    const shape = { width: mob.definition.width, height: mob.definition.height };
+    if (
+      !mobIgnoresLava(mob.kind)
+      && footprintTouchesLava(this.world, mob.position.x, mob.position.y, mob.position.z, shape)
+    ) {
+      const escape = lavaEscapeDirection(this.world, mob.position, shape);
+      mob.routeCooldown = MOB_ROUTE_RECHECK_SECONDS;
+      mob.routeValid = false;
+      if (!escape) {
+        mob.velocity.x = 0;
+        mob.velocity.z = 0;
+        mob.locomotionSpeed = 0;
+        return;
+      }
+      this.steerTowardRaw(mob, escape, Math.max(speed, mob.definition.speed), faceMovement);
+      return;
+    }
+    if (mob.yieldSeconds > 0) {
+      mob.velocity.x *= 0.67;
+      mob.velocity.z *= 0.67;
+      mob.locomotionSpeed = 0;
+      return;
+    }
+    const length = Math.hypot(direction.x, direction.z);
+    if (length <= 1e-6) return;
+    let dx = direction.x;
+    let dz = direction.z;
+    const aligned = mob.routeValid && (mob.routeX * direction.x + mob.routeZ * direction.z) > 0;
+    if (mob.routeCooldown > 0 && aligned) {
+      dx = mob.routeX;
+      dz = mob.routeZ;
+    } else {
+      const safe = pickSafeDirection(this.world, mob.position, shape, direction.x, direction.z);
+      mob.routeCooldown = MOB_ROUTE_RECHECK_SECONDS;
+      if (!safe) {
+        mob.routeValid = false;
+        mob.velocity.x = 0;
+        mob.velocity.z = 0;
+        mob.locomotionSpeed = 0;
+        return;
+      }
+      mob.routeX = safe.x;
+      mob.routeZ = safe.z;
+      mob.routeValid = true;
+      dx = safe.x;
+      dz = safe.z;
+    }
+    this.steerTowardRaw(mob, { x: dx, z: dz }, speed, faceMovement);
+  }
+
+  private steerTowardRaw(mob: MobEntity, direction: { x: number; z: number }, speed: number, faceMovement = true): void {
     const length = Math.hypot(direction.x, direction.z);
     if (length <= 1e-6) return;
     mob.locomotionSpeed = speed;
     if (faceMovement) mob.facingYaw = Math.atan2(direction.x, direction.z) + Math.PI;
     mob.velocity.x = direction.x / length * speed;
     mob.velocity.z = direction.z / length * speed;
+  }
+
+  /** Idle mobs already in lava or a walled hole look for a step out on the route interval. */
+  private releaseTrappedMob(mob: MobEntity): void {
+    if (!mobUsesGroundRoute(mob.kind) || mob.sitting || mob.meleeKnockback || mob.yieldSeconds > 0) return;
+    if (mob.routeCooldown > 0) return;
+    const shape = { width: mob.definition.width, height: mob.definition.height };
+    const inLava = !mobIgnoresLava(mob.kind)
+      && footprintTouchesLava(this.world, mob.position.x, mob.position.y, mob.position.z, shape);
+    if (inLava) {
+      const escape = lavaEscapeDirection(this.world, mob.position, shape);
+      mob.routeCooldown = MOB_ROUTE_RECHECK_SECONDS;
+      if (!escape) {
+        mob.velocity.x = 0;
+        mob.velocity.z = 0;
+        mob.locomotionSpeed = 0;
+        return;
+      }
+      mob.wanderDirection.set(escape.x, 0, escape.z);
+      this.changeState(mob, 'wander');
+      this.steerTowardRaw(mob, escape, mob.definition.speed);
+      return;
+    }
+    if (Math.hypot(mob.velocity.x, mob.velocity.z) > 0.35) return;
+    const exit = trappedExitDirection(this.world, mob.position, shape);
+    if (!exit) return;
+    mob.routeCooldown = MOB_ROUTE_RECHECK_SECONDS;
+    mob.wanderDirection.set(exit.x, 0, exit.z);
+    mob.decisionSeconds = Math.max(mob.decisionSeconds, 0.8);
+    this.changeState(mob, 'wander');
+    this.steerTowardRaw(mob, exit, mob.definition.speed * 0.85);
   }
 
   private tryAutomaticSpawn(

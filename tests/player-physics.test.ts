@@ -320,4 +320,21 @@ describe('PlayerController water speed', () => {
     expect(air.onGround).toBe(false);
     expect(horizontalSpeed(air)).toBeGreaterThan(WATER_MOVE_SPEED);
   });
+
+  it('climbs faster while jump is held and leaves lava, sink, and horizontal swim alone', () => {
+    const water = run(fluidColumn(BlockId.Water), { jump: true }, 30, 1.2);
+    const sink = run(fluidColumn(BlockId.Water), {}, 12, 3);
+    const lava = run(fluidColumn(BlockId.Lava), { jump: true }, 80, 1.2);
+    const passive = run(fluidColumn(BlockId.Water), {}, 20, 3);
+    expect(water.inWater).toBe(true);
+    expect(water.velocity.y).toBeGreaterThan(1.25);
+    expect(water.velocity.y).toBeLessThan(1.4);
+    expect(water.position.y).toBeGreaterThan(1.2 + 1.5);
+    expect(sink.velocity.y).toBeLessThan(0);
+    expect(passive.velocity.y).toBeLessThan(-0.5);
+    expect(lava.inLava).toBe(true);
+    expect(lava.velocity.y).toBeLessThan(0.3);
+    expect(lava.velocity.y).toBeGreaterThan(0);
+    expect(horizontalSpeed(water)).toBeLessThan(0.2);
+  });
 });

@@ -7,12 +7,14 @@ import {
   BlockId,
   canHarvestBlock,
   getBlockDefinition,
-  isPressurePlateBlock,
   isSlabBlock,
   miningProgressPerTick,
   miningToolFromItemId,
 } from '../blocks';
+import { aabbFromBody } from '../combat/fireSources';
 import { CombatSystem, PlayerArrowManager, completeMeleeAttack, flamingArrowBlockHit, resolvePlayerAttackTarget } from '../combat';
+import { DROPPED_ITEM_HEIGHT, DROPPED_ITEM_WIDTH } from '../entities/DroppedItemManager';
+import { pressurePlateActivationKeys, type PressureBody } from '../redstone/pressurePlates';
 import {
   ChatLog,
   PLAYER_CHAT_NAME,
@@ -557,6 +559,7 @@ interface ParkedDimension {
 
 export interface OnlineAnarchySession {
   client: AnarchyClient;
+  population?: number;
   playerId: string;
   remotes: Map<string, RemotePlayerView>;
   buyers: Map<string, BuyerNpcView>;
@@ -727,9 +730,10 @@ export class Game {
   private audioDebugTimer?: number;
   private readonly canvas: HTMLCanvasElement;
   private readonly ui: GameUI;
+  private readonly unbindInterfaceResize: () => void;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(75, 1, 0.05, 650);
+  private readonly camera = new THREE.PerspectiveCamera(85, 1, 0.05, 650);
   private readonly lifecycle = new GameLifecycleManager();
   private readonly audio = new AudioManager();
   private readonly worldStore = new IdbWorldStore();
@@ -920,6 +924,7 @@ export class Game {
     this.ui.setMenuButtonSound(() => {
       this.audio.play('ui.click', { audibleWhilePaused: true });
     });
+    this.unbindInterfaceResize = this.ui.bindInterfaceResize();
     this.ui.adoptClientSettings(this.settings);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !isCoarsePointer(), powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1086,6 +1091,7 @@ export class Game {
 
   dispose(): void {
     cancelAnimationFrame(this.frameHandle);
+    this.unbindInterfaceResize();
     this.input.disposeDebug();
     this.disposeAudioDebug();
     this.disposeSession();
@@ -1523,6 +1529,7 @@ export class Game {
       online: {
         client,
         playerId: welcome.playerId,
+        population: welcome.online,
         remotes,
         buyers,
         interpolator: new EntityInterpolationBuffer(),
@@ -2029,6 +2036,7 @@ export class Game {
         }
         return;
       case 'status':
+        session.online.population = message.online;
         return;
       default:
         return;
@@ -2183,6 +2191,7 @@ export class Game {
     } else {
       motionProbe.noteSnapshotDrop('no-local');
     }
+    if (message.holdRemotes) return;
     for (const snap of remotes) {
       seen.add(snap.id);
       let remote = online.remotes.get(snap.id);
@@ -7139,32 +7148,28 @@ export class Game {
 
   private updateRedstone(): void {
     const session = this.session!;
-    const occupied = new Set<string>();
-    const living: readonly Vec3Like[] = [
-      session.player.position,
-      ...session.mobs.entities.map((mob) => mob.position),
-    ];
-    const items: readonly Vec3Like[] = session.drops.entities.map((drop) => drop.position);
-    const occupy = (positions: readonly Vec3Like[], livingOnly: boolean): void => {
-      void livingOnly;
-      for (const position of positions) {
-        const x = Math.floor(position.x);
-        const z = Math.floor(position.z);
-        const feetY = Math.floor(position.y + 0.05);
-        for (const y of [feetY, feetY - 1]) {
-          const block = session.world.getBlock(x, y, z);
-          if (!isPressurePlateBlock(block)) continue;
-          const trigger = getBlockDefinition(block).pressurePlateTrigger ?? 'all';
-          if (trigger === 'living' && livingOnly === false) continue;
-          const key = blockKey(x, y, z);
-          if (occupied.has(key)) continue;
-          occupied.add(key);
-          session.redstone.setPressurePlateOccupied(x, y, z, true);
-        }
-      }
-    };
-    occupy(living, true);
-    occupy(items, false);
+    const bodies: PressureBody[] = [];
+    const playerBox = session.player.aabb;
+    bodies.push({ ...playerBox, living: true });
+    for (const mob of session.mobs.entities) {
+      if (!mob.alive) continue;
+      bodies.push({
+        ...aabbFromBody(mob.position.x, mob.position.y, mob.position.z, mob.definition.width, mob.definition.height),
+        living: true,
+      });
+    }
+    for (const drop of session.drops.entities) {
+      bodies.push({
+        ...aabbFromBody(drop.position.x, drop.position.y, drop.position.z, DROPPED_ITEM_WIDTH, DROPPED_ITEM_HEIGHT),
+        living: false,
+      });
+    }
+    const occupied = pressurePlateActivationKeys(session.world, bodies);
+    for (const key of occupied) {
+      if (session.activePressurePlates.has(key)) continue;
+      const [x, y, z] = key.split(',').map(Number) as [number, number, number];
+      session.redstone.setPressurePlateOccupied(x, y, z, true);
+    }
     for (const key of session.activePressurePlates) {
       if (occupied.has(key)) continue;
       const [x, y, z] = key.split(',').map(Number) as [number, number, number];
@@ -8170,7 +8175,7 @@ export class Game {
       ...(debug ? { debug } : {}),
       boss: this.megaZombieHud(session),
       playInfo: formatPlayInfo(
-        session.online ? session.online.remotes.size + 1 : 1,
+        session.online?.population ?? 1,
         session.player.position.x,
         session.player.position.y,
         session.player.position.z,
@@ -8645,7 +8650,6 @@ export class Game {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.firstPerson?.resize(width, height);
-    this.ui.relayoutOpenOverlays();
   }
 }
 

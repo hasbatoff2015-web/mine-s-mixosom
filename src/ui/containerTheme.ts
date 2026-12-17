@@ -78,6 +78,80 @@ export function containerUiScaleWithClose(
   return scale;
 }
 
+/** Inventory slot of 18 logical px. 40 CSS px is the finger floor when the width allows. */
+export const TOUCH_SLOT_MIN_PX = 40;
+/** Backdrop padding on a phone. The window plus its outside close control must fit inside this. */
+export const TOUCH_VIEW_PAD = 16;
+/** `.mc-stage > .mc-close` draws the control at 22 logical px, and never under 44 CSS px. */
+export const TOUCH_CLOSE_LOGICAL = 22;
+
+/** Landscape touch uses one layout. Width and height constrain each panel independently. */
+export function usesTouchWindowScale(coarse: boolean, fieldWidth: number, fieldHeight: number): boolean {
+  return coarse && fieldHeight > 0 && fieldHeight < fieldWidth;
+}
+
+export function touchCloseReserve(scale: number): number {
+  return Math.max(MC_CLOSE_HIT_MIN_PX, TOUCH_CLOSE_LOGICAL * scale);
+}
+
+/** Panel, the flex gap, and the outside close control. */
+export function touchOccupiedWidth(logicalWidth: number, scale: number): number {
+  return logicalWidth * scale + MC_STAGE_GAP * scale + touchCloseReserve(scale);
+}
+
+/**
+ * Wide catalogs shrink their logical width on a phone so a 9-slot row can
+ * reach the finger size. The panel then scrolls vertically instead of shrinking.
+ */
+export function touchPanelLogicalWidth(authored: number, fieldWidth: number): number {
+  if (authored <= 200) return authored;
+  const available = Math.max(160, fieldWidth - TOUCH_VIEW_PAD);
+  const fingerScale = TOUCH_SLOT_MIN_PX / MC_SLOT_PITCH;
+  const chrome = MC_STAGE_GAP * fingerScale + touchCloseReserve(fingerScale);
+  const widthForFingerSlots = (available - chrome) / fingerScale;
+  return Math.max(220, Math.min(authored, widthForFingerSlots));
+}
+
+/**
+ * Narrow windows fit their height so a fixed grid stays on screen.
+ * Wide catalogs keep a finger-sized slot and scroll the rest.
+ */
+export function touchContainerUiScale(
+  viewportWidth: number,
+  viewportHeight: number,
+  logicalWidth: number,
+  logicalHeight: number,
+): number {
+  const availableW = Math.max(160, viewportWidth - TOUCH_VIEW_PAD);
+  const availableH = Math.max(140, viewportHeight - TOUCH_VIEW_PAD);
+  const widthFit = availableW / Math.max(1, logicalWidth);
+  const heightFit = availableH / Math.max(1, logicalHeight);
+  const floor = logicalWidth > 200 ? TOUCH_SLOT_MIN_PX / MC_SLOT_PITCH : 1.6;
+  const raw = Math.min(widthFit, Math.max(heightFit, floor), MC_MAX_UI_SCALE);
+  let scale = Math.floor(raw * 10) / 10;
+  while (scale > MC_MIN_UI_SCALE && touchOccupiedWidth(logicalWidth, scale) > availableW) {
+    scale = Math.round((scale - 0.1) * 10) / 10;
+  }
+  return Math.min(MC_MAX_UI_SCALE, Math.max(MC_MIN_UI_SCALE, scale));
+}
+
+/** Phone menus stay readable, and the layout — not a larger scale — fits the short side. */
+export const TOUCH_MENU_MAX_SCALE = 2;
+
+/** Same idea for the social menu: do not drop the type below a readable size to satisfy height. */
+export function touchMenuUiScale(
+  viewportWidth: number,
+  _viewportHeight: number,
+  logicalWidth: number,
+  _logicalHeight: number,
+): number {
+  const availableW = Math.max(160, viewportWidth - TOUCH_VIEW_PAD);
+  const raw = Math.min(availableW / Math.max(1, logicalWidth), TOUCH_MENU_MAX_SCALE);
+  if (raw < 1) return 1;
+  const quantized = Math.floor(raw * 10) / 10;
+  return Math.min(TOUCH_MENU_MAX_SCALE, Math.max(1, quantized));
+}
+
 export function containerUiScale(
   viewportWidth: number,
   viewportHeight: number,

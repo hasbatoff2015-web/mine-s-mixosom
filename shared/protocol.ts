@@ -88,7 +88,7 @@ export interface PlayerSnapshot {
   readonly presentation?: PlayerPresentationState;
   readonly equipment?: PlayerEquipmentState;
   /**
-   * Join/welcome only. Live ticks must omit this; appearance uses `player_appearance`.
+   * Join and AOI baselines only. Ordinary updates use `player_appearance`.
    */
   readonly appearance?: PlayerAppearance;
   readonly id: string;
@@ -225,6 +225,7 @@ export interface PlayerSessionDiag {
 }
 
 export interface RemotePlayerInfo {
+  readonly invisible?: boolean;
   readonly presentation?: PlayerPresentationState;
   readonly equipment?: PlayerEquipmentState;
   readonly appearance?: PlayerAppearance;
@@ -346,6 +347,10 @@ export interface BlockChange {
 
 export interface ClientJoinMessage {
   readonly type: 'join';
+  readonly stateStream?: 1;
+  readonly poseCodec?: 1;
+  readonly sceneCodec?: 1;
+  readonly blockCodec?: 1;
   readonly protocol: typeof PROTOCOL_VERSION;
   readonly simulationRevision: typeof SIMULATION_REVISION;
   /** Diagnostic only. A different build id does not block a compatible simulation. */
@@ -625,7 +630,11 @@ export type AuctionActionKind =
   | 'create'
   | 'cancel'
   | 'relist'
-  | 'claim';
+  | 'claim'
+  | 'category'
+  | 'sort'
+  | 'tab'
+  | 'history_filter';
 
 export interface ClientAuctionActionMessage {
   readonly type: 'auction_action';
@@ -637,6 +646,11 @@ export interface ClientAuctionActionMessage {
   readonly amount?: number;
   readonly price?: string | number;
   readonly clientRequestId?: string;
+  readonly category?: string;
+  readonly sort?: string;
+  readonly view?: string;
+  readonly historyFilter?: string;
+  readonly viewSeq?: number;
 }
 
 export type ClanActionKind =
@@ -864,6 +878,7 @@ export interface ClientMenuActionMessage {
 export type TradeActionKind =
   | 'close'
   | 'cancel'
+  | 'click_slot'
   | 'put_item'
   | 'return_item'
   | 'set_money'
@@ -873,6 +888,8 @@ export type TradeActionKind =
 export interface ClientTradeActionMessage {
   readonly type: 'trade_action';
   readonly action: TradeActionKind;
+  readonly tradeId?: string;
+  readonly button?: 'left' | 'right';
   readonly slot?: number;
   readonly tradeSlot?: number;
   readonly money?: string | number;
@@ -898,6 +915,7 @@ export interface ClientDirectMessageActionMessage {
 }
 
 export type ClientMessage =
+  | { readonly type: 'pose_resync' }
   | ClientJoinMessage
   | ClientAppearanceMessage
   | ClientInputMessage
@@ -933,6 +951,9 @@ export const YANDEX_SYNC_STATES = ['linked', 'restored', 'unavailable', 'guest']
 export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
 
 export interface ServerWelcomeMessage {
+  readonly poseCodec?: 1;
+  readonly sceneCodec?: 1;
+  readonly blockCodec?: 1;
   readonly type: 'welcome';
   readonly protocol: typeof PROTOCOL_VERSION;
   readonly simulationRevision: typeof SIMULATION_REVISION;
@@ -1040,6 +1061,8 @@ export interface ServerTickClock {
 
 export interface ServerPlayerStateMessage {
   readonly type: 'player_state';
+  /** Owner checkpoint only. Keep the existing remote set until the next complete frame. */
+  readonly holdRemotes?: boolean;
   readonly tick: number;
   /** Physics ticks simulated since the previous snapshot flush (1 unless catch-up). */
   readonly physicsTicks?: number;
@@ -1386,6 +1409,7 @@ export type AuctionScreenKind =
   | 'manage'
   | 'claim'
   | 'relist'
+  | 'history'
   | 'closed';
 
 export interface NetworkAuctionListing {
@@ -1400,6 +1424,8 @@ export interface NetworkAuctionListing {
   readonly item: unknown;
   readonly itemName: string;
   readonly tooltip: string;
+  /** True when the viewer is the seller. The lot still appears in the catalog. */
+  readonly own?: boolean;
 }
 
 export interface ServerAuctionMessage {
@@ -1414,6 +1440,16 @@ export interface ServerAuctionMessage {
   readonly listings: readonly NetworkAuctionListing[];
   readonly inventorySlots?: readonly unknown[];
   readonly message?: string;
+  readonly balance?: number;
+  readonly listingLimit?: number;
+  readonly activeListingCount?: number;
+  readonly category?: string;
+  readonly sort?: string;
+  readonly categories?: readonly { id: string; count: number }[];
+  readonly history?: readonly NetworkAuctionHistoryRow[];
+  readonly historyFilter?: 'all' | 'buy' | 'sell';
+  /** Catalog generation. The client ignores a reply older than the last request. */
+  readonly viewSeq?: number;
   readonly selected?: {
     readonly listingId?: string;
     readonly slot?: number;
@@ -1881,6 +1917,10 @@ export interface NetworkAuctionHistoryRow {
   readonly title: string;
   readonly ago: string;
   readonly timestamp: number;
+  readonly itemId?: string;
+  readonly quantity?: number;
+  readonly unitPrice?: number;
+  readonly totalPrice?: number;
 }
 
 export interface NetworkRankingRow {
@@ -1923,6 +1963,8 @@ export interface ServerTradeMessage {
   readonly partnerMoneyText?: string;
   readonly partnerMoney?: number;
   readonly balance?: number;
+  readonly selectedSlot?: number;
+  readonly heldStack?: unknown;
   readonly selfSlots?: readonly unknown[];
   readonly partnerSlots?: readonly unknown[];
   readonly inventorySlots?: readonly unknown[];
@@ -1985,6 +2027,7 @@ export const CLIENT_MESSAGE_TYPES = [
   'break_block',
   'place_block',
   'chat',
+  'pose_resync',
   'view',
   'ping',
   'inventory_action',
@@ -2109,6 +2152,7 @@ const CONTAINER_KINDS: readonly ContainerKind[] = [
 const AUCTION_ACTIONS: readonly AuctionActionKind[] = [
   'close', 'search', 'page', 'refresh', 'select', 'buy', 'back',
   'select_slot', 'set_amount', 'set_price', 'create', 'cancel', 'relist', 'claim',
+  'category', 'sort', 'tab', 'history_filter',
 ];
 
 const BUYER_ACTIONS: readonly BuyerActionKind[] = [
@@ -2182,7 +2226,7 @@ void _menuActionsMatch;
 void _menuScreensMatch;
 
 const TRADE_ACTIONS: readonly TradeActionKind[] = [
-  'close', 'cancel', 'put_item', 'return_item', 'set_money', 'ready', 'accept',
+  'close', 'cancel', 'click_slot', 'put_item', 'return_item', 'set_money', 'ready', 'accept',
 ];
 
 const VEHICLE_ACTIONS: readonly VehicleAction[] = ['enter', 'exit', 'steer'];
@@ -2506,6 +2550,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       return {
         type: 'join',
         protocol: PROTOCOL_VERSION,
+        ...(raw.stateStream === 1 ? { stateStream: 1 as const } : {}),
+        ...(raw.stateStream === 1 && raw.blockCodec === 1 ? { blockCodec: 1 as const } : {}),
+        ...(raw.stateStream === 1 && raw.sceneCodec === 1 ? { sceneCodec: 1 as const } : {}),
+        ...(raw.stateStream === 1 && raw.poseCodec === 1 ? { poseCodec: 1 as const } : {}),
         simulationRevision: SIMULATION_REVISION,
         ...(buildId ? { buildId } : {}),
         ...(name ? { name } : {}),
@@ -2626,6 +2674,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (clientRequestId && typeof clientRequestId === 'object') return clientRequestId;
       return { type: 'chat', text, channel, ...(clientRequestId ? { clientRequestId } : {}) };
     }
+    case 'pose_resync':
+      return { type: 'pose_resync' };
     case 'view': {
       if (!Number.isInteger(raw.cx) || !Number.isInteger(raw.cz) || !Number.isInteger(raw.radius)) {
         return { error: 'view integers required' };
@@ -2964,6 +3014,12 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       const amount = raw.amount === undefined ? undefined : finite(raw.amount) ? Math.floor(raw.amount) : undefined;
       if (raw.amount !== undefined && amount === undefined) return { error: 'auction_action.amount invalid' };
       const price = typeof raw.price === 'string' || typeof raw.price === 'number' ? raw.price : undefined;
+      const category = optionalString(raw.category, 32);
+      const sort = optionalString(raw.sort, 16);
+      const view = optionalString(raw.view, 16);
+      const historyFilter = optionalString(raw.historyFilter, 8);
+      const viewSeq = raw.viewSeq === undefined ? undefined : finite(raw.viewSeq) ? Math.max(0, Math.floor(raw.viewSeq)) : undefined;
+      if (raw.viewSeq !== undefined && viewSeq === undefined) return { error: 'auction_action.viewSeq invalid' };
       const clientRequestId = parseEconomyRequestId(raw.clientRequestId, 'auction_action.clientRequestId invalid');
       if (clientRequestId && typeof clientRequestId === 'object') return clientRequestId;
       return {
@@ -2975,6 +3031,11 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         ...(slot !== undefined ? { slot } : {}),
         ...(amount !== undefined ? { amount } : {}),
         ...(price !== undefined ? { price } : {}),
+        ...(category ? { category } : {}),
+        ...(sort ? { sort } : {}),
+        ...(view ? { view } : {}),
+        ...(historyFilter ? { historyFilter } : {}),
+        ...(viewSeq !== undefined ? { viewSeq } : {}),
         ...(clientRequestId ? { clientRequestId } : {}),
       };
     }
@@ -3128,6 +3189,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (typeof raw.action !== 'string' || !(TRADE_ACTIONS as readonly string[]).includes(raw.action)) {
         return { error: 'trade_action.action invalid' };
       }
+      if (raw.action === 'click_slot') {
+        if (typeof raw.tradeId !== 'string' || !raw.tradeId || (raw.button !== 'left' && raw.button !== 'right')
+          || (raw.slot === undefined) === (raw.tradeSlot === undefined)
+          || !Number.isInteger(raw.slot === undefined ? raw.tradeSlot : raw.slot)) {
+          return { error: 'trade_action.click_slot invalid' };
+        }
+      }
       const slot = raw.slot === undefined ? undefined : finite(raw.slot) ? Math.floor(raw.slot) : undefined;
       if (raw.slot !== undefined && slot === undefined) return { error: 'trade_action.slot invalid' };
       const tradeSlot = raw.tradeSlot === undefined ? undefined : finite(raw.tradeSlot) ? Math.floor(raw.tradeSlot) : undefined;
@@ -3138,6 +3206,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       return {
         type: 'trade_action',
         action: raw.action as TradeActionKind,
+        ...(typeof raw.tradeId === 'string' ? { tradeId: raw.tradeId } : {}),
+        ...(raw.action === 'click_slot' ? { button: raw.button as 'left' | 'right' } : {}),
         ...(slot !== undefined ? { slot } : {}),
         ...(tradeSlot !== undefined ? { tradeSlot } : {}),
         ...(money !== undefined ? { money } : {}),

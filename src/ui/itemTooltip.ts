@@ -138,34 +138,52 @@ export function attachItemTooltip(
     node.textContent = '';
   };
 
+  const showAt = (target: HTMLElement, clientX: number, clientY: number, aboveFinger: boolean): void => {
+    const text = target.dataset.itemTooltip ?? '';
+    if (!text || target.closest('[hidden]')) {
+      hide();
+      return;
+    }
+    const hint = target.dataset.itemTooltipHint?.trim() ?? '';
+    fillItemTooltipNode(node, text, hint, target.dataset.itemTooltipLayout);
+    node.classList.add('is-visible');
+    const rect = node.getBoundingClientRect();
+    const holding = options.cursorStackPresent?.() === true;
+    const position = clampTooltipPosition(
+      clientX,
+      clientY,
+      rect.width,
+      rect.height,
+      window.innerWidth,
+      window.innerHeight,
+      holding ? ITEM_TOOLTIP_CURSOR_OFFSET_X : ITEM_TOOLTIP_OFFSET_X,
+      aboveFinger ? -(rect.height + 12) : (holding ? ITEM_TOOLTIP_CURSOR_OFFSET_Y : ITEM_TOOLTIP_OFFSET_Y),
+    );
+    node.style.left = `${position.x}px`;
+    node.style.top = `${position.y}px`;
+  };
+
   const onPointerMove = (event: PointerEvent): void => {
     if (options.suspended?.() === true || event.pointerType !== 'mouse') {
       hide();
       return;
     }
     const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-item-tooltip]');
-    const text = target?.dataset.itemTooltip ?? '';
-    if (!text || target?.closest('[hidden]')) {
+    if (!target) {
       hide();
       return;
     }
-    const hint = target?.dataset.itemTooltipHint?.trim() ?? '';
-    fillItemTooltipNode(node, text, hint, target?.dataset.itemTooltipLayout);
-    node.classList.add('is-visible');
-    const rect = node.getBoundingClientRect();
-    const holding = options.cursorStackPresent?.() === true;
-    const position = clampTooltipPosition(
-      event.clientX,
-      event.clientY,
-      rect.width,
-      rect.height,
-      window.innerWidth,
-      window.innerHeight,
-      holding ? ITEM_TOOLTIP_CURSOR_OFFSET_X : ITEM_TOOLTIP_OFFSET_X,
-      holding ? ITEM_TOOLTIP_CURSOR_OFFSET_Y : ITEM_TOOLTIP_OFFSET_Y,
-    );
-    node.style.left = `${position.x}px`;
-    node.style.top = `${position.y}px`;
+    showAt(target, event.clientX, event.clientY, false);
+  };
+
+  const onPointerUp = (event: PointerEvent): void => {
+    if (event.pointerType === 'mouse') return;
+    const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-item-tooltip]');
+    if (!target) {
+      hide();
+      return;
+    }
+    showAt(target, event.clientX, event.clientY, true);
   };
 
   const onPointerLeave = (event: PointerEvent): void => {
@@ -175,6 +193,7 @@ export function attachItemTooltip(
   root.addEventListener('pointermove', onPointerMove);
   root.addEventListener('pointerleave', onPointerLeave);
   root.addEventListener('pointerdown', hide);
+  root.addEventListener('pointerup', onPointerUp);
   hide();
 
   return {
@@ -184,6 +203,7 @@ export function attachItemTooltip(
       root.removeEventListener('pointermove', onPointerMove);
       root.removeEventListener('pointerleave', onPointerLeave);
       root.removeEventListener('pointerdown', hide);
+      root.removeEventListener('pointerup', onPointerUp);
     },
   };
 }

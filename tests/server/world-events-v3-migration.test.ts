@@ -94,7 +94,7 @@ function naturalAt(world: VoxelWorld, x: number, y: number, z: number): number {
   return world.getBlock(x, y, z, false);
 }
 
-describe('world-events V2→V3 generator migration', () => {
+describe('world-events generator migration', () => {
   it('rebases placing-journal authority when active is a separate V2 object', () => {
     const world = new VoxelWorld('event-journal-both');
     const site = v2Event(world, 32, 32);
@@ -150,11 +150,12 @@ describe('world-events V2→V3 generator migration', () => {
     expect(world.getBlock(site.x, site.y, site.z, false)).not.toBe(BlockId.GoldBlock);
   });
 
-  it('skips restoring a cleaning-journal V2 snapshot', () => {
+  it.each([2, 3, 4, 5])('skips restoring a cleaning-journal V%i snapshot', (version) => {
     const world = new VoxelWorld('event-cleaning');
     const site = v2Event(world, 56, 8);
     const base = naturalAt(world, site.x, site.y, site.z);
     const host = memoryHost(world);
+    host.loadedVersion = version;
     host.saved = JSON.parse(JSON.stringify({
       templates: [],
       journal: { phase: 'cleaning', event: site.event },
@@ -162,7 +163,7 @@ describe('world-events V2→V3 generator migration', () => {
     new WorldEventsManager(host).load();
     expect(world.getBlock(site.x, site.y, site.z, false)).toBe(base);
     expect(world.getBlock(site.x, site.y, site.z, false)).not.toBe(BlockId.GoldBlock);
-    expect(host.logs.some((line) => line.includes('skipped V2 snapshot restore'))).toBe(true);
+    expect(host.logs.some((line) => line.includes(`skipped snapshot restore during Worldgen V${WORLDGEN_VERSION} terrain migration`))).toBe(true);
   });
 
   it('does not rebase again after a plugin lifecycle reload', () => {
@@ -188,7 +189,7 @@ describe('world-events V2→V3 generator migration', () => {
   });
 });
 
-describe('worldgenVersion persistence after V2 load', { timeout: 30_000 }, () => {
+describe('worldgenVersion persistence after loading an older save', { timeout: 30_000 }, () => {
   const dirs: string[] = [];
   const worlds: WorldInstance[] = [];
 
@@ -197,12 +198,19 @@ describe('worldgenVersion persistence after V2 load', { timeout: 30_000 }, () =>
     await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
 
-  it('marks a V2 save dirty and writes worldgenVersion 3 on the first persist', async () => {
+  it.each([2, 3, 4, 5])('upgrades a V%i save on first persist and keeps edits across a restart', async (version) => {
     const dir = await mkdtemp(join(tmpdir(), 'fc-v2-persist-'));
     dirs.push(dir);
     const store = new FsWorldStore(dir);
+    const x = -17, y = 110, z = 16;
+    const edits = new VoxelWorld(ANARCHY_WORLD_SEED);
+    edits.setBlock(x, y, z, BlockId.GoldBlock);
+    edits.setBlock(x + 1, y, z, BlockId.Chest);
+    const modifications = edits.serializeModifications();
     await store.save(sampleSnapshot({
-      worldgenVersion: 2,
+      worldgenVersion: version,
+      modifications,
+      chests: { '-16,110,16': { slots: [{ itemId: 'diamond', count: 3 }] } },
       summary: {
         id: ANARCHY_WORLD_ID,
         name: 'Анархия',
@@ -214,7 +222,7 @@ describe('worldgenVersion persistence after V2 load', { timeout: 30_000 }, () =>
         playTimeSeconds: 0,
       },
     }));
-    expect((await store.load(ANARCHY_WORLD_ID))?.worldgenVersion).toBe(2);
+    expect((await store.load(ANARCHY_WORLD_ID))?.worldgenVersion).toBe(version);
     const world = new WorldInstance({
       ...loadServerConfig({
         HOST: '127.0.0.1', PORT: '0', WORLD: ANARCHY_WORLD_ID, WORLD_SEED: ANARCHY_WORLD_SEED,
@@ -225,7 +233,17 @@ describe('worldgenVersion persistence after V2 load', { timeout: 30_000 }, () =>
     });
     worlds.push(world);
     await world.initialize();
+    expect(world.world.getBlock(x, y, z)).toBe(BlockId.GoldBlock);
+    expect(world.world.getBlock(x + 1, y, z)).toBe(BlockId.Chest);
     await world.save();
     expect((await store.load(ANARCHY_WORLD_ID))?.worldgenVersion).toBe(WORLDGEN_VERSION);
+    await world.stop();
+    worlds.pop();
+    const restarted = new WorldInstance(world.config);
+    worlds.push(restarted);
+    await restarted.initialize();
+    expect(restarted.world.getBlock(x, y, z)).toBe(BlockId.GoldBlock);
+    expect(restarted.world.getBlock(x + 1, y, z)).toBe(BlockId.Chest);
+    expect(restarted.world.getChest(x + 1, y, z).slots[0]).toMatchObject({ itemId: 'diamond', count: 3 });
   });
 });

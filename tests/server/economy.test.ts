@@ -43,6 +43,31 @@ describe('EconomyService', () => {
     return new EconomyService(new JsonFileStore(dir), now);
   }
 
+  it('reloads and trims the encoded history without losing a pair or repeating an id', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fc-eco-'));
+    dirs.push(dir);
+    const store = new JsonFileStore(dir);
+    const key = 'economy/transactions';
+    const rows = Array.from({ length: 19999 }, (_, i) => ({
+      transactionId: 'tx-' + (i + 1), playerId: 'a', amount: 1, type: 'deposit',
+      balanceBefore: i, balanceAfter: i + 1, timestamp: i, reason: 'начисление',
+    }));
+    store.save(key, { nextId: 20000, transactions: rows });
+    const service = new EconomyService(store);
+    service.persist();
+    const reason = 'тест "🍀"\n\\';
+    expect(service.deposit('a', 1, reason).ok).toBe(true);
+    expect(service.deposit('b', 1, reason, 'a', 'pair').ok).toBe(true);
+    const trimmed = store.load(key, { nextId: 0, transactions: [] });
+    expect(trimmed.nextId).toBe(20002);
+    expect(trimmed.transactions).toHaveLength(10000);
+    expect(trimmed.transactions[0]).toEqual(rows[10001]);
+    service.load();
+    expect(service.findTransactionByPairId('pair')).toMatchObject({ transactionId: 'tx-20001', reason });
+    expect(service.deposit('a', 1, reason).transaction?.transactionId).toBe('tx-20002');
+    expect(new EconomyService(store).getTransactionHistory('a')).toEqual(service.getTransactionHistory('a'));
+  });
+
   it('gives a new player 100 Мегакоинов', async () => {
     const economy = await service();
     expect(economy.getBalance('p1')).toBe(ECONOMY_INITIAL_BALANCE);

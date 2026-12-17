@@ -397,7 +397,9 @@ export function collectUnlitLightJobs(
   const originCx = floorDiv(originX, CHUNK_SIZE);
   const originCz = floorDiv(originZ, CHUNK_SIZE);
   const unlock = unlockKeys ?? lightingUnlockNeighborKeys(world, originCx, originCz, world.meshRadius, generateRadius);
-  const floodOwner = lightingFloodOwner(world);
+  // Resolve the owner once, before sorting. The world keeps exactly one
+  // current chunk per coordinate, even after pruning and reloading.
+  const owner = world.chunks.get(lightingFloodOwner(world));
   const jobs: LightJob[] = [];
   for (const chunk of world.chunks.values()) {
     if (chunk.lightingReady) continue;
@@ -415,8 +417,8 @@ export function collectUnlitLightJobs(
     });
   }
   jobs.sort((a, b) => {
-    const aOwner = floodOwner !== '' && floodOwner === chunkKey(a.chunk.x, a.chunk.z) ? 0 : 1;
-    const bOwner = floodOwner !== '' && floodOwner === chunkKey(b.chunk.x, b.chunk.z) ? 0 : 1;
+    const aOwner = a.chunk === owner ? 0 : 1;
+    const bOwner = b.chunk === owner ? 0 : 1;
     if (aOwner !== bOwner) return aOwner - bOwner;
     return a.score - b.score;
   });
@@ -468,8 +470,8 @@ export function criticalUnlitKeys(
   originCz: number,
   meshRadius: number,
   generateRadius: number,
+  unlock: ReadonlySet<string> = lightingUnlockNeighborKeys(world, originCx, originCz, meshRadius, generateRadius),
 ): string[] {
-  const unlock = lightingUnlockNeighborKeys(world, originCx, originCz, meshRadius, generateRadius);
   const critical: string[] = [];
   for (const key of unlock) {
     const chunk = world.chunks.get(key);

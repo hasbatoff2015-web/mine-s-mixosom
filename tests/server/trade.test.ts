@@ -58,6 +58,28 @@ describe('TradeService', () => {
     return { trade, economy, inventories, online };
   }
 
+  it('keeps the cursor in recovery and identity snapshots and rejects stale or ambiguous clicks', async () => {
+    const { trade, inventories } = await setup();
+    const inv = inventories.get('ada')!;
+    inv.setSlot(0, createItemStack('bread', 64));
+    trade.request('ada', 'Bob');
+    trade.acceptRequest('bob', trade.incomingRequests('bob')[0]!.requestId);
+    const id = trade.sessionFor('ada')!.tradeId;
+    expect(trade.clickSlot('ada', 'old', 0, undefined, 'left').ok).toBe(false);
+    expect(trade.clickSlot('ada', id, 0, 0, 'left').ok).toBe(false);
+    expect(trade.clickSlot('ada', id, 36, undefined, 'left').ok).toBe(false);
+    expect(trade.clickSlot('ada', id, undefined, 6, 'right').ok).toBe(false);
+    trade.clickSlot('ada', id, 0, undefined, 'left');
+    trade.clickSlot('ada', id, undefined, 5, 'right');
+    expect(trade.unsavedOfferStacks('ada', new Set()).map(s => s.count)).toEqual([1, 63]);
+    expect(trade.physicalOffers().map(row => row.stack.count)).toEqual([1, 63]);
+    expect(trade.ready('ada').ok).toBe(false);
+    trade.cancel('ada');
+    trade.cancel('ada');
+    expect(countItem(inv, 'bread')).toBe(64);
+    expect(trade.physicalOffers()).toEqual([]);
+  });
+
   it('rejects self-trade and duplicate active sessions', async () => {
     const { trade } = await setup();
     expect(trade.request('ada', 'Ada').error).toBe(TRADE_SELF_ERROR);

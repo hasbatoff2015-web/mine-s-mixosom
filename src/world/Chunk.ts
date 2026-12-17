@@ -1,6 +1,13 @@
 import { CHUNK_SIZE, MESH_SECTION_HEIGHT, WORLD_HEIGHT } from '../core/constants';
 
 export class Chunk {
+  // Optional derived bounds for synchronous server lighting. Never serialized.
+  lightSpans?: {
+    readonly darkBelow: Uint16Array;
+    // 0 invalid, 1 direct only, 2 direct plus lateral spill.
+    readonly clearAbove: Uint8Array;
+    readonly noSourceFrom: Uint16Array;
+  };
   readonly blocks = new Uint16Array(CHUNK_SIZE * WORLD_HEIGHT * CHUNK_SIZE);
   /** Stored sky through each column's materialized extent; higher sky is implicit 15. Use skyLightAtIndex. */
   readonly skyLight = new Uint8Array(CHUNK_SIZE * WORLD_HEIGHT * CHUNK_SIZE);
@@ -38,7 +45,6 @@ export class Chunk {
   skyFillCursor = 0;
   /** 0..256 column cursor for resumable block-light emitter scan. */
   blockScanCursor = 0;
-  lastTouched = performance.now();
   /** Monotonic time when this chunk became ready-to-mesh while still dirty. 0 = unset. */
   readyToMeshAt = 0;
   /**
@@ -88,6 +94,11 @@ export class Chunk {
 
   writeIndex(index: number, block: number): void {
     this.blocks[index] = block;
+    if (this.lightSpans) {
+      const col = index % (CHUNK_SIZE * CHUNK_SIZE);
+      this.lightSpans.clearAbove[col] = 0;
+      this.lightSpans.noSourceFrom[col] = WORLD_HEIGHT;
+    }
     if (block !== 0) {
       const y = Chunk.yFromIndex(index);
       if (y > this.occupancyTop) this.occupancyTop = y;

@@ -78,11 +78,11 @@ export function blockCollisionBoxes(
   const block = world.getBlock(x, y, z, false);
   const definition = getBlockDefinition(block);
   if (!definition.solid) return [];
-  const state = world.getBlockState?.(x, y, z);
   if (isSlabBlock(block)) {
-    return offsetLocalBoxes(x, y, z, slabLocalBoxes(defaultSlabType(state)));
+    return offsetLocalBoxes(x, y, z, slabLocalBoxes(defaultSlabType(world.getBlockState?.(x, y, z))));
   }
   if (isStairBlock(block)) {
+    const state = world.getBlockState?.(x, y, z);
     return offsetLocalBoxes(
       x, y, z,
       stairLocalBoxes(
@@ -99,7 +99,7 @@ export function blockCollisionBoxes(
     return offsetLocalBoxes(x, y, z, [CACTUS_BOX]);
   }
   if (block === BlockId.OakDoor) {
-    return [doorCollisionBox(x, y, z, state)];
+    return [doorCollisionBox(x, y, z, world.getBlockState?.(x, y, z))];
   }
   if (block === BlockId.WhiteBed) {
     return [{ minX: x, minY: y, minZ: z, maxX: x + 1, maxY: y + 9 / 16, maxZ: z + 1 }];
@@ -108,7 +108,7 @@ export function blockCollisionBoxes(
     return offsetLocalBoxes(x, y, z, [CHEST_BOX]);
   }
   if (block === BlockId.Lantern) {
-    return offsetLocalBoxes(x, y, z, [lanternSelectionLocalBox(state)]);
+    return offsetLocalBoxes(x, y, z, [lanternSelectionLocalBox(world.getBlockState?.(x, y, z))]);
   }
   if (block === BlockId.Chain) {
     return offsetLocalBoxes(x, y, z, [chainSelectionLocalBox()]);
