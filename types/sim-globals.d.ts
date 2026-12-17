@@ -49,7 +49,7 @@ declare const CompressionStream: {
 };
 
 declare const TextDecoder: {
-  new (label?: string): { decode(input?: BufferSource): string };
+  new (label?: string, options?: { fatal?: boolean }): { decode(input?: BufferSource): string };
 };
 
 declare const TextEncoder: {

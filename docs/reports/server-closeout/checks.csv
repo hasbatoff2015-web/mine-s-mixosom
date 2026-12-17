@@ -1,0 +1,73 @@
+file,test,main-full,final-full,post-full,targeted,single,before-1,post-1,post-2,before-2,postFailure
+tests/arrow-visual-cleanup.test.ts,authored minecart panel adapter uses bounded panel UVs and reuses geometry across repeated cart creation,failed,failed,failed,,,,,,,AssertionError: expected 4 to be 3 // Object.is equality
+tests/authored-item-assets.test.mjs,authored asset import and fallback precedence copies exact authored bytes and publishes deterministic 32px potion compositions,failed,failed,failed,,,,,,,AssertionError: item/bucket.png: expected false to be true // Object.is equality
+tests/authored-item-assets.test.mjs,"authored asset import and fallback precedence overwrites stale placeholders, remains byte-stable on reimport and survives forced fallback generation",passed,passed,failed,,,,,,,Error: STACK_TRACE_ERROR
+tests/automine-reset-pipeline.test.ts,AutoMine reset pipeline applies a 15³ AutoMine reset as aggregated batches with bounded remesh work,failed,failed,failed,,,,,,,AssertionError: expected 52.684835999999905 to be less than 40
+tests/cosmetic-pets.test.ts,cosmetic pet simulation does not fly the bee through a solid wall and relocates it when the owner is far,failed,failed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/cosmetic-pets.test.ts,cosmetic pet simulation does not let one owner pet follow the other player,passed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/cosmetic-pets.test.ts,"cosmetic pet simulation ignores damage, melee, arrows, and world-mob serialization",failed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/cosmetic-pets.test.ts,"cosmetic pet simulation keeps the visible body center at shoulder height while idle, following, and after a teleport",failed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/cosmetic-pets.test.ts,cosmetic pet simulation never fuses a mini creeper while a hostile creeper still explodes,failed,failed,failed,,failed,,,,,Error: STACK_TRACE_ERROR
+tests/cosmetic-pets.test.ts,cosmetic pet simulation stops the mini creeper beside the owner and walks when the owner leaves,passed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/fluid-streaming.test.ts,fluid placement must not starve chunk streaming keeps lava→fly streaming off the 16–20 s hole path,failed,failed,failed,passed,,,,,,AssertionError: expected 2133.3333333333335 to be less than 2000
+tests/fluid-streaming.test.ts,fluid placement must not starve chunk streaming keeps water+lava→fly streaming acceptable,failed,failed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/fluid-streaming.test.ts,"fluid placement must not starve chunk streaming keeps water→fly wanted chunks in hundreds of ms, not tens of seconds",failed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/fs-world-store.test.ts,"FsWorldStore WorldInstance restart keeps blocks, farming state and inventory via the store",failed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/fs-world-store.test.ts,FsWorldStore loads a saved world that still contains unknown block ID 65534,failed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/fs-world-store.test.ts,FsWorldStore loads a saved world whose voxel 165 is now OakSign,passed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/god-sword-texture.test.mjs,God Sword texture matches a second run of the generator,failed,failed,failed,,,,,,,Error: Command failed: python3 scripts/generate-tier-assets.py --check --no-preview
+tests/golden-tools.test.ts,golden tool textures publishes runtime PNGs that are byte-identical to the gold source sprites,failed,failed,failed,,,,,,,AssertionError: public/textures/item/golden_pickaxe.png: expected false to be true // Object.is equality
+tests/hostile-spawn-balance.test.ts,hostile spawn balance spawns cave hostiles in dark underground air and not in lava or water,failed,passed,failed,,,,,,,Error: STACK_TRACE_ERROR
+tests/invisibility-world-particles.test.ts,invisibility world particles keeps a sparse neutral swirl inside the player volume,failed,failed,failed,,,,,,,AssertionError: expected false to be true // Object.is equality
+tests/lava-bedrock-ore-pass.test.ts,"cave lava ponds, bedrock cap and ore doubling bounds lava ponds, hides Bedrock, and keeps V4 ore totals below the V3 sample",failed,passed,failed,,,,,,,Error: STACK_TRACE_ERROR
+tests/lighting-edit-queue.test.ts,edit light queue commits during a 20 TPS edit stream at 60 FPS and at 30 FPS,passed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/lighting-emitter-fairness.test.ts,add-emitter fairness and consistent flood view keeps queue bounds and exact light through source churn during edits,failed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/lighting-jobs.test.ts,localized lighting jobs dedupes deferred lighting jobs across rapid edits,passed,passed,passed,,,,,,,
+tests/lighting-jobs.test.ts,localized lighting jobs does not full-recompute every overlapping chunk sky for one interior break,passed,passed,passed,,,,,,,
+tests/lighting-jobs.test.ts,localized lighting jobs lights the later V4 lava spill across the seam and stops remeshing when flow ends,,,passed,,,,,,,
+tests/lighting-jobs.test.ts,localized lighting jobs preserves furnace emission transitions,passed,passed,passed,,,,,,,
+tests/lighting-jobs.test.ts,localized lighting jobs settles lava emitter light without remesh churn after the flood completes,failed,failed,passed,,,,,,,
+tests/lighting-jobs.test.ts,localized lighting jobs skips heavy lighting when opacity and emission do not change,passed,passed,passed,,,,,,,
+tests/lighting-jobs.test.ts,localized lighting jobs updates local block light when a torch is removed,passed,passed,passed,,,,,,,
+tests/lighting-lava-incremental.test.ts,"matches a full relight for a dark lava addition across a seam, indexed=false",,,passed,,,,,,,
+tests/lighting-lava-incremental.test.ts,"matches a full relight for a dark lava addition across a seam, indexed=true",,,passed,,,,,,,
+tests/lighting-lava-incremental.test.ts,"relights exposed lava, mixed edits and a shaft opened before a queued lava addition",,,passed,,,,,,,
+tests/lighting-scheduler.test.ts,halo lighting dependencies preempts a distant in-progress flood when a near unlock job is waiting,passed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/lighting-scheduler.test.ts,lighting scheduler flood skip processLighting resumes a near flood owner instead of stopping at other blocked jobs,passed,passed,failed,passed,,,,,,AssertionError: expected 4 to be greater than 4
+tests/lighting-scheduler.test.ts,lighting scheduler production path / regressions radius-6 sliced-light flight keeps near wanted holes well below tens of seconds,failed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/mega-zombie.test.ts,mega zombie simulation chases the nearest player inside the arena and stops at the boundary,failed,failed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/mega-zombie.test.ts,mega zombie simulation is not saved and is not distance-despawned,passed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/mega-zombie.test.ts,mega zombie simulation stands still with an empty arena and does not follow a player outside Y,failed,failed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/mega-zombie.test.ts,mega zombie spawn placement detects a nearby player and attacks after a supported spawn,failed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/mega-zombie.test.ts,"mega zombie spawn placement stands on the surface, snaps down from one block up, and climbs out of a solid",passed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/minecraft-reference-extractor.test.mjs,production SFX files ships every production MP3 as a single channel (mono),failed,failed,failed,,,,,,,AssertionError: expected 27 to be 26 // Object.is equality
+tests/minecraft-reference-extractor.test.mjs,production SFX files ships the core MP3 pack under public/audio/sfx,failed,failed,failed,,,,,,,AssertionError: expected 27 to be 26 // Object.is equality
+tests/mobile-layout-rects.test.ts,coarse mobile layout rects keeps menu back and close inside the panel on phone and desktop viewports,passed,passed,failed,,,,,,,Error: STACK_TRACE_ERROR
+tests/mobile-layout-rects.test.ts,coarse mobile layout rects stacks jump over crouch and enlarges the hotbar at 844x390 and 800x360,failed,failed,failed,,,,,,,Error: viewport did not settle at 844x390
+tests/mobile-polish-contracts.test.ts,browser zoom lock blocks pinch and gesture zoom without swallowing a one-finger tap,failed,failed,failed,,,,,,,"AssertionError: expected '<!doctype html>\n<html lang=""ru"">\n  …' to contain 'width=device-width, initial-scale=1, …'"
+tests/nether-biomes.test.ts,"nether biomes places obsidian, gold yards, and soul-sand flowers on several seeds",passed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/online-menu-layout.test.ts,online menu geometry in Chrome keeps server-list and connection-error controls inside the window,failed,failed,failed,,,,,,,Error: STACK_TRACE_ERROR
+tests/pets-performance.test.ts,pet AI tick cost keeps follow and bounded teleport cheaper than a millisecond on 20 pets,failed,failed,failed,,,,,,,AssertionError: expected 32.437205000000176 to be less than 20
+tests/pets-performance.test.ts,pet AI tick cost stays bounded at 48 pets and a high-role 8×10 population,failed,failed,failed,,,,,,,AssertionError: expected 79.08482600000002 to be less than 40
+tests/player-armor-visual.test.ts,PlayerArmorVisual slot visibility keeps Ruby and Titanium armor plus the held item visible while only skin is invisible,failed,failed,failed,,,,,,,AssertionError: expected +0 to be 1 // Object.is equality
+tests/player-drop-distance.test.ts,player item throw doubles horizontal travel and keeps the vertical hop,failed,failed,failed,,,,,,,AssertionError: expected -0.6400100000000002 to be greater than 0.5
+tests/remote-player-view.test.ts,remote player view presentation keeps interpolation ownership while rendering the remote through canonical PlayerVisual,failed,failed,failed,,,,,,,AssertionError: expected false to be true // Object.is equality
+tests/remote-player-view.test.ts,remote player view presentation shows authoritative Totems in either hand without hiding the selected item,failed,failed,failed,,,,,,,AssertionError: expected -0.05625 to be greater than 0
+tests/server/import-schematic.test.ts,Anarchy schematic filesystem import WorldInstance restore uses the imported snapshot and does not fetch .schem,failed,passed,failed,,,,,,,Error: STACK_TRACE_ERROR
+tests/server/tick-latency.test.ts,Anarchy server tick latency stays under 50ms during ordinary walk and jump ticks,passed,passed,failed,,failed,passed,passed,passed,passed,AssertionError: expected 185.65556900000047 to be less than 50
+tests/server/tick-load-flight.test.ts,server tick load vs streamed chunks serializeModifications of a large world is much slower than one chunk,passed,passed,passed,passed,,passed,passed,passed,passed,
+tests/server/tick-load-flight.test.ts,server tick load vs streamed chunks setView into new columns stays cheap even with a large modification map,failed,failed,failed,passed,,failed,passed,passed,failed,AssertionError: expected 533.9307620000036 to be less than 80
+tests/server/tick-load-flight.test.ts,server tick load vs streamed chunks welcome restore of a large modification map is timed and remains a map fill,passed,passed,passed,passed,,passed,passed,passed,passed,
+tests/server/tick-load-flight.test.ts,shares generation across view changes and drains the full final radius,,,passed,passed,,,passed,passed,,
+tests/soft-natural-textures-part6.test.mjs,soft natural texture pack part six imports the same bytes again and leaves them in place when part five reruns,failed,failed,failed,,,,,,,Error: STACK_TRACE_ERROR
+tests/streaming-scheduler.test.ts,streaming scheduler cleanup and priority drops pending mesh bookkeeping outside the wanted mesh radius without deleting chunk data,passed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/streaming-scheduler.test.ts,streaming sim vs legacy skip-on-gen fair policy meshes during continuous generation while legacy never does,passed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/tnt-profiles.test.ts,TNT explosion profiles uses obsidian as a local blast shield for ordinary and powerful TNT only,failed,failed,failed,,,,,,,AssertionError: expected true to be false // Object.is equality
+tests/tnt-textures.test.mjs,TNT variant textures keeps special variants recolored from the pre-pack TNT without rewriting them,failed,failed,failed,,,,,,,"AssertionError: expected [ 232, 203, 183 ] to deeply equal [ 255, 255, 255 ]"
+tests/unknown-block-load.test.ts,unknown block load compat loads a saved world snapshot that still contains unknown ID 65534,passed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/unknown-block-load.test.ts,unknown block load compat restores an unregistered voxel ID without rewriting the save or crashing lighting,passed,passed,failed,,passed,,,,,Error: STACK_TRACE_ERROR
+tests/urgent-block-mesh.test.ts,urgent live block remesh dirties collision immediately and remeshes without waiting on pending light,failed,failed,failed,,,,,,,AssertionError: expected 0 to be greater than 0
+tests/urgent-block-mesh.test.ts,urgent live block remesh remeshes a state-only door/slab mutation on the same urgent path,failed,failed,failed,,,,,,,AssertionError: expected 0 to be greater than 0
+tests/worldgen-terrain.test.ts,"worldgen mountains, caves and density does not punch 1×1 cave pinholes through plains, forest, desert or mountain surfaces",passed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/worldgen-terrain.test.ts,"worldgen mountains, caves and density reduces forest trees ~2–3× and desert cactus ~4× vs the previous generator",passed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR
+tests/worldgen-v3.test.ts,"Worldgen V3 hydrology, gourds and V2 migration creates lakes and larger oceans",passed,passed,failed,passed,,,,,,Error: STACK_TRACE_ERROR

@@ -106,12 +106,15 @@ export function isClimbIntent(
 }
 
 export function findLadderContact(world: LadderWorldView, body: BodyAabb): LadderContact | undefined {
-  const minX = Math.floor(body.minX) - 1;
-  const maxX = Math.floor(body.maxX - 1e-7) + 1;
+  // The climb slab expands inward from the support face. Its full
+  // horizontal footprint stays in the source voxel for all four facings.
+  // Only the top lip can reach a body in the next cell.
+  const minX = Math.floor(body.minX);
+  const maxX = Math.floor(body.maxX - 1e-7);
   const minY = Math.floor(body.minY) - 1;
   const maxY = Math.floor(body.maxY - 1e-7);
-  const minZ = Math.floor(body.minZ) - 1;
-  const maxZ = Math.floor(body.maxZ - 1e-7) + 1;
+  const minZ = Math.floor(body.minZ);
+  const maxZ = Math.floor(body.maxZ - 1e-7);
   let best: LadderContact | undefined;
   let bestOverlap = 0;
   for (let y = minY; y <= maxY; y += 1) {

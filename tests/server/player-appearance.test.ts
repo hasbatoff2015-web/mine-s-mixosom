@@ -226,12 +226,19 @@ describe('authoritative player appearance', () => {
     expect(change.appearance.skinId).toBe(DEFAULT_PLAYER_APPEARANCE.skinId);
     expect(encodeMessage(change)).not.toMatch(/png|base64/i);
 
-    const state = alice.messages.find((message) => message.type === 'player_state');
-    if (state && state.type === 'player_state') {
-      for (const player of state.players) {
-        expect(player.appearance).toBeUndefined();
-      }
+    // A joining viewer gets the skin on AOI entry, never on a steady-state pose.
+    alice.messages.length = 0;
+    const first = await alice.waitFor('player_state');
+    alice.messages.splice(0, alice.messages.indexOf(first) + 1);
+    const steady = await alice.waitFor('player_state');
+    expect(steady.tick).toBeGreaterThan(first.tick);
+    for (const state of [first, steady]) {
+      expect(state.players.find((p) => p.id === welcomeB.playerId)).toBeDefined();
+      expect(state.players.find((p) => p.id === welcomeA.playerId)).toBeDefined();
+      expect(state.players.find((p) => p.id === welcomeA.playerId)?.appearance).toBeUndefined();
+      expect(encodeMessage(state)).not.toMatch(/png|base64|data:image/i);
     }
+    for (const player of steady.players) expect(player.appearance).toBeUndefined();
   });
 
   it('re-broadcasts player_joined with the selected skin after disconnect, not only player_appearance', async () => {

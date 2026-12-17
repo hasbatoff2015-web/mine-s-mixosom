@@ -49,6 +49,7 @@
   "exclude": [
     "src/entities/ThreeEntityHost.ts",
     "src/entities/mobModels.ts",
+    "src/entities/megaZombieModel.ts",
     "src/entities/voxelVisuals.ts",
     "src/entities/LegacyModel.ts"
   ]

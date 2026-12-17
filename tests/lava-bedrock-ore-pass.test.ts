@@ -23,18 +23,6 @@ import {
   measureOreCounts,
 } from '../src/world/worldgenMetrics';
 
-/** 20 seeds × 5×5 chunks, captured before vein doubling / pond rewrite. */
-const ORE_BASELINE = {
-  coal: 28455,
-  iron: 23080,
-  gold: 7080,
-  redstone: 8482,
-  diamond: 2764,
-} as const;
-
-/** Diamond count from the ore-increase pass on the same 20-seed sample. */
-const DIAMOND_AFTER_ORE_INCREASE = 5035;
-
 function tickWorld(world: VoxelWorld, ticks: number): void {
   for (let i = 0; i < ticks; i += 1) world.tick();
 }
@@ -44,7 +32,7 @@ function percentile(sorted: readonly number[], ratio: number): number {
   return sorted[Math.max(0, Math.ceil(sorted.length * ratio) - 1)]!;
 }
 
-describe('cave lava ponds, bedrock cap and ore doubling', () => {
+describe('cave lava ponds, bedrock cap and ore placement', () => {
   it('keeps a Stone cap above Bedrock that caves and lava cannot remove', () => {
     expect(BEDROCK_COVER_DEPTH).toBe(1);
     const generator = new TerrainGenerator('bedrock-cap');
@@ -71,7 +59,7 @@ describe('cave lava ponds, bedrock cap and ore doubling', () => {
     }
   });
 
-  it('bounds lava ponds, hides Bedrock, and keeps V4 ore totals below the V3 sample', () => {
+  it('bounds lava ponds, hides Bedrock, and matches V6 cave exposure on 500 chunks', () => {
     let exposed = 0;
     let totalPonds = 0;
     let hanging = 0;
@@ -80,7 +68,7 @@ describe('cave lava ponds, bedrock cap and ore doubling', () => {
     const widths: number[] = [];
     let maxFill = 0;
     let minSupport = 1;
-    const totals = { coal: 0, iron: 0, gold: 0, redstone: 0, diamond: 0 };
+    const totals = { coal: 0, iron: 0, gold: 0, redstone: 0, diamond: 0, titanium: 0 };
     let borderContinued = 0;
     let capLava = 0;
     let capAir = 0;
@@ -108,12 +96,13 @@ describe('cave lava ponds, bedrock cap and ore doubling', () => {
           expect(pond.fillRatio).toBeLessThan(0.92);
         }
       }
-      const ores = measureOreCounts(chunks);
+      const ores = measureOreCounts(chunks, true);
       totals.coal += ores.coal;
       totals.iron += ores.iron;
       totals.gold += ores.gold;
       totals.redstone += ores.redstone;
       totals.diamond += ores.diamond;
+      totals.titanium += ores.titanium;
       const west = chunks.get('0,0')!;
       const east = chunks.get('1,0')!;
       for (let z = 0; z < CHUNK_SIZE; z += 1) {
@@ -144,18 +133,8 @@ describe('cave lava ponds, bedrock cap and ore doubling', () => {
     expect(maxFill).toBeLessThan(0.92);
     expect(minSupport).toBeGreaterThan(0.7);
     expect(borderContinued).toBeGreaterThanOrEqual(0);
-    // V3 measured on this same 20×5×5 sample: coal 53459, iron 45840, gold 14106,
-    // redstone 15897, diamond 1634. V4 must stay under those placed-block totals.
-    expect(totals.coal, `coal=${totals.coal}`).toBeGreaterThan(8_000);
-    expect(totals.coal, `coal=${totals.coal}`).toBeLessThan(ORE_BASELINE.coal * 1.6);
-    expect(totals.iron, `iron=${totals.iron}`).toBeGreaterThan(4_000);
-    expect(totals.iron, `iron=${totals.iron}`).toBeLessThan(ORE_BASELINE.iron * 1.4);
-    expect(totals.gold, `gold=${totals.gold}`).toBeGreaterThan(800);
-    expect(totals.gold, `gold=${totals.gold}`).toBeLessThan(10_000);
-    expect(totals.redstone, `redstone=${totals.redstone}`).toBeGreaterThan(800);
-    expect(totals.redstone, `redstone=${totals.redstone}`).toBeLessThan(ORE_BASELINE.redstone * 1.2);
-    expect(totals.diamond, `diamond=${totals.diamond}`).toBeGreaterThan(40);
-    expect(totals.diamond, `diamond=${totals.diamond}`).toBeLessThan(DIAMOND_AFTER_ORE_INCREASE * 0.2);
+    // Natural air in the observed region only. Route rates use the larger offline audit.
+    expect(totals).toEqual({ coal: 3011, iron: 3505, gold: 677, redstone: 813, diamond: 108, titanium: 53 });
     const sorted = [...sizes].sort((a, b) => a - b);
     expect(percentile(sorted, 0.5)).toBeLessThan(80);
     expect(percentile(sorted, 0.95)).toBeLessThan(140);
@@ -358,16 +337,16 @@ describe('cave lava ponds, bedrock cap and ore doubling', () => {
 
   it('keeps ore Y bands and vein size, and stays deterministic', () => {
     expect(ORE_RULES.map((rule) => [rule.block, rule.minY, rule.maxY, rule.size, rule.veins])).toEqual([
-      [BlockId.CoalOre, 28, 61, 6, 12],
-      [BlockId.IronOre, 8, 52, 5, 10],
-      [BlockId.GoldOre, 4, 32, 4, 4],
-      [BlockId.RedstoneOre, 3, 18, 4, 5],
+      [BlockId.CoalOre, 28, 61, 7, 21],
+      [BlockId.IronOre, 8, 52, 6, 21],
+      [BlockId.GoldOre, 4, 32, 5, 4],
+      [BlockId.RedstoneOre, 3, 18, 5, 5],
       [BlockId.DiamondOre, 3, 12, 4, 1],
       [BlockId.TitaniumOre, 4, 10, 3, 1],
     ]);
     expect(ORE_RULES.find((rule) => rule.block === BlockId.DiamondOre)?.extraVeinChance).toBeCloseTo(0.08);
-    expect(ORE_RULES.find((rule) => rule.block === BlockId.DiamondOre)?.spawnChance).toBe(0.25);
-    expect(ORE_RULES.find((rule) => rule.block === BlockId.TitaniumOre)?.spawnChance).toBe(0.12);
+    expect(ORE_RULES.find((rule) => rule.block === BlockId.DiamondOre)?.spawnChance).toBe(0.86);
+    expect(ORE_RULES.find((rule) => rule.block === BlockId.TitaniumOre)?.spawnChance).toBe(0.55);
     const a = new TerrainGenerator('ore-det');
     const b = new TerrainGenerator('ore-det');
     const chunkA = new Chunk(2, -1);
@@ -392,8 +371,9 @@ describe('cave lava ponds, bedrock cap and ore doubling', () => {
   it('keeps ordinary generated ponds enclosed, idle, and irregular', () => {
     const world = new VoxelWorld('lava-enclosed-idle');
     world.setViewCenter(8, 8, 3);
-    for (let cz = -2; cz <= 2; cz += 1) {
-      for (let cx = -2; cx <= 2; cx += 1) world.getChunk(cx, cz);
+    // Inspect the real waterline even where a pond crosses the sample edge.
+    for (let cz = -3; cz <= 3; cz += 1) {
+      for (let cx = -3; cx <= 3; cx += 1) world.getChunk(cx, cz);
     }
     let lavaCells = 0;
     let exposed = 0;

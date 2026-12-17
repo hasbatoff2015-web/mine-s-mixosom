@@ -743,19 +743,20 @@ describe('Anarchy builtin plugins', () => {
   it('does not register claims blockBreak twice after reload or a second enableAll', async () => {
     const world = await boot();
     const before = world.events.listenerCount('blockBreak');
-    // claims + autoMine + wand + world-events
-    expect(before).toBe(4);
+    // claims + autoMine + wand + world-events + announcement board guard
+    expect(before).toBe(5);
     const reloaded = await world.plugins.reload('claims');
     expect(reloaded.ok).toBe(true);
     expect(world.events.listenerCount('blockBreak')).toBe(before);
-    expect(world.events.listenerCount('blockPlace')).toBe(2);
-    // Two plugin listeners plus the referral host observer. A second enable must not add another.
+    expect(world.events.listenerCount('blockPlace')).toBe(3);
+    // Claims and economy plus referrals. Removal also notifies the announcement board host.
     expect(world.events.listenerCount('blockPlaced')).toBe(3);
-    expect(world.events.listenerCount('blockBroken')).toBe(3);
+    expect(world.events.listenerCount('blockBroken')).toBe(4);
     await world.plugins.enableAll();
     expect(world.events.listenerCount('blockBreak')).toBe(before);
+    expect(world.events.listenerCount('blockPlace')).toBe(3);
     expect(world.events.listenerCount('blockPlaced')).toBe(3);
-    expect(world.events.listenerCount('blockBroken')).toBe(3);
+    expect(world.events.listenerCount('blockBroken')).toBe(4);
   });
 
   it('does not leak cancel from one blockBreak event onto the next', async () => {
@@ -827,7 +828,7 @@ describe('Anarchy builtin plugins', () => {
       },
     });
     await world.plugins.enableAll();
-    expect(world.events.listenerCount('blockBreak')).toBe(5);
+    expect(world.events.listenerCount('blockBreak')).toBe(6);
     expect(world.tryBreak(ada.player, x, y, z)).toEqual({ ok: false, reason: 'cancelled' });
     expect(world.world.getBlock(x, y, z)).toBe(BlockId.Dirt);
   });

@@ -6,6 +6,7 @@ import type { TextureAtlas } from '../src/rendering/TextureAtlas';
 import { lightingInvalidation } from '../src/world/LightEngine';
 import {
   FLUID_SOURCE_LEVEL,
+  activateGeneratedFluidBoundaries,
   applyFluidWrites,
   computeFluidUpdate,
   generatedFluidNeedsActivation,
@@ -356,4 +357,34 @@ describe('fluid mesh cost', () => {
     wet.water.dispose();
     wet.fire.dispose();
   });
+});
+
+it('schedules generated fluids in reference order, including negative and unloaded borders', () => {
+  const world = new VoxelWorld('fluid-order');
+  const chunk = world.getChunk(-1, -1)!;
+  chunk.blocks.fill(BlockId.Stone);
+  for (let z = 0; z < CHUNK_SIZE; z++) {
+    for (let x = 0; x < CHUNK_SIZE; x++) {
+      for (let y = 1; y <= 5; y++) {
+        const pattern = (x + 5 * y + 3 * z) % 17;
+        chunk.set(x, y, z, pattern === 0 ? BlockId.Lava : pattern === 2 ? BlockId.Air : BlockId.Water);
+      }
+    }
+  }
+  const actual: number[][] = [];
+  world.scheduleFluid = (x, y, z) => { actual.push([x, y, z]); };
+  for (const load of [false, true]) {
+    if (load) world.getChunk(0, -1)!.blocks.fill(BlockId.Air);
+    actual.length = 0;
+    const expected: number[][] = [];
+    for (let z = -CHUNK_SIZE; z < 0; z++) {
+      for (let x = -CHUNK_SIZE; x < 0; x++) {
+        for (let y = 1; y <= 5; y++) {
+          if (generatedFluidNeedsActivation(world, x, y, z)) expected.push([x, y, z]);
+        }
+      }
+    }
+    activateGeneratedFluidBoundaries(world, chunk);
+    expect(actual).toEqual(expected);
+  }
 });

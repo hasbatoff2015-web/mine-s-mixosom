@@ -1,3 +1,7 @@
+import { decodeBlocks } from '../../shared/blockFrame';
+import { decodeScene } from '../../shared/sceneFrame';
+import { POSE_CODEC, PoseFrameDecoder } from '../../shared/poseFrame';
+import { PLAYER_STREAM, PlayerStreamDecoder } from '../../shared/playerStream';
 import {
   DEFAULT_SERVER_HOST,
   DEFAULT_SERVER_PORT,
@@ -632,6 +636,13 @@ export class AnarchyClient {
     }
     const generation = attempt.generation;
     const socket = new WebSocket(url);
+    let blocks = false;
+    let scenes = false;
+    const stream = new PlayerStreamDecoder();
+    const binary = new PoseFrameDecoder();
+    socket.binaryType = 'arraybuffer';
+    let hybrid = false;
+    let lastResync = -Infinity;
     attempt.socket = socket;
     this.socket = socket;
     attempt.timer = setTimeout(() => {
@@ -672,10 +683,41 @@ export class AnarchyClient {
     socket.addEventListener('message', (event) => {
       if (this.generation !== generation || this.socket !== socket) return;
       const parseStart = performance.now();
-      const rawText = String(event.data);
+      const rawText = typeof event.data === 'string' ? event.data : '';
+      let marks: ServerMessage | undefined;
       let payload: ServerMessage;
       try {
-        const parsed = parseServerMessage(decodeJson(rawText));
+        let expanded: unknown;
+        if (event.data instanceof ArrayBuffer) {
+          if (!attempt.accepted || !hybrid) return;
+          expanded = binary.decode(new Uint8Array(event.data));
+          if (!expanded && parseStart - lastResync >= 1000) {
+            lastResync = parseStart;
+            this.send({ type: 'pose_resync' });
+          }
+        } else {
+          let wire = decodeJson(rawText);
+          if (Array.isArray(wire)) {
+            if (attempt.accepted && blocks && (wire[0] === 'single1' || wire[0] === 'batch1')) {
+              const updates = decodeBlocks(wire);
+              if (!updates) return;
+              for (const update of updates) this.handler?.(update);
+              return;
+            }
+            if (!attempt.accepted || !scenes) return;
+            const scene = decodeScene(wire);
+            if (!scene) return;
+            const parsed = parseServerMessage(scene.marks);
+            if ('error' in parsed) return;
+            marks = parsed;
+            wire = scene.snapshot;
+          }
+          const patch = (wire as { type?: string })?.type === 'player_patch';
+          if (patch && hybrid) return;
+          expanded = patch ? stream.decode(wire) : wire;
+        }
+        if (!expanded) return; // A missing baseline recovers at the next keyframe.
+        const parsed = parseServerMessage(expanded);
         if ('error' in parsed) {
           console.warn('[anarchy] invalid server message:', parsed.error);
           return;
@@ -687,6 +729,7 @@ export class AnarchyClient {
       }
       if (attempt.accepted) {
         if (payload.type === 'welcome') return;
+        if (marks) this.handler?.(marks);
         this.handler?.(payload);
         return;
       }
@@ -703,6 +746,9 @@ export class AnarchyClient {
           socket.close();
           return;
         }
+        blocks = payload.blockCodec === 1;
+        scenes = payload.sceneCodec === 1;
+        hybrid = payload.poseCodec === POSE_CODEC;
         this.lastWelcome = payload;
         this.state = 'connected';
         if (plan.outcome !== 'untrusted' && plan.scope && !plan.ephemeral) {
@@ -972,6 +1018,10 @@ export function buildAnarchyJoinMessage(
   const sanitized = sanitizePlayerName(name);
   return {
     type: 'join',
+    stateStream: PLAYER_STREAM,
+    poseCodec: POSE_CODEC,
+    sceneCodec: 1,
+    blockCodec: 1,
     protocol: PROTOCOL_VERSION,
     simulationRevision: SIMULATION_REVISION,
     buildId: currentBuildId(),

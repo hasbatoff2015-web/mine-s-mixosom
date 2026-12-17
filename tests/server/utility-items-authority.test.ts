@@ -52,6 +52,7 @@ describe('utility items server authority', { timeout: 30_000 }, () => {
     const b = add('Target');
     const c = add('Observer');
     b.player.survival.applyEffect({ id: 'invisibility', amplifier: 0, durationTicks: 200 });
+    expect(b.player.remoteInfo().invisible).toBe(true);
     world.gameplay.whMarks.mark(a.player.id, b.player.id, world.tickNumber);
     world.tick();
     expect(a.sink.last('wh_marks')?.targetIds).toEqual([b.player.id]);

@@ -158,6 +158,7 @@ describe('worldgen mountains, caves and density', () => {
       const integrity = measureSurfaceIntegrity(chunks, gen);
       pinholes += integrity.pinholeOpenings;
       tiny += integrity.tinyOpenings;
+      expect(integrity.unplannedOpenings).toBe(0);
       holes += integrity.surfaceHoles;
       thinRoof += integrity.thinRoofCells;
       hillside += integrity.hillsideExposures;
@@ -175,7 +176,7 @@ describe('worldgen mountains, caves and density', () => {
     expect(mountain).toBeGreaterThan(0);
     expect(pinholes, '1×1 surface openings').toBe(0);
     expect(tiny, '1–2 block surface openings').toBe(0);
-    expect(holes, 'any surface cave mouths').toBe(0);
+    expect(holes, 'planned surface cave mouths').toBeGreaterThan(0);
     expect(thinRoof, 'cave air inside the roof cap').toBe(0);
     expect(hillside, 'side leaks on slopes').toBe(0);
   }, 20_000);

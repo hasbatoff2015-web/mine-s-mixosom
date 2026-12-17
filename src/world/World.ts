@@ -324,6 +324,8 @@ export class VoxelWorld {
    * Server/tests leave false so `setBlock` relights before returning.
    */
   deferredLighting = false;
+  /** Only the headless synchronous world opts in. */
+  indexLightColumns = false;
   /**
    * Authoritative servers subscribe here to batch/dedupe resulting voxel writes
    * (fluids, TNT, support, furnaces) without a second world representation.
@@ -457,8 +459,19 @@ export class VoxelWorld {
     return Object.fromEntries(entries);
   }
 
+  // Collision and fluid sweeps issue many reads from the same column.
+  // Cache only the key. Unloads and replacement chunks remain observable.
+  private queryX = NaN;
+  private queryZ = NaN;
+  private queryKey = '';
+
   getChunk(chunkX: number, chunkZ: number, generate = true): Chunk | undefined {
-    const key = chunkKey(chunkX, chunkZ);
+    if (chunkX !== this.queryX || chunkZ !== this.queryZ) {
+      this.queryKey = chunkKey(chunkX, chunkZ);
+      this.queryX = chunkX;
+      this.queryZ = chunkZ;
+    }
+    const key = this.queryKey;
     let chunk = this.chunks.get(key);
     if (!chunk && generate) {
       const generationStart = performance.now();
@@ -481,7 +494,6 @@ export class VoxelWorld {
         this.finishGeneratedChunk(chunk, elapsed);
       }
     }
-    if (chunk) chunk.lastTouched = performance.now();
     return chunk;
   }
 
@@ -934,6 +946,15 @@ export class VoxelWorld {
     const mutationMs = performance.now() - mutationStart;
     let relightMs = 0;
     const skyBefore = this.skyRecomputeSnapshot();
+    // In a fully dark air cell, increasing sky attenuation cannot remove
+    // any sky light. Lava still transmits block light, so only its emission
+    // needs propagation. Mixed edits and unfinished sky work require a reset.
+    if (updateLighting && deferLighting && regionSky && regionBlock && committed.length > 0
+      && committed.every(edit => edit.previous === BlockId.Air && edit.block === BlockId.Lava
+        && this.hasSettledDarkSky(edit.x, edit.y, edit.z))) {
+      for (const { x, y, z } of committed) addedEmitters.push([x, y, z]);
+      regionSky = regionBlock = false;
+    }
     const hasRegion = Number.isFinite(rMinX) && (regionSky || regionBlock);
     if (applied > 0 && updateLighting) {
       const relightStart = performance.now();
@@ -972,6 +993,19 @@ export class VoxelWorld {
       mutationMs,
       relightMs,
     };
+  }
+
+  private hasSettledDarkSky(x: number, y: number, z: number): boolean {
+    const chunk = this.getChunk(floorDiv(x, CHUNK_SIZE), floorDiv(z, CHUNK_SIZE), false);
+    // An emitter flood only updates block light. Its pinned view and the
+    // pending emitter batch already handle new sources arriving mid-flood.
+    if (!chunk?.lightingReady || this.lightJobs.length > 0) return false;
+    const owner = lightingFloodOwner(this);
+    if (owner && owner !== LIGHT_FLOOD_ADD_EMITTER) return false;
+    const lx = positiveMod(x, CHUNK_SIZE);
+    const lz = positiveMod(z, CHUNK_SIZE);
+    return y < chunk.skyFilterHeights[lz * CHUNK_SIZE + lx]!
+      && chunk.skyLightAtIndex(Chunk.index(lx, y, lz)) === 0;
   }
 
   private invalidateImportedChunkLighting(dirtyChunks: Set<string>): void {
@@ -1295,7 +1329,8 @@ export class VoxelWorld {
       const chunk = this.chunks.get(key);
       if (!chunk) return false;
       if (chebyshevChunkDistance(chunk.x, chunk.z, originCx, originCz) > generateRadius) return false;
-      const critical = criticalUnlitKeys(this, originCx, originCz, this.meshRadius, generateRadius);
+      if (unlock.has(key)) return true;
+      const critical = criticalUnlitKeys(this, originCx, originCz, this.meshRadius, generateRadius, unlock);
       return !shouldPreemptDistantLightingFlood(key, originCx, originCz, unlock, critical.length);
     };
     if (abandonLightingFloodIfOrphaned(keepFlood, this)) {

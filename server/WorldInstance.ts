@@ -1,3 +1,8 @@
+import { encodeBlockRow } from '../shared/blockFrame';
+import { sceneEncoder } from '../shared/sceneFrame';
+import { ColumnBudget, nearColumns } from './chunkInterest';
+import { canObserve } from './playerInterest';
+import { replicatePlayers } from './playerReplication';
 import { join } from 'node:path';
 import { AnnouncementLibrary } from './announcements/library';
 import { announcementCenter } from '../src/world/announcementGeometry';
@@ -302,10 +307,15 @@ import {
 } from './combatPoseHistory';
 import type { RewoundMobPose } from '../src/entities/mobPoseHistory';
 
-/** New terrain columns generated inside one `syncChunksFor`. Already-known columns still stream. */
-const MAX_NEW_CHUNK_GENERATES_PER_SYNC = 2;
-
 export interface ConnectedSink {
+  readonly stateStream?: 1;
+  readonly poseCodec?: 1;
+  readonly sceneCodec?: 1;
+  readonly blockCodec?: 1;
+  sendBlock?(row: string): void;
+  sendFrame?(data: Uint8Array): void;
+  readonly congested?: boolean;
+  sendEncoded?(text: string): void;
   send(payload: unknown): void;
 }
 
@@ -700,6 +710,7 @@ export class ServerPlayer implements GameplayPlayer {
       equipment: snap.equipment,
       appearance: toNetworkAppearance(this.appearance),
       health: snap.health,
+      ...(snap.invisible ? { invisible: true } : {}),
       ...(snap.nameStyle ? { nameStyle: snap.nameStyle } : {}),
       onFire: snap.onFire === true,
       ...(snap.dead ? { dead: true } : {}),
@@ -973,6 +984,7 @@ export class WorldInstance {
       (line) => serverLog(line),
     );
     this.world = new VoxelWorld(config.worldSeed);
+    this.world.indexLightColumns = true;
     this.world.onFurnaceLitChanged = (change) => {
       this.pendingFurnaceLit.push({ ...change, dimension: 'overworld' });
     };
@@ -1001,6 +1013,7 @@ export class WorldInstance {
       return players;
     };
     this.netherWorld = new VoxelWorld(config.worldSeed, 'nether');
+    this.netherWorld.indexLightColumns = true;
     this.netherWorld.onFurnaceLitChanged = (change) => {
       this.pendingFurnaceLit.push({ ...change, dimension: 'nether' });
     };
@@ -2050,7 +2063,7 @@ export class WorldInstance {
       if (due.ticks === 1) this.tick();
       else if (due.ticks > 1) this.tickCatchUp(due.ticks);
       else {
-        for (const player of this.connectedPlayers()) this.syncChunksFor(player);
+        this.streamColumns();
       }
       this.noteTpsWindow(due.ticks, started);
       this.lastCallbackMs = performance.now() - started;
@@ -2061,7 +2074,7 @@ export class WorldInstance {
           + `eldMean=${this.lastEldMean.toFixed(1)} eldP99=${this.lastEldP99.toFixed(1)}`,
         );
       }
-      const planned = scheduleNextTickSlot(this.nextTickSlotAt, performance.now(), tickMs);
+      const planned = scheduleNextTickSlot(started, performance.now(), tickMs, due.nextAccumulator);
       this.nextTickSlotAt = planned.nextSlotAt;
       this.tickTimer = setTimeout(loop, planned.waitMs);
     };
@@ -4488,6 +4501,7 @@ export class WorldInstance {
     this.closeInvseeInvolving(player.id);
     this.events.emit('playerQuit', { playerId: player.id, name: player.name });
     this.broadcast({ type: 'player_left', playerId: player.id }, playerId);
+    this.broadcast({ type: 'status', online: this.onlineCount(), maxPlayers: this.config.maxPlayers });
     this.notifyFriendsOfPresence(player, 'left');
     if (persist) {
       this.storedPlayers[player.id] = this.toStored(player);
@@ -6337,7 +6351,9 @@ export class WorldInstance {
     player.viewCx = cx;
     player.viewCz = cz;
     player.viewRadius = radius;
-    this.syncChunksFor(player);
+    // A view packet must not open another generation budget between ticks.
+    // Manually stepped worlds can still subscribe to already loaded columns.
+    if (!this.tickTimer) this.syncChunksFor(player, { maxNewGenerates: 0 });
   }
 
   setActiveSocketCount(playerId: string, count: number): void {
@@ -6416,7 +6432,7 @@ export class WorldInstance {
     // run only when a future service calls them.
     this.lastPhysicsTicksThisLoop = 1;
     this.clearAppliedSteps();
-    this.simulateGameplayTick();
+    this.pluginStore.duringSimulation(() => this.simulateGameplayTick());
     this.flushTickNetwork();
   }
 
@@ -6428,7 +6444,7 @@ export class WorldInstance {
     const n = Math.max(0, Math.floor(count));
     this.lastPhysicsTicksThisLoop = n;
     this.clearAppliedSteps();
-    for (let i = 0; i < n; i += 1) this.simulateGameplayTick();
+    for (let i = 0; i < n; i += 1) this.pluginStore.duringSimulation(() => this.simulateGameplayTick());
     if (n > 0) this.flushTickNetwork();
   }
 
@@ -6660,7 +6676,7 @@ export class WorldInstance {
   }
 
   private flushTickNetwork(): void {
-    for (const player of this.connectedPlayers()) this.syncChunksFor(player);
+    this.streamColumns();
     this.flushFurnaceLit();
     const tickClock = {
           physicsTps: this.lastMeasuredTps,
@@ -6687,17 +6703,12 @@ export class WorldInstance {
     for (const dimension of ['overworld', 'nether'] as const) {
       const group = this.connectedPlayers().filter((player) => player.dimension === dimension);
       if (group.length === 0) continue;
-      const snapshots = group.map((player) => player.snapshot());
-      for (const player of group) player.commandQueue.clearNotifiedSkips();
-      for (const player of group) {
-        this.sendTo(player, {
-          type: 'player_state',
-          tick: this.tickNumber,
-          physicsTicks: Math.max(1, this.lastPhysicsTicksThisLoop),
-          tickClock,
-          players: snapshots,
-        });
-      }
+      replicatePlayers(group, {
+        type: 'player_state',
+        tick: this.tickNumber,
+        physicsTicks: Math.max(1, this.lastPhysicsTicksThisLoop),
+        tickClock,
+      });
       this.snapshotsSent += group.length;
     }
     this.resetInputPacketCounters();
@@ -6721,24 +6732,35 @@ export class WorldInstance {
       }
       if (!player.connected || player.survival.dead) gameplay.whMarks.clearPlayer(player.id);
     }
-    for (const player of this.connectedPlayers()) {
+    const recipients = this.connectedPlayers();
+    const riders = {
+      overworld: collectMinecartPassengers(recipients.filter(p => p.dimension === 'overworld')),
+      nether: collectMinecartPassengers(recipients.filter(p => p.dimension === 'nether')),
+    };
+    const indexes = {
+      overworld: groupsForIndex(this.gameplay, riders.overworld, 'overworld'),
+      nether: groupsForIndex(this.netherGameplay, riders.nether, 'nether'),
+    };
+    function groupsForIndex(game: WorldInstance['gameplay'], passengers: ReadonlyMap<string,string>, id: DimensionId) {
+      return recipients.filter(p => p.dimension === id).length >= 8 ? game.snapshotIndex(passengers) : undefined;
+    }
+    const scene = sceneEncoder(this.tickNumber);
+    for (const player of recipients) {
       const gameplay = this.gp(player);
-      const passengers = collectMinecartPassengers(
-        this.connectedPlayers().filter((other) => other.dimension === player.dimension),
-      );
-      this.sendTo(player, {
-        type: 'wh_marks',
-        targetIds: gameplay.whMarks.forViewer(player.id, this.worldFor(player).tickNumber)
+      const passengers = riders[player.dimension];
+      const targetIds = gameplay.whMarks.forViewer(player.id, this.worldFor(player).tickNumber)
           .filter((id) => {
             const target = this.players.get(id);
             return target?.connected && target.dimension === player.dimension && !target.survival.dead;
-          }),
-      });
-      this.sendTo(player, {
-        type: 'entity_snapshot',
-        tick: this.tickNumber,
-        entities: gameplay.snapshotsNear(player.controller.position, passengers),
-      });
+          });
+      const entities = indexes[player.dimension]?.(player.controller.position)
+        ?? gameplay.snapshotsNear(player.controller.position, passengers);
+      if (player.sink?.sceneCodec === 1 && player.sink.sendEncoded) {
+        player.sink.sendEncoded(scene(targetIds, entities));
+      } else {
+        this.sendTo(player, { type: 'wh_marks', targetIds });
+        this.sendTo(player, { type: 'entity_snapshot', tick: this.tickNumber, entities });
+      }
       this.flushPlayerInventory(player, false);
       this.flushHealth(player);
     }
@@ -7349,8 +7371,16 @@ export class WorldInstance {
       const message = changes.length === 1
         ? { type: 'block_update' as const, ...changes[0] }
         : { type: 'block_batch' as const, changes };
+      let encoded: string | undefined;
+      let compact: string | undefined;
       for (const player of this.connectedPlayers()) {
-        if (player.dimension === dimension) this.sendTo(player, message);
+        if (player.dimension !== dimension) continue;
+        const sink = player.sink;
+        if (sink?.blockCodec && sink.sendBlock && sink.sendEncoded && changes.length <= 512) {
+          if (changes.length === 1) sink.sendBlock(compact ??= encodeBlockRow(changes[0]!));
+          else sink.sendEncoded(compact ??= '["batch1",[' + changes.map(encodeBlockRow).join(',') + ']]');
+        } else if (player.sink?.sendEncoded) player.sink.sendEncoded(encoded ??= JSON.stringify(message));
+        else this.sendTo(player, message);
       }
     }
   }
@@ -7507,9 +7537,14 @@ export class WorldInstance {
       player.portalChannelStartedAt = undefined;
       player.portalCountdown = null;
       player.restingBed = undefined;
-      this.broadcastDimension(dimension, { type: 'player_joined', player: player.remoteInfo() }, player.id);
     }
     const moved = this.hardRelocatePlayer(player, x, y, z, look);
+    if (from !== dimension) {
+      const joined = player.remoteInfo();
+      for (const other of this.connectedPlayers()) {
+        if (other !== player && canObserve(other, player)) this.sendTo(other, { type: 'player_joined', player: joined });
+      }
+    }
     this.sendDimensionState(player);
     this.sendPlayerHolograms(player);
     this.sendAnnouncementBoards(player);
@@ -8136,45 +8171,57 @@ export class WorldInstance {
     if (announce) serverLog(`chunk loaded ${dimension} ${key}`);
   }
 
+  private readonly streamingBudget = new ColumnBudget();
+  private readonly completeViews = new WeakMap<ServerPlayer, string>();
+
+  private streamColumns(): void {
+    this.streamingBudget.drain(this.connectedPlayers(), (player, maxNewGenerates) =>
+      this.syncChunksFor(player, { maxNewGenerates }));
+  }
+
   private syncChunksFor(
     player: ServerPlayer,
-    options?: { readonly maxNewGenerates?: number },
-  ): void {
+    options: { readonly maxNewGenerates: number },
+  ): number {
     const radius = player.viewRadius;
-    const maxNew = options?.maxNewGenerates ?? MAX_NEW_CHUNK_GENERATES_PER_SYNC;
+    const layout = nearColumns(radius);
+    const signature = player.dimension + ':' + player.viewCx + ',' + player.viewCz + ':' + radius;
+    if (player.knownChunks.size === layout.length && this.completeViews.get(player) === signature) return 0;
+    this.completeViews.delete(player);
+    const maxNew = options.maxNewGenerates;
     const memory = this.chunkMemory(player.dimension);
     const world = this.worldFor(player);
     const wanted = new Set<string>();
     let generated = 0;
-    for (let z = player.viewCz - radius; z <= player.viewCz + radius; z += 1) {
-      for (let x = player.viewCx - radius; x <= player.viewCx + radius; x += 1) {
-        const key = chunkKey(x, z);
-        wanted.add(key);
-        const alreadyGenerated = memory.has(key);
-        if (!alreadyGenerated) {
-          if (generated >= maxNew) continue;
-          this.ensureChunk(x, z, true, player.dimension);
-          generated += 1;
-          this.lastChunkGens += 1;
-        } else if (!player.knownChunks.has(key)) {
-          this.ensureChunk(x, z, false, player.dimension);
-        }
-        if (!memory.has(key)) continue;
-        if (!player.knownChunks.has(key)) {
-          player.knownChunks.add(key);
-          const mods = player.dimension === 'nether'
-            ? world.serializeChunkModifications(x, z)
-            : this.networkChunkModifications(x, z);
-          this.sendTo(player, {
-            type: 'chunk_data',
-            cx: x,
-            cz: z,
-            modifications: mods,
-            signs: world.signsForChunk(x, z),
-            furnacesLit: world.networkFurnaceLit(x, z),
-          });
-          this.lastChunkSends += 1;
-        }
+    for (const {dx, dz} of layout) {
+      const x = player.viewCx + dx;
+      const z = player.viewCz + dz;
+      const key = chunkKey(x, z);
+      wanted.add(key);
+      const alreadyGenerated = memory.has(key);
+      if (!alreadyGenerated) {
+        if (generated >= maxNew) continue;
+        this.ensureChunk(x, z, true, player.dimension);
+        generated += 1;
+        this.lastChunkGens += 1;
+      } else if (!player.knownChunks.has(key)) {
+        this.ensureChunk(x, z, false, player.dimension);
+      }
+      if (!memory.has(key)) continue;
+      if (!player.knownChunks.has(key)) {
+        player.knownChunks.add(key);
+        const mods = player.dimension === 'nether'
+          ? world.serializeChunkModifications(x, z)
+          : this.networkChunkModifications(x, z);
+        this.sendTo(player, {
+          type: 'chunk_data',
+          cx: x,
+          cz: z,
+          modifications: mods,
+          signs: world.signsForChunk(x, z),
+          furnacesLit: world.networkFurnaceLit(x, z),
+        });
+        this.lastChunkSends += 1;
       }
     }
     for (const key of [...player.knownChunks]) {
@@ -8186,6 +8233,8 @@ export class WorldInstance {
       if (!Number.isInteger(cx) || !Number.isInteger(cz)) continue;
       this.sendTo(player, { type: 'unload_chunk', cx, cz });
     }
+    if (player.knownChunks.size === layout.length) this.completeViews.set(player, signature);
+    return generated;
   }
 
   /**
@@ -8269,9 +8318,13 @@ export class WorldInstance {
     return this.permissions.isOperator(player.id);
   }
 
+  private readonly pluginViews = new WeakMap<ServerPlayer, PlayerView>();
+
   private createPluginPlayer(player: ServerPlayer): PlayerView {
+    const cached = this.pluginViews.get(player);
+    if (cached) return cached;
     const instance = this;
-    return Object.freeze({
+    const view: PlayerView = Object.freeze({
       id: player.id,
       get name() { return player.name; },
       get connected() { return player.connected; },
@@ -8356,6 +8409,8 @@ export class WorldInstance {
         instance.disconnect(player.id);
       },
     });
+    this.pluginViews.set(player, view);
+    return view;
   }
 
   private createPluginHost(): PluginHost {
@@ -8373,6 +8428,8 @@ export class WorldInstance {
       world: () => instance.worldView,
       players: () => instance.connectedPlayers().map((player) => instance.createPluginPlayer(player)),
       player: (idOrName) => {
+        const byId = instance.players.get(idOrName);
+        if (byId?.connected) return instance.createPluginPlayer(byId);
         const lower = idOrName.toLowerCase();
         const found = instance.connectedPlayers().find((entry) => entry.id === idOrName || entry.name.toLowerCase() === lower);
         return found ? instance.createPluginPlayer(found) : undefined;
@@ -8424,6 +8481,9 @@ export class WorldInstance {
       survival,
       sanitizeRegisteredAppearance(stored.appearance) ?? DEFAULT_PLAYER_APPEARANCE,
     );
+    // A cold resume can tick before any command arrives. The idle input
+    // must not overwrite the orientation just restored from the snapshot.
+    player.lastInput = { ...player.lastInput, yaw: controller.yaw, pitch: controller.pitch };
     this.bindNameStyle(player);
     if (stored.cursor) {
       try {

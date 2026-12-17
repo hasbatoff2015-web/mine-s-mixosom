@@ -161,7 +161,7 @@ export function spawnColumnScore(column: SpawnColumn, originX = 0, originZ = 0):
 }
 
 /**
- * Rank nearby grass columns for a new-world spawn. Uses only column noise,
+ * Rank nearby grass columns for a new-world spawn. Uses column noise and the entrance plan,
  * so it does not generate chunks during menu/create.
  */
 export function collectSpawnColumns(
@@ -216,17 +216,21 @@ export interface TerrainGenJob {
   elapsedMs: number;
 }
 
+const FACE_OFFSETS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
+
 export class TerrainGenerator {
   readonly numericSeed: number;
   readonly caves: CaveField;
+  private readonly carved = new Uint8Array(WORLD_HEIGHT);
   private readonly caveDepositCache = new Map<string, readonly CaveDepositVoxel[] | null>();
-  private readonly caveColumnCache = new Map<string, ColumnInfo>();
+  // Shared by the height halo and deposits. Each slot is tagged with both
+  // coordinates, so eviction and traversal order cannot change terrain.
+  private readonly caveColumnCache = new Array<{ x: number; z: number; column: ColumnInfo; roof?: number } | undefined>(8192);
   private readonly orePlanCache = new Map<string, readonly OreBlock[]>();
-  private readonly caveRoofCache = new Map<string, number>();
 
   constructor(readonly seed: string) {
     this.numericSeed = hashCoords(0x51f15e, ...this.seedParts(seed));
-    this.caves = new CaveField(this.numericSeed);
+    this.caves = new CaveField(this.numericSeed, (x, z) => this.caveColumnAt(x, z).height);
   }
 
   columnAt(x: number, z: number): ColumnInfo {
@@ -355,6 +359,10 @@ export class TerrainGenerator {
     return true;
   }
 
+  private solidForRemnant(block: number): boolean {
+    return block !== BlockId.Air && block !== BlockId.Water && block !== BlockId.Lava;
+  }
+
   /** Drop fully enclosed 1–4 block stone remnants after the column carve. */
   private clearEnclosedRemnants(chunk: Chunk): void {
     const worldX = chunk.x * CHUNK_SIZE;
@@ -362,13 +370,16 @@ export class TerrainGenerator {
     const pending: Array<[number, number, number]> = [];
     for (let z = 0; z < CHUNK_SIZE; z += 1) {
       for (let x = 0; x < CHUNK_SIZE; x += 1) {
+        if (!this.caves.mayCarve(worldX + x, worldZ + z)) continue;
         const height = chunk.surfaceHeights[z * CHUNK_SIZE + x] ?? 0;
         const cap = stoneCapY(this.bedrockHeight(worldX + x, worldZ + z));
         for (let y = cap + 1; y < height; y += 1) {
-          const block = chunk.get(x, y, z);
-          if (block === BlockId.Air || block === BlockId.Water || block === BlockId.Lava) continue;
-          if (!this.touchesCaveAir(chunk, x, y, z)) continue;
-          if (this.solidNeighborCount(chunk, x, y, z) > 1) continue;
+          // Two vertical supports already rule out an isolated fragment.
+          // Only potential tips need horizontal or cross-border queries.
+          if (!this.solidForRemnant(chunk.get(x, y, z))) continue;
+          if (this.solidForRemnant(chunk.get(x, y - 1, z))
+            && this.solidForRemnant(chunk.get(x, y + 1, z))) continue;
+          if (!this.isRemnantCandidate(chunk, x, y, z)) continue;
           const remnant = this.enclosedRemnant(worldX + x, y, worldZ + z, chunk);
           if (remnant) {
             for (const cell of remnant) {
@@ -384,36 +395,24 @@ export class TerrainGenerator {
     for (const [x, y, z] of pending) chunk.set(x, y, z, BlockId.Air);
   }
 
-  private solidNeighborCount(chunk: Chunk, x: number, y: number, z: number): number {
+  private isRemnantCandidate(chunk: Chunk, x: number, y: number, z: number): boolean {
     let solid = 0;
-    const neighbors = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
-    for (const [dx, dy, dz] of neighbors) {
+    let air = false;
+    for (const [dx, dy, dz] of FACE_OFFSETS) {
       const nx = x + dx;
       const ny = y + dy;
       const nz = z + dz;
       if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE) {
-        if (!this.baseCaveAir(chunk.x * CHUNK_SIZE + nx, ny, chunk.z * CHUNK_SIZE + nz)) solid += 1;
-        continue;
+        if (this.baseCaveAir(chunk.x * CHUNK_SIZE + nx, ny, chunk.z * CHUNK_SIZE + nz)) air = true;
+        else solid++;
+      } else {
+        const block = chunk.get(nx, ny, nz);
+        if (block === BlockId.Air) air = true;
+        else if (this.solidForRemnant(block)) solid++;
       }
-      const block = chunk.get(nx, ny, nz);
-      if (block !== BlockId.Air && block !== BlockId.Water && block !== BlockId.Lava) solid += 1;
+      if (solid > 1) return false;
     }
-    return solid;
-  }
-
-  private touchesCaveAir(chunk: Chunk, x: number, y: number, z: number): boolean {
-    const neighbors = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
-    for (const [dx, dy, dz] of neighbors) {
-      const nx = x + dx;
-      const ny = y + dy;
-      const nz = z + dz;
-      if (nx < 0 || nx >= CHUNK_SIZE || nz < 0 || nz >= CHUNK_SIZE) {
-        if (this.baseCaveAir(chunk.x * CHUNK_SIZE + nx, ny, chunk.z * CHUNK_SIZE + nz)) return true;
-        continue;
-      }
-      if (chunk.get(nx, ny, nz) === BlockId.Air) return true;
-    }
-    return false;
+    return air;
   }
 
   private fillHeightRow(job: TerrainGenJob, hz: number): void {
@@ -421,7 +420,7 @@ export class TerrainGenerator {
     const worldZ = job.chunk.z * CHUNK_SIZE;
     const stride = CHUNK_SIZE + job.halo * 2;
     for (let hx = 0; hx < stride; hx += 1) {
-      const column = this.columnAt(worldX + hx - job.halo, worldZ + hz - job.halo);
+      const column = this.caveColumnAt(worldX + hx - job.halo, worldZ + hz - job.halo);
       const index = hz * stride + hx;
       job.heights[index] = column.height;
       job.biomes[index] = biomeCode(column.biome);
@@ -454,9 +453,12 @@ export class TerrainGenerator {
       }
     }
     roof -= CAVE_ROOF_DEPTH;
+    this.terrainEntry(x, z).roof = roof;
     const floor = this.bedrockHeight(x, z);
     const cap = stoneCapY(floor);
     const fillTop = Math.max(height, SEA_LEVEL);
+    this.caves.fillCarvedColumn(x, z, this.carved);
+    const first = Math.max(cap + 1, minCaveY(floor));
     for (let y = 0; y <= fillTop; y += 1) {
       let block = BlockId.Air;
       if (y <= floor) block = BlockId.Bedrock;
@@ -469,7 +471,7 @@ export class TerrainGenerator {
           : desert ? BlockId.Sand : snowy ? BlockId.SnowBlock : BlockId.GrassBlock;
       } else if (y <= SEA_LEVEL) block = snowy && y === SEA_LEVEL ? BlockId.Ice : BlockId.Water;
 
-      if (y > cap && y <= roof && this.isCave(x, y, z, height)) {
+      if (y >= first && this.carved[y] && (y <= roof || this.canOpenRamp(x, y, z, roof))) {
         block = BlockId.Air;
       }
       chunk.set(localX, y, localZ, block);
@@ -496,59 +498,53 @@ export class TerrainGenerator {
 
   isCave(x: number, y: number, z: number, surfaceY: number): boolean {
     const floor = this.bedrockHeight(x, z);
-    if (y < minCaveY(floor) || y >= surfaceY || y > 78) return false;
-    return this.caves.isCarved(x, y, z);
-  }
-
-  /** Stone that the ore pass is allowed to replace. Ignores lava, which runs first. */
-  isReplaceableStone(x: number, y: number, z: number): boolean {
-    if (y <= STONE_CAP_TOP_Y) return false;
-    const column = this.caveColumnAt(x, z);
-    const soil = column.biome === 'desert' ? 4 : 3;
-    if (y >= column.height - soil) return false;
-    return !this.isCave(x, y, z, column.height);
-  }
-
-  /**
-   * Cave air on any of the six neighbors, including across a chunk border.
-   * Uses the carver mask. A one-block remnant is rare enough that the exposure
-   * roll does not also flood-fill it.
-   */
-  isExposedToCave(x: number, y: number, z: number): boolean {
-    return this.baseCaveAir(x + 1, y, z)
-      || this.baseCaveAir(x - 1, y, z)
-      || this.baseCaveAir(x, y + 1, z)
-      || this.baseCaveAir(x, y - 1, z)
-      || this.baseCaveAir(x, y, z + 1)
-      || this.baseCaveAir(x, y, z - 1);
+    if (y < minCaveY(floor) || y > surfaceY || y > MAX_GENERATED_SURFACE) return false;
+    return this.baseCaveAir(x, y, z);
   }
 
   /** Local 3×3 terrain roof minus {@link CAVE_ROOF_DEPTH}, cached per column. */
   private carveRoof(x: number, z: number): number {
-    const key = `${x},${z}`;
-    const cached = this.caveRoofCache.get(key);
-    if (cached !== undefined) return cached;
-    let roof = this.caveColumnAt(x, z).height;
+    const entry = this.terrainEntry(x, z);
+    if (entry.roof !== undefined) return entry.roof;
+    let roof = entry.column.height;
     for (let dz = -1; dz <= 1; dz += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
         roof = Math.min(roof, this.caveColumnAt(x + dx, z + dz).height);
       }
     }
     roof -= CAVE_ROOF_DEPTH;
-    if (this.caveRoofCache.size > 48_000) {
-      const oldest = this.caveRoofCache.keys().next().value as string | undefined;
-      if (oldest !== undefined) this.caveRoofCache.delete(oldest);
-    }
-    this.caveRoofCache.set(key, roof);
+    entry.roof = roof;
     return roof;
+  }
+
+  // Keep the entire 3×3 apron dry so no sea or lake drains into a ramp.
+  private canOpenRamp(x: number, y: number, z: number, roof: number): boolean {
+    if (roof + CAVE_ROOF_DEPTH < SEA_LEVEL || !this.caves.isEntrance(x, y, z)) return false;
+    const top = this.caveColumnAt(x, z).height;
+    if (y !== top) return y < top;
+    // At the rim, keep only cells belonging to a complete 2×2 opening.
+    // Test the raw plan across chunk borders, without recursive cleanup.
+    for (const dx of [-1, 1]) {
+      if (!this.rawOpening(x + dx, z)) continue;
+      for (const dz of [-1, 1]) {
+        if (this.rawOpening(x, z + dz) && this.rawOpening(x + dx, z + dz)) return true;
+      }
+    }
+    return false;
+  }
+
+  private rawOpening(x: number, z: number): boolean {
+    return this.caves.isEntrance(x, this.caveColumnAt(x, z).height, z)
+      && this.carveRoof(x, z) + CAVE_ROOF_DEPTH >= SEA_LEVEL;
   }
 
   /** Cave air from the carver only. Does not include singleton cleanup. */
   private baseCaveAir(x: number, y: number, z: number): boolean {
-    if (y <= STONE_CAP_TOP_Y || y >= WORLD_HEIGHT) return false;
-    const column = this.caveColumnAt(x, z);
-    const cap = stoneCapY(this.bedrockHeight(x, z));
-    return y > cap && y <= this.carveRoof(x, z) && this.isCave(x, y, z, column.height);
+    // Exposure queries are mostly solid. Resolve the 3x3 roof only when
+    // the carver actually hits. The roof includes the center's height.
+    if (y <= STONE_CAP_TOP_Y || !this.caves.isCarved(x, y, z)) return false;
+    const roof = this.carveRoof(x, z);
+    return y <= roof || this.canOpenRamp(x, y, z, roof);
   }
 
   /**
@@ -559,7 +555,6 @@ export class TerrainGenerator {
   private enclosedRemnant(x: number, y: number, z: number, chunk?: Chunk): Array<[number, number, number]> | undefined {
     if (!this.caves.mayCarve(x, z)) return undefined;
     const cells: Array<[number, number, number]> = [[x, y, z]];
-    const neighbors = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as const;
     const open = (nx: number, ny: number, nz: number): boolean => {
       if (!chunk) return this.baseCaveAir(nx, ny, nz);
       const localX = nx - chunk.x * CHUNK_SIZE;
@@ -572,7 +567,7 @@ export class TerrainGenerator {
     };
     for (let index = 0; index < cells.length; index += 1) {
       const [cx, cy, cz] = cells[index]!;
-      for (const [dx, dy, dz] of neighbors) {
+      for (const [dx, dy, dz] of FACE_OFFSETS) {
         const nx = cx + dx;
         const ny = cy + dy;
         const nz = cz + dz;
@@ -595,22 +590,22 @@ export class TerrainGenerator {
   }
 
   private caveColumnAt(x: number, z: number): ColumnInfo {
-    const key = `${x},${z}`;
-    const cached = this.caveColumnCache.get(key);
-    if (cached) return cached;
-    const column = this.columnAt(x, z);
-    if (this.caveColumnCache.size >= 8192) {
-      const oldest = this.caveColumnCache.keys().next().value as string | undefined;
-      if (oldest !== undefined) this.caveColumnCache.delete(oldest);
-    }
-    this.caveColumnCache.set(key, column);
-    return column;
+    return this.terrainEntry(x, z).column;
+  }
+
+  private terrainEntry(x: number, z: number) {
+    const slot = (z & 63) * 128 + (x & 127);
+    const cached = this.caveColumnCache[slot];
+    if (cached && cached.x === x && cached.z === z) return cached;
+    const entry = { x, z, column: this.columnAt(x, z), roof: undefined };
+    this.caveColumnCache[slot] = entry;
+    return entry;
   }
 
   isSafeSpawnColumn(x: number, z: number): boolean {
     const column = this.columnAt(x, z);
     if (column.biome === 'desert' || column.height <= SEA_LEVEL) return false;
-    return true;
+    return !this.caves.isEntrance(x, column.height, z);
   }
 
   /** Lowest deep-cave stone floor in the lava band, or undefined if none. */
@@ -869,7 +864,12 @@ export class TerrainGenerator {
             if (block.z < worldZ || block.z >= worldZ + CHUNK_SIZE) continue;
             const localX = block.x - worldX;
             const localZ = block.z - worldZ;
-            if (chunk.get(localX, block.y, localZ) !== BlockId.Stone) continue;
+            // Check the material after carving, remnant cleanup and lava.
+            // Protect the stone cap and submerged surface stone as before.
+            if (block.y <= STONE_CAP_TOP_Y || chunk.get(localX, block.y, localZ) !== BlockId.Stone) continue;
+            const column = localZ * CHUNK_SIZE + localX;
+            const soil = chunk.biomeCodes[column] === BIOME_CODES.desert ? 4 : 3;
+            if (block.y >= chunk.surfaceHeights[column]! - soil) continue;
             chunk.set(localX, block.y, localZ, rule.block);
           }
         }
@@ -956,39 +956,38 @@ export class TerrainGenerator {
     const maxY = Math.min(CAVE_DEPOSIT_MAX_Y, Math.ceil(plan.cy + plan.radiusY));
     const minZ = Math.floor(plan.cz - plan.radiusZ);
     const maxZ = Math.ceil(plan.cz + plan.radiusZ);
-    const rawColumns = new Map<string, ColumnInfo>();
+    // The ellipsoid and its six face neighbours fit in a one-cell halo.
+    // Roof minima need a second halo. Index both in the same row-major grid.
+    const stride = maxX - minX + 5;
+    const index = (x: number, z: number) => (z - minZ + 2) * stride + x - minX + 2;
+    const columns: ColumnInfo[] = [];
     for (let z = minZ - 2; z <= maxZ + 2; z += 1) {
-      for (let x = minX - 2; x <= maxX + 2; x += 1) {
-        rawColumns.set(`${x},${z}`, this.caveColumnAt(x, z));
-      }
+      for (let x = minX - 2; x <= maxX + 2; x += 1) columns.push(this.caveColumnAt(x, z));
     }
-    const columns = new Map<string, ColumnInfo & { readonly roof: number; readonly cap: number }>();
+    const roofs = new Int16Array(columns.length);
+    const caps = new Int16Array(columns.length);
     for (let z = minZ - 1; z <= maxZ + 1; z += 1) {
       for (let x = minX - 1; x <= maxX + 1; x += 1) {
-        const column = rawColumns.get(`${x},${z}`)!;
-        let roof = column.height;
+        const at = index(x, z);
+        let roof = columns[at]!.height;
         for (let dz = -1; dz <= 1; dz += 1) {
           for (let dx = -1; dx <= 1; dx += 1) {
-            roof = Math.min(roof, rawColumns.get(`${x + dx},${z + dz}`)!.height);
+            roof = Math.min(roof, columns[at + dz * stride + dx]!.height);
           }
         }
-        columns.set(`${x},${z}`, {
-          ...column,
-          roof: roof - CAVE_ROOF_DEPTH,
-          cap: stoneCapY(this.bedrockHeight(x, z)),
-        });
+        roofs[at] = roof - CAVE_ROOF_DEPTH;
+        caps[at] = stoneCapY(this.bedrockHeight(x, z));
       }
     }
     const naturalAir = (x: number, y: number, z: number): boolean => {
-      const column = columns.get(`${x},${z}`);
-      if (!column || y <= column.cap || y > column.roof) return false;
-      return this.isCave(x, y, z, column.height);
+      const at = index(x, z);
+      return y > caps[at]! && y <= roofs[at]! && this.caves.isCarved(x, y, z);
     };
     const naturalStone = (x: number, y: number, z: number): boolean => {
-      const column = columns.get(`${x},${z}`);
-      if (!column || y <= column.cap) return false;
+      const at = index(x, z);
+      const column = columns[at]!;
       const soilDepth = column.biome === 'desert' ? 4 : 3;
-      return y < column.height - soilDepth && !naturalAir(x, y, z);
+      return y > caps[at]! && y < column.height - soilDepth && !naturalAir(x, y, z);
     };
     const candidates: CaveDepositVoxel[] = [];
     for (let y = minY; y <= maxY; y += 1) {
@@ -1101,7 +1100,7 @@ export class TerrainGenerator {
       const z = 2 + Math.floor(rng() * (CHUNK_SIZE - 4));
       const worldX = chunk.x * CHUNK_SIZE + x;
       const worldZ = chunk.z * CHUNK_SIZE + z;
-      const column = this.columnAt(worldX, worldZ);
+      const column = this.caveColumnAt(worldX, worldZ);
       if (column.height <= SEA_LEVEL || column.height >= WORLD_HEIGHT - 8) continue;
       if (chunk.get(x, column.height, z) === BlockId.Air) continue;
       if (column.biome === 'desert') {
@@ -1138,7 +1137,7 @@ export class TerrainGenerator {
       const z = Math.floor(rng() * CHUNK_SIZE);
       const worldX = chunk.x * CHUNK_SIZE + x;
       const worldZ = chunk.z * CHUNK_SIZE + z;
-      const column = this.columnAt(worldX, worldZ);
+      const column = this.caveColumnAt(worldX, worldZ);
       if (column.height <= SEA_LEVEL || column.height >= WORLD_HEIGHT - 2) continue;
       const plantY = column.height + 1;
       if (chunk.get(x, plantY, z) !== BlockId.Air) continue;

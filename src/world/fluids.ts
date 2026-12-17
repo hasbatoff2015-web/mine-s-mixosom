@@ -75,6 +75,10 @@ export function canReplaceWithFluid(block: BlockId): boolean {
     || (definition.replaceable === true && definition.liquid !== true && definition.solid !== true);
 }
 
+function canEnterGenerated(type: BlockId, target: BlockId): boolean {
+  return target !== type && (target === otherFluid(type) || canReplaceWithFluid(target));
+}
+
 /**
  * True when a generated source/flowing cell can enter a neighbor right now.
  * Unloaded neighbor chunks are treated as unknown (not air) so we retry when they load.
@@ -82,17 +86,16 @@ export function canReplaceWithFluid(block: BlockId): boolean {
 export function generatedFluidNeedsActivation(world: VoxelWorld, x: number, y: number, z: number): boolean {
   const type = world.getBlock(x, y, z, false);
   if (!isFluidBlock(type)) return false;
-  const opposite = otherFluid(type);
   if (y > 0) {
     const below = world.getBlock(x, y - 1, z, false);
-    if (canReplaceWithFluid(below) || (opposite !== undefined && below === opposite)) return true;
+    if (canEnterGenerated(type, below)) return true;
   }
   for (const [dx, dz] of HORIZONTAL) {
     const nx = x + dx;
     const nz = z + dz;
     if (!chunkLoaded(world, nx, nz)) continue;
     const neighbor = world.getBlock(nx, y, nz, false);
-    if (canReplaceWithFluid(neighbor) || (opposite !== undefined && neighbor === opposite)) return true;
+    if (canEnterGenerated(type, neighbor)) return true;
   }
   return false;
 }
@@ -141,9 +144,22 @@ export function activateGeneratedFluidBoundaries(world: VoxelWorld, chunk: Chunk
   const maxY = chunk.scanMaxY();
   for (let localZ = 0; localZ < CHUNK_SIZE; localZ += 1) {
     for (let localX = 0; localX < CHUNK_SIZE; localX += 1) {
-      for (let y = 1; y <= maxY; y += 1) {
-        if (!isFluidBlock(chunk.get(localX, y, localZ) as BlockId)) continue;
-        scheduleIfGeneratedBoundary(world, originX + localX, y, originZ + localZ);
+      const interior = localX > 0 && localX < CHUNK_SIZE - 1 && localZ > 0 && localZ < CHUNK_SIZE - 1;
+      const blocks = chunk.blocks;
+      const stride = CHUNK_SIZE * CHUNK_SIZE;
+      let at = stride + localZ * CHUNK_SIZE + localX;
+      for (let y = 1; y <= maxY; y += 1, at += stride) {
+        const type = blocks[at]! as BlockId;
+        if (!isFluidBlock(type)) continue;
+        // The entire neighbourhood is already loaded away from the seam.
+        // Keep the original iteration order: scheduling is capacity limited.
+        if (!interior) {
+          scheduleIfGeneratedBoundary(world, originX + localX, y, originZ + localZ);
+        } else if (canEnterGenerated(type, blocks[at - stride]!)
+          || canEnterGenerated(type, blocks[at + 1]!) || canEnterGenerated(type, blocks[at - 1]!)
+          || canEnterGenerated(type, blocks[at + CHUNK_SIZE]!) || canEnterGenerated(type, blocks[at - CHUNK_SIZE]!)) {
+          world.scheduleFluid(originX + localX, y, originZ + localZ);
+        }
       }
     }
   }

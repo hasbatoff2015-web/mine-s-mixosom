@@ -54,10 +54,13 @@ export function createRtpPortalPlugin(ctx: BuiltinPluginContext): Plugin {
         const feet = feetBlock(event.x, event.y, event.z);
         const water = api.getWorld().getBlock(feet.x, feet.y, feet.z) === BlockId.Water
           || api.getWorld().getBlock(feet.x, feet.y + 1, feet.z) === BlockId.Water;
-        const portals = load().portals.filter((portal) => (
+        if (!water) {
+          inside.delete(event.playerId);
+          return;
+        }
+        const hit = load().portals.find((portal) => (
           portal.enabled && portal.worldId === api.getWorld().worldId && volumeContains(portal.volume, feet.x, feet.y, feet.z)
         ));
-        const hit = water ? portals[0] : undefined;
         const key = event.playerId;
         if (!hit) {
           inside.delete(key);

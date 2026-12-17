@@ -1,3 +1,4 @@
+import { MAX_GENERATED_SURFACE, SEA_LEVEL } from '../core/constants';
 import { hashCoords, mulberry32, random01 } from './noise';
 
 /**
@@ -15,10 +16,12 @@ import { hashCoords, mulberry32, random01 } from './noise';
  */
 
 export const CAVE_CELL_XZ = 48;
-export const CAVE_CELL_Y = 32;
+export const CAVE_CELL_Y = 18;
 /** Farthest a feature can reach from its cell origin, including the chamber radius. */
 export const CAVE_FEATURE_REACH = 112;
 
+const ENTRANCE_SALT = 190_313;
+const JUNCTION_SALT = 190_361;
 const TUNNEL_SALT = 190_411;
 const NOODLE_SALT = 190_487;
 const CHAMBER_WARP_SALT = 190_613;
@@ -30,6 +33,7 @@ const CHAMBER_CHANCE = 0.22;
 export type CaveChamberKind = 'small' | 'medium' | 'large';
 
 export interface CaveSegment {
+  readonly entrance?: true;
   readonly ax: number;
   readonly ay: number;
   readonly az: number;
@@ -100,9 +104,9 @@ const EMPTY_PLAN: CavePlan = {
   pillars: 0,
 };
 
-interface ColumnCarve {
-  readonly segments: readonly CaveSegment[];
-  readonly chambers: readonly CaveChamber[];
+interface ColumnCarve extends ChunkCarve {
+  readonly x: number;
+  readonly z: number;
 }
 
 interface ChunkCarve {
@@ -203,7 +207,7 @@ function walkControls(
       x,
       y,
       z,
-      radius: Math.max(0.75, baseRadius * taper(t) * wobble),
+      radius: Math.max(1.35, baseRadius * taper(t) * wobble),
     });
     yaw += (rng() - 0.5) * yawTurn;
     if (lockY) pitch = 0;
@@ -287,14 +291,44 @@ function addBranch(
   appendSpline(segments, [...first, ...rest.slice(1)]);
 }
 
+// Each layer owns the east and south edges. Both ends are functions of
+// the junction coordinates only, independent of edge RNG and chunk order.
+function junction(seed: number, x: number, layer: number, z: number): ControlPoint {
+  const rng = mulberry32(hashCoords(seed + JUNCTION_SALT, x, layer, z));
+  return {
+    x: x * CAVE_CELL_XZ + 12 + rng() * 24,
+    z: z * CAVE_CELL_XZ + 12 + rng() * 24,
+    y: 10 + layer * CAVE_CELL_Y + (rng() - 0.5) * (layer === 0 ? 4 : 9),
+    radius: 2.1,
+  };
+}
+
+function linkControls(rng: () => number, a: ControlPoint, b: ControlPoint): ControlPoint[] {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const length = Math.hypot(dx, dz);
+  const count = Math.max(3, Math.round(length / 9));
+  const phase = rng() * Math.PI * 2;
+  const bend = 4 + rng() * 5;
+  const controls = [a];
+  for (let i = 1; i < count; i++) {
+    const t = i / count;
+    const wave = Math.sin(Math.PI * t);
+    const lateral = wave * (bend * Math.sin(phase + 5 * t) + (rng() - 0.5) * 5);
+    controls.push({
+      x: a.x + t * dx - lateral * dz / length,
+      z: a.z + t * dz + lateral * dx / length,
+      y: a.y + t * (b.y - a.y) + wave * Math.sin(phase + t * 4) * 2,
+      radius: 1.8 + rng() * 0.45,
+    });
+  }
+  controls.push(b);
+  return controls;
+}
+
 function buildTunnel(
   rng: () => number,
-  cellX: number,
-  cellZ: number,
-  originY: number,
-  length: number,
-  baseRadius: number,
-  level: boolean,
+  start: ControlPoint,
+  end: ControlPoint,
 ): {
   segments: CaveSegment[];
   chambers: CaveChamber[];
@@ -306,13 +340,8 @@ function buildTunnel(
 } {
   const segments: CaveSegment[] = [];
   const chambers: CaveChamber[] = [];
-  const originX = cellX * CAVE_CELL_XZ + 4 + Math.floor(rng() * (CAVE_CELL_XZ - 8));
-  const originZ = cellZ * CAVE_CELL_XZ + 4 + Math.floor(rng() * (CAVE_CELL_XZ - 8));
-  const yaw = rng() * Math.PI * 2;
-  const pitch = level ? 0 : (rng() - 0.5) * 0.28;
-  const controls = walkControls(
-    rng, originX, originY, originZ, length, baseRadius, yaw, pitch, 8, level ? 0.45 : 0.72, level,
-  );
+  const yaw = Math.atan2(end.z - start.z, end.x - start.x);
+  const controls = linkControls(rng, start, end);
   appendSpline(segments, controls);
   const shape = rng();
   let branches = 0;
@@ -343,20 +372,33 @@ function buildTunnel(
   return { segments, chambers, branches, small, medium, large, pillars };
 }
 
-function buildNoodle(rng: () => number, cellX: number, cellY: number, cellZ: number): CaveSegment[] {
-  const segments: CaveSegment[] = [];
-  const originX = cellX * CAVE_CELL_XZ + 4 + Math.floor(rng() * (CAVE_CELL_XZ - 8));
-  const originZ = cellZ * CAVE_CELL_XZ + 4 + Math.floor(rng() * (CAVE_CELL_XZ - 8));
-  const originY = cellY * CAVE_CELL_Y + 8 + Math.floor(rng() * (CAVE_CELL_Y - 14));
-  const length = 24 + rng() * 22;
-  const baseRadius = 0.7 + rng() * (rng() < 0.7 ? 0.7 : 1.15);
-  const yaw = rng() * Math.PI * 2;
-  const pitch = (rng() - 0.5) * 0.4;
-  appendSpline(segments, walkControls(rng, originX, originY, originZ, length, baseRadius, yaw, pitch, 6, 1.15));
-  return segments;
+type SurfaceHeight = (x: number, z: number) => number;
+
+// Independent of the ore and tunnel streams. A ramp owns the only exception
+// to the roof cap. Sample the natural terrain, never a loaded neighbour.
+function entranceRamp(seed: number, cx: number, cz: number, start: ControlPoint, height: SurfaceHeight): CaveSegment[] {
+  const rng = mulberry32(hashCoords(seed + ENTRANCE_SALT, cx, 0, cz));
+  if (rng() > 0.42) return [];
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const yaw = rng() * Math.PI * 2;
+    const run = 57 + rng() * 10;
+    const x = Math.floor(start.x + run * Math.cos(yaw));
+    const z = Math.floor(start.z + run * Math.sin(yaw));
+    const h = height(x, z);
+    if (h <= SEA_LEVEL || h - start.y > 0.54 * run) continue;
+    const end = { x: x + 0.5, z: z + 0.5, y: h + 3, radius: 2.45 };
+    const controls = linkControls(rng, start, end);
+    if (controls.slice(-3).some(p => height(Math.floor(p.x), Math.floor(p.z)) <= SEA_LEVEL)) continue;
+    const ramp: CaveSegment[] = [];
+    appendSpline(ramp, controls);
+    return ramp.map(segment => ({ ...segment, entrance: true }));
+  }
+  return [];
 }
 
-export function cavePlan(numericSeed: number, cellX: number, cellY: number, cellZ: number): CavePlan {
+export function cavePlan(
+  numericSeed: number, cellX: number, cellY: number, cellZ: number, height?: SurfaceHeight,
+): CavePlan {
   if (cellY < 0 || cellY > 2) return EMPTY_PLAN;
   const tunnelRng = mulberry32(hashCoords(numericSeed + TUNNEL_SALT, cellX, cellY, cellZ));
   const segments: CaveSegment[] = [];
@@ -367,18 +409,18 @@ export function cavePlan(numericSeed: number, cellX: number, cellY: number, cell
   let medium = 0;
   let large = 0;
   let pillars = 0;
-  const slots = cellY === 2 ? 1 : 5;
-  for (let slot = 0; slot < slots; slot += 1) {
-    const chance = cellY === 2 ? 0.4 : 1;
-    if (tunnelRng() > chance) continue;
-    const bandBottom = cellY * CAVE_CELL_Y + 6;
-    const deep = cellY === 0 && slot === 0;
-    const originY = deep
-      ? 8 + Math.floor(tunnelRng() * 4)
-      : bandBottom + Math.floor(tunnelRng() * Math.max(8, CAVE_CELL_Y - 14));
-    const length = (deep ? 48 : 56) + tunnelRng() * 24;
-    const baseRadius = deep ? 1.5 + tunnelRng() * 0.9 : 1.4 + tunnelRng() * 1.05;
-    const tunnel = buildTunnel(tunnelRng, cellX, cellZ, originY, length, baseRadius, deep);
+  const start = junction(numericSeed, cellX, cellY, cellZ);
+  const goals = [
+    junction(numericSeed, cellX + 1, cellY, cellZ),
+    junction(numericSeed, cellX, cellY, cellZ + 1),
+  ];
+  // Offset the next level horizontally so a height change is a sloping
+  // passage, not a shaft. Choose between the two diagonals independently.
+  if (cellY < 2 && tunnelRng() < 0.8) {
+    goals.push(junction(numericSeed, cellX + 1, cellY + 1, cellZ + (tunnelRng() < 0.5 ? 1 : -1)));
+  }
+  for (const goal of goals) {
+    const tunnel = buildTunnel(tunnelRng, start, goal);
     segments.push(...tunnel.segments);
     chambers.push(...tunnel.chambers);
     tunnels += 1;
@@ -388,10 +430,13 @@ export function cavePlan(numericSeed: number, cellX: number, cellY: number, cell
     large += tunnel.large;
     pillars += tunnel.pillars;
   }
+  if (cellY === 2 && height) segments.push(...entranceRamp(numericSeed, cellX, cellZ, start, height));
   const noodleRng = mulberry32(hashCoords(numericSeed + NOODLE_SALT, cellX, cellY, cellZ));
   let noodles = 0;
   if (cellY < 2 && noodleRng() < NOODLE_CHANCE) {
-    segments.push(...buildNoodle(noodleRng, cellX, cellY, cellZ));
+    // A small winding spur always starts in a main passage.
+    appendSpline(segments, walkControls(noodleRng, start.x, start.y, start.z,
+      20 + noodleRng() * 18, 1.45, noodleRng() * Math.PI * 2, 0, 6, 1.15));
     noodles += 1;
   }
   if (segments.length === 0 && chambers.length === 0) return EMPTY_PLAN;
@@ -435,22 +480,43 @@ function chamberHits(numericSeed: number, chamber: CaveChamber, x: number, y: nu
   return true;
 }
 
+// A cell can be considered by dozens of chunks inside the reach halo.
+// Bound actual features once so distant chunks can skip the segment scan.
+function indexPlan(plan: CavePlan) {
+  let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+  for (const list of [plan.segments, plan.chambers]) {
+    for (const feature of list) {
+      minX = Math.min(minX, feature.minX);
+      minZ = Math.min(minZ, feature.minZ);
+      maxX = Math.max(maxX, feature.maxX);
+      maxZ = Math.max(maxZ, feature.maxZ);
+    }
+  }
+  return { plan, minX, minZ, maxX, maxZ };
+}
+
 /**
  * Cached world-space cave field. Feature plans and per-chunk segment lists are
  * reused across columns; a voxel never replans a cell.
  */
 export class CaveField {
-  private readonly plans = new Map<string, CavePlan>();
+  private readonly plans = new Map<string, ReturnType<typeof indexPlan>>();
   private readonly chunks = new Map<string, ChunkCarve>();
-  private readonly columns = new Map<string, ColumnCarve>();
+  // Exact coordinate tags make collisions cost a refill only. Avoid a
+  // string key on every block and FIFO eviction during long traversals.
+  private readonly columns = new Array<ColumnCarve | undefined>(128 * 128);
 
-  constructor(readonly numericSeed: number) {}
+  constructor(readonly numericSeed: number, private readonly height?: SurfaceHeight) {}
 
   planAt(cellX: number, cellY: number, cellZ: number): CavePlan {
+    return this.indexedPlan(cellX, cellY, cellZ).plan;
+  }
+
+  private indexedPlan(cellX: number, cellY: number, cellZ: number) {
     const key = `${cellX},${cellY},${cellZ}`;
     const cached = this.plans.get(key);
     if (cached) return cached;
-    const plan = cavePlan(this.numericSeed, cellX, cellY, cellZ);
+    const plan = indexPlan(cavePlan(this.numericSeed, cellX, cellY, cellZ, this.height));
     if (this.plans.size > 12_000) {
       const oldest = this.plans.keys().next().value as string | undefined;
       if (oldest !== undefined) this.plans.delete(oldest);
@@ -474,7 +540,9 @@ export class CaveField {
     for (let cellZ = minCellZ; cellZ <= maxCellZ; cellZ += 1) {
       for (let cellX = minCellX; cellX <= maxCellX; cellX += 1) {
         for (let cellY = 0; cellY <= 2; cellY += 1) {
-          const plan = this.planAt(cellX, cellY, cellZ);
+          const bounds = this.indexedPlan(cellX, cellY, cellZ);
+          if (bounds.maxX < wx || bounds.minX > wx + 15 || bounds.maxZ < wz || bounds.minZ > wz + 15) continue;
+          const plan = bounds.plan;
           for (const segment of plan.segments) {
             if (segment.maxX < wx || segment.minX > wx + 15) continue;
             if (segment.maxZ < wz || segment.minZ > wz + 15) continue;
@@ -498,9 +566,9 @@ export class CaveField {
   }
 
   private columnCarve(x: number, z: number): ColumnCarve {
-    const key = `${x},${z}`;
-    const cached = this.columns.get(key);
-    if (cached) return cached;
+    const slot = (z & 127) * 128 + (x & 127);
+    const cached = this.columns[slot];
+    if (cached && cached.x === x && cached.z === z) return cached;
     const chunkX = Math.floor(x / 16);
     const chunkZ = Math.floor(z / 16);
     const index = this.chunkCarve(chunkX, chunkZ);
@@ -514,12 +582,8 @@ export class CaveField {
       if (x < chamber.minX || x > chamber.maxX || z < chamber.minZ || z > chamber.maxZ) continue;
       chambers.push(chamber);
     }
-    const column = { segments, chambers };
-    if (this.columns.size > 48_000) {
-      const oldest = this.columns.keys().next().value as string | undefined;
-      if (oldest !== undefined) this.columns.delete(oldest);
-    }
-    this.columns.set(key, column);
+    const column = { x, z, segments, chambers };
+    this.columns[slot] = column;
     return column;
   }
 
@@ -529,9 +593,37 @@ export class CaveField {
     return column.segments.length > 0 || column.chambers.length > 0;
   }
 
+  /** Same center tests as isCarved, restricted to each feature's vertical extent. */
+  fillCarvedColumn(x: number, z: number, mask: Uint8Array): void {
+    mask.fill(0);
+    const column = this.columnCarve(x, z);
+    const px = x + 0.5;
+    const pz = z + 0.5;
+    for (const segment of column.segments) {
+      const high = Math.min(MAX_GENERATED_SURFACE, segment.maxY);
+      for (let y = Math.max(4, segment.minY); y <= high; y++) {
+        if (!mask[y] && segmentHits(segment, px, y + 0.5, pz)) mask[y] = 1;
+      }
+    }
+    for (const chamber of column.chambers) {
+      const high = Math.min(MAX_GENERATED_SURFACE, chamber.maxY);
+      for (let y = Math.max(4, chamber.minY); y <= high; y++) {
+        if (!mask[y] && chamberHits(this.numericSeed, chamber, px, y + 0.5, pz)) mask[y] = 1;
+      }
+    }
+  }
+
+  isEntrance(x: number, y: number, z: number): boolean {
+    for (const segment of this.columnCarve(x, z).segments) {
+      if (segment.entrance && y >= segment.minY && y <= segment.maxY
+        && segmentHits(segment, x + 0.5, y + 0.5, z + 0.5)) return true;
+    }
+    return false;
+  }
+
   /** Block center at (x+0.5, y+0.5, z+0.5). Ignores surface and bedrock guards. */
   isCarved(x: number, y: number, z: number): boolean {
-    if (y < 4 || y > 78) return false;
+    if (y < 4 || y > MAX_GENERATED_SURFACE) return false;
     const column = this.columnCarve(x, z);
     const px = x + 0.5;
     const py = y + 0.5;

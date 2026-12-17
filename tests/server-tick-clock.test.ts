@@ -57,12 +57,28 @@ describe('server tick clock', () => {
   });
 
   it('absolute slots do not accumulate 4ms timeout slack', () => {
-    const onTime = scheduleNextTickSlot(0, 50, 50);
+    const onTime = scheduleNextTickSlot(50, 50, 50, 0);
     expect(onTime.nextSlotAt).toBe(100);
     expect(onTime.waitMs).toBe(50);
-    const late = scheduleNextTickSlot(0, 54, 50);
+    const late = scheduleNextTickSlot(54, 54, 50, 0.004);
     expect(late.nextSlotAt).toBe(100);
     expect(late.waitMs).toBe(46);
+  });
+
+  it('retries the same slot after an early wake and rounds waits up', () => {
+    const early = gameplayTicksDue(0, 0.0496, FIXED_DT);
+    expect(early.ticks).toBe(0);
+    const retry = scheduleNextTickSlot(49.6, 49.8, 50, early.nextAccumulator);
+    expect(retry.nextSlotAt).toBeCloseTo(50);
+    expect(retry.waitMs).toBe(1);
+    expect(scheduleNextTickSlot(50, 81.2, 50, 0).waitMs).toBe(19);
+  });
+
+  it('yields once when over budget without sleeping through a due step', () => {
+    expect(scheduleNextTickSlot(51, 106, 50, 0.001)).toEqual({ nextSlotAt: 100, waitMs: 1 });
+    const due = gameplayTicksDue(0.001, 0.056, FIXED_DT);
+    expect(due.ticks).toBe(1);
+    expect(scheduleNextTickSlot(107, 120, 50, due.nextAccumulator).waitMs).toBe(30);
   });
 
   it('drift schedule is ~17 outer loops/s while physics catch-up still aims at 20', () => {

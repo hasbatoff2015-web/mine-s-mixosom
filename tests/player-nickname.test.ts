@@ -70,20 +70,20 @@ describe('player display nickname', () => {
   it('puts a valid nick on the join payload and omits an invalid one', () => {
     const max = 'a'.repeat(13);
     expect(buildAnarchyJoinMessage('Misha')).toEqual({
-      type: 'join',
+      type: 'join', stateStream: 1, poseCodec: 1, sceneCodec: 1, blockCodec: 1,
       protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
       name: 'Misha',
     });
     expect(buildAnarchyJoinMessage()).toEqual({
-      type: 'join',
+      type: 'join', stateStream: 1, poseCodec: 1, sceneCodec: 1, blockCodec: 1,
       protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
     });
     expect(buildAnarchyJoinMessage('bad nick')).toEqual({
-      type: 'join',
+      type: 'join', stateStream: 1, poseCodec: 1, sceneCodec: 1, blockCodec: 1,
       protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
     });
     expect(buildAnarchyJoinMessage('Миша')).toEqual({
-      type: 'join',
+      type: 'join', stateStream: 1, poseCodec: 1, sceneCodec: 1, blockCodec: 1,
       protocol: PROTOCOL_VERSION, simulationRevision: SIMULATION_REVISION, buildId: 'dev',
     });
     expect(parseClientMessage({
@@ -121,6 +121,8 @@ describe('player display nickname', () => {
     expect(gameUiSource).not.toContain('data-action="account"');
     expect(gameSource).toContain('saveNickname:');
     expect(gameSource).toContain('loadPlayerNickname()');
-    expect(gameSource).toContain('client.connect(url, loadPlayerNickname(), this.playerAppearance, { targetServer: id })');
+    expect(gameSource.replace(/\s+/g, ' ')).toContain(
+      'client.connect(url, loadPlayerNickname(), this.playerAppearance, { targetServer: id, ...(yandexResume ? { yandexResume } : {}), })',
+    );
   });
 });

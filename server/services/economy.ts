@@ -1,6 +1,7 @@
 import { BlockId, getBlockDefinition } from '../../src/blocks';
 import type { MobKind } from '../../src/entities/mobDefinitions';
 import { formatMegacoinAmount } from '../../shared/megacoins';
+import { TransactionHistory } from './transactionHistory';
 import type { JsonFileStore } from './jsonStore';
 
 export { formatMegacoinAmount };
@@ -189,8 +190,7 @@ function parseIntegerAmount(amount: number): number | undefined {
 
 export class EconomyService {
   private players = new Map<string, EconomyBalanceRecord>();
-  private transactions: EconomyTransaction[] = [];
-  private nextId = 1;
+  private history = new TransactionHistory();
   private readonly placed = new Set<string>();
   private placedDirty = false;
   private readonly rewardedDeaths = new Set<string>();
@@ -221,8 +221,10 @@ export class EconomyService {
       });
     }
     const tx = this.store.load<TransactionFile>('economy/transactions', { nextId: 1, transactions: [] });
-    this.nextId = Number.isInteger(tx.nextId) && tx.nextId > 0 ? tx.nextId : 1;
-    this.transactions = Array.isArray(tx.transactions) ? tx.transactions.filter((entry) => isRecord(entry)) as EconomyTransaction[] : [];
+    this.history = new TransactionHistory(
+      Number.isInteger(tx.nextId) && tx.nextId > 0 ? tx.nextId : 1,
+      Array.isArray(tx.transactions) ? tx.transactions.filter(entry => isRecord(entry)) as EconomyTransaction[] : [],
+    );
     const placed = this.store.load<PlacedFile>('economy/placed-blocks', { cells: [] });
     this.placed.clear();
     for (const cell of Array.isArray(placed.cells) ? placed.cells : []) {
@@ -282,8 +284,8 @@ export class EconomyService {
 
   /** Latest ledger row linked to `pairId`, if the history still holds it. */
   findTransactionByPairId(pairId: string): EconomyTransaction | undefined {
-    for (let index = this.transactions.length - 1; index >= 0; index -= 1) {
-      const entry = this.transactions[index];
+    for (let index = this.history.transactions.length - 1; index >= 0; index -= 1) {
+      const entry = this.history.transactions[index];
       if (entry?.pairId === pairId) return entry;
     }
     return undefined;
@@ -380,8 +382,8 @@ export class EconomyService {
   getTransactionHistory(playerId: string, limit = ECONOMY_TRANSACTION_HISTORY_LIMIT): EconomyTransaction[] {
     const cap = Math.max(1, Math.min(limit, ECONOMY_TRANSACTION_HISTORY_LIMIT));
     const list: EconomyTransaction[] = [];
-    for (let i = this.transactions.length - 1; i >= 0 && list.length < cap; i -= 1) {
-      const entry = this.transactions[i]!;
+    for (let i = this.history.transactions.length - 1; i >= 0 && list.length < cap; i -= 1) {
+      const entry = this.history.transactions[i]!;
       if (entry.playerId === playerId) list.push(entry);
     }
     return list;
@@ -571,7 +573,7 @@ export class EconomyService {
         : player.balance - amount;
     player.balance = balanceAfter;
     const transaction: EconomyTransaction = {
-      transactionId: `tx-${this.nextId++}`,
+      transactionId: `tx-${this.history.nextId++}`,
       playerId: player.playerId,
       type: absolute !== undefined ? 'set' : type,
       amount,
@@ -582,10 +584,7 @@ export class EconomyService {
       ...(relatedPlayerId ? { relatedPlayerId } : {}),
       ...(pairId ? { pairId } : {}),
     };
-    this.transactions.push(transaction);
-    if (this.transactions.length > ECONOMY_TRANSACTION_HISTORY_LIMIT * 200) {
-      this.transactions = this.transactions.slice(-ECONOMY_TRANSACTION_HISTORY_LIMIT * 100);
-    }
+    this.history.append(transaction, ECONOMY_TRANSACTION_HISTORY_LIMIT * 100);
     if (persist) {
       this.persistBalances();
       this.persistTransactions();
@@ -594,7 +593,7 @@ export class EconomyService {
   }
 
   private nextPairId(): string {
-    return `pair-${this.nextId}`;
+    return `pair-${this.history.nextId}`;
   }
 
   private pruneDeathGuards(): void {
@@ -624,10 +623,7 @@ export class EconomyService {
   }
 
   private persistTransactions(): void {
-    this.store.save('economy/transactions', {
-      nextId: this.nextId,
-      transactions: this.transactions,
-    });
+    this.store.save('economy/transactions', this.history);
   }
 }
 

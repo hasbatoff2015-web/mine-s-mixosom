@@ -88,7 +88,7 @@ export interface PlayerSnapshot {
   readonly presentation?: PlayerPresentationState;
   readonly equipment?: PlayerEquipmentState;
   /**
-   * Join/welcome only. Live ticks must omit this; appearance uses `player_appearance`.
+   * Join and AOI baselines only. Ordinary updates use `player_appearance`.
    */
   readonly appearance?: PlayerAppearance;
   readonly id: string;
@@ -225,6 +225,7 @@ export interface PlayerSessionDiag {
 }
 
 export interface RemotePlayerInfo {
+  readonly invisible?: boolean;
   readonly presentation?: PlayerPresentationState;
   readonly equipment?: PlayerEquipmentState;
   readonly appearance?: PlayerAppearance;
@@ -346,6 +347,10 @@ export interface BlockChange {
 
 export interface ClientJoinMessage {
   readonly type: 'join';
+  readonly stateStream?: 1;
+  readonly poseCodec?: 1;
+  readonly sceneCodec?: 1;
+  readonly blockCodec?: 1;
   readonly protocol: typeof PROTOCOL_VERSION;
   readonly simulationRevision: typeof SIMULATION_REVISION;
   /** Diagnostic only. A different build id does not block a compatible simulation. */
@@ -898,6 +903,7 @@ export interface ClientDirectMessageActionMessage {
 }
 
 export type ClientMessage =
+  | { readonly type: 'pose_resync' }
   | ClientJoinMessage
   | ClientAppearanceMessage
   | ClientInputMessage
@@ -933,6 +939,9 @@ export const YANDEX_SYNC_STATES = ['linked', 'restored', 'unavailable', 'guest']
 export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
 
 export interface ServerWelcomeMessage {
+  readonly poseCodec?: 1;
+  readonly sceneCodec?: 1;
+  readonly blockCodec?: 1;
   readonly type: 'welcome';
   readonly protocol: typeof PROTOCOL_VERSION;
   readonly simulationRevision: typeof SIMULATION_REVISION;
@@ -1040,6 +1049,8 @@ export interface ServerTickClock {
 
 export interface ServerPlayerStateMessage {
   readonly type: 'player_state';
+  /** Owner checkpoint only. Keep the existing remote set until the next complete frame. */
+  readonly holdRemotes?: boolean;
   readonly tick: number;
   /** Physics ticks simulated since the previous snapshot flush (1 unless catch-up). */
   readonly physicsTicks?: number;
@@ -1985,6 +1996,7 @@ export const CLIENT_MESSAGE_TYPES = [
   'break_block',
   'place_block',
   'chat',
+  'pose_resync',
   'view',
   'ping',
   'inventory_action',
@@ -2506,6 +2518,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       return {
         type: 'join',
         protocol: PROTOCOL_VERSION,
+        ...(raw.stateStream === 1 ? { stateStream: 1 as const } : {}),
+        ...(raw.stateStream === 1 && raw.blockCodec === 1 ? { blockCodec: 1 as const } : {}),
+        ...(raw.stateStream === 1 && raw.sceneCodec === 1 ? { sceneCodec: 1 as const } : {}),
+        ...(raw.stateStream === 1 && raw.poseCodec === 1 ? { poseCodec: 1 as const } : {}),
         simulationRevision: SIMULATION_REVISION,
         ...(buildId ? { buildId } : {}),
         ...(name ? { name } : {}),
@@ -2626,6 +2642,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (clientRequestId && typeof clientRequestId === 'object') return clientRequestId;
       return { type: 'chat', text, channel, ...(clientRequestId ? { clientRequestId } : {}) };
     }
+    case 'pose_resync':
+      return { type: 'pose_resync' };
     case 'view': {
       if (!Number.isInteger(raw.cx) || !Number.isInteger(raw.cz) || !Number.isInteger(raw.radius)) {
         return { error: 'view integers required' };

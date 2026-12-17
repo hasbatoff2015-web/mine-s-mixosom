@@ -1,0 +1,5 @@
+{"t":303,"cx":0,"cz":0,"n":1,"first":[7,37,3,0,12],"delta":0,"bump":0}
+{"t":304,"cx":0,"cz":0,"n":1,"first":[8,37,2,0,12],"delta":3,"bump":1}
+{"t":305,"cx":0,"cz":0,"n":0,"first":[],"delta":5,"bump":1}
+{"t":305,"cx":0,"cz":-1,"n":0,"first":[],"delta":20,"bump":1}
+{"seed":"lava-light-stable","last":364,"idle280":6,"wall":3818.8364569999994,"cpu":6072.536,"lightMs":182.03633000000127,"cols":0,"nodes":2876,"sha":"1eb006bfaddb2df49ac248a96ded99ea60362acf9a845b621b95d8ca70cbdf41","changes":{"0>12 sky=0":40},"jobs":0}
