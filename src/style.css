@@ -9137,3 +9137,10 @@ textarea,
   .mc-trade-money input { height: 44px; }
   .trade-rail #cursor-stack { position: static; transform: none; width: var(--mc-slot); height: auto; --mc-slot: inherit; --s: var(--mc-slot); }
 }
+
+.mc-craft-source {
+  color: var(--mc-text-secondary);
+  font: calc(5.5px * var(--mc-ui-scale))/1.25 var(--font-ui);
+  text-align: center;
+  overflow-wrap: anywhere;
+}

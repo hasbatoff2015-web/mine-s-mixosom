@@ -19,21 +19,29 @@ export function pickIngredientItem(
 
 export function craftingNeedCounts(recipe: Recipe, counts: ReadonlyMap<string, number>): Map<string, number> {
   const needs = new Map<string, number>();
-  if (recipe.type === 'shapeless') {
-    for (const ingredient of recipe.ingredients) {
-      const id = pickIngredientItem(ingredient, counts);
-      const amount = typeof ingredient === 'string' ? 1 : ingredient.count ?? 1;
-      needs.set(id, (needs.get(id) ?? 0) + amount);
+  const reserve = (ingredient: Ingredient): void => {
+    const ids = ingredientItemIds(ingredient);
+    let remaining = typeof ingredient === 'string' ? 1 : ingredient.count ?? 1;
+    // Spend each unit once, allowing mixed species for logs and planks.
+    for (const id of ids) {
+      const used = needs.get(id) ?? 0;
+      const take = Math.min(remaining, (counts.get(id) ?? 0) - used);
+      if (take <= 0) continue;
+      needs.set(id, used + take);
+      remaining -= take;
+      if (!remaining) return;
     }
-    return needs;
-  }
-  for (const row of recipe.pattern) {
-    for (const char of row) {
-      if (char === ' ') continue;
-      const ingredient = recipe.key[char];
-      if (!ingredient) continue;
-      const id = pickIngredientItem(ingredient, counts);
-      needs.set(id, (needs.get(id) ?? 0) + 1);
+    const fallback = pickIngredientItem(ingredient, counts);
+    needs.set(fallback, (needs.get(fallback) ?? 0) + remaining);
+  };
+  if (recipe.type === 'shapeless') {
+    recipe.ingredients.forEach(reserve);
+  } else {
+    for (const row of recipe.pattern) {
+      for (const char of row) {
+        const ingredient = recipe.key[char];
+        if (char !== ' ' && ingredient) reserve(ingredient);
+      }
     }
   }
   return needs;

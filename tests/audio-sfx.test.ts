@@ -265,6 +265,15 @@ describe('mining cadence', () => {
 });
 
 describe('footstep cadence', () => {
+  it('discards accumulated distance while sneaking, even during a sprint', () => {
+    const state = { accumulator: 1.5 };
+    const movement = { grounded: true, flying: false, sprinting: true };
+    expect(advanceFootsteps(state, { ...movement, sneaking: true, horizontalDistance: 8 })).toBe(false);
+    expect(state.accumulator).toBe(0);
+    expect(advanceFootsteps(state, { ...movement, horizontalDistance: 0.1 })).toBe(false);
+  });
+
+
   it('steps from grounded travel, faster when sprinting, never while flying', () => {
     const walk = createFootstepState();
     let steps = 0;

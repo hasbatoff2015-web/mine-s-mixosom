@@ -4,6 +4,7 @@
  * Live furnace ticks patch slot contents in place so CSS :hover stays stable.
  */
 
+import { patchItemGrid } from './preserveFocusedField';
 import { getItemDefinition } from '../items';
 
 export type InventoryPaintMode = 'mount' | 'patch-dynamic';
@@ -154,7 +155,7 @@ function patchKeyedHost(host: Element, nextHtml: string, keyAttr: 'data-slot' | 
   const existingKeys = existing.map(keyOf);
   const nextKeys = nextSlots.map(keyOf);
   if (!slotKeysMatch(existingKeys, nextKeys)) {
-    host.innerHTML = nextHtml;
+    patchItemGrid(host, nextHtml, true);
     return { preserved: false };
   }
   for (let index = 0; index < existing.length; index += 1) {
@@ -162,7 +163,7 @@ function patchKeyedHost(host: Element, nextHtml: string, keyAttr: 'data-slot' | 
     const incoming = nextSlots[index]!;
     if ((current.dataset.sig ?? '') === (incoming.dataset.sig ?? '')) continue;
     current.className = incoming.className;
-    current.innerHTML = incoming.innerHTML;
+    patchItemGrid(current, incoming.innerHTML);
     current.removeAttribute('title');
     current.dataset.sig = incoming.dataset.sig ?? '';
     if (incoming.dataset.itemTooltip) current.dataset.itemTooltip = incoming.dataset.itemTooltip;

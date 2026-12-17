@@ -46,7 +46,7 @@ describe('utility recipes and metadata', () => {
     expect(getCraftingResult([ItemId.Paper, ItemId.Paper, ItemId.Paper, ItemId.Leather, null, null, null, null, null]))
       .toEqual({ itemId: ItemId.Book, count: 1 });
     expect(getCraftingResult(['oak_planks', 'oak_planks', 'oak_planks', 'oak_planks', 'oak_planks', 'oak_planks',
-      null, ItemId.Stick, null])).toEqual({ itemId: 'oak_sign', count: 3 });
+      ItemId.Stick, null, ItemId.Stick])).toEqual({ itemId: 'oak_sign', count: 3 });
   });
 
   it.each([1, 2, 3] as const)('crafts three flight-%i rockets and preserves the flight in metadata', (flight) => {
@@ -59,7 +59,7 @@ describe('utility recipes and metadata', () => {
 
   it('crafts four WH arrows with the expensive recipe', () => {
     const grid = [ItemId.Arrow, ItemId.Arrow, ItemId.Arrow, ItemId.Arrow,
-      'glowstone', ItemId.Diamond, ItemId.RedstoneDust, ItemId.RedstoneDust, null];
+      'glowstone', ItemId.RedstoneDust, ItemId.RedstoneDust, ItemId.RedstoneDust, null];
     expect(getCraftingResult(grid)).toEqual({ itemId: ItemId.WHArrow, count: 4 });
   });
 

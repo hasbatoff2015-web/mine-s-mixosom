@@ -38,8 +38,8 @@ describe('crafting matcher', () => {
 
   it('requires white wool for the survival bed recipe', () => {
     const whiteBed = grid(
-      ['white_wool', 'white_wool', 'white_wool'],
-      ['oak_planks', 'oak_planks', 'oak_planks'],
+      ['white_wool', 'white_wool', null],
+      ['oak_planks', 'oak_planks', null],
       [null, null, null],
     );
     const redBed = whiteBed.map((cell) => cell === 'white_wool' ? 'red_wool' : cell);
@@ -58,35 +58,13 @@ describe('crafting matcher', () => {
     expect(findCraftingRecipe(filled(ItemId.IronIngot))?.output).toEqual({ item: 'iron_block', count: 1 });
   });
 
-  it('crafts powerful TNT shapeless from TNT plus a gold block in any cells', () => {
-    const a = grid(
-      ['tnt', 'gold_block', null],
-      [null, null, null],
-      [null, null, null],
-    );
-    const b = grid(
-      [null, null, 'gold_block'],
-      [null, null, null],
-      [null, null, 'tnt'],
-    );
-    expect(findCraftingRecipe(a)?.id).toBe('tnt_powerful');
-    expect(findCraftingRecipe(b)?.id).toBe('tnt_powerful');
-    expect(getCraftingResult(a)).toEqual({ itemId: 'tnt_powerful', count: 1 });
-  });
-
-  it('crafts destructive TNT only with TNT in the center of eight obsidian', () => {
-    const valid = grid(
-      ['obsidian', 'obsidian', 'obsidian'],
-      ['obsidian', 'tnt', 'obsidian'],
-      ['obsidian', 'obsidian', 'obsidian'],
-    );
-    const shifted = grid(
-      ['tnt', 'obsidian', 'obsidian'],
-      ['obsidian', 'obsidian', 'obsidian'],
-      ['obsidian', 'obsidian', 'obsidian'],
-    );
-    expect(findCraftingRecipe(valid)?.id).toBe('tnt_destructive');
-    expect(findCraftingRecipe(shifted)).toBeUndefined();
+  it('requires coal for both upgrades and gold only for powerful TNT', () => {
+    const gold = ['tnt', 'gold_block', createItemStack(ItemId.Coal, 5)];
+    expect(getCraftingResult(gold, 3, 1)).toEqual({ itemId: 'tnt_powerful', count: 1 });
+    expect(findCraftingRecipe([...gold].reverse(), 3, 1)?.id).toBe('tnt_powerful');
+    expect(getCraftingResult(['tnt', 'gold_block', null])).toBeNull();
+    expect(getCraftingResult(['tnt', createItemStack(ItemId.Coal, 10), null])?.itemId).toBe('tnt_destructive');
+    expect(getCraftingResult(['tnt', ...Array(8).fill('obsidian')])).toBeNull();
   });
 
   it('returns a deterministic consumption plan for stacked inputs', () => {

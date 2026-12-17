@@ -270,20 +270,20 @@ describe('worldgen v6 ore placement', () => {
 describe('ruby and titanium crafting chain', () => {
   it('counts every ingot from the live recipes', () => {
     const ruby = recipeItems('ruby_ingot');
-    expect(ruby.get(ItemId.Diamond)).toBe(1);
+    expect(ruby.get(ItemId.Diamond)).toBe(3);
     expect(ruby.get(ItemId.GoldIngot)).toBe(3);
     expect(ruby.get(ItemId.IronIngot)).toBe(3);
     const expand = (id: string) => {
       const direct = recipeItems(id);
       return {
-        diamond: (direct.get(ItemId.RubyIngot) ?? 0) * 1,
+        diamond: (direct.get(ItemId.RubyIngot) ?? 0) * 3,
         gold: (direct.get(ItemId.RubyIngot) ?? 0) * 3,
         iron: (direct.get(ItemId.RubyIngot) ?? 0) * 3,
         ruby: direct.get(ItemId.RubyIngot) ?? 0,
         sticks: direct.get(ItemId.Stick) ?? 0,
       };
     };
-    expect(expand('ruby_pickaxe')).toEqual({ diamond: 3, gold: 9, iron: 9, ruby: 3, sticks: 2 });
+    expect(expand('ruby_pickaxe')).toEqual({ diamond: 9, gold: 9, iron: 9, ruby: 3, sticks: 2 });
     const armor = ['ruby_helmet', 'ruby_chestplate', 'ruby_leggings', 'ruby_boots']
       .map(expand)
       .reduce((sum, piece) => ({
@@ -292,14 +292,13 @@ describe('ruby and titanium crafting chain', () => {
         iron: sum.iron + piece.iron,
         ruby: sum.ruby + piece.ruby,
       }), { diamond: 0, gold: 0, iron: 0, ruby: 0 });
-    expect(armor).toEqual({ diamond: 24, gold: 72, iron: 72, ruby: 24 });
+    expect(armor).toEqual({ diamond: 72, gold: 72, iron: 72, ruby: 24 });
     const tools = ['ruby_pickaxe', 'ruby_axe', 'ruby_shovel', 'ruby_sword', 'ruby_hoe']
       .map(expand)
       .reduce((sum, piece) => sum + piece.ruby, 0);
     expect(tools).toBe(11);
     const equipment = armor.ruby + tools;
     expect(equipment).toBe(35);
-    expect(equipment * 1).toBe(35);
     expect(equipment * 3).toBe(105);
 
     expect(findSmeltingRecipe('titanium_ore')).toMatchObject({
@@ -313,7 +312,7 @@ describe('ruby and titanium crafting chain', () => {
       expect(recipe.type).toBe('shapeless');
       if (recipe.type !== 'shapeless') continue;
       const items = recipe.ingredients.map(ingredientParts);
-      expect(items).toContainEqual({ item: ItemId.TitaniumIngot, count: 1 });
+      expect(items).toContainEqual({ item: ItemId.TitaniumIngot, count: recipeItems(recipe.id.replace('titanium_', 'ruby_')).get(ItemId.RubyIngot) });
       expect(items.some((part) => part?.item.startsWith('ruby_'))).toBe(true);
     }
     const ore = getBlockDefinition(BlockId.TitaniumOre);

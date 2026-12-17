@@ -247,7 +247,7 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
   }),
   stone(BlockId.Bricks, 'bricks', 2, 'wood', 'building'),
   stone(BlockId.StoneBricks, 'stone_bricks', 1.5, 'wood', 'building'),
-  block(BlockId.Bookshelf, 'bookshelf', { category: 'decoration', hardness: 1.5, tool: 'axe', tier: 'hand', flammable: true, drop: { item: 'book', count: 3 } }),
+  block(BlockId.Bookshelf, 'bookshelf', { category: 'decoration', hardness: 1.5, tool: 'axe', tier: 'hand', flammable: true, drop: { item: 'book', count: 1 } }),
   stone(BlockId.Obsidian, 'obsidian', 50, 'diamond', 'building'),
 
   block(BlockId.CraftingTable, 'crafting_table', {

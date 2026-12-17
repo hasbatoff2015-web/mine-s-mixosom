@@ -148,7 +148,7 @@ describe('golden tool crafting', () => {
     expect(getCraftingResult(patternGrid(['MMM', ' S ', ' S '], ItemId.IronIngot), 3, 3)?.itemId).toBe(ItemId.IronPickaxe);
   });
 
-  it('leaves titanium upgrade recipes on ruby plus one titanium ingot', () => {
+  it('uses the corresponding ruby item and titanium for each upgrade', () => {
     const upgrades = CRAFTING_RECIPES.filter((recipe) => recipe.id.startsWith('titanium_'));
     expect(upgrades).toHaveLength(9);
     expect(upgrades.map((recipe) => recipe.id).sort()).toEqual([
@@ -160,7 +160,7 @@ describe('golden tool crafting', () => {
       if (recipe.type !== 'shapeless') continue;
       expect(recipe.ingredients).toEqual([
         { item: recipe.output.item.replace('titanium_', 'ruby_') },
-        { item: ItemId.TitaniumIngot },
+        expect.objectContaining({ item: ItemId.TitaniumIngot }),
       ]);
     }
     expect(getCraftingResult(patternGrid(['MMM', ' S ', ' S '], ItemId.TitaniumIngot), 3, 3)?.itemId)

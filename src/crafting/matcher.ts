@@ -119,6 +119,30 @@ function matchShapeless(
   recipe: ShapelessRecipe,
   cells: readonly (ItemStack | null)[],
 ): readonly number[] | undefined {
+  // Large counted inputs (e.g. TNT) must not backtrack over permutations
+  // of identical units. Consume one per occupied slot, then the balance.
+  if (recipe.ingredients.every((ingredient) => typeof ingredient === 'string' || 'item' in ingredient)) {
+    const required = new Map<string, number>();
+    for (const ingredient of recipe.ingredients) {
+      const id = typeof ingredient === 'string' ? ingredient : ingredient.item;
+      required.set(id, (required.get(id) ?? 0) + ingredientCount(ingredient));
+    }
+    const plan: number[] = cells.map((cell) => cell ? 1 : 0);
+    for (const cell of cells) {
+      if (!cell) continue;
+      const left = required.get(cell.itemId);
+      if (!left) return undefined;
+      required.set(cell.itemId, left - 1);
+    }
+    cells.forEach((cell, index) => {
+      if (!cell) return;
+      const left = required.get(cell.itemId)!;
+      const extra = Math.min(left, cell.count - 1);
+      plan[index] = 1 + extra;
+      required.set(cell.itemId, left - extra);
+    });
+    return [...required.values()].some(Boolean) ? undefined : plan;
+  }
   const units = recipe.ingredients.flatMap((ingredient) =>
     Array.from({ length: ingredientCount(ingredient) }, () => ingredient),
   );

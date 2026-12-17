@@ -2,6 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { describe, expect, it, vi } from 'vitest';
+import { Inventory } from '../src/inventory';
 import { GameUI } from '../src/ui/GameUI';
 
 const menuActions = {
@@ -12,6 +13,32 @@ const menuActions = {
 };
 
 describe('menu button click', () => {
+  it('plays one click per craft action, keeping catalog slots and disabled actions silent', () => {
+    const root = document.createElement('div');
+    document.body.replaceChildren(root);
+    const ui = new GameUI(root);
+    const play = vi.fn();
+    ui.setMenuButtonSound(play);
+    const inventory = new Inventory();
+    inventory.addItem('oak_log', 1);
+    ui.openInventory({
+      kind: 'inventory', mode: 'survival', inventory,
+      onClose() {}, onDrop() {}, onChanged() {},
+    });
+    const click = (key: string) => root.querySelector<HTMLButtonElement>(key)!.click();
+    click('[data-craft-menu]');
+    expect(play).toHaveBeenCalledTimes(1);
+    click('[data-craft-item="oak_planks"]');
+    expect(play).toHaveBeenCalledTimes(1);
+    click('[data-craft-once]');
+    expect(inventory.count('oak_planks')).toBe(4);
+    expect(play).toHaveBeenCalledTimes(2);
+    click('[data-craft-once]');
+    expect(play).toHaveBeenCalledTimes(2);
+    ui.closeInventory();
+    root.remove();
+  });
+
   it('plays one interface click for an enabled main-menu or pause button', () => {
     document.body.innerHTML = '';
     const root = document.createElement('div');

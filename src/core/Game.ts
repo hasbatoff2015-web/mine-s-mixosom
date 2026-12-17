@@ -7633,6 +7633,7 @@ export class Game {
   private updateFootsteps(session: GameSession, horizontalDistance: number): void {
     if (!advanceFootsteps(this.footsteps, {
       grounded: session.player.onGround,
+      sneaking: session.player.sneaking,
       flying: session.player.isFlying,
       inWater: session.player.inWater,
       sprinting: session.player.sprinting,

@@ -1,7 +1,8 @@
 import { ItemId, getItemDefinition, getItemsWithTag } from '../items';
+import { craftingNeedCounts } from './needs';
 import type { Ingredient, Recipe, SmeltingRecipe } from './types';
 
-const exact = (item: string): Ingredient => ({ item });
+const exact = (item: string, count = 1): Ingredient => count === 1 ? { item } : { item, count };
 const tag = (name: string): Ingredient => ({ tag: name });
 
 const recipes: Recipe[] = [
@@ -58,16 +59,16 @@ const recipes: Recipe[] = [
     output: { item: 'furnace', count: 1 }, gridSize: 3,
   },
   {
-    id: 'torch', type: 'shaped', pattern: ['C', 'S'],
+    id: 'torch', type: 'shaped', pattern: ['C ', 'SS'],
     key: { C: { anyOf: [ItemId.Coal, ItemId.Charcoal] }, S: exact(ItemId.Stick) },
     output: { item: 'torch', count: 4 }, gridSize: 2,
   },
   {
-    id: 'ladder', type: 'shaped', pattern: ['S S', 'SSS', 'S S'], key: { S: exact(ItemId.Stick) },
+    id: 'ladder', type: 'shaped', pattern: ['SSS', 'SSS', 'S S'], key: { S: exact(ItemId.Stick) },
     output: { item: 'ladder', count: 3 }, gridSize: 3,
   },
   {
-    id: 'white_bed', type: 'shaped', pattern: ['WWW', 'PPP'],
+    id: 'white_bed', type: 'shaped', pattern: ['WW', 'PP'],
     key: { W: exact('white_wool'), P: tag('planks') },
     output: { item: 'white_bed', count: 1 }, gridSize: 3,
   },
@@ -81,12 +82,12 @@ const recipes: Recipe[] = [
     output: { item: ItemId.Book, count: 1 }, gridSize: 2,
   },
   {
-    id: 'oak_sign', type: 'shaped', pattern: ['PPP', 'PPP', ' S '],
+    id: 'oak_sign', type: 'shaped', pattern: ['PPP', 'PPP', 'S S'],
     key: { P: tag('planks'), S: exact(ItemId.Stick) },
     output: { item: 'oak_sign', count: 3 }, gridSize: 3,
   },
   {
-    id: 'oak_door', type: 'shaped', pattern: ['PP', 'PP', 'PP'], key: { P: tag('planks') },
+    id: 'oak_door', type: 'shaped', pattern: ['PP ', 'PPS', 'PP '], key: { P: tag('planks'), S: exact(ItemId.Stick) },
     output: { item: 'oak_door', count: 3 }, gridSize: 3,
   },
   {
@@ -104,40 +105,40 @@ const recipes: Recipe[] = [
     output: { item: 'stone_bricks', count: 4 }, gridSize: 2,
   },
   {
-    id: 'redstone_torch', type: 'shaped', pattern: ['R', 'S'],
+    id: 'redstone_torch', type: 'shaped', pattern: ['R ', 'SS'],
     key: { R: exact(ItemId.RedstoneDust), S: exact(ItemId.Stick) },
     output: { item: 'redstone_torch', count: 1 }, gridSize: 2,
   },
   {
-    id: 'lever', type: 'shaped', pattern: ['S', 'C'],
+    id: 'lever', type: 'shaped', pattern: ['S ', 'CC'],
     key: { S: exact(ItemId.Stick), C: exact('cobblestone') },
     output: { item: 'lever', count: 1 }, gridSize: 2,
   },
   {
-    id: 'stone_button', type: 'shapeless', ingredients: [exact('stone')],
+    id: 'stone_button', type: 'shapeless', ingredients: [exact('stone'), exact('cobblestone')],
     output: { item: 'stone_button', count: 1 }, gridSize: 2,
   },
   {
-    id: 'oak_pressure_plate', type: 'shaped', pattern: ['PP'], key: { P: tag('planks') },
+    id: 'oak_pressure_plate', type: 'shaped', pattern: ['PP', 'S '], key: { P: tag('planks'), S: exact(ItemId.Stick) },
     output: { item: 'oak_pressure_plate', count: 1 }, gridSize: 2,
   },
   {
-    id: 'stone_pressure_plate', type: 'shaped', pattern: ['SS'], key: { S: exact('stone') },
+    id: 'stone_pressure_plate', type: 'shaped', pattern: ['SS', 'P '], key: { S: exact('stone'), P: exact(ItemId.Stick) },
     output: { item: 'stone_pressure_plate', count: 1 }, gridSize: 2,
   },
   {
-    id: 'tnt', type: 'shaped', pattern: ['GSG', 'SGS', 'GSG'],
-    key: { G: exact(ItemId.Gunpowder), S: exact('sand') },
+    id: 'tnt', type: 'shapeless',
+    ingredients: [exact(ItemId.Gunpowder, 5), exact('sand', 5), exact(ItemId.RedstoneDust, 10)],
     output: { item: 'tnt', count: 1 }, gridSize: 3,
   },
   {
     id: 'tnt_powerful', type: 'shapeless',
-    ingredients: [exact('tnt'), exact('gold_block')],
+    ingredients: [exact('tnt'), exact('gold_block'), exact(ItemId.Coal, 5)],
     output: { item: 'tnt_powerful', count: 1 }, gridSize: 3,
   },
   {
-    id: 'tnt_destructive', type: 'shaped', pattern: ['OOO', 'OTO', 'OOO'],
-    key: { O: exact('obsidian'), T: exact('tnt') },
+    id: 'tnt_destructive', type: 'shapeless',
+    ingredients: [exact('tnt'), exact(ItemId.Coal, 10)],
     output: { item: 'tnt_destructive', count: 1 }, gridSize: 3,
   },
   {
@@ -155,8 +156,7 @@ const recipes: Recipe[] = [
   {
     id: 'wh_arrow', type: 'shapeless', gridSize: 3,
     ingredients: [
-      exact(ItemId.Arrow), exact(ItemId.Arrow), exact(ItemId.Arrow), exact(ItemId.Arrow),
-      exact('glowstone'), exact(ItemId.Diamond), exact(ItemId.RedstoneDust), exact(ItemId.RedstoneDust),
+      exact(ItemId.Arrow, 4), exact('glowstone'), exact(ItemId.RedstoneDust, 3),
     ],
     output: { item: ItemId.WHArrow, count: 4 },
   },
@@ -168,17 +168,17 @@ const recipes: Recipe[] = [
     gridSize: 2 as const,
   })),
   {
-    id: 'oak_fence', type: 'shaped', pattern: ['PSP', 'PSP'],
+    id: 'oak_fence', type: 'shaped', pattern: ['PSP', 'PSP', ' S '],
     key: { P: exact('oak_planks'), S: exact(ItemId.Stick) },
     output: { item: 'oak_fence', count: 3 }, gridSize: 3,
   },
   {
-    id: 'birch_fence', type: 'shaped', pattern: ['PSP', 'PSP'],
+    id: 'birch_fence', type: 'shaped', pattern: ['PSP', 'PSP', ' S '],
     key: { P: exact('birch_planks'), S: exact(ItemId.Stick) },
     output: { item: 'birch_fence', count: 3 }, gridSize: 3,
   },
   {
-    id: 'spruce_fence', type: 'shaped', pattern: ['PSP', 'PSP'],
+    id: 'spruce_fence', type: 'shaped', pattern: ['PSP', 'PSP', ' S '],
     key: { P: exact('spruce_planks'), S: exact(ItemId.Stick) },
     output: { item: 'spruce_fence', count: 3 }, gridSize: 3,
   },
@@ -208,15 +208,44 @@ const recipes: Recipe[] = [
     output: { item: 'chain', count: 16 }, gridSize: 3,
   },
   {
+    id: 'bucket', type: 'shapeless', gridSize: 2,
+    ingredients: [exact(ItemId.Stick), exact(ItemId.IronIngot, 2)],
+    output: { item: ItemId.Bucket, count: 1 },
+  },
+  {
+    id: 'flint_and_steel', type: 'shapeless', gridSize: 3,
+    ingredients: [exact(ItemId.Coal, 5), exact(ItemId.Flint, 2), exact(ItemId.GoldIngot)],
+    output: { item: ItemId.FlintAndSteel, count: 1 },
+  },
+  {
+    id: 'bookshelf', type: 'shapeless', gridSize: 3,
+    ingredients: [{ tag: 'log', count: 5 }, exact(ItemId.Book)],
+    output: { item: 'bookshelf', count: 1 },
+  },
+  {
+    id: 'cobweb', type: 'shapeless', gridSize: 3,
+    ingredients: [exact(ItemId.String, 5)], output: { item: 'cobweb', count: 1 },
+  },
+  {
     id: 'ruby_ingot', type: 'shapeless',
     ingredients: [
-      exact(ItemId.Diamond),
+      exact(ItemId.Diamond, 3),
       { item: ItemId.GoldIngot, count: 3 },
       { item: ItemId.IronIngot, count: 3 },
     ],
     output: { item: ItemId.RubyIngot, count: 1 }, gridSize: 3,
   },
 ];
+
+// The catalog sends the selected color's recipe id. A grid alone cannot express the color.
+for (const wool of getItemsWithTag('wool')) {
+  if (wool.id === 'white_wool') continue;
+  recipes.push({
+    id: wool.id, type: 'shapeless', gridSize: 2,
+    ingredients: [exact('white_wool'), exact('cactus')],
+    output: { item: wool.id, count: 1 },
+  });
+}
 
 const toolMaterials = [
   { prefix: 'wooden', ingredient: tag('planks') },
@@ -320,9 +349,12 @@ const titaniumUpgrades = [
 ] as const;
 
 for (const equipment of titaniumUpgrades) {
+  const ruby = recipes.find((recipe) => recipe.id === `ruby_${equipment}`);
+  const cost = ruby && craftingNeedCounts(ruby, new Map()).get(ItemId.RubyIngot);
+  if (!cost) throw new Error(`Missing ruby cost for ${equipment}`);
   recipes.push({
     id: `titanium_${equipment}`, type: 'shapeless',
-    ingredients: [exact(`ruby_${equipment}`), exact(ItemId.TitaniumIngot)],
+    ingredients: [exact(ruby.output.item), exact(ItemId.TitaniumIngot, cost)],
     output: { item: `titanium_${equipment}`, count: 1 }, gridSize: 2,
   });
 }
@@ -339,12 +371,12 @@ const buildingRecipes = [
 
 for (const building of buildingRecipes) {
   recipes.push({
-    id: `${building.key}_slab`, type: 'shaped', pattern: ['MMM'], key: { M: exact(building.material) },
-    output: { item: `${building.key}_slab`, count: 6 }, gridSize: 3,
+    id: `${building.key}_slab`, type: 'shaped', pattern: ['MM'], key: { M: exact(building.material) },
+    output: { item: `${building.key}_slab`, count: 4 }, gridSize: 3,
   });
   if (building.stairs) {
     recipes.push({
-      id: `${building.key}_stairs`, type: 'shaped', pattern: ['M  ', 'MM ', 'MMM'], mirrored: true,
+      id: `${building.key}_stairs`, type: 'shaped', pattern: ['M  ', 'MM ', 'M M'], mirrored: true,
       key: { M: exact(building.material) }, output: { item: `${building.key}_stairs`, count: 4 }, gridSize: 3,
     });
   }

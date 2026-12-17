@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { keepCraftSearchDraft, CRAFT_BUTTON_LABEL } from '../src/ui/craftGui';
 import { CONTAINER_STRINGS } from '../src/ui/containerStrings';
-import { hasRecipeBook } from '../src/ui/containerInteractions';
 import { MC_CLOSE_LOGICAL_SIZE } from '../src/ui/containerTheme';
 
 const gameUi = readFileSync(new URL('../src/ui/GameUI.ts', import.meta.url), 'utf8');
@@ -21,8 +20,8 @@ describe('survival inventory CRAFT button', () => {
   it('replaces the 2×2 grid and recipe book with a crafting-table CRAFT control', () => {
     const inventoryCraft = sourceSection(
       gameUi,
-      "if (context.kind === 'inventory') {",
-      'const size = 3;',
+      "private containerBodyHtml(",
+      'private equipmentColumnHtml(',
     );
     expect(inventoryCraft).toContain('data-craft-menu');
     expect(inventoryCraft).toContain("itemIcon('crafting_table')");
@@ -32,8 +31,8 @@ describe('survival inventory CRAFT button', () => {
     expect(inventoryCraft).not.toContain('mc-grid-2');
     expect(inventoryCraft).not.toContain('data-recipe-toggle');
     expect(inventoryCraft).not.toContain('data-slot="result"');
-    expect(hasRecipeBook('inventory')).toBe(false);
-    expect(hasRecipeBook('crafting-table')).toBe(true);
+    expect(gameUi).toContain("this.craftMenuOpen = context.kind === 'crafting-table'");
+    expect(gameUi).not.toContain("data-recipe-toggle");
   });
 });
 
@@ -78,7 +77,7 @@ describe('craft menu chrome', () => {
 
 describe('close button E caption', () => {
   it('renders a larger square red X with a small white E inside the button', () => {
-    const closeHtml = sourceSection(gameUi, 'private closeButtonHtml(): string {', 'private captureAuctionInputFocus');
+    const closeHtml = sourceSection(gameUi, 'private closeButtonHtml(', 'private captureAuctionInputFocus');
     expect(closeHtml).not.toContain('mc-close-wrap');
     expect(closeHtml).toContain('class="mc-close-x"');
     expect(closeHtml).toContain('class="mc-close-hotkey"');

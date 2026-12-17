@@ -10,7 +10,7 @@ export function menuButtonFromClick(target: EventTarget | null): HTMLButtonEleme
   if (!(button instanceof HTMLButtonElement)) return null;
   if (button.disabled || button.getAttribute('aria-disabled') === 'true') return null;
   if (button.hidden) return null;
-  if (button.hasAttribute('data-slot') || button.closest('[data-slot]')) return null;
+  if (button.hasAttribute('data-craft-item') || button.hasAttribute('data-slot') || button.closest('[data-slot]')) return null;
   if (!button.closest(MENU_SURFACE)) return null;
   return button;
 }

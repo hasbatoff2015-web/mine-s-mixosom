@@ -112,6 +112,37 @@ describe('craft_recipe protocol and authority', () => {
     expect(joined.player.inventory.serialize()).toEqual(before);
   });
 
+  it('debits a table TNT craft exactly once and rejects another without resources', async () => {
+    const dir = await tempDir();
+    dirs.push(dir);
+    const world = new WorldInstance(testConfig(dir));
+    worlds.push(world);
+    await world.initialize();
+    const joined = world.join({ sink: new MemorySink(), name: 'Table' });
+    if ('error' in joined) throw new Error(joined.error);
+    const { player } = joined;
+    player.window = { kind: 'crafting-table' };
+    player.craftSlots = Array.from({ length: 9 }, () => null);
+    const inv = player.inventory;
+    inv.clear();
+    inv.addItem('sand', 5);
+    inv.addItem('gunpowder', 5);
+    inv.addItem('redstone_dust', 9);
+    const craft = () => world.applyInventoryAction(player, {
+      type: 'inventory_action', action: 'craft_recipe', recipeId: 'tnt',
+    });
+    const short = inv.serialize();
+    craft();
+    expect(inv.serialize()).toEqual(short);
+    inv.addItem('redstone_dust', 1);
+    craft();
+    expect(inv.count('tnt')).toBe(1);
+    for (const id of ['sand', 'gunpowder', 'redstone_dust']) expect(inv.count(id)).toBe(0);
+    const done = inv.serialize();
+    craft();
+    expect(inv.serialize()).toEqual(done);
+  });
+
   it('does not consume ingredients when the result cannot fully fit', async () => {
     const dir = await tempDir();
     dirs.push(dir);

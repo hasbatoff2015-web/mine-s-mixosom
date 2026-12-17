@@ -319,11 +319,11 @@ describe('special item icons', () => {
 });
 
 describe('stair recipes', () => {
-  it('crafts 4 stairs from 6 source blocks and 6 slabs from 3', () => {
+  it('crafts 4 stairs from 5 source blocks and 4 slabs from 2', () => {
     const oakStairs = CRAFTING_RECIPES.find((recipe) => recipe.id === 'oak_stairs')!;
     expect(oakStairs.output).toEqual({ item: 'oak_stairs', count: 4 });
     const oakSlab = CRAFTING_RECIPES.find((recipe) => recipe.id === 'oak_slab')!;
-    expect(oakSlab.output).toEqual({ item: 'oak_slab', count: 6 });
+    expect(oakSlab.output).toEqual({ item: 'oak_slab', count: 4 });
     expect(CRAFTING_RECIPES.some((recipe) => recipe.id === 'birch_stairs')).toBe(true);
     expect(CRAFTING_RECIPES.some((recipe) => recipe.id === 'spruce_stairs')).toBe(true);
     expect(CRAFTING_RECIPES.some((recipe) => recipe.id === 'brick_stairs')).toBe(true);

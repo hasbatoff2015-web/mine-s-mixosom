@@ -112,12 +112,15 @@ describe('inventory intent submission composition', () => {
 
   it('does not attach a stale chest revision to a crafting-table craft click', () => {
     const wire = onlineSend(8);
-    const { root, ui } = openWindow('crafting-table', wire);
+    const inventory = new Inventory();
+    inventory.addItem('oak_log', 1);
+    const { root, ui } = openWindow('crafting-table', wire, inventory);
     ui.noteInventoryRevisions(4, wire.containerRevision);
-    clickSlot(root, 'result');
+    expect(root.querySelector('[data-slot="result"]')).toBeNull();
+    root.querySelector<HTMLButtonElement>('[data-craft-once]')!.click();
     expect(wire.sent).toHaveLength(1);
     expect(wire.sent[0]).toBe(wire.handed[0]);
-    expect(wire.sent[0]).toMatchObject({ action: 'click', key: 'result' });
+    expect(wire.sent[0]).toMatchObject({ action: 'craft_recipe', recipeId: 'oak_planks_from_log' });
     expectNoContainerRevision(wire.sent[0]!, 4);
   });
 
@@ -129,10 +132,10 @@ describe('inventory intent submission composition', () => {
     ui.noteInventoryRevisions(5, wire.containerRevision);
     const menu = root.querySelector<HTMLElement>('[data-craft-menu]');
     if (!menu) throw new Error('missing craft menu');
-    fire('pointerdown', menu);
+    menu.click();
     const craft = root.querySelector<HTMLElement>('[data-craft-once]');
     if (!craft) throw new Error('missing craft button');
-    fire('pointerdown', craft);
+    craft.click();
     expect(wire.sent).toHaveLength(1);
     expect(wire.sent[0]).toBe(wire.handed[0]);
     expect(wire.sent[0]).toMatchObject({ action: 'craft_recipe' });
@@ -210,16 +213,14 @@ describe('inventory intent submission composition', () => {
 
   it('keeps one request id from the UI stamp through the send callback', () => {
     const wire = onlineSend(8);
-    const { root, ui } = openWindow('crafting-table', wire);
+    const inventory = new Inventory();
+    inventory.addItem('oak_log', 1);
+    const { root, ui } = openWindow('crafting-table', wire, inventory);
     ui.noteInventoryRevisions(4, 8);
-    const recipe = root.querySelector<HTMLElement>('[data-recipe-toggle]');
-    if (!recipe) throw new Error('missing recipe book');
-    fire('pointerdown', recipe);
-    const entry = root.querySelector<HTMLElement>('[data-recipe-id]');
-    if (!entry) throw new Error('missing recipe');
-    fire('pointerdown', entry);
+    root.querySelector<HTMLButtonElement>('[data-craft-item="oak_planks"]')!.click();
+    root.querySelector<HTMLButtonElement>('[data-craft-once]')!.click();
     expect(wire.sent).toHaveLength(1);
-    expect(wire.sent[0]?.action).toBe('recipe');
+    expect(wire.sent[0]?.action).toBe('craft_recipe');
     expect(wire.sent[0]).toBe(wire.handed[0]);
     expect(wire.sent[0]?.requestId).toBe(wire.handed[0]?.requestId);
     expectNoContainerRevision(wire.sent[0]!, 4);
