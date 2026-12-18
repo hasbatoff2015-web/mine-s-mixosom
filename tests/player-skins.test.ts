@@ -209,7 +209,7 @@ describe('Minecraft-compatible player skins', () => {
     const registry = new MinecraftSkinRegistry([]);
     registry.registerValidated({
       id: 'custom_translucent',
-      texturePath: 'player/skins/frontier_explorer',
+      texturePath: 'player/skins/astra_06',
       defaultModel: 'classic',
       outerLayerAlpha: 'translucent',
     }, 64, 64);

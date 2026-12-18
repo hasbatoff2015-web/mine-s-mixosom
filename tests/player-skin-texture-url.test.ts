@@ -50,7 +50,7 @@ describe('player skin texture URLs', () => {
     expect(TextureAtlas.url(buyerPath)).toBe(expectedBuyer);
     expect(TextureAtlas.url(buyerPath)).toMatch(/textures\/player\/skins\/buyer_merchant\.png\?v=[0-9a-f]{16}$/);
 
-    const explorerPath = 'player/skins/frontier_explorer';
+    const explorerPath = 'player/skins/astra_06';
     expect(TextureAtlas.url(explorerPath)).toBe(
       `${import.meta.env.BASE_URL}textures/${explorerPath}.png${playerSkinHashQuery(explorerPath)}`,
     );
@@ -80,14 +80,14 @@ describe('player skin texture URLs', () => {
     expect(gameUiSource).toContain('TextureAtlas.url(`player/skins/${skinId}`)');
   });
 
-  it('keeps createPlayerAppearance(buyer_merchant) off the frontier_explorer fallback', () => {
+  it('keeps createPlayerAppearance(buyer_merchant) off the astra_06 fallback', () => {
     expect(skinDescriptor(BUYER_NPC_SKIN_ID)?.id).toBe('buyer_merchant');
     expect(createPlayerAppearance({ skinId: BUYER_NPC_SKIN_ID, model: 'classic' }).skinId).toBe('buyer_merchant');
     expect(buyerNpcSource).toContain('skinId: BUYER_NPC_SKIN_ID');
     expect(gameSource).toContain("skinId: 'buyer_merchant'");
   });
 
-  it('acquire(buyer_merchant) loads the hashed merchant URL, not frontier_explorer', () => {
+  it('acquire(buyer_merchant) loads the hashed merchant URL, not astra_06', () => {
     const loads: string[] = [];
     vi.stubGlobal('document', { createElement() { return {}; } });
     vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(function (
@@ -101,15 +101,15 @@ describe('player skin texture URLs', () => {
     const registry = new MinecraftSkinRegistry();
     const handle = registry.acquire(BUYER_NPC_SKIN_ID);
     expect(handle.skinId).toBe('buyer_merchant');
-    expect(handle.skinId).not.toBe('frontier_explorer');
+    expect(handle.skinId).not.toBe('astra_06');
     expect(loads).toEqual([TextureAtlas.url('player/skins/buyer_merchant')]);
     expect(loads[0]).toMatch(/textures\/player\/skins\/buyer_merchant\.png\?v=[0-9a-f]{16}$/);
-    expect(loads[0]).not.toContain('frontier_explorer');
+    expect(loads[0]).not.toContain('astra_06');
     handle.release();
     registry.dispose();
   });
 
-  it('falls back to frontier_explorer only for an unregistered id', () => {
+  it('falls back to astra_06 only for an unregistered id', () => {
     const loads: string[] = [];
     vi.stubGlobal('document', { createElement() { return {}; } });
     vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation(function (
@@ -121,11 +121,11 @@ describe('player skin texture URLs', () => {
     });
     const registry = new MinecraftSkinRegistry();
     const removed = registry.acquire('10126ef69e2cdfdf');
-    expect(removed.skinId).toBe('frontier_explorer');
-    expect(loads).toEqual([TextureAtlas.url('player/skins/frontier_explorer')]);
+    expect(removed.skinId).toBe('astra_06');
+    expect(loads).toEqual([TextureAtlas.url('player/skins/astra_06')]);
     expect(loads[0]).not.toContain('10126ef69e2cdfdf');
     const missing = registry.acquire('not_a_registered_skin');
-    expect(missing.skinId).toBe('frontier_explorer');
+    expect(missing.skinId).toBe('astra_06');
     expect(loads.filter((url) => url.includes('10126ef69e2cdfdf'))).toEqual([]);
     const buyer = registry.acquire(BUYER_NPC_SKIN_ID);
     expect(buyer.skinId).toBe('buyer_merchant');

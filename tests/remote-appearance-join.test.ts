@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PLAYER_APPEARANCE,
   createPlayerAppearance,
+  appearanceFromSkinId,
 } from '../src/player/appearance/PlayerAppearance';
 import {
   appearanceForRemoteSpawn,
@@ -47,6 +48,13 @@ describe('remote appearance join without reconnect', () => {
       appearance: DEFAULT_PLAYER_APPEARANCE,
     }, { visual, world }, 0);
     expect(view.visual.appearance.skinId).toBe(DEFAULT_PLAYER_APPEARANCE.skinId);
+    for (const id of ['astra_01', 'astra_03', 'astra_04', 'astra_05', 'astra_06', 'astra_07',
+      'astra_08', 'astra_09', 'astra_10', 'astra_11', 'astra_12']) {
+      const appearance = appearanceFromSkinId(id);
+      view.setAppearance(appearance);
+      expect(view.visual.appearance.skinId).toBe(id);
+      expect(view.visual.appearance.model).toBe(appearance.model);
+    }
     view.setAppearance(slim);
     expect(view.visual.appearance.skinId).toBe(slim.skinId);
     view.reset({

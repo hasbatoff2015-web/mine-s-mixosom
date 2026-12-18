@@ -1,3 +1,4 @@
+import { DEFAULT_STORE_SKIN_ID } from './skinStoreCatalog';
 import {
   isProductionSkinId,
   skinDescriptor,
@@ -31,7 +32,7 @@ export const ALL_PLAYER_SKIN_LAYERS: PlayerSkinLayers = Object.freeze({
 });
 
 export const DEFAULT_PLAYER_APPEARANCE: PlayerAppearance = Object.freeze({
-  skinId: 'frontier_explorer',
+  skinId: DEFAULT_STORE_SKIN_ID,
   model: 'classic',
   layers: ALL_PLAYER_SKIN_LAYERS,
 });

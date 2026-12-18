@@ -1,3 +1,4 @@
+import { DEFAULT_STORE_SKIN_ID } from '../../player/appearance/skinStoreCatalog';
 import * as THREE from 'three';
 import { TextureAtlas } from '../TextureAtlas';
 import {
@@ -115,7 +116,7 @@ export class MinecraftSkinRegistry {
   acquire(requestedSkinId: string): SkinTextureHandle {
     if (this.disposed) throw new Error('MinecraftSkinRegistry is disposed.');
     const exact = this.descriptors.get(requestedSkinId);
-    const descriptor = exact ?? this.descriptors.get('frontier_explorer');
+    const descriptor = exact ?? this.descriptors.get(DEFAULT_STORE_SKIN_ID);
     if (!descriptor) throw new Error(`Unknown skin '${requestedSkinId}' and no default skin is registered.`);
     const url = TextureAtlas.url(descriptor.texturePath);
     let entry = this.cache.get(descriptor.id);

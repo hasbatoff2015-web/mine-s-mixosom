@@ -28,7 +28,7 @@ describe('skin selector menu', () => {
     expect(root.querySelector('[data-skin-id="buyer_merchant"]')).toBeNull();
     expect(root.querySelector('[data-skin-id="player_uv_test"]')).toBeNull();
     const slim = root.querySelector<HTMLButtonElement>('[data-skin-id="14fcedd090af47a4"]');
-    const classic = root.querySelector<HTMLButtonElement>('[data-skin-id="5a90d9efb3029994"]');
+    const classic = root.querySelector<HTMLButtonElement>('[data-skin-id="astra_03"]');
     expect(slim?.querySelector('[data-skin-model]')?.getAttribute('data-skin-model')).toBe('slim');
     expect(classic?.querySelector('[data-skin-model]')?.getAttribute('data-skin-model')).toBe('classic');
     expect(slim?.querySelector('canvas')?.getAttribute('width')).toBe('64');
@@ -49,8 +49,6 @@ describe('skin selector menu', () => {
 
 const RARE_ID = '00f6338deb336a6e';
 const EPIC_ID = '211085684a03470a';
-const LEGENDARY_ID = 'ae1fddb72664eaf2';
-const OTHER_LEGENDARY_ID = 'e126128225dccc51';
 const COMMON_ID = '14fcedd090af47a4';
 
 function mountSelector(
@@ -87,33 +85,35 @@ describe('skin store selector', () => {
     const view = mountSelector();
     const cards = [...view.root.querySelectorAll<HTMLButtonElement>('[data-skin-id]')];
     expect(cards.map((card) => card.dataset.skinId)).toEqual([...orderedSkinIds()]);
-    expect(cards[0]?.dataset.skinId).toBe('frontier_explorer');
+    expect(cards[0]?.dataset.skinId).toBe('astra_06');
     const headings = [...view.root.querySelectorAll('.skin-rarity-heading')].map((heading) => heading.textContent);
     expect(headings).toEqual(['ОБЫЧНЫЕ', 'РЕДКИЕ', 'ЭПИЧЕСКИЕ', 'ЛЕГЕНДАРНЫЕ']);
     expect(view.root.querySelector('.skin-pack-offer[data-pack-sku="skin_pack_all_rare"]')?.textContent).toContain('99 ₽');
     expect(view.root.querySelector('.skin-pack-offer[data-pack-sku="skin_pack_all_epic"]')?.textContent).toContain('299 ₽');
     expect(view.root.querySelector('[data-pack-sku="skin_pack_all_rare"] strong')?.textContent).toBe('Все редкие скины');
     expect(view.root.querySelector('[data-pack-sku="skin_pack_all_epic"] strong')?.textContent).toBe('Все эпические скины');
+    expect(view.root.querySelector('[data-skin-id][data-rarity="legendary"]')).toBeNull();
+    expect(view.root.querySelector('.skin-rarity-heading[data-rarity="legendary"]')?.nextElementSibling).toBeNull();
     view.close();
   });
 
   it('keeps a rarity frame when the yellow selection outline is applied', () => {
     const view = mountSelector();
-    const legendary = view.card(LEGENDARY_ID);
-    legendary.click();
-    expect(legendary.classList.contains('selected')).toBe(true);
-    expect(legendary.dataset.rarity).toBe('legendary');
-    expect(legendary.classList.contains('rarity-legendary')).toBe(true);
-    expect(legendary.getAttribute('aria-label')).toBe('Легендарный скин');
+    const epic = view.card(EPIC_ID);
+    epic.click();
+    expect(epic.classList.contains('selected')).toBe(true);
+    expect(epic.dataset.rarity).toBe('epic');
+    expect(epic.classList.contains('rarity-epic')).toBe(true);
+    expect(epic.getAttribute('aria-label')).toBe('Эпический скин');
     expect(view.card(RARE_ID).dataset.rarity).toBe('rare');
     expect(view.card(EPIC_ID).dataset.rarity).toBe('epic');
     expect(view.card(COMMON_ID).dataset.rarity).toBe('common');
-    expect(view.card('frontier_explorer').dataset.rarity).toBe('common');
-    expect(view.card('frontier_explorer').dataset.acquisition).toBe('default');
+    expect(view.card('astra_06').dataset.rarity).toBe('common');
+    expect(view.card('astra_06').dataset.acquisition).toBe('default');
     view.close();
   });
 
-  it('previews a legendary skin and does not confirm it', () => {
+  it('previews a locked epic skin and does not confirm it', () => {
     const view = mountSelector();
     const contexts: string[] = [];
     const original = HTMLCanvasElement.prototype.getContext;
@@ -121,11 +121,11 @@ describe('skin store selector', () => {
       contexts.push(kind);
       return original.call(this, kind as '2d');
     } as HTMLCanvasElement['getContext'];
-    view.card(LEGENDARY_ID).click();
-    view.card(LEGENDARY_ID).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    view.card(EPIC_ID).click();
+    view.card(EPIC_ID).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     const button = view.confirmButton();
-    expect(view.previews).toEqual([LEGENDARY_ID]);
-    expect(button.textContent).toBe('Недоступно');
+    expect(view.previews).toEqual([EPIC_ID]);
+    expect(button.textContent).toBe('Покупки скоро');
     expect(button.disabled).toBe(true);
     expect(button.tabIndex).toBe(-1);
     expect(button.classList.contains('primary')).toBe(false);
@@ -200,7 +200,7 @@ describe('skin store selector', () => {
     const view = mountSelector();
     const grid = view.root.querySelector<HTMLElement>('.skin-card-grid')!;
     grid.scrollTop = 180;
-    for (const skinId of [COMMON_ID, RARE_ID, EPIC_ID, LEGENDARY_ID, 'frontier_explorer']) {
+    for (const skinId of [COMMON_ID, RARE_ID, EPIC_ID, 'astra_06']) {
       view.card(skinId).click();
       expect(view.root.querySelector('.skin-card-grid')).toBe(grid);
       expect(grid.scrollTop).toBe(180);
@@ -215,8 +215,6 @@ describe('skin store selector', () => {
     view.card(RARE_ID).click();
     expect(view.confirmButton().disabled).toBe(true);
     expect(view.confirmButton().textContent).toBe('Покупки скоро');
-    view.card(LEGENDARY_ID).click();
-    expect(view.confirmButton().textContent).toBe('Недоступно');
     view.confirmButton().click();
     expect(view.confirmed).toBe(0);
     view.close();
@@ -251,10 +249,10 @@ describe('skin store selector', () => {
 
   it('lets a focused skin card receive Enter while Confirm is disabled', () => {
     const view = mountSelector();
-    view.card(LEGENDARY_ID).click();
+    view.card(EPIC_ID).click();
     const confirm = view.confirmButton();
     expect(confirm.disabled).toBe(true);
-    expect(confirm.textContent).toBe('Недоступно');
+    expect(confirm.textContent).toBe('Покупки скоро');
     const next = view.card(COMMON_ID);
     next.focus();
     const onCard = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
@@ -262,7 +260,7 @@ describe('skin store selector', () => {
     expect(onCard.defaultPrevented).toBe(false);
     expect(document.activeElement).toBe(next);
     next.click();
-    expect(view.previews).toEqual([LEGENDARY_ID, COMMON_ID]);
+    expect(view.previews).toEqual([EPIC_ID, COMMON_ID]);
     expect(next.classList.contains('selected')).toBe(true);
     expect(view.confirmButton().textContent).toBe('Реклама скоро');
     expect(view.confirmButton().disabled).toBe(true);
@@ -293,7 +291,7 @@ describe('skin store selector', () => {
     equippedRare.close();
 
     const locked = mountSelector();
-    locked.card(LEGENDARY_ID).click();
+    locked.card(EPIC_ID).click();
     const disabled = locked.confirmButton();
     const focusable = [...locked.root.querySelectorAll<HTMLButtonElement>('button')]
       .filter((button) => !button.disabled && button.tabIndex >= 0);
@@ -304,18 +302,15 @@ describe('skin store selector', () => {
     locked.close();
   });
 
-  it('reflects a future owned or admin grant without treating the other legendary as free', () => {
+  it('keeps an owned rare skin available without granting a new one', () => {
     const owned = mountSelector(DEFAULT_PLAYER_APPEARANCE, {
-      accessSnapshot: { ownedSkinIds: [RARE_ID], adminLegendarySkinIds: [LEGENDARY_ID] },
+      accessSnapshot: { ownedSkinIds: [RARE_ID] },
     });
     owned.card(RARE_ID).click();
     expect(owned.confirmButton().textContent).toBe('Подтвердить');
     expect(owned.confirmButton().dataset.actionState).toBe('confirm_owned');
     expect(owned.confirmButton().disabled).toBe(false);
-    owned.card(LEGENDARY_ID).click();
-    expect(owned.confirmButton().dataset.actionState).toBe('confirm_admin');
-    owned.card(OTHER_LEGENDARY_ID).click();
-    expect(owned.confirmButton().textContent).toBe('Недоступно');
+    owned.card('astra_03').click();
     expect(owned.confirmButton().disabled).toBe(true);
     owned.close();
   });

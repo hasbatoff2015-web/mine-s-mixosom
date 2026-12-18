@@ -51,11 +51,9 @@ describe('bundled player skin assets', () => {
       '5bc8ad7edfb7ee86': { base: 0, outer: 1488, unused: 48 },
       'c026b7f8552098de': { base: 0, outer: 0, unused: 4 },
       'dce095dc5bddc925': { base: 0, outer: 0, unused: 27 },
-      'dee6149d4583a54b': { base: 0, outer: 0, unused: 12 },
     });
     expect(intermediate['10126ef69e2cdfdf']).toBeUndefined();
     expect(results.some((result) => result.skinId === '10126ef69e2cdfdf')).toBe(false);
-    expect(intermediate['6fdcd3bc5850aeed']?.outer).toBeGreaterThan(0);
     expect(intermediate['c026b7f8552098de'].outer).toBe(0);
     for (const result of results) {
       expect(result.hasBinaryAlpha, result.skinId).toBe(!result.hasIntermediateAlpha);
