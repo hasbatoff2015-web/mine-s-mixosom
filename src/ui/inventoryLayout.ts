@@ -231,8 +231,10 @@ export function patchContainerDynamic(
   if (!body || !player || !cursor) return false;
   // The enchanting body is not a slot grid. craft-0 keeps the same key when an
   // item arrives, so a slot patch would leave the offers, price, and button stale.
-  if (openContainerKind(root) === 'enchanting-table') body.innerHTML = parts.body;
-  else patchHostHtml(body, parts.body);
+  if (openContainerKind(root) === 'enchanting-table') {
+    if (canPatchSlots(body)) patchItemGrid(body, parts.body);
+    else body.innerHTML = parts.body;
+  } else patchHostHtml(body, parts.body);
   patchHostHtml(player, parts.player);
   cursor.innerHTML = parts.cursor;
   const grid = root.querySelector('[data-recipe-grid]');

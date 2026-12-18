@@ -43,7 +43,7 @@ describe('event chest registration', () => {
     expect(isChestEntityTextureKey(EVENT_CHEST_TEXTURE_KEY)).toBe(true);
     expect(itemHeldMeshKind('event_chest')).toBe('special_model');
     expect(itemIconDescriptor('event_chest')).toEqual({ kind: 'special_preview', category: 'chest' });
-    expect(CONTAINER_STRINGS.eventChest).toBe('Ивентовый сундук');
+    expect(CONTAINER_STRINGS.eventChest).toBe('Сундук события');
     expect(resolveUseIntent({ hit: { block: BlockId.EventChest, distance: 2 } })).toBe('open-chest');
   });
 

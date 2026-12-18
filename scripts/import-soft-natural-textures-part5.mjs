@@ -27,7 +27,8 @@ const MULTIPART = new Set([
 ]);
 
 const RESOURCES = ['iron_ingot', 'gold_ingot', 'diamond', 'coal', 'charcoal', 'redstone_dust', 'flint', 'gunpowder'];
-const MATERIALS = ['stick', 'string', 'feather', 'leather', 'paper', 'book', 'brick', 'clay_ball'];
+// Keep the empty sheet cell so clay_ball retains its original pixels.
+const MATERIALS = ['stick', 'string', 'feather', 'leather', 'paper', 'book', null, 'clay_ball'];
 const SEEDS = ['wheat', 'wheat_seeds', 'pumpkin_seeds', 'melon_seeds', 'bone', 'bone_meal'];
 const BUCKETS = ['bucket', 'water_bucket', 'lava_bucket', 'milk_bucket'];
 const POTIONS = ['glass_bottle', 'potion_invisibility', 'potion_regeneration', 'potion_repair'];
@@ -39,7 +40,7 @@ export const PART5_SUPERSEDED = Object.freeze([
 ]);
 
 export const PART5_ITEM_IDS = Object.freeze([
-  ...RESOURCES, ...MATERIALS, ...SEEDS, ...BUCKETS, ...POTIONS, ...BOWS,
+  ...RESOURCES, ...MATERIALS.filter(Boolean), ...SEEDS, ...BUCKETS, ...POTIONS, ...BOWS,
   'arrow', 'fire_arrow', 'melon_slice', 'flint_and_steel', 'minecart', 'firework_rocket',
   'totem_of_undying',
 ]);
@@ -603,7 +604,7 @@ function cellJobs(image, ids, columns, rows) {
 }
 
 export function importSoftNaturalTexturesPart5() {
-  if (new Set(PART5_TARGETS).size !== 42) throw new Error('Part 5 must name 42 unique outputs');
+  if (new Set(PART5_TARGETS).size !== 41) throw new Error('Part 5 must name 41 unique outputs');
   const resources = loadSheet('resources');
   const materials = loadSheet('materials');
   const seeds = loadSheet('seeds');
@@ -621,7 +622,7 @@ export function importSoftNaturalTexturesPart5() {
       ...fitCentered(resources, job.rect, maskInRect(resources, job.rect, job.minimum), job.id),
       id: job.id,
     })),
-    ...cellJobs(materials, MATERIALS, 4, 2).map((job) => ({
+    ...cellJobs(materials, MATERIALS, 4, 2).filter(job => job.id).map((job) => ({
       ...fitCentered(materials, job.rect, maskInRect(materials, job.rect, job.minimum), job.id),
       id: job.id,
     })),
@@ -651,7 +652,7 @@ export function importSoftNaturalTexturesPart5() {
   ];
 
   const byId = new Map(sprites.map((sprite) => [sprite.id, sprite]));
-  if (byId.size !== 41) throw new Error(`Expected 41 item sprites, built ${byId.size}`);
+  if (byId.size !== 40) throw new Error(`Expected 40 item sprites, built ${byId.size}`);
   const beforeMinecartPath = join(BEFORE_ROOT, 'entity/minecart.png');
   const minecartSprite = copyMinecart(minecart, readImage(beforeMinecartPath));
 
@@ -711,7 +712,7 @@ const invokedDirectly = process.argv[1]
   && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (invokedDirectly) {
   const report = importSoftNaturalTexturesPart5();
-  console.log(`Integrated ${report.integrated}/42 part-five textures.`);
+  console.log(`Integrated ${report.integrated}/41 part-five textures.`);
   for (const record of report.records) {
     console.log(`${record.id} ${record.width}x${record.height} ${record.fitted.join('x')} ${record.sha256.slice(0, 12)}`);
   }

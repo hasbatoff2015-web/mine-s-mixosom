@@ -153,10 +153,10 @@ export function buildDonateMenu(input: {
       available: true,
       active: input.summonedPet === 'bee' || input.summonedPet === 'creeper',
       detail: input.summonedPet === 'bee'
-        ? 'Сейчас рядом: пчёлка'
+        ? 'Сейчас рядом: летучка'
         : input.summonedPet === 'creeper'
-          ? 'Сейчас рядом: мини-крипер'
-          : 'Пчёлка и мини-крипер',
+          ? 'Сейчас рядом: хрустальный подрывничек'
+          : 'Летучка и хрустальный подрывничек',
     },
   ];
   if (invseeOp?.available) {
@@ -188,8 +188,8 @@ export function buildDonateMenu(input: {
     };
   };
   const pets: NetworkDonatePet[] = [
-    petRow('bee', 'Пчёлка', petBee?.available === true, playerText.petBeeReady, playerText.petBeeDenied, playerText.petBeeSummon, playerText.petBeeDismiss),
-    petRow('creeper', 'Мини-крипер', petCreeper?.available === true, playerText.petCreeperReady, playerText.petCreeperDenied, playerText.petCreeperSummon, playerText.petCreeperDismiss),
+    petRow('bee', 'Летучка', petBee?.available === true, playerText.petBeeReady, playerText.petBeeDenied, playerText.petBeeSummon, playerText.petBeeDismiss),
+    petRow('creeper', 'Хрустальный подрывничек', petCreeper?.available === true, playerText.petCreeperReady, playerText.petCreeperDenied, playerText.petCreeperSummon, playerText.petCreeperDismiss),
   ];
   const kits: NetworkDonateKit[] = status.kits.map((kit) => ({
     name: kit.name,

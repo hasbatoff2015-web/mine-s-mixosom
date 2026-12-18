@@ -38,13 +38,13 @@ describe('God Sword registry', () => {
       texture: 'item/god_sword',
       hiddenFromGameplay: true,
       creativeCatalog: true,
-      name: 'Меч бога',
-      description: 'Смертельный удар. Спасает только тотем бессмертия. Одноразовый.',
+      name: 'Меч последнего удара',
+      description: 'Смертельный удар. Спасает только тотем Пекла. Одноразовый.',
     });
     expect(item.kind === 'weapon' && item.tier).toBeUndefined();
     expect(item.tags).toEqual(['weapon', 'sword', 'special', 'god_sword']);
     expect(isSwordItem(ItemId.GodSword)).toBe(true);
-    expect(displayNameFor(ItemId.GodSword, 'en')).toBe('God Sword');
+    expect(displayNameFor(ItemId.GodSword, 'en')).toBe('Sword of the Last Strike');
     expect(obtainableItems().some((entry) => entry.id === ItemId.GodSword)).toBe(false);
     const catalog = creativeCatalogItems();
     expect(catalog.filter((entry) => entry.id === ItemId.GodSword)).toHaveLength(1);

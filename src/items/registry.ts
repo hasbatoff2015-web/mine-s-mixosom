@@ -256,7 +256,7 @@ const resources: readonly ItemDefinition[] = [
   resource(ItemId.TitaniumIngot, { tags: ['titanium_ingot'] }),
   resource(ItemId.MithriteIngot, { tags: ['mithrite_ingot'] }),
   resource(ItemId.RedstoneDust, { placesBlockId: BlockId.RedstoneWire }),
-  resource(ItemId.Flint), resource(ItemId.ClayBall), resource(ItemId.Brick),
+  resource(ItemId.Flint), resource(ItemId.ClayBall),
   resource(ItemId.String), resource(ItemId.Feather), resource(ItemId.Leather),
   resource(ItemId.Gunpowder), resource(ItemId.Book), resource(ItemId.Paper),
   resource(ItemId.FireworkRocket),

@@ -61,16 +61,16 @@ export const MEGA_ZOMBIE_SPAWN_SEARCH_UP = 2;
 
 export const MEGA_ZOMBIE_ENTITY_ID_PREFIX = 'mega-zombie-';
 
-export const MEGA_ZOMBIE_WARNING_TEXT = 'Через 5 минут появится босс Мега-зомби на арене!';
-export const MEGA_ZOMBIE_SPAWN_TEXT = 'Мега-зомби появился на арене!';
-export const MEGA_ZOMBIE_TIMEOUT_TEXT = 'Мега-зомби покинул арену.';
-export const MEGA_ZOMBIE_NO_BOSS_TEXT = 'Активного Мега-зомби нет.';
-export const MEGA_ZOMBIE_KILL_COMMAND_TEXT = 'Мега-зомби убит.';
-export const MEGA_ZOMBIE_ARENA_TOO_SMALL_TEXT = 'Арена слишком низкая или узкая для Мега-зомби. Раздвиньте точки хотя бы на 4 блока по Y и на 3 блока по X и Z.';
+export const MEGA_ZOMBIE_WARNING_TEXT = 'Через 5 минут появится босс Титановый мутант на арене!';
+export const MEGA_ZOMBIE_SPAWN_TEXT = 'Титановый мутант появился на арене!';
+export const MEGA_ZOMBIE_TIMEOUT_TEXT = 'Титановый мутант покинул арену.';
+export const MEGA_ZOMBIE_NO_BOSS_TEXT = 'Активного Титанового мутанта нет.';
+export const MEGA_ZOMBIE_KILL_COMMAND_TEXT = 'Титановый мутант убит.';
+export const MEGA_ZOMBIE_ARENA_TOO_SMALL_TEXT = 'Арена слишком низкая или узкая для Титанового мутанта. Раздвиньте точки хотя бы на 4 блока по Y и на 3 блока по X и Z.';
 export const MEGA_ZOMBIE_SPAWN_UNSAFE_TEXT = 'Не удалось найти безопасную точку появления рядом со spawn.';
 
 export function megaZombieKillText(name: string): string {
-  return `Мега-зомби был убит игроком ${name}!`;
+  return `Титановый мутант был убит игроком ${name}!`;
 }
 
 export interface ArenaPoint {

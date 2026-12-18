@@ -77,8 +77,8 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
     world.handleChat(player, '/spawnpet bee');
     world.handleChat(player, '/petspawn creeper');
     const lines = resultLines(sink);
-    expect(lines.some((line) => line.includes('Для призыва пчёлки нужна привилегия BOSS.'))).toBe(true);
-    expect(lines.some((line) => line.includes('Для призыва мини-крипера нужна привилегия TITAN.'))).toBe(true);
+    expect(lines.some((line) => line.includes('Для призыва летучки нужна привилегия BOSS.'))).toBe(true);
+    expect(lines.some((line) => line.includes('Для призыва хрустального подрывничка нужна привилегия TITAN.'))).toBe(true);
     expect(world.gameplay.mobs.entities.filter((mob) => mob.kind === 'pet_bee' || mob.kind === 'pet_creeper')).toHaveLength(0);
     expect(player.cosmeticPet).toBeNull();
   });
@@ -116,7 +116,7 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
     }
 
     expect(world.donation.grant(player.id, 'boss').ok).toBe(true);
-    expect(say('/spawnpet bee').some((line) => line.includes('Рядом появилась пчела.'))).toBe(true);
+    expect(say('/spawnpet bee').some((line) => line.includes('Рядом появилась летучка.'))).toBe(true);
     expect(cosmetic().map((mob) => mob.kind)).toEqual(['pet_bee']);
     expect(say('/spawnpet creeper').some((line) => line.includes('TITAN'))).toBe(true);
     expect(cosmetic().some((mob) => mob.kind === 'pet_creeper')).toBe(false);
@@ -130,15 +130,15 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
     expect(cosmetic()).toHaveLength(0);
 
     expect(world.donation.grant(player.id, 'titan').ok).toBe(true);
-    expect(say('/spawnpet bee').some((line) => line.includes('пчела'))).toBe(true);
-    expect(say('/petspawn creeper').some((line) => line.includes('мини-крипер'))).toBe(true);
+    expect(say('/spawnpet bee').some((line) => line.includes('летучка'))).toBe(true);
+    expect(say('/petspawn creeper').some((line) => line.includes('хрустальный подрывничек'))).toBe(true);
     expect(cosmetic().map((mob) => mob.kind)).toEqual(['pet_creeper']);
 
     expect(world.donation.revoke(player.id).ok).toBe(true);
     world.permissions.op(player.id);
     expect(world.donation.effectiveRank(player.id)).toBe('default');
-    expect(say('/spawnpet bee').some((line) => line.includes('пчела'))).toBe(true);
-    expect(say('/spawnpet creeper').some((line) => line.includes('мини-крипер'))).toBe(true);
+    expect(say('/spawnpet bee').some((line) => line.includes('летучка'))).toBe(true);
+    expect(say('/spawnpet creeper').some((line) => line.includes('хрустальный подрывничек'))).toBe(true);
     expect(world.donation.grant(player.id, 'vip').ok).toBe(true);
     const vipOp = say('/spawnpet creeper');
     expect(vipOp.some((line) => line.includes('TITAN'))).toBe(false);
@@ -186,15 +186,15 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
     expect(menu().donate?.pets?.find((pet) => pet.id === 'bee')).toMatchObject({
       available: true,
       summoned: false,
-      actionLabel: 'Призвать пчёлку',
+      actionLabel: 'Призвать летучку',
     });
     expect(menu().donate?.pets?.find((pet) => pet.id === 'creeper')?.available).toBe(false);
     world.handleMenuAction(player, { type: 'menu_action', action: 'donate_pet', name: 'bee' });
     expect(menu().screen).toBe('donate-pets');
-    expect(menu().message).toContain('Рядом появилась пчела.');
+    expect(menu().message).toContain('Рядом появилась летучка.');
     expect(menu().donate?.pets?.find((pet) => pet.id === 'bee')).toMatchObject({
       summoned: true,
-      actionLabel: 'Отозвать пчёлку',
+      actionLabel: 'Отозвать летучку',
     });
     expect(world.gameplay.mobs.entities.some((mob) => mob.kind === 'pet_bee')).toBe(true);
     world.handleMenuAction(player, { type: 'menu_action', action: 'back' });
@@ -202,7 +202,7 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
     expect(menu().donate?.pets?.find((pet) => pet.id === 'bee')?.summoned).toBe(true);
     expect(menu().donate?.actions?.find((action) => action.id === 'pets')?.label).toBe('Питомцы');
     world.handleMenuAction(player, { type: 'menu_action', action: 'open', screen: 'donate' });
-    expect(menu().donate?.actions?.find((action) => action.id === 'pets')?.detail ?? '').toContain('пчёлка');
+    expect(menu().donate?.actions?.find((action) => action.id === 'pets')?.detail ?? '').toContain('летучка');
     world.handleMenuAction(player, { type: 'menu_action', action: 'open', screen: 'donate-pets' });
     world.handleMenuAction(player, { type: 'menu_action', action: 'donate_pet', name: 'bee' });
     expect(menu().message).toContain('отключён');
@@ -218,13 +218,13 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
 
     expect(world.donation.grant(player.id, 'titan').ok).toBe(true);
     world.handleMenuAction(player, { type: 'menu_action', action: 'donate_pet', name: 'creeper' });
-    expect(menu().message).toContain('мини-крипер');
+    expect(menu().message).toContain('хрустальный подрывничек');
     expect(menu().donate?.pets?.find((pet) => pet.id === 'creeper')?.summoned).toBe(true);
     expect(menu().donate?.pets?.find((pet) => pet.id === 'bee')?.summoned).toBe(false);
     expect(world.gameplay.mobs.entities.filter((mob) => mob.kind === 'pet_creeper')).toHaveLength(1);
     world.handleMenuAction(player, { type: 'menu_action', action: 'back' });
     world.handleMenuAction(player, { type: 'menu_action', action: 'open', screen: 'donate-pets' });
-    expect(menu().donate?.pets?.find((pet) => pet.id === 'creeper')?.actionLabel).toBe('Отозвать мини-крипера');
+    expect(menu().donate?.pets?.find((pet) => pet.id === 'creeper')?.actionLabel).toBe('Отозвать хрустального подрывничка');
     world.donation.revoke(player.id);
     for (let tick = 0; tick < 20; tick += 1) world.tick();
     const afterExpiry = menu();

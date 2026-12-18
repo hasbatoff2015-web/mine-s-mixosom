@@ -210,7 +210,7 @@ describe('world events plugin commands', () => {
     chat(world, op, '/claim pos1');
     op.player.controller.teleport([x + 3, y + 6, z + 3]);
     chat(world, op, '/claim pos2');
-    expect(chat(world, op, '/claim create eventzone').some((line) => line.includes('ивентовой локацией'))).toBe(true);
+    expect(chat(world, op, '/claim create eventzone').some((line) => line.includes('локацией события'))).toBe(true);
 
     op.player.controller.teleport([x + 80, y, z + 80]);
     chat(world, op, '/claim pos1');

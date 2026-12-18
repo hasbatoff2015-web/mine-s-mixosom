@@ -570,7 +570,7 @@ export class GameUI {
         <div id="totem-flash" aria-hidden="true"><img src="${TextureAtlas.url('item/totem_of_undying')}" alt="" />${Array.from({ length: 12 }, (_, i) => `<span style="--spark-angle:${i * 30}deg"></span>`).join('')}</div>
         <div id="crosshair"></div>
         <div id="boss-bar" class="hidden" aria-live="polite">
-          <div class="boss-bar-name">МЕГА-ЗОМБИ</div>
+          <div class="boss-bar-name">ТИТАНОВЫЙ МУТАНТ</div>
           <div class="boss-bar-track"><span></span></div>
           <div class="boss-bar-percent">100%</div>
         </div>
@@ -1761,7 +1761,7 @@ export class GameUI {
       return;
     }
     const word = seconds === 1 ? 'секунда' : seconds >= 2 && seconds <= 4 ? 'секунды' : 'секунд';
-    const text = `Телепортируемся в ад — ${seconds} ${word}`;
+    const text = `Телепортируемся в Пекло — ${seconds} ${word}`;
     this.portalCountdown.hidden = false;
     if (this.portalCountdown.textContent !== text) this.portalCountdown.textContent = text;
   }
@@ -2211,7 +2211,7 @@ export class GameUI {
       this.totemFlash.classList.remove('active');
       this.totemFlashTimer = undefined;
     }, 1700);
-    this.toast('Тотем бессмертия спас вас!', 2200);
+    this.toast('Тотем Пекла спас вас!', 2200);
   }
 
   openBook(stack: ItemStack, onSave: (content: BookContent, sign: boolean) => void, onClose: () => void): void {

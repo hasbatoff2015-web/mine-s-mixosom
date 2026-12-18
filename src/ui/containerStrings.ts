@@ -2,12 +2,12 @@
 export const CONTAINER_STRINGS = Object.freeze({
   chest: 'Сундук',
   portalChest: 'Портальный сундук',
-  eventChest: 'Ивентовый сундук',
+  eventChest: 'Сундук события',
   inventory: 'Инвентарь',
   catalog: 'Каталог',
   crafting: 'Создание',
   furnace: 'Печь',
-  enchanting: 'Стол зачарования',
+  enchanting: 'Стол чар',
   enchant: 'ЗАЧАРОВАТЬ',
   enchantTake: 'Заберите предмет справа',
   alreadyEnchanted: 'Этот предмет уже зачарован',
@@ -24,7 +24,7 @@ export const CONTAINER_STRINGS = Object.freeze({
   equipment: 'Снаряжение',
   building: 'Строительство',
   food: 'Еда',
-  redstone: 'Редстоун',
+  redstone: 'Сигналы',
   misc: 'Разное',
   foodFurnace: 'Еда',
   blocksFurnace: 'Блоки',
@@ -36,7 +36,7 @@ export const RECIPE_CATEGORY_LABELS_EN = Object.freeze({
   equipment: 'Equipment',
   building: 'Building',
   food: 'Food',
-  redstone: 'Redstone',
+  redstone: 'Signals',
   misc: 'Miscellaneous',
 });
 

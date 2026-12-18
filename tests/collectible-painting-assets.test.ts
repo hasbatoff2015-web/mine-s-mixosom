@@ -18,9 +18,9 @@ function pngInfo(file: string): { width: number; height: number; bitDepth: numbe
 }
 
 describe('collectible painting assets', () => {
-  it('keeps the twenty committed files square and free of a doubled extension', () => {
+  it('keeps the eight committed files square and free of a doubled extension', () => {
     const files = readdirSync(DIRECTORY).filter((name) => !name.startsWith('.'));
-    expect(files).toHaveLength(20);
+    expect(files).toHaveLength(8);
     expect(files.some((name) => name.includes('.png.png'))).toBe(false);
     expect(new Set(files)).toEqual(new Set(COLLECTIBLE_PAINTING_IDS.map((id) => `${id}.png`)));
     for (const id of COLLECTIBLE_PAINTING_IDS) {

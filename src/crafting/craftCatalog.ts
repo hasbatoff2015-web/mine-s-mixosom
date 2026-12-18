@@ -1,3 +1,4 @@
+import { EN_DISPLAY_NAMES } from '../i18n/displayNames';
 import { getItemDefinition, getItemsWithTag, obtainableItems, itemHasTag, type ItemDefinition } from '../items';
 import type { Inventory } from '../inventory';
 import { CRAFTING_RECIPES } from './recipes';
@@ -87,7 +88,8 @@ export function recipeById(recipeId: string): Recipe | undefined {
 export function matchesCraftSearch(name: string, itemId: string, search: string): boolean {
   const needle = search.trim().toLowerCase();
   if (!needle) return true;
-  return name.toLowerCase().includes(needle) || itemId.toLowerCase().includes(needle);
+  return name.toLowerCase().includes(needle) || itemId.toLowerCase().includes(needle)
+    || EN_DISPLAY_NAMES[itemId]?.toLowerCase().includes(needle) === true;
 }
 
 export function craftCatalogEntries(

@@ -129,7 +129,7 @@ const items = {
   stick: 'stick.png', coal: 'coal.png', charcoal: 'charcoal.png',
   iron_ingot: 'iron_ingot.png', gold_ingot: 'gold_ingot.png', diamond: 'diamond.png',
   redstone_dust: 'redstone_dust.png', flint: 'flint.png', clay_ball: 'clay_ball.png',
-  brick: 'brick.png', string: 'string.png', feather: 'feather.png', leather: 'leather.png',
+  string: 'string.png', feather: 'feather.png', leather: 'leather.png',
   gunpowder: 'gunpowder.png', book: 'book_normal.png', paper: 'paper.png',
   firework_rocket: 'fireworks.png', arrow: 'arrow.png', wh_arrow: 'spectral_arrow.png',
   totem_of_undying: 'totem.png', milk_bucket: 'bucket_milk.png',

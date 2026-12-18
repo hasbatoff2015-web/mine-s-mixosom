@@ -1,5 +1,24 @@
+const retiredPaintings = new Set([
+  'painting_01_villager_hmm',
+  'painting_02_night_guardian',
+  'painting_04_grass_cat',
+  'painting_05_dark_steve',
+  'painting_07_sunny_bee',
+  'painting_09_rainbow_ghast',
+  'painting_10_giant_zombie',
+  'painting_11_crowd_scream',
+  'painting_12_underwater_patrick',
+  'painting_14_minecraft_portrait',
+  'painting_15_confident_beard',
+  'painting_16_grass_steve',
+]);
+
+export function isRetiredPainting(id: unknown): boolean {
+  return typeof id === 'string' && retiredPaintings.has(id);
+}
+
 const retiredItems = new Set([
-  'shield',
+  'shield', 'brick', ...retiredPaintings,
   'leather_helmet', 'leather_chestplate', 'leather_leggings', 'leather_boots',
 ]);
 

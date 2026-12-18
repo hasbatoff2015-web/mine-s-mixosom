@@ -386,10 +386,10 @@ describe('golden apple absorption rules', () => {
 
 describe('custom item tooltips', () => {
   it('emits tooltip metadata instead of a native title for item slots', () => {
-    const markup = itemHoverAttributeString('Золотое яблоко', 'golden_apple', (value) => value);
-    expect(markup).toContain('data-item-tooltip="Золотое яблоко"');
+    const markup = itemHoverAttributeString('Янтарное яблоко', 'golden_apple', (value) => value);
+    expect(markup).toContain('data-item-tooltip="Янтарное яблоко"');
     expect(markup).toContain('data-item-id="golden_apple"');
-    expect(markup).toContain('aria-label="Золотое яблоко"');
+    expect(markup).toContain('aria-label="Янтарное яблоко"');
     expect(markup).not.toContain('title=');
     expect(uiSource).not.toMatch(/title="\$\{this\.escape\(definition/);
     expect(uiSource).not.toMatch(/title="\$\{this\.escape\(getItemDefinition/);
@@ -423,16 +423,16 @@ describe('custom item tooltips', () => {
       },
     };
     const incoming = {
-      dataset: { sig: 'new', itemTooltip: 'Золотое яблоко', itemId: 'golden_apple' } as DOMStringMap,
-      attributes: new Map<string, string>([['aria-label', 'Золотое яблоко']]),
+      dataset: { sig: 'new', itemTooltip: 'Янтарное яблоко', itemId: 'golden_apple' } as DOMStringMap,
+      attributes: new Map<string, string>([['aria-label', 'Янтарное яблоко']]),
       getAttribute(name: string) { return this.attributes.get(name) ?? null; },
       setAttribute(name: string, value: string) { this.attributes.set(name, value); },
       removeAttribute(name: string) { this.attributes.delete(name); },
     };
     copyItemHoverAttributes(current as unknown as HTMLElement, incoming as unknown as HTMLElement);
     expect(current.title).toBe('');
-    expect(current.dataset.itemTooltip).toBe('Золотое яблоко');
-    expect(current.getAttribute('aria-label')).toBe('Золотое яблоко');
+    expect(current.dataset.itemTooltip).toBe('Янтарное яблоко');
+    expect(current.getAttribute('aria-label')).toBe('Янтарное яблоко');
   });
 });
 
@@ -453,7 +453,7 @@ describe('Russian item and block display names', () => {
   });
 
   it('uses the expected Russian names for representative items', () => {
-    expect(getItemDefinition(ItemId.GoldenApple).name).toBe('Золотое яблоко');
+    expect(getItemDefinition(ItemId.GoldenApple).name).toBe('Янтарное яблоко');
     expect(getItemDefinition(ItemId.DiamondSword).name).toBe('Алмазный меч');
     expect(getItemDefinition(ItemId.WaterBucket).name).toBe('Ведро воды');
     expect(getItemDefinition(ItemId.PotionInvisibility).name).toBe('Зелье невидимости');

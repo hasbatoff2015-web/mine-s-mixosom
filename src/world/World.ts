@@ -1,5 +1,5 @@
 import { Vec3, type Vec3Like } from '../math/vec3';
-import { migrateLegacyStack } from '../inventory/legacyItems';
+import { isRetiredPainting, migrateLegacyStack } from '../inventory/legacyItems';
 import { BlockId, getBlockDefinition, normalizeStorableBlockId, torchBlockEmission, type BlockRenderState } from '../blocks';
 import { rayAabbDistance, blockCollisionBoxes } from './collision';
 import { blockSelectionBoxes } from './selection';
@@ -426,7 +426,20 @@ export class VoxelWorld {
     if (state.blockStates) {
       for (const [key, value] of Object.entries(state.blockStates)) {
         if (!value || typeof value !== 'object') continue;
-        this.blockStates.set(key, sanitizeBlockRenderState(value as BlockRenderState));
+        const render = value as BlockRenderState;
+        // Edit the saved delta directly. Loading must not generate chunks or spawn drops.
+        if (isRetiredPainting(render.paintingItemId)) {
+          const { x, y, z } = parseBlockKey(key);
+          if ([x, y, z].every(Number.isInteger) && y >= 0 && y < WORLD_HEIGHT && key === blockKey(x, y, z)) {
+            const delta = this.modifications.get(chunkKey(floorDiv(x, CHUNK_SIZE), floorDiv(z, CHUNK_SIZE)));
+            const index = Chunk.index(positiveMod(x, CHUNK_SIZE), y, positiveMod(z, CHUNK_SIZE));
+            if (delta?.get(index) === BlockId.CollectiblePainting) {
+              delta.set(index, BlockId.Air);
+              continue;
+            }
+          }
+        }
+        this.blockStates.set(key, sanitizeBlockRenderState(render));
       }
     }
     this.saplingPlantedAt.clear();

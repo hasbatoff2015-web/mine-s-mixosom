@@ -208,6 +208,16 @@ const recipes: Recipe[] = [
     output: { item: 'chain', count: 16 }, gridSize: 3,
   },
   {
+    id: 'bricks', type: 'shapeless', gridSize: 3,
+    ingredients: [exact('cobblestone', 4), exact(ItemId.ClayBall, 2)],
+    output: { item: 'bricks', count: 4 },
+  },
+  {
+    id: 'clay', type: 'shapeless', gridSize: 2,
+    ingredients: [exact(ItemId.ClayBall, 4)],
+    output: { item: 'clay', count: 1 },
+  },
+  {
     id: 'bucket', type: 'shapeless', gridSize: 2,
     ingredients: [exact(ItemId.Stick), exact(ItemId.IronIngot, 2)],
     output: { item: ItemId.Bucket, count: 1 },

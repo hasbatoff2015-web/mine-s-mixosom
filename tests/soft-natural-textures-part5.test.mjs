@@ -21,10 +21,13 @@ import {
   importSoftNaturalTexturesPart5,
 } from '../scripts/import-soft-natural-textures-part5.mjs';
 
-const REPORT = JSON.parse(readFileSync(
+const historical = JSON.parse(readFileSync(
   'docs/artifacts/soft-natural-textures/part5-import-report.json',
   'utf8',
 ));
+
+// The original art report predates retirement of the single brick.
+const REPORT = { ...historical, records: historical.records.filter(record => record.id !== 'brick') };
 
 const BOWS = ['bow', 'bow_pulling_0', 'bow_pulling_1', 'bow_pulling_2'];
 const BUCKETS = ['bucket', 'water_bucket', 'lava_bucket', 'milk_bucket'];
@@ -90,14 +93,14 @@ function leftOpaque(image, y) {
 }
 
 describe('soft natural texture pack part five', () => {
-  it('replaces exactly 41 item icons and the minecart UV', () => {
-    expect(PART5_ITEM_IDS).toHaveLength(41);
+  it('replaces exactly 40 item icons and the minecart UV', () => {
+    expect(PART5_ITEM_IDS).toHaveLength(40);
     expect(PART5_ENTITY_IDS).toEqual(['entity/minecart']);
-    expect(PART5_TARGETS).toHaveLength(42);
-    expect(new Set(PART5_TARGETS).size).toBe(42);
+    expect(PART5_TARGETS).toHaveLength(41);
+    expect(new Set(PART5_TARGETS).size).toBe(41);
     expect(PART5_TARGETS).not.toContain('entity/arrow');
     expect(PART5_TARGETS).not.toContain('entity/spectral_arrow');
-    expect(REPORT.integrated).toBe(42);
+    expect(PART5_TARGETS).not.toContain('brick');
     expect(REPORT.minecartAlphaPreserved).toBe(true);
     expect(REPORT.rendererUnchanged).toBe(true);
     expect(REPORT.records.map((record) => record.id)).toEqual([...PART5_TARGETS]);
@@ -179,7 +182,7 @@ describe('soft natural texture pack part five', () => {
   it('imports the same bytes on a second run', () => {
     const before = Object.fromEntries(REPORT.records.map((record) => [record.id, sha(record.output)]));
     const again = importSoftNaturalTexturesPart5();
-    expect(again.integrated).toBe(42);
+    expect(again.integrated).toBe(41);
     for (const record of again.records) {
       expect(record.sha256, record.id).toBe(before[record.id]);
       expect(sha(record.output), record.id).toBe(before[record.id]);

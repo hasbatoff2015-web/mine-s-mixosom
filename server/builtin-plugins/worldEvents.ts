@@ -12,7 +12,7 @@ import type { BuiltinPluginContext } from './context';
 const HELP = {
   name: 'world-events',
   title: 'World Events',
-  description: 'Ежедневные timed-ивенты. Первый тип — ивентовый сундук с мини-локацией.',
+  description: 'Ежедневные timed-ивенты. Первый тип — сундук события с мини-локацией.',
   commands: [
     { usage: '/events help', description: 'Показать справку' },
     { usage: '/events status', description: 'Статус текущего и следующего ивента' },
@@ -95,7 +95,7 @@ export function createWorldEventsPlugin(ctx: BuiltinPluginContext): Plugin {
         event.cancel();
         const player = api.getPlayer(event.playerId);
         const remain = Math.max(1, Math.ceil(manager.unlockRemainingMs() / 60_000));
-        player?.sendMessage(`Ивентовый сундук ещё закрыт. Откроется через ${remain} мин.`);
+        player?.sendMessage(`Сундук события ещё закрыт. Откроется через ${remain} мин.`);
       });
 
       api.registerCommand({

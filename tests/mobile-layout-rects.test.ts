@@ -934,15 +934,15 @@ describe('coarse mobile layout rects', () => {
         { id: 'announce', label: 'Объявление на сервер', available: true, detail: 'Раз в час', screen: 'donate-announce' as const },
         { id: 'nickcolor', label: 'Цвет ника', available: true, detail: 'PREMIUM', screen: 'donate-color' as const },
         { id: 'kits', label: 'Наборы', available: true, detail: 'Стартовые и ранговые наборы', screen: 'donate-kits' as const },
-        { id: 'pets', label: 'Питомцы', available: true, detail: 'Пчёлка и мини-крипер', screen: 'donate-pets' as const },
+        { id: 'pets', label: 'Питомцы', available: true, detail: 'Летучка и хрустальный подрывничек', screen: 'donate-pets' as const },
       ],
       kits: [
         { name: 'vip', label: 'Набор VIP', available: true, detail: 'Можно получить' },
         { name: 'titan', label: 'Набор TITAN с очень длинным названием', available: false, detail: 'Можно получить через 2 часа' },
       ],
       pets: [
-        { id: 'bee' as const, label: 'Пчёлка', available: true, summoned: false, actionLabel: 'Призвать пчёлку', detail: 'Летает рядом' },
-        { id: 'creeper' as const, label: 'Мини-крипер', available: false, summoned: false, actionLabel: 'Призвать', detail: 'Нужна привилегия TITAN' },
+        { id: 'bee' as const, label: 'Летучка', available: true, summoned: false, actionLabel: 'Призвать летучку', detail: 'Летает рядом' },
+        { id: 'creeper' as const, label: 'Хрустальный подрывничек', available: false, summoned: false, actionLabel: 'Призвать', detail: 'Нужна привилегия TITAN' },
       ],
       catalog: [{ title: 'VIP', detail: 'Дома 4' }, { title: 'PREMIUM', detail: 'Цвет ника' }, { title: 'BOSS', detail: 'Питомцы' }, { title: 'TITAN', detail: 'Телепорт' }],
       nickChoices: ['white', 'red', 'gold', 'green', 'aqua', 'blue', 'purple'],

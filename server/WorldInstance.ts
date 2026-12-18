@@ -1461,10 +1461,10 @@ export class WorldInstance {
       },
       spawnBoss: (position, arena) => {
         if (this.gameplay.mobs.entities.some((entry) => entry.kind === 'mega_zombie')) {
-          return { ok: false, message: 'Мега-зомби уже на арене.' };
+          return { ok: false, message: 'Титановый мутант уже на арене.' };
         }
         const resolved = resolveMegaZombieSpawn(this.world, position, arena);
-        if (!resolved.ok) return { ok: false, message: resolved.message ?? 'Не удалось создать Мега-зомби.' };
+        if (!resolved.ok) return { ok: false, message: resolved.message ?? 'Не удалось создать Титанового мутанта.' };
         const mob = this.gameplay.mobs.spawn('mega_zombie', { x: resolved.x, y: resolved.y, z: resolved.z }, {
           force: true,
           id: `${MEGA_ZOMBIE_ENTITY_ID_PREFIX}${megaZombieSerial}`,
@@ -1472,7 +1472,7 @@ export class WorldInstance {
           bossSpawn: position,
         });
         megaZombieSerial += 1;
-        if (!mob?.boss) return { ok: false, message: 'Не удалось создать Мега-зомби.' };
+        if (!mob?.boss) return { ok: false, message: 'Не удалось создать Титанового мутанта.' };
         mob.boss.arena = arena;
         mob.boss.configuredSpawn = { x: position.x, y: position.y, z: position.z };
         return { ok: true };
@@ -6647,7 +6647,7 @@ export class WorldInstance {
       worldgenVersion: 1,
       summary: {
         id: `${this.worldId}:nether`,
-        name: 'Ад',
+        name: 'Пекло',
         seed: this.seed,
         mode: 'survival',
         kind: 'server',
@@ -9430,7 +9430,7 @@ export class WorldInstance {
     const current = this.ownedCosmeticPets(player.id).filter((mob) => mob.alive && mob.kind === kind);
     if (player.cosmeticPet === selection && current.length >= 1) {
       this.removeCosmeticPetRuntime(player.id, current[0]!.id);
-      return ok(selection === 'bee' ? 'Пчела уже рядом.' : 'Мини-крипер уже рядом.');
+      return ok(selection === 'bee' ? 'Летучка уже рядом.' : 'Хрустальный подрывничек уже рядом.');
     }
     const spot = findCosmeticSpawnSpot(this.worldFor(player), player.controller.position, kind);
     if (!spot) return fail('Не удалось найти безопасное место для питомца.');
@@ -9442,7 +9442,7 @@ export class WorldInstance {
     player.cosmeticPet = selection;
     this.removeCosmeticPetRuntime(player.id, spawned.id);
     this.rememberCosmeticSelection(player);
-    return ok(selection === 'bee' ? 'Рядом появилась пчела.' : 'Рядом появился мини-крипер.');
+    return ok(selection === 'bee' ? 'Рядом появилась летучка.' : 'Рядом появился хрустальный подрывничек.');
   }
 
   private createReferralService(repository: ReferralRepository | undefined): ReferralService {
@@ -10016,7 +10016,7 @@ export class WorldInstance {
       aliases: ['petspawn'],
       permission: 'player',
       usage: '/spawnpet <bee|creeper|off>',
-      description: 'Призвать декоративную пчелу или мини-крипера',
+      description: 'Призвать декоративную летучку или хрустального подрывничка',
       execute: (args, sender) => {
         if (isConsoleSender(sender) || sender.kind !== 'player') {
           return fail('This command can only be used by a player.');

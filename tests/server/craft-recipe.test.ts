@@ -143,6 +143,27 @@ describe('craft_recipe protocol and authority', () => {
     expect(inv.serialize()).toEqual(done);
   });
 
+  it('uses the catalog costs for clay and brick blocks without a second payout', async () => {
+    const dir = await tempDir();
+    dirs.push(dir);
+    const world = new WorldInstance(testConfig(dir));
+    worlds.push(world);
+    await world.initialize();
+    const joined = world.join({ sink: new MemorySink(), name: 'Builder' });
+    if ('error' in joined) throw new Error(joined.error);
+    const { player } = joined;
+    const inv = player.inventory;
+    inv.clear();
+    inv.addItem('clay_ball', 6);
+    inv.addItem('cobblestone', 4);
+    for (const recipeId of ['clay', 'clay', 'bricks', 'bricks']) {
+      world.applyInventoryAction(player, { type: 'inventory_action', action: 'craft_recipe', recipeId });
+    }
+    expect(inv.count('bricks')).toBe(4);
+    expect(inv.count('clay')).toBe(1);
+    expect(inv.count('clay_ball') + inv.count('cobblestone')).toBe(0);
+  });
+
   it('rejects the old diamond recipe and charges exactly one table per request', async () => {
     const dir = await tempDir();
     dirs.push(dir);
