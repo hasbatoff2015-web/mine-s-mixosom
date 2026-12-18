@@ -213,16 +213,16 @@ describe('AuctionService', () => {
     expect(auction.queryBrowse().totalCount).toBe(0);
   });
 
-  it('buys atomically, pays the offline seller, and rejects a duplicate buy', async () => {
+  it.each(['diamond', 'mithrite_ingot'])('buys %s atomically, pays the offline seller, and rejects a duplicate buy', async (itemId) => {
     const { auction, economy } = await setup();
     economy.setBalance('buyer', 1_000, 'ADMIN_SET');
     const sellerInv = new Inventory();
-    fill(sellerInv, 'diamond', 3);
+    fill(sellerInv, itemId, 3);
     const created = syncAuction(auction.createListing('seller', 'Ada', sellerInv, 0, 3, 250));
     const buyerInv = new Inventory();
     const bought = auction.buyListing('buyer', 'Bob', buyerInv, created.listing!.listingId);
     expect(bought.ok).toBe(true);
-    expect(buyerInv.getSlot(0)).toEqual(createItemStack('diamond', 3));
+    expect(buyerInv.getSlot(0)).toEqual(createItemStack(itemId, 3));
     expect(sellerInv.getSlot(0)).toBeNull();
     expect(economy.getBalance('buyer')).toBe(750);
     expect(economy.getBalance('seller')).toBe(350);

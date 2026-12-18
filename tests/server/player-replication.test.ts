@@ -248,6 +248,24 @@ it('only enables the binary extension together with a supported stream and valid
     error: 'incompatible_build',
   });
 });
+it('adds and clears enchantment flags in binary deltas without changing item IDs', () => {
+  const viewer = binaryActor('Viewer', 0);
+  const player = binaryActor('Enchanter', 1);
+  const plain = { heldItemId: 'iron_sword', swingSeq: 0, hurtSeq: 0 };
+  const armor = { head: 'iron_helmet', chest: null, legs: null, feet: null };
+  for (const tick of [1, 2, 3]) {
+    const enchanted = tick === 2;
+    player.fields.presentation = enchanted ? { ...plain, heldEnchanted: true } : plain;
+    player.fields.equipment = enchanted
+      ? { ...armor, enchanted: { head: true, chest: false, legs: false, feet: false } }
+      : armor;
+    flush(tick, viewer, player);
+    const remote = viewer.read()!.players[1]!;
+    expect(remote.presentation).toEqual(player.fields.presentation);
+    expect(remote.equipment).toEqual(player.fields.equipment);
+  }
+});
+
 it('keeps state across idle frames, replaces slots, preserves counters and drops damaged frames atomically', () => {
   const a = binaryActor('Alice', 0),
     b = binaryActor('Bob', 1),

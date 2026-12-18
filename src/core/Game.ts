@@ -8,13 +8,21 @@ import {
   canHarvestBlock,
   getBlockDefinition,
   isSlabBlock,
-  miningProgressPerTick,
   miningToolFromItemId,
 } from '../blocks';
 import { aabbFromBody } from '../combat/fireSources';
 import { CombatSystem, PlayerArrowManager, completeMeleeAttack, flamingArrowBlockHit, resolvePlayerAttackTarget } from '../combat';
 import { DROPPED_ITEM_HEIGHT, DROPPED_ITEM_WIDTH } from '../entities/DroppedItemManager';
 import { pressurePlateActivationKeys, type PressureBody } from '../redstone/pressurePlates';
+import { deliverHarvestStacks } from '../enchanting/harvest';
+import {
+  enchantedMeleeDamage,
+  fireAspectIgniteTicks,
+  miningProgressForStack,
+  toolHasMagnetism,
+} from '../enchanting/effects';
+import { getItemEnchantment } from '../enchanting/metadata';
+import { tickEnchantGlint } from '../rendering/EnchantedGlint';
 import {
   ChatLog,
   PLAYER_CHAT_NAME,
@@ -1954,7 +1962,8 @@ export class Game {
           parseNetworkItemStacks(message.craftSlots),
         );
         const openKind = this.ui.openContainerKind();
-        if ((openKind === 'invsee' || openKind === 'invsee-op') && message.window?.kind === 'inventory') {
+        if ((openKind === 'invsee' || openKind === 'invsee-op' || openKind === 'enchanting-table')
+          && message.window?.kind === 'inventory') {
           this.closeInventoryAndResumeLook();
         } else if (
           shouldOpenOnlineContainer(message.window?.kind, this.ui.isInventoryOpen())
@@ -2059,7 +2068,8 @@ export class Game {
       ? (worldBlock === BlockId.EventChest ? BlockId.EventChest : BlockId.Chest)
       : kind === 'portal-chest' ? BlockId.PortalChest
         : kind === 'furnace' ? BlockId.Furnace
-          : BlockId.CraftingTable;
+          : kind === 'enchanting-table' ? BlockId.EnchantingTable
+            : BlockId.CraftingTable;
     this.openBlockInventory(kind, {
       x, y, z,
       block,
@@ -4216,10 +4226,9 @@ export class Game {
       parked: options?.parked,
     };
     this.canvas.dataset.hotbar = String(this.session.selectedSlot);
-    this.firstPerson?.setHeldItems(
-      inventory.getSlot(this.session.selectedSlot)?.itemId,
-    );
-    playerVisual.setHeldItem(inventory.getSlot(this.session.selectedSlot)?.itemId);
+    const startingHeld = inventory.getSlot(this.session.selectedSlot);
+    this.firstPerson?.setHeldItems(startingHeld?.itemId, getItemEnchantment(startingHeld) !== undefined);
+    playerVisual.setHeldItem(startingHeld?.itemId, getItemEnchantment(startingHeld) !== undefined);
     this.deathShown = false;
     this.onlineRespawnPending = false;
     this.syncLocalRenderFromPlayer();
@@ -4970,6 +4979,7 @@ export class Game {
 
   /** Close the inventory modal and restore desktop mouse-look. */
   private closeInventoryAndResumeLook(): void {
+    this.openContainerCell = undefined;
     this.closeOpenChestAudio();
     this.session?.worldRenderer.setOpenChest(undefined);
     if (this.session?.online) {
@@ -5108,6 +5118,15 @@ export class Game {
     }
   }
 
+  private openContainerCell?: { kind: string; x: number; y: number; z: number };
+
+  private closeEnchantingTableIfGone(session: GameSession): void {
+    const cell = this.openContainerCell;
+    if (cell?.kind !== 'enchanting-table' || !this.ui.isInventoryOpen() || this.ui.openContainerKind() !== cell.kind) return;
+    if (session.world.getBlock(cell.x, cell.y, cell.z, false) === BlockId.EnchantingTable) return;
+    this.closeInventoryAndResumeLook();
+  }
+
   private openBlockInventory(kind: Exclude<ContainerKind, 'inventory'>, hit: VoxelHit, detached = false): void {
     const session = this.session!;
     if (this.lifecycle.state !== 'PLAYING') return;
@@ -5120,6 +5139,7 @@ export class Game {
       }
       session.worldRenderer.setOpenChest(key);
     }
+    this.openContainerCell = { kind, x: hit.x, y: hit.y, z: hit.z };
     this.ui.openInventory({
       inventory: session.inventory,
       mode: session.summary.mode,
@@ -5856,8 +5876,8 @@ export class Game {
       ));
     }
     this.syncLocalCombatUse(session, selected?.itemId, handsAllowed);
-    this.firstPerson?.setHeldItems(selected?.itemId);
-    session.playerVisual.setHeldItem(selected?.itemId);
+    this.firstPerson?.setHeldItems(selected?.itemId, getItemEnchantment(selected) !== undefined);
+    session.playerVisual.setHeldItem(selected?.itemId, getItemEnchantment(selected) !== undefined);
     if (handsAllowed) this.updateTargetAndActions();
     else {
       this.meleeClicks.clear();
@@ -5951,6 +5971,7 @@ export class Game {
     const aborted = tickGameplayKernel({
       tickWorld: () => {
         session.world.tick();
+        this.closeEnchantingTableIfGone(session);
         this.processDetachedBlocks();
       },
       tickFarming: () => {
@@ -5975,7 +5996,7 @@ export class Game {
         }
         const selected = this.selectedStack();
         this.syncLocalCombatUse(session, selected?.itemId, handsAllowed);
-        this.firstPerson?.setHeldItems(selected?.itemId);
+        this.firstPerson?.setHeldItems(selected?.itemId, getItemEnchantment(selected) !== undefined);
         simMark = this.addSimPart('combat', simMark);
         const drawingBow = session.bowUseTicks > 0;
         const movement = movementDuringItemUse(
@@ -6492,7 +6513,8 @@ export class Game {
             attackerYaw: session.player.yaw,
           });
           const godSwordHit = stack?.itemId === ItemId.GodSword;
-          const accepted = session.mobs.damage(mobTarget.mob, godSwordHit ? Math.max(result.damage, 1) : result.damage, {
+          const dealt = enchantedMeleeDamage(result.damage, stack);
+          const accepted = session.mobs.damage(mobTarget.mob, godSwordHit ? Math.max(dealt, 1) : dealt, {
             source: 'player',
             attackerPosition: session.player.position,
             attackerYaw: result.attackerYaw,
@@ -6500,6 +6522,10 @@ export class Game {
             attackerId: LOCAL_PLAYER_FOCUS_ID,
             ...(godSwordHit && mobTarget.mob.kind === 'mega_zombie' ? { lethal: true } : {}),
           });
+          if (accepted) {
+            const igniteTicks = fireAspectIgniteTicks(stack);
+            if (igniteTicks > 0) mobTarget.mob.fireTicks = Math.max(mobTarget.mob.fireTicks, igniteTicks);
+          }
           completeMeleeAttack(result, accepted, session.player);
           if (accepted && session.summary.mode === 'survival') {
             if (stack && result.profile.durabilityCost > 0) {
@@ -6616,7 +6642,7 @@ export class Game {
   }
 
   private miningDelta(definition: ReturnType<typeof getBlockDefinition>, tool: ItemStack | null): number {
-    return miningProgressPerTick(definition, miningToolFromItemId(tool?.itemId));
+    return miningProgressForStack(definition, tool);
   }
 
   private onlineMiningHit(session: GameSession): VoxelHit | undefined {
@@ -6712,35 +6738,30 @@ export class Game {
     this.firstPerson?.swing();
 
     if (session.summary.mode === 'survival') {
+      const origin = new THREE.Vector3(hit.x + 0.5, hit.y + 0.3, hit.z + 0.5);
+      const stacks: ItemStack[] = [];
       const paintingDrop = collectiblePaintingDroppedStack(hit.block, blockState);
-      if (paintingDrop) {
-        this.spawnDroppedStack(
-          paintingDrop,
-          new THREE.Vector3(hit.x + 0.5, hit.y + 0.3, hit.z + 0.5),
-        );
-      } else {
+      if (paintingDrop) stacks.push(paintingDrop);
+      else {
         const farmingDrops = enchantmentFlowerDrops(hit.block, blockState, this.simRandom)
           ?? farmingDropsForBlock(hit.block, blockState, this.simRandom);
         if (farmingDrops !== undefined && harvestable) {
-          for (const drop of farmingDrops) if (drop.count > 0) this.spawnDroppedStack(
-            createItemStack(drop.item, drop.count),
-            new THREE.Vector3(hit.x + 0.5, hit.y + 0.3, hit.z + 0.5),
-          );
-        } else {
-          const drop = definition.drop;
-          if (drop && harvestable) {
-            const doubleSlab = isSlabBlock(hit.block) && defaultSlabType(blockState) === 'double';
-            for (const rolled of rollBrokenBlockDrops(drop, this.simRandom)) {
-              const count = doubleSlab && rolled.item === drop.item ? rolled.count * 2 : rolled.count;
-              if (count > 0) this.spawnDroppedStack(
-                createItemStack(rolled.item, count),
-                new THREE.Vector3(hit.x + 0.5, hit.y + 0.3, hit.z + 0.5),
-              );
-            }
+          for (const drop of farmingDrops) if (drop.count > 0) stacks.push(createItemStack(drop.item, drop.count));
+        } else if (definition.drop && harvestable) {
+          const doubleSlab = isSlabBlock(hit.block) && defaultSlabType(blockState) === 'double';
+          for (const rolled of rollBrokenBlockDrops(definition.drop, this.simRandom)) {
+            const count = doubleSlab && rolled.item === definition.drop.item ? rolled.count * 2 : rolled.count;
+            if (count > 0) stacks.push(createItemStack(rolled.item, count));
           }
-          if (harvestable) this.dropLeafApple(session, hit);
         }
+        if (harvestable) stacks.push(...this.leafAppleStacks(session, hit));
       }
+      deliverHarvestStacks(stacks, {
+        magnetism: toolHasMagnetism(toolStack),
+        authorize: (stack) => stack,
+        insert: (stack) => session.inventory.add(stack),
+        spawn: (stack) => { this.spawnDroppedStack(stack, origin.clone()); },
+      });
       if (toolStack && losesDurabilityWhenBreakingBlocks(item)) {
         session.inventory.setSlot(session.selectedSlot, damageItem(toolStack, 1));
       }
@@ -6749,15 +6770,12 @@ export class Game {
     this.releaseBlockEntityContents(hit);
   }
 
-  private dropLeafApple(session: GameSession, hit: VoxelHit): void {
-    if (!isLeafBlock(hit.block)) return;
+  private leafAppleStacks(session: GameSession, hit: VoxelHit): ItemStack[] {
+    if (!isLeafBlock(hit.block)) return [];
     const award = applesForBrokenLeaves(session.leafBreaksTowardApple, 1);
     session.leafBreaksTowardApple = award.next;
-    if (award.apples <= 0) return;
-    this.spawnDroppedStack(
-      createItemStack(ItemId.Apple, award.apples),
-      new THREE.Vector3(hit.x + 0.5, hit.y + 0.3, hit.z + 0.5),
-    );
+    if (award.apples <= 0) return [];
+    return [createItemStack(ItemId.Apple, award.apples)];
   }
 
   private breakMinecart(cart: MinecartEntity): void {
@@ -7829,6 +7847,7 @@ export class Game {
     this.claimBoundaries?.update(now);
     this.worldBorderRenderer?.update(this.camera.position.x, this.camera.position.z);
     this.renderer.info.reset();
+    tickEnchantGlint(this.renderDeltaSeconds);
     this.renderer.render(this.scene, this.camera);
     if (session?.online && !session.survival.dead && !session.restingBed && !this.emotes?.blocksPrimaryHand
       && playerGameplayAllowed(this.lifecycle.state, this.ui.isBlockingOverlay()) && !document.hidden) {

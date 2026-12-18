@@ -4,6 +4,7 @@ import type { PlayerEquipmentState, PlayerSnapshot, RemotePlayerInfo } from '../
 import {
   IDLE_PLAYER_PRESENTATION,
   REMOTE_ACTION_STALE_MS,
+  armorEnchantmentFlags,
   presentationHurtSeq,
   type PlayerPresentationState,
 } from '../../shared/playerPresentation';
@@ -78,6 +79,22 @@ interface PendingRemoteSwing {
 const MAX_PENDING_REMOTE_EVENTS = 16;
 const TICK_DURATION_MS = 50;
 
+function remoteArmorEquipment(snapshot: {
+  readonly equipment?: PlayerEquipmentState;
+  readonly presentation?: PlayerPresentationState;
+}): PlayerEquipmentState {
+  const presented = snapshot.presentation?.armor;
+  const equipment = snapshot.equipment ?? {
+    head: presented?.head ?? null,
+    chest: presented?.chest ?? null,
+    legs: presented?.legs ?? null,
+    feet: presented?.feet ?? null,
+  };
+  if (equipment.enchanted) return equipment;
+  if (!presented?.enchanted) return equipment;
+  return { ...equipment, enchanted: armorEnchantmentFlags(presented) };
+}
+
 export class RemotePlayerView {
   readonly group = new THREE.Group();
   readonly visual: PlayerVisual;
@@ -108,6 +125,7 @@ export class RemotePlayerView {
   private readonly pendingPresentation: Array<{
     tick: number;
     held?: string;
+    heldEnchanted: boolean;
     offhand?: string;
     knocked: boolean;
     armor: PlayerEquipmentState;
@@ -182,9 +200,9 @@ export class RemotePlayerView {
     this.emoteId = isEmoteId(this.presentation.emote) ? this.presentation.emote : null;
     this.emoteSeq = this.presentation.emoteSeq ?? 0;
     this.emoteElapsed = 0;
-    this.visual.setHeldItem(this.presentation.heldItemId ?? undefined);
+    this.visual.setHeldItem(this.presentation.heldItemId ?? undefined, this.presentation.heldEnchanted === true);
     this.visual.setOffhandItem(this.presentation.offhandItemId ?? undefined);
-    this.visual.setArmor(info.equipment ?? EMPTY_PLAYER_EQUIPMENT);
+    this.visual.setArmor(remoteArmorEquipment(info));
     this.seated = Boolean('ridingEntityId' in info && info.ridingEntityId);
     this.nameplate.setIdentity(info.name, info.health ?? this.nameplate.health, nameplateStyleFrom(info.nameStyle));
     this.chatBubble.clear();
@@ -243,7 +261,7 @@ export class RemotePlayerView {
     }
     if (!due) return;
     this.knocked = due.knocked;
-    this.visual.setHeldItem(due.held);
+    this.visual.setHeldItem(due.held, due.heldEnchanted);
     this.visual.setOffhandItem(due.offhand);
     this.visual.setArmor(due.armor);
   }
@@ -367,16 +385,17 @@ export class RemotePlayerView {
       }
       : next;
     const heldNow = this.presentation.heldItemId ?? undefined;
+    const heldEnchanted = this.presentation.heldEnchanted === true;
     const offhandNow = this.presentation.offhandItemId ?? undefined;
-    const armorNow = dead ? EMPTY_PLAYER_EQUIPMENT : snapshot.equipment ?? EMPTY_PLAYER_EQUIPMENT;
+    const armorNow = dead ? EMPTY_PLAYER_EQUIPMENT : remoteArmorEquipment(snapshot);
     if (deferToRenderTimeline) {
       if (this.pendingPresentation.length >= MAX_PENDING_REMOTE_EVENTS) this.pendingPresentation.shift();
       this.pendingPresentation.push({
-        tick, held: heldNow, offhand: offhandNow, knocked: knockedNow, armor: armorNow,
+        tick, held: heldNow, heldEnchanted, offhand: offhandNow, knocked: knockedNow, armor: armorNow,
       });
     } else {
       this.knocked = knockedNow;
-      this.visual.setHeldItem(heldNow);
+      this.visual.setHeldItem(heldNow, heldEnchanted);
       this.visual.setOffhandItem(offhandNow);
       this.visual.setArmor(armorNow);
     }

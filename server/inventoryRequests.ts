@@ -6,7 +6,7 @@ export const INVENTORY_REQUEST_LIMIT = 256;
 const MUTATING_INVENTORY_ACTIONS = new Set([
   'click', 'drop_selected', 'drop_cursor', 'drop_slot', 'move_stack', 'split_stack',
   'hotbar_swap', 'offhand_swap', 'collect_matching', 'drag_distribute', 'quick_move_matching',
-  'recipe', 'craft_recipe',
+  'recipe', 'craft_recipe', 'enchant',
 ]);
 
 export function isMutatingInventoryAction(action: ClientInventoryActionMessage): boolean {
@@ -62,6 +62,7 @@ export function inventoryIntentHash(action: ClientInventoryActionMessage): strin
     y: action.y ?? null,
     z: action.z ?? null,
     recipeId: action.recipeId ?? null,
+    enchantment: action.enchantment ?? null,
     expectedInventoryRevision: action.expectedInventoryRevision ?? null,
     expectedContainerRevision: action.expectedContainerRevision ?? null,
   });

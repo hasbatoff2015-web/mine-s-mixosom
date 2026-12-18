@@ -34,7 +34,6 @@ import {
   ensureItemInstanceId,
   readItemInstanceId,
   normalizePortalChestSlots,
-  playerEquipmentFromInventory,
   type ItemStack,
   type PortalChestInventory,
 } from '../src/inventory';
@@ -43,6 +42,7 @@ import { readInvseeSlots, writeInvseeSlots } from './services/invsee';
 import { isKnownItemId, ItemId, readBookContent, sanitizeBookDraft, tryGetItemDefinition, writeBookInSlot } from '../src/items';
 import { emoteDurationTicks, emoteMovementInterrupts } from '../shared/emotes';
 import type { EmoteId } from '../shared/emotes';
+import { getItemEnchantment } from '../src/enchanting/metadata';
 import { equippedArmorFromInventory, type PlayerPresentationState } from '../shared/playerPresentation';
 import { PlayerController } from '../src/player';
 import { manualJumpLevel } from '../src/player/creativeFlight';
@@ -157,7 +157,7 @@ import {
   inventoryIntentHash,
   isMutatingInventoryAction,
 } from './inventoryRequests';
-import { clearCarryState, loadCarryState } from './carryState';
+import { clearCarryState, loadCarryState, replaceCarryState } from './carryState';
 import { isRetiredItem, migrateLegacyStack } from '../src/inventory/legacyItems';
 import { isSharedWorldChestBlock } from '../src/inventory/portalChest';
 import { AdminInspectionService, type AdminPlayerSnapshot } from './admin/inspection';
@@ -577,13 +577,15 @@ export class ServerPlayer implements GameplayPlayer {
 
   presentation(): PlayerPresentationState {
     const alive = this.connected && !this.survival.dead;
-    const heldItemId = this.inventory.getSlot(this.selectedSlot)?.itemId ?? null;
+    const heldStack = this.inventory.getSlot(this.selectedSlot);
+    const heldItemId = heldStack?.itemId ?? null;
     const target = this.miningTarget;
     return {
       mining: alive && target?.blockId !== undefined && this.miningProgress < 1
         ? { ...target, blockId: target.blockId, progress: Math.max(0, this.miningProgress) }
         : null,
       heldItemId,
+      ...(getItemEnchantment(heldStack) ? { heldEnchanted: true } : {}),
       offhandItemId: this.inventory.offhand?.itemId ?? null,
       bowCharge: alive && heldItemId === ItemId.Bow && this.bowUseTicks > 0
         ? this.combat.bowCharge(this.bowUseTicks).power : 0,
@@ -603,6 +605,7 @@ export class ServerPlayer implements GameplayPlayer {
     const position = this.controller.position;
     const velocity = this.controller.velocity;
     const nameStyle = sanitizePlayerNameStyle(this.nameStyleProvider?.());
+    const presentation = this.presentation();
     return {
       id: this.id,
       name: this.name,
@@ -620,8 +623,8 @@ export class ServerPlayer implements GameplayPlayer {
       sprinting: this.controller.sprinting,
       onGround: this.controller.onGround,
       selectedSlot: this.selectedSlot,
-      presentation: this.presentation(),
-      equipment: playerEquipmentFromInventory(this.inventory),
+      presentation,
+      equipment: presentation.armor,
       invisible: this.survival.invisible,
       onFire: this.survival.isOnFire,
       hunger: this.survival.hunger,
@@ -4547,8 +4550,9 @@ export class WorldInstance {
     this.broadcast({ type: 'player_left', playerId: player.id }, playerId);
     this.broadcast({ type: 'status', online: this.onlineCount(), maxPlayers: this.config.maxPlayers });
     this.notifyFriendsOfPresence(player, 'left');
+    this.settleEnchantingInput(player);
     if (persist) {
-      this.storedPlayers[player.id] = this.toStored(player);
+      this.storedPlayers[player.id] = this.durablePlayerRecord(player);
       this.dirty = true;
     }
   }
@@ -5017,6 +5021,16 @@ export class WorldInstance {
       this.flushPlayerInventory(player);
       return;
     }
+    if (action.action === 'open' && action.kind === 'enchanting-table'
+      && !this.enchantingOpenAllowed(player, action.x, action.y, action.z)) {
+      this.flushPlayerInventory(player);
+      return;
+    }
+    if ((action.action === 'enchant' || this.isEnchantResultTake(player, action))
+      && !this.enchantingTableInReach(player)) {
+      this.flushPlayerInventory(player);
+      return;
+    }
     if (action.action === 'open' && (action.kind === 'invsee' || action.kind === 'invsee-op')) {
       this.flushPlayerInventory(player, true);
       return;
@@ -5075,8 +5089,54 @@ export class WorldInstance {
    * A chest or furnace window whose block is gone must not recreate container
    * state. The player returns to the inventory window and stays connected.
    */
+  private enchantingOpenAllowed(
+    player: ServerPlayer,
+    x: number | undefined,
+    y: number | undefined,
+    z: number | undefined,
+  ): boolean {
+    if (player.gamemode === 'spectator') return false;
+    if (x === undefined || y === undefined || z === undefined) return false;
+    if (this.worldFor(player).getBlock(x, y, z) !== BlockId.EnchantingTable) return false;
+    return this.gp(player).blockWithinReach(player, x, y, z);
+  }
+
+  private enchantingTableInReach(player: ServerPlayer): boolean {
+    const window = player.window;
+    return window.kind === 'enchanting-table'
+      && this.enchantingOpenAllowed(player, window.x, window.y, window.z);
+  }
+
+  private isEnchantResultTake(player: ServerPlayer, action: ClientInventoryActionMessage): boolean {
+    return player.window.kind === 'enchanting-table'
+      && action.action === 'click'
+      && action.key === 'result';
+  }
+
+  private returnEnchantingInput(player: ServerPlayer): void {
+    const gameplay = this.gp(player);
+    for (const stack of player.craftSlots) {
+      if (!stack) continue;
+      const remainder = player.inventory.add(stack);
+      if (remainder) gameplay.dropFromPlayer(player, remainder);
+    }
+    replaceCarryState(player, player.cursor, [null, null]);
+    player.inventoryDirty = true;
+  }
+
   private abandonDestroyedContainer(player: ServerPlayer): boolean {
     const window = player.window;
+    if (window.kind === 'enchanting-table') {
+      if (window.x === undefined || window.y === undefined || window.z === undefined) {
+        this.returnEnchantingInput(player);
+        player.window = { kind: 'inventory' };
+        return true;
+      }
+      if (this.worldFor(player).getBlock(window.x, window.y, window.z) === BlockId.EnchantingTable) return false;
+      this.returnEnchantingInput(player);
+      player.window = { kind: 'inventory' };
+      return true;
+    }
     if (window.kind !== 'chest' && window.kind !== 'furnace') return false;
     if (window.x === undefined || window.y === undefined || window.z === undefined) return false;
     const block = this.worldFor(player).getBlock(window.x, window.y, window.z);
@@ -7106,6 +7166,9 @@ export class WorldInstance {
         });
         this.flushHealthIfDeadThenRespawn(player);
       }
+      if (player.window.kind === 'enchanting-table' && this.abandonDestroyedContainer(player)) {
+        this.flushPlayerInventory(player);
+      }
       if (shouldKeepMiningLock({
         mining: input.mining,
         appliedCommandSeq: player.appliedCommandSeq,
@@ -7383,7 +7446,8 @@ export class WorldInstance {
       if (player.connected) continue;
       if (now - player.disconnectedAt < 5 * 60_000) continue;
       this.tokens.delete(player.sessionToken);
-      this.storedPlayers[player.id] = this.toStored(player);
+      this.settleEnchantingInput(player);
+      this.storedPlayers[player.id] = this.durablePlayerRecord(player);
       this.playerRules.forget(player.id);
       this.players.delete(player.id);
     }
@@ -8631,13 +8695,42 @@ export class WorldInstance {
     return { ...withoutPending, inventory: copy.serialize() };
   }
 
-  /** Offer and buyer-window stacks that are not yet covered by a durable receipt. */
+  /**
+   * Moves the enchanting input into the live inventory, or into heldReturns
+   * when the inventory cannot take it, then clears the slot. One synchronous
+   * handoff, so a later `toStored` cannot drop the stack or save it twice.
+   */
+  private settleEnchantingInput(player: ServerPlayer): void {
+    if (player.window.kind !== 'enchanting-table') return;
+    const pending = player.craftSlots
+      .filter((stack): stack is ItemStack => stack !== null)
+      .map((stack) => cloneStack(stack)!);
+    if (pending.length === 0) {
+      player.craftSlots = player.craftSlots.map(() => null);
+      return;
+    }
+    const copy = player.inventory.clone();
+    const fits = pending.every((stack) => copy.add(cloneStack(stack)!) === null);
+    if (fits) player.inventory.restore(copy.serialize());
+    else {
+      for (const stack of pending) player.heldReturns.push(cloneStack(stack)!);
+    }
+    player.craftSlots = player.craftSlots.map(() => null);
+    player.window = { kind: 'inventory' };
+  }
+
+  /** Offer, buyer, and enchanting-table stacks that are not yet in the inventory save. */
   private unsavedWindowStacks(player: ServerPlayer): ItemStack[] {
     const stacks: ItemStack[] = [];
     const buyerSlot = this.buyer.unsavedTradeSlot(player.id);
     if (buyerSlot) stacks.push(cloneStack(buyerSlot)!);
     for (const stack of this.trade.unsavedOfferStacks(player.id, player.settlementReceipts)) {
       stacks.push(cloneStack(stack)!);
+    }
+    if (player.window.kind === 'enchanting-table') {
+      for (const stack of player.craftSlots) {
+        if (stack) stacks.push(cloneStack(stack)!);
+      }
     }
     return stacks;
   }

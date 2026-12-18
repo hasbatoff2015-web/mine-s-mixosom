@@ -6,6 +6,7 @@ export const MONITORED_RESOURCE_IDS = [
   ItemId.GoldIngot,
   ItemId.RubyIngot,
   ItemId.TitaniumIngot,
+  ItemId.MithriteIngot,
   ItemId.IronIngot,
 ] as const;
 
@@ -23,6 +24,7 @@ export function emptyResourceCounts(): Record<MonitoredResourceId, number> {
     [ItemId.GoldIngot]: 0,
     [ItemId.RubyIngot]: 0,
     [ItemId.TitaniumIngot]: 0,
+    [ItemId.MithriteIngot]: 0,
     [ItemId.IronIngot]: 0,
   };
 }

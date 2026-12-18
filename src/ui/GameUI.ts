@@ -8,7 +8,8 @@ import {
 } from '../inventory';
 import { creativeCatalogItems, getItemDefinition, tryGetItemDefinition, readBookContent, sanitizeBookDraft, MAX_BOOK_PAGES, type BookContent } from '../items';
 import { AUCTION_CATEGORIES, auctionSorts, formatAuctionUnitPrice } from '../items/auctionCategories';
-import { applyInventoryUiAction, type InventoryUiState } from '../inventory/inventoryUiAction';
+import { applyInventoryUiAction, craftSlotCount, type InventoryUiState } from '../inventory/inventoryUiAction';
+import { enchantmentTooltipHint, enchantPanelView, getItemEnchantment } from '../enchanting';
 import { stampInventoryIntent } from '../net/inventoryIntent';
 import { referralIntentCode, referralLinkFromApp, settleReferralIntent } from '../yandex/referralIntent';
 import { itemMergeIdentity, itemStackSignature, quickMoveMatchingSourceKeys, splitDestinationIndex } from '../inventory/inventoryActions';
@@ -362,7 +363,7 @@ export interface HudState {
 export interface InventoryContext {
   inventory: Inventory;
   mode: GameMode;
-  kind: 'inventory' | 'crafting-table' | 'chest' | 'furnace' | 'portal-chest' | 'invsee' | 'invsee-op';
+  kind: 'inventory' | 'crafting-table' | 'chest' | 'furnace' | 'portal-chest' | 'invsee' | 'invsee-op' | 'enchanting-table';
   chest?: ChestState;
   furnace?: FurnaceState;
   containerTitle?: string;
@@ -470,6 +471,7 @@ export class GameUI {
   private craftSlots: Array<ItemStack | null> = [];
   private craftVariant = 0;
   private craftInventoryRevision = -1;
+  private enchantOfferIndex: number | null = null;
   private craftMenuOpen = false;
   private craftSearch = '';
   private craftSelectedId = '';
@@ -2166,7 +2168,8 @@ export class GameUI {
     this.craftMenuOpen = context.kind === 'crafting-table';
     this.craftSearch = '';
     this.craftSelectedId = '';
-    this.craftSlots = Array.from({ length: context.kind === 'crafting-table' ? 9 : 4 }, () => null);
+    this.enchantOfferIndex = null;
+    this.craftSlots = Array.from({ length: craftSlotCount(context.kind) }, () => null);
     this.renderInventory();
     this.setControlsSuppressed(true);
   }
@@ -2190,6 +2193,7 @@ export class GameUI {
     this.craftSelectedId = '';
     this.cursorStack = null;
     this.craftSlots = [];
+    this.enchantOfferIndex = null;
     this.releaseOverlay();
   }
 
@@ -3408,6 +3412,7 @@ export class GameUI {
         <div class="mc-grid mc-grid-9">${slots.map((slot, index) => this.slotHtml(slot, `container-${index}`)).join('')}</div>`;
     }
     if (context.kind === 'furnace') return this.furnaceHtml(context.furnace!);
+    if (context.kind === 'enchanting-table') return this.enchantingHtml(context);
     return `<div class="mc-label">${CONTAINER_STRINGS.inventory}</div>
       <div class="mc-craft-row">
         ${this.equipmentColumnHtml(context)}
@@ -3494,6 +3499,7 @@ export class GameUI {
       const item = creativeCatalogItems()[parsed.index];
       return item ? createItemStack(item.id, 1) : null;
     }
+    if (parsed.kind === 'result' && context.kind === 'enchanting-table') return this.craftSlots[1] ?? null;
     return null;
   }
 
@@ -3550,6 +3556,36 @@ export class GameUI {
 
   private onInventoryPointerDown(event: PointerEvent, context: InventoryContext): void {
     const target = event.target instanceof Element ? event.target : null;
+    const enchantOffer = target?.closest<HTMLElement>('[data-enchant-offer]');
+    if (enchantOffer && context.kind === 'enchanting-table') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.craftSlots[1] || getItemEnchantment(this.craftSlots[0] ?? null)) return;
+      const index = Number(enchantOffer.dataset.enchantOffer);
+      this.enchantOfferIndex = Number.isInteger(index) ? index : null;
+      this.renderInventory();
+      return;
+    }
+    const enchantConfirm = target?.closest<HTMLButtonElement>('[data-enchant-confirm]');
+    if (enchantConfirm && context.kind === 'enchanting-table') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (enchantConfirm.disabled || this.enchantOfferIndex === null || this.craftSlots[1]) return;
+      const input = this.craftSlots[0] ?? null;
+      const view = enchantPanelView({
+        stack: input,
+        inventory: context.inventory,
+        selectedIndex: this.enchantOfferIndex,
+        gamemode: context.mode,
+      });
+      if (!view.canConfirm || !view.selectedId) return;
+      this.submitInventoryAction({
+        type: 'inventory_action',
+        action: 'enchant',
+        enchantment: view.selectedId,
+      });
+      return;
+    }
     if (this.amountDialog) {
       if (!target?.closest('[data-amount-dialog]')) {
         event.preventDefault();
@@ -4144,6 +4180,61 @@ export class GameUI {
     return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   }
 
+  private enchantingHtml(context: InventoryContext): string {
+    const input = this.craftSlots[0] ?? null;
+    const output = this.craftSlots[1] ?? null;
+    const inputId = input ? `${input.itemId}:${getItemEnchantment(input) ?? ''}` : '';
+    if (this.enchantOfferIndex !== null && this.enchantBoundItem !== inputId) this.enchantOfferIndex = null;
+    this.enchantBoundItem = inputId;
+    const view = enchantPanelView({
+      stack: output ? null : input,
+      inventory: context.inventory,
+      selectedIndex: output ? null : this.enchantOfferIndex,
+      gamemode: context.mode,
+    });
+    const shardClass = view.shardsShort ? ' short' : '';
+    const flowerClass = view.flowersShort ? ' short' : '';
+    const cost = output
+      ? `<div class="mc-enchant-cost"><span class="mc-enchant-price">${CONTAINER_STRINGS.enchantTake}</span></div>`
+      : view.message
+      ? `<div class="mc-enchant-cost"><span class="mc-enchant-price short">${view.message}</span></div>`
+      : view.selectedId
+        ? `<div class="mc-enchant-cost">
+          <span class="mc-enchant-price${shardClass}"><img src="${this.itemIcon('enchantment_shard')}" alt="" />${view.shardCost}</span>
+          <span class="mc-enchant-price${flowerClass}"><img src="${this.itemIcon('enchantment_flower')}" alt="" />${view.flowerCost}</span>
+        </div>`
+        : `<div class="mc-enchant-cost"><span class="mc-enchant-price muted">Выберите зачарование</span></div>`;
+    const offers = output ? '' : view.offers.map((offer, index) => `<button type="button" class="mc-enchant-offer${offer.selected ? ' selected' : ''}" data-enchant-offer="${index}">
+        <strong>${offer.name}</strong>
+        <span>${offer.description}</span>
+        <em><img src="${this.itemIcon('enchantment_shard')}" alt="" />${offer.shards}<img src="${this.itemIcon('enchantment_flower')}" alt="" />${offer.flowers}</em>
+      </button>`).join('');
+    const outputHtml = output
+      ? this.slotHtml(output, 'result')
+      : (view.preview ? this.enchantPreviewHtml(view.preview) : '');
+    return `<div class="mc-enchant">
+      <div class="mc-label">${CONTAINER_STRINGS.enchanting}</div>
+      <div class="mc-enchant-input">${this.slotHtml(input, 'craft-0')}</div>
+      <div class="mc-enchant-arrow" aria-hidden="true"></div>
+      <div class="mc-enchant-output">${outputHtml}</div>
+      ${cost}
+      <button type="button" class="mc-enchant-confirm" data-enchant-confirm ${!output && view.canConfirm ? '' : 'disabled'}>${CONTAINER_STRINGS.enchant}</button>
+      <div class="mc-enchant-offers">${offers}</div>
+    </div>`;
+  }
+
+  private enchantBoundItem = '';
+
+  private enchantPreviewHtml(stack: ItemStack): string {
+    const enchantment = getItemEnchantment(stack);
+    const glint = enchantment ? this.enchantGlintHtml(stack.itemId) : '';
+    return `<div class="mc-enchant-preview"${this.itemHoverAttrs(
+      stack.itemId,
+      undefined,
+      enchantment ? enchantmentTooltipHint(enchantment) : undefined,
+    )}><img src="${this.itemIcon(stack.itemId)}" alt="" />${glint}</div>`;
+  }
+
   private furnaceHtml(furnace: FurnaceState): string {
     const burn = furnaceBurnRatio(furnace);
     const cook = furnaceCookRatio(furnace);
@@ -4168,10 +4259,12 @@ export class GameUI {
   ): string {
     const definition = stack ? getItemDefinition(stack.itemId) : undefined;
     const durability = slotDurabilityBarHtml(stack);
+    const enchantment = getItemEnchantment(stack);
     const sig = slotStateSignature({
       itemId: stack?.itemId,
       count: stack?.count,
       durability: stack?.durability,
+      enchantment,
       selected,
     });
     const armor = armorSlotKind(key);
@@ -4182,16 +4275,28 @@ export class GameUI {
     }
     const hover = tooltip
       ? itemHoverAttributeString(tooltip, stack.itemId, (value) => this.escape(value), hint, layout)
-      : this.itemHoverAttrs(stack.itemId, definition!.name);
-    return `<button class="slot mc-slot${selected ? ' selected' : ''}" data-slot="${key}" data-sig="${sig}"${armorAttr}${offhandAttr} data-index="${key.startsWith('hotbar-') ? key.slice(7) : ''}"${hover}><img src="${this.itemIcon(stack.itemId)}" alt="" draggable="false" />${stack.count > 1 ? `<span class="count">${stack.count}</span>` : ''}${durability}</button>`;
+      : this.itemHoverAttrs(
+        stack.itemId,
+        definition!.name,
+        enchantment ? enchantmentTooltipHint(enchantment) : undefined,
+      );
+    const glint = enchantment ? this.enchantGlintHtml(stack.itemId) : '';
+    return `<button class="slot mc-slot${selected ? ' selected' : ''}${enchantment ? ' enchanted' : ''}" data-slot="${key}" data-sig="${sig}"${armorAttr}${offhandAttr} data-index="${key.startsWith('hotbar-') ? key.slice(7) : ''}"${hover}><img src="${this.itemIcon(stack.itemId)}" alt="" draggable="false" />${glint}${stack.count > 1 ? `<span class="count">${stack.count}</span>` : ''}${durability}</button>`;
   }
 
-  private itemHoverAttrs(itemId: string, name = getItemDefinition(itemId).name): string {
+  private enchantGlintHtml(itemId: string): string {
+    const icon = this.escape(this.itemIcon(itemId));
+    const mask = `url('${icon}')`;
+    return `<span class="enchant-glint" style="--enchant-mask:${mask};-webkit-mask-image:${mask};mask-image:${mask}"></span>`;
+  }
+
+  private itemHoverAttrs(itemId: string, name?: string, hint?: string): string {
+    const definition = getItemDefinition(itemId);
     return itemHoverAttributeString(
-      name,
+      name ?? definition.name,
       itemId,
       (value) => this.escape(value),
-      getItemDefinition(itemId).description,
+      hint ?? definition.description,
     );
   }
 

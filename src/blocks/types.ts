@@ -29,6 +29,7 @@ export type BlockRenderShape =
   | 'lantern'
   | 'chain'
   | 'farmland'
+  | 'enchanting_table'
   | 'bed'
   | 'sign'
   | 'painting'
@@ -359,4 +360,5 @@ export enum BlockId {
   VeinedCorruptedStone = 187,
   /** Operator wall for server announcements. Occupancy only; the image is not a block texture. */
   AnnouncementBoard = 188,
+  EnchantingTable = 189,
 }

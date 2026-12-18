@@ -54,9 +54,9 @@ describe('remote player view presentation', () => {
     expect(visual.rig.heldItem.parent).toBe(visual.rig.rightArm);
     expect(visual.rig.offhandItem.parent).toBe(visual.rig.leftArm);
     expect(visual.rig.offhandItem.children).toHaveLength(1);
-    expect(visual.rig.offhandItem.position.x).toBeGreaterThan(0);
+    expect(visual.rig.offhandItem.position.x).toBe(-visual.rig.heldItem.position.x);
     visual.setAppearance({ ...DEFAULT_PLAYER_APPEARANCE, model: 'slim' });
-    expect(visual.rig.offhandItem.position.x).toBeGreaterThan(0);
+    expect(visual.rig.offhandItem.position.x).toBe(-visual.rig.heldItem.position.x);
     const totem = {
       ...IDLE_PLAYER_PRESENTATION, heldItemId: ItemId.TotemOfUndying, offhandItemId: null,
     };
@@ -134,10 +134,10 @@ describe('remote player view presentation', () => {
     expect(visual.rig.head.rotation.x).toBeCloseTo(0.25);
     expect((visual.rig.head.getObjectByName('player:head:base') as THREE.Mesh).visible).toBe(false);
     expect((visual.rig.head.getObjectByName('player:head:outer') as THREE.Mesh).visible).toBe(false);
-    expect(visual.armor.meshes('head')[0]!.base.visible).toBe(true);
-    expect(visual.armor.meshes('chest').every((pair) => pair.base.visible)).toBe(true);
+    expect(visual.armor.meshes('head')[0]!.base.visible).toBe(false);
+    expect(visual.armor.meshes('chest').every((pair) => !pair.base.visible)).toBe(true);
     expect(visual.heldItem).toBe('diamond_sword');
-    expect(visual.rig.heldItem.visible).toBe(true);
+    expect(visual.rig.heldItem.visible).toBe(false);
     expect(visual.invisibilityParticles.active).toBe(true);
     expect(visual.invisibilityParticles.group.visible).toBe(true);
     expect(visual.invisibilityParticles.group.parent).toBe(visual.root);

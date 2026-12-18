@@ -9,6 +9,7 @@ import {
 import {
   CACTUS_BOX,
   CHEST_BOX,
+  ENCHANTING_TABLE_BOX,
   FARMLAND_BOX,
   chainSelectionLocalBox,
   defaultSlabType,
@@ -115,6 +116,9 @@ export function blockCollisionBoxes(
   }
   if (block === BlockId.Farmland) {
     return offsetLocalBoxes(x, y, z, [FARMLAND_BOX]);
+  }
+  if (block === BlockId.EnchantingTable) {
+    return offsetLocalBoxes(x, y, z, [ENCHANTING_TABLE_BOX]);
   }
   return [{ minX: x, minY: y, minZ: z, maxX: x + 1, maxY: y + 1, maxZ: z + 1 }];
 }

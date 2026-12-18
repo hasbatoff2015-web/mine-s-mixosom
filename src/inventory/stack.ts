@@ -1,3 +1,5 @@
+import { effectiveMaxDurability } from '../enchanting/durability';
+import { assertEnchantmentMetadata } from '../enchanting/metadata';
 import { getItemDefinition, type ItemDefinition } from '../items';
 import type { ItemMetadata, ItemMetadataValue, ItemStack, SlotClickResult } from './types';
 
@@ -52,7 +54,9 @@ export function validateItemStack(stack: ItemStack): void {
     );
   }
 
-  const maxDurability = definitionDurability(definition);
+  if (stack.metadata !== undefined) validateMetadataValue(stack.metadata, 'metadata');
+  assertEnchantmentMetadata(stack);
+  const maxDurability = effectiveMaxDurability(stack) ?? definitionDurability(definition);
   if (stack.durability !== undefined) {
     if (maxDurability === undefined) {
       throw new TypeError(`${stack.itemId} does not support durability`);
@@ -63,7 +67,6 @@ export function validateItemStack(stack: ItemStack): void {
       );
     }
   }
-  if (stack.metadata !== undefined) validateMetadataValue(stack.metadata, 'metadata');
 }
 
 export function createItemStack(
@@ -194,7 +197,7 @@ export function damageItem(stack: ItemStack, amount = 1): ItemStack | null {
   validateItemStack(stack);
   if (!Number.isInteger(amount) || amount < 0) throw new RangeError('Damage must be a non-negative integer');
   const definition = getItemDefinition(stack.itemId);
-  const maximum = definitionDurability(definition);
+  const maximum = effectiveMaxDurability(stack) ?? definitionDurability(definition);
   if (maximum === undefined) throw new TypeError(`${stack.itemId} does not support durability`);
   const remaining = (stack.durability ?? maximum) - amount;
   return remaining <= 0
@@ -225,7 +228,7 @@ export function restoredRemainingDurability(
 
 export function repairItemLostDurability(stack: ItemStack, fraction: number): ItemStack {
   validateItemStack(stack);
-  const maximum = definitionDurability(getItemDefinition(stack.itemId));
+  const maximum = effectiveMaxDurability(stack) ?? definitionDurability(getItemDefinition(stack.itemId));
   if (maximum === undefined) return cloneStack(stack) as ItemStack;
   const current = stack.durability ?? maximum;
   const restored = restoredRemainingDurability(current, maximum, fraction);

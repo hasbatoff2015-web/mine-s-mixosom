@@ -17,6 +17,7 @@ import {
   MinecraftSkinRegistry,
   type SkinTextureHandle,
 } from './MinecraftSkin';
+import { setEnchantGlint } from '../EnchantedGlint';
 import { ItemVisualFactory } from '../ItemVisualFactory';
 import {
   applySampledEntityLight,
@@ -135,6 +136,7 @@ export class PlayerVisual {
   private skinHandle: SkinTextureHandle;
   private heldModel?: THREE.Group;
   private heldItemId?: string;
+  private heldEnchanted = false;
   private suppressHeldItem = false;
   private heldBaseTransform?: ThirdPersonHeldItemTransform;
   private lastBlockingProgress = 0;
@@ -250,9 +252,10 @@ export class PlayerVisual {
     previous.release();
   }
 
-  setHeldItem(itemId?: string): void {
+  setHeldItem(itemId?: string, enchanted = false): void {
     this.assertActive();
-    if (itemId === this.heldItemId) return;
+    if (itemId === this.heldItemId && enchanted === this.heldEnchanted) return;
+    this.heldEnchanted = enchanted;
     const keepBlocking = isSwordItem(this.heldItemId) && isSwordItem(itemId);
     if (!keepBlocking) this.animator.snapBlockingProgress(0);
     this.heldModel?.removeFromParent();
@@ -267,6 +270,7 @@ export class PlayerVisual {
       return;
     }
     this.rig.heldItem.add(this.heldModel);
+    setEnchantGlint(this.heldModel, this.heldEnchanted);
     this.applyHeldItemVisual();
     if (!keepBlocking) this.lastBlockingProgress = 0;
   }

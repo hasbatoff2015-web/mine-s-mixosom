@@ -140,6 +140,27 @@ describe('authoritative furnace GUI sync', () => {
     expect(furnace.cookTime).toBeGreaterThan(0);
   });
 
+  it('syncs one mithrite ingot and one consumed ore to both viewers', async () => {
+    const world = await boot();
+    const viewers = [join(world, 'MinerA'), join(world, 'MinerB')];
+    world.world.setBlock(4, 40, 4, BlockId.Furnace);
+    const furnace = world.world.getFurnace(4, 40, 4);
+    furnace.slots[0] = createItemStack('mythril_ore', 2);
+    furnace.slots[1] = createItemStack(ItemId.Coal);
+    for (const { player } of viewers) openFurnace(world, player, 4, 40, 4);
+    world.tick();
+    furnace.cookTime = 199;
+    world.tick();
+    for (const { sink } of viewers) {
+      const sync = sink.payloads.filter(isFurnaceSync).at(-1)!;
+      const client = new VoxelWorld('viewer');
+      expect(applyFurnaceSync(client, sync)).toBe(true);
+      const { slots } = client.getFurnace(4, 40, 4);
+      expect(slots[0]).toMatchObject({ itemId: 'mythril_ore', count: 1 });
+      expect(slots[2]).toMatchObject({ itemId: ItemId.MithriteIngot, count: 1 });
+    }
+  });
+
   it('does not send furnace progress to a chest viewer', async () => {
     const world = await boot();
     const player = join(world, 'ChestOnly');

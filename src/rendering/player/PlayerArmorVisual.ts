@@ -12,6 +12,7 @@ import rubyLayer1Url from '../../../assets/minecraft/textures/models/armor/ruby_
 import rubyLayer2Url from '../../../assets/minecraft/textures/models/armor/ruby_layer_2.png?url';
 import titaniumLayer1Url from '../../../assets/minecraft/textures/models/armor/titanium_layer_1.png?url';
 import titaniumLayer2Url from '../../../assets/minecraft/textures/models/armor/titanium_layer_2.png?url';
+import { enchantGlintMaterial } from '../EnchantedGlint';
 import { tryGetItemDefinition, type ArmorSlot } from '../../items';
 import { createTexturedCuboidGeometry, type TexturedCuboidDefinition } from '../TexturedCuboid';
 import {
@@ -45,6 +46,7 @@ export interface PlayerArmorRig {
 export interface ArmorMeshPart {
   readonly part: ArmorVisualPart;
   readonly base: THREE.Mesh;
+  glint?: THREE.Mesh;
 }
 
 const ARMOR_SLOT_NAMES: Readonly<Record<ArmorSlot, string>> = Object.freeze({
@@ -279,7 +281,9 @@ export interface PlayerArmorResources {
 }
 
 function equipmentSignature(equipment: PlayerEquipmentState): string {
-  return `${equipment.head ?? ''}|${equipment.chest ?? ''}|${equipment.legs ?? ''}|${equipment.feet ?? ''}`;
+  const enchanted = equipment.enchanted;
+  const glint = `${enchanted?.head ? 1 : 0}${enchanted?.chest ? 1 : 0}${enchanted?.legs ? 1 : 0}${enchanted?.feet ? 1 : 0}`;
+  return `${equipment.head ?? ''}|${equipment.chest ?? ''}|${equipment.legs ?? ''}|${equipment.feet ?? ''}|${glint}`;
 }
 
 /** Slot-independent cuboid shells parented to the canonical animated player pivots. */
@@ -352,6 +356,25 @@ export class PlayerArmorVisual {
     this.disposed = true;
   }
 
+  private ensureArmorGlint(piece: ArmorMeshPart): THREE.Mesh {
+    let glint = piece.glint;
+    if (!glint) {
+      glint = new THREE.Mesh(piece.base.geometry, enchantGlintMaterial(piece.base.material));
+      glint.name = 'enchant-glint';
+      piece.base.add(glint);
+      piece.glint = glint;
+    }
+    const material = enchantGlintMaterial(piece.base.material);
+    if (glint.material !== material) glint.material = material;
+    const coveredBy = piece.base.renderOrder;
+    glint.renderOrder = coveredBy + 1;
+    glint.position.set(0, 0, 0);
+    glint.rotation.set(0, 0, 0);
+    glint.scale.set(1, 1, 1);
+    glint.frustumCulled = piece.base.frustumCulled;
+    return glint;
+  }
+
   private createPiece(slot: ArmorSlot, part: ArmorVisualPart, shell: ArmorShell): ArmorMeshPart {
     const geometry = this.resources.geometries.get(part, shell);
     const base = new THREE.Mesh(geometry, this.placeholder);
@@ -405,8 +428,12 @@ export class PlayerArmorVisual {
       const visible = !this.hidden && descriptor?.slot === slot;
       for (const piece of this.pieces.get(slot) ?? []) {
         piece.base.visible = visible;
-        if (!visible || !descriptor) continue;
-        piece.base.material = this.ownedMaterial(slot, descriptor, piece.part);
+        if (visible && descriptor) {
+          piece.base.material = this.ownedMaterial(slot, descriptor, piece.part);
+        }
+        const enchanted = visible && this.equipmentValue.enchanted?.[slot] === true;
+        if (enchanted) this.ensureArmorGlint(piece).visible = true;
+        else if (piece.glint) piece.glint.visible = false;
       }
     }
   }
