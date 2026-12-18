@@ -145,7 +145,7 @@ export function applyEntitySnapshots(
         mob.networkHurt = hurt;
         if (snap.state === 'die' || (snap.health !== undefined && snap.health <= 0)) {
           session.mobs.applyAuthoritativeDeath(mob.id);
-        } else if ((mob.kind === 'skeleton' || mob.kind === 'nether_skeleton') && mob.state !== 'die') {
+        } else if ((mob.kind === 'skeleton' || mob.kind === 'nether_skeleton' || mob.kind === 'spider') && mob.state !== 'die') {
           const pose = snap.state === 'attack' ? 'attack' : 'idle';
           if (mob.state !== pose) {
             mob.state = pose;

@@ -96,15 +96,13 @@ The torso rocks with the stride, carrying the head and arms. The right arm stays
 
 ## Spider
 
-| Part | Pivot | Boxes/angles | Статус |
-|---|---|---|---|
-| Head | `(0,15,-3)` | `(-4,-4,-8); 8×8×8; 32,4` | Legacy match |
-| Neck | `(0,15,0)` | `6×6×6; 0,0` | Legacy match |
-| Abdomen | `(0,15,9)` | `(-5,-4,-6); 10×8×12; 0,12` | Legacy match |
-| Leg pivots | alternating `x=-4/+4`, `y=15`, `z=2,1,0,-1` | eight `16×2×2` boxes | Legacy match |
-| Outer base Y angles | `±π/4`; inner pairs `±π/8` | alternating signs | Legacy match |
-| Base Z angles | outer `±π/4`; inner `±0.74·π/4` | alternating signs | Legacy match |
-| Eye glow overlay | same head box, inflate `0.1` | Alpha rendering approximation |
+[Ночной паук · вариант A](reports/2026-12-19_night-spider.md). Ground Y is zero. The head and glowing eyes share the original front UV rectangle `(40,12,8,8)` on their respective logical 64×32 sheets.
+
+| Part | Pivot | Physical dimensions in model units |
+|---|---|---|
+| Head | `(0,-8.5,-5.6)` | 11.5³, eye overlay inflated by 0.1 |
+| Abdomen | `(0,-7,5.7)` | 9 × 7 × 11.5 |
+| Eight legs | `y=-5.3`, four pairs along Z | Three fixed segments per pivot, alternating lift and swing |
 
 ## Wolf
 

@@ -282,14 +282,14 @@ export class ThreeEntityHost implements EntityHost {
     } else if (state.kind === 'cat') {
       applyCatVisualPose(model, state.sitting === true, walkPhase, speed);
     } else if (state.kind === 'spider') {
+      const stride = state.state === 'attack' ? 0 : Math.min(1, speed / 2);
       legs.forEach((leg, index) => {
         const side = index % 2 === 0 ? -1 : 1;
-        const pair = Math.floor(index / 2);
-        const phase = Math.sin(walkPhase + pair * 0.85) * Math.min(1, speed);
-        leg.rotation.x = Number(leg.userData.baseRotationX ?? 0);
-        leg.rotation.y = Number(leg.userData.baseRotationY ?? 0) - phase * 0.18 * side;
-        leg.rotation.z = Number(leg.userData.baseRotationZ ?? 0)
-          - Math.abs(Math.cos(walkPhase + pair * 0.7)) * 0.08 * side * Math.min(1, speed);
+        const row = Math.floor(index / 2);
+        // Opposite legs alternate. Only lift the foot on the forward stroke.
+        const phase = walkPhase + row * 2.7 + (side < 0 ? Math.PI : 0);
+        leg.rotation.y = leg.userData.baseRotationY + side * Math.sin(phase) * stride * 0.19;
+        leg.rotation.z = side * Math.max(0, Math.cos(phase)) * stride * 0.15;
       });
     } else {
       legs.forEach((leg, index) => {

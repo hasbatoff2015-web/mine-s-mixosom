@@ -158,6 +158,31 @@ describe('network visual events', () => {
     expect(arrow.visualDirection.toArray()).toEqual([0.8, -0.2, 0.1]);
   });
 
+  it('replicates the spider jump and damages only the original target once', () => {
+    const world = new VoxelWorld('network-spider');
+    platform(world);
+    const server = new ServerGameplay(world, new EventBus());
+    const session = sessionOf(world);
+    const spider = server.mobs.spawn('spider', new Vec3(6, 41, 9), { force: true })!;
+    const players = [{ id: 'target', position: new Vec3(6, 41, 6) }];
+    const tick = () => server.mobs.update(0.05, { players, daylight: 0 });
+    tick();
+    tick();
+    players.push({ id: 'closer', position: new Vec3(6, 41, 7) });
+    for (let i = 0; i < 7; i++) tick();
+    applyEntitySnapshots(session, server.snapshotsNear(players[0]!.position));
+    const replica = session.mobs.get(spider.id)!;
+    expect(replica.state).toBe('attack');
+    expect(replica.position.y).toBeGreaterThan(41.1);
+    expect(replica.position.y).toBe(spider.position.y);
+    expect(replica.velocity.z).toBeLessThan(0);
+    for (let i = 0; i < 12; i++) tick();
+    expect(server.mobs.consumePlayerDamage()).toMatchObject([{ targetPlayerId: 'target', amount: 1 }]);
+    expect(session.mobs.consumePlayerDamage()).toHaveLength(0);
+    session.mobs.dispose();
+    server.mobs.dispose();
+  });
+
   it('sends the retained impact trajectory when a server arrow embeds', () => {
     const world = new VoxelWorld('server-embedded-arrow');
     platform(world);

@@ -102,15 +102,21 @@ describe('legacy textured mob models', () => {
     expect(SHEEP_WOOL_MODEL.parts.find((part) => part.name === 'leg1')?.boxes[0]?.size[1]).toBe(6);
   });
 
-  it('preserves the eight asymmetric legacy spider leg pivots and base angles', () => {
-    const legs = SPIDER_MODEL.parts.filter((part) => part.name.startsWith('leg'));
-    expect(legs).toHaveLength(8);
-    expect(legs.map((part) => part.rotationPoint)).toEqual([
-      [-4, 15, 2], [4, 15, 2], [-4, 15, 1], [4, 15, 1],
-      [-4, 15, 0], [4, 15, 0], [-4, 15, -1], [4, 15, -1],
-    ]);
-    expect(legs[0]?.rotation).toEqual([0, Math.PI / 4, -Math.PI / 4]);
-    expect(legs[7]?.rotation).toEqual([0, Math.PI / 4, Math.PI / 4]);
+  it('keeps the spider face and glow UVs with eight bent legs planted at ground level', () => {
+    const [face, eyes] = SPIDER_MODEL.parts.find(part => part.name === 'head')!.boxes;
+    expect(face).toMatchObject({ size: [8, 8, 8], textureOffset: [32, 4] });
+    expect(eyes).toMatchObject({ size: face!.size, textureOffset: face!.textureOffset,
+      texturePath: 'entity/spider_eyes', glow: true });
+    const model = createMobModel(new VoxelVisualFactory(), 'spider');
+    expect(model.legs).toHaveLength(8);
+    for (const leg of model.legs) {
+      expect(leg.children).toHaveLength(1);
+      const bounds = new THREE.Box3().setFromObject(asObject3D(leg)!, true);
+      expect(bounds.min.y).toBeCloseTo(0, 2);
+    }
+    const bounds = new THREE.Box3().setFromObject(asObject3D(model.root)!, true);
+    expect(bounds.max.y).toBeCloseTo(MOB_DEFINITIONS.spider.height, 2);
+    expect(bounds.max.x - bounds.min.x).toBeGreaterThan(1.9);
   });
 
   it('keeps chicken 1.8 leg boxes and samples the authored yellow island, not the transparent 26,0 slot', () => {

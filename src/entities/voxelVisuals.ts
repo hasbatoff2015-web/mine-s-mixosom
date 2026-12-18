@@ -89,15 +89,18 @@ export class VoxelVisualFactory {
     for (const meshes of groups.values()) {
       if (meshes.length < 2) continue;
       const first = meshes[0]!;
-      const key = meshes.map(m => m.geometry.id + ':' + m.position.toArray()).join('|');
+      for (const mesh of meshes) mesh.updateMatrix();
+      const key = meshes.map(m => m.geometry.id + ':' + m.matrix.elements).join('|');
       let geometry = this.cuboidGeometries.get(key);
       if (!geometry) {
-        const boxes = meshes.map(m => m.geometry.clone().translate(m.position.x, m.position.y, m.position.z));
+        const boxes = meshes.map(m => m.geometry.clone().applyMatrix4(m.matrix));
         geometry = mergeGeometries(boxes);
         this.cuboidGeometries.set(key, geometry);
       }
       first.geometry = geometry;
       first.position.set(0, 0, 0);
+      first.rotation.set(0, 0, 0);
+      first.scale.setScalar(1);
       part.remove(...meshes.slice(1));
     }
   }
