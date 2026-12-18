@@ -342,6 +342,9 @@ export function importSoftNaturalTexturesPart8() {
     });
   }
 
+  // The emissive overlay has its own alpha mask tied to the authored spider face.
+  copyFileSync(join(SOURCE_ROOT, 'spider_eyes.png'), join(ROOT, 'public/textures/entity/spider_eyes.png'));
+
   const zombieSource = readImage(join(SOURCE_ROOT, 'zombie-infected.png'));
   const zombieBefore = readImage(join(BEFORE_ROOT, PART8_ZOMBIE));
   const zombie = buildZombie(zombieSource, zombieBefore);

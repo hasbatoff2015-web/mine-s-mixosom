@@ -48,6 +48,29 @@ function asObject3D(visual: EntityVisual): THREE.Object3D {
   return visual as THREE.Object3D;
 }
 
+// The eye overlay stays fullbright. Tint the surrounding shell only in low voxel light.
+function bindSpiderEyeGlow(head: THREE.Object3D): void {
+  const mesh = head.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  const material = mesh.material;
+  const compile = material.onBeforeCompile;
+  material.customProgramCacheKey = () => 'night-spider-eye-glow-v1';
+  material.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `// Mirror both groups around the middle of the 16px face on the 128x64 sheet.
+      vec2 face = vec2(abs(vMapUv.x * 128.0 - 88.0), (1.0 - vMapUv.y) * 64.0 - 24.0);
+      vec2 mainEye = face - vec2(3.75, 5.25);
+      vec2 smallEyes = face - vec2(6.0, 7.7);
+      float halo = max(0.0, 1.0 - dot(mainEye, mainEye) / 22.0);
+      float rim = max(0.0, 1.0 - dot(smallEyes, smallEyes) / 12.0);
+      float darkness = 1.0 - smoothstep(0.12, 0.65, uEntityLight.r);
+      outgoingLight += vec3(0.145, 0.0015, 0.004) * darkness * (halo * halo * halo + 0.65 * rim * rim * rim);
+      #include <opaque_fragment>`,
+    );
+  };
+}
+
 export const SKELETON_BOW_SCALE = 1;
 export const SKELETON_BOW_HAND_Y = BOW_HAND_Y;
 
@@ -124,6 +147,7 @@ export class ThreeEntityHost implements EntityHost {
 
   createMob(kind: MobKind, options?: MobCreateOptions): { visual: EntityVisual; model: MobModel } {
     let model = createMobModel(this.voxelVisuals ??= new VoxelVisualFactory(), kind, options);
+    if (kind === 'spider') bindSpiderEyeGlow(asObject3D(model.head!));
     if (kind === 'creeper') bindCrystalGlow(asObject3D(model.head!));
     if (kind === 'skeleton') {
       const bowArm = asObject3D(model.parts.get('rightForearm')!);

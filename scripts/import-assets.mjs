@@ -156,6 +156,7 @@ const items = {
   diamond_helmet: 'diamond_helmet.png', diamond_chestplate: 'diamond_chestplate.png', diamond_leggings: 'diamond_leggings.png', diamond_boots: 'diamond_boots.png',
 };
 
+// The Night Spider face and eye mask are imported together by Soft Natural part 8.
 const entities = {
   cow: join('cow', 'cow.png'),
   pig: join('pig', 'pig.png'),
@@ -165,8 +166,6 @@ const entities = {
   zombie: join('zombie', 'zombie.png'),
   skeleton: join('skeleton', 'skeleton.png'),
   creeper: join('creeper', 'creeper.png'),
-  spider: join('spider', 'spider.png'),
-  spider_eyes: 'spider_eyes.png',
   arrow: join('projectiles', 'arrow.png'),
   spectral_arrow: join('projectiles', 'spectral_arrow.png'),
 };
