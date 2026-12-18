@@ -64,6 +64,48 @@ function memoryStorage(initial: Record<string, string> = {}): AppearanceStorage 
 }
 
 describe('player skin selector', () => {
+  it('starts fresh profiles on the first common skin', () => {
+    expect(loadPlayerAppearance(memoryStorage())).toMatchObject({ skinId: 'astra_06', model: 'classic' });
+  });
+
+  it.each([
+    '10126ef69e2cdfdf',
+    'frontier_explorer',
+    '1ea0cee32dd870ba',
+    '37e10d3fc9798c98',
+    '7c6103b44dc95a65',
+    '7e91017ffce8dc04',
+    '8bb9550c824ce10e',
+    '8cd9d4ce5d4d8abf',
+    '960e4805666e1591',
+    '9f612d6b63970655',
+    'dee6149d4583a54b',
+    'e936712cae837a84',
+    '2cd5c775d21141bd',
+    '5a90d9efb3029994',
+    '6fdcd3bc5850aeed',
+    'c6ffa466e0aa2e48',
+    'ae1fddb72664eaf2',
+    'e126128225dccc51',
+  ])('falls back to the free starter for retired id %s', (removedSkinId) => {
+    expect(skinDescriptor(removedSkinId)).toBeUndefined();
+    expect(PRODUCTION_PLAYER_SKINS.some((skin) => skin.id === removedSkinId)).toBe(false);
+    expect(BUILTIN_MINECRAFT_SKINS.some((skin) => skin.id === removedSkinId)).toBe(false);
+    const storedRemoved = memoryStorage({
+      [PLAYER_APPEARANCE_STORAGE_KEY]: JSON.stringify({
+        skinId: removedSkinId,
+        model: 'slim',
+        layers: DEFAULT_PLAYER_APPEARANCE.layers,
+      }),
+    });
+    expect(loadPlayerAppearance(storedRemoved)).toEqual(DEFAULT_PLAYER_APPEARANCE);
+    expect(sanitizeRegisteredAppearance({
+      skinId: removedSkinId,
+      model: 'slim',
+      layers: DEFAULT_PLAYER_APPEARANCE.layers,
+    })).toBeUndefined();
+  });
+
   it('exposes every production skin PNG with Classic/Slim metadata', () => {
     const playerPngs = readdirSync('public/textures/player/skins')
       .filter((name) => name.endsWith('.png') && name !== 'buyer_merchant.png');
@@ -94,8 +136,8 @@ describe('player skin selector', () => {
     expect(preview.model).toBe('slim');
     expect(session.committed.skinId).toBe(DEFAULT_PLAYER_APPEARANCE.skinId);
     expect(session.cancel().skinId).toBe(DEFAULT_PLAYER_APPEARANCE.skinId);
-    session.selectSkin('5a90d9efb3029994');
-    expect(session.confirm()).toMatchObject({ skinId: '5a90d9efb3029994', model: 'classic' });
+    session.selectSkin('astra_03');
+    expect(session.confirm()).toMatchObject({ skinId: 'astra_03', model: 'classic' });
   });
 
   it('changes only the temporary preview until confirm', () => {
@@ -134,12 +176,12 @@ describe('player skin selector', () => {
       layers: DEFAULT_PLAYER_APPEARANCE.layers,
     })).toBeUndefined();
     expect(parseNetworkAppearance({
-      skinId: 'frontier_explorer',
+      skinId: 'astra_06',
       model: 'classic',
       png: 'iVBORw0KGgo=',
     })).toBeUndefined();
     expect(parseNetworkAppearance({
-      skinId: 'frontier_explorer',
+      skinId: 'astra_06',
       model: 'classic',
       base64: 'aaaa',
     })).toBeUndefined();
@@ -297,25 +339,8 @@ describe('player skin selector', () => {
     expect(new PreviewRotation().read()).toBeCloseTo(PREVIEW_INITIAL_YAW, 12);
     expect(playerSkinPartSize('rightArm', 'classic')[0]).toBe(4);
     expect(playerSkinPartSize('rightArm', 'slim')[0]).toBe(3);
-    const removedSkinId = '10126ef69e2cdfdf';
-    expect(skinDescriptor(removedSkinId)).toBeUndefined();
-    expect(PRODUCTION_PLAYER_SKINS.some((skin) => skin.id === removedSkinId)).toBe(false);
-    expect(BUILTIN_MINECRAFT_SKINS.some((skin) => skin.id === removedSkinId)).toBe(false);
-    const storedRemoved = memoryStorage({
-      [PLAYER_APPEARANCE_STORAGE_KEY]: JSON.stringify({
-        skinId: removedSkinId,
-        model: 'classic',
-        layers: DEFAULT_PLAYER_APPEARANCE.layers,
-      }),
-    });
-    expect(loadPlayerAppearance(storedRemoved)).toEqual(DEFAULT_PLAYER_APPEARANCE);
-    expect(sanitizeRegisteredAppearance({
-      skinId: removedSkinId,
-      model: 'classic',
-      layers: DEFAULT_PLAYER_APPEARANCE.layers,
-    })).toBeUndefined();
     expect(skinDescriptor('14fcedd090af47a4')?.defaultModel).toBe('slim');
-    expect(skinDescriptor('6fdcd3bc5850aeed')?.outerLayerAlpha).toBe('translucent');
+    expect(skinDescriptor('astra_01')?.outerLayerAlpha).toBe('translucent');
   });
 
   it('tracks one primary pointer for the skin preview drag', () => {

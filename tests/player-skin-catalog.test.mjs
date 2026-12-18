@@ -34,14 +34,10 @@ const HISTORICAL_MODELS = {
   '0edde60fa266fac7': 'slim',
   '0f15ad5e5c148f40': 'slim',
   '134f7844391b9382': 'slim',
-  '1ea0cee32dd870ba': 'slim',
   '24f3321d8a6ec3cf': 'slim',
-  '2cd5c775d21141bd': 'classic',
   '2e8c98dab33b766f': 'slim',
   '3095ca131afb5705': 'slim',
   '333971ad9949346f': 'classic',
-  frontier_explorer: 'classic',
-  '37e10d3fc9798c98': 'classic',
   '48458b73d1075c60': 'classic',
   '4c7afbcaeb250f76': 'slim',
   '55264c2ebdb9ed9d': 'slim',
@@ -49,31 +45,22 @@ const HISTORICAL_MODELS = {
   '5620ef1df645276e': 'classic',
   '5bc8ad7edfb7ee86': 'slim',
   '6119ea42953f535e': 'slim',
-  '7c6103b44dc95a65': 'classic',
   '7d729ce6664b4fdc': 'slim',
   '803d711fa90035a7': 'slim',
-  '8bb9550c824ce10e': 'slim',
   '8bc8f731d8e5ca7c': 'classic',
-  '8cd9d4ce5d4d8abf': 'classic',
-  '960e4805666e1591': 'classic',
   '96680c9dd86bcabc': 'slim',
   '985483b761dcaceb': 'classic',
-  ae1fddb72664eaf2: 'classic',
   b1ebc7b52d0c7f61: 'slim',
   b5db0069a126bbf3: 'slim',
   bc3e8672b6d7c821: 'slim',
   bc7db647674d1f01: 'slim',
   c026b7f8552098de: 'slim',
-  c6ffa466e0aa2e48: 'classic',
   c7e629b4f28c56a5: 'slim',
   d5f7c69c89edd405: 'classic',
   dce095dc5bddc925: 'classic',
   dcf537aec75f761d: 'slim',
-  dee6149d4583a54b: 'classic',
-  e126128225dccc51: 'classic',
   e203f6b2fd4c30dc: 'classic',
   e3eb6f99ea1c3fe1: 'slim',
-  e936712cae837a84: 'classic',
   f47ebc2553e02251: 'slim',
 };
 
@@ -81,18 +68,25 @@ const HISTORICAL_MODELS = {
 const REMOVED_PLAYER_SKIN_ID = '10126ef69e2cdfdf';
 
 const DISCOVERED_MODELS = {
+  astra_01: 'classic',
+  astra_03: 'classic',
+  astra_04: 'slim',
+  astra_05: 'classic',
+  astra_06: 'classic',
+  astra_07: 'slim',
+  astra_08: 'classic',
+  astra_09: 'slim',
+  astra_10: 'slim',
+  astra_11: 'classic',
+  astra_12: 'classic',
   '14fcedd090af47a4': 'slim',
   '1e8fa3ce56f39d6c': 'slim',
   '211085684a03470a': 'slim',
   '2ad6187a00bc4712': 'slim',
   '2b72a352b69d2d22': 'slim',
   '3171abd1dedfa703': 'slim',
-  '5a90d9efb3029994': 'classic',
   '65462827594073e4': 'classic',
-  '6fdcd3bc5850aeed': 'classic',
-  '7e91017ffce8dc04': 'classic',
   '8735c781375740c0': 'slim',
-  '9f612d6b63970655': 'classic',
   b834368ba96d6574: 'slim',
   d3f7b2f0b6d834b9: 'classic',
   dcbbff5cb0c44e79: 'slim',
@@ -103,8 +97,9 @@ const DISCOVERED_MODELS = {
 };
 
 const DISCOVERED_TRANSLUCENT = [
+  'astra_01',
+  'astra_03',
   '1e8fa3ce56f39d6c',
-  '6fdcd3bc5850aeed',
   'b834368ba96d6574',
 ];
 
@@ -338,7 +333,7 @@ describe('player skin catalog generator', () => {
       overrides: overridesDocument.models,
       alphaOverrides: overridesDocument.outerLayerAlpha,
       npcIds: [NPC_PLAYER_SKIN_ID],
-      requiredIds: ['frontier_explorer', NPC_PLAYER_SKIN_ID],
+      requiredIds: ['astra_06', NPC_PLAYER_SKIN_ID],
     });
     for (const [id, model] of Object.entries(HISTORICAL_MODELS)) {
       const skin = real.descriptors.find((entry) => entry.id === id);
@@ -492,7 +487,7 @@ describe('shipped player skin catalog', () => {
     expect(PRODUCTION_PLAYER_SKINS.some((skin) => skin.id === REMOVED_PLAYER_SKIN_ID)).toBe(false);
     expect(BUILTIN_MINECRAFT_SKINS.some((skin) => skin.id === REMOVED_PLAYER_SKIN_ID)).toBe(false);
     expect(skinDescriptor(REMOVED_PLAYER_SKIN_ID)).toBeUndefined();
-    expect(DEFAULT_PLAYER_APPEARANCE.skinId).toBe('frontier_explorer');
+    expect(DEFAULT_PLAYER_APPEARANCE.skinId).toBe('astra_06');
     expect(DEFAULT_PLAYER_APPEARANCE.model).toBe('classic');
     expect(PRODUCTION_PLAYER_SKINS[0]?.id).not.toBe(DEFAULT_PLAYER_APPEARANCE.skinId);
     const generated = parseGeneratedPlayerSkinModule(readFileSync('src/player/appearance/generatedPlayerSkins.ts', 'utf8'));
@@ -513,7 +508,7 @@ describe('shipped player skin catalog', () => {
       expect(skinDescriptor(id)?.outerLayerAlpha, id).toBe('translucent');
     }
     const buyer = decodePlayerSkinPng(readFileSync('public/textures/player/skins/buyer_merchant.png'), 'buyer_merchant.png');
-    expect(scanPlayerSkinAlphaBuffer(buyer.alpha, 'classic').outerIntermediatePixels).toBe(1);
+    expect(scanPlayerSkinAlphaBuffer(buyer.alpha, 'classic').outerIntermediatePixels).toBe(0);
     expect(skinDescriptor('buyer_merchant')?.outerLayerAlpha).toBeUndefined();
   });
 });

@@ -1432,7 +1432,7 @@ Future UI: панель «Персонаж / Скин» в главном мен
 
 Игровые скины больше не перечисляются руками в `builtinSkins.ts`. Источник файлов — `public/textures/player/skins/*.png`. `scripts/generate-player-skins.mjs` на сборке читает эти PNG, проверяет контейнер (сигнатура, CRC, 64×64, 8 бит, RGBA или indexed, без interlacing) и пишет data-only `src/player/appearance/generatedPlayerSkins.ts`. Этот модуль импортируют и клиент, и Node-сервер. Собранный сервер не открывает `public/` и не зависит от Vite. Браузер каталог по сети не запрашивает.
 
-`builtinSkins.ts` сохраняет прежний контракт: `BUILTIN_MINECRAFT_SKINS`, `PRODUCTION_PLAYER_SKINS`, `isRegisteredSkinId`, `isProductionSkinId`, `skinDescriptor`. В конец полного списка по-прежнему добавляется DEV-скин `player_uv_test` с путём `entity/player_uv_test`. `buyer_merchant` остаётся зарегистрированным NPC и не входит в меню. `frontier_explorer` остаётся `DEFAULT_PLAYER_APPEARANCE`.
+`builtinSkins.ts` сохраняет прежний контракт: `BUILTIN_MINECRAFT_SKINS`, `PRODUCTION_PLAYER_SKINS`, `isRegisteredSkinId`, `isProductionSkinId`, `skinDescriptor`. В конец полного списка по-прежнему добавляется DEV-скин `player_uv_test` с путём `entity/player_uv_test`. `buyer_merchant` остаётся зарегистрированным NPC и не входит в меню. `DEFAULT_PLAYER_APPEARANCE` и резервная текстура используют первый бесплатный скин `astra_06` через `DEFAULT_STORE_SKIN_ID`. Генератор допускает пустой список только для легендарной категории.
 
 Как добавить скин:
 
@@ -1448,7 +1448,7 @@ Future UI: панель «Персонаж / Скин» в главном мен
 
 Classic/Slim. Уже выпущенные модели зафиксированы в `src/player/appearance/playerSkinModelOverrides.json`. Для нового PNG генератор смотрит оба базовых рукава: classic занимает 16px остров, slim — левые 14px и оставляет два правых столбца пустыми. Если оба рукава согласны, модель берётся из картинки. Если острова пустые или противоречат друг другу, в каталог всё равно попадает скин с `classic`, а в лог пишется предупреждение. Тогда в `models` можно точечно указать `"skin_id": "slim"` или `"classic"`. Переключателя модели в меню нет: выбор скина ставит `defaultModel`.
 
-Прозрачность. Тот же UV-сканер, что у `npm run assets:validate-player-skins`, ставит `outerLayerAlpha: 'translucent'` только когда промежуточная альфа лежит на внешнем слое. Пиксели вне UV остаются binary. У `buyer_merchant` один такой пиксель есть, но `outerLayerAlpha` в overrides зафиксирован как `binary`, чтобы NPC не сменил уже отгруженный cutout-материал.
+Прозрачность. Тот же UV-сканер, что у `npm run assets:validate-player-skins`, ставит `outerLayerAlpha: 'translucent'` только когда промежуточная альфа лежит на внешнем слое. Пиксели вне UV остаются binary. Новая текстура `buyer_merchant` использует binary без переопределения.
 
 Content-hash `virtual:player-skin-content-hashes` не удалён. Он по-прежнему считается из байтов PNG в Vite и добавляет `?v=` в `TextureAtlas.url` для `player/skins/*`.
 

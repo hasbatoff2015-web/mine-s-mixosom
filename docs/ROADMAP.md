@@ -392,8 +392,8 @@
 - [ ] Not merged. Draft PR **#129**.
 ## 2026-10-20: Skin rarity catalog and store UI
 
-- [x] Classify the 64 production skins as 40 common, 14 rare, 8 epic, and 2 legendary.
-- [x] Sort the selector by rarity, with `frontier_explorer` first, and keep the PNG generator as the texture source.
+- [x] Classify the 58 production skins as 34 common, 14 rare, 10 epic, and 0 legendary.
+- [x] Sort the selector by rarity, with `astra_06` first, and keep the PNG generator as the texture source.
 - [x] Show rarity frames, category headings, target pack prices, and disabled ad/purchase/legendary actions.
 - [x] Keep preview separate from equip. Stage 1 does not grant ownership or call the Yandex ad/purchase SDK.
 - [x] Fail the production build when a new gameplay PNG has no rarity metadata.
@@ -408,7 +408,7 @@
 ## 2026-10-19: Automatic player skin catalog
 
 - [x] One build-time catalog from `public/textures/player/skins/*.png` for the client and the Node server.
-- [x] Keep the 45 shipped Classic/Slim models, `frontier_explorer`, `buyer_merchant`, and `player_uv_test`.
+- [x] Keep existing Classic/Slim assignments, the new starter `astra_06`, `buyer_merchant`, and `player_uv_test`.
 - [x] Classify new 64×64 skins from the arm UV islands. Ambiguous sheets fall back to classic and still register.
 - [x] Reuse the outer-alpha scan. `npm run skins:check` fails when the generated module is stale.
 - [ ] Not merged. Owner QA of the selector, a slim arm, a translucent outer layer, and a second online client is still open.
@@ -1259,7 +1259,7 @@ Birch, oak and spruce saplings are normal blocks. Leaves keep their own drop and
 - [x] Diagnose buyer_merchant load chain; do not replace the current public PNG.
 - [x] Content-hash query on existing `TextureAtlas.url` for `player/skins/*` (Buyer + player skins).
 - [x] Use a Vite virtual hash module (DEV `define` did not reach TextureLoader).
-- [x] Test that TextureLoader URL for buyer_merchant matches current file hash and is not frontier_explorer.
+- [x] Test that TextureLoader URL for buyer_merchant matches current file hash and is not astra_06.
 
 ## 2026-09-12: Buyer hologram editor
 

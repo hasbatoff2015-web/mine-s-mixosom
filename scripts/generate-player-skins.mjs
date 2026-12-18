@@ -19,7 +19,7 @@ import {
 
 export const QA_PLAYER_SKIN_ID = 'player_uv_test';
 export const NPC_PLAYER_SKIN_ID = 'buyer_merchant';
-export const DEFAULT_PLAYER_SKIN_ID = 'frontier_explorer';
+export const DEFAULT_PLAYER_SKIN_ID = 'astra_06';
 export const SKIN_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
 const DEFAULT_SKINS_DIR = 'public/textures/player/skins';
@@ -391,7 +391,7 @@ export function readSkinRarityAssignments(source) {
     const match = source.match(new RegExp(`const ${rarity}_SKIN_IDS = \\[([\\s\\S]*?)\\] as const;`));
     if (!match) throw new Error(`Skin rarity group ${rarity} is missing from skinStoreCatalog.ts.`);
     const ids = [...match[1].matchAll(/'([A-Za-z0-9_-]+)'/g)].map((found) => found[1]);
-    if (ids.length === 0) throw new Error(`Skin rarity group ${rarity} is empty.`);
+    if (ids.length === 0 && rarity !== 'LEGENDARY') throw new Error(`Skin rarity group ${rarity} is empty.`);
     groups[rarity.toLowerCase()] = ids;
   }
   return groups;

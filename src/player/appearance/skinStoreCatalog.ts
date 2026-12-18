@@ -37,17 +37,7 @@ export const SKIN_RARITY_HEADINGS: Readonly<Record<SkinRarity, string>> = Object
 });
 
 /** Free starter skin. It is the first common entry and never requires an ad or a purchase. */
-export const DEFAULT_STORE_SKIN_ID = 'frontier_explorer';
-
-/**
- * First legendary skin is reserved for one future administrator.
- * Second legendary skin is reserved for the other.
- * No account id is bound yet, so neither skin is equippable through the UI.
- */
-export const LEGENDARY_ADMIN_SKIN_IDS = Object.freeze([
-  'ae1fddb72664eaf2',
-  'e126128225dccc51',
-] as const);
+export const DEFAULT_STORE_SKIN_ID = 'astra_06';
 
 /**
  * Owner-agreed target prices. After Yandex payments are connected, the live
@@ -62,37 +52,29 @@ export const SKIN_PACK_ALL_RARE = 'skin_pack_all_rare';
 export const SKIN_PACK_ALL_EPIC = 'skin_pack_all_epic';
 
 /**
- * Common skins in menu order. `frontier_explorer` is pinned first.
+ * Common skins in menu order. `astra_06` is pinned first.
  * The other ids keep the relative order approved for this catalog.
  */
 export const COMMON_SKIN_IDS = [
-  'frontier_explorer',
+  'astra_06',
   '0edde60fa266fac7',
   '0f15ad5e5c148f40',
   '134f7844391b9382',
   '14fcedd090af47a4',
-  '1ea0cee32dd870ba',
   '24f3321d8a6ec3cf',
   '2ad6187a00bc4712',
   '2e8c98dab33b766f',
   '333971ad9949346f',
-  '37e10d3fc9798c98',
   '4c7afbcaeb250f76',
   '554ec16161f085c0',
   '6119ea42953f535e',
   '65462827594073e4',
-  '7c6103b44dc95a65',
   '7d729ce6664b4fdc',
-  '7e91017ffce8dc04',
   '803d711fa90035a7',
   '8735c781375740c0',
-  '8bb9550c824ce10e',
   '8bc8f731d8e5ca7c',
-  '8cd9d4ce5d4d8abf',
-  '960e4805666e1591',
   '96680c9dd86bcabc',
   '985483b761dcaceb',
-  '9f612d6b63970655',
   'b1ebc7b52d0c7f61',
   'b5db0069a126bbf3',
   'bc3e8672b6d7c821',
@@ -101,28 +83,30 @@ export const COMMON_SKIN_IDS = [
   'd5f7c69c89edd405',
   'dce095dc5bddc925',
   'dcf537aec75f761d',
-  'dee6149d4583a54b',
   'e203f6b2fd4c30dc',
   'e3eb6f99ea1c3fe1',
-  'e936712cae837a84',
   'f47ebc2553e02251',
+  'astra_01',
+  'astra_04',
+  'astra_07',
+  'astra_12',
 ] as const;
 
 export const RARE_SKIN_IDS = [
   '00f6338deb336a6e',
   '1e8fa3ce56f39d6c',
   '2b72a352b69d2d22',
-  '2cd5c775d21141bd',
   '3095ca131afb5705',
   '48458b73d1075c60',
   '5620ef1df645276e',
-  '5a90d9efb3029994',
   '5bc8ad7edfb7ee86',
-  '6fdcd3bc5850aeed',
-  'c6ffa466e0aa2e48',
   'dcbbff5cb0c44e79',
   'de887af6e5cd16c4',
   'ef110ed6514bcf80',
+  'astra_03',
+  'astra_05',
+  'astra_09',
+  'astra_11',
 ] as const;
 
 export const EPIC_SKIN_IDS = [
@@ -134,12 +118,13 @@ export const EPIC_SKIN_IDS = [
   'd3f7b2f0b6d834b9',
   'ded78bc20ae6f892',
   'f7b4ab3f68df5fca',
+  'astra_08',
+  'astra_10',
 ] as const;
 
-export const LEGENDARY_SKIN_IDS = [
-  'ae1fddb72664eaf2',
-  'e126128225dccc51',
-] as const;
+export const LEGENDARY_SKIN_IDS = [] as const;
+
+export const LEGENDARY_ADMIN_SKIN_IDS = Object.freeze(LEGENDARY_SKIN_IDS);
 
 export interface SkinStoreEntry {
   readonly skinId: string;

@@ -270,8 +270,8 @@ describe('authoritative player appearance', () => {
   });
 
   it('accepts a discovered production skin and rejects unknown, NPC, QA, and PNG payloads', async () => {
-    const discovered = appearanceFromSkinId('14fcedd090af47a4');
-    expect(discovered).toMatchObject({ skinId: '14fcedd090af47a4', model: 'slim' });
+    const discovered = appearanceFromSkinId('astra_09');
+    expect(discovered).toMatchObject({ skinId: 'astra_09', model: 'slim' });
     expect(sanitizeRegisteredAppearance(discovered)?.skinId).toBe(discovered.skinId);
     expect(sanitizeRegisteredAppearance({ skinId: 'not_a_catalog_skin', model: 'classic' })).toBeUndefined();
     expect(sanitizeRegisteredAppearance({ skinId: 'buyer_merchant', model: 'classic' })).toBeUndefined();
@@ -343,8 +343,8 @@ describe('authoritative player appearance', () => {
     });
   });
 
-  it('restores frontier_explorer when a saved player still has a removed skin id', async () => {
-    const removedSkinId = '10126ef69e2cdfdf';
+  it('restores astra_06 when a saved player still has a removed skin id', async () => {
+    const removedSkinId = '1ea0cee32dd870ba';
     const dir = await tempDir();
     dirs.push(dir);
     const world = new WorldInstance(testConfig(dir));
@@ -391,6 +391,6 @@ describe('authoritative player appearance', () => {
       layers: DEFAULT_PLAYER_APPEARANCE.layers,
     });
     expect(rejected.ok).toBe(false);
-    expect(resumed.player.appearance.skinId).toBe('frontier_explorer');
+    expect(resumed.player.appearance.skinId).toBe('astra_06');
   });
 });
