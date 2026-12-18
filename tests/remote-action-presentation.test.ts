@@ -133,7 +133,7 @@ describe('authoritative remote action presentation', () => {
   });
 
   it('ignores presentation armor ids and still plays remote food-use state', () => {
-    const armor = { head: 'diamond_helmet', chest: 'iron_chestplate', legs: null, feet: 'leather_boots' };
+    const armor = { head: 'diamond_helmet', chest: 'iron_chestplate', legs: null, feet: 'gold_boots' };
     const { view, visual } = harness({
       ...IDLE_PLAYER_PRESENTATION,
       armor,

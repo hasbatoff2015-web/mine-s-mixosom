@@ -31,11 +31,6 @@ const ARMOR_SLOTS = {
 } as const;
 
 const ARMOR_STATS = {
-  leather: {
-    defense: { head: 1, chest: 3, legs: 2, feet: 1 },
-    durability: { head: 55, chest: 80, legs: 75, feet: 65 },
-    total: 7,
-  },
   gold: {
     defense: { head: 2, chest: 5, legs: 3, feet: 1 },
     durability: { head: 77, chest: 112, legs: 105, feet: 91 },
@@ -170,7 +165,7 @@ describe('Ruby and Titanium registry progression', () => {
 });
 
 describe('Ruby and Titanium armor balance', () => {
-  it('registers the six exact full-set totals and piece durability', () => {
+  it('registers the five exact full-set totals and piece durability', () => {
     const inventory = new Inventory();
     for (const [material, expected] of Object.entries(ARMOR_STATS)) {
       inventory.clear();

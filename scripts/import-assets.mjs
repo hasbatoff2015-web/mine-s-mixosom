@@ -151,7 +151,6 @@ const items = {
   bone: 'bone.png', bone_meal: 'dye_powder_white.png',
   bow: 'bow_standby.png',
   bow_pulling_0: 'bow_pulling_0.png', bow_pulling_1: 'bow_pulling_1.png', bow_pulling_2: 'bow_pulling_2.png',
-  leather_helmet: 'leather_helmet.png', leather_chestplate: 'leather_chestplate.png', leather_leggings: 'leather_leggings.png', leather_boots: 'leather_boots.png',
   iron_helmet: 'iron_helmet.png', iron_chestplate: 'iron_chestplate.png', iron_leggings: 'iron_leggings.png', iron_boots: 'iron_boots.png',
   gold_helmet: 'gold_helmet.png', gold_chestplate: 'gold_chestplate.png', gold_leggings: 'gold_leggings.png', gold_boots: 'gold_boots.png',
   diamond_helmet: 'diamond_helmet.png', diamond_chestplate: 'diamond_chestplate.png', diamond_leggings: 'diamond_leggings.png', diamond_boots: 'diamond_boots.png',

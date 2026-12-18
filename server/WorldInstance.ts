@@ -158,6 +158,7 @@ import {
   isMutatingInventoryAction,
 } from './inventoryRequests';
 import { clearCarryState, loadCarryState } from './carryState';
+import { isRetiredItem, migrateLegacyStack } from '../src/inventory/legacyItems';
 import { isSharedWorldChestBlock } from '../src/inventory/portalChest';
 import { AdminInspectionService, type AdminPlayerSnapshot } from './admin/inspection';
 import { AdminIdentityPolicy } from './admin/identity';
@@ -8530,7 +8531,7 @@ export class WorldInstance {
     this.bindNameStyle(player);
     if (stored.cursor) {
       try {
-        loadCarryState(player, stored.cursor as ItemStack);
+        loadCarryState(player, migrateLegacyStack(stored.cursor as ItemStack));
       } catch {
         loadCarryState(player, null);
       }
@@ -8830,7 +8831,7 @@ export class WorldInstance {
           inventory = new Inventory();
         }
       }
-      const cursor = stored.cursor && typeof stored.cursor === 'object' ? stored.cursor as ItemStack : null;
+      const cursor = stored.cursor && typeof stored.cursor === 'object' ? migrateLegacyStack(stored.cursor as ItemStack) : null;
       players.push({
         playerId: stored.id,
         inventory: inventory.slots,
@@ -9071,6 +9072,7 @@ export class WorldInstance {
         const before = inventory.serialize();
         const copy = inventory.clone();
         for (const stack of stacks) {
+          if (isRetiredItem(stack.itemId)) continue;
           if (copy.add(cloneStack(stack)!) !== null) return 'full';
         }
         inventory.restore(copy.serialize());
@@ -9096,6 +9098,7 @@ export class WorldInstance {
         const before = inventory.serialize();
         const copy = inventory.clone();
         for (const stack of stacks) {
+          if (isRetiredItem(stack.itemId)) continue;
           if (copy.add(cloneStack(stack)!) !== null) return 'full';
         }
         inventory.restore(copy.serialize());
@@ -10057,6 +10060,7 @@ function parseHeldReturns(value: unknown): ItemStack[] {
   for (const entry of value) {
     if (!entry || typeof entry !== 'object') continue;
     const row = entry as Partial<ItemStack>;
+    if (isRetiredItem(row.itemId)) continue;
     if (typeof row.itemId !== 'string' || !Number.isInteger(row.count) || row.count === undefined || row.count < 1) continue;
     const stack = cloneStack({
       itemId: row.itemId,

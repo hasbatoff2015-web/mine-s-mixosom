@@ -358,11 +358,9 @@ describe('Minecraft-compatible player skins', () => {
         }
         for (const slot of ['chest', 'legs', 'feet'] as const) {
           const part = slot === 'chest' ? arm : leg;
-          const pair = visual.armor.meshes(slot).find(piece => piece.part === part)!;
-          for (const mesh of [pair.base, pair.overlay]) {
-            expect(mesh.parent).toBe(rig[part]);
-            expect(worldX(mesh)).toBeCloseTo(worldX(skinMesh(visual, part, 'base')));
-          }
+          const mesh = visual.armor.meshes(slot).find(piece => piece.part === part)!.base;
+          expect(mesh.parent).toBe(rig[part]);
+          expect(worldX(mesh)).toBeCloseTo(worldX(skinMesh(visual, part, 'base')));
         }
       }
     }

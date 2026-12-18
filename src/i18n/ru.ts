@@ -237,10 +237,6 @@ export const RU_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   titanium_hoe: 'Титановая мотыга',
   bow: 'Лук',
 
-  leather_helmet: 'Кожаный шлем',
-  leather_chestplate: 'Кожаная куртка',
-  leather_leggings: 'Кожаные штаны',
-  leather_boots: 'Кожаные ботинки',
   iron_helmet: 'Железный шлем',
   iron_chestplate: 'Железная кираса',
   iron_leggings: 'Железные поножи',

@@ -207,12 +207,12 @@ describe('server remote presentation publication', { timeout: 20_000 }, () => {
     expect(player.presentation().armor).toEqual({ head: null, chest: null, legs: null, feet: null });
     player.inventory.setSlot({ section: 'armor', slot: 'head' }, createItemStack('diamond_helmet'));
     player.inventory.setSlot({ section: 'armor', slot: 'chest' }, createItemStack('iron_chestplate'));
-    player.inventory.setSlot({ section: 'armor', slot: 'feet' }, createItemStack('leather_boots'));
+    player.inventory.setSlot({ section: 'armor', slot: 'feet' }, createItemStack('gold_boots'));
     expect(player.presentation().armor).toEqual({
       head: 'diamond_helmet',
       chest: 'iron_chestplate',
       legs: null,
-      feet: 'leather_boots',
+      feet: 'gold_boots',
     });
     expect(player.snapshot().presentation?.armor?.head).toBe('diamond_helmet');
     expect(player.remoteInfo().presentation?.armor?.chest).toBe('iron_chestplate');

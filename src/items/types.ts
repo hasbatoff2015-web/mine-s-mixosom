@@ -89,7 +89,7 @@ export interface ArmorItemDefinition extends BaseItemDefinition {
   readonly kind: 'armor';
   readonly maxStack: 1;
   readonly slot: ArmorSlot;
-  readonly material: 'leather' | 'iron' | 'gold' | 'diamond' | 'ruby' | 'titanium';
+  readonly material: 'iron' | 'gold' | 'diamond' | 'ruby' | 'titanium';
   readonly durability: number;
   readonly defense: number;
   readonly toughness: number;
@@ -202,10 +202,6 @@ export const ItemId = Object.freeze({
   GodSword: 'god_sword',
   Bow: 'bow',
 
-  LeatherHelmet: 'leather_helmet',
-  LeatherChestplate: 'leather_chestplate',
-  LeatherLeggings: 'leather_leggings',
-  LeatherBoots: 'leather_boots',
   IronHelmet: 'iron_helmet',
   IronChestplate: 'iron_chestplate',
   IronLeggings: 'iron_leggings',

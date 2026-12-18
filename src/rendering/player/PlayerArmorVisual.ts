@@ -8,10 +8,6 @@ import goldLayer1Url from '../../../assets/minecraft/textures/models/armor/gold_
 import goldLayer2Url from '../../../assets/minecraft/textures/models/armor/gold_layer_2.png?url';
 import ironLayer1Url from '../../../assets/minecraft/textures/models/armor/iron_layer_1.png?url';
 import ironLayer2Url from '../../../assets/minecraft/textures/models/armor/iron_layer_2.png?url';
-import leatherLayer1Url from '../../../assets/minecraft/textures/models/armor/leather_layer_1.png?url';
-import leatherLayer1OverlayUrl from '../../../assets/minecraft/textures/models/armor/leather_layer_1_overlay.png?url';
-import leatherLayer2Url from '../../../assets/minecraft/textures/models/armor/leather_layer_2.png?url';
-import leatherLayer2OverlayUrl from '../../../assets/minecraft/textures/models/armor/leather_layer_2_overlay.png?url';
 import rubyLayer1Url from '../../../assets/minecraft/textures/models/armor/ruby_layer_1.png?url';
 import rubyLayer2Url from '../../../assets/minecraft/textures/models/armor/ruby_layer_2.png?url';
 import titaniumLayer1Url from '../../../assets/minecraft/textures/models/armor/titanium_layer_1.png?url';
@@ -26,10 +22,9 @@ import type { PlayerModelVariant } from '../../player/appearance/PlayerAppearanc
 import { PLAYER_MODEL_PIXEL, type PlayerSkinPresentation } from './PlayerSkinGeometry';
 
 export type ArmorTextureLayer = 1 | 2;
-export type ArmorVisualMaterial = 'leather' | 'chainmail' | 'gold' | 'iron' | 'diamond' | 'ruby' | 'titanium';
+export type ArmorVisualMaterial = 'chainmail' | 'gold' | 'iron' | 'diamond' | 'ruby' | 'titanium';
 export type ArmorVisualPart = 'head' | 'body' | 'rightArm' | 'leftArm' | 'rightLeg' | 'leftLeg';
 export type ArmorShell = 'inner' | 'outer';
-export type ArmorTexturePass = 'base' | 'overlay';
 
 export interface ArmorVisualDescriptor {
   readonly itemId: string;
@@ -47,10 +42,9 @@ export interface PlayerArmorRig {
   readonly leftLeg: THREE.Group;
 }
 
-export interface ArmorMeshPair {
+export interface ArmorMeshPart {
   readonly part: ArmorVisualPart;
   readonly base: THREE.Mesh;
-  readonly overlay: THREE.Mesh;
 }
 
 const ARMOR_SLOT_NAMES: Readonly<Record<ArmorSlot, string>> = Object.freeze({
@@ -68,7 +62,6 @@ const ARMOR_NAME_TO_SLOT: Readonly<Record<string, ArmorSlot>> = Object.freeze({
 });
 
 export const ARMOR_VISUAL_MATERIALS: readonly ArmorVisualMaterial[] = Object.freeze([
-  'leather',
   'chainmail',
   'gold',
   'iron',
@@ -79,9 +72,7 @@ export const ARMOR_VISUAL_MATERIALS: readonly ArmorVisualMaterial[] = Object.fre
 
 export const PLAYER_ARMOR_INNER_INFLATE = 0.5 * PLAYER_MODEL_PIXEL;
 export const PLAYER_ARMOR_OUTER_INFLATE = 1 * PLAYER_MODEL_PIXEL;
-export const DEFAULT_LEATHER_ARMOR_COLOR = 0xa06540;
 export const ARMOR_BASE_RENDER_ORDER = 20;
-export const ARMOR_OVERLAY_RENDER_ORDER = 30;
 export const ARMOR_PART_RENDER_PRIORITY: Readonly<Record<ArmorVisualPart, number>> = Object.freeze({
   head: 0,
   body: 0,
@@ -94,18 +85,12 @@ export const ARMOR_PART_RENDER_PRIORITY: Readonly<Record<ArmorVisualPart, number
 export const ARMOR_TEXTURE_URLS: Readonly<
   Record<ArmorVisualMaterial, Readonly<Record<ArmorTextureLayer, string>>>
 > = Object.freeze({
-  leather: Object.freeze({ 1: leatherLayer1Url, 2: leatherLayer2Url }),
   chainmail: Object.freeze({ 1: chainmailLayer1Url, 2: chainmailLayer2Url }),
   gold: Object.freeze({ 1: goldLayer1Url, 2: goldLayer2Url }),
   iron: Object.freeze({ 1: ironLayer1Url, 2: ironLayer2Url }),
   diamond: Object.freeze({ 1: diamondLayer1Url, 2: diamondLayer2Url }),
   ruby: Object.freeze({ 1: rubyLayer1Url, 2: rubyLayer2Url }),
   titanium: Object.freeze({ 1: titaniumLayer1Url, 2: titaniumLayer2Url }),
-});
-
-export const LEATHER_ARMOR_OVERLAY_URLS: Readonly<Record<ArmorTextureLayer, string>> = Object.freeze({
-  1: leatherLayer1OverlayUrl,
-  2: leatherLayer2OverlayUrl,
 });
 
 const PART_SIZE: Readonly<Record<ArmorVisualPart, readonly [number, number, number]>> = Object.freeze({
@@ -217,15 +202,6 @@ export class PlayerArmorGeometryCache {
   }
 }
 
-function textureUrl(
-  material: ArmorVisualMaterial,
-  layer: ArmorTextureLayer,
-  pass: ArmorTexturePass,
-): string | undefined {
-  if (pass === 'overlay') return material === 'leather' ? LEATHER_ARMOR_OVERLAY_URLS[layer] : undefined;
-  return ARMOR_TEXTURE_URLS[material][layer];
-}
-
 /** Shared decoded textures and material templates; entity-owned clones keep voxel light isolated. */
 export class PlayerArmorMaterialCache {
   private readonly textures = new Map<string, THREE.Texture>();
@@ -235,12 +211,10 @@ export class PlayerArmorMaterialCache {
   template(
     material: ArmorVisualMaterial,
     layer: ArmorTextureLayer,
-    pass: ArmorTexturePass = 'base',
   ): THREE.MeshBasicMaterial {
     if (this.disposed) throw new Error('PlayerArmorMaterialCache is disposed.');
-    const url = textureUrl(material, layer, pass);
-    if (!url) throw new Error(`Armor texture does not exist for ${material}:${layer}:${pass}.`);
-    const key = `${material}:${layer}:${pass}`;
+    const url = ARMOR_TEXTURE_URLS[material][layer];
+    const key = `${material}:${layer}:base`;
     let template = this.templates.get(key);
     if (!template) {
       let texture = this.textures.get(url);
@@ -264,7 +238,6 @@ export class PlayerArmorMaterialCache {
       }
       template = createEntityMaterial({
         map: texture,
-        color: material === 'leather' && pass === 'base' ? DEFAULT_LEATHER_ARMOR_COLOR : 0xffffff,
         alphaTest: 0.1,
         transparent: false,
         depthWrite: true,
@@ -278,9 +251,8 @@ export class PlayerArmorMaterialCache {
   owned(
     material: ArmorVisualMaterial,
     layer: ArmorTextureLayer,
-    pass: ArmorTexturePass = 'base',
   ): THREE.MeshBasicMaterial {
-    return cloneOwnedEntityMaterial(this.template(material, layer, pass));
+    return cloneOwnedEntityMaterial(this.template(material, layer));
   }
 
   get textureCount(): number {
@@ -306,17 +278,16 @@ export interface PlayerArmorResources {
   readonly geometries: PlayerArmorGeometryCache;
 }
 
-function equipmentSignature(equipment: PlayerEquipmentState, leatherColor: THREE.ColorRepresentation): string {
-  return `${equipment.head ?? ''}|${equipment.chest ?? ''}|${equipment.legs ?? ''}|${equipment.feet ?? ''}|${new THREE.Color(leatherColor).getHexString()}`;
+function equipmentSignature(equipment: PlayerEquipmentState): string {
+  return `${equipment.head ?? ''}|${equipment.chest ?? ''}|${equipment.legs ?? ''}|${equipment.feet ?? ''}`;
 }
 
 /** Slot-independent cuboid shells parented to the canonical animated player pivots. */
 export class PlayerArmorVisual {
-  private readonly pieces = new Map<ArmorSlot, readonly ArmorMeshPair[]>();
+  private readonly pieces = new Map<ArmorSlot, readonly ArmorMeshPart[]>();
   private readonly ownedMaterials = new Map<string, THREE.MeshBasicMaterial>();
   private readonly placeholder = new THREE.MeshBasicMaterial({ color: 0xffffff });
   private equipmentValue: PlayerEquipmentState = EMPTY_EQUIPMENT;
-  private leatherColor: THREE.ColorRepresentation = DEFAULT_LEATHER_ARMOR_COLOR;
   private signature = '';
   private hidden = false;
   private disposed = false;
@@ -328,8 +299,8 @@ export class PlayerArmorVisual {
   ) {
     for (const slot of Object.keys(SLOT_PARTS) as ArmorSlot[]) {
       const shell: ArmorShell = slot === 'legs' ? 'inner' : 'outer';
-      const pairs = SLOT_PARTS[slot].map((part) => this.createPair(slot, part, shell));
-      this.pieces.set(slot, Object.freeze(pairs));
+      const pieces = SLOT_PARTS[slot].map((part) => this.createPiece(slot, part, shell));
+      this.pieces.set(slot, Object.freeze(pieces));
     }
     this.setModel(model);
     this.syncVisibilityAndMaterials();
@@ -341,14 +312,12 @@ export class PlayerArmorVisual {
 
   setEquipment(
     equipment: PlayerEquipmentState = EMPTY_EQUIPMENT,
-    leatherColor: THREE.ColorRepresentation = DEFAULT_LEATHER_ARMOR_COLOR,
   ): void {
     if (this.disposed) return;
-    const signature = equipmentSignature(equipment, leatherColor);
+    const signature = equipmentSignature(equipment);
     if (signature === this.signature) return;
     this.signature = signature;
     this.equipmentValue = { ...equipment };
-    this.leatherColor = leatherColor;
     this.syncVisibilityAndMaterials();
   }
 
@@ -360,21 +329,20 @@ export class PlayerArmorVisual {
 
   setModel(model: PlayerModelVariant): void {
     this.model = model;
-    for (const pairs of this.pieces.values()) {
-      for (const pair of pairs) this.positionPair(pair);
+    for (const pieces of this.pieces.values()) {
+      for (const piece of pieces) this.positionPiece(piece);
     }
   }
 
-  meshes(slot: ArmorSlot): readonly ArmorMeshPair[] {
+  meshes(slot: ArmorSlot): readonly ArmorMeshPart[] {
     return this.pieces.get(slot) ?? [];
   }
 
   dispose(): void {
     if (this.disposed) return;
-    for (const pairs of this.pieces.values()) {
-      for (const pair of pairs) {
-        pair.base.removeFromParent();
-        pair.overlay.removeFromParent();
+    for (const pieces of this.pieces.values()) {
+      for (const piece of pieces) {
+        piece.base.removeFromParent();
       }
     }
     for (const material of this.ownedMaterials.values()) material.dispose();
@@ -384,23 +352,19 @@ export class PlayerArmorVisual {
     this.disposed = true;
   }
 
-  private createPair(slot: ArmorSlot, part: ArmorVisualPart, shell: ArmorShell): ArmorMeshPair {
+  private createPiece(slot: ArmorSlot, part: ArmorVisualPart, shell: ArmorShell): ArmorMeshPart {
     const geometry = this.resources.geometries.get(part, shell);
     const base = new THREE.Mesh(geometry, this.placeholder);
-    const overlay = new THREE.Mesh(geometry, this.placeholder);
     base.name = `player-armor:${slot}:${part}:shell-base`;
-    overlay.name = `player-armor:${slot}:${part}:shell-overlay`;
     const priority = ARMOR_PART_RENDER_PRIORITY[part];
     base.renderOrder = ARMOR_BASE_RENDER_ORDER + priority;
-    overlay.renderOrder = ARMOR_OVERLAY_RENDER_ORDER + priority;
     base.visible = false;
-    overlay.visible = false;
-    this.rig[part].add(base, overlay);
-    return { part, base, overlay };
+    this.rig[part].add(base);
+    return { part, base };
   }
 
-  private positionPair(pair: ArmorMeshPair): void {
-    const part = pair.part;
+  private positionPiece(piece: ArmorMeshPart): void {
+    const part = piece.part;
     let x = 0;
     let y = 0;
     if (part === 'head') y = 4 * PLAYER_MODEL_PIXEL;
@@ -410,21 +374,19 @@ export class PlayerArmorVisual {
       x = (part === 'rightArm' ? 1 : -1) * (this.model === 'slim' ? 0.5 : 1) * PLAYER_MODEL_PIXEL;
       y = -4 * PLAYER_MODEL_PIXEL;
     }
-    pair.base.position.set(x, y, 0);
-    pair.overlay.position.set(x, y, 0);
+    piece.base.position.set(x, y, 0);
   }
 
   private ownedMaterial(
     slot: ArmorSlot,
     descriptor: ArmorVisualDescriptor,
-    pass: ArmorTexturePass,
     part: ArmorVisualPart,
   ): THREE.MeshBasicMaterial {
     const priority = ARMOR_PART_RENDER_PRIORITY[part];
-    const key = `${slot}:${descriptor.material}:${descriptor.textureLayer}:${pass}:priority-${priority}`;
+    const key = `${slot}:${descriptor.material}:${descriptor.textureLayer}:base:priority-${priority}`;
     let material = this.ownedMaterials.get(key);
     if (!material) {
-      material = this.resources.materials.owned(descriptor.material, descriptor.textureLayer, pass);
+      material = this.resources.materials.owned(descriptor.material, descriptor.textureLayer);
       material.name = `player-armor-owned:${key}`;
       // Opaque render ordering removes camera-dependent transparent sorting. A
       // one-step slope/unit bias per overlapping sibling is the smallest second-line
@@ -434,7 +396,6 @@ export class PlayerArmorVisual {
       material.polygonOffsetUnits = -priority;
       this.ownedMaterials.set(key, material);
     }
-    if (descriptor.material === 'leather' && pass === 'base') material.color.set(this.leatherColor);
     return material;
   }
 
@@ -442,14 +403,10 @@ export class PlayerArmorVisual {
     for (const slot of Object.keys(SLOT_PARTS) as ArmorSlot[]) {
       const descriptor = resolveArmorVisual(this.equipmentValue[slot]);
       const visible = !this.hidden && descriptor?.slot === slot;
-      for (const pair of this.pieces.get(slot) ?? []) {
-        pair.base.visible = visible;
-        pair.overlay.visible = visible && descriptor?.material === 'leather';
+      for (const piece of this.pieces.get(slot) ?? []) {
+        piece.base.visible = visible;
         if (!visible || !descriptor) continue;
-        pair.base.material = this.ownedMaterial(slot, descriptor, 'base', pair.part);
-        if (descriptor.material === 'leather') {
-          pair.overlay.material = this.ownedMaterial(slot, descriptor, 'overlay', pair.part);
-        }
+        piece.base.material = this.ownedMaterial(slot, descriptor, piece.part);
       }
     }
   }

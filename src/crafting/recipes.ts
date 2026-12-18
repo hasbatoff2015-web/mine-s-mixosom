@@ -314,7 +314,6 @@ recipes.push(
 );
 
 const armorMaterials = [
-  { prefix: 'leather', ingredient: exact(ItemId.Leather) },
   { prefix: 'iron', ingredient: exact(ItemId.IronIngot) },
   { prefix: 'gold', ingredient: exact(ItemId.GoldIngot) },
   { prefix: 'diamond', ingredient: exact(ItemId.Diamond) },

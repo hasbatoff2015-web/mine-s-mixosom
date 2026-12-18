@@ -91,6 +91,29 @@ describe('AuctionService', () => {
     expect(created.listing?.expiresAt).toBe(created.listing!.createdAt + AUCTION_DURATION_MS);
   });
 
+  it('retires old armor listings without changing balances, other lots or the transaction log', async () => {
+    const { store, economy, auction } = await setup();
+    const inventory = new Inventory();
+    fill(inventory, 'leather', 4);
+    const valid = syncAuction(auction.createListing('seller', 'Ada', inventory, 0, 4, 120)).listing!;
+    const balance = economy.getBalance('seller');
+    const obsolete = ['ACTIVE', 'EXPIRED', 'CANCELLED', 'PENDING_ESCROW'].map((status, i) => ({
+      ...valid, listingId: 'old-' + i, status, item: { itemId: 'leather_helmet', count: 1 },
+    }));
+    store.save('auction/listings', { nextId: 50, listings: [...obsolete, valid] });
+    const sale = { id: 'a', playerId: 'seller', type: 'sell', itemId: 'leather_boots',
+      totalPrice: 100, quantity: 1, timestamp: Date.now() };
+    store.save('auction/history', { nextId: 3, entries: [sale, { ...sale, id: 'b', itemId: 'leather' }] });
+    auction.load();
+    auction.persist();
+    const reopened = new AuctionService(store, economy);
+    for (const lot of obsolete) expect(reopened.getListing(lot.listingId)).toBeUndefined();
+    expect(reopened.getListing(valid.listingId)).toEqual(valid);
+    expect(reopened.historyRows('seller').map(row => row.itemId)).toEqual(['leather']);
+    expect(store.load('auction/history', { entries: [] }).entries).toContainEqual(sale);
+    expect(economy.getBalance('seller')).toBe(balance);
+  });
+
   it('persists listings across a new AuctionService on the same store', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'fc-ah-persist-'));
     dirs.push(dir);
