@@ -1,9 +1,11 @@
 import type { MobKind } from './mobDefinitions';
+import { CREEPER_MODEL_WIDTH, CREEPER_FOOT_HEIGHT } from './cosmeticPets';
 import { BEE_MODEL } from './beeModel';
 import { MEGA_ZOMBIE_MODEL_SCALE } from './megaZombie';
 import { MUTANT_ZOMBIE_MODEL } from './megaZombieModel';
 import {
   buildLegacyModel,
+  LEGACY_MODEL_UNITS_PER_BLOCK,
   type LegacyModelBox,
   type LegacyModelDefinition,
   type LegacyModelPart,
@@ -249,12 +251,19 @@ export const CAT_MODEL: LegacyModelDefinition = {
   ],
 };
 
+const cube = CREEPER_MODEL_WIDTH * LEGACY_MODEL_UNITS_PER_BLOCK;
+const foot = CREEPER_FOOT_HEIGHT * LEGACY_MODEL_UNITS_PER_BLOCK;
+
+// Keep the original head UV cross. Only the physical dimensions change.
 export const CREEPER_MODEL: LegacyModelDefinition = {
-  texturePath: 'entity/creeper', logicalTextureSize: [64, 32],
+  texturePath: 'entity/creeper', logicalTextureSize: [64, 32], groundY: 0,
   parts: [
-    modelPart('head', [0, 6, 0], [box([-4, -8, -4], [8, 8, 8], [0, 0])]),
-    modelPart('body', [0, 6, 0], [box([-4, 0, -2], [8, 12, 4], [16, 16])]),
-    ...quadrupedLegParts(6, [[-2, 18, 4], [2, 18, 4], [-2, 18, -4], [2, 18, -4]]),
+    modelPart('head', [0, -foot - cube / 2, 0], [
+      box([-4, -4, -4], [8, 8, 8], [0, 0], { physicalSize: [cube, cube, cube] }),
+    ]),
+    ...[-1, 1].map((side, i) => modelPart(`leg${i + 1}`, [side * cube / 3, -foot / 2, -cube * 0.375], [
+      box([-1, -1, -1.5], [2, 2, 3], [16, 11], { physicalSize: [foot, foot, foot * 1.5] }),
+    ])),
   ],
 };
 
@@ -328,14 +337,14 @@ const PART_NAMES: Readonly<Record<MobKind, {
   zombie: { head: 'head', legs: ['rightLeg', 'leftLeg'], legSwingSigns: [1, -1], arms: ['rightArm', 'leftArm'] },
   skeleton: { head: 'head', legs: ['rightLeg', 'leftLeg'], legSwingSigns: [1, -1], arms: ['rightArm', 'leftArm'] },
   nether_skeleton: { head: 'head', legs: ['rightLeg', 'leftLeg'], legSwingSigns: [1, -1], arms: ['rightArm', 'leftArm'] },
-  creeper: { head: 'head', legs: ['leg1', 'leg2', 'leg3', 'leg4'], legSwingSigns: [1, -1, -1, 1] },
+  creeper: { head: 'head', legs: ['leg1', 'leg2'], legSwingSigns: [1, -1] },
   pet_bee: {
     head: 'body',
     legs: ['leg_front', 'leg_mid', 'leg_back'],
     legSwingSigns: [1, -1, 1],
     wings: ['rightwing_bone', 'leftwing_bone'],
   },
-  pet_creeper: { head: 'head', legs: ['leg1', 'leg2', 'leg3', 'leg4'], legSwingSigns: [1, -1, -1, 1] },
+  pet_creeper: { head: 'head', legs: ['leg1', 'leg2'], legSwingSigns: [1, -1] },
   spider: { head: 'head', legs: ['leg1', 'leg2', 'leg3', 'leg4', 'leg5', 'leg6', 'leg7', 'leg8'], legSwingSigns: [] },
   mega_zombie: {
     head: 'head',

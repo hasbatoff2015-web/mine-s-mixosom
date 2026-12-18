@@ -24,11 +24,12 @@ import {
   humanoidDeathScale,
 } from './humanoidDeath';
 import type { MobKind } from './mobDefinitions';
+import { bindCrystalGlow, poseCreeper } from './creeperVisual';
 import { createMobModel } from './mobModels';
 import { VoxelVisualFactory } from './voxelVisuals';
 import { petAppearanceKey, petBodyTexturePath, WOLF_COLLAR_COLOR } from './petAppearance';
 import { applyCatVisualPose, applyWolfVisualPose } from './petPoses';
-import { PET_BEE_MODEL_SCALE, PET_CREEPER_MODEL_SCALE } from './cosmeticPets';
+import { PET_BEE_MODEL_SCALE } from './cosmeticPets';
 import { beeBodyPitch, beeBobOffset, beeLegRadians, beeWingRadians } from './beeVisual';
 import { MEGA_ZOMBIE_FOOT_LIFT, MEGA_ZOMBIE_MODEL_SCALE } from './megaZombie';
 import { applyMegaZombiePose } from './megaZombiePose';
@@ -52,14 +53,7 @@ export const SKELETON_RANGED_ARM_POSE = Object.freeze({
   draw: Object.freeze({ x: 1.10, y: 0.55, z: 0.15 }),
 });
 
-/** Existing singleplayer creeper swell. Fuse seconds come from simulation or a snapshot. */
-export function creeperFuseVisualScale(fuseSeconds: number): readonly [number, number, number] {
-  const fuseProgress = THREE.MathUtils.clamp(fuseSeconds / 1.5, 0, 1);
-  const pulse = fuseProgress > 0
-    ? Math.sin(fuseSeconds * (10 + fuseProgress * 18)) * 0.025 * fuseProgress
-    : 0;
-  return [1 + pulse, 1 + fuseProgress * 0.08, 1 + pulse];
-}
+export { creeperFuseVisualScale } from './creeperVisual';
 
 export class ThreeEntityHost implements EntityHost {
   readonly hasVisuals = true;
@@ -132,6 +126,7 @@ export class ThreeEntityHost implements EntityHost {
 
   createMob(kind: MobKind, options?: MobCreateOptions): { visual: EntityVisual; model: MobModel } {
     let model = createMobModel(this.voxelVisuals ??= new VoxelVisualFactory(), kind, options);
+    if (kind === 'creeper') bindCrystalGlow(asObject3D(model.head!));
     if (kind === 'skeleton') {
       const bowArm = asObject3D(model.arms[0]!);
       const anchor = new THREE.Group();
@@ -273,7 +268,9 @@ export class ThreeEntityHost implements EntityHost {
     const swing = Math.sin(walkPhase) * Math.min(0.65, speed * 0.22);
     visual.rotation.y = state.yaw;
     this.applyPetAppearance(state);
-    if (state.kind === 'wolf') {
+    if (state.kind === 'creeper' || state.kind === 'pet_creeper') {
+      poseCreeper(state);
+    } else if (state.kind === 'wolf') {
       applyWolfVisualPose(model, state.sitting === true, walkPhase, speed, {
         angry: state.angry,
         ownerId: state.ownerId,
@@ -340,12 +337,7 @@ export class ThreeEntityHost implements EntityHost {
       const progress = humanoidDeathProgress(state.deathSeconds);
       visual.rotation.z = humanoidDeathRotationZ(progress);
       visual.scale.setScalar(humanoidDeathScale(progress));
-    } else if (state.kind === 'creeper') {
-      const [scaleX, scaleY, scaleZ] = creeperFuseVisualScale(state.fuseSeconds);
-      visual.scale.set(scaleX, scaleY, scaleZ);
-      visual.rotation.z = 0;
-    } else if (state.kind === 'pet_creeper') {
-      visual.scale.setScalar(PET_CREEPER_MODEL_SCALE);
+    } else if (state.kind === 'creeper' || state.kind === 'pet_creeper') {
       visual.rotation.z = 0;
     } else {
       visual.scale.setScalar(1);

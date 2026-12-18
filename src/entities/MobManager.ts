@@ -145,6 +145,12 @@ export function mobDeathVisualSeconds(
   return Math.max(0, deathSeconds - FIXED_DT * (1 - t));
 }
 
+function walkRate(kind: MobKind, speed: number): number {
+  // Short steps track distance even at low speed near the owner or target.
+  if (kind === 'creeper' || kind === 'pet_creeper') return speed * 4.5;
+  return Math.max(3, speed * 4.5);
+}
+
 export const HOSTILE_KINDS: readonly MobKind[] = ['zombie', 'skeleton', 'creeper', 'spider'];
 const UP = new Vec3(0, 1, 0);
 /** Soft horizontal steering budget. Pets do not raise this even if the tamed ceiling grows. */
@@ -685,11 +691,12 @@ export class MobManager {
         mob.hurtFlashSeconds = Math.max(0, mob.hurtFlashSeconds - delta);
         this.applyMobLight(mob);
       }
+      if (mob.kind === 'creeper' || mob.kind === 'pet_creeper') mob.ageSeconds += delta;
       const speed = Math.hypot(mob.velocity.x, mob.velocity.z);
       mob.locomotionSpeed = mob.sitting ? 0 : speed;
       if (!mob.sitting && speed > 0.05) {
         mob.previousWalkPhase = mob.walkPhase;
-        mob.walkPhase += delta * Math.max(3, speed * 4.5);
+        mob.walkPhase += delta * walkRate(mob.kind, speed);
       }
       if (mob.state === 'die') {
         mob.deathSeconds += delta;
@@ -951,12 +958,15 @@ export class MobManager {
       }
       this.releaseTrappedMob(mob);
       this.simulateMobPhysics(mob, delta);
+      if (mob.kind === 'creeper' || mob.kind === 'pet_creeper') {
+        mob.locomotionSpeed = Math.hypot(mob.velocity.x, mob.velocity.z);
+      }
       if (mob.kind === 'mega_zombie' && mob.boss?.arena) {
         clampBossToArena(mob.position, mob.velocity, mob.boss.arena, mob.definition.width, mob.definition.height);
       }
       const speed = mob.sitting ? 0 : mob.locomotionSpeed;
       if (speed > 0.05) {
-        mob.walkPhase += delta * Math.max(3, speed * 4.5);
+        mob.walkPhase += delta * walkRate(mob.kind, speed);
       }
       this.snapIfTeleported(mob);
       this.updateDistanceDespawn(mob, delta, nearestAlive?.position);
@@ -2203,7 +2213,9 @@ export class MobManager {
         y: mob.networkRenderPose.y,
         z: mob.networkRenderPose.z,
         yaw: mob.networkRenderPose.yaw,
-        walkPhase: mob.walkPhase,
+        walkPhase: mob.kind === 'creeper' || mob.kind === 'pet_creeper'
+          ? mob.previousWalkPhase + (mob.walkPhase - mob.previousWalkPhase) * alpha
+          : mob.walkPhase,
       }
       : interpolatePose(
         {

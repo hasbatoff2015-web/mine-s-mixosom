@@ -88,12 +88,12 @@ Skeleton torso alone renders `DoubleSide`, so thin ribs/spine remain readable fr
 
 ## Creeper
 
-| Part | Pivot | Boxes | Статус |
-|---|---|---|---|
-| Head | `(0,6,0)` | `(-4,-8,-4); 8×8×8; 0,0` | Legacy match |
-| Body | `(0,6,0)` | `(-4,0,-2); 8×12×4; 16,16` | Legacy match |
-| Legs | `(-2,18,4)`, `(2,18,4)`, `(-2,18,-4)`, `(2,18,-4)` | `4×6×4; 0,16` | Legacy match |
-| Fuse pulse/scale | project state animation | Alpha approximation |
+Хрустальный детонатор использует собственную модель с `groundY = 0`. Размеры ниже даны в блоках. Развёртка головы сохраняет исходные логические размеры 8×8×8 и начало (0, 0). На листе Soft Natural 128×64 лицо занимает пиксели [16, 32) по обеим осям.
+
+| Часть | Центр | Физический размер |
+|---|---|---|
+| Корпус | (0, 0.54, 0) | 0.72 × 0.72 × 0.72 |
+| Ноги | (±0.24, 0.09, −0.27) | 0.18 × 0.18 × 0.27 |
 
 ## Spider
 
@@ -146,7 +146,7 @@ Sitting offsets from the standing baseline (legacy): body `Y-4, Z+5`, `rx=π/4`;
 
 ## Mini creeper
 
-Same `CREEPER_MODEL` and `entity/creeper` sheet as the hostile creeper. `PET_CREEPER_MODEL_SCALE` is 0.49, so the rendered height is about 0.80 blocks and the feet stay on the entity origin. The scale is reapplied in `syncMob`. The hostile creeper scale path is unchanged.
+Хрустальный подрывничек использует тот же `CREEPER_MODEL` и `entity/creeper` в масштабе 0.5. Высота 0.45 блока. Анимация ног общая, взрыв и свечение отключены.
 
 ## Animation contract
 
