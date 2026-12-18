@@ -145,6 +145,12 @@ export function applyEntitySnapshots(
         mob.networkHurt = hurt;
         if (snap.state === 'die' || (snap.health !== undefined && snap.health <= 0)) {
           session.mobs.applyAuthoritativeDeath(mob.id);
+        } else if ((mob.kind === 'skeleton' || mob.kind === 'nether_skeleton') && mob.state !== 'die') {
+          const pose = snap.state === 'attack' ? 'attack' : 'idle';
+          if (mob.state !== pose) {
+            mob.state = pose;
+            mob.stateSeconds = 0;
+          }
         } else if (mob.kind === 'mega_zombie' && isMegaZombieMotionState(snap.state) && mob.state !== snap.state) {
           mob.state = snap.state;
           mob.stateSeconds = 0;

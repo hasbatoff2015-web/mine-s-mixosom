@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { ItemVisualFactory } from '../rendering/ItemVisualFactory';
 import { ThreeEntityHost } from '../entities/ThreeEntityHost';
 import { MOB_DEFINITIONS, type MobKind } from '../entities/mobDefinitions';
 
@@ -18,12 +19,14 @@ const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 200);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enablePan = false;
 
-const host = new ThreeEntityHost(scene);
+const itemVisuals = new ItemVisualFactory();
+const host = new ThreeEntityHost(scene, { itemVisuals });
+let current: MobKind;
 let mob: ReturnType<typeof host.createMob>;
 let startedAt: number;
 
 function animate(seconds: number): void {
-  const { kind, width, height, speed } = MOB_DEFINITIONS[select.value as MobKind];
+  const { kind, width, height, speed } = MOB_DEFINITIONS[current];
   const locomotionSpeed = Math.min(speed, 2.2);
   host.syncMob({
     ...mob, kind, width, height, locomotionSpeed,
@@ -47,9 +50,16 @@ function frameMob(): void {
   controls.update();
 }
 
-function showMob(): void {
+async function showMob(): Promise<void> {
+  const kind = select.value as MobKind;
+  if (kind === 'skeleton') {
+    // Use the same alpha-derived bow geometry as the game without loading every item.
+    await itemVisuals.loadGeneratedAsset('item/bow');
+    if (select.value !== kind) return;
+  }
+  current = kind;
   if (mob) host.disposeVisual(mob.visual, { materials: true });
-  mob = host.createMob(select.value as MobKind);
+  mob = host.createMob(kind);
   host.attach(mob.visual);
   startedAt = performance.now();
   animate(0);

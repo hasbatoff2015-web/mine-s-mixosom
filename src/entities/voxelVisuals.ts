@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TextureAtlas } from '../rendering/TextureAtlas';
 import {
   createTexturedCuboidGeometry,
@@ -74,6 +75,31 @@ export class VoxelVisualFactory {
     if (options.glow !== true) bindEntityLightReceiver(mesh);
     parent.add(mesh);
     return mesh;
+  }
+
+  /** Only merge meshes that move as a unit. Retain the first mesh's entity light binding. */
+  mergeRigidCuboids(part: THREE.Group): void {
+    const groups = new Map<THREE.Material, THREE.Mesh[]>();
+    for (const child of part.children) {
+      if (!(child instanceof THREE.Mesh)) continue;
+      const group = groups.get(child.material);
+      if (group) group.push(child);
+      else groups.set(child.material, [child]);
+    }
+    for (const meshes of groups.values()) {
+      if (meshes.length < 2) continue;
+      const first = meshes[0]!;
+      const key = meshes.map(m => m.geometry.id + ':' + m.position.toArray()).join('|');
+      let geometry = this.cuboidGeometries.get(key);
+      if (!geometry) {
+        const boxes = meshes.map(m => m.geometry.clone().translate(m.position.x, m.position.y, m.position.z));
+        geometry = mergeGeometries(boxes);
+        this.cuboidGeometries.set(key, geometry);
+      }
+      first.geometry = geometry;
+      first.position.set(0, 0, 0);
+      part.remove(...meshes.slice(1));
+    }
   }
 
   addPivotCuboid(

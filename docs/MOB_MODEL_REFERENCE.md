@@ -75,16 +75,16 @@ This pack's physical `128×64` (`64×32` logical) `entity/chicken` sheet leaves 
 
 Zombie cuboid dimensions and pivots were retained. The missing-leg/backward-arm regression came from 64×64 player overlay UVs and applying Minecraft `-1.2` directly to Three.js; both were corrected without guessed mesh offsets. Headwear still uses local `alphaTest=0.45`.
 
-## Skeleton
+## Костяной лучник и Страж Пекла
 
-| Part | Pivot | Boxes | Статус |
-|---|---|---|---|
-| Head/torso | biped pivots | `8×8×8`; `8×12×4` | Legacy match |
-| Arms | `(-5,2,0)`, `(5,2,0)` | `(-1,-2,-1); 2×12×2; 40,16` | Legacy match |
-| Legs | `(-2,12,0)`, `(2,12,0)` | `(-1,0,-1); 2×12×2` | Legacy match |
-| Ranged arm pose | bow arm `(1.35,-0.10,-0.08)`, draw arm `(1.10,0.55,0.15)` | Bounded alpha ranged pose |
+В `skeletonModels.ts` координаты центров заданы в шестнадцатых долях блока с осью Y вверх. `joint` и `piece` переводят их в формат `LegacyModel` с `groundY = 0`. У обеих моделей передняя грань головы использует исходный прямоугольник UV (8, 8) размером 8 × 8 логических пикселей. Отдельный лист `entity/skeleton_gear` содержит восемь участков для ткани, металла и кожи.
 
-Skeleton torso alone renders `DoubleSide`, so thin ribs/spine remain readable from front and rear. One shared-factory bow item visual is created with the mob, attached below the right-arm pivot through a hand anchor, and reused for its lifetime; the anchor cancels arm-X rotation so the bow stays readable while the two arms form distinct bow/draw poses. Zombie and other ordinary cuboids remain `FrontSide`; this is a targeted rendering approximation, not a global material change.
+| Модель | Высота тазобедренного сустава | Экипировка |
+|---|---|---|
+| Лучник, C | 12,8 | Шарф с отдельным подвижным концом, левый наплечник, игровой лук в правой руке |
+| Страж, D | 10,1 | Шлем с гребнем, два наплечника, пояс с пряжкой и подвижное полотнище |
+
+Размеры тела для симуляции остаются 0,6 × 1,8 блока. Глаза на высоте 1,62 блока. Экипировка не расширяет область попадания.
 
 ## Creeper
 

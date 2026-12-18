@@ -667,7 +667,7 @@ export class ItemVisualFactory {
     return new THREE.Mesh(geometry, surface);
   }
 
-  private async loadGeneratedAsset(texturePath: string): Promise<void> {
+  async loadGeneratedAsset(texturePath: string): Promise<void> {
     if (this.generatedGeometries.has(texturePath) && this.itemTextures.has(texturePath)) return;
     const image = new Image();
     image.decoding = 'async';

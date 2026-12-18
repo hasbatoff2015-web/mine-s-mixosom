@@ -185,14 +185,18 @@ describe('legacy textured mob models', () => {
     visuals.dispose();
   });
 
-  it('uses a targeted double-sided material only for the skeleton torso cutout', () => {
+  it.each(['skeleton', 'nether_skeleton'] as const)('batches solid %s ribs and shares geometry across spawns', (kind) => {
     const visuals = new VoxelVisualFactory();
-    const skeleton = createMobModel(visuals, 'skeleton');
-    const zombie = createMobModel(visuals, 'zombie');
-    const skeletonBody = skeleton.parts.get('body')?.children[0] as THREE.Mesh;
-    const zombieBody = zombie.parts.get('body')?.children[0] as THREE.Mesh;
-    expect((skeletonBody.material as THREE.Material).side).toBe(THREE.DoubleSide);
-    expect((zombieBody.material as THREE.Material).side).toBe(THREE.FrontSide);
+    const first = createMobModel(visuals, kind);
+    const second = createMobModel(visuals, kind);
+    const torso = first.parts.get('body')!.children[0] as THREE.Mesh;
+    expect((torso.material as THREE.Material).side).toBe(THREE.FrontSide);
+    expect(torso.geometry.getAttribute('position').count).toBeGreaterThanOrEqual(24 * 3);
+    expect((second.parts.get('body')!.children[0] as THREE.Mesh).geometry).toBe(torso.geometry);
+    const skull = first.head!.children[0] as THREE.Mesh;
+    expect(Array.from(skull.geometry.getAttribute('uv').array).slice(-8)).toEqual([
+      0.125, 0.5, 0.25, 0.5, 0.25, 0.75, 0.125, 0.75,
+    ]);
     visuals.dispose();
   });
 

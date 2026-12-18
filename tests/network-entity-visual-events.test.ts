@@ -68,6 +68,21 @@ describe('network visual events', () => {
     expect(eventsForEntity(parsed.events, 'mob-a')).toEqual([{ entityId: 'mob-a', kind: 'hurt' }]);
   });
 
+  it.each(['skeleton', 'nether_skeleton'] as const)('continues %s attack animation across snapshots', (mobKind) => {
+    const session = sessionOf(new VoxelWorld('network-skeleton'));
+    const snapshot = { id: 'enemy', kind: 'mob' as const, mobKind, x: 4, y: 70, z: 4, state: 'attack' };
+    applyEntitySnapshots(session, [snapshot]);
+    const mob = session.mobs.get(snapshot.id)!;
+    expect(mob.state).toBe('attack');
+    session.mobs.tickRemoteVisuals(0.05);
+    applyEntitySnapshots(session, [snapshot]);
+    expect(mob.stateSeconds).toBeCloseTo(0.05);
+    applyEntitySnapshots(session, [{ ...snapshot, state: 'idle' }]);
+    expect(mob.state).toBe('idle');
+    expect(mob.stateSeconds).toBe(0);
+    session.mobs.dispose();
+  });
+
   it('replaces a mob when the same id arrives as a different kind', () => {
     const world = new VoxelWorld('net-kind');
     platform(world);

@@ -1,5 +1,6 @@
 import type { MobKind } from './mobDefinitions';
 import { CREEPER_MODEL_WIDTH, CREEPER_FOOT_HEIGHT } from './cosmeticPets';
+import { SKELETON_MODEL, NETHER_SKELETON_MODEL, SKELETON_GEAR } from './skeletonModels';
 import { BEE_MODEL } from './beeModel';
 import { MEGA_ZOMBIE_MODEL_SCALE } from './megaZombie';
 import { MUTANT_ZOMBIE_MODEL } from './megaZombieModel';
@@ -14,6 +15,7 @@ import {
 import { VoxelVisualFactory } from './voxelVisuals';
 import type { MobModel } from './EntityHost';
 
+export { SKELETON_MODEL, NETHER_SKELETON_MODEL };
 export type { MobModel } from './EntityHost';
 
 export interface MobModelDescriptor {
@@ -49,8 +51,8 @@ export const MOB_MODEL_DESCRIPTORS: Readonly<Record<MobKind, MobModelDescriptor>
     overlayTexturePaths: Object.freeze(['entity/cat/red', 'entity/cat/siamese', 'entity/cat/ocelot']),
   }),
   zombie: Object.freeze({ kind: 'zombie', texturePath: 'entity/zombie', logicalTextureSize: [64, 64] as const }),
-  skeleton: Object.freeze({ kind: 'skeleton', texturePath: 'entity/skeleton', logicalTextureSize: [64, 32] as const }),
-  nether_skeleton: Object.freeze({ kind: 'nether_skeleton', texturePath: 'entity/nether_skeleton', logicalTextureSize: [64, 32] as const }),
+  skeleton: Object.freeze({ kind: 'skeleton', texturePath: 'entity/skeleton', logicalTextureSize: [64, 32] as const, overlayTexturePaths: [SKELETON_GEAR] }),
+  nether_skeleton: Object.freeze({ kind: 'nether_skeleton', texturePath: 'entity/nether_skeleton', logicalTextureSize: [64, 32] as const, overlayTexturePaths: [SKELETON_GEAR] }),
   creeper: Object.freeze({ kind: 'creeper', texturePath: 'entity/creeper', logicalTextureSize: [64, 32] as const }),
   spider: Object.freeze({ kind: 'spider', texturePath: 'entity/spider', logicalTextureSize: [64, 32] as const, overlayTexturePaths: Object.freeze(['entity/spider_eyes']) }),
   mega_zombie: Object.freeze({
@@ -170,25 +172,6 @@ export const ZOMBIE_MODEL: LegacyModelDefinition = {
     modelPart('rightLeg', [-1.9, 12, 0], [box([-2, 0, -2], [4, 12, 4], [0, 16])]),
     modelPart('leftLeg', [1.9, 12, 0], [box([-2, 0, -2], [4, 12, 4], [0, 16], { mirror: true })]),
   ],
-};
-
-const SKELETON_MODEL_PARTS: LegacyModelDefinition['parts'] = [
-  modelPart('head', [0, 0, 0], [box([-4, -8, -4], [8, 8, 8], [0, 0])]),
-  modelPart('body', [0, 0, 0], [box([-4, 0, -2], [8, 12, 4], [16, 16], { doubleSided: true })]),
-  modelPart('rightArm', [-5, 2, 0], [box([-1, -2, -1], [2, 12, 2], [40, 16])]),
-  modelPart('leftArm', [5, 2, 0], [box([-1, -2, -1], [2, 12, 2], [40, 16], { mirror: true })]),
-  modelPart('rightLeg', [-2, 12, 0], [box([-1, 0, -1], [2, 12, 2], [0, 16])]),
-  modelPart('leftLeg', [2, 12, 0], [box([-1, 0, -1], [2, 12, 2], [0, 16], { mirror: true })]),
-];
-
-export const SKELETON_MODEL: LegacyModelDefinition = {
-  texturePath: 'entity/skeleton', logicalTextureSize: [64, 32],
-  parts: SKELETON_MODEL_PARTS,
-};
-
-export const NETHER_SKELETON_MODEL: LegacyModelDefinition = {
-  texturePath: 'entity/nether_skeleton', logicalTextureSize: [64, 32],
-  parts: SKELETON_MODEL_PARTS,
 };
 
 export const WOLF_MODEL: LegacyModelDefinition = {
@@ -369,6 +352,9 @@ export function createMobModel(
       return { ...definition, texturePath: options.texturePath };
     });
     const built = buildLegacyModel(visuals, `mob:${kind}`, definitions);
+    if (kind === 'skeleton' || kind === 'nether_skeleton') {
+      for (const part of built.parts.values()) visuals.mergeRigidCuboids(part);
+    }
     if (kind === 'mega_zombie') built.root.scale.setScalar(MEGA_ZOMBIE_MODEL_SCALE);
     const names = PART_NAMES[kind];
     const model: MobModel = {

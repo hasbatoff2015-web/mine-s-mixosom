@@ -691,7 +691,8 @@ export class MobManager {
         mob.hurtFlashSeconds = Math.max(0, mob.hurtFlashSeconds - delta);
         this.applyMobLight(mob);
       }
-      if (mob.kind === 'creeper' || mob.kind === 'pet_creeper') mob.ageSeconds += delta;
+      const skeleton = mob.kind === 'skeleton' || mob.kind === 'nether_skeleton';
+      if (skeleton || mob.kind === 'creeper' || mob.kind === 'pet_creeper') mob.ageSeconds += delta;
       const speed = Math.hypot(mob.velocity.x, mob.velocity.z);
       mob.locomotionSpeed = mob.sitting ? 0 : speed;
       if (!mob.sitting && speed > 0.05) {
@@ -700,7 +701,7 @@ export class MobManager {
       }
       if (mob.state === 'die') {
         mob.deathSeconds += delta;
-      } else if (mob.kind === 'mega_zombie') {
+      } else if (skeleton || mob.kind === 'mega_zombie') {
         mob.stateSeconds += delta;
       }
     }
