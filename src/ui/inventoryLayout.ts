@@ -4,7 +4,9 @@
  * Live furnace ticks patch slot contents in place so CSS :hover stays stable.
  */
 
-import { getItemDefinition } from '../items';
+import { effectiveMaxDurability } from '../enchanting/durability';
+import type { ItemMetadata } from '../inventory/types';
+import { copyItemHoverAttributes } from './itemTooltip';
 
 export type InventoryPaintMode = 'mount' | 'patch-dynamic';
 export type CreativeInventoryTab = 'catalog' | 'inventory';
@@ -41,13 +43,14 @@ export function slotStateSignature(state: {
   itemId?: string;
   count?: number;
   durability?: number;
+  enchantment?: string;
   ghost?: boolean;
   missing?: boolean;
   selected?: boolean;
 }): string {
   if (state.ghost) return `ghost:${state.itemId ?? ''}:${state.missing ? 1 : 0}`;
   if (!state.itemId) return `empty:${state.selected ? 1 : 0}`;
-  return `item:${state.itemId}:${state.count ?? 1}:${state.durability ?? ''}:${state.selected ? 1 : 0}`;
+  return `item:${state.itemId}:${state.count ?? 1}:${state.durability ?? ''}:${state.enchantment ?? ''}:${state.selected ? 1 : 0}`;
 }
 
 export const DURABILITY_BAR_GREEN = '#67d960';
@@ -71,10 +74,9 @@ export function durabilityBarFillColor(current: number, maxDurability: number): 
  * Same durability overlay used by hotbar, inventory, armor slots, and offhand.
  * Remaining `stack.durability` omitted means pristine — no bar.
  */
-export function slotDurabilityBarHtml(stack: { readonly itemId: string; readonly durability?: number } | null): string {
+export function slotDurabilityBarHtml(stack: { readonly itemId: string; readonly durability?: number; readonly metadata?: ItemMetadata } | null): string {
   if (!stack || stack.durability === undefined) return '';
-  const definition = getItemDefinition(stack.itemId);
-  const maxDurability = 'durability' in definition ? definition.durability : undefined;
+  const maxDurability = effectiveMaxDurability(stack);
   if (maxDurability === undefined) return '';
   const ratio = Math.max(0, Math.min(1, stack.durability / maxDurability));
   const color = durabilityBarFillColor(stack.durability, maxDurability);
@@ -163,15 +165,8 @@ function patchKeyedHost(host: Element, nextHtml: string, keyAttr: 'data-slot' | 
     if ((current.dataset.sig ?? '') === (incoming.dataset.sig ?? '')) continue;
     current.className = incoming.className;
     current.innerHTML = incoming.innerHTML;
-    current.removeAttribute('title');
     current.dataset.sig = incoming.dataset.sig ?? '';
-    if (incoming.dataset.itemTooltip) current.dataset.itemTooltip = incoming.dataset.itemTooltip;
-    else delete current.dataset.itemTooltip;
-    if (incoming.dataset.itemId) current.dataset.itemId = incoming.dataset.itemId;
-    else delete current.dataset.itemId;
-    const aria = incoming.getAttribute('aria-label');
-    if (aria) current.setAttribute('aria-label', aria);
-    else current.removeAttribute('aria-label');
+    copyItemHoverAttributes(current, incoming);
     if (incoming.dataset.ghost) current.dataset.ghost = incoming.dataset.ghost;
     else delete current.dataset.ghost;
     if (incoming.dataset.armor) current.dataset.armor = incoming.dataset.armor;
@@ -217,6 +212,13 @@ export function patchInventoryDynamic(
   return true;
 }
 
+function openContainerKind(root: InventoryDomRoot): string | undefined {
+  const panel = root.querySelector('[data-container-kind]');
+  if (!panel || !('getAttribute' in panel) || typeof panel.getAttribute !== 'function') return undefined;
+  const kind = panel.getAttribute('data-container-kind');
+  return typeof kind === 'string' && kind.length > 0 ? kind : undefined;
+}
+
 export function patchContainerDynamic(
   root: InventoryDomRoot,
   parts: { body: string; player: string; recipeGrid?: string; cursor: string },
@@ -225,7 +227,10 @@ export function patchContainerDynamic(
   const player = root.querySelector('[data-player-inventory]');
   const cursor = root.querySelector('#cursor-stack');
   if (!body || !player || !cursor) return false;
-  patchHostHtml(body, parts.body);
+  // The enchanting body is not a slot grid. craft-0 keeps the same key when an
+  // item arrives, so a slot patch would leave the offers, price, and button stale.
+  if (openContainerKind(root) === 'enchanting-table') body.innerHTML = parts.body;
+  else patchHostHtml(body, parts.body);
   patchHostHtml(player, parts.player);
   cursor.innerHTML = parts.cursor;
   const grid = root.querySelector('[data-recipe-grid]');

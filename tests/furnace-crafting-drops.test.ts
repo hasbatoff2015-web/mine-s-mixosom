@@ -175,25 +175,28 @@ describe('golden apple and fire arrow recipes', () => {
 });
 
 describe('furnace smelting, lava fuel and progress', () => {
-  it('smelts cobblestone into stone in 200 ticks', () => {
-    expect(findSmeltingRecipe('cobblestone')).toMatchObject({
-      id: 'stone',
-      output: { item: 'stone', count: 1 },
+  it.each([
+    ['cobblestone', 'stone'],
+    ['mythril_ore', ItemId.MithriteIngot],
+  ])('smelts one %s into one %s in 200 ticks', (input, output) => {
+    expect(findSmeltingRecipe(input)).toMatchObject({
+      id: output,
+      output: { item: output, count: 1 },
       cookingTimeTicks: 200,
     });
     expect(SMELTING_RECIPES.filter((recipe) => (
-      typeof recipe.input !== 'string' && 'item' in recipe.input && recipe.input.item === 'cobblestone'
+      typeof recipe.input !== 'string' && 'item' in recipe.input && recipe.input.item === input
     ))).toHaveLength(1);
-    const world = new VoxelWorld('cobble-stone');
+    const world = new VoxelWorld(input);
     const furnace = world.getFurnace(1, 2, 3);
-    furnace.slots[0] = createItemStack('cobblestone', 2);
+    furnace.slots[0] = createItemStack(input, 2);
     furnace.slots[1] = createItemStack(ItemId.Coal);
     for (let tick = 0; tick < 199; tick += 1) world.tick();
     expect(furnace.slots[2]).toBeNull();
     expect(furnace.cookTime).toBe(199);
     world.tick();
     expect(furnace.slots[0]?.count).toBe(1);
-    expect(furnace.slots[2]).toEqual(createItemStack('stone'));
+    expect(furnace.slots[2]).toEqual(createItemStack(output));
     expect(furnace.cookTime).toBe(0);
   });
 

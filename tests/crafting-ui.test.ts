@@ -78,7 +78,7 @@ describe('craft menu chrome', () => {
 
 describe('close button E caption', () => {
   it('renders a larger square red X with a small white E inside the button', () => {
-    const closeHtml = sourceSection(gameUi, 'private closeButtonHtml(): string {', 'private captureAuctionInputFocus');
+    const closeHtml = sourceSection(gameUi, 'private closeButtonHtml(', 'private captureAuctionInputFocus');
     expect(closeHtml).not.toContain('mc-close-wrap');
     expect(closeHtml).toContain('class="mc-close-x"');
     expect(closeHtml).toContain('class="mc-close-hotkey"');

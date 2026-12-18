@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { PlayerEquipmentState } from '../shared/protocol';
+import { GLINT_TOOL_ROTATION } from '../src/rendering/EnchantedGlint';
 import { FirstPersonRenderer } from '../src/rendering/FirstPersonRenderer';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
 import { DEFAULT_PLAYER_APPEARANCE, createPlayerAppearance } from '../src/player/appearance/PlayerAppearance';
@@ -66,7 +67,7 @@ function createVisual() {
   };
 }
 
-function visibleBaseCount(visual: PlayerVisual, slot: keyof PlayerEquipmentState): number {
+function visibleBaseCount(visual: PlayerVisual, slot: 'head' | 'chest' | 'legs' | 'feet'): number {
   return visual.armor.meshes(slot).filter((pair) => pair.base.visible).length;
 }
 
@@ -386,11 +387,14 @@ describe('PlayerArmorVisual slot visibility', () => {
     fixture.dispose();
   });
 
-  it('keeps Ruby and Titanium armor plus the held item visible while only skin is invisible', () => {
+  it('hides enchanted armor and the held item during invisibility and restores them afterwards', () => {
     const fixture = createVisual();
     const visual = fixture.visual;
-    visual.setArmor({ ...EMPTY, head: 'ruby_helmet', chest: 'titanium_chestplate' });
-    visual.setHeldItem('titanium_sword');
+    visual.setArmor({
+      ...EMPTY, head: 'ruby_helmet', chest: 'titanium_chestplate',
+      enchanted: { head: true, chest: true, legs: false, feet: false },
+    });
+    visual.setHeldItem('titanium_sword', true);
 
     updateVisibility(visual, false);
     expect(skinMeshes(visual, 'base').every((mesh) => mesh.visible)).toBe(true);
@@ -402,11 +406,14 @@ describe('PlayerArmorVisual slot visibility', () => {
     updateVisibility(visual, true);
     expect(skinMeshes(visual, 'base').every((mesh) => !mesh.visible)).toBe(true);
     expect(skinMeshes(visual, 'outer').every((mesh) => !mesh.visible)).toBe(true);
-    expect(visibleBaseCount(visual, 'head')).toBe(1);
-    expect(visibleBaseCount(visual, 'chest')).toBe(3);
-    expect(visual.rig.heldItem.visible).toBe(true);
+    expect(visibleBaseCount(visual, 'head')).toBe(0);
+    expect(visibleBaseCount(visual, 'chest')).toBe(0);
+    expect(visual.rig.heldItem.visible).toBe(false);
+    expect(visual.armor.meshes('head')[0]!.glint?.visible).toBe(false);
 
     updateVisibility(visual, false);
+    expect(visual.armor.meshes('head')[0]!.glint?.visible).toBe(true);
+    expect(visual.rig.heldItem.visible).toBe(true);
     expect(skinMeshes(visual, 'base').every((mesh) => mesh.visible)).toBe(true);
     expect(skinMeshes(visual, 'outer').every((mesh) => mesh.visible)).toBe(true);
     expect(visibleBaseCount(visual, 'head')).toBe(1);
@@ -427,6 +434,128 @@ describe('PlayerArmorVisual slot visibility', () => {
     });
     expect(visual.rig.rightArm.rotation.x).not.toBe(0);
     expect(armArmor.rotation.x).toBe(0);
+    fixture.dispose();
+  });
+});
+
+describe('enchanted armor glint', () => {
+  it('shows glint only on enchanted pieces and drops it when the piece is removed', () => {
+    const fixture = createVisual();
+    const visual = fixture.visual;
+    const glint = (slot: 'head' | 'chest' | 'legs' | 'feet') =>
+      visual.armor.meshes(slot).some((pair) => pair.glint?.visible === true);
+    visual.setArmor({
+      head: 'diamond_helmet',
+      chest: 'diamond_chestplate',
+      legs: 'diamond_leggings',
+      feet: 'diamond_boots',
+    });
+    expect(glint('head')).toBe(false);
+    expect(glint('chest')).toBe(false);
+    expect(glint('legs')).toBe(false);
+    expect(glint('feet')).toBe(false);
+    visual.setArmor({
+      head: 'diamond_helmet',
+      chest: 'diamond_chestplate',
+      legs: 'diamond_leggings',
+      feet: 'diamond_boots',
+      enchanted: { head: false, chest: true, legs: false, feet: false },
+    });
+    expect(glint('head')).toBe(false);
+    expect(glint('chest')).toBe(true);
+    expect(glint('legs')).toBe(false);
+    expect(glint('feet')).toBe(false);
+    visual.setArmor({
+      head: 'diamond_helmet',
+      chest: 'diamond_chestplate',
+      legs: 'diamond_leggings',
+      feet: 'diamond_boots',
+      enchanted: { head: true, chest: false, legs: true, feet: true },
+    });
+    expect(glint('head')).toBe(true);
+    expect(glint('chest')).toBe(false);
+    expect(glint('legs')).toBe(true);
+    expect(glint('feet')).toBe(true);
+    visual.setArmor({ head: null, chest: null, legs: null, feet: null });
+    expect(glint('head')).toBe(false);
+    expect(glint('chest')).toBe(false);
+    expect(glint('legs')).toBe(false);
+    expect(glint('feet')).toBe(false);
+    fixture.dispose();
+  });
+
+  it('keeps glint on the visible armor surface and copies each part depth bias', () => {
+    const fixture = createVisual();
+    const visual = fixture.visual;
+    const enchanted = { head: true, chest: true, legs: true, feet: true };
+    visual.setArmor({
+      head: 'diamond_helmet',
+      chest: 'diamond_chestplate',
+      legs: 'diamond_leggings',
+      feet: 'diamond_boots',
+      enchanted,
+    });
+    for (const slot of ['head', 'chest', 'legs', 'feet'] as const) {
+      for (const pair of visual.armor.meshes(slot)) {
+        const glint = pair.glint;
+        const material = glint?.material as THREE.MeshBasicMaterial;
+        const base = pair.base.material as THREE.MeshBasicMaterial;
+        expect(glint?.visible, slot).toBe(true);
+        expect(glint?.parent, slot).toBe(pair.base);
+        expect(glint?.geometry, slot).toBe(pair.base.geometry);
+        expect(glint?.position.toArray(), slot).toEqual([0, 0, 0]);
+        expect(material.depthFunc, slot).toBe(THREE.EqualDepth);
+        expect(material.depthWrite, slot).toBe(false);
+        expect(material.depthTest, slot).toBe(true);
+        expect(material.polygonOffset, `${slot}:${pair.part}`).toBe(base.polygonOffset);
+        expect(material.polygonOffsetFactor, `${slot}:${pair.part}`).toBe(base.polygonOffsetFactor);
+        expect(material.polygonOffsetUnits, `${slot}:${pair.part}`).toBe(base.polygonOffsetUnits);
+        expect((material as THREE.MeshBasicMaterial).map?.rotation ?? 0, slot).toBe(0);
+        expect(glint!.renderOrder, slot).toBeGreaterThan(pair.base.renderOrder);
+        expect(pair.overlay.visible, slot).toBe(false);
+      }
+    }
+    const chest = visual.armor.meshes('chest');
+    const body = chest.find((pair) => pair.part === 'body')!;
+    const arm = chest.find((pair) => pair.part === 'rightArm')!;
+    expect((body.base.material as THREE.Material).polygonOffset).toBe(false);
+    expect((arm.base.material as THREE.Material).polygonOffsetFactor).toBe(-ARMOR_PART_RENDER_PRIORITY.rightArm);
+    expect(body.glint!.material).not.toBe(arm.glint!.material);
+
+    visual.setHeldItem('iron_sword', true);
+    let heldGlint: THREE.Mesh | undefined;
+    visual.root.traverse((node) => {
+      if (node.name === 'enchant-glint' && node.parent?.name.includes('item-model')) heldGlint = node as THREE.Mesh;
+    });
+    expect((heldGlint?.material as THREE.MeshBasicMaterial).depthFunc).toBe(THREE.EqualDepth);
+    expect((heldGlint?.material as THREE.MeshBasicMaterial).depthWrite).toBe(false);
+    expect((heldGlint?.material as THREE.MeshBasicMaterial).map?.rotation).toBeCloseTo(GLINT_TOOL_ROTATION);
+    expect(heldGlint?.position.toArray()).toEqual([0, 0, 0]);
+    visual.setHeldItem('iron_sword', false);
+    heldGlint = undefined;
+    visual.root.traverse((node) => {
+      if (node.name === 'enchant-glint' && node.parent?.name.includes('item-model')) heldGlint = node as THREE.Mesh;
+    });
+    expect(heldGlint).toBeUndefined();
+
+    visual.setArmor({
+      head: 'leather_helmet',
+      chest: 'leather_chestplate',
+      legs: 'leather_leggings',
+      feet: 'leather_boots',
+      enchanted,
+    });
+    for (const slot of ['head', 'chest', 'legs', 'feet'] as const) {
+      for (const pair of visual.armor.meshes(slot)) {
+        expect(pair.overlay.visible, slot).toBe(true);
+        expect(pair.glint!.renderOrder, slot).toBe(pair.overlay.renderOrder + 1);
+        const material = pair.glint!.material as THREE.MeshBasicMaterial;
+        const base = pair.base.material as THREE.MeshBasicMaterial;
+        expect(material.polygonOffsetFactor, `${slot}:${pair.part}`).toBe(base.polygonOffsetFactor);
+        expect(material.depthFunc).toBe(THREE.EqualDepth);
+        expect(material.map?.rotation ?? 0).toBe(0);
+      }
+    }
     fixture.dispose();
   });
 });

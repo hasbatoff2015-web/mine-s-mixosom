@@ -40,12 +40,17 @@ export function miningSpeedMultiplier(definition: BlockDefinition, tool?: Mining
 }
 
 /** Progress added once per 20 TPS mining tick. Creative callers should bypass this. */
-export function miningProgressPerTick(definition: BlockDefinition, tool?: MiningToolView | null): number {
+export function miningProgressPerTick(
+  definition: BlockDefinition,
+  tool?: MiningToolView | null,
+  progressScale = 1,
+): number {
   if (definition.hardness < 0 || definition.breakable === false) return 0;
   if (definition.hardness <= 0) return 1;
   const speed = miningSpeedMultiplier(definition, tool);
   const divisor = canHarvestBlock(definition, tool) ? 30 : 100;
-  return speed / definition.hardness / divisor;
+  const scale = Number.isFinite(progressScale) && progressScale > 0 ? progressScale : 1;
+  return speed / definition.hardness / divisor * scale;
 }
 
 export function miningToolFromItemId(itemId?: string | null): MiningToolView | undefined {

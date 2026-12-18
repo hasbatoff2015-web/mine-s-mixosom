@@ -35,6 +35,18 @@ describe('WorldSnapshot', () => {
     expect(inv.getSlot({ section: 'armor', slot: 'chest' })?.itemId).toBe('iron_chestplate');
   });
 
+  it('preserves main block IDs alongside the new table through server storage', () => {
+    const snapshot = sampleSnapshot({
+      modifications: { '0,0': { '20': 186, '21': 187, '22': 188, '23': BlockId.EnchantingTable } },
+    });
+    const records = JSON.parse(JSON.stringify(snapshotToFsRecords(snapshot)));
+    const restored = parseWorldSnapshot(fsRecordsToSnapshot(records));
+    expect(restored.modifications['0,0']).toEqual({
+      '20': BlockId.EmberNetherrack, '21': BlockId.VeinedCorruptedStone,
+      '22': BlockId.AnnouncementBoard, '23': 189,
+    });
+  });
+
   it('keeps a nether pocket and treats a missing dimension as the overworld', () => {
     const snapshot = sampleSnapshot();
     snapshot.player.dimension = 'nether';
@@ -91,6 +103,9 @@ describe('WorldSnapshot', () => {
   });
 
   it('round-trips through filesystem records without IndexedDB or fs.writeFile', () => {
+    const inventory = Inventory.deserialize(inventoryWithDiamond());
+    inventory.addItem('mithrite_ingot', 2);
+    inventory.setSlot(8, { itemId: 'iron_sword', count: 1, metadata: { enchantment: 'sharpness' } });
     const original = sampleSnapshot({
       summary: {
         id: 'anarchy',
@@ -115,7 +130,7 @@ describe('WorldSnapshot', () => {
           health: 20,
           gamemode: 'survival',
           selectedSlot: 0,
-          inventory: inventoryWithDiamond(),
+          inventory: inventory.serialize(),
           sessionToken: 'tok',
           updatedAt: 9,
         },
@@ -133,6 +148,9 @@ describe('WorldSnapshot', () => {
     expect(back.blockStates).toEqual(original.blockStates);
     expect(back.droppedItems).toEqual(original.droppedItems);
     expect(back.players?.['p-1']?.sessionToken).toBe('tok');
+    const loaded = Inventory.deserialize(back.players!['p-1']!.inventory);
+    expect(loaded.count('mithrite_ingot')).toBe(2);
+    expect(loaded.getSlot(8)?.metadata?.enchantment).toBe('sharpness');
     expect(back.serverWorld?.spawn).toEqual([8.5, 64, 8.5]);
   });
 

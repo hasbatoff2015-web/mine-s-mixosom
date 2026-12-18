@@ -134,8 +134,8 @@ describe('invisibility world particles', () => {
     expect((visual.rig.head.getObjectByName('player:head:base') as THREE.Mesh).visible).toBe(false);
     expect((visual.rig.body.getObjectByName('player:body:base') as THREE.Mesh).visible).toBe(false);
     expect((visual.rig.body.getObjectByName('player:body:outer') as THREE.Mesh).visible).toBe(false);
-    expect(visual.rig.heldItem.visible).toBe(true);
-    expect(visual.armor.meshes('head')[0]!.base.visible).toBe(true);
+    expect(visual.rig.heldItem.visible).toBe(false);
+    expect(visual.armor.meshes('head')[0]!.base.visible).toBe(false);
     expect(visual.root.visible).toBe(true);
 
     const framesSeen = new Set<number>();
@@ -189,6 +189,8 @@ describe('invisibility world particles', () => {
     expect(particles.activeCount).toBe(0);
     expect(sprites(visual).every((sprite) => sprite.visible === false)).toBe(true);
     expect((visual.rig.head.getObjectByName('player:head:base') as THREE.Mesh).visible).toBe(true);
+    expect(visual.rig.heldItem.visible).toBe(true);
+    expect(visual.armor.meshes('head')[0]!.base.visible).toBe(true);
 
     const other = createVisual();
     present(other.visual, 0.05, true);

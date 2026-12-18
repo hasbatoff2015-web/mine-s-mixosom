@@ -13,6 +13,7 @@ export const EN_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   ruby_hoe: 'Ruby Hoe',
   titanium_ore: 'Titanium Ore',
   titanium_ingot: 'Titanium Ingot',
+  mithrite_ingot: 'Mithrite Ingot',
   titanium_helmet: 'Titanium Helmet',
   titanium_chestplate: 'Titanium Chestplate',
   titanium_leggings: 'Titanium Leggings',
@@ -67,5 +68,6 @@ export const EN_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   nether_mushroom_stem: 'Nether Mushroom Stem',
   enchantment_flower: 'Enchantment Flower',
   enchantment_shard: 'Enchantment Shard',
+  enchanting_table: 'Enchanting Table',
   nether_portal: 'Nether Portal',
 });

@@ -579,6 +579,16 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
     category: 'terrain', hardness: 2, tool: 'pickaxe', tier: 'wood',
     drop: { item: 'gilded_nether_brick', count: 1, requiresCorrectTool: true },
   }),
+  block(BlockId.EnchantingTable, 'enchanting_table', {
+    category: 'utility', hardness: 5, tool: 'pickaxe', tier: 'wood',
+    renderShape: 'enchanting_table',
+    textures: {
+      top: 'block/enchanting_table_top',
+      bottom: 'block/enchanting_table_bottom',
+      side: 'block/enchanting_table_side',
+      front: 'block/enchanting_table_side',
+    },
+  }),
   block(BlockId.CorruptedStone, 'corrupted_stone', {
     category: 'terrain', hardness: 2, tool: 'pickaxe', tier: 'wood',
     drop: { item: 'corrupted_stone', count: 1, requiresCorrectTool: true },

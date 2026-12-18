@@ -1,5 +1,12 @@
 import { entityInterest } from './entityInterest';
 import type { CommittedCraft } from '../src/crafting/types';
+import { deliverHarvestStacks } from '../src/enchanting/harvest';
+import {
+  enchantedMeleeDamage,
+  fireAspectIgniteTicks,
+  miningProgressForStack,
+  toolHasMagnetism,
+} from '../src/enchanting/effects';
 import { MEGA_ZOMBIE_DEATH_FIREWORK_FLIGHTS, megaZombieLootMotion } from '../src/entities/megaZombie';
 import { splitMegaZombieStacks } from '../src/entities/megaZombieLoot';
 import { aabbFromBody } from '../src/combat/fireSources';
@@ -21,7 +28,6 @@ import {
   BlockId,
   getBlockDefinition,
   isSlabBlock,
-  miningProgressPerTick,
   miningToolFromItemId,
   canHarvestBlock,
   type BlockRenderState,
@@ -1017,32 +1023,42 @@ export class ServerGameplay {
       rewardEventId,
     });
     if (player.gamemode === 'survival' && harvestable) {
-      const produced = new Map<string, number>();
-      const spawnHarvest = (itemId: string, count: number): void => {
-        if (count <= 0) return;
-        const spawned = this.spawnDroppedStack(createItemStack(itemId, count), new Vec3(x + 0.5, y + 0.3, z + 0.5), player.id);
-        if (!spawned) return;
-        produced.set(itemId, (produced.get(itemId) ?? 0) + count);
-      };
+      const stacks: ItemStack[] = [];
       const paintingItemId = collectiblePaintingDropItemId(block, blockState);
       if (paintingItemId) {
         const paintingDrop = collectiblePaintingDroppedStack(block, blockState);
-        if (paintingDrop) this.spawnDroppedStack(paintingDrop, new Vec3(x + 0.5, y + 0.3, z + 0.5), player.id);
+        if (paintingDrop) stacks.push(paintingDrop);
       } else {
         const farmingDrops = enchantmentFlowerDrops(block, blockState, this.random)
           ?? farmingDropsForBlock(block, blockState, this.random);
         if (farmingDrops !== undefined) {
-          for (const drop of farmingDrops) spawnHarvest(drop.item, drop.count);
+          for (const drop of farmingDrops) if (drop.count > 0) stacks.push(createItemStack(drop.item, drop.count));
         } else if (definition.drop) {
           const doubleSlab = isSlabBlock(block) && defaultSlabType(blockState) === 'double';
           for (const rolled of rollBrokenBlockDrops(definition.drop, this.random)) {
             const count = doubleSlab && rolled.item === definition.drop.item ? rolled.count * 2 : rolled.count;
-            spawnHarvest(rolled.item, count);
+            if (count > 0) stacks.push(createItemStack(rolled.item, count));
           }
         }
+        stacks.push(...this.leafAppleStacks(player, block));
       }
+      const origin = new Vec3(x + 0.5, y + 0.3, z + 0.5);
+      const tool = player.inventory.getSlot(player.selectedSlot);
+      const produced = deliverHarvestStacks(stacks, {
+        magnetism: toolHasMagnetism(tool),
+        authorize: (stack) => this.authorizeBlockDrop(stack, origin, player.id),
+        insert: (stack) => {
+          const remainder = player.inventory.add(stack);
+          if ((remainder?.count ?? 0) !== stack.count) player.inventoryDirty = true;
+          return remainder;
+        },
+        spawn: (stack) => {
+          this.drops.spawn(stack, origin, {
+            velocity: new Vec3(...dropScatterVelocity(this.random)),
+          });
+        },
+      });
       for (const [itemId, count] of produced) this.onAcceptedBlockDrop?.(itemId, count, rewardEventId);
-      this.dropLeafApple(player, block, x, y, z);
     }
     if (player.gamemode === 'survival') {
       const tool = player.inventory.getSlot(player.selectedSlot);
@@ -1393,6 +1409,15 @@ export class ServerGameplay {
           if (kind === 'crafting-table') {
             player.window = { kind: 'crafting-table', x, y, z };
             replaceCarryState(player, player.cursor, Array.from({ length: 9 }, () => null));
+          } else if (kind === 'enchanting-table') {
+            if (player.gamemode === 'spectator') return;
+            for (const stack of player.craftSlots) {
+              if (!stack) continue;
+              const remainder = player.inventory.add(stack);
+              if (remainder) gameplay.dropFromPlayer(player, remainder);
+            }
+            player.window = { kind: 'enchanting-table', x, y, z };
+            replaceCarryState(player, player.cursor, [null, null]);
           } else if (kind === 'chest') {
             player.window = { kind: 'chest', x, y, z };
           } else if (kind === 'portal-chest') {
@@ -1576,7 +1601,7 @@ export class ServerGameplay {
     if (definition.breakable === false || definition.hardness < 0) return;
     player.miningProgress += player.gamemode === 'creative'
       ? 1
-      : miningProgressPerTick(definition, miningToolFromItemId(player.inventory.getSlot(player.selectedSlot)?.itemId));
+      : miningProgressForStack(definition, player.inventory.getSlot(player.selectedSlot));
     if (player.miningProgress >= 1) this.breakBlock(player, target.x, target.y, target.z);
   }
 
@@ -1954,6 +1979,10 @@ export class ServerGameplay {
     );
   }
 
+  blockWithinReach(player: GameplayPlayer, x: number, y: number, z: number): boolean {
+    return this.inReach(player, x, y, z);
+  }
+
   private inReach(player: GameplayPlayer, x: number, y: number, z: number): boolean {
     const eye = player.controller.eyePosition(this.tmpEye);
     const dx = eye.x - (x + 0.5);
@@ -1967,16 +1996,20 @@ export class ServerGameplay {
    * for a single break and for a counted batch, so a batch cannot mint one
    * apple per leaf or skip the cycle.
    */
-  private dropLeafApple(player: GameplayPlayer, block: number, x: number, y: number, z: number): void {
-    if (!isLeafBlock(block)) return;
+  private leafAppleStacks(player: GameplayPlayer, block: number): ItemStack[] {
+    if (!isLeafBlock(block)) return [];
     const award = applesForBrokenLeaves(player.leafBreaksTowardApple ?? 0, 1);
     player.leafBreaksTowardApple = award.next;
-    if (award.apples <= 0) return;
-    this.spawnDroppedStack(
-      createItemStack(ItemId.Apple, award.apples),
-      new Vec3(x + 0.5, y + 0.3, z + 0.5),
-      player.id,
-    );
+    if (award.apples <= 0) return [];
+    return [createItemStack(ItemId.Apple, award.apples)];
+  }
+
+  /** One itemDrop event. Cancelled drops never enter the inventory or the world. */
+  private authorizeBlockDrop(stack: ItemStack, position: Vec3, playerId?: string): ItemStack | null {
+    const stamped = ensureItemInstanceId(stack, () => globalThis.crypto.randomUUID());
+    const event = this.events.createItemDrop(stamped.itemId, stamped.count, position.x, position.y, position.z, playerId);
+    this.events.emit('itemDrop', event);
+    return event.cancelled ? null : stamped;
   }
 
   private removeDoor(x: number, y: number, z: number): void {
@@ -2219,14 +2252,15 @@ export class ServerGameplay {
       attackerSprinting: pose?.sprinting ?? attacker.controller.sprinting,
       attackerYaw: pose?.yaw ?? attacker.controller.yaw,
     });
-    const damageEvent = this.events.createEntityDamage(mob.id, result.damage, 'melee');
+    const dealt = enchantedMeleeDamage(result.damage, stack);
+    const damageEvent = this.events.createEntityDamage(mob.id, dealt, 'melee');
     this.events.emit('entityDamage', damageEvent);
     if (damageEvent.cancelled) return { result: 'blocked', targetKind: 'mob' };
     const attackerPosition = pose
       ? new Vec3(pose.positionX, pose.positionY, pose.positionZ)
       : attacker.controller.position;
     const godSwordHit = stack?.itemId === ItemId.GodSword;
-    const mobDamage = this.mobs.damageWithResult(mob, godSwordHit ? Math.max(result.damage, 1) : result.damage, {
+    const mobDamage = this.mobs.damageWithResult(mob, godSwordHit ? Math.max(dealt, 1) : dealt, {
       source: 'player',
       attackerPosition,
       attackerYaw: result.attackerYaw,
@@ -2236,7 +2270,9 @@ export class ServerGameplay {
     });
     const accepted = mobDamage.accepted;
     if (accepted) {
-      this.events.emit('entityDamaged', { entityId: mob.id, amount: result.damage, cause: 'melee' });
+      this.events.emit('entityDamaged', { entityId: mob.id, amount: dealt, cause: 'melee' });
+      const igniteTicks = fireAspectIgniteTicks(stack);
+      if (igniteTicks > 0) mob.fireTicks = Math.max(mob.fireTicks, igniteTicks);
     }
     completeMeleeAttack(result, accepted, attacker.controller);
     if (accepted) {
@@ -2299,14 +2335,17 @@ export class ServerGameplay {
       ? new Vec3(pose.positionX, pose.positionY, pose.positionZ)
       : attacker.controller.position;
     const godSwordHit = stack?.itemId === ItemId.GodSword;
+    const dealt = enchantedMeleeDamage(result.damage, stack);
     const swordBlocked = victim.combat.swordBlocking;
-    const damage = this.hurtPlayerDetailed(victim, result.damage, 'melee', attackerPosition, {
+    const damage = this.hurtPlayerDetailed(victim, dealt, 'melee', attackerPosition, {
       critical: result.critical,
       attackerId: attacker.id,
       ...(godSwordHit ? { forceLethal: true } : {}),
     });
     const accepted = damage.outcome === 'hit';
     if (accepted) {
+      const igniteTicks = fireAspectIgniteTicks(stack);
+      if (igniteTicks > 0) victim.survival.ignite(igniteTicks);
       const pos = victim.controller.position;
       const excludePlayerIds = suppressAttackerWorldSound
         ? [attacker.id, victim.id]

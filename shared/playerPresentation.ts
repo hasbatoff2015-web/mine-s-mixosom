@@ -1,13 +1,25 @@
 import type { BlockId } from '../src/blocks';
-import type { ItemStack } from '../src/inventory';
+import { getItemEnchantment } from '../src/enchanting/metadata';
+import type { ItemMetadata, ItemStack } from '../src/inventory';
 import type { BedRestState } from '../src/world/bed';
 import type { EmoteId } from './emotes';
+
+export type PresentedArmorSlot = 'head' | 'chest' | 'legs' | 'feet';
+
+export interface ArmorEnchantmentFlags {
+  readonly head: boolean;
+  readonly chest: boolean;
+  readonly legs: boolean;
+  readonly feet: boolean;
+}
 
 export interface EquippedArmorPresentation {
   readonly head: ItemStack['itemId'] | null;
   readonly chest: ItemStack['itemId'] | null;
   readonly legs: ItemStack['itemId'] | null;
   readonly feet: ItemStack['itemId'] | null;
+  /** Absent on older snapshots. Missing means that piece is not enchanted. */
+  readonly enchanted?: ArmorEnchantmentFlags;
 }
 
 export const EMPTY_EQUIPPED_ARMOR: EquippedArmorPresentation = Object.freeze({
@@ -28,6 +40,8 @@ export interface PlayerPresentationState {
     readonly progress: number;
   } | null;
   readonly heldItemId: ItemStack['itemId'] | null;
+  /** True when the held stack carries its one enchantment. Old snapshots omit it. */
+  readonly heldEnchanted?: boolean;
   /** Authoritative second-hand item; currently rendered only for the Totem. */
   readonly offhandItemId?: ItemStack['itemId'] | null;
   readonly bowCharge: number;
@@ -48,17 +62,36 @@ export interface PlayerPresentationState {
 }
 
 export interface ArmorSlotReader {
-  getSlot(ref: { readonly section: 'armor'; readonly slot: keyof EquippedArmorPresentation }): {
+  getSlot(ref: { readonly section: 'armor'; readonly slot: PresentedArmorSlot }): {
     readonly itemId: string;
+    readonly metadata?: ItemMetadata;
   } | null;
 }
 
+function wornStack(
+  inventory: ArmorSlotReader,
+  slot: PresentedArmorSlot,
+): { readonly itemId: string; readonly metadata?: ItemMetadata } | null {
+  return inventory.getSlot({ section: 'armor', slot });
+}
+
 export function equippedArmorFromInventory(inventory: ArmorSlotReader): EquippedArmorPresentation {
+  const worn = {
+    head: wornStack(inventory, 'head'),
+    chest: wornStack(inventory, 'chest'),
+    legs: wornStack(inventory, 'legs'),
+    feet: wornStack(inventory, 'feet'),
+  };
+  const head = !!getItemEnchantment(worn.head);
+  const chest = !!getItemEnchantment(worn.chest);
+  const legs = !!getItemEnchantment(worn.legs);
+  const feet = !!getItemEnchantment(worn.feet);
   return {
-    head: inventory.getSlot({ section: 'armor', slot: 'head' })?.itemId ?? null,
-    chest: inventory.getSlot({ section: 'armor', slot: 'chest' })?.itemId ?? null,
-    legs: inventory.getSlot({ section: 'armor', slot: 'legs' })?.itemId ?? null,
-    feet: inventory.getSlot({ section: 'armor', slot: 'feet' })?.itemId ?? null,
+    head: worn.head?.itemId ?? null,
+    chest: worn.chest?.itemId ?? null,
+    legs: worn.legs?.itemId ?? null,
+    feet: worn.feet?.itemId ?? null,
+    ...(head || chest || legs || feet ? { enchanted: { head, chest, legs, feet } } : {}),
   };
 }
 
@@ -68,6 +101,23 @@ export function equippedArmorFromPartial(armor?: EquippedArmorPresentation | nul
     chest: armor?.chest ?? null,
     legs: armor?.legs ?? null,
     feet: armor?.feet ?? null,
+    ...(armor?.enchanted ? {
+      enchanted: {
+        head: armor.enchanted.head === true,
+        chest: armor.enchanted.chest === true,
+        legs: armor.enchanted.legs === true,
+        feet: armor.enchanted.feet === true,
+      },
+    } : {}),
+  };
+}
+
+export function armorEnchantmentFlags(armor?: EquippedArmorPresentation | null): ArmorEnchantmentFlags {
+  return {
+    head: armor?.enchanted?.head === true,
+    chest: armor?.enchanted?.chest === true,
+    legs: armor?.enchanted?.legs === true,
+    feet: armor?.enchanted?.feet === true,
   };
 }
 

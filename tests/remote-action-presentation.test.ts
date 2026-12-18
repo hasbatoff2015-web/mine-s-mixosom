@@ -53,9 +53,22 @@ describe('authoritative remote action presentation', () => {
     const { view, visual, onMining } = harness({ ...IDLE_PLAYER_PRESENTATION, mining, heldItemId: 'iron_pickaxe', swingSeq: 9 });
     view.interpolate(100, 1 / 60);
     expect(visual.update).toHaveBeenLastCalledWith(1 / 60, expect.objectContaining({ mining: true }));
-    expect(visual.setHeldItem).toHaveBeenLastCalledWith('iron_pickaxe');
+    expect(visual.setHeldItem).toHaveBeenLastCalledWith('iron_pickaxe', false);
     expect(onMining).toHaveBeenLastCalledWith('actor', mining, 100);
     expect(visual.swing).not.toHaveBeenCalled();
+    view.dispose();
+  });
+
+  it('delays glint changes until the held sword reaches the render timeline', () => {
+    const presentation = { ...IDLE_PLAYER_PRESENTATION, heldItemId: 'iron_sword' };
+    const { view, visual } = harness(presentation);
+    for (let tick = 1; tick <= 12; tick++) {
+      const heldEnchanted = tick >= 6 && tick < 9;
+      view.applySnapshot({ ...info, presentation: { ...presentation, heldEnchanted } }, tick * 50, tick);
+      const pose = view.interpolate(tick * 50, 0.05)!;
+      expect(visual.setHeldItem).toHaveBeenLastCalledWith('iron_sword', pose.renderTick >= 6 && pose.renderTick < 9);
+    }
+    expect(visual.setHeldItem).toHaveBeenCalledWith('iron_sword', true);
     view.dispose();
   });
 
@@ -141,7 +154,7 @@ describe('authoritative remote action presentation', () => {
       heldItemId: 'apple',
     });
     view.interpolate(100, 1 / 60);
-    expect(visual.setHeldItem).toHaveBeenLastCalledWith('apple');
+    expect(visual.setHeldItem).toHaveBeenLastCalledWith('apple', false);
     expect(visual.update).toHaveBeenLastCalledWith(1 / 60, expect.objectContaining({ foodUseProgress: 0.4 }));
     view.applySnapshot({
       ...info,

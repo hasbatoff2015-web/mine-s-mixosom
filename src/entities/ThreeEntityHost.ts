@@ -102,12 +102,12 @@ export class ThreeEntityHost implements EntityHost {
     return this.arrows();
   }
 
-  createDroppedItem(itemId: string, count: number): EntityVisual {
-    return this.items().createDroppedItemVisual(itemId, count);
+  createDroppedItem(itemId: string, count: number, enchanted = false): EntityVisual {
+    return this.items().createDroppedItemVisual(itemId, count, enchanted);
   }
 
-  updateDroppedItem(visual: EntityVisual, itemId: string, count: number): void {
-    this.items().updateDroppedItemVisual(asObject3D(visual) as THREE.Group, itemId, count);
+  updateDroppedItem(visual: EntityVisual, itemId: string, count: number, enchanted = false): void {
+    this.items().updateDroppedItemVisual(asObject3D(visual) as THREE.Group, itemId, count, enchanted);
   }
 
   createFallingBlock(itemKey: string): EntityVisual {

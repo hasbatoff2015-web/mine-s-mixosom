@@ -350,6 +350,18 @@ for (const building of buildingRecipes) {
   }
 }
 
+recipes.push({
+  id: 'enchanting_table',
+  type: 'shapeless',
+  gridSize: 3,
+  ingredients: [
+    { item: ItemId.MithriteIngot, count: 1 },
+    { item: ItemId.EnchantmentShard, count: 5 },
+    { item: 'obsidian', count: 5 },
+  ],
+  output: { item: 'enchanting_table', count: 1 },
+});
+
 function ingredientsOf(recipe: Recipe): readonly Ingredient[] {
   return recipe.type === 'shapeless' ? recipe.ingredients : Object.values(recipe.key);
 }
@@ -381,6 +393,7 @@ const smeltingRecipes: SmeltingRecipe[] = [
   { id: 'iron_ingot', input: exact('iron_ore'), output: { item: ItemId.IronIngot, count: 1 }, cookingTimeTicks: 200 },
   { id: 'gold_ingot', input: exact('gold_ore'), output: { item: ItemId.GoldIngot, count: 1 }, cookingTimeTicks: 200 },
   { id: 'titanium_ingot', input: exact('titanium_ore'), output: { item: ItemId.TitaniumIngot, count: 1 }, cookingTimeTicks: 200 },
+  { id: 'mithrite_ingot', input: exact('mythril_ore'), output: { item: ItemId.MithriteIngot, count: 1 }, cookingTimeTicks: 200 },
   { id: 'glass', input: exact('sand'), output: { item: 'glass', count: 1 }, cookingTimeTicks: 200 },
   { id: 'charcoal', input: tag('log'), output: { item: ItemId.Charcoal, count: 1 }, cookingTimeTicks: 200 },
   { id: 'cooked_beef', input: exact(ItemId.Beef), output: { item: ItemId.CookedBeef, count: 1 }, cookingTimeTicks: 200 },

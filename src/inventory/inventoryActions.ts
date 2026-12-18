@@ -7,7 +7,7 @@ import {
 import { isChestWindowKind } from './portalChest';
 import { Inventory } from './inventory';
 import type { InventorySlotRef } from './types';
-import type { InventoryUiResult, InventoryUiState } from './inventoryUiAction';
+import { enchantingOutputBlocked, type InventoryUiResult, type InventoryUiState } from './inventoryUiAction';
 import { parseSlotKey, slotCapability, type SlotCapability } from './slotKey';
 import {
   canStacksMerge,
@@ -76,7 +76,7 @@ function bindSlot(state: InventoryUiState, key: string): BoundSlot | null {
     };
   }
   if (parsed.kind === 'craft' && parsed.index !== undefined) {
-    if (parsed.index >= state.craftSlots.length) return null;
+    if (parsed.index >= state.craftSlots.length || enchantingOutputBlocked(state, parsed.index)) return null;
     const index = parsed.index;
     return {
       key,
@@ -141,7 +141,11 @@ export function quickMoveMatchingSourceKeys(state: InventoryUiState, key: string
     return state.chest.slots.map((_slot, index) => `container-${index}`);
   }
   if (parsed.kind === 'furnace' && state.furnace) return ['furnace-0', 'furnace-1', 'furnace-2'];
-  if (parsed.kind === 'craft') return state.craftSlots.map((_slot, index) => `craft-${index}`);
+  if (parsed.kind === 'craft') {
+    return state.craftSlots
+      .map((_slot, index) => `craft-${index}`)
+      .filter((_key, index) => !enchantingOutputBlocked(state, index));
+  }
   return [];
 }
 
@@ -213,7 +217,7 @@ export function shiftActivate(state: InventoryUiState, key: string): boolean {
     return true;
   }
   if (parsed.kind === 'craft' && parsed.index !== undefined) {
-    if (parsed.index >= state.craftSlots.length) return false;
+    if (parsed.index >= state.craftSlots.length || enchantingOutputBlocked(state, parsed.index)) return false;
     const stack = state.craftSlots[parsed.index] ?? null;
     if (stack) {
       const remainder = state.inventory.add(stack);

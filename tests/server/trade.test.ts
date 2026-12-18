@@ -106,9 +106,9 @@ describe('TradeService', () => {
     expect(trade.accept('ada').error).toBe(TRADE_NOT_READY_ERROR);
   });
 
-  it('completes an atomic item+money swap only after both ready and accept', async () => {
+  it.each(['diamond', 'mithrite_ingot'])('completes an atomic %s + money swap only after both ready and accept', async (itemId) => {
     const { trade, economy, inventories } = await setup();
-    inventories.get('ada')!.setSlot(0, createItemStack('diamond', 2));
+    inventories.get('ada')!.setSlot(0, createItemStack(itemId, 2));
     inventories.get('bob')!.setSlot(0, createItemStack('oak_log', 8));
     trade.request('ada', 'Bob');
     trade.acceptRequest('bob', trade.incomingRequests('bob')[0]!.requestId);
@@ -124,7 +124,7 @@ describe('TradeService', () => {
     expect(done.completed).toBe(true);
     expect(trade.sessionFor('ada')).toBeUndefined();
     expect(countItem(inventories.get('ada')!, 'oak_log')).toBe(8);
-    expect(countItem(inventories.get('bob')!, 'diamond')).toBe(2);
+    expect(countItem(inventories.get('bob')!, itemId)).toBe(2);
     expect(economy.getBalance('bob') - economy.getBalance('ada')).toBe(30);
   });
 

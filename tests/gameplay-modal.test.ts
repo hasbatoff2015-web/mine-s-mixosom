@@ -24,7 +24,7 @@ const live: MoveInput = {
   flySprint: true,
 };
 
-const containers: readonly GameplayModalKind[] = ['inventory', 'crafting-table', 'chest', 'furnace', 'portal-chest'];
+const containers: readonly GameplayModalKind[] = ['inventory', 'crafting-table', 'chest', 'furnace', 'portal-chest', 'enchanting-table'];
 
 describe('container modal vs real pause', () => {
   it('Esc Pause stops world simulation', () => {
