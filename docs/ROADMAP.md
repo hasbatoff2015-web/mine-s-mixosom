@@ -1,5 +1,17 @@
 # Roadmap
 
+## Ночной паук · 2026-12-19
+
+- [x] Обновить Ночного паука по варианту A и добавить прыжок в начале боя, от которого игрок может увернуться.
+
+[Модель, видео и проверки](reports/2026-12-19_night-spider.md)
+
+## Костяной лучник и Страж Пекла · 2026-12-18
+
+- [x] Обновить Костяного лучника по варианту C и Стража Пекла по варианту D.
+
+[Ракурсы и проверки](reports/2026-12-18_bone-archer.md)
+
 ## Каталог и картины · 2026-12-18
 
 - [x] Обновить названия RU/EN, сохранить восемь дизайнов картин, убрать единичный кирпич и проверить старые сохранения.
@@ -418,7 +430,7 @@
 - [x] Separate runtime kinds `pet_bee` and `pet_creeper`. They are not `isPetKind()` wolves or cats.
 - [x] Original bee rig, 64×64 sheet, render-clock wing flap and server flight follow.
 - [x] Bee head texels sit on -Z and each wing tip points outward. The sheet bytes are unchanged.
-- [x] Mini creeper reuses the creeper rig at scale 0.49 and never runs creeper fuse.
+- [x] Хрустальный детонатор и подрывничек используют общую двухногую модель. Масштаб питомца 0.5, детонация отключена.
 - [x] `/spawnpet bee|creeper|off`. `wolf` and `cat` no longer spawn. Bee is BOSS, mini creeper is TITAN, and OP can summon both.
 - [x] Player `cosmeticPet` survives reconnect and restart. The runtime mob is not in the world mob list.
 - [ ] Not merged. Browser DEV QA of the 3D bee was not run in this environment.

@@ -1,5 +1,11 @@
 # Архитектура
 
+## Ночной паук · 2026-12-19
+
+Напрыгивание выполняет общий для сервера и одиночной игры `MobManager`. Направление фиксируется до паузы. В полёте `moveVoxelBody` проверяет столкновения без автоматического подъёма на ступеньку. Клиент получает положение, скорость и состояние атаки в существующем снимке.
+
+[Модель, видео и проверки](reports/2026-12-19_night-spider.md)
+
 ## Каталог и картины · 2026-12-18
 
 Номер картины в каталоге независим от постоянного тега дизайна. Устаревшие ID фильтрует src/inventory/legacyItems.ts. При восстановлении мира удалённые картины очищаются в сохранённых изменениях чанков без генерации и дропа.
@@ -275,7 +281,7 @@ Voxel snapshots stay in `FsWorldStore` (`world.json`, `players.json`, `meta.json
 
 The saved choice is `ServerPlayer.cosmeticPet`: `'bee' | 'creeper' | null`. `WorldInstance.ensureCosmeticPet()` creates at most one runtime entity for a connected living owner. Disconnect removes that entity and keeps the choice. A hard relocate or respawn moves the same entity to a clear spot and bumps `poseEpoch`. Cosmetic mobs are omitted from `MobManager.serialize()` and rejected by `restore()`, so a restart cannot duplicate them.
 
-Bee flight is `stepBeeFlight()` only. It does not change `simulateMobPhysics()` for other mobs. The root Y is `ownerFeet + 1.22 - bodyCenterLocalY * 0.5`, so the body center, not the root, sits at shoulder height. Wing flap, bob, and body tilt are render-only in `ThreeEntityHost.syncBee()` from a wrapped clock advanced in `interpolateVisuals()`. `syncBee` sets scale `0.5` every frame. The mini creeper reuses `CREEPER_MODEL` and `entity/creeper`. `syncMob()` sets scale `0.49` every frame. `updateCreeper()` is not called for it.
+Bee flight is `stepBeeFlight()` only. It does not change `simulateMobPhysics()` for other mobs. The root Y is `ownerFeet + 1.22 - bodyCenterLocalY * 0.5`, so the body center, not the root, sits at shoulder height. Wing flap, bob, and body tilt are render-only in `ThreeEntityHost.syncBee()` from a wrapped clock advanced in `interpolateVisuals()`. `syncBee` sets scale `0.5` every frame. The mini creeper reuses `CREEPER_MODEL` and `entity/creeper`. `poseCreeper()` applies scale `0.5` every frame. Both rigs take dimensions from `cosmeticPets.ts`. Only the hostile rig uses the crystal glow uniform on its existing material. `updateCreeper()` is not called for it.
 
 `/spawnpet` is a player command. `setCosmeticPet`, `ensureCosmeticPet`, and `snapCosmeticPet` call the same check: `pet.bee` for the bee and `pet.creeper` for the mini creeper. OP passes `PermissionService.has` before donate nodes are read. A lost rank removes the live entity on the next gameplay tick and keeps the saved choice. The donate card «Питомцы» sends `donate_pet`, which runs `/spawnpet`. Wolf and cat commands stay rejected.
 
@@ -664,7 +670,7 @@ Rail connectivity is `railEndDirections(shape)` in Node-safe `blockGeometry`. `r
 
 `specialBlockGeometry.ts` явно разделяет render и simulation geometry. Torch cuboid сохраняет один `torchLocalMatrix` для floor/four-wall attachment, но передаёт `ChunkMesher` отдельные authored side/top/bottom UV. Lantern cuboids/planes описывают body, cap, hanger и hanging chain в atlas-space. Rails больше не строят world/held mesh из ступенчатых collision `railLocalBoxes`: `railRenderQuads(shape)` возвращает одну thin double-sided surface для каждой из десяти форм, включая геометрически наклонённые ascending endpoints и отдельный curved atlas tile. Collision/selection и minecart path остаются Node-safe в `world/blockGeometry.ts`; `railPath` каждый раз разрешает shape из текущих соседей.
 
-`ThreeEntityHost` создаёт skeleton bow один раз через shared `ItemVisualFactory`, крепит к right-arm anchor и обновляет bounded ranged arm pose; gameplay simulation по-прежнему не импортирует Three.js.
+У лучника и Стража общие `skeletonModels.ts` и `skeletonPose.ts`. При сборке `VoxelVisualFactory` объединяет неподвижные кубоиды одного материала в пределах сустава и переиспользует геометрию. `ThreeEntityHost` крепит лук к кисти правого предплечья. Просмотрщик загружает его через тот же `ItemVisualFactory`. На сетевом клиенте состояние атаки берётся из существующего снимка моба.
 
 `MobManager` рассматривает player focus как `{ id, position, eyePosition, alive, targetable }`. Skeleton muzzle вычисляется чистой body/yaw функцией в simulation-space. Projectile tick делает continuous segment против всех живых targetable canonical player AABB и voxel collision, выбирает ближайшее событие (block выигрывает tie), удаляет стрелу на первом hit и выпускает `MobPlayerDamageEvent.targetPlayerId`. `ServerGameplay` применяет урон только игроку с этим id после актуальной survival/alive проверки; пространственного nearest fallback больше нет. Legacy singleplayer context адаптируется в стабильный `local-player` id.
 

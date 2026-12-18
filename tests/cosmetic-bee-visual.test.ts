@@ -12,7 +12,7 @@ import {
 } from '../src/entities/beeModel';
 import { PET_BEE_MODEL_SCALE, PET_CREEPER_MODEL_SCALE } from '../src/entities/cosmeticPets';
 import { VoxelVisualFactory } from '../src/entities/voxelVisuals';
-import type { MobKind } from '../src/entities/mobDefinitions';
+import { MOB_DEFINITIONS, type MobKind } from '../src/entities/mobDefinitions';
 import type { MobModel, MobVisualState } from '../src/entities/EntityHost';
 import { cuboidUvRects } from '../src/rendering/TexturedCuboid';
 import { MobManager } from '../src/entities/MobManager';
@@ -38,8 +38,8 @@ function state(kind: MobKind, model: MobModel, visualAge: number, fuseSeconds = 
     deathSeconds: 0,
     fuseSeconds,
     onFire: false,
-    width: 0.5,
-    height: kind === 'pet_creeper' ? 0.8 : 1.7,
+    width: MOB_DEFINITIONS[kind].width,
+    height: MOB_DEFINITIONS[kind].height,
     hurtFlashSeconds: 0,
     health: 20,
     maxHealth: 20,
@@ -479,11 +479,10 @@ describe('bee and mini creeper visuals', () => {
     const hostileBounds = new THREE.Box3().setFromObject(hostileRoot);
     const miniSize = miniBounds.getSize(new THREE.Vector3());
     const hostileSize = hostileBounds.getSize(new THREE.Vector3());
-    expect(miniSize.y).toBeGreaterThanOrEqual(0.75);
-    expect(miniSize.y).toBeLessThanOrEqual(0.85);
+    expect(miniSize.y).toBeCloseTo(0.45);
     expect(miniBounds.min.y).toBeGreaterThan(-0.02);
     expect(miniBounds.min.y).toBeLessThan(0.08);
-    expect(hostileSize.y).toBeGreaterThan(1.4);
+    expect(hostileSize.y).toBeCloseTo(0.9);
     expect(miniSize.y).toBeLessThan(hostileSize.y * 0.6);
     expect(mini.model.legs).toHaveLength(hostile.model.legs.length);
     host.dispose();

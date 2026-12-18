@@ -87,11 +87,22 @@ describe('hostile mob balance', () => {
     manager.dispose();
   });
 
-  it('deals 1 spider damage and waits 1.35s before the next bite', () => {
-    const manager = new MobManager(new THREE.Scene(), arena('spider-balance'), { automaticSpawning: false });
-    const spider = manager.spawn('spider', new THREE.Vector3(0, 72, 0.4), { force: true })!;
+  it.each([4, 0.4])('pounces once from %s blocks, deals 1 damage and waits 1.35s before biting', (start) => {
+    const manager = new MobManager(new THREE.Scene(), arena('spider-balance'), { automaticSpawning: false, random: () => 0.2 });
+    const spider = manager.spawn('spider', new THREE.Vector3(0, 72, start), { force: true })!;
     const playerPosition = new THREE.Vector3(0, 72, 0);
-    manager.update(0.05, { playerPosition, daylight: 1 });
+    const tick = () => manager.update(0.05, { playerPosition, daylight: 1 });
+    for (let i = 0; i < 15 && spider.state !== 'attack'; i++) tick();
+    const stopped = spider.position.z;
+    expect(spider.state).toBe('attack');
+    if (start > 3.2) expect(stopped).toBeLessThan(start);
+    for (let i = 0; i < 5; i++) tick();
+    expect(spider.position.z).toBeCloseTo(stopped);
+    expect(manager.consumePlayerDamage()).toHaveLength(0);
+    tick();
+    expect(spider.position.y).toBeGreaterThan(72.1);
+    expect(spider.position.z).toBeLessThan(stopped);
+    for (let i = 0; i < 10 && spider.attackCooldownSeconds === 0; i++) tick();
     const first = manager.consumePlayerDamage();
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ amount: 1, source: 'melee', mobKind: 'spider' });
@@ -101,7 +112,37 @@ describe('hostile mob balance', () => {
     expect(manager.consumePlayerDamage()).toHaveLength(0);
 
     manager.update(0.05, { playerPosition, daylight: 1 });
-    expect(manager.consumePlayerDamage()[0]?.amount).toBe(1);
+    expect(manager.consumePlayerDamage().map(hit => hit.amount)).toEqual([1]);
+    expect(spider.onGround).toBe(true);
+    // Losing the player completely starts a fresh encounter.
+    for (let i = 0; i < 28; i++) manager.update(0.05, { daylight: 0 });
+    expect(spider.spiderPounced).toBe(false);
+    playerPosition.z = spider.position.z + 2.5;
+    for (let i = 0; i < 7; i++) tick();
+    expect(spider.position.y).toBeGreaterThan(72.1);
+    manager.dispose();
+  });
+
+  it.each(['dodge', 'wall'])('spends the spider pounce on a %s without a second jump', (reason) => {
+    const world = arena('spider-miss');
+    const manager = new MobManager(new THREE.Scene(), world, { automaticSpawning: false });
+    const spider = manager.spawn('spider', new THREE.Vector3(0, 72, 3.5), { force: true })!;
+    const playerPosition = new THREE.Vector3(0, 72, 0.5);
+    const tick = () => manager.update(0.05, { playerPosition, daylight: 0 });
+    tick();
+    tick();
+    expect(spider.state).toBe('attack');
+    if (reason === 'dodge') playerPosition.x = 1.6;
+    for (let i = 0; i < 6; i++) tick();
+    expect(spider.position.y).toBeGreaterThan(72.1);
+    if (reason === 'wall') {
+      for (let y = 72; y <= 73; y++) world.setBlock(0, y, 1, BlockId.Stone);
+    }
+    for (let i = 0; i < 9; i++) tick();
+    expect(manager.consumePlayerDamage()).toHaveLength(0);
+    if (reason === 'wall') expect(spider.position.z).toBeGreaterThanOrEqual(2.7);
+    else expect(spider.position.x).toBeLessThan(0.4);
+    expect(spider.attackCooldownSeconds).toBeGreaterThan(0);
     manager.dispose();
   });
 });

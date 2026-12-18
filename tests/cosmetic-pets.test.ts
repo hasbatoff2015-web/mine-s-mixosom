@@ -62,8 +62,7 @@ describe('cosmetic pet classification', () => {
       expect(passiveSpawnWeights(biome).some((entry) => isCosmeticPetKind(entry.kind))).toBe(false);
     }
     expect(PET_CREEPER_HEIGHT).toBeCloseTo(CREEPER_MODEL_HEIGHT * PET_CREEPER_MODEL_SCALE, 5);
-    expect(PET_CREEPER_HEIGHT).toBeGreaterThanOrEqual(0.75);
-    expect(PET_CREEPER_HEIGHT).toBeLessThanOrEqual(0.85);
+    expect(PET_CREEPER_HEIGHT).toBeCloseTo(0.45);
   });
 
   it('drops an invalid persisted cosmeticPet and keeps a valid one', () => {

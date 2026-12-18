@@ -9,7 +9,10 @@ import {
   MEGA_ZOMBIE_SPEED,
   MEGA_ZOMBIE_WIDTH,
 } from './megaZombie';
-import { BEE_BODY_HEIGHT, BEE_BODY_WIDTH, PET_CREEPER_HEIGHT, PET_CREEPER_WIDTH } from './cosmeticPets';
+import {
+  BEE_BODY_HEIGHT, BEE_BODY_WIDTH, CREEPER_MODEL_WIDTH, CREEPER_MODEL_HEIGHT, CREEPER_EYE_HEIGHT,
+  PET_CREEPER_HEIGHT, PET_CREEPER_WIDTH, PET_CREEPER_MODEL_SCALE,
+} from './cosmeticPets';
 import { CAT_MAX_HEALTH, WOLF_ATTACK_DAMAGE, WOLF_MAX_HEALTH } from './petConstants';
 
 export type MobKind =
@@ -127,8 +130,8 @@ export const MOB_DEFINITIONS: Readonly<Record<MobKind, MobDefinition>> = Object.
     ]),
   }),
   creeper: Object.freeze({
-    kind: 'creeper', disposition: 'hostile', maxHealth: 20, width: 0.6, height: 1.7,
-    eyeHeight: 1.45, speed: 2.15, detectionRange: 16, attackRange: 3,
+    kind: 'creeper', disposition: 'hostile', maxHealth: 20, width: CREEPER_MODEL_WIDTH, height: CREEPER_MODEL_HEIGHT,
+    eyeHeight: CREEPER_EYE_HEIGHT, speed: 2.15, detectionRange: 16, attackRange: 3,
     attackDamage: 0, attackCooldownSeconds: 1,
     loot: Object.freeze([{ itemId: ItemId.Gunpowder, min: 0, max: 2 }]),
   }),
@@ -156,7 +159,7 @@ export const MOB_DEFINITIONS: Readonly<Record<MobKind, MobDefinition>> = Object.
   pet_creeper: Object.freeze({
     kind: 'pet_creeper', disposition: 'passive', maxHealth: 20,
     width: PET_CREEPER_WIDTH, height: PET_CREEPER_HEIGHT,
-    eyeHeight: PET_CREEPER_HEIGHT * 0.72, speed: 4.4, detectionRange: 0, attackRange: 0,
+    eyeHeight: CREEPER_EYE_HEIGHT * PET_CREEPER_MODEL_SCALE, speed: 4.4, detectionRange: 0, attackRange: 0,
     attackDamage: 0, attackCooldownSeconds: 1,
     loot: Object.freeze([]),
   }),

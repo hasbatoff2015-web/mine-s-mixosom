@@ -24,11 +24,14 @@ import {
   humanoidDeathScale,
 } from './humanoidDeath';
 import type { MobKind } from './mobDefinitions';
+import { bindCrystalGlow, poseCreeper } from './creeperVisual';
+import { BOW_HAND_Y } from './skeletonModels';
+import { poseSkeleton } from './skeletonPose';
 import { createMobModel } from './mobModels';
 import { VoxelVisualFactory } from './voxelVisuals';
 import { petAppearanceKey, petBodyTexturePath, WOLF_COLLAR_COLOR } from './petAppearance';
 import { applyCatVisualPose, applyWolfVisualPose } from './petPoses';
-import { PET_BEE_MODEL_SCALE, PET_CREEPER_MODEL_SCALE } from './cosmeticPets';
+import { PET_BEE_MODEL_SCALE } from './cosmeticPets';
 import { beeBodyPitch, beeBobOffset, beeLegRadians, beeWingRadians } from './beeVisual';
 import { MEGA_ZOMBIE_FOOT_LIFT, MEGA_ZOMBIE_MODEL_SCALE } from './megaZombie';
 import { applyMegaZombiePose } from './megaZombiePose';
@@ -45,21 +48,33 @@ function asObject3D(visual: EntityVisual): THREE.Object3D {
   return visual as THREE.Object3D;
 }
 
-export const SKELETON_BOW_SCALE = 0.48;
-export const SKELETON_BOW_HAND_Y = -10 / 16;
-export const SKELETON_RANGED_ARM_POSE = Object.freeze({
-  bow: Object.freeze({ x: 1.35, y: -0.10, z: -0.08 }),
-  draw: Object.freeze({ x: 1.10, y: 0.55, z: 0.15 }),
-});
-
-/** Existing singleplayer creeper swell. Fuse seconds come from simulation or a snapshot. */
-export function creeperFuseVisualScale(fuseSeconds: number): readonly [number, number, number] {
-  const fuseProgress = THREE.MathUtils.clamp(fuseSeconds / 1.5, 0, 1);
-  const pulse = fuseProgress > 0
-    ? Math.sin(fuseSeconds * (10 + fuseProgress * 18)) * 0.025 * fuseProgress
-    : 0;
-  return [1 + pulse, 1 + fuseProgress * 0.08, 1 + pulse];
+// The eye overlay stays fullbright. Tint the surrounding shell only in low voxel light.
+function bindSpiderEyeGlow(head: THREE.Object3D): void {
+  const mesh = head.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  const material = mesh.material;
+  const compile = material.onBeforeCompile;
+  material.customProgramCacheKey = () => 'night-spider-eye-glow-v1';
+  material.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `// Mirror both groups around the middle of the 16px face on the 128x64 sheet.
+      vec2 face = vec2(abs(vMapUv.x * 128.0 - 88.0), (1.0 - vMapUv.y) * 64.0 - 24.0);
+      vec2 mainEye = face - vec2(3.75, 5.25);
+      vec2 smallEyes = face - vec2(6.0, 7.7);
+      float halo = max(0.0, 1.0 - dot(mainEye, mainEye) / 22.0);
+      float rim = max(0.0, 1.0 - dot(smallEyes, smallEyes) / 12.0);
+      float darkness = 1.0 - smoothstep(0.12, 0.65, uEntityLight.r);
+      outgoingLight += vec3(0.145, 0.0015, 0.004) * darkness * (halo * halo * halo + 0.65 * rim * rim * rim);
+      #include <opaque_fragment>`,
+    );
+  };
 }
+
+export const SKELETON_BOW_SCALE = 1;
+export const SKELETON_BOW_HAND_Y = BOW_HAND_Y;
+
+export { creeperFuseVisualScale } from './creeperVisual';
 
 export class ThreeEntityHost implements EntityHost {
   readonly hasVisuals = true;
@@ -132,14 +147,18 @@ export class ThreeEntityHost implements EntityHost {
 
   createMob(kind: MobKind, options?: MobCreateOptions): { visual: EntityVisual; model: MobModel } {
     let model = createMobModel(this.voxelVisuals ??= new VoxelVisualFactory(), kind, options);
+    if (kind === 'spider') bindSpiderEyeGlow(asObject3D(model.head!));
+    if (kind === 'creeper') bindCrystalGlow(asObject3D(model.head!));
     if (kind === 'skeleton') {
-      const bowArm = asObject3D(model.arms[0]!);
+      const bowArm = asObject3D(model.parts.get('rightForearm')!);
       const anchor = new THREE.Group();
       anchor.name = 'mob:skeleton:bow-anchor';
       anchor.position.set(0, SKELETON_BOW_HAND_Y, 0);
       const bow = this.items().createItemModel('bow');
       bow.name = 'mob:skeleton:held-bow';
       bow.scale.setScalar(SKELETON_BOW_SCALE);
+      // The centre of the grip on the original bow sheet is at x = 1/4.
+      bow.position.x = SKELETON_BOW_SCALE * 0.25;
       anchor.add(bow);
       bowArm.add(anchor);
       model = { ...model, heldItemAnchor: anchor, heldItem: bow };
@@ -273,7 +292,11 @@ export class ThreeEntityHost implements EntityHost {
     const swing = Math.sin(walkPhase) * Math.min(0.65, speed * 0.22);
     visual.rotation.y = state.yaw;
     this.applyPetAppearance(state);
-    if (state.kind === 'wolf') {
+    if (state.kind === 'creeper' || state.kind === 'pet_creeper') {
+      poseCreeper(state);
+    } else if (state.kind === 'skeleton' || state.kind === 'nether_skeleton') {
+      poseSkeleton(state);
+    } else if (state.kind === 'wolf') {
       applyWolfVisualPose(model, state.sitting === true, walkPhase, speed, {
         angry: state.angry,
         ownerId: state.ownerId,
@@ -283,14 +306,14 @@ export class ThreeEntityHost implements EntityHost {
     } else if (state.kind === 'cat') {
       applyCatVisualPose(model, state.sitting === true, walkPhase, speed);
     } else if (state.kind === 'spider') {
+      const stride = state.state === 'attack' ? 0 : Math.min(1, speed / 2);
       legs.forEach((leg, index) => {
         const side = index % 2 === 0 ? -1 : 1;
-        const pair = Math.floor(index / 2);
-        const phase = Math.sin(walkPhase + pair * 0.85) * Math.min(1, speed);
-        leg.rotation.x = Number(leg.userData.baseRotationX ?? 0);
-        leg.rotation.y = Number(leg.userData.baseRotationY ?? 0) - phase * 0.18 * side;
-        leg.rotation.z = Number(leg.userData.baseRotationZ ?? 0)
-          - Math.abs(Math.cos(walkPhase + pair * 0.7)) * 0.08 * side * Math.min(1, speed);
+        const row = Math.floor(index / 2);
+        // Opposite legs alternate. Only lift the foot on the forward stroke.
+        const phase = walkPhase + row * 2.7 + (side < 0 ? Math.PI : 0);
+        leg.rotation.y = leg.userData.baseRotationY + side * Math.sin(phase) * stride * 0.19;
+        leg.rotation.z = side * Math.max(0, Math.cos(phase)) * stride * 0.15;
       });
     } else {
       legs.forEach((leg, index) => {
@@ -309,43 +332,17 @@ export class ThreeEntityHost implements EntityHost {
       });
     }
     if (state.kind === 'zombie') {
-      const poseArms = state.state === 'attack' ? 1.55 : 1.2;
-      arms.forEach((arm, index) => {
-        arm.rotation.x = Number(arm.userData.baseRotationX ?? 0)
-          + poseArms + (index % 2 === 0 ? swing : -swing) * 0.25;
-        arm.rotation.y = Number(arm.userData.baseRotationY ?? 0);
-        arm.rotation.z = Number(arm.userData.baseRotationZ ?? 0);
-      });
-    } else if (state.kind === 'nether_skeleton') {
-      const poseArms = state.state === 'attack' ? 1.55 : 1.2;
-      arms.forEach((arm, index) => {
-        arm.rotation.x = Number(arm.userData.baseRotationX ?? 0)
-          + poseArms + (index % 2 === 0 ? swing : -swing) * 0.25;
-        arm.rotation.y = Number(arm.userData.baseRotationY ?? 0);
-        arm.rotation.z = Number(arm.userData.baseRotationZ ?? 0);
-      });
-    } else if (state.kind === 'skeleton') {
-      arms.forEach((arm, index) => {
-        const ranged = index === 0 ? SKELETON_RANGED_ARM_POSE.bow : SKELETON_RANGED_ARM_POSE.draw;
-        arm.rotation.x = Number(arm.userData.baseRotationX ?? 0) + (state.state === 'attack'
-          ? ranged.x
-          : (index % 2 === 0 ? swing : -swing) * 0.5);
-        arm.rotation.y = Number(arm.userData.baseRotationY ?? 0) + (state.state === 'attack' ? ranged.y : 0);
-        arm.rotation.z = Number(arm.userData.baseRotationZ ?? 0) + (state.state === 'attack' ? ranged.z : 0);
-      });
-      const anchor = state.model.heldItemAnchor ? asObject3D(state.model.heldItemAnchor) : undefined;
-      if (anchor) anchor.rotation.set(-arms[0]!.rotation.x, 0, 0);
+      const torso = model.parts.get('body')!;
+      torso.rotation.z = swing * 0.085;
+      torso.rotation.y = swing * 0.1;
+      arms[0]!.rotation.x = (state.state === 'attack' ? 1.55 : 1.2) + swing * 0.1;
+      arms[1]!.rotation.x = 0.06 + swing * 0.4;
     }
     if (state.state === 'die') {
       const progress = humanoidDeathProgress(state.deathSeconds);
       visual.rotation.z = humanoidDeathRotationZ(progress);
       visual.scale.setScalar(humanoidDeathScale(progress));
-    } else if (state.kind === 'creeper') {
-      const [scaleX, scaleY, scaleZ] = creeperFuseVisualScale(state.fuseSeconds);
-      visual.scale.set(scaleX, scaleY, scaleZ);
-      visual.rotation.z = 0;
-    } else if (state.kind === 'pet_creeper') {
-      visual.scale.setScalar(PET_CREEPER_MODEL_SCALE);
+    } else if (state.kind === 'creeper' || state.kind === 'pet_creeper') {
       visual.rotation.z = 0;
     } else {
       visual.scale.setScalar(1);

@@ -1,9 +1,12 @@
 import type { MobKind } from './mobDefinitions';
+import { CREEPER_MODEL_WIDTH, CREEPER_FOOT_HEIGHT } from './cosmeticPets';
+import { SKELETON_MODEL, NETHER_SKELETON_MODEL, SKELETON_GEAR } from './skeletonModels';
 import { BEE_MODEL } from './beeModel';
 import { MEGA_ZOMBIE_MODEL_SCALE } from './megaZombie';
 import { MUTANT_ZOMBIE_MODEL } from './megaZombieModel';
 import {
   buildLegacyModel,
+  LEGACY_MODEL_UNITS_PER_BLOCK,
   type LegacyModelBox,
   type LegacyModelDefinition,
   type LegacyModelPart,
@@ -12,6 +15,7 @@ import {
 import { VoxelVisualFactory } from './voxelVisuals';
 import type { MobModel } from './EntityHost';
 
+export { SKELETON_MODEL, NETHER_SKELETON_MODEL };
 export type { MobModel } from './EntityHost';
 
 export interface MobModelDescriptor {
@@ -47,8 +51,8 @@ export const MOB_MODEL_DESCRIPTORS: Readonly<Record<MobKind, MobModelDescriptor>
     overlayTexturePaths: Object.freeze(['entity/cat/red', 'entity/cat/siamese', 'entity/cat/ocelot']),
   }),
   zombie: Object.freeze({ kind: 'zombie', texturePath: 'entity/zombie', logicalTextureSize: [64, 64] as const }),
-  skeleton: Object.freeze({ kind: 'skeleton', texturePath: 'entity/skeleton', logicalTextureSize: [64, 32] as const }),
-  nether_skeleton: Object.freeze({ kind: 'nether_skeleton', texturePath: 'entity/nether_skeleton', logicalTextureSize: [64, 32] as const }),
+  skeleton: Object.freeze({ kind: 'skeleton', texturePath: 'entity/skeleton', logicalTextureSize: [64, 32] as const, overlayTexturePaths: [SKELETON_GEAR] }),
+  nether_skeleton: Object.freeze({ kind: 'nether_skeleton', texturePath: 'entity/nether_skeleton', logicalTextureSize: [64, 32] as const, overlayTexturePaths: [SKELETON_GEAR] }),
   creeper: Object.freeze({ kind: 'creeper', texturePath: 'entity/creeper', logicalTextureSize: [64, 32] as const }),
   spider: Object.freeze({ kind: 'spider', texturePath: 'entity/spider', logicalTextureSize: [64, 32] as const, overlayTexturePaths: Object.freeze(['entity/spider_eyes']) }),
   mega_zombie: Object.freeze({
@@ -155,38 +159,35 @@ export const CHICKEN_MODEL: LegacyModelDefinition = {
   ],
 };
 
+const zombieUpperPart = (
+  name: string,
+  rotationPoint: LegacyVector,
+  boxes: readonly LegacyModelBox[],
+): LegacyModelPart => ({ name, rotationPoint, boxes, parent: 'body' });
+
 export const ZOMBIE_MODEL: LegacyModelDefinition = {
   texturePath: 'entity/zombie', logicalTextureSize: [64, 64],
   parts: [
-    modelPart('head', [0, 0, 0], [
+    // Pivot at the waist so head and shoulders follow the torso without moving the legs.
+    modelPart('body', [0, 12, 0], [box([-4, -12, -2], [8, 12, 4], [16, 16])]),
+    zombieUpperPart('head', [0, -12, 0], [
       box([-4, -8, -4], [8, 8, 8], [0, 0]),
       box([-4, -8, -4], [8, 8, 8], [32, 0], { inflate: 0.5, alphaTest: 0.45 }),
+      // Sample only the mossy crown of the original sheet.
+      box([-4, -9, -2], [2, 1, 2], [8, 0]),
+      box([-2, -8.5, -2.5], [1.5, 0.5, 1.5], [10, 0]),
+      box([-4.5, -8.5, -1.5], [0.5, 1.5, 1.5], [11, 0]),
     ]),
-    modelPart('body', [0, 0, 0], [box([-4, 0, -2], [8, 12, 4], [16, 16])]),
-    modelPart('rightArm', [-5, 2, 0], [box([-3, -2, -2], [4, 12, 4], [40, 16])]),
-    modelPart('leftArm', [5, 2, 0], [box([-1, -2, -2], [4, 12, 4], [40, 16], { mirror: true })]),
+    zombieUpperPart('rightArm', [-5, -10, 0], [box([-3, -2, -2], [4, 12, 4], [40, 16])]),
+    zombieUpperPart('leftArm', [5, -10, 0], [
+      box([-1, -2, -2], [4, 12, 4], [40, 16], { mirror: true }),
+      box([1, -3, -1.5], [2, 1, 2], [8, 0]),
+      box([0, -2.5, -0.5], [1.5, 0.5, 1.5], [10, 0]),
+      box([3, -2.5, -1.5], [0.5, 2, 1.5], [11, 0]),
+    ]),
     modelPart('rightLeg', [-1.9, 12, 0], [box([-2, 0, -2], [4, 12, 4], [0, 16])]),
     modelPart('leftLeg', [1.9, 12, 0], [box([-2, 0, -2], [4, 12, 4], [0, 16], { mirror: true })]),
   ],
-};
-
-const SKELETON_MODEL_PARTS: LegacyModelDefinition['parts'] = [
-  modelPart('head', [0, 0, 0], [box([-4, -8, -4], [8, 8, 8], [0, 0])]),
-  modelPart('body', [0, 0, 0], [box([-4, 0, -2], [8, 12, 4], [16, 16], { doubleSided: true })]),
-  modelPart('rightArm', [-5, 2, 0], [box([-1, -2, -1], [2, 12, 2], [40, 16])]),
-  modelPart('leftArm', [5, 2, 0], [box([-1, -2, -1], [2, 12, 2], [40, 16], { mirror: true })]),
-  modelPart('rightLeg', [-2, 12, 0], [box([-1, 0, -1], [2, 12, 2], [0, 16])]),
-  modelPart('leftLeg', [2, 12, 0], [box([-1, 0, -1], [2, 12, 2], [0, 16], { mirror: true })]),
-];
-
-export const SKELETON_MODEL: LegacyModelDefinition = {
-  texturePath: 'entity/skeleton', logicalTextureSize: [64, 32],
-  parts: SKELETON_MODEL_PARTS,
-};
-
-export const NETHER_SKELETON_MODEL: LegacyModelDefinition = {
-  texturePath: 'entity/nether_skeleton', logicalTextureSize: [64, 32],
-  parts: SKELETON_MODEL_PARTS,
 };
 
 export const WOLF_MODEL: LegacyModelDefinition = {
@@ -249,41 +250,59 @@ export const CAT_MODEL: LegacyModelDefinition = {
   ],
 };
 
+const cube = CREEPER_MODEL_WIDTH * LEGACY_MODEL_UNITS_PER_BLOCK;
+const foot = CREEPER_FOOT_HEIGHT * LEGACY_MODEL_UNITS_PER_BLOCK;
+
+// Keep the original head UV cross. Only the physical dimensions change.
 export const CREEPER_MODEL: LegacyModelDefinition = {
-  texturePath: 'entity/creeper', logicalTextureSize: [64, 32],
+  texturePath: 'entity/creeper', logicalTextureSize: [64, 32], groundY: 0,
   parts: [
-    modelPart('head', [0, 6, 0], [box([-4, -8, -4], [8, 8, 8], [0, 0])]),
-    modelPart('body', [0, 6, 0], [box([-4, 0, -2], [8, 12, 4], [16, 16])]),
-    ...quadrupedLegParts(6, [[-2, 18, 4], [2, 18, 4], [-2, 18, -4], [2, 18, -4]]),
+    modelPart('head', [0, -foot - cube / 2, 0], [
+      box([-4, -4, -4], [8, 8, 8], [0, 0], { physicalSize: [cube, cube, cube] }),
+    ]),
+    ...[-1, 1].map((side, i) => modelPart(`leg${i + 1}`, [side * cube / 3, -foot / 2, -cube * 0.375], [
+      box([-1, -1, -1.5], [2, 2, 3], [16, 11], { physicalSize: [foot, foot, foot * 1.5] }),
+    ])),
   ],
 };
 
-const SPIDER_LEG_PIVOTS: readonly LegacyVector[] = [
-  [-4, 15, 2], [4, 15, 2], [-4, 15, 1], [4, 15, 1],
-  [-4, 15, 0], [4, 15, 0], [-4, 15, -1], [4, 15, -1],
-];
-const SPIDER_LEG_ROTATIONS: readonly LegacyVector[] = [
-  [0, Math.PI / 4, -Math.PI / 4], [0, -Math.PI / 4, Math.PI / 4],
-  [0, Math.PI / 8, -Math.PI / 4 * 0.74], [0, -Math.PI / 8, Math.PI / 4 * 0.74],
-  [0, -Math.PI / 8, -Math.PI / 4 * 0.74], [0, Math.PI / 8, Math.PI / 4 * 0.74],
-  [0, -Math.PI / 4, -Math.PI / 4], [0, Math.PI / 4, Math.PI / 4],
-];
+// The three segments are baked into one rigid mesh per leg. Only the hip moves.
+function spiderLeg(index: number): LegacyModelPart {
+  const side = index % 2 === 0 ? -1 : 1;
+  const row = Math.floor(index / 2) - 1.5;
+  const outer = Math.abs(row) > 1;
+  const segment = (x: number, y: number, angle: number, length: number, depth: number, u: number) =>
+    box([side * x - 2, y - 1, -1], [4, 2, 2], [u, 0], {
+      physicalSize: [length, 3.3, depth], rotation: [0, 0, side * angle], mirror: side < 0,
+    });
+  return modelPart(`leg${index + 1}`, [side * (outer ? 3.8 : 4.4), -5.3, row * 4], [
+    segment(2.25, -1.3, -0.5, 6.8, 3.2, 6),
+    segment(7.1, -1.1, 0.54, 6.9, 3.4, 18),
+    segment(10, 2.64, 1.32, 4.65, 3.3, 9),
+  ], [0, -side * row * (outer ? 0.56 : 0.35), 0]);
+}
+
+// Wrap the outermost eye pixels around the front corners on both sheets.
+const spiderHead = {
+  physicalSize: [11.5, 11.5, 11.5],
+  faceUvFlipU: { left: true, right: true },
+  // Keep the top edge half a texel away from the adjacent red eye row under MSAA.
+  faceUvRects: { top: { u: 40, v: 4, width: 8, height: 7.75 } },
+} as const;
 
 export const SPIDER_MODEL: LegacyModelDefinition = {
-  texturePath: 'entity/spider', logicalTextureSize: [64, 32],
+  texturePath: 'entity/spider', logicalTextureSize: [64, 32], groundY: 0,
   parts: [
-    modelPart('head', [0, 15, -3], [
-      box([-4, -4, -8], [8, 8, 8], [32, 4]),
-      box([-4, -4, -8], [8, 8, 8], [32, 4], { texturePath: 'entity/spider_eyes', inflate: 0.1, glow: true }),
+    modelPart('head', [0, -8.5, -5.6], [
+      box([-4, -4, -4], [8, 8, 8], [32, 4], spiderHead),
+      box([-4, -4, -4], [8, 8, 8], [32, 4], {
+        ...spiderHead, texturePath: 'entity/spider_eyes', inflate: 0.1, glow: true,
+      }),
     ]),
-    modelPart('neck', [0, 15, 0], [box([-3, -3, -3], [6, 6, 6], [0, 0])]),
-    modelPart('body', [0, 15, 9], [box([-5, -4, -6], [10, 8, 12], [0, 12])]),
-    ...SPIDER_LEG_PIVOTS.map((pivot, index) => modelPart(
-      `leg${index + 1}`,
-      pivot,
-      [box(index % 2 === 0 ? [-15, -1, -1] : [-1, -1, -1], [16, 2, 2], [18, 0], { mirror: index % 2 === 1 })],
-      SPIDER_LEG_ROTATIONS[index],
-    )),
+    modelPart('body', [0, -7, 5.7], [
+      box([-5, -4, -6], [10, 8, 12], [0, 12], { physicalSize: [9, 7, 11.5] }),
+    ]),
+    ...Array.from({ length: 8 }, (_, index) => spiderLeg(index)),
   ],
 };
 
@@ -328,14 +347,14 @@ const PART_NAMES: Readonly<Record<MobKind, {
   zombie: { head: 'head', legs: ['rightLeg', 'leftLeg'], legSwingSigns: [1, -1], arms: ['rightArm', 'leftArm'] },
   skeleton: { head: 'head', legs: ['rightLeg', 'leftLeg'], legSwingSigns: [1, -1], arms: ['rightArm', 'leftArm'] },
   nether_skeleton: { head: 'head', legs: ['rightLeg', 'leftLeg'], legSwingSigns: [1, -1], arms: ['rightArm', 'leftArm'] },
-  creeper: { head: 'head', legs: ['leg1', 'leg2', 'leg3', 'leg4'], legSwingSigns: [1, -1, -1, 1] },
+  creeper: { head: 'head', legs: ['leg1', 'leg2'], legSwingSigns: [1, -1] },
   pet_bee: {
     head: 'body',
     legs: ['leg_front', 'leg_mid', 'leg_back'],
     legSwingSigns: [1, -1, 1],
     wings: ['rightwing_bone', 'leftwing_bone'],
   },
-  pet_creeper: { head: 'head', legs: ['leg1', 'leg2', 'leg3', 'leg4'], legSwingSigns: [1, -1, -1, 1] },
+  pet_creeper: { head: 'head', legs: ['leg1', 'leg2'], legSwingSigns: [1, -1] },
   spider: { head: 'head', legs: ['leg1', 'leg2', 'leg3', 'leg4', 'leg5', 'leg6', 'leg7', 'leg8'], legSwingSigns: [] },
   mega_zombie: {
     head: 'head',
@@ -360,6 +379,9 @@ export function createMobModel(
       return { ...definition, texturePath: options.texturePath };
     });
     const built = buildLegacyModel(visuals, `mob:${kind}`, definitions);
+    if (kind === 'skeleton' || kind === 'nether_skeleton' || kind === 'zombie' || kind === 'spider') {
+      for (const part of built.parts.values()) visuals.mergeRigidCuboids(part);
+    }
     if (kind === 'mega_zombie') built.root.scale.setScalar(MEGA_ZOMBIE_MODEL_SCALE);
     const names = PART_NAMES[kind];
     const model: MobModel = {

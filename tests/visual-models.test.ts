@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import type { MobKind } from '../src/entities/mobDefinitions';
+import { ThreeEntityHost } from '../src/entities/ThreeEntityHost';
+import { MOB_DEFINITIONS, type MobKind } from '../src/entities/mobDefinitions';
 import {
   CHICKEN_MODEL,
   COW_MODEL,
@@ -101,15 +102,21 @@ describe('legacy textured mob models', () => {
     expect(SHEEP_WOOL_MODEL.parts.find((part) => part.name === 'leg1')?.boxes[0]?.size[1]).toBe(6);
   });
 
-  it('preserves the eight asymmetric legacy spider leg pivots and base angles', () => {
-    const legs = SPIDER_MODEL.parts.filter((part) => part.name.startsWith('leg'));
-    expect(legs).toHaveLength(8);
-    expect(legs.map((part) => part.rotationPoint)).toEqual([
-      [-4, 15, 2], [4, 15, 2], [-4, 15, 1], [4, 15, 1],
-      [-4, 15, 0], [4, 15, 0], [-4, 15, -1], [4, 15, -1],
-    ]);
-    expect(legs[0]?.rotation).toEqual([0, Math.PI / 4, -Math.PI / 4]);
-    expect(legs[7]?.rotation).toEqual([0, Math.PI / 4, Math.PI / 4]);
+  it('keeps the spider face and glow UVs with eight bent legs planted at ground level', () => {
+    const [face, eyes] = SPIDER_MODEL.parts.find(part => part.name === 'head')!.boxes;
+    expect(face).toMatchObject({ size: [8, 8, 8], textureOffset: [32, 4] });
+    expect(eyes).toMatchObject({ size: face!.size, textureOffset: face!.textureOffset,
+      texturePath: 'entity/spider_eyes', glow: true });
+    const model = createMobModel(new VoxelVisualFactory(), 'spider');
+    expect(model.legs).toHaveLength(8);
+    for (const leg of model.legs) {
+      expect(leg.children).toHaveLength(1);
+      const bounds = new THREE.Box3().setFromObject(asObject3D(leg)!, true);
+      expect(bounds.min.y).toBeCloseTo(0, 2);
+    }
+    const bounds = new THREE.Box3().setFromObject(asObject3D(model.root)!, true);
+    expect(bounds.max.y).toBeCloseTo(MOB_DEFINITIONS.spider.height, 2);
+    expect(bounds.max.x - bounds.min.x).toBeGreaterThan(1.9);
   });
 
   it('keeps chicken 1.8 leg boxes and samples the authored yellow island, not the transparent 26,0 slot', () => {
@@ -140,6 +147,32 @@ describe('legacy textured mob models', () => {
     expect(rightLeg?.textureOffset).toEqual([0, 16]);
     expect(leftArm?.textureOffset).not.toEqual([32, 48]);
     expect(leftLeg?.textureOffset).not.toEqual([16, 48]);
+  });
+
+  it('rocks the zombie torso and swings only the lowered arm through vertical while walking', () => {
+    const host = new ThreeEntityHost(new THREE.Scene());
+    const mob = host.createMob('zombie');
+    const { width, height, speed } = MOB_DEFINITIONS.zombie;
+    const torso = mob.model.parts.get('body')!;
+    const [right, left] = mob.model.arms;
+    const pose = (walkPhase: number, locomotionSpeed: number) => host.syncMob({
+      ...mob, kind: 'zombie', width, height, walkPhase, locomotionSpeed,
+      x: 0, y: 0, z: 0, yaw: 0, state: locomotionSpeed ? 'wander' : 'idle',
+      visualAge: 1, stateSeconds: 1, deathSeconds: 0, fuseSeconds: 0, onFire: false, hurtFlashSeconds: 0,
+    });
+    expect(torso.children).toContain(mob.model.head);
+    expect(torso.children).toContain(left);
+    for (const step of [1, -1]) {
+      pose(step * Math.PI / 2, speed);
+      expect(right!.rotation.x).toBeGreaterThan(1);
+      expect(left!.rotation.x * step).toBeGreaterThan(0);
+      expect(left!.rotation.x * mob.model.legs[1]!.rotation.x).toBeLessThan(0);
+      expect(torso.rotation.z * step).toBeGreaterThan(0);
+    }
+    pose(Math.PI / 2, 0);
+    expect(torso.rotation.z).toBe(0);
+    expect(torso.rotation.y).toBe(0);
+    expect(Math.abs(left!.rotation.x)).toBeLessThan(0.1);
   });
 
   it('keeps all generated UV coordinates normalized and creates six independent faces', () => {
@@ -185,14 +218,18 @@ describe('legacy textured mob models', () => {
     visuals.dispose();
   });
 
-  it('uses a targeted double-sided material only for the skeleton torso cutout', () => {
+  it.each(['skeleton', 'nether_skeleton'] as const)('batches solid %s ribs and shares geometry across spawns', (kind) => {
     const visuals = new VoxelVisualFactory();
-    const skeleton = createMobModel(visuals, 'skeleton');
-    const zombie = createMobModel(visuals, 'zombie');
-    const skeletonBody = skeleton.parts.get('body')?.children[0] as THREE.Mesh;
-    const zombieBody = zombie.parts.get('body')?.children[0] as THREE.Mesh;
-    expect((skeletonBody.material as THREE.Material).side).toBe(THREE.DoubleSide);
-    expect((zombieBody.material as THREE.Material).side).toBe(THREE.FrontSide);
+    const first = createMobModel(visuals, kind);
+    const second = createMobModel(visuals, kind);
+    const torso = first.parts.get('body')!.children[0] as THREE.Mesh;
+    expect((torso.material as THREE.Material).side).toBe(THREE.FrontSide);
+    expect(torso.geometry.getAttribute('position').count).toBeGreaterThanOrEqual(24 * 3);
+    expect((second.parts.get('body')!.children[0] as THREE.Mesh).geometry).toBe(torso.geometry);
+    const skull = first.head!.children[0] as THREE.Mesh;
+    expect(Array.from(skull.geometry.getAttribute('uv').array).slice(-8)).toEqual([
+      0.125, 0.5, 0.25, 0.5, 0.25, 0.75, 0.125, 0.75,
+    ]);
     visuals.dispose();
   });
 

@@ -24,6 +24,8 @@ export interface LegacyModelBox {
   readonly origin: LegacyVector;
   readonly size: LegacyVector;
   readonly textureOffset: readonly [u: number, v: number];
+  /** Fixed rotation around the cuboid center in legacy radians. */
+  readonly rotation?: LegacyVector;
   readonly mirror?: boolean;
   readonly faceUvFlipU?: Partial<Readonly<Record<CuboidFace, boolean>>>;
   readonly faceUvFlipV?: Partial<Readonly<Record<CuboidFace, boolean>>>;
@@ -123,6 +125,7 @@ export function buildLegacyModel(
           doubleSided: box.doubleSided === true,
           ...(box.alphaTest === undefined ? {} : { alphaTest: box.alphaTest }),
         });
+        if (box.rotation) mesh.rotation.set(...legacyRotationToThree(box.rotation));
         if (box.layer) mesh.userData.petLayer = box.layer;
       }
     }
