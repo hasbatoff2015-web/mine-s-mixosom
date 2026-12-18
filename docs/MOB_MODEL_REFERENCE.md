@@ -67,13 +67,12 @@ This pack's physical `128×64` (`64×32` logical) `entity/chicken` sheet leaves 
 
 | Part | Pivot | Boxes | Статус |
 |---|---|---|---|
-| Head + outer layer | `(0,0,0)` | `8×8×8 @ 0,0`; same inflate `0.5 @ 32,0` | Cross-version approximation |
-| Torso | `(0,0,0)` | `(-4,0,-2); 8×12×4; 16,16` | Legacy match |
-| Arms | `(-5,2,0)`, `(5,2,0)` | `4×12×4`; left mirrored classic UV `[40,16]` | Legacy match |
-| Legs | `(-1.9,12,0)`, `(1.9,12,0)` | `4×12×4`; left mirrored classic UV `[0,16]` | Legacy match |
-| Forward arm pose | idle `+1.2`, attack `+1.55` plus small walk offset in Three.js Euler | Alpha approximation |
+| Head + outer layer | `(0,-12,0)` relative to torso | `8×8×8 @ 0,0` and inflate `0.5 @ 32,0` | Original face UV |
+| Torso | `(0,12,0)` | `(-4,-12,-2)`, `8×12×4 @ 16,16` | Waist pivot |
+| Arms | `(-5,-10,0)`, `(5,-10,0)` relative to torso | `4×12×4`, left mirrored classic UV `[40,16]` | Right forward, left lowered |
+| Legs | `(-1.9,12,0)`, `(1.9,12,0)` | `4×12×4`, left mirrored classic UV `[0,16]` | Legacy match |
 
-Zombie cuboid dimensions and pivots were retained. The missing-leg/backward-arm regression came from 64×64 player overlay UVs and applying Minecraft `-1.2` directly to Three.js; both were corrected without guessed mesh offsets. Headwear still uses local `alphaTest=0.45`.
+The torso rocks with the stride, carrying the head and arms. The right arm stays forward (Three.js pitch `+1.2`, attack `+1.55`) while the lowered left arm swings opposite the left leg. Small moss patches on the head and left shoulder sample the original crown pixels and share the corresponding meshes. Headwear keeps `alphaTest=0.45`.
 
 ## Костяной лучник и Страж Пекла
 
@@ -152,7 +151,7 @@ Sitting offsets from the standing baseline (legacy): body `Y-4, Z+5`, `rx=π/4`;
 
 - Every animated part stores `baseRotationX/Y/Z` once and each frame computes `base + offset`; angles never accumulate.
 - Quadrupeds use diagonal signs `[+,-,-,+]`; chicken and bipeds use opposing left/right signs.
-- Chicken wing flap, spider eight-leg phase offsets, zombie forward arms (`+1.2` Three.js Euler, not Minecraft `-1.2`) and skeleton ranged pose are bounded alpha approximations. Zombie left limbs use mirrored classic `64×32` UV slots, not empty 64×64 player overlay slots.
+- Chicken wing flap, spider eight-leg phase offsets, zombie asymmetric arm pose and skeleton ranged pose are bounded alpha approximations. Zombie left limbs use mirrored classic `64×32` UV slots, not empty 64×64 player overlay slots.
 - Soft entity separation is horizontal steering, not a rigid-body solver. Pair checks are capped at `1024` per update and population caps keep the pass bounded.
 
 ## Sources and limitations

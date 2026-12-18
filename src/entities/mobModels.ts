@@ -159,16 +159,32 @@ export const CHICKEN_MODEL: LegacyModelDefinition = {
   ],
 };
 
+const zombieUpperPart = (
+  name: string,
+  rotationPoint: LegacyVector,
+  boxes: readonly LegacyModelBox[],
+): LegacyModelPart => ({ name, rotationPoint, boxes, parent: 'body' });
+
 export const ZOMBIE_MODEL: LegacyModelDefinition = {
   texturePath: 'entity/zombie', logicalTextureSize: [64, 64],
   parts: [
-    modelPart('head', [0, 0, 0], [
+    // Pivot at the waist so head and shoulders follow the torso without moving the legs.
+    modelPart('body', [0, 12, 0], [box([-4, -12, -2], [8, 12, 4], [16, 16])]),
+    zombieUpperPart('head', [0, -12, 0], [
       box([-4, -8, -4], [8, 8, 8], [0, 0]),
       box([-4, -8, -4], [8, 8, 8], [32, 0], { inflate: 0.5, alphaTest: 0.45 }),
+      // Sample only the mossy crown of the original sheet.
+      box([-4, -9, -2], [2, 1, 2], [8, 0]),
+      box([-2, -8.5, -2.5], [1.5, 0.5, 1.5], [10, 0]),
+      box([-4.5, -8.5, -1.5], [0.5, 1.5, 1.5], [11, 0]),
     ]),
-    modelPart('body', [0, 0, 0], [box([-4, 0, -2], [8, 12, 4], [16, 16])]),
-    modelPart('rightArm', [-5, 2, 0], [box([-3, -2, -2], [4, 12, 4], [40, 16])]),
-    modelPart('leftArm', [5, 2, 0], [box([-1, -2, -2], [4, 12, 4], [40, 16], { mirror: true })]),
+    zombieUpperPart('rightArm', [-5, -10, 0], [box([-3, -2, -2], [4, 12, 4], [40, 16])]),
+    zombieUpperPart('leftArm', [5, -10, 0], [
+      box([-1, -2, -2], [4, 12, 4], [40, 16], { mirror: true }),
+      box([1, -3, -1.5], [2, 1, 2], [8, 0]),
+      box([0, -2.5, -0.5], [1.5, 0.5, 1.5], [10, 0]),
+      box([3, -2.5, -1.5], [0.5, 2, 1.5], [11, 0]),
+    ]),
     modelPart('rightLeg', [-1.9, 12, 0], [box([-2, 0, -2], [4, 12, 4], [0, 16])]),
     modelPart('leftLeg', [1.9, 12, 0], [box([-2, 0, -2], [4, 12, 4], [0, 16], { mirror: true })]),
   ],
@@ -352,7 +368,7 @@ export function createMobModel(
       return { ...definition, texturePath: options.texturePath };
     });
     const built = buildLegacyModel(visuals, `mob:${kind}`, definitions);
-    if (kind === 'skeleton' || kind === 'nether_skeleton') {
+    if (kind === 'skeleton' || kind === 'nether_skeleton' || kind === 'zombie') {
       for (const part of built.parts.values()) visuals.mergeRigidCuboids(part);
     }
     if (kind === 'mega_zombie') built.root.scale.setScalar(MEGA_ZOMBIE_MODEL_SCALE);

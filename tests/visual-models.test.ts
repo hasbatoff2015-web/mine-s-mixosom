@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
-import type { MobKind } from '../src/entities/mobDefinitions';
+import { ThreeEntityHost } from '../src/entities/ThreeEntityHost';
+import { MOB_DEFINITIONS, type MobKind } from '../src/entities/mobDefinitions';
 import {
   CHICKEN_MODEL,
   COW_MODEL,
@@ -140,6 +141,32 @@ describe('legacy textured mob models', () => {
     expect(rightLeg?.textureOffset).toEqual([0, 16]);
     expect(leftArm?.textureOffset).not.toEqual([32, 48]);
     expect(leftLeg?.textureOffset).not.toEqual([16, 48]);
+  });
+
+  it('rocks the zombie torso and swings only the lowered arm through vertical while walking', () => {
+    const host = new ThreeEntityHost(new THREE.Scene());
+    const mob = host.createMob('zombie');
+    const { width, height, speed } = MOB_DEFINITIONS.zombie;
+    const torso = mob.model.parts.get('body')!;
+    const [right, left] = mob.model.arms;
+    const pose = (walkPhase: number, locomotionSpeed: number) => host.syncMob({
+      ...mob, kind: 'zombie', width, height, walkPhase, locomotionSpeed,
+      x: 0, y: 0, z: 0, yaw: 0, state: locomotionSpeed ? 'wander' : 'idle',
+      visualAge: 1, stateSeconds: 1, deathSeconds: 0, fuseSeconds: 0, onFire: false, hurtFlashSeconds: 0,
+    });
+    expect(torso.children).toContain(mob.model.head);
+    expect(torso.children).toContain(left);
+    for (const step of [1, -1]) {
+      pose(step * Math.PI / 2, speed);
+      expect(right!.rotation.x).toBeGreaterThan(1);
+      expect(left!.rotation.x * step).toBeGreaterThan(0);
+      expect(left!.rotation.x * mob.model.legs[1]!.rotation.x).toBeLessThan(0);
+      expect(torso.rotation.z * step).toBeGreaterThan(0);
+    }
+    pose(Math.PI / 2, 0);
+    expect(torso.rotation.z).toBe(0);
+    expect(torso.rotation.y).toBe(0);
+    expect(Math.abs(left!.rotation.x)).toBeLessThan(0.1);
   });
 
   it('keeps all generated UV coordinates normalized and creates six independent faces', () => {

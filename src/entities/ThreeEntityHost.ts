@@ -308,13 +308,11 @@ export class ThreeEntityHost implements EntityHost {
       });
     }
     if (state.kind === 'zombie') {
-      const poseArms = state.state === 'attack' ? 1.55 : 1.2;
-      arms.forEach((arm, index) => {
-        arm.rotation.x = Number(arm.userData.baseRotationX ?? 0)
-          + poseArms + (index % 2 === 0 ? swing : -swing) * 0.25;
-        arm.rotation.y = Number(arm.userData.baseRotationY ?? 0);
-        arm.rotation.z = Number(arm.userData.baseRotationZ ?? 0);
-      });
+      const torso = model.parts.get('body')!;
+      torso.rotation.z = swing * 0.085;
+      torso.rotation.y = swing * 0.1;
+      arms[0]!.rotation.x = (state.state === 'attack' ? 1.55 : 1.2) + swing * 0.1;
+      arms[1]!.rotation.x = 0.06 + swing * 0.4;
     }
     if (state.state === 'die') {
       const progress = humanoidDeathProgress(state.deathSeconds);
