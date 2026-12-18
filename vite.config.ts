@@ -61,14 +61,17 @@ function rebasePublicCssPlugin(): Plugin {
   };
 }
 
+const DEV_HOST = 'dev-game.megacraft.agariobrainrot.ru';
+
 function devRoutesPlugin(): Plugin {
   return {
     name: 'dev-routes',
     config(_, { command, mode }) {
       if (command !== 'build') return;
-      const { VITE_ANARCHY_URL } = loadEnv(mode, process.cwd());
-      const devHost = /^wss?:\/\/dev\.megacraft\.agariobrainrot\.ru(?:[:/]|$)/i;
-      if (mode !== 'development' && !devHost.test(VITE_ANARCHY_URL ?? '')) return;
+      const { VITE_ANARCHY_URL = '' } = loadEnv(mode, process.cwd());
+      const endpoint = URL.canParse(VITE_ANARCHY_URL) ? new URL(VITE_ANARCHY_URL) : undefined;
+      const isDev = endpoint?.hostname === DEV_HOST && ['ws:', 'wss:'].includes(endpoint.protocol);
+      if (mode !== 'development' && !isDev) return;
       return { build: { rollupOptions: { input: ['index.html', 'mob-viewer/index.html'] } } };
     },
     configureServer(server) {
@@ -105,7 +108,7 @@ export default defineConfig({
   },
   server: {
     host: true,
-    allowedHosts: ['dev.megacraft.agariobrainrot.ru'],
+    allowedHosts: [DEV_HOST],
     port: 4173,
   },
   test: {
