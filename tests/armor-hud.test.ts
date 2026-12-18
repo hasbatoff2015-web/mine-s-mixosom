@@ -18,7 +18,6 @@ const SLOT_NAMES = {
 } as const;
 
 const ARMOR_DEFENSE = {
-  leather: { head: 1, chest: 3, legs: 2, feet: 1, total: 7 },
   gold: { head: 2, chest: 5, legs: 3, feet: 1, total: 11 },
   iron: { head: 2, chest: 6, legs: 5, feet: 2, total: 15 },
   diamond: { head: 3, chest: 7, legs: 5, feet: 2, total: 17 },
@@ -51,9 +50,8 @@ function iconCounts(points: number): { full: number; half: number; empty: number
 }
 
 describe('existing armor piece values', () => {
-  it('keeps the exact six-tier flat-defense progression', () => {
+  it('keeps the exact five-tier flat-defense progression', () => {
     expect(ItemId.GoldHelmet).toBe('gold_helmet');
-    expect(ItemId.LeatherHelmet).toBe('leather_helmet');
     for (const [material, expected] of Object.entries(ARMOR_DEFENSE)) {
       for (const slot of Object.keys(SLOT_NAMES) as Array<keyof typeof SLOT_NAMES>) {
         const definition = getItemDefinition(armorId(material as keyof typeof ARMOR_DEFENSE, slot));
@@ -88,7 +86,7 @@ describe('canonical armor totals', () => {
       ['head', ItemId.IronHelmet],
       ['chest', ItemId.IronChestplate],
       ['legs', ItemId.DiamondLeggings],
-      ['feet', ItemId.LeatherBoots],
+      ['feet', ItemId.GoldBoots],
     ]);
     expect(getArmorPoints(inventory)).toBe(14);
     expect(armorHudIcons(getArmorPoints(inventory))).toMatchObject({

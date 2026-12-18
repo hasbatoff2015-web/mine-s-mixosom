@@ -1,6 +1,6 @@
 import { BlockId } from '../blocks';
 import type { ContainerKind } from '../../shared/protocol';
-import { createItemStack } from './stack';
+import { parseSerializedItemStack } from './inventory';
 import type { ItemStack } from './types';
 
 export const PORTAL_CHEST_SLOT_COUNT = 27;
@@ -24,10 +24,8 @@ export function normalizePortalChestSlots(raw: unknown): Array<ItemStack | null>
   for (let index = 0; index < PORTAL_CHEST_SLOT_COUNT; index += 1) {
     const entry = raw[index];
     if (!entry || typeof entry !== 'object') continue;
-    const record = entry as { itemId?: unknown; count?: unknown };
-    if (typeof record.itemId !== 'string' || typeof record.count !== 'number') continue;
     try {
-      slots[index] = createItemStack(record.itemId, record.count);
+      slots[index] = parseSerializedItemStack(entry);
     } catch {
       slots[index] = null;
     }

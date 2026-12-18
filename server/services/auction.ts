@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isRetiredItem } from '../../src/inventory/legacyItems';
 import { displayNameFor } from '../../src/i18n/displayNames';
 import {
   Inventory,
@@ -1188,6 +1189,8 @@ export class AuctionService {
     this.purgeHistory();
     const now = this.now();
     return this.history
+      // Retain completed transactions on disk without exposing retired items to clients.
+      .filter((entry) => !isRetiredItem(entry.itemId))
       .filter((entry) => entry.playerId === playerId)
       .filter((entry) => filter === 'all' || entry.type === filter)
       .sort((a, b) => b.timestamp - a.timestamp || b.id.localeCompare(a.id))

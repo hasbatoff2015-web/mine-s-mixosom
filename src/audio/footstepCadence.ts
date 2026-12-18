@@ -23,11 +23,12 @@ export function advanceFootsteps(
     grounded: boolean;
     flying: boolean;
     inWater?: boolean;
+    sneaking?: boolean;
     sprinting: boolean;
     horizontalDistance: number;
   },
 ): boolean {
-  if (!args.grounded || args.flying || args.inWater) {
+  if (!args.grounded || args.flying || args.inWater || args.sneaking) {
     resetFootsteps(state);
     return false;
   }

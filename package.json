@@ -21,6 +21,7 @@
     "pretest:sim": "node scripts/generate-player-skins.mjs",
     "preassets:validate-player-skins": "node scripts/generate-player-skins.mjs",
     "audio:extract-reference": "node scripts/extract-minecraft-reference-sounds.mjs",
+    "audio:import-pack": "node scripts/import-sound-pack.mjs",
     "audio:generate-sfx": "node scripts/generate-core-sfx.mjs",
     "dev": "vite --host 0.0.0.0",
     "dev:server": "FC_RANK_TEST=1 vite-node server/index.ts",

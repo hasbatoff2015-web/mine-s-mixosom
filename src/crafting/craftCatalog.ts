@@ -1,4 +1,5 @@
-import { getItemDefinition, obtainableItems, itemHasTag, type ItemDefinition } from '../items';
+import { EN_DISPLAY_NAMES } from '../i18n/displayNames';
+import { getItemDefinition, getItemsWithTag, obtainableItems, itemHasTag, type ItemDefinition } from '../items';
 import type { Inventory } from '../inventory';
 import { CRAFTING_RECIPES } from './recipes';
 import { findPrimaryRecipeForItem } from './craftOnce';
@@ -87,7 +88,8 @@ export function recipeById(recipeId: string): Recipe | undefined {
 export function matchesCraftSearch(name: string, itemId: string, search: string): boolean {
   const needle = search.trim().toLowerCase();
   if (!needle) return true;
-  return name.toLowerCase().includes(needle) || itemId.toLowerCase().includes(needle);
+  return name.toLowerCase().includes(needle) || itemId.toLowerCase().includes(needle)
+    || EN_DISPLAY_NAMES[itemId]?.toLowerCase().includes(needle) === true;
 }
 
 export function craftCatalogEntries(
@@ -113,7 +115,19 @@ export function craftCatalogEntries(
 export function craftIngredientLines(recipe: Recipe, inventory: Inventory): readonly CraftIngredientLine[] {
   const counts = inventoryItemCounts(inventory);
   const needs = craftingNeedCounts(recipe, counts);
-  return [...needs.entries()].map(([itemId, need]) => {
+  // The debit plan can span several species. Display the shared requirement
+  // once, while keeping species-specific recipes (fences, slabs) exact.
+  const inputs = recipe.type === 'shaped' ? Object.values(recipe.key) : recipe.ingredients;
+  const lines: CraftIngredientLine[] = [];
+  for (const tag of ['log', 'planks']) {
+    if (!inputs.some(input => typeof input !== 'string' && 'tag' in input && input.tag === tag)) continue;
+    const items = getItemsWithTag(tag);
+    const have = items.reduce((sum, item) => sum + (counts.get(item.id) ?? 0), 0);
+    const need = items.reduce((sum, item) => sum + (needs.get(item.id) ?? 0), 0);
+    for (const item of items) needs.delete(item.id);
+    lines.push({ itemId: items[0]!.id, name: tag === 'log' ? 'Любые брёвна' : 'Любые доски', have, need, enough: have >= need });
+  }
+  return lines.concat([...needs.entries()].map(([itemId, need]) => {
     const have = counts.get(itemId) ?? 0;
     return {
       itemId,
@@ -122,7 +136,7 @@ export function craftIngredientLines(recipe: Recipe, inventory: Inventory): read
       need,
       enough: have >= need,
     };
-  });
+  }));
 }
 
 export const CRAFT_UNCRAFTABLE_HINT = 'Данный предмет невозможно скрафтить.';

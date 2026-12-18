@@ -1,4 +1,4 @@
-import { craftOnceByRecipeId, matchCraftingRecipe, canCraftOnce, craftCatalogEntries, craftIngredientLines, findPrimaryRecipeForItem, furnaceBurnRatio, furnaceCookRatio, CRAFT_INVENTORY_FULL_MESSAGE, CRAFT_UNCRAFTABLE_HINT } from '../crafting';
+import { craftOnceByRecipeId, CRAFTING_RECIPES, canCraftOnce, craftCatalogEntries, craftIngredientLines, furnaceBurnRatio, furnaceCookRatio, CRAFT_INVENTORY_FULL_MESSAGE, CRAFT_UNCRAFTABLE_HINT } from '../crafting';
 import {
   Inventory,
   createItemStack,
@@ -21,7 +21,8 @@ import type { ClientSettings } from './clientSettings';
 import type { ChestState, FurnaceState } from '../world/World';
 import { EMPTY_SIGN_LINES, sanitizeSignLines, type SignLines } from '../world/sign';
 import { TextureAtlas } from '../rendering/TextureAtlas';
-import { inventoryPaintMode, patchContainerDynamic, patchCreativeDynamic, patchRecipeGridHost, CREATIVE_DEFAULT_TAB, type CreativeInventoryTab, slotStateSignature, slotDurabilityBarHtml, armorSlotKind } from './inventoryLayout';
+import { menuButtonFromClick } from './menuClick';
+import { inventoryPaintMode, patchContainerDynamic, patchCreativeDynamic, CREATIVE_DEFAULT_TAB, type CreativeInventoryTab, slotStateSignature, slotDurabilityBarHtml, armorSlotKind } from './inventoryLayout';
 import {
   CONTAINER_STRINGS,
 } from './containerStrings';
@@ -70,26 +71,9 @@ import {
 import { emoteTouchSelection } from './emotePointer';
 import { resolveInventoryPointerZone } from './inventoryPointerHit';
 import { mobileDropHitContains } from './mobileDropTarget';
-import {
-  allCraftingBookEntries,
-  inventoryAndGridCounts,
-  inventoryItemCounts,
-  paginateRecipeBook,
-  queryRecipeBook,
-  recipeEntryCraftable,
-  visibleRecipeBookTabs,
-  recipeBookTabIcon,
-  recipeBookTabUsesText,
-  type RecipeBookCategory,
-} from './recipeBook';
+import { itemSourceHint } from './itemSources';
 import { CRAFT_BUTTON_LABEL, keepCraftSearchDraft } from './craftGui';
-import {
-  ghostFromRecipe,
-  hasRecipeBook,
-  placeCraftingRecipe,
-  showsCreativeCatalog,
-  type GhostCraftState,
-} from './containerInteractions';
+import { showsCreativeCatalog } from './containerInteractions';
 import {
   MAX_CHAT_MESSAGES,
   chatScrollTopOnOpen,
@@ -151,6 +135,7 @@ import {
   fieldIsComposing,
   parseMarkup,
   patchPreservingFocus,
+  patchItemGrid,
   planAuthoritativeField,
   stampScreenContext,
   watchFieldComposition,
@@ -484,14 +469,9 @@ export class GameUI {
   } | null = null;
   private ignoreLostCapture = false;
   private craftSlots: Array<ItemStack | null> = [];
+  private craftVariant = 0;
+  private craftInventoryRevision = -1;
   private enchantOfferIndex: number | null = null;
-  private ghostCraft?: GhostCraftState;
-  private recipeBookOpen = false;
-  private recipeBookSearch = '';
-  private recipeBookCategory: RecipeBookCategory = 'all';
-  private recipeBookCraftableOnly = false;
-  private recipeBookPage = 0;
-  private recipeVariantIndex = 0;
   private craftMenuOpen = false;
   private craftSearch = '';
   private craftSelectedId = '';
@@ -577,6 +557,11 @@ export class GameUI {
   private onlineStatuses?: ServerStatusMap;
   /** True when disabling «Обновить» moved focus off that button. */
   private onlineRefreshFocused = false;
+  private menuButtonSound?: () => void;
+
+  setMenuButtonSound(play: () => void): void {
+    this.menuButtonSound = play;
+  }
 
   constructor(private readonly root: HTMLElement) {
     this.root.innerHTML = `
@@ -585,7 +570,7 @@ export class GameUI {
         <div id="totem-flash" aria-hidden="true"><img src="${TextureAtlas.url('item/totem_of_undying')}" alt="" />${Array.from({ length: 12 }, (_, i) => `<span style="--spark-angle:${i * 30}deg"></span>`).join('')}</div>
         <div id="crosshair"></div>
         <div id="boss-bar" class="hidden" aria-live="polite">
-          <div class="boss-bar-name">МЕГА-ЗОМБИ</div>
+          <div class="boss-bar-name">ТИТАНОВЫЙ МУТАНТ</div>
           <div class="boss-bar-track"><span></span></div>
           <div class="boss-bar-percent">100%</div>
         </div>
@@ -705,6 +690,10 @@ export class GameUI {
     this.emoteDisc = this.root.querySelector('.emote-disc')!;
     this.emoteWheelTitle = this.root.querySelector('#emote-wheel-title')!;
     this.emoteCursor = this.root.querySelector('.emote-cursor')!;
+    this.root.addEventListener('click', (event) => {
+      if (!this.menuButtonSound || !menuButtonFromClick(event.target)) return;
+      this.menuButtonSound();
+    }, true);
     this.root.querySelector('#hud-pause')?.addEventListener('click', () => this.onHudPause?.());
     this.root.querySelector('#hud-chat')?.addEventListener('click', () => this.onHudChat?.());
     this.root.querySelector('#hud-menu')?.addEventListener('click', () => this.onHudMenu?.());
@@ -1772,7 +1761,7 @@ export class GameUI {
       return;
     }
     const word = seconds === 1 ? 'секунда' : seconds >= 2 && seconds <= 4 ? 'секунды' : 'секунд';
-    const text = `Телепортируемся в ад — ${seconds} ${word}`;
+    const text = `Телепортируемся в Пекло — ${seconds} ${word}`;
     this.portalCountdown.hidden = false;
     if (this.portalCountdown.textContent !== text) this.portalCountdown.textContent = text;
   }
@@ -2160,7 +2149,6 @@ export class GameUI {
     this.cursorStack = cursor;
     if (craftSlots) {
       this.craftSlots = craftSlots;
-      if (craftSlots.some((stack) => stack !== null)) this.ghostCraft = undefined;
     }
     if (this.inventoryContext) this.renderInventory();
   }
@@ -2175,12 +2163,9 @@ export class GameUI {
     this.cursorAnchor = null;
     this.cancelInventoryGesture();
     this.closeAmountDialog();
-    this.ghostCraft = undefined;
-    this.recipeBookSearch = '';
-    this.recipeBookCategory = 'all';
-    this.recipeBookPage = 0;
+    this.craftVariant = 0;
     this.creativeTab = CREATIVE_DEFAULT_TAB;
-    this.craftMenuOpen = false;
+    this.craftMenuOpen = context.kind === 'crafting-table';
     this.craftSearch = '';
     this.craftSelectedId = '';
     this.enchantOfferIndex = null;
@@ -2209,7 +2194,6 @@ export class GameUI {
     this.cursorStack = null;
     this.craftSlots = [];
     this.enchantOfferIndex = null;
-    this.ghostCraft = undefined;
     this.releaseOverlay();
   }
 
@@ -2227,7 +2211,7 @@ export class GameUI {
       this.totemFlash.classList.remove('active');
       this.totemFlashTimer = undefined;
     }, 1700);
-    this.toast('Тотем бессмертия спас вас!', 2200);
+    this.toast('Тотем Пекла спас вас!', 2200);
   }
 
   openBook(stack: ItemStack, onSave: (content: BookContent, sign: boolean) => void, onClose: () => void): void {
@@ -2773,7 +2757,7 @@ export class GameUI {
       const creative = this.inventoryContext.kind === 'inventory' && this.inventoryContext.mode === 'creative';
       const stageSize = containerStageSize(
         this.craftMenuOpen ? 'craft' : creative ? 'creative' : this.inventoryContext.kind,
-        this.recipeBookOpen && !creative && !this.craftMenuOpen,
+        false,
       );
       const presented = this.presentWindow(stageSize.width, stageSize.height, field);
       this.applyStageScale(stage, presented.scale, presented.logicalWidth);
@@ -3067,13 +3051,14 @@ export class GameUI {
   /** Re-paint an already open container from live world/inventory state (furnace progress). */
   refreshOpenInventory(): void {
     if (!this.inventoryContext) return;
+    if (this.craftMenuOpen && this.craftInventoryRevision === this.inventoryContext.inventory.revision) return;
     this.renderInventory();
   }
 
   private renderInventory(): void {
     const context = this.inventoryContext;
     if (!context) return;
-    if (this.craftMenuOpen && context.kind === 'inventory' && context.mode !== 'creative') {
+    if (this.craftMenuOpen) {
       this.renderCraftMenu(context);
       return;
     }
@@ -3096,14 +3081,22 @@ export class GameUI {
 
   closeCraftMenu(): void {
     if (!this.craftMenuOpen) return;
+    if (this.inventoryContext?.kind === 'crafting-table') {
+      this.inventoryContext.onClose();
+      return;
+    }
     this.craftMenuOpen = false;
     this.renderInventory();
+  }
+
+  private selectedCraftVariants() {
+    return CRAFTING_RECIPES.filter((entry) => entry.output.item === this.craftSelectedId);
   }
 
   private handleCraftOnce(): void {
     const context = this.inventoryContext;
     if (!context) return;
-    const recipe = findPrimaryRecipeForItem(this.craftSelectedId);
+    const recipe = this.selectedCraftVariants()[this.craftVariant];
     if (!recipe) return;
     const check = canCraftOnce(context.inventory, recipe.id);
     if (check === 'full') {
@@ -3125,12 +3118,8 @@ export class GameUI {
   }
 
   private renderCraftMenu(context: InventoryContext): void {
-    const entries = craftCatalogEntries(context.inventory, this.craftSearch);
-    if (this.craftSelectedId && !entries.some((entry) => entry.itemId === this.craftSelectedId)) {
-      /* keep selection even if filtered out */
-    } else if (!this.craftSelectedId) {
-      this.craftSelectedId = entries[0]?.itemId ?? '';
-    }
+    this.craftInventoryRevision = context.inventory.revision;
+    if (!this.craftSelectedId) this.craftSelectedId = craftCatalogEntries(context.inventory)[0]?.itemId ?? '';
     const list = this.craftListHtml(context);
     const detail = this.craftDetailHtml(context);
     const existing = this.modal?.querySelector('[data-craft-screen]');
@@ -3141,10 +3130,10 @@ export class GameUI {
       const detailHost = this.modal?.querySelector('[data-craft-detail]');
       if (listHost instanceof HTMLElement) {
         const scrollTop = listHost.scrollTop;
-        listHost.innerHTML = list;
+        patchItemGrid(listHost, list);
         listHost.scrollTop = scrollTop;
       }
-      if (detailHost) detailHost.innerHTML = detail;
+      if (detailHost) patchItemGrid(detailHost, detail);
       return;
     }
     this.itemTooltip?.dispose();
@@ -3154,7 +3143,7 @@ export class GameUI {
     const presented = this.presentWindow(stage.width, stage.height);
     this.modal!.innerHTML = `
       <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
-        <div class="mc-panel mc-craft-panel" data-container-kind="inventory" data-craft-screen>
+        <div class="mc-panel mc-craft-panel" data-container-kind="${context.kind}" data-craft-screen>
           <div class="mc-label">${CONTAINER_STRINGS.crafting}</div>
           <div class="mc-craft-layout">
             <div class="mc-craft-left">
@@ -3179,7 +3168,7 @@ export class GameUI {
       const context = this.inventoryContext;
       if (!context) return;
       const listHost = this.modal?.querySelector('[data-craft-list]');
-      if (listHost) listHost.innerHTML = this.craftListHtml(context);
+      if (listHost) patchItemGrid(listHost, this.craftListHtml(context));
     });
     search?.addEventListener('pointerdown', (event) => event.stopPropagation());
     search?.addEventListener('keydown', (event) => event.stopPropagation());
@@ -3203,12 +3192,14 @@ export class GameUI {
       return `<div class="mc-craft-empty">${this.escape(CRAFT_UNCRAFTABLE_HINT)}</div>`;
     }
     const definition = getItemDefinition(itemId);
-    const recipe = findPrimaryRecipeForItem(itemId);
+    const variants = this.selectedCraftVariants();
+    const recipe = variants[this.craftVariant];
     const count = recipe && recipe.output.count > 1 ? `<span class="mc-craft-count">×${recipe.output.count}</span>` : '';
     const icon = `<div class="mc-craft-result"><img src="${this.itemIcon(itemId)}" alt="" />${count}</div>`;
     const title = `<div class="mc-craft-name">${this.escape(definition.name)}</div>`;
     if (!recipe) {
-      return `${icon}${title}<p class="mc-craft-uncraftable">${this.escape(CRAFT_UNCRAFTABLE_HINT)}</p>`;
+      return `${icon}${title}<p class="mc-craft-uncraftable">${this.escape(CRAFT_UNCRAFTABLE_HINT)}</p>`
+        + `<small class="mc-craft-source">${this.escape(itemSourceHint(itemId))}</small>`;
     }
     const check = canCraftOnce(context.inventory, recipe.id);
     const disabled = check !== true ? ' disabled' : '';
@@ -3218,7 +3209,10 @@ export class GameUI {
       + `<span>${line.have}/${line.need}</span>`
       + `</div>`
     )).join('');
-    return `${icon}${title}`
+    const flight = variants.length > 1
+      ? `<button type="button" class="mc-craft-do" data-craft-variant>Полёт ${this.craftVariant + 1} / ${variants.length} ↻</button>`
+      : '';
+    return `${icon}${title}${flight}`
       + `<button type="button" class="mc-craft-do"${disabled} data-craft-once>${CRAFT_BUTTON_LABEL}</button>`
       + `<div class="mc-craft-needs">${lines}</div>`;
   }
@@ -3277,30 +3271,22 @@ export class GameUI {
   }
 
   private renderContainerScreen(context: InventoryContext): void {
-    const bookOpen = this.isRecipeBookOpen(context.kind);
-    const showBook = this.showsRecipeBook(context);
-    const stage = containerStageSize(context.kind, bookOpen && showBook);
+    const stage = containerStageSize(context.kind, false);
     const presented = this.presentWindow(stage.width, stage.height);
     const body = this.containerBodyHtml(context);
     const player = this.playerInventoryHtml(context, context.kind !== 'inventory');
-    const recipe = showBook ? this.recipeBookHtml(context) : '';
     const cursor = this.carriedCursorHtml();
-    const layoutKey = `${showBook ? 1 : 0}:${bookOpen ? 1 : 0}`;
     if (this.modal?.classList.contains('mc-backdrop')
-      && this.modal.dataset.bookUi === layoutKey
-      && patchContainerDynamic(this.modal, { body, player, recipeGrid: this.recipeGridHtml(context), cursor })) {
+      && patchContainerDynamic(this.modal, { body, player, cursor })) {
       this.applyContainerScale(presented.scale, presented.logicalWidth);
-      this.syncRecipeBookChrome(context);
       this.finishInventoryChrome();
       return;
     }
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     this.resetOverlayModal();
-    this.modal!.dataset.bookUi = layoutKey;
     this.modal!.innerHTML = `
       <div class="mc-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
-        ${recipe}
         <div class="mc-panel" data-container-kind="${context.kind}">
           <div data-container-body>${body}</div>
           <div data-player-inventory>${player}</div>
@@ -3310,7 +3296,6 @@ export class GameUI {
       </div>
       <div id="cursor-stack" style="pointer-events:none">${cursor}</div>`;
     this.bindContainerChrome(context);
-    this.bindRecipeBookControls(context);
     this.finishInventoryChrome();
   }
 
@@ -3379,6 +3364,20 @@ export class GameUI {
       if (this.craftMenuOpen) this.closeCraftMenu();
       else context.onClose();
     });
+    this.modal!.addEventListener('click', (event) => {
+      const button = event.target instanceof Element ? event.target.closest('button') : null;
+      if (!button || button.disabled || this.amountDialog) return;
+      if (button.hasAttribute('data-craft-menu')) this.openCraftMenu();
+      else if (button.dataset.craftItem) {
+        this.craftSelectedId = button.dataset.craftItem;
+        this.craftVariant = 0;
+        this.renderInventory();
+      } else if (button.hasAttribute('data-craft-variant')) {
+        const variants = this.selectedCraftVariants();
+        this.craftVariant = (this.craftVariant + 1) % variants.length;
+        this.renderInventory();
+      } else if (button.hasAttribute('data-craft-once')) this.handleCraftOnce();
+    });
     this.modal!.addEventListener('pointerover', (event) => {
       const key = (event.target as Element | null)?.closest?.('[data-slot]')?.getAttribute('data-slot');
       if (key && key !== 'cursor') this.hoveredSlotKey = key;
@@ -3401,76 +3400,6 @@ export class GameUI {
     this.modal!.addEventListener('contextmenu', (event) => event.preventDefault());
   }
 
-  private bindRecipeBookControls(context: InventoryContext): void {
-    const search = this.modal?.querySelector<HTMLInputElement>('[data-recipe-search]');
-    search?.addEventListener('input', () => {
-      this.recipeBookSearch = search.value;
-      this.recipeBookPage = 0;
-      this.patchRecipeGridOnly(context);
-      this.syncRecipeBookChrome(context);
-    });
-    search?.addEventListener('pointerdown', (event) => event.stopPropagation());
-    this.modal?.querySelector('[data-recipe-craftable]')?.addEventListener('click', () => {
-      this.recipeBookCraftableOnly = !this.recipeBookCraftableOnly;
-      this.recipeBookPage = 0;
-      this.syncRecipeBookChrome(context);
-    });
-    for (const tab of this.modal?.querySelectorAll<HTMLElement>('[data-recipe-tab]') ?? []) {
-      tab.addEventListener('click', () => {
-        this.recipeBookCategory = tab.dataset.recipeTab as RecipeBookCategory;
-        this.recipeBookPage = 0;
-        this.syncRecipeBookChrome(context);
-      });
-    }
-    this.modal?.querySelector('[data-recipe-prev]')?.addEventListener('click', () => {
-      this.recipeBookPage = Math.max(0, this.recipeBookPage - 1);
-      this.syncRecipeBookChrome(context);
-    });
-    this.modal?.querySelector('[data-recipe-next]')?.addEventListener('click', () => {
-      this.recipeBookPage += 1;
-      this.syncRecipeBookChrome(context);
-    });
-  }
-
-  private patchRecipeGridOnly(context: InventoryContext): void {
-    const grid = this.modal?.querySelector('[data-recipe-grid]');
-    if (!grid) return;
-    const html = this.recipeButtonsHtml(context);
-    if (typeof document !== 'undefined' && 'querySelectorAll' in grid) {
-      patchRecipeGridHost(grid, html);
-      return;
-    }
-    if (grid.innerHTML !== html) grid.innerHTML = html;
-  }
-
-  private syncRecipeBookChrome(context: InventoryContext): void {
-    const craftable = this.modal?.querySelector('[data-recipe-craftable]');
-    if (craftable) {
-      craftable.classList.toggle('active', this.recipeBookCraftableOnly);
-      craftable.setAttribute('title', this.recipeBookCraftableOnly ? CONTAINER_STRINGS.showAll : CONTAINER_STRINGS.showCraftable);
-      craftable.setAttribute('aria-pressed', this.recipeBookCraftableOnly ? 'true' : 'false');
-    }
-    for (const tab of this.modal?.querySelectorAll<HTMLElement>('[data-recipe-tab]') ?? []) {
-      tab.classList.toggle('active', tab.dataset.recipeTab === this.recipeBookCategory);
-    }
-    const pageLabel = this.modal?.querySelector('[data-recipe-page]');
-    if (pageLabel) pageLabel.textContent = this.recipeBookPageLabel(context);
-    this.patchRecipeGridOnly(context);
-  }
-
-  private showsRecipeBook(context: InventoryContext): boolean {
-    return hasRecipeBook(context.kind) && (context.kind !== 'inventory' || context.mode !== 'creative');
-  }
-
-  private isRecipeBookOpen(kind: InventoryContext['kind']): boolean {
-    return hasRecipeBook(kind) && this.recipeBookOpen;
-  }
-
-  private toggleRecipeBook(kind: InventoryContext['kind']): void {
-    if (!hasRecipeBook(kind)) return;
-    this.recipeBookOpen = !this.recipeBookOpen;
-  }
-
   private containerBodyHtml(context: InventoryContext): string {
     if (isChestWindowKind(context.kind)) {
       const slots = context.chest?.slots ?? Array.from({ length: 27 }, () => null);
@@ -3484,12 +3413,7 @@ export class GameUI {
     }
     if (context.kind === 'furnace') return this.furnaceHtml(context.furnace!);
     if (context.kind === 'enchanting-table') return this.enchantingHtml(context);
-    return this.craftingHtml(context);
-  }
-
-  private craftingHtml(context: InventoryContext): string {
-    if (context.kind === 'inventory') {
-      return `<div class="mc-label">${CONTAINER_STRINGS.inventory}</div>
+    return `<div class="mc-label">${CONTAINER_STRINGS.inventory}</div>
       <div class="mc-craft-row">
         ${this.equipmentColumnHtml(context)}
         <button type="button" class="mc-craft-open" data-craft-menu>
@@ -3497,34 +3421,10 @@ export class GameUI {
           <span>${CONTAINER_STRINGS.craft}</span>
         </button>
       </div>`;
-    }
-    const size = 3;
-    const match = matchCraftingRecipe(this.craftSlots, size, size);
-    const book = this.showsRecipeBook(context) ? this.recipeBookToggleHtml() : '';
-    return `<div class="mc-label">${CONTAINER_STRINGS.crafting}</div>
-      <div class="mc-craft-row">
-        ${book}
-        <div class="mc-grid mc-grid-${size}">${this.craftSlots.map((slot, index) => this.craftSlotHtml(slot, index)).join('')}</div>
-        <div class="mc-arrow" aria-hidden="true"></div>
-        ${this.slotHtml(match?.output ?? null, 'result')}
-      </div>`;
-  }
-
-  private recipeBookToggleHtml(): string {
-    return `<button type="button" class="mc-book-button" data-recipe-toggle title="${CONTAINER_STRINGS.recipeBook}"><img src="${TextureAtlas.url('item/book')}" width="16" height="16" alt="" /></button>`;
   }
 
   private equipmentColumnHtml(context: InventoryContext): string {
     return `<div class="mc-armor">${this.slotHtml(context.inventory.armor.head, 'armor-head')}${this.slotHtml(context.inventory.armor.chest, 'armor-chest')}${this.slotHtml(context.inventory.armor.legs, 'armor-legs')}${this.slotHtml(context.inventory.armor.feet, 'armor-feet')}${this.slotHtml(context.inventory.offhand, 'offhand')}</div>`;
-  }
-
-  private craftSlotHtml(stack: ItemStack | null, index: number): string {
-    if (stack) return this.slotHtml(stack, `craft-${index}`);
-    const ghost = this.ghostCraft?.cells[index];
-    if (!ghost) return this.slotHtml(null, `craft-${index}`);
-    const missing = this.ghostCraft?.missing[index] === true;
-    const sig = slotStateSignature({ itemId: ghost.itemId, ghost: true, missing });
-    return `<button class="slot mc-slot ghost${missing ? ' missing' : ''}" data-slot="craft-${index}" data-ghost="1" data-sig="${sig}"${this.itemHoverAttrs(ghost.itemId)}"><img src="${this.itemIcon(ghost.itemId)}" alt="" /></button>`;
   }
 
   private playerInventoryHtml(context: InventoryContext, labeled = false): string {
@@ -3547,126 +3447,6 @@ export class GameUI {
       <div class="mc-creative-equip">${this.equipmentColumnHtml(context)}</div>
       <div class="mc-creative-main">${this.playerMainGridHtml(context)}</div>
     </div>`;
-  }
-
-  private recipeBookHtml(context: InventoryContext): string {
-    if (!this.isRecipeBookOpen(context.kind)) return '';
-    const tabs = visibleRecipeBookTabs('crafting');
-    const craftableTitle = this.recipeBookCraftableOnly ? CONTAINER_STRINGS.showAll : CONTAINER_STRINGS.showCraftable;
-    return `<aside class="mc-recipe-book" data-recipe-book>
-      <nav class="mc-recipe-cats" aria-label="${CONTAINER_STRINGS.recipeBook}">
-        ${tabs.map((tab) => this.recipeTabButtonHtml(tab)).join('')}
-      </nav>
-      <div class="mc-recipe-main">
-        <div class="mc-recipe-toolbar">
-          <input data-recipe-search type="search" placeholder="${CONTAINER_STRINGS.search}" value="${this.escape(this.recipeBookSearch)}" />
-          <button type="button" class="mc-recipe-craftable${this.recipeBookCraftableOnly ? ' active' : ''}" data-recipe-craftable title="${craftableTitle}" aria-pressed="${this.recipeBookCraftableOnly ? 'true' : 'false'}">
-            <img src="${TextureAtlas.url('block/crafting_table')}" width="16" height="16" alt="" />
-          </button>
-        </div>
-        <div class="mc-recipe-grid" data-recipe-grid>${this.recipeButtonsHtml(context)}</div>
-        <div class="mc-recipe-pager">
-          <button type="button" data-recipe-prev aria-label="prev">‹</button>
-          <span data-recipe-page>${this.recipeBookPageLabel(context)}</span>
-          <button type="button" data-recipe-next aria-label="next">›</button>
-        </div>
-      </div>
-    </aside>`;
-  }
-
-  private recipeTabButtonHtml(tab: RecipeBookCategory): string {
-    const active = this.recipeBookCategory === tab ? ' active' : '';
-    const label = this.tabLabel(tab);
-    if (recipeBookTabUsesText(tab)) {
-      return `<button type="button" class="mc-recipe-tab${active}" data-recipe-tab="${tab}" title="${label}">${label}</button>`;
-    }
-    const icon = recipeBookTabIcon(tab);
-    return `<button type="button" class="mc-recipe-tab${active}" data-recipe-tab="${tab}" title="${label}">${icon ? `<img src="${TextureAtlas.url(icon)}" width="16" height="16" alt="${label}" />` : label}</button>`;
-  }
-
-  private recipeBookPageLabel(context: InventoryContext): string {
-    const gridSize = context.kind === 'crafting-table' ? 3 : 2;
-    const counts = inventoryAndGridCounts(context.inventory, this.craftSlots);
-    const filtered = queryRecipeBook({
-      kind: 'crafting',
-      gridSize,
-      category: this.recipeBookCategory,
-      search: this.recipeBookSearch,
-      craftableOnly: this.recipeBookCraftableOnly,
-    }, counts);
-    const page = paginateRecipeBook(filtered, this.recipeBookPage);
-    this.recipeBookPage = page.page;
-    return `${page.page + 1}/${page.pageCount}`;
-  }
-
-  private recipeGridHtml(context: InventoryContext): string {
-    return this.recipeButtonsHtml(context);
-  }
-
-  private recipeButtonsHtml(context: InventoryContext): string {
-    const gridSize = context.kind === 'crafting-table' ? 3 : 2;
-    const counts = inventoryAndGridCounts(context.inventory, this.craftSlots);
-    const filtered = queryRecipeBook({
-      kind: 'crafting',
-      gridSize,
-      category: this.recipeBookCategory,
-      search: this.recipeBookSearch,
-      craftableOnly: this.recipeBookCraftableOnly,
-    }, counts);
-    const page = paginateRecipeBook(filtered, this.recipeBookPage);
-    this.recipeBookPage = page.page;
-    return page.entries.map((entry) => {
-      const craftable = recipeEntryCraftable(entry, counts);
-      const sig = `${entry.id}:${craftable ? 1 : 0}:${entry.resultCount}`;
-      return `<button type="button" class="mc-recipe-btn${craftable ? '' : ' uncraftable'}" data-recipe-id="${this.escape(entry.id)}" data-sig="${sig}"${this.itemHoverAttrs(entry.resultId)}>
-        <img src="${this.itemIcon(entry.resultId)}" alt="" />
-        ${entry.resultCount > 1 ? `<span class="count">${entry.resultCount}</span>` : ''}
-      </button>`;
-    }).join('');
-  }
-
-  private tabLabel(tab: RecipeBookCategory): string {
-    if (tab === 'all') return CONTAINER_STRINGS.all;
-    if (tab === 'equipment') return CONTAINER_STRINGS.equipment;
-    if (tab === 'building') return CONTAINER_STRINGS.building;
-    if (tab === 'food') return CONTAINER_STRINGS.food;
-    if (tab === 'redstone') return CONTAINER_STRINGS.redstone;
-    return CONTAINER_STRINGS.misc;
-  }
-
-  private handleRecipeClick(recipeId: string, right: boolean, shift: boolean): void {
-    const context = this.inventoryContext;
-    if (!context || context.kind === 'furnace' || isChestWindowKind(context.kind)) return;
-    const gridSize = context.kind === 'crafting-table' ? 3 : 2;
-    const variants = allCraftingBookEntries().filter((entry) => {
-      const current = allCraftingBookEntries().find((item) => item.id === recipeId);
-      return current !== undefined && entry.resultId === current.resultId && (entry.gridSize ?? 3) <= gridSize;
-    });
-    let entry = variants.find((item) => item.id === recipeId) ?? variants[0];
-    if (!entry?.recipe) return;
-    if (right && variants.length > 1) {
-      this.recipeVariantIndex = (this.recipeVariantIndex + 1) % variants.length;
-      entry = variants[this.recipeVariantIndex]!;
-    }
-    const recipe = entry.recipe;
-    if (!recipe) return;
-    if (context.submitAction) {
-      const counts = inventoryItemCounts(context.inventory);
-      this.ghostCraft = ghostFromRecipe(recipe, gridSize, counts);
-      context.submitAction(this.stampInventorySubmission({ type: 'inventory_action', action: 'recipe', recipeId: entry.id, shift }));
-      this.renderInventory();
-      return;
-    }
-    const placed = placeCraftingRecipe(recipe, this.craftSlots, context.inventory, gridSize, shift ? 64 : 1);
-    if (placed.aborted) {
-      context.onChanged();
-      this.renderInventory();
-      return;
-    }
-    this.craftSlots = placed.grid;
-    this.ghostCraft = placed.placed ? undefined : placed.ghost;
-    context.onChanged();
-    this.renderInventory();
   }
 
   private syncCoarsePointer(): void {
@@ -3719,11 +3499,7 @@ export class GameUI {
       const item = creativeCatalogItems()[parsed.index];
       return item ? createItemStack(item.id, 1) : null;
     }
-    if (parsed.kind === 'result') {
-      if (context.kind === 'enchanting-table') return this.craftSlots[1] ?? null;
-      const size = context.kind === 'crafting-table' ? 3 : 2;
-      return matchCraftingRecipe(this.craftSlots, size, size)?.output ?? null;
-    }
+    if (parsed.kind === 'result' && context.kind === 'enchanting-table') return this.craftSlots[1] ?? null;
     return null;
   }
 
@@ -3826,41 +3602,8 @@ export class GameUI {
       this.renderInventory();
       return;
     }
-    if (target?.closest('[data-craft-menu]')) {
-      event.preventDefault();
-      this.cancelInventoryGesture();
-      this.openCraftMenu();
-      return;
-    }
-    const craftItem = target?.closest<HTMLElement>('[data-craft-item]');
-    if (craftItem?.dataset.craftItem) {
-      event.preventDefault();
-      this.cancelInventoryGesture();
-      this.craftSelectedId = craftItem.dataset.craftItem;
-      this.renderInventory();
-      return;
-    }
-    if (target?.closest('[data-craft-once]')) {
-      event.preventDefault();
-      this.cancelInventoryGesture();
-      this.handleCraftOnce();
-      return;
-    }
-    if (target?.closest('[data-recipe-toggle]')) {
-      event.preventDefault();
-      this.cancelInventoryGesture();
-      this.toggleRecipeBook(context.kind);
-      this.itemTooltip?.hide();
-      this.renderInventory();
-      return;
-    }
-    const recipe = target?.closest<HTMLElement>('[data-recipe-id]');
-    if (recipe?.dataset.recipeId) {
-      event.preventDefault();
-      this.cancelInventoryGesture();
-      this.handleRecipeClick(recipe.dataset.recipeId, event.button === 2, event.shiftKey);
-      return;
-    }
+    // Leave native buttons mounted until click (including keyboard and touch activation).
+    if (target?.closest('[data-craft-menu], [data-craft-screen]')) return;
     const sample = this.pointerSample(event, false);
     const catalogHost = target?.closest<HTMLElement>('[data-creative-catalog]') ?? null;
     const catalogScroll = this.coarsePointer && catalogHost !== null;
@@ -4200,15 +3943,6 @@ export class GameUI {
     const result = applyInventoryUiAction(state, message);
     this.cursorStack = state.cursor;
     this.craftSlots = state.craftSlots;
-    const key = message.key ?? '';
-    if (
-      message.action === 'recipe'
-      || message.action === 'move_stack'
-      || message.action === 'drag_distribute'
-      || message.action === 'quick_move_matching'
-      || key.startsWith('craft-')
-      || key === 'result'
-    ) this.ghostCraft = undefined;
     for (const stack of result.dropped) context.onDrop(stack);
     if (!result.ok && result.reason === 'no-slot') this.toast('Нет свободной ячейки.');
     context.onChanged();
@@ -4815,7 +4549,7 @@ export class GameUI {
       this.renderAuction();
       return;
     }
-    listings.innerHTML = this.auctionListingCells(state);
+    patchItemGrid(listings, this.auctionListingCells(state));
     pageLabel.textContent = `${state.page}/${state.totalPages}`;
     prev.disabled = state.page <= 1;
     next.disabled = state.page >= state.totalPages;
@@ -4831,7 +4565,7 @@ export class GameUI {
       this.renderAuction();
       return;
     }
-    itemHost.innerHTML = this.slotHtml(this.auctionSelectedStack(state), 'ah-selected');
+    patchItemGrid(itemHost, this.slotHtml(this.auctionSelectedStack(state), 'ah-selected'));
     const amount = state.selected?.amount ?? 1;
     const max = state.selected?.maxAmount ?? amount;
     const minus = this.modal?.querySelector<HTMLButtonElement>('[data-ah-delta="-1"]');
@@ -5904,9 +5638,9 @@ export class GameUI {
     const stock = this.modal.querySelector('[data-buyer-stock-count]');
     if (stock) stock.textContent = String(state.stock ?? 0);
     const itemHost = this.modal.querySelector('[data-buyer-item]');
-    if (itemHost) itemHost.innerHTML = this.slotHtml(this.buyerStack(state.item), 'buyer-item');
+    if (itemHost) patchItemGrid(itemHost, this.slotHtml(this.buyerStack(state.item), 'buyer-item'));
     const tradeHost = this.modal.querySelector('[data-buyer-trade]');
-    if (tradeHost) tradeHost.innerHTML = this.slotHtml(this.buyerStack(state.tradeSlot), 'buyer-trade');
+    if (tradeHost) patchItemGrid(tradeHost, this.slotHtml(this.buyerStack(state.tradeSlot), 'buyer-trade'));
     const qty = this.modal.querySelector('[data-buyer-qty]');
     if (qty) qty.textContent = String(state.quantity);
     const total = this.modal.querySelector('[data-buyer-total]');
@@ -5920,7 +5654,7 @@ export class GameUI {
     const sell = this.modal.querySelector<HTMLButtonElement>('[data-buyer-action="sell"], [data-buyer-action="buy"]');
     if (sell) sell.disabled = !state.configured || state.quantity < 1;
     const inventory = this.modal.querySelector('[data-buyer-inventory]');
-    if (inventory) inventory.innerHTML = this.buyerInventoryCells(state);
+    if (inventory) patchItemGrid(inventory, this.buyerInventoryCells(state));
     const message = this.modal.querySelector<HTMLElement>('[data-buyer-message]');
     if (message) {
       message.hidden = !state.message;

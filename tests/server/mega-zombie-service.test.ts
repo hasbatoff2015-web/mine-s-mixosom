@@ -159,7 +159,7 @@ describe('mega zombie service', () => {
     const world = harness();
     world.service.onBossKilled('Ada');
     world.service.onBossRemoved('death', { x: 4, y: 72, z: 4 });
-    expect(world.broadcasts).toEqual(['Мега-зомби был убит игроком Ada!']);
+    expect(world.broadcasts).toEqual(['Титановый мутант был убит игроком Ada!']);
     expect(world.loot).toEqual([{ x: 4, y: 72, z: 4 }]);
     expect(world.fireworks).toEqual([{ x: 4, y: 72, z: 4 }]);
     world.service.onBossKilled(null);

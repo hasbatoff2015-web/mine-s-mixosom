@@ -180,7 +180,7 @@ export class MegaZombieService {
 
   /** Test or admin spawn. Does not reset the 30 minute cycle. */
   manualSpawn(): { ok: true; message: string } | { ok: false; message: string } {
-    if (this.host.findBoss()) return { ok: false, message: 'Мега-зомби уже на арене.' };
+    if (this.host.findBoss()) return { ok: false, message: 'Титановый мутант уже на арене.' };
     const spawned = this.trySpawn(true);
     return spawned.ok
       ? { ok: true, message: spawned.message }
@@ -252,10 +252,10 @@ export class MegaZombieService {
       this.host.log(message);
       return { ok: false, message };
     }
-    if (this.host.findBoss()) return { ok: false, message: 'Мега-зомби уже на арене.' };
+    if (this.host.findBoss()) return { ok: false, message: 'Титановый мутант уже на арене.' };
     const spawned = this.host.spawnBoss(spawn, arena);
     if (!spawned.ok) {
-      const message = spawned.message ?? 'Не удалось создать Мега-зомби.';
+      const message = spawned.message ?? 'Не удалось создать Титанового мутанта.';
       this.host.log(message);
       return { ok: false, message };
     }

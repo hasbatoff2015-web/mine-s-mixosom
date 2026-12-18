@@ -232,7 +232,7 @@ describe('world events lifecycle', () => {
     host.nowMs = Date.UTC(2026, 8, 19, 19, 45, 0);
     manager.tick();
     expect(manager.active?.phase).toBe('warning_sent');
-    expect(messages.some((line) => line.includes('Через') && line.includes('ивентовый сундук'))).toBe(true);
+    expect(messages.some((line) => line.includes('Через') && line.includes('сундук события'))).toBe(true);
 
     messages.length = 0;
     host.nowMs = Date.UTC(2026, 8, 19, 19, 50, 0);
@@ -638,7 +638,7 @@ describe('world events lifecycle', () => {
     manager.tick();
     expect(world.getBlock(24, y, 0)).not.toBe(BlockId.EventChest);
     expect(manager.active?.phase === 'spawned_locked' || manager.active?.phase === 'active_unlocked').toBe(false);
-    expect(messages.some((line) => line.includes('Ивентовый сундук появился'))).toBe(false);
+    expect(messages.some((line) => line.includes('Сундук события появился'))).toBe(false);
     expect(manager.active?.phase).toBe('scheduled');
     expect(dayKey(manager.active!.spawnAt, 'UTC')).toBe('2026-09-20');
   });
@@ -985,7 +985,7 @@ describe('event chest block', () => {
     expect(BlockId.EventChest).not.toBe(BlockId.Chest);
     expect(BlockId.EventChest).not.toBe(BlockId.PortalChest);
     expect(getBlockDefinition(BlockId.EventChest).key).toBe('event_chest');
-    expect(getBlockDefinition(BlockId.EventChest).name).toBe('Ивентовый сундук');
+    expect(getBlockDefinition(BlockId.EventChest).name).toBe('Сундук события');
     expect(getBlockDefinition(BlockId.EventChest).renderShape).toBe('chest');
     expect(getBlockDefinition(BlockId.EventChest).soundGroup).toBe('wood');
   });

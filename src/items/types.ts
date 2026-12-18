@@ -89,7 +89,7 @@ export interface ArmorItemDefinition extends BaseItemDefinition {
   readonly kind: 'armor';
   readonly maxStack: 1;
   readonly slot: ArmorSlot;
-  readonly material: 'leather' | 'iron' | 'gold' | 'diamond' | 'ruby' | 'titanium';
+  readonly material: 'iron' | 'gold' | 'diamond' | 'ruby' | 'titanium';
   readonly durability: number;
   readonly defense: number;
   readonly toughness: number;
@@ -117,7 +117,6 @@ export const ItemId = Object.freeze({
   RedstoneDust: 'redstone_dust',
   Flint: 'flint',
   ClayBall: 'clay_ball',
-  Brick: 'brick',
   String: 'string',
   Feather: 'feather',
   Leather: 'leather',
@@ -203,10 +202,6 @@ export const ItemId = Object.freeze({
   GodSword: 'god_sword',
   Bow: 'bow',
 
-  LeatherHelmet: 'leather_helmet',
-  LeatherChestplate: 'leather_chestplate',
-  LeatherLeggings: 'leather_leggings',
-  LeatherBoots: 'leather_boots',
   IronHelmet: 'iron_helmet',
   IronChestplate: 'iron_chestplate',
   IronLeggings: 'iron_leggings',
@@ -228,22 +223,10 @@ export const ItemId = Object.freeze({
   TitaniumLeggings: 'titanium_leggings',
   TitaniumBoots: 'titanium_boots',
 
-  Painting01VillagerHmm: 'painting_01_villager_hmm',
-  Painting02NightGuardian: 'painting_02_night_guardian',
   Painting03SunsetCat: 'painting_03_sunset_cat',
-  Painting04GrassCat: 'painting_04_grass_cat',
-  Painting05DarkSteve: 'painting_05_dark_steve',
   Painting06GoldenCat: 'painting_06_golden_cat',
-  Painting07SunnyBee: 'painting_07_sunny_bee',
   Painting08Smirk: 'painting_08_smirk',
-  Painting09RainbowGhast: 'painting_09_rainbow_ghast',
-  Painting10GiantZombie: 'painting_10_giant_zombie',
-  Painting11CrowdScream: 'painting_11_crowd_scream',
-  Painting12UnderwaterPatrick: 'painting_12_underwater_patrick',
   Painting13GucciCharacter: 'painting_13_gucci_character',
-  Painting14MinecraftPortrait: 'painting_14_minecraft_portrait',
-  Painting15ConfidentBeard: 'painting_15_confident_beard',
-  Painting16GrassSteve: 'painting_16_grass_steve',
   Painting17TrollSmile: 'painting_17_troll_smile',
   Painting18LynxRabbit: 'painting_18_lynx_rabbit',
   Painting19BurningMask: 'painting_19_burning_mask',

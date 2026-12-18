@@ -154,19 +154,19 @@ describe('main menu HUD and chrome', () => {
       type: 'menu',
       screen: 'donate-pets',
       title: 'Питомцы',
-      message: 'Для призыва мини-крипера нужна привилегия TITAN.',
+      message: 'Для призыва хрустального подрывничка нужна привилегия TITAN.',
       donate: {
         rankLabel: 'BOSS',
         summary: '',
         remainingLabel: 'До 15 ноября',
         perks: [],
         actions: [
-          { id: 'pets', label: 'Питомцы', available: true, detail: 'Пчёлка и мини-крипер', screen: 'donate-pets' },
+          { id: 'pets', label: 'Питомцы', available: true, detail: 'Летучка и хрустальный подрывничек', screen: 'donate-pets' },
         ],
         kits: [],
         pets: [
-          { id: 'bee', label: 'Пчёлка', available: true, summoned: true, actionLabel: 'Отозвать пчёлку', detail: 'Сейчас рядом.' },
-          { id: 'creeper', label: 'Мини-крипер', available: false, summoned: false, actionLabel: 'Призвать мини-крипера', detail: 'Для призыва мини-крипера нужна привилегия TITAN.' },
+          { id: 'bee', label: 'Летучка', available: true, summoned: true, actionLabel: 'Отозвать летучку', detail: 'Сейчас рядом.' },
+          { id: 'creeper', label: 'Хрустальный подрывничек', available: false, summoned: false, actionLabel: 'Призвать хрустального подрывничка', detail: 'Для призыва хрустального подрывничка нужна привилегия TITAN.' },
         ],
         catalog: [],
         nickChoices: [],
@@ -176,15 +176,15 @@ describe('main menu HUD and chrome', () => {
       },
     }, (value) => value);
     expect(pets).toContain('data-menu-screen="donate-pets"');
-    expect(pets).toContain('Пчёлка');
-    expect(pets).toContain('Мини-крипер');
+    expect(pets).toContain('Летучка');
+    expect(pets).toContain('Хрустальный подрывничек');
     expect(pets).toContain('data-donate-pet="bee"');
     expect(pets).toContain('is-dismiss');
-    expect(pets).toContain('Отозвать пчёлку');
+    expect(pets).toContain('Отозвать летучку');
     expect(pets).toContain('data-donate-pet="creeper"');
     expect(pets).toContain('is-locked');
     expect(pets).toContain('disabled');
-    expect(pets).toContain('Для призыва мини-крипера нужна привилегия TITAN.');
+    expect(pets).toContain('Для призыва хрустального подрывничка нужна привилегия TITAN.');
     const summon = menuDonateHtml({
       type: 'menu',
       screen: 'donate-pets',
@@ -200,7 +200,7 @@ describe('main menu HUD and chrome', () => {
           { name: 'boss', label: 'Набор BOSS', available: false, detail: 'Можно получить через 2 часа' },
         ],
         pets: [
-          { id: 'bee', label: 'Пчёлка', available: true, summoned: false, actionLabel: 'Призвать пчёлку', detail: 'Летает рядом.' },
+          { id: 'bee', label: 'Летучка', available: true, summoned: false, actionLabel: 'Призвать летучку', detail: 'Летает рядом.' },
         ],
         catalog: [],
         nickChoices: [],
@@ -210,7 +210,7 @@ describe('main menu HUD and chrome', () => {
       },
     }, (value) => value);
     expect(summon).toContain('is-summon');
-    expect(summon).toContain('Призвать пчёлку');
+    expect(summon).toContain('Призвать летучку');
     expect(summon).not.toContain('Отозвать');
     const kits = menuDonateHtml({
       type: 'menu',

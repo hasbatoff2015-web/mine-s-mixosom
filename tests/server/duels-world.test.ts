@@ -484,7 +484,7 @@ describe('authoritative 1v1 duels', { timeout: 180_000 }, () => {
     bob.player.inventory.clear();
     bob.player.inventory.setSlot(0, stack('dirt', 3));
     bob.player.inventory.setSlot(10, stack('cobblestone', 2));
-    bob.player.inventory.setSlot({ section: 'armor', slot: 'head' }, stack(ItemId.LeatherHelmet));
+    bob.player.inventory.setSlot({ section: 'armor', slot: 'head' }, stack(ItemId.GoldHelmet));
     bob.player.inventory.setSlot({ section: 'offhand' }, stack(ItemId.Apple));
     bob.player.cursor = stack(ItemId.Diamond, 1);
     bob.player.craftSlots[0] = stack(ItemId.Bread, 1);

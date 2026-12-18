@@ -16,31 +16,45 @@ import {
 describe('production SFX files', () => {
   it('ships the core MP3 pack under public/audio/sfx', () => {
     const files = readdirSync('public/audio/sfx').filter((name) => name.endsWith('.mp3'));
-    expect(files.length).toBe(26);
+    expect(files.length).toBe(36);
     for (const name of [
-      'stone_1.mp3', 'wood_2.mp3', 'dirt_1.mp3', 'sand_2.mp3', 'wool_1.mp3', 'glass_1.mp3',
+      'stone_1.mp3', 'wood_2.mp3', 'dirt_1.mp3', 'sand_2.mp3', 'wool_1.mp3',
       'explosion.mp3', 'bow_shoot.mp3', 'arrow_hit.mp3', 'food_eat.mp3', 'water_splash.mp3',
+      'combat_hit_1.mp3', 'combat_hit_5.mp3', 'ui_click.mp3', 'totem-sound.mp3',
     ]) {
       expect(existsSync(join('public/audio/sfx', name)), name).toBe(true);
     }
   });
 
-  it('ships every production MP3 as a single channel (mono)', () => {
-    const files = readdirSync('public/audio/sfx').filter((name) => name.endsWith('.mp3'));
-    expect(files.length).toBe(26);
+  it('ships every replacement MP3 as mono MPEG-1 Layer III including the Totem', () => {
+    const names = readdirSync('public/audio/sfx');
+    expect(names.filter((name) => !name.endsWith('.mp3'))).toEqual([]);
+    const files = names.filter((name) => name.endsWith('.mp3'));
+    expect(files.length).toBe(36);
     for (const name of files) {
-      expect(mp3ChannelCount(readFileSync(join('public/audio/sfx', name))), name).toBe(1);
+      const frame = firstMp3Frame(readFileSync(join('public/audio/sfx', name)));
+      expect(frame, name).toMatchObject({ version: 3, layer: 1 });
+      expect(frame.channels, name).toBe(1);
     }
   });
 });
 
-/** MPEG channel mode in the first frame header: 3 = mono. */
-function mp3ChannelCount(bytes) {
-  for (let i = 0; i < bytes.length - 4; i += 1) {
-    if (bytes[i] !== 0xff || (bytes[i + 1] & 0xe0) !== 0xe0) continue;
-    return ((bytes[i + 3] >> 6) & 0x3) === 3 ? 1 : 2;
+/** First real frame after an ID3 tag. Version 3 is MPEG-1, layer 1 is Layer III. */
+function firstMp3Frame(bytes) {
+  let offset = 0;
+  if (bytes.length > 10 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+    const size = ((bytes[6] & 0x7f) << 21) | ((bytes[7] & 0x7f) << 14) | ((bytes[8] & 0x7f) << 7) | (bytes[9] & 0x7f);
+    offset = 10 + size;
   }
-  return 0;
+  for (let i = offset; i < bytes.length - 4; i += 1) {
+    if (bytes[i] !== 0xff || (bytes[i + 1] & 0xe0) !== 0xe0) continue;
+    return {
+      version: (bytes[i + 1] >> 3) & 0x3,
+      layer: (bytes[i + 1] >> 1) & 0x3,
+      channels: ((bytes[i + 3] >> 6) & 0x3) === 3 ? 1 : 2,
+    };
+  }
+  return undefined;
 }
 
 describe('Minecraft 1.8 reference extractor', () => {

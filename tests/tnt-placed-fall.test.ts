@@ -125,3 +125,16 @@ describe('placed TNT fall distance', () => {
     redstone.dispose();
   });
 });
+
+it('signals only new TNT, never repeated attempts, saves or network snapshots', () => {
+  const world = new VoxelWorld('prime-sound');
+  world.setBlock(5, 101, 5, BlockId.Tnt);
+  const ids: string[] = [];
+  const redstone = new RedstoneSystem(world, { onTntPrimed: ({ id }) => ids.push(id) });
+  const first = redstone.primeTnt(5, 101, 5)!;
+  expect(redstone.primeTnt(5, 101, 5)).toBeUndefined();
+  const chain = redstone.primeTnt(6, 101, 5, 0.5, { blockAlreadyRemoved: true })!;
+  redstone.restore(redstone.serialize());
+  redstone.syncNetworkPrimed([{ id: 'net', x: 4, y: 101, z: 5, vx: 0, vy: 0, vz: 0, fuse: 2 }]);
+  expect(ids).toEqual([first.id, chain.id]);
+});

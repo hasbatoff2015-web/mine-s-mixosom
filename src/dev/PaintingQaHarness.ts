@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BlockId, type HorizontalFacing } from '../blocks';
-import { ItemId } from '../items';
+import { COLLECTIBLE_PAINTING_IDS, ItemId } from '../items';
 import { ChunkMesher } from '../rendering/ChunkMesher';
 import { PaintingRenderer } from '../rendering/PaintingRenderer';
 import { TextureAtlas } from '../rendering/TextureAtlas';
@@ -29,28 +29,7 @@ export async function startPaintingQaHarness(
   const paintings = new PaintingRenderer(world, () => true);
   scene.add(paintings.group);
 
-  const row = [
-    ItemId.Painting01VillagerHmm,
-    ItemId.Painting02NightGuardian,
-    ItemId.Painting03SunsetCat,
-    ItemId.Painting04GrassCat,
-    ItemId.Painting05DarkSteve,
-    ItemId.Painting06GoldenCat,
-    ItemId.Painting07SunnyBee,
-    ItemId.Painting08Smirk,
-    ItemId.Painting09RainbowGhast,
-    ItemId.Painting10GiantZombie,
-    ItemId.Painting11CrowdScream,
-    ItemId.Painting12UnderwaterPatrick,
-    ItemId.Painting13GucciCharacter,
-    ItemId.Painting14MinecraftPortrait,
-    ItemId.Painting15ConfidentBeard,
-    ItemId.Painting16GrassSteve,
-    ItemId.Painting17TrollSmile,
-    ItemId.Painting18LynxRabbit,
-    ItemId.Painting19BurningMask,
-    ItemId.Painting20TigerMusya,
-  ] as const;
+  const row = COLLECTIBLE_PAINTING_IDS;
   for (let index = 0; index < row.length; index += 1) {
     const x = index % 10;
     const y = index < 10 ? 40 : 42;
@@ -71,7 +50,7 @@ export async function startPaintingQaHarness(
       facing: 'south',
       support: [2, 48, 3],
       cell: [2, 48, 4],
-      itemId: ItemId.Painting01VillagerHmm,
+      itemId: ItemId.Painting06GoldenCat,
       position: [2.5, 48.55, 7.2],
       look: [2.5, 48.5, 4],
     },
@@ -87,7 +66,7 @@ export async function startPaintingQaHarness(
       facing: 'north',
       support: [11, 48, 4],
       cell: [11, 48, 3],
-      itemId: ItemId.Painting09RainbowGhast,
+      itemId: ItemId.Painting13GucciCharacter,
       position: [11.5, 48.55, 0],
       look: [11.5, 48.5, 3],
     },

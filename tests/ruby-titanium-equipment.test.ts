@@ -31,11 +31,6 @@ const ARMOR_SLOTS = {
 } as const;
 
 const ARMOR_STATS = {
-  leather: {
-    defense: { head: 1, chest: 3, legs: 2, feet: 1 },
-    durability: { head: 55, chest: 80, legs: 75, feet: 65 },
-    total: 7,
-  },
   gold: {
     defense: { head: 2, chest: 5, legs: 3, feet: 1 },
     durability: { head: 77, chest: 112, legs: 105, feet: 91 },
@@ -170,7 +165,7 @@ describe('Ruby and Titanium registry progression', () => {
 });
 
 describe('Ruby and Titanium armor balance', () => {
-  it('registers the six exact full-set totals and piece durability', () => {
+  it('registers the five exact full-set totals and piece durability', () => {
     const inventory = new Inventory();
     for (const [material, expected] of Object.entries(ARMOR_STATS)) {
       inventory.clear();
@@ -208,9 +203,9 @@ describe('Ruby and Titanium armor balance', () => {
 });
 
 describe('Ruby crafting and Titanium upgrades', () => {
-  it('matches exactly one Diamond + three Gold + three Iron as one Ruby Ingot', () => {
+  it('matches exactly three Diamonds + three Gold + three Iron as one Ruby Ingot', () => {
     const grid = [
-      createItemStack(ItemId.Diamond),
+      createItemStack(ItemId.Diamond, 3),
       createItemStack(ItemId.GoldIngot, 3),
       createItemStack(ItemId.IronIngot, 3),
       null, null, null, null, null, null,
@@ -218,17 +213,16 @@ describe('Ruby crafting and Titanium upgrades', () => {
     const match = matchCraftingRecipe(grid, 3, 3);
     expect(match?.recipe.id).toBe('ruby_ingot');
     expect(match?.output).toEqual(createItemStack(ItemId.RubyIngot));
-    expect(match?.consumption.slice(0, 3)).toEqual([1, 3, 3]);
+    expect(match?.consumption.slice(0, 3)).toEqual([3, 3, 3]);
 
-    const sevenOccupiedCells = [
-      ItemId.Diamond,
+    const nineOccupiedCells = [
+      ItemId.Diamond, ItemId.Diamond, ItemId.Diamond,
       ItemId.GoldIngot, ItemId.GoldIngot, ItemId.GoldIngot,
       ItemId.IronIngot, ItemId.IronIngot, ItemId.IronIngot,
-      null, null,
     ];
-    const splitMatch = matchCraftingRecipe(sevenOccupiedCells, 3, 3);
+    const splitMatch = matchCraftingRecipe(nineOccupiedCells, 3, 3);
     expect(splitMatch?.recipe.id).toBe('ruby_ingot');
-    expect(splitMatch?.consumption).toEqual([1, 1, 1, 1, 1, 1, 1, 0, 0]);
+    expect(splitMatch?.consumption).toEqual(Array(9).fill(1));
 
     expect(findCraftingRecipe([
       createItemStack(ItemId.Diamond), createItemStack(ItemId.GoldIngot, 2), createItemStack(ItemId.IronIngot, 3),
@@ -250,13 +244,16 @@ describe('Ruby crafting and Titanium upgrades', () => {
     expect(getCraftingResult(patternGrid([' MM', ' S ', ' S '], ItemId.RubyIngot), 3, 3)?.itemId).toBe(ItemId.RubyHoe);
   });
 
-  it('upgrades exactly matching Ruby equipment with one Titanium Ingot', () => {
+  it('upgrades exactly matching Ruby equipment at the matching material cost', () => {
     for (const equipment of EQUIPMENT_NAMES) {
       const ruby = `ruby_${equipment}`;
       const titanium = `titanium_${equipment}`;
-      expect(getCraftingResult([ruby, ItemId.TitaniumIngot], 2, 1)?.itemId, equipment).toBe(titanium);
-      expect(getCraftingResult([ItemId.TitaniumIngot, ruby], 2, 1)?.itemId, `${equipment}:reverse`).toBe(titanium);
-      expect(getCraftingResult([`diamond_${equipment}`, ItemId.TitaniumIngot], 2, 1)?.itemId).not.toBe(titanium);
+      const cost = RUBY_PATTERNS[equipment].join('').split('M').length - 1;
+      const ingots = createItemStack(ItemId.TitaniumIngot, cost);
+      if (cost > 1) expect(getCraftingResult([ruby, { ...ingots, count: cost - 1 }], 2, 1)).toBeNull();
+      expect(getCraftingResult([ruby, ingots], 2, 1)?.itemId, equipment).toBe(titanium);
+      expect(getCraftingResult([ingots, ruby], 2, 1)?.itemId, `${equipment}:reverse`).toBe(titanium);
+      expect(getCraftingResult([`diamond_${equipment}`, ingots], 2, 1)?.itemId).not.toBe(titanium);
       expect(getCraftingResult(patternGrid(RUBY_PATTERNS[equipment], ItemId.TitaniumIngot), 3, 3)?.itemId).not.toBe(titanium);
     }
     expect(CRAFTING_RECIPES.filter((recipe) => recipe.id.startsWith('titanium_'))).toHaveLength(9);

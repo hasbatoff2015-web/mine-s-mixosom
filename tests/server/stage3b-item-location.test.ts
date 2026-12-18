@@ -12,8 +12,8 @@ import { syncAuction, AUCTION_MIN_PRICE } from '../../server/services/auction';
 import { EconomyService } from '../../server/services/economy';
 import { WorldInstance, type ServerPlayer } from '../../server/WorldInstance';
 
-const PAINT = ItemId.Painting01VillagerHmm;
-const OTHER = ItemId.Painting02NightGuardian;
+const PAINT = ItemId.Painting06GoldenCat;
+const OTHER = ItemId.Painting08Smirk;
 const X = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const Y = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const SWEEP_MS = 5 * 60_000;

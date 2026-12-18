@@ -16,8 +16,8 @@ import {
   stereoPan,
 } from '../audio/audioMath';
 import {
+  blockActionSoundEvent,
   footstepEventForGroup,
-  materialSoundEvent,
   type AudioListenerPose,
   type AudioVec3,
   type BlockSoundAction,
@@ -107,6 +107,7 @@ export class AudioManager {
   private context?: AudioContext;
   private masterGain?: GainNode;
   private paused = false;
+  private water?: { voice: ActiveVoice; gain: AudioParam; fading: boolean };
   private readonly raw = new Map<string, ArrayBuffer>();
   private readonly fetching = new Map<string, Promise<ArrayBuffer | undefined>>();
   private readonly buffers = new Map<string, AudioBuffer>();
@@ -120,6 +121,7 @@ export class AudioManager {
     blockHit: 0,
     blockBreak: 0,
     blockPlace: 0,
+    ambience: 0,
     footstep: 0,
     explosion: 0,
     combat: 0,
@@ -148,17 +150,54 @@ export class AudioManager {
 
   setVolume(volume: number): void {
     this.masterVolume = clampVolume(volume);
+    if (!this.masterVolume) this.stopWaterLoop();
     this.syncMasterGain();
   }
 
   setMuted(muted: boolean): void {
     this.muted = muted;
+    if (muted) this.stopWaterLoop();
     this.syncMasterGain();
   }
 
-  pause(): void {
+  pause(keepContextRunning = false): void {
     this.paused = true;
-    void this.context?.suspend();
+    this.stopWaterLoop();
+    if (!keepContextRunning) void this.context?.suspend();
+  }
+
+  /** Called after local movement, even on stationary ticks. Never queue a
+   * deferred start: a decode can finish after a teleport or a world change. */
+  setInWater(wet: boolean): void {
+    const context = this.context;
+    if (!context || this.paused || this.muted || !this.masterVolume) return;
+    if (this.water) {
+      if (!wet && !this.water.fading) {
+        this.water.fading = true;
+        const { gain, voice } = this.water;
+        const now = context.currentTime;
+        const level = gain.value;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(level, now);
+        gain.linearRampToValueAtTime(0, now + 0.18);
+        voice.source.stop(now + 0.18);
+      }
+      return;
+    }
+    if (!wet || context.state !== 'running') return;
+    const file = resolveCatalogEvent('water.loop')!.files[0]!;
+    if (!this.buffers.has(file)) {
+      if (!this.fetching.has(file) && !this.decoding.has(file)) void this.ensureFileReady(file);
+      return;
+    }
+    this.play('water.loop');
+  }
+
+  stopWaterLoop(): void {
+    if (!this.water) return;
+    const { voice } = this.water;
+    voice.source.stop();
+    this.releaseVoice(voice);
   }
 
   resume(): void {
@@ -228,10 +267,7 @@ export class AudioManager {
       this.playInternal(step, worldPosition, listener, options);
       return;
     }
-    const event = action === 'break' && group === 'glass'
-      ? 'glass.break'
-      : materialSoundEvent(action, group);
-    this.playInternal(event, worldPosition, listener, options);
+    this.playInternal(blockActionSoundEvent(action, group), worldPosition, listener, options);
   }
 
   /**
@@ -279,8 +315,9 @@ export class AudioManager {
       return;
     }
     const drop = (reason: AudioDropReason): void => this.recordDrop(event, file, profile, reason);
+    const hearWhilePaused = options?.audibleWhilePaused === true;
     if (this.muted) { drop('muted'); return; }
-    if (this.paused) { drop('paused'); return; }
+    if (this.paused && !hearWhilePaused) { drop('paused'); return; }
     if (this.masterVolume <= 0) { drop('volume_zero'); return; }
     const positional = options?.positional ?? profile.positional;
     if (positional && worldPosition && listener) {
@@ -305,7 +342,7 @@ export class AudioManager {
     const playOptions = options && { ...options };
     const startReady = (buffer: AudioBuffer): void => {
       if (this.muted) { drop('muted'); return; }
-      if (this.paused) { drop('paused'); return; }
+      if (this.paused && !hearWhilePaused) { drop('paused'); return; }
       if (this.masterVolume <= 0) { drop('volume_zero'); return; }
       if (context.state !== 'running') { drop('context_not_running'); return; }
       if (positional && position && listenerPose) {
@@ -412,6 +449,15 @@ export class AudioManager {
     this.voices.push(voice);
     this.busActive[profile.bus] += 1;
     source.onended = () => this.releaseVoice(voice);
+    if (profile.event === 'water.loop') {
+      // Both boundaries lie inside repeated PCM, clear of MP3 padding.
+      source.loop = true;
+      source.loopStart = 0.3;
+      source.loopEnd = 1.2;
+      gain.gain.setValueAtTime(0, context.currentTime);
+      gain.gain.linearRampToValueAtTime(volume, context.currentTime + 0.25);
+      this.water = { voice, gain: gain.gain, fading: false };
+    }
     const requestedOffset = profile.startOffsetSeconds;
     // This skips silence inside the sample; scheduling at currentTime + offset would delay the cue.
     const validOffset = requestedOffset !== undefined
@@ -519,6 +565,7 @@ export class AudioManager {
   private releaseVoice(voice: ActiveVoice): void {
     const index = this.voices.indexOf(voice);
     if (index < 0) return;
+    if (this.water?.voice === voice) this.water = undefined;
     this.voices.splice(index, 1);
     this.busActive[voice.bus] = Math.max(0, this.busActive[voice.bus] - 1);
     for (const node of voice.nodes) {

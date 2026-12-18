@@ -4,6 +4,7 @@
  * Live furnace ticks patch slot contents in place so CSS :hover stays stable.
  */
 
+import { patchItemGrid } from './preserveFocusedField';
 import { effectiveMaxDurability } from '../enchanting/durability';
 import type { ItemMetadata } from '../inventory/types';
 import { copyItemHoverAttributes } from './itemTooltip';
@@ -156,7 +157,7 @@ function patchKeyedHost(host: Element, nextHtml: string, keyAttr: 'data-slot' | 
   const existingKeys = existing.map(keyOf);
   const nextKeys = nextSlots.map(keyOf);
   if (!slotKeysMatch(existingKeys, nextKeys)) {
-    host.innerHTML = nextHtml;
+    patchItemGrid(host, nextHtml, true);
     return { preserved: false };
   }
   for (let index = 0; index < existing.length; index += 1) {
@@ -164,7 +165,8 @@ function patchKeyedHost(host: Element, nextHtml: string, keyAttr: 'data-slot' | 
     const incoming = nextSlots[index]!;
     if ((current.dataset.sig ?? '') === (incoming.dataset.sig ?? '')) continue;
     current.className = incoming.className;
-    current.innerHTML = incoming.innerHTML;
+    patchItemGrid(current, incoming.innerHTML);
+    current.removeAttribute('title');
     current.dataset.sig = incoming.dataset.sig ?? '';
     copyItemHoverAttributes(current, incoming);
     if (incoming.dataset.ghost) current.dataset.ghost = incoming.dataset.ghost;
@@ -229,8 +231,10 @@ export function patchContainerDynamic(
   if (!body || !player || !cursor) return false;
   // The enchanting body is not a slot grid. craft-0 keeps the same key when an
   // item arrives, so a slot patch would leave the offers, price, and button stale.
-  if (openContainerKind(root) === 'enchanting-table') body.innerHTML = parts.body;
-  else patchHostHtml(body, parts.body);
+  if (openContainerKind(root) === 'enchanting-table') {
+    if (canPatchSlots(body)) patchItemGrid(body, parts.body);
+    else body.innerHTML = parts.body;
+  } else patchHostHtml(body, parts.body);
   patchHostHtml(player, parts.player);
   cursor.innerHTML = parts.cursor;
   const grid = root.querySelector('[data-recipe-grid]');

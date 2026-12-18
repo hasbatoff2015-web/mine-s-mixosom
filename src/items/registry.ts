@@ -191,11 +191,6 @@ const godSword: WeaponItemDefinition = Object.freeze({
 });
 
 const armorStats = {
-  leather: {
-    durability: { head: 55, chest: 80, legs: 75, feet: 65 },
-    defense: { head: 1, chest: 3, legs: 2, feet: 1 },
-    toughness: 0,
-  },
   iron: {
     durability: { head: 165, chest: 240, legs: 225, feet: 195 },
     defense: { head: 2, chest: 6, legs: 5, feet: 2 },
@@ -261,7 +256,7 @@ const resources: readonly ItemDefinition[] = [
   resource(ItemId.TitaniumIngot, { tags: ['titanium_ingot'] }),
   resource(ItemId.MithriteIngot, { tags: ['mithrite_ingot'] }),
   resource(ItemId.RedstoneDust, { placesBlockId: BlockId.RedstoneWire }),
-  resource(ItemId.Flint), resource(ItemId.ClayBall), resource(ItemId.Brick),
+  resource(ItemId.Flint), resource(ItemId.ClayBall),
   resource(ItemId.String), resource(ItemId.Feather), resource(ItemId.Leather),
   resource(ItemId.Gunpowder), resource(ItemId.Book), resource(ItemId.Paper),
   resource(ItemId.FireworkRocket),

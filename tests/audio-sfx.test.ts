@@ -1,7 +1,11 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { inferBlockSoundGroup } from '../src/blocks/soundGroups';
 import { BLOCKS, BlockId, getBlockDefinition } from '../src/blocks';
 import {
   PRODUCTION_SFX_FILE_BUDGET,
+  SAND_SOUND_VOLUME_SCALE,
   SFX_BASE_PATH,
   catalogFiles,
   getSoundProfile,
@@ -35,7 +39,8 @@ import {
   shouldPlayExplosion,
 } from '../src/audio/explosionDedupe';
 import { consumableSoundEvent } from '../src/audio/consumableSounds';
-import { footstepEventForGroup, materialSoundEvent } from '../src/audio/soundEvents';
+import { soundForNetworkBlockUpdate } from '../src/audio/blockUpdateSound';
+import { blockActionSoundEvent, footstepEventForGroup, materialSoundEvent } from '../src/audio/soundEvents';
 import { AudioManager } from '../src/core/AudioManager';
 import { ItemId } from '../src/items';
 
@@ -43,18 +48,29 @@ describe('sound catalog', () => {
   it('stays within the bounded source-file budget including the Totem cue', () => {
     const files = catalogFiles();
     expect(files.length).toBe(PRODUCTION_SFX_FILE_BUDGET);
-    expect(files.length).toBeLessThanOrEqual(27);
+    expect(files.length).toBe(36);
     expect(files.length).toBeGreaterThanOrEqual(20);
     expect(new Set(files).size).toBe(files.length);
+    expect(files).not.toContain('combat_hit.mp3');
   });
 
   it('lists the production audio pack without duplicate filenames', () => {
     const files = catalogFiles();
     expect(files).toEqual(expect.arrayContaining([
-      'stone_1.mp3', 'wood_1.mp3', 'dirt_1.mp3', 'sand_1.mp3', 'wool_1.mp3', 'glass_1.mp3',
+      'stone_1.mp3', 'wood_1.mp3', 'dirt_1.mp3', 'sand_1.mp3', 'wool_1.mp3',
       'explosion.mp3', 'bow_shoot.mp3', 'arrow_hit.mp3', 'item_pickup.mp3', 'water_splash.mp3',
-      'totem-sound.mp3',
+      'combat_hit_1.mp3', 'combat_hit_5.mp3', 'totem-sound.mp3',
     ]));
+    expect(readdirSync(join('public', 'audio', 'sfx')).filter((name) => name.endsWith('.mp3')).sort())
+      .toEqual([...catalogFiles()]);
+    expect(resolveCatalogEvent('combat.hit')?.files).toEqual([
+      'combat_hit_1.mp3', 'combat_hit_2.mp3', 'combat_hit_3.mp3', 'combat_hit_4.mp3', 'combat_hit_5.mp3',
+    ]);
+    expect(resolveCatalogEvent('explosion')?.startOffsetSeconds).toBeUndefined();
+    expect(resolveCatalogEvent('redstone.click')?.files).toEqual(['click.mp3']);
+    expect(resolveCatalogEvent('ui.click')).toMatchObject({
+      files: ['ui_click.mp3'], positional: false, volume: 0.5,
+    });
   });
 
   it('maps events to files without exposing filenames to callers of resolveCatalogEvent', () => {
@@ -71,12 +87,33 @@ describe('sound catalog', () => {
     expect(getSoundProfile('player.hurt')?.positional).toBe(false);
     expect(getSoundProfile('totem.activate')?.positional).toBe(true);
     expect(resolveCatalogEvent('totem.activate')?.files).toEqual(['totem-sound.mp3']);
-    expect(resolveCatalogEvent('totem.activate')).toMatchObject({ volume: 0.225, startOffsetSeconds: 0.7 });
+    expect(resolveCatalogEvent('totem.activate')?.startOffsetSeconds).toBeUndefined();
+    expect(resolveCatalogEvent('totem.activate')).toMatchObject({ volume: 0.56 });
     expect(resolveCatalogEvent('player.hurt')?.startOffsetSeconds).toBeUndefined();
-    expect(resolveCatalogEvent('glass.break')?.files).toEqual(['glass_1.mp3']);
+    expect(resolveCatalogEvent('glass.break')?.files).toEqual(['stone_1.mp3', 'stone_2.mp3']);
     expect(SFX_BASE_PATH).toBe('audio/sfx/');
     expect(sfxAssetBaseUrl('./')).toBe('./audio/sfx/');
     expect(sfxAssetBaseUrl('/games/frontier/')).toBe('/games/frontier/audio/sfx/');
+  });
+
+  it('keeps sand 20% quieter than the shared material volumes', () => {
+    for (const action of ['hit', 'break', 'place', 'step'] as const) {
+      const sand = resolveCatalogEvent(`block.${action}.sand`)!;
+      const stone = resolveCatalogEvent(`block.${action}.stone`)!;
+      expect(sand.volume).toBeCloseTo(stone.volume * SAND_SOUND_VOLUME_SCALE);
+      expect(sand.pitchMin).toBe(stone.pitchMin);
+      expect(sand.pitchMax).toBe(stone.pitchMax);
+      expect(stone.volume).toBeGreaterThan(sand.volume);
+    }
+    expect(resolveCatalogEvent('block.break.wood')!.volume).toBe(resolveCatalogEvent('block.break.stone')!.volume);
+  });
+
+  it('does not play a placement sample when a lever only changes state', () => {
+    expect(soundForNetworkBlockUpdate(BlockId.Lever, BlockId.Lever)).toBeUndefined();
+    expect(soundForNetworkBlockUpdate(BlockId.Air, BlockId.Lever)).toBe('place');
+    expect(soundForNetworkBlockUpdate(BlockId.Lever, BlockId.Air)).toBe('break');
+    expect(soundForNetworkBlockUpdate(BlockId.Stone, BlockId.OakPlanks)).toBe('place');
+    expect(soundForNetworkBlockUpdate(BlockId.StoneButton, BlockId.StoneButton)).toBe('place');
   });
 
   it('uses quieter/lower-pitch hit than break, and quieter steps than place', () => {
@@ -112,6 +149,11 @@ describe('block sound groups', () => {
     expect(getBlockDefinition(BlockId.Lava).soundGroup).toBeUndefined();
   });
 
+  it('uses stone footsteps for a solid block without a material hint', () => {
+    const group = inferBlockSoundGroup(BlockId.Stone, 'unclassified_solid');
+    expect(footstepEventForGroup(group)).toBe('block.step.stone');
+  });
+
   it('covers every registered block with a group or an explicit silent liquid/air', () => {
     for (const block of BLOCKS) {
       if (block.id === BlockId.Air || block.liquid) {
@@ -126,17 +168,20 @@ describe('block sound groups', () => {
     expect(materialSoundEvent('break', 'stone')).toBe('block.break.stone');
   });
 
-  it('stays silent while walking on glass-group blocks and still breaks glass', () => {
+  it('walks on glass-group blocks with stone steps and breaks them with the stone sample', () => {
     expect(getBlockDefinition(BlockId.Glass).soundGroup).toBe('glass');
     expect(getBlockDefinition(BlockId.Ice).soundGroup).toBe('glass');
     expect(getBlockDefinition(BlockId.Glowstone).soundGroup).toBe('glass');
-    expect(footstepEventForGroup('glass')).toBeUndefined();
+    expect(footstepEventForGroup('glass')).toBe('block.step.stone');
     expect(footstepEventForGroup(undefined)).toBeUndefined();
     expect(footstepEventForGroup('stone')).toBe('block.step.stone');
+    expect(blockActionSoundEvent('hit', 'glass')).toBe('block.hit.stone');
+    expect(blockActionSoundEvent('place', 'glass')).toBe('block.place.stone');
+    expect(blockActionSoundEvent('break', 'glass')).toBe('block.break.stone');
     expect(footstepEventForGroup('wood')).toBe('block.step.wood');
     expect(materialSoundEvent('break', 'glass')).toBe('block.break.glass');
     expect(materialSoundEvent('place', 'glass')).toBe('block.place.glass');
-    expect(resolveCatalogEvent('glass.break')?.files).toEqual(['glass_1.mp3']);
+    expect(resolveCatalogEvent('glass.break')?.files).toEqual(['stone_1.mp3', 'stone_2.mp3']);
   });
 });
 
@@ -220,6 +265,15 @@ describe('mining cadence', () => {
 });
 
 describe('footstep cadence', () => {
+  it('discards accumulated distance while sneaking, even during a sprint', () => {
+    const state = { accumulator: 1.5 };
+    const movement = { grounded: true, flying: false, sprinting: true };
+    expect(advanceFootsteps(state, { ...movement, sneaking: true, horizontalDistance: 8 })).toBe(false);
+    expect(state.accumulator).toBe(0);
+    expect(advanceFootsteps(state, { ...movement, horizontalDistance: 0.1 })).toBe(false);
+  });
+
+
   it('steps from grounded travel, faster when sprinting, never while flying', () => {
     const walk = createFootstepState();
     let steps = 0;
@@ -302,7 +356,7 @@ describe('AudioManager samples, pause, mute, missing files', () => {
         return source;
       },
       createGain: () => ({
-        gain: { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+        gain: { value: 1, cancelScheduledValues: vi.fn(), linearRampToValueAtTime: vi.fn(), setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
         connect: vi.fn(), disconnect: vi.fn(),
       }),
       createPanner: () => {
@@ -327,7 +381,38 @@ describe('AudioManager samples, pause, mute, missing files', () => {
     return { context: context as unknown as AudioContext, created, panners };
   }
 
-  it('starts Totem immediately at sample time 0.7 with half gain and leaves other samples untrimmed', async () => {
+  it('loops once while stationary and stops on exit, pause, teleport or mute', async () => {
+    const { context, created } = mockContext();
+    const audio = new AudioManager({
+      fetch: async () => new Response(new ArrayBuffer(8)), audioContextFactory: () => context,
+    });
+    audio.resume();
+    await audio.preload();
+    for (let tick = 0; tick < 50; tick++) audio.setInWater(true);
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({ loop: true, loopStart: 0.3, loopEnd: 1.2 });
+    audio.setInWater(false);
+    audio.setInWater(false);
+    expect(created[0]!.stop.mock.calls).toEqual([[0.18]]);
+    audio.setInWater(true);
+    expect(created).toHaveLength(1);
+    created[0]!.onended!();
+    for (const stop of [() => audio.stopWaterLoop(), () => audio.setMuted(true),
+      () => audio.setVolume(0), () => audio.pause()]) {
+      audio.setInWater(true);
+      expect(audio.debugSnapshot().voiceCount).toBe(1);
+      stop();
+      expect(audio.debugSnapshot().voiceCount).toBe(0);
+      audio.setMuted(false);
+      audio.setVolume(1);
+    }
+    audio.setInWater(true);
+    expect(audio.debugSnapshot().voiceCount).toBe(0);
+    audio.play('player.death', { audibleWhilePaused: true });
+    expect(audio.debugSnapshot().recentPlays.at(-1)).toMatchObject({ event: 'player.death', positional: false });
+  });
+
+  it('starts the new Totem from sample zero', async () => {
     const { context, created } = mockContext();
     (context.decodeAudioData as ReturnType<typeof vi.fn>).mockResolvedValue({ duration: 2 } as AudioBuffer);
     const audio = new AudioManager({
@@ -336,8 +421,8 @@ describe('AudioManager samples, pause, mute, missing files', () => {
     });
     await audio.preload();
     audio.playAt('totem.activate', { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
-    expect(created[0]!.start.mock.calls).toEqual([[0, 0.7]]);
-    expect(audio.debugSnapshot().recentPlays.at(-1)).toMatchObject({ event: 'totem.activate', volume: 0.225 });
+    expect(created[0]!.start.mock.calls).toEqual([[0]]);
+    expect(audio.debugSnapshot().recentPlays.at(-1)).toMatchObject({ event: 'totem.activate', volume: 0.56 });
     audio.play('player.hurt');
     expect(created[1]!.start.mock.calls).toEqual([[0]]);
 
@@ -346,7 +431,7 @@ describe('AudioManager samples, pause, mute, missing files', () => {
       fetch: (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })) as unknown as typeof fetch,
       audioContextFactory: () => short.context, isDev: false, random: () => 0,
     });
-    await shortAudio.preload(); // The mock's 0.2-second buffer is shorter than the requested offset.
+    await shortAudio.preload();
     shortAudio.playAt('totem.activate', { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
     expect(short.created[0]!.start.mock.calls).toEqual([[0]]);
     expect(shortAudio.debugSnapshot().recentDrops).toEqual([]);
@@ -604,6 +689,24 @@ describe('AudioManager samples, pause, mute, missing files', () => {
     audio.setVolume(0.7);
     audio.playBlock('place', BlockId.OakPlanks, { x: 1, y: 2, z: 3 }, { x: 1, y: 2, z: 3 });
     expect(created.length).toBe(2);
+  });
+
+  it('plays the menu click while world audio is paused and still drops other events', async () => {
+    const { context, created } = mockContext();
+    const audio = new AudioManager({
+      fetch: (async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })) as unknown as typeof fetch,
+      audioContextFactory: () => context,
+      isDev: false,
+      random: () => 0.5,
+    });
+    await audio.preload();
+    audio.pause();
+    audio.play('player.hurt');
+    audio.play('ui.click', { audibleWhilePaused: true });
+    audio.play('player.hurt');
+    expect(created).toHaveLength(1);
+    expect(audio.debugSnapshot().recentPlays.map((play) => play.event)).toEqual(['ui.click']);
+    expect(audio.debugSnapshot().recentDrops.filter((drop) => drop.event === 'player.hurt')).toHaveLength(2);
   });
 
   it('keeps player footsteps local without changing catalog step positional default', async () => {

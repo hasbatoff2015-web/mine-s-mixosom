@@ -247,8 +247,8 @@ describe('pet limit', () => {
     expect(third.ownerId).toBeUndefined();
     expect(third.tameProgress).toBe(0);
     expect(petLimitReachedMessage(2, 2)).toBe('Достигнут лимит питомцев: 2/2.');
-    expect(tameSuccessMessage('wolf')).toBe('Волк приручён.');
-    expect(tameProgressMessage('wolf', 1)).toBe('Волк: приручение 1/3');
+    expect(tameSuccessMessage('wolf')).toBe('Собака приручена.');
+    expect(tameProgressMessage('wolf', 1)).toBe('Собака: приручение 1/3');
     expect(tameProgressMessage('cat', 2)).toBe('Кот: приручение 2/3');
   });
 

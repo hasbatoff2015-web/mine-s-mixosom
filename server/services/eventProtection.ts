@@ -7,9 +7,9 @@ export const WORLD_EVENT_CLAIM_OWNER = '__world_events__';
 export const WORLD_EVENT_CLAIM_NAME = 'Event location';
 
 export const EVENT_CLAIM_CREATE_MESSAGE =
-  'Нельзя создать приват: выбранная зона пересекается с активной ивентовой локацией.';
+  'Нельзя создать приват: выбранная зона пересекается с активной локацией события.';
 export const EVENT_CLAIM_ANCHOR_MESSAGE =
-  'Нельзя установить блок-приват: его зона пересекается с активной ивентовой локацией.';
+  'Нельзя установить блок-приват: его зона пересекается с активной локацией события.';
 export const EVENT_BUILD_PROTECTION_MESSAGE = 'Эта территория временно защищена ивентом.';
 
 export function eventProtectionVolume(structure: SelectionVolume): SelectionVolume {

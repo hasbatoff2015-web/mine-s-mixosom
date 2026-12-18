@@ -153,7 +153,7 @@ describe('container CSS contracts', () => {
     expect(CONTAINER_STRINGS.equipment.length).toBeGreaterThan(3);
     expect(RECIPE_CATEGORY_LABELS_EN.building).toBe('Building');
     expect(RECIPE_CATEGORY_LABELS_EN.equipment).toBe('Equipment');
-    expect(RECIPE_CATEGORY_LABELS_EN.redstone).toBe('Redstone');
+    expect(RECIPE_CATEGORY_LABELS_EN.redstone).toBe('Signals');
     expect(RECIPE_CATEGORY_LABELS_EN.misc.length).toBeGreaterThan(3);
   });
 });

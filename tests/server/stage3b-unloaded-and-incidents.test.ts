@@ -14,7 +14,7 @@ import { AUCTION_MIN_PRICE } from '../../server/services/auction';
 import { EconomyService } from '../../server/services/economy';
 import { WorldInstance, type ServerPlayer } from '../../server/WorldInstance';
 
-const PAINT = ItemId.Painting01VillagerHmm;
+const PAINT = ItemId.Painting06GoldenCat;
 const X = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const FURNACE_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const PAINTING_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';

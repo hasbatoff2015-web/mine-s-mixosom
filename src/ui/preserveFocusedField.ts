@@ -216,3 +216,14 @@ export function patchPreservingFocus(
     if (entry.element.isConnected) entry.element.scrollTop = entry.top;
   }
 }
+
+// Item grids contain no editable fields. Keep live buttons and their :hover
+// state even when prices, counts or the selected recipe change.
+const lastItemMarkup = new WeakMap<Element, string>();
+export function patchItemGrid(host: Element, html: string, force = false): void {
+  if (!(host instanceof HTMLElement) || (!force && lastItemMarkup.get(host) === html)) return;
+  const fresh = document.createElement('div');
+  fresh.innerHTML = html;
+  patchChildren(host, fresh, null, () => {});
+  lastItemMarkup.set(host, html);
+}

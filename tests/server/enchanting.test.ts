@@ -367,7 +367,7 @@ describe('server enchanting table', () => {
 
   it('keeps scaled leggings durability across replay, disconnect, and reload', async () => {
     const { world, player, dir } = await boot();
-    player.craftSlots = [createItemStack(ItemId.LeatherLeggings, 1, { durability: 50 })];
+    player.craftSlots = [createItemStack(ItemId.IronLeggings, 1, { durability: 50 })];
     player.inventory.add(createItemStack(ItemId.EnchantmentShard, 5));
     player.inventory.add(createItemStack(ItemId.EnchantmentFlower, 3));
     const requestId = '99999999-9999-4999-8999-999999999999';
@@ -380,7 +380,7 @@ describe('server enchanting table', () => {
     world.disconnect(player.id);
     const resumed = world.join({ sink: new MemorySink(), name: 'Enchanter', sessionToken: token });
     if ('error' in resumed) throw new Error(resumed.error);
-    const carried = resumed.player.inventory.slots.find((stack) => stack?.itemId === ItemId.LeatherLeggings);
+    const carried = resumed.player.inventory.slots.find((stack) => stack?.itemId === ItemId.IronLeggings);
     expect(carried?.durability).toBe(75);
     expect(getItemEnchantment(carried)).toBe('durability');
     await world.save();
@@ -392,8 +392,8 @@ describe('server enchanting table', () => {
     await reloaded.initialize();
     const loaded = reloaded.join({ sink: new MemorySink(), name: 'Enchanter', sessionToken: token });
     if ('error' in loaded) throw new Error(loaded.error);
-    const restored = loaded.player.inventory.slots.find((stack) => stack?.itemId === ItemId.LeatherLeggings);
+    const restored = loaded.player.inventory.slots.find((stack) => stack?.itemId === ItemId.IronLeggings);
     expect(restored?.durability).toBe(75);
-    expect(effectiveMaxDurability(restored!)).toBe(113);
+    expect(effectiveMaxDurability(restored!)).toBe(338);
   });
 });

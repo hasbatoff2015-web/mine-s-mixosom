@@ -52,7 +52,7 @@ export function craftOnceByRecipeId(inventory: Inventory, recipeId: string): Cra
   }
   const additions = [
     ...remainderStacks(recipe, needs),
-    createItemStack(recipe.output.item, recipe.output.count),
+    createItemStack(recipe.output.item, recipe.output.count, { metadata: recipe.output.metadata }),
   ];
   for (const stack of additions) {
     if (trial.add(stack) !== null) return { ok: false, reason: 'full' };

@@ -12,9 +12,9 @@ export const NETHER_DAYLIGHT = 0.42;
 export const NETHER_PORTAL_CHANNEL_MS = 3_000;
 
 export const NETHER_UNSAFE_MESSAGE =
-  'Не удалось телепортироваться в ад — в зоне телепорта нет безопасного места. Попробуйте построить портал на других координатах';
+  'Не удалось телепортироваться в Пекло — в зоне телепорта нет безопасного места. Попробуйте построить портал на других координатах';
 
-export const NETHER_BED_MESSAGE = 'В Аду нельзя использовать кровать.';
+export const NETHER_BED_MESSAGE = 'В измерении Пекло нельзя использовать кровать.';
 
 export interface PortalChannelStep {
   readonly startedAt?: number;

@@ -9,7 +9,6 @@ import {
   clickFurnaceSlot,
   furnaceAccepts,
   ghostFromRecipe,
-  hasRecipeBook,
   maxRecipeFill,
   placeCraftingRecipe,
   placeSmeltingIngredient,
@@ -53,7 +52,7 @@ describe('container layout', () => {
   it('keeps furnace/crafting logical size near vanilla 176×166', () => {
     expect(containerStageSize('furnace', false)).toEqual({ width: 176, height: 166 });
     expect(containerStageSize('crafting-table', false).height).toBe(166);
-    expect(containerStageSize('crafting-table', false).width).toBe(176);
+    expect(containerStageSize('crafting-table', false)).toEqual(containerStageSize('craft', false));
     expect(containerStageSize('chest', false).width).toBe(176);
     const withBook = containerStageSize('crafting-table', true);
     expect(withBook.width).toBeGreaterThan(176);
@@ -187,10 +186,6 @@ describe('recipe book', () => {
       .toEqual([...CRAFTING_RECIPES].map((recipe) => recipe.id).sort());
     expect(allSmeltingBookEntries().map((entry) => entry.id).sort())
       .toEqual([...SMELTING_RECIPES].map((recipe) => recipe.id).sort());
-    expect(hasRecipeBook('crafting-table')).toBe(true);
-    expect(hasRecipeBook('furnace')).toBe(false);
-    expect(hasRecipeBook('inventory')).toBe(false);
-    expect(hasRecipeBook('chest')).toBe(false);
   });
 
   it('filters search, categories, craftable, and hides empty tabs', () => {

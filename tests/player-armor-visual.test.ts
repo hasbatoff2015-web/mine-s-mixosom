@@ -8,12 +8,9 @@ import { DEFAULT_PLAYER_APPEARANCE, createPlayerAppearance } from '../src/player
 import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
 import {
   ARMOR_BASE_RENDER_ORDER,
-  ARMOR_OVERLAY_RENDER_ORDER,
   ARMOR_PART_RENDER_PRIORITY,
   ARMOR_TEXTURE_URLS,
   ARMOR_VISUAL_MATERIALS,
-  DEFAULT_LEATHER_ARMOR_COLOR,
-  LEATHER_ARMOR_OVERLAY_URLS,
   PLAYER_ARMOR_INNER_INFLATE,
   PLAYER_ARMOR_OUTER_INFLATE,
   PlayerArmorGeometryCache,
@@ -169,16 +166,13 @@ describe('vanilla armor geometry and resources', () => {
         `${material}_layer_1.png`,
         `${material}_layer_2.png`,
       ]),
-      'leather_layer_1_overlay.png',
-      'leather_layer_2_overlay.png',
     ];
     const paths = Object.keys(ARMOR_ASSETS);
-    expect(paths).toHaveLength(18);
+    expect(paths).toHaveLength(14);
     for (const filename of expected) expect(paths.some((path) => path.endsWith(filename)), filename).toBe(true);
     expect(new Set(ARMOR_VISUAL_MATERIALS.flatMap((material) => [
       ARMOR_TEXTURE_URLS[material][1], ARMOR_TEXTURE_URLS[material][2],
-    ])).size).toBe(14);
-    expect(LEATHER_ARMOR_OVERLAY_URLS[1]).not.toBe(ARMOR_TEXTURE_URLS.iron[1]);
+    ])).size).toBe(12);
     expect(ARMOR_TEXTURE_URLS.ruby[1]).not.toBe(ARMOR_TEXTURE_URLS.diamond[1]);
     expect(ARMOR_TEXTURE_URLS.titanium[2]).not.toBe(ARMOR_TEXTURE_URLS.ruby[2]);
   });
@@ -201,13 +195,6 @@ describe('vanilla armor geometry and resources', () => {
     const iron = cache.template('iron', 1);
     const chain = cache.template('chainmail', 1);
     expect(chain.map).not.toBe(iron.map);
-    for (const layer of [1, 2] as const) {
-      const leatherOverlay = cache.template('leather', layer, 'overlay');
-      expect(leatherOverlay.alphaTest).toBeGreaterThan(0);
-      expect(leatherOverlay.transparent).toBe(false);
-      expect(leatherOverlay.depthWrite).toBe(true);
-      expect(leatherOverlay.depthTest).toBe(true);
-    }
     cache.dispose();
   });
 });
@@ -233,8 +220,6 @@ describe('PlayerArmorVisual slot visibility', () => {
           const baseMaterial = pair.base.material as THREE.MeshBasicMaterial;
           expect(pair.base.renderOrder, `${material}:${slot}:${pair.part}:base`)
             .toBe(ARMOR_BASE_RENDER_ORDER + priority);
-          expect(pair.overlay.renderOrder, `${material}:${slot}:${pair.part}:overlay`)
-            .toBe(ARMOR_OVERLAY_RENDER_ORDER + priority);
           expect(baseMaterial.transparent, `${material}:${slot}:${pair.part}:transparent`).toBe(false);
           expect(baseMaterial.depthWrite, `${material}:${slot}:${pair.part}:depthWrite`).toBe(true);
           expect(baseMaterial.depthTest, `${material}:${slot}:${pair.part}:depthTest`).toBe(true);
@@ -266,7 +251,7 @@ describe('PlayerArmorVisual slot visibility', () => {
       }));
       fixture.visual.setArmor({
         head: 'iron_helmet',
-        chest: 'leather_chestplate',
+        chest: 'gold_chestplate',
         legs: 'diamond_leggings',
         feet: 'titanium_boots',
       });
@@ -280,8 +265,6 @@ describe('PlayerArmorVisual slot visibility', () => {
       ));
       const armorBase = (['head', 'chest', 'legs', 'feet'] as const)
         .flatMap((slot) => fixture.visual.armor.meshes(slot).filter((pair) => pair.base.visible).map((pair) => pair.base));
-      const leatherOverlay = fixture.visual.armor.meshes('chest')
-        .filter((pair) => pair.overlay.visible).map((pair) => pair.overlay);
       expect(Math.min(...skinBase.map((mesh) => mesh.renderOrder))).toBe(SKIN_BASE_RENDER_ORDER);
       expect(Math.max(...skinBase.map((mesh) => mesh.renderOrder)))
         .toBe(SKIN_BASE_RENDER_ORDER + 5);
@@ -291,34 +274,9 @@ describe('PlayerArmorVisual slot visibility', () => {
         .toBeLessThan(Math.min(...skinOuter.map((mesh) => mesh.renderOrder)));
       expect(Math.max(...skinOuter.map((mesh) => mesh.renderOrder)))
         .toBeLessThan(Math.min(...armorBase.map((mesh) => mesh.renderOrder)));
-      expect(Math.max(...armorBase.map((mesh) => mesh.renderOrder)))
-        .toBeLessThan(Math.min(...leatherOverlay.map((mesh) => mesh.renderOrder)));
       expect(skinOuter.every((mesh) => (mesh.material as THREE.MeshBasicMaterial).depthTest)).toBe(true);
       expect(skinOuter.every((mesh) => (mesh.material as THREE.MeshBasicMaterial).depthWrite)).toBe(true);
       expect(armorBase.every((mesh) => !(mesh.material as THREE.MeshBasicMaterial).transparent)).toBe(true);
-    }
-    fixture.dispose();
-  });
-
-  it('always renders a leather overlay after its corresponding base', () => {
-    const fixture = createVisual();
-    fixture.visual.setArmor({
-      head: 'leather_helmet', chest: 'leather_chestplate',
-      legs: 'leather_leggings', feet: 'leather_boots',
-    });
-    for (const slot of ['head', 'chest', 'legs', 'feet'] as const) {
-      for (const pair of fixture.visual.armor.meshes(slot)) {
-        expect(pair.overlay.visible).toBe(true);
-        expect(pair.overlay.renderOrder).toBeGreaterThan(pair.base.renderOrder);
-        const baseMaterial = pair.base.material as THREE.MeshBasicMaterial;
-        const overlayMaterial = pair.overlay.material as THREE.MeshBasicMaterial;
-        expect(overlayMaterial.transparent).toBe(false);
-        expect(overlayMaterial.depthWrite).toBe(true);
-        expect(overlayMaterial.depthTest).toBe(true);
-        expect(overlayMaterial.polygonOffset).toBe(baseMaterial.polygonOffset);
-        expect(overlayMaterial.polygonOffsetFactor).toBe(baseMaterial.polygonOffsetFactor);
-        expect(overlayMaterial.polygonOffsetUnits).toBe(baseMaterial.polygonOffsetUnits);
-      }
     }
     fixture.dispose();
   });
@@ -374,19 +332,6 @@ describe('PlayerArmorVisual slot visibility', () => {
     fixture.dispose();
   });
 
-  it('renders leather base tint plus untinted overlay', () => {
-    const fixture = createVisual();
-    const visual = fixture.visual;
-    visual.setArmor({ ...EMPTY, chest: 'leather_chestplate' });
-    for (const pair of visual.armor.meshes('chest')) {
-      expect(pair.base.visible).toBe(true);
-      expect(pair.overlay.visible).toBe(true);
-      expect((pair.base.material as THREE.MeshBasicMaterial).color.getHex()).toBe(DEFAULT_LEATHER_ARMOR_COLOR);
-      expect((pair.overlay.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0xffffff);
-    }
-    fixture.dispose();
-  });
-
   it('hides enchanted armor and the held item during invisibility and restores them afterwards', () => {
     const fixture = createVisual();
     const visual = fixture.visual;
@@ -409,6 +354,7 @@ describe('PlayerArmorVisual slot visibility', () => {
     expect(visibleBaseCount(visual, 'head')).toBe(0);
     expect(visibleBaseCount(visual, 'chest')).toBe(0);
     expect(visual.rig.heldItem.visible).toBe(false);
+    expect(visual.armor.equipment).toMatchObject({ head: 'ruby_helmet', chest: 'titanium_chestplate' });
     expect(visual.armor.meshes('head')[0]!.glint?.visible).toBe(false);
 
     updateVisibility(visual, false);
@@ -418,6 +364,7 @@ describe('PlayerArmorVisual slot visibility', () => {
     expect(skinMeshes(visual, 'outer').every((mesh) => mesh.visible)).toBe(true);
     expect(visibleBaseCount(visual, 'head')).toBe(1);
     expect(visibleBaseCount(visual, 'chest')).toBe(3);
+    expect(visual.rig.heldItem.visible).toBe(true);
     fixture.dispose();
   });
 
@@ -512,7 +459,6 @@ describe('enchanted armor glint', () => {
         expect(material.polygonOffsetUnits, `${slot}:${pair.part}`).toBe(base.polygonOffsetUnits);
         expect((material as THREE.MeshBasicMaterial).map?.rotation ?? 0, slot).toBe(0);
         expect(glint!.renderOrder, slot).toBeGreaterThan(pair.base.renderOrder);
-        expect(pair.overlay.visible, slot).toBe(false);
       }
     }
     const chest = visual.armor.meshes('chest');
@@ -539,16 +485,15 @@ describe('enchanted armor glint', () => {
     expect(heldGlint).toBeUndefined();
 
     visual.setArmor({
-      head: 'leather_helmet',
-      chest: 'leather_chestplate',
-      legs: 'leather_leggings',
-      feet: 'leather_boots',
+      head: 'iron_helmet',
+      chest: 'iron_chestplate',
+      legs: 'iron_leggings',
+      feet: 'iron_boots',
       enchanted,
     });
     for (const slot of ['head', 'chest', 'legs', 'feet'] as const) {
       for (const pair of visual.armor.meshes(slot)) {
-        expect(pair.overlay.visible, slot).toBe(true);
-        expect(pair.glint!.renderOrder, slot).toBe(pair.overlay.renderOrder + 1);
+        expect(pair.glint!.renderOrder, slot).toBe(pair.base.renderOrder + 1);
         const material = pair.glint!.material as THREE.MeshBasicMaterial;
         const base = pair.base.material as THREE.MeshBasicMaterial;
         expect(material.polygonOffsetFactor, `${slot}:${pair.part}`).toBe(base.polygonOffsetFactor);

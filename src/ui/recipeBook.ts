@@ -10,6 +10,7 @@ import {
   inventoryAndGridCounts,
   inventoryItemCounts,
   isCraftingRecipeCraftable,
+  matchesCraftSearch,
   pickIngredientItem,
   type Ingredient,
   type Recipe,
@@ -155,8 +156,7 @@ function matchesSearch(entry: RecipeBookEntry, search: string): boolean {
   const needle = search.trim().toLowerCase();
   if (!needle) return true;
   const definition = getItemDefinition(entry.resultId);
-  return definition.name.toLowerCase().includes(needle)
-    || entry.resultId.toLowerCase().includes(needle)
+  return matchesCraftSearch(definition.name, entry.resultId, needle)
     || entry.id.toLowerCase().includes(needle);
 }
 
@@ -224,5 +224,6 @@ export {
   inventoryAndGridCounts,
   inventoryItemCounts,
   isCraftingRecipeCraftable,
+  matchesCraftSearch,
   pickIngredientItem,
 };

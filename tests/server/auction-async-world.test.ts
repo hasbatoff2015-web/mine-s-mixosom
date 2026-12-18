@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Inventory, cloneStack, createItemStack } from '../../src/inventory';
 import { ITEM_INSTANCE_METADATA_KEY, withItemInstanceId } from '../../src/inventory/itemInstance';
 import { ItemId } from '../../src/items/types';
+import type { SerializedPersistedPlayer } from '../../src/save/types';
 import type { ItemStack } from '../../src/inventory/types';
 import { WorldInstance, type ServerPlayer } from '../../server/WorldInstance';
 import { loadServerConfig } from '../../server/config';
@@ -314,6 +315,35 @@ describe('auction create and claim through WorldInstance', () => {
     await settle();
     expect(player.inventory.count(DIAMOND)).toBe(1);
     expect(world.auction.getListing(listingId)?.status).toBe('CLAIMED');
+  });
+
+  it('skips retired armor on resume and replays mixed deliveries and returns only once', async () => {
+    const world = await start('retired-armor');
+    const { player } = enter(world, 'Ada');
+    const api = world as unknown as {
+      itemDurability(): ItemDurability;
+      toStored(player: ServerPlayer): SerializedPersistedPlayer;
+      materializeStoredPlayer(saved: SerializedPersistedPlayer, sink: { send(): void },
+        name: string, commitOnline: boolean): ServerPlayer;
+    };
+    const retired = { itemId: 'leather_chestplate', count: 1 };
+    const stacks = [retired, createItemStack('leather', 3)];
+    player.inventory.clear();
+    const saved = { ...api.toStored(player), cursor: retired, heldReturns: stacks };
+    const restored = api.materializeStoredPlayer(saved, { send() {} }, player.name, false);
+    expect(restored.cursor).toBeNull();
+    expect(restored.inventory.count('leather')).toBe(3);
+    expect(restored.heldReturns).toEqual([]);
+
+    const durability = api.itemDurability();
+    const id = player.id;
+    expect(await durability.deliverAll(id, 'mixed-delivery', stacks)).toBe('delivered');
+    expect(await durability.deliverAll(id, 'mixed-delivery', stacks)).toBe('already');
+    await durability.escrow(id, 'mixed-return');
+    expect(await durability.restoreAll(id, 'mixed-return', stacks)).toBe('restored');
+    expect(await durability.restoreAll(id, 'mixed-return', stacks)).toBe('already');
+    expect(player.inventory.count('leather')).toBe(6);
+    expect(player.inventory.slots.filter(Boolean)).toHaveLength(1);
   });
 
   it('AUC-10 reconciles a delivered claim after restart', async () => {

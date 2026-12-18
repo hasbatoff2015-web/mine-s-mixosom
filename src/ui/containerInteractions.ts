@@ -337,8 +337,4 @@ export function showsCreativeCatalog(kind: ContainerKind, mode: 'survival' | 'cr
   return kind === 'inventory' && mode === 'creative';
 }
 
-export function hasRecipeBook(kind: ContainerKind): boolean {
-  return kind === 'crafting-table';
-}
-
 export { ingredientItemIds };

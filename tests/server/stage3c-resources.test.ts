@@ -148,7 +148,7 @@ describe('stage 3C valuable resources', () => {
     expect(row(world, ItemId.GoldIngot)).toMatchObject({ current: 1, unexplained: 0, status: 'explained-change' });
     expect(row(world, ItemId.TitaniumIngot)).toMatchObject({ current: 1, unexplained: 0, status: 'explained-change' });
 
-    world.handleChat(player, '/give diamond 1');
+    world.handleChat(player, '/give diamond 3');
     world.handleChat(player, '/give gold_ingot 3');
     world.handleChat(player, '/give iron_ingot 3');
     expect(world.gameplay.applyInventory(player, {
@@ -175,7 +175,7 @@ describe('stage 3C valuable resources', () => {
   it('does not account a craft the cursor or a full inventory refused', async () => {
     const { world } = await start('craft-fail');
     const player = addPlayer(world, 'Ada');
-    world.handleChat(player, '/give diamond 1');
+    world.handleChat(player, '/give diamond 3');
     world.handleChat(player, '/give gold_ingot 3');
     world.handleChat(player, '/give iron_ingot 3');
     player.window = { kind: 'crafting-table' };
@@ -193,11 +193,11 @@ describe('stage 3C valuable resources', () => {
     });
     expect(refused.committedCrafts ?? []).toEqual([]);
     expect(player.inventory.count(ItemId.RubyIngot)).toBe(0);
-    expect(player.craftSlots[0]?.count).toBe(1);
+    expect(player.craftSlots[0]?.count).toBe(3);
     expect(player.craftSlots[1]?.count).toBe(3);
     expect(player.craftSlots[2]?.count).toBe(3);
     expect(world.inspectValuableResources().recentSources.filter((source) => source.kind === 'craft')).toHaveLength(before);
-    expect(row(world, ItemId.Diamond)).toMatchObject({ current: 1, unexplained: 0 });
+    expect(row(world, ItemId.Diamond)).toMatchObject({ current: 3, unexplained: 0 });
     expect(row(world, ItemId.RubyIngot)).toMatchObject({ current: 0, unexplained: 0 });
 
     player.cursor = createItemStack(ItemId.RubyIngot, 64);
@@ -205,7 +205,7 @@ describe('stage 3C valuable resources', () => {
       type: 'inventory_action', action: 'click', key: 'result', button: 'left',
     });
     expect(stacked.committedCrafts ?? []).toEqual([]);
-    expect(player.craftSlots[0]?.count).toBe(1);
+    expect(player.craftSlots[0]?.count).toBe(3);
     expect(player.inventory.count(ItemId.RubyIngot)).toBe(0);
 
     player.cursor = null;
@@ -222,7 +222,7 @@ describe('stage 3C valuable resources', () => {
   it('accounts every successful shift craft and the items actually consumed', async () => {
     const { world } = await start('shift-craft');
     const player = addPlayer(world, 'Ada');
-    world.handleChat(player, '/give diamond 5');
+    world.handleChat(player, '/give diamond 15');
     world.handleChat(player, '/give gold_ingot 15');
     world.handleChat(player, '/give iron_ingot 15');
     world.handleChat(player, '/give ruby_ingot 62');
@@ -249,23 +249,23 @@ describe('stage 3C valuable resources', () => {
       }),
     ]);
     expect(shifted.committedCrafts?.[0]?.consumed).toEqual(expect.arrayContaining([
-      { itemId: ItemId.Diamond, count: 2 },
+      { itemId: ItemId.Diamond, count: 6 },
       { itemId: ItemId.GoldIngot, count: 6 },
       { itemId: ItemId.IronIngot, count: 6 },
     ]));
     expect(player.inventory.count(ItemId.RubyIngot)).toBe(64);
-    expect(player.craftSlots[0]?.count).toBe(3);
+    expect(player.craftSlots[0]?.count).toBe(9);
     expect(player.craftSlots[1]?.count).toBe(9);
     expect(player.craftSlots[2]?.count).toBe(9);
     expect(row(world, ItemId.RubyIngot)).toMatchObject({ current: 64, unexplained: 0 });
-    expect(row(world, ItemId.Diamond)).toMatchObject({ current: 3, unexplained: 0 });
+    expect(row(world, ItemId.Diamond)).toMatchObject({ current: 9, unexplained: 0 });
     expect(row(world, ItemId.GoldIngot)).toMatchObject({ current: 9, unexplained: 0 });
     expect(row(world, ItemId.IronIngot)).toMatchObject({ current: 9, unexplained: 0 });
 
     player.inventory.clear();
     player.cursor = null;
     player.craftSlots = Array.from({ length: 9 }, () => null);
-    world.handleChat(player, '/give diamond 3');
+    world.handleChat(player, '/give diamond 9');
     world.handleChat(player, '/give gold_ingot 9');
     world.handleChat(player, '/give iron_ingot 9');
     player.craftSlots[0] = player.inventory.getSlot(0) ?? null;
@@ -284,14 +284,14 @@ describe('stage 3C valuable resources', () => {
 
     player.cursor = createItemStack('cobblestone', 1);
     for (let slot = 0; slot < 36; slot += 1) player.inventory.setSlot(slot, createItemStack('cobblestone', 64));
-    player.craftSlots[0] = createItemStack(ItemId.Diamond, 1);
+    player.craftSlots[0] = createItemStack(ItemId.Diamond, 3);
     player.craftSlots[1] = createItemStack(ItemId.GoldIngot, 3);
     player.craftSlots[2] = createItemStack(ItemId.IronIngot, 3);
     const blocked = world.gameplay.applyInventory(player, {
       type: 'inventory_action', action: 'click', key: 'result', button: 'left', shift: true,
     });
     expect(blocked.committedCrafts ?? []).toEqual([]);
-    expect(player.craftSlots[0]?.count).toBe(1);
+    expect(player.craftSlots[0]?.count).toBe(3);
 
     player.inventory.clear();
     player.cursor = null;
@@ -313,13 +313,13 @@ describe('stage 3C valuable resources', () => {
     player.cursor = null;
     player.craftSlots = [null, null, null, null];
     world.handleChat(player, '/give charcoal 1');
-    world.handleChat(player, '/give stick 1');
+    world.handleChat(player, '/give stick 2');
     const torch = world.gameplay.applyInventory(player, {
       type: 'inventory_action', action: 'craft_recipe', recipeId: 'torch',
     });
     expect(torch.committedCrafts?.[0]?.consumed).toEqual(expect.arrayContaining([
       { itemId: ItemId.Charcoal, count: 1 },
-      { itemId: ItemId.Stick, count: 1 },
+      { itemId: ItemId.Stick, count: 2 },
     ]));
     expect(torch.committedCrafts?.[0]?.consumed.some((row) => row.itemId === ItemId.Coal)).toBe(false);
     expect(player.inventory.count('torch')).toBe(4);

@@ -1,5 +1,33 @@
 # Архитектура
 
+## Каталог и картины · 2026-12-18
+
+Номер картины в каталоге независим от постоянного тега дизайна. Устаревшие ID фильтрует src/inventory/legacyItems.ts. При восстановлении мира удалённые картины очищаются в сохранённых изменениях чанков без генерации и дропа.
+
+[Отчёт и совместимость](reports/2026-12-18_content-refresh.md)
+
+## Удаление кожаной брони · 2026-12-18
+
+Список устаревших предметов в src/inventory/legacyItems.ts используется при чтении сохранений, восстановлении выдач и показе истории аукциона.
+
+[Совместимость и проверки](reports/2026-12-18_leather-armor-removal.md)
+
+## Крафт и интерфейс · 2026-12-17
+
+Оба входа в крафт используют GameUI и общий реестр рецептов. Сетевой craft_recipe проверяется на сервере через craftOnceByRecipeId. Подсказки собраны в src/ui/itemSources.ts, обновления ячеек используют patchItemGrid.
+
+[Изменения рецептов и проверки](reports/2026-12-17_crafting-and-interface.md)
+
+## Дополнение звукового пакета · 2026-12-17
+
+Новые активации TNT и обе фазы ракеты передают координаты из `RedstoneSystem` и `FireworkManager`. В сети единственный источник этих звуков и тотема — серверный `world_sound`. Смерть и цикл воды обрабатывает клиент. `AudioManager` держит максимум один зацикленный источник на шине `ambience`.
+
+[Обработка и проверки](reports/2026-12-17_sound-pack-events.md)
+
+## Звуковой пакет · 2026-12-14
+
+В `public/audio/sfx/` 36 моно MP3, включая новый тотем без смещения. `combat.hit` выбирает один из пяти ударов. Песок на 20% тише остальных материалов. `soundForNetworkBlockUpdate` не ставит звук установки, если id блока остаётся рычагом. `ui.click` играет с кнопок `.menu-screen` и `.pause-overlay` и слышен при `paused`, не снимая паузу с остальных событий. [Отчёт](reports/2026-12-14_sound-pack-replacement.md).
+
 ## Связная генерация V6 · 2026-12-16
 
 [Алгоритм и проверка Survival](reports/2026-12-16_cave-v6.md). В src/world/caves.ts три слоя общих узлов. Каждая ячейка владеет исходящими связями и независимо воспроизводит конечный узел соседней ячейки. Наклонный ход верхнего слоя использует высоты естественной поверхности. Только такой ход может пересечь защитную кровлю. Генератор проверяет сухое окружение и площадь устья по координатам мира. Изменения длины ходов требуют проверки CAVE_FEATURE_REACH и стыков. Общая генерация на клиенте и сервере требует симуляцию 4 при протоколе 5. Схема сохранений 1.
@@ -1812,11 +1840,11 @@ PLAYING → AD / BACKGROUND → controlled resume
 
 ## Audio
 
-`AudioManager` (`src/core/AudioManager.ts`) is the only runtime audio authority. It lazy-creates `AudioContext` on user gesture, fetches `public/audio/sfx/*.mp3` once, decodes to cached `AudioBuffer`s, and plays one-shots through `play` / `playAt` / `playBlock`. Gameplay uses `SoundEventId` (`src/audio/soundEvents.ts`); it never names files.
+`AudioManager` (`src/core/AudioManager.ts`) is the only runtime audio authority. It lazy-creates `AudioContext` on user gesture, fetches `public/audio/sfx/*.mp3` once, decodes to cached `AudioBuffer`s, and plays one-shots through `play` / `playAt` / `playBlock`. Gameplay uses `SoundEventId` (`src/audio/soundEvents.ts`); it never names files. The production files are the curated mono MP3 pack from `scripts/import-sound-pack.mjs`, not the procedural generator.
 
 Block hit/break/place/step share six `soundGroup` families (stone/wood/dirt/sand/wool/glass) with pitch/volume profiles. World events use a cheap PannerNode (`equalpower`, linear distance) and skip past `maxDistance`. Player-local: eat, drink, pickup, hurt, bow shoot, and the player's own footsteps via `playBlock(..., { positional: false })`. Catalog `block.step.*` stays positional so future mob steps can pan. Voices are one-shot: create → play → disconnect. Buses cap overlapping hits/steps; explosion has higher priority. `playTone` remains DEV fallback only.
 
-Pause/mute/masterVolume and Yandex lifecycle still suspend the context outside `PLAYING`. Missing files warn once in DEV and stay silent in production. Minecraft original sounds are local reference only (`.local/minecraft-reference-audio/`, gitignored); see `docs/AUDIO_ASSETS.md`.
+Pause/mute/masterVolume and Yandex lifecycle still suspend the context outside `PLAYING`. Missing files warn once in DEV and stay silent in production. Minecraft Java sounds stay in `.local/minecraft-reference-audio/` (gitignored) and are not part of the build. See `docs/AUDIO_ASSETS.md`.
 
 DEV `?audioDebug=1` mounts a bottom-left overlay of decoded buffer count, context state, and recent `SoundEventId` plays. F3 includes an `SFX` line. Production builds omit the overlay.
 

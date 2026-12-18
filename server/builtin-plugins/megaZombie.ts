@@ -19,7 +19,7 @@ export function createMegaZombiePlugin(ctx: BuiltinPluginContext): Plugin {
       api.registerCommand({
         name: 'boss',
         usage: '/boss <setspawn|setpos1|setpos2|info|spawn|kill>',
-        description: 'Настроить и вызвать Мега-зомби',
+        description: 'Настроить и вызвать Титанового мутанта',
         execute: (args, sender) => {
           if (!allowed(sender.playerId, sender.name, sender.operator === true)) {
             return fail('Недостаточно прав.');

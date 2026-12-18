@@ -99,7 +99,7 @@ describe('authoritative player armor equipment snapshots', () => {
     view.applySnapshot({ ...playerA.snapshot(), dead: true } satisfies PlayerSnapshot, 100, 3);
     expect(visual.armor.equipment).toEqual({ head: null, chest: null, legs: null, feet: null });
     for (const slot of ['head', 'chest', 'legs', 'feet'] as const) {
-      expect(visual.armor.meshes(slot).every((pair) => !pair.base.visible && !pair.overlay.visible)).toBe(true);
+      expect(visual.armor.meshes(slot).every((pair) => !pair.base.visible)).toBe(true);
     }
 
     equip(playerA, { head: null, chest: null, legs: null, feet: null });

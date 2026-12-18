@@ -619,13 +619,13 @@ describe('online double click without a snapshot', () => {
     const ui = new GameUI(crafting);
     sessions.push(ui);
     ui.openInventory(craftingContext);
-    click(crafting, 'inventory-0');
-    click(crafting, 'craft-0');
-    expect(crafting.querySelector('[data-slot="result"] img')).toBeTruthy();
+    expect(crafting.querySelector('[data-slot="result"]')).toBeNull();
+    expect(crafting.querySelector('[data-craft-screen]')).toBeTruthy();
     craftingContext.submitAction = (message) => messages.push(message);
-    click(crafting, 'result', { shiftKey: true });
-    click(crafting, 'result', { shiftKey: true });
-    expect(messages.map((message) => message.action)).toEqual(['click', 'click']);
+    const button = crafting.querySelector<HTMLButtonElement>('[data-craft-once]')!;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    button.click();
+    expect(messages.map((message) => message.action)).toEqual(['craft_recipe', 'craft_recipe']);
 
     messages.length = 0;
     const creativeRoot = document.createElement('div');
@@ -657,14 +657,13 @@ describe('online double click without a snapshot', () => {
     const ui = new GameUI(root);
     sessions.push(ui);
     ui.openInventory(context);
-    click(root, 'inventory-0');
-    click(root, 'craft-0');
-    expect(root.querySelector('[data-slot="result"] img')).toBeTruthy();
-    expect(inventory.getSlot(0)).toBeNull();
+    expect(root.querySelector('[data-slot="result"]')).toBeNull();
+    expect(root.querySelector('[data-craft-screen]')).toBeTruthy();
     context.submitAction = (message) => messages.push(message);
-    click(root, 'result');
-    click(root, 'result');
-    expect(messages.map((message) => message.action)).toEqual(['click', 'click']);
+    const button = root.querySelector<HTMLButtonElement>('[data-craft-once]')!;
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: false }));
+    button.click();
+    expect(messages.map((message) => message.action)).toEqual(['craft_recipe', 'craft_recipe']);
 
     ui.closeInventory(false);
     const creativeRoot = document.createElement('div');

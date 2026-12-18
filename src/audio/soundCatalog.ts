@@ -13,7 +13,7 @@ const MATERIAL_FILES: Readonly<Record<BlockSoundGroup, readonly string[]>> = {
   dirt: ['dirt_1.mp3', 'dirt_2.mp3'],
   sand: ['sand_1.mp3', 'sand_2.mp3'],
   wool: ['wool_1.mp3', 'wool_2.mp3'],
-  glass: ['glass_1.mp3'],
+  glass: ['stone_1.mp3', 'stone_2.mp3'],
 };
 
 const MATERIAL_ACTIONS: Readonly<Record<BlockSoundAction, {
@@ -56,7 +56,9 @@ const NAMED: readonly SoundEventProfile[] = [
     volume: 0.55, pitchMin: 0.94, pitchMax: 1.08, positional: true,
     maxDistance: 24, bus: 'combat', maxConcurrent: 4, priority: 6,
   }),
-  named('combat.hit', ['combat_hit.mp3'], {
+  named('combat.hit', [
+    'combat_hit_1.mp3', 'combat_hit_2.mp3', 'combat_hit_3.mp3', 'combat_hit_4.mp3', 'combat_hit_5.mp3',
+  ], {
     volume: 0.62, pitchMin: 0.94, pitchMax: 1.08, positional: true,
     maxDistance: 20, bus: 'combat', maxConcurrent: 4, priority: 7,
   }),
@@ -68,8 +70,28 @@ const NAMED: readonly SoundEventProfile[] = [
     volume: 0.4, pitchMin: 0.96, pitchMax: 1.08, positional: false,
     maxDistance: 12, bus: 'ui', maxConcurrent: 3, priority: 5,
   }),
+  named('tnt.prime', ['tnt_prime.mp3'], {
+    volume: 0.78, pitchMin: 1, pitchMax: 1, positional: true,
+    maxDistance: 24, bus: 'world', maxConcurrent: 6, priority: 6,
+  }),
+  named('player.death', ['death.mp3'], {
+    volume: 0.95, pitchMin: 1, pitchMax: 1, positional: false,
+    maxDistance: 16, bus: 'combat', maxConcurrent: 3, priority: 11,
+  }),
+  named('firework.launch', ['firework_launch.mp3'], {
+    volume: 0.72, pitchMin: 1, pitchMax: 1, positional: true,
+    maxDistance: 40, bus: 'world', maxConcurrent: 6, priority: 5,
+  }),
+  named('firework.burst', ['firework_burst.mp3'], {
+    volume: 0.96, pitchMin: 1, pitchMax: 1, positional: true,
+    maxDistance: 48, bus: 'world', maxConcurrent: 8, priority: 7,
+  }),
+  named('water.loop', ['water_loop.mp3'], {
+    volume: 0.22, pitchMin: 1, pitchMax: 1, positional: false,
+    maxDistance: 12, bus: 'ambience', maxConcurrent: 1, priority: 1,
+  }),
   named('totem.activate', ['totem-sound.mp3'], {
-    volume: 0.225, pitchMin: 0.98, pitchMax: 1.02, positional: true, startOffsetSeconds: 0.7,
+    volume: 0.56, pitchMin: 0.98, pitchMax: 1.02, positional: true,
     maxDistance: 32, refDistance: 4, bus: 'combat', maxConcurrent: 2, priority: 9,
   }),
   named('food.eat', ['food_eat.mp3'], {
@@ -100,6 +122,10 @@ const NAMED: readonly SoundEventProfile[] = [
     volume: 0.4, pitchMin: 0.92, pitchMax: 1.08, positional: true,
     maxDistance: 14, bus: 'world', maxConcurrent: 4, priority: 5,
   }),
+  named('ui.click', ['ui_click.mp3'], {
+    volume: 0.5, pitchMin: 0.98, pitchMax: 1.02, positional: false,
+    maxDistance: 8, bus: 'ui', maxConcurrent: 4, priority: 6,
+  }),
   named('fire.ignite', ['fire_ignite.mp3'], {
     volume: 0.5, pitchMin: 0.94, pitchMax: 1.08, positional: true,
     maxDistance: 16, bus: 'world', maxConcurrent: 3, priority: 5,
@@ -108,7 +134,7 @@ const NAMED: readonly SoundEventProfile[] = [
     volume: 0.5, pitchMin: 0.94, pitchMax: 1.08, positional: true,
     maxDistance: 16, bus: 'world', maxConcurrent: 3, priority: 5,
   }),
-  named('glass.break', ['glass_1.mp3'], {
+  named('glass.break', ['stone_1.mp3', 'stone_2.mp3'], {
     volume: 0.72, pitchMin: 0.96, pitchMax: 1.08, positional: true,
     maxDistance: 20, bus: 'blockBreak', maxConcurrent: 6, priority: 5,
   }),
@@ -135,12 +161,16 @@ function named(
   };
 }
 
+/** Sand samples are 20% quieter than the shared material volumes. Other groups stay put. */
+export const SAND_SOUND_VOLUME_SCALE = 0.8;
+
 function materialProfile(action: BlockSoundAction, group: BlockSoundGroup): SoundEventProfile {
   const spec = MATERIAL_ACTIONS[action];
+  const volume = group === 'sand' ? spec.volume * SAND_SOUND_VOLUME_SCALE : spec.volume;
   return {
     event: materialSoundEvent(action, group),
     files: MATERIAL_FILES[group],
-    volume: spec.volume,
+    volume,
     pitchMin: spec.pitchMin,
     pitchMax: spec.pitchMax,
     positional: true,
@@ -184,9 +214,9 @@ export function catalogFiles(): readonly string[] {
 }
 
 export function resolveCatalogEvent(event: SoundEventId): SoundEventProfile | undefined {
-  if (event === 'glass.break') return SOUND_CATALOG.get('block.break.glass') ?? SOUND_CATALOG.get(event);
+  if (event === 'glass.break') return SOUND_CATALOG.get('block.break.stone') ?? SOUND_CATALOG.get(event);
   return SOUND_CATALOG.get(event);
 }
 
-/** Production source-file budget: material variants plus named one-shots. */
-export const PRODUCTION_SFX_FILE_BUDGET = 27;
+/** Production source-file budget: material variants, five combat hits, the menu click, and named one-shots. */
+export const PRODUCTION_SFX_FILE_BUDGET = 36;

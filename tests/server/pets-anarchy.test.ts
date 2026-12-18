@@ -141,9 +141,9 @@ describe('anarchy pet entity_use', { timeout: 30_000 }, () => {
     const chat = aSink.payloads.filter((payload) => (
       typeof payload === 'object' && payload !== null && (payload as { type?: string }).type === 'chat'
     )).map((payload) => (payload as { text?: string }).text);
-    expect(chat).toContain('Волк: приручение 1/3');
-    expect(chat).toContain('Волк: приручение 2/3');
-    expect(chat).toContain('Волк приручён.');
+    expect(chat).toContain('Собака: приручение 1/3');
+    expect(chat).toContain('Собака: приручение 2/3');
+    expect(chat).toContain('Собака приручена.');
     const snapshots = world.gameplay.snapshotsNear(guest.controller.position);
     const view = snapshots.find((entry) => entry.id === wolf.id);
     expect(view).toMatchObject({ ownerId: owner.id, sitting: true, mobKind: 'wolf' });

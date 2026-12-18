@@ -292,7 +292,7 @@ describe('enchanted icon glint and tooltip', () => {
     inventory.setSlot({ section: 'offhand' }, createItemStack(ItemId.IronPickaxe, 1, {
       metadata: { enchantment: 'efficiency' },
     }));
-    inventory.setSlot({ section: 'armor', slot: 'legs' }, createItemStack(ItemId.LeatherLeggings, 1, {
+    inventory.setSlot({ section: 'armor', slot: 'legs' }, createItemStack(ItemId.IronLeggings, 1, {
       durability: 20,
       metadata: { enchantment: 'protection' },
     }));
@@ -355,7 +355,7 @@ describe('enchanted icon glint and tooltip', () => {
     const inventory = new Inventory();
     inventory.setSlot(0, createItemStack(ItemId.IronSword));
     inventory.setSlot(1, createItemStack(ItemId.IronSword, 1, { metadata: { enchantment: 'sharpness' } }));
-    inventory.setSlot(2, createItemStack(ItemId.Painting01VillagerHmm));
+    inventory.setSlot(2, createItemStack(ItemId.Painting06GoldenCat));
     const { root, ui } = openTable(inventory);
     ui.updateHud(hud(inventory));
     const plain = root.querySelector<HTMLElement>('[data-slot="inventory-0"]')!;
@@ -389,7 +389,7 @@ describe('enchanted icon glint and tooltip', () => {
   it('keeps glint and the enchantment hint when a player slot is patched in place', () => {
     const inventory = new Inventory();
     inventory.setSlot(0, createItemStack(ItemId.IronSword));
-    inventory.setSlot(1, createItemStack(ItemId.Painting01VillagerHmm));
+    inventory.setSlot(1, createItemStack(ItemId.Painting06GoldenCat));
     const { root, ui } = openTable(inventory);
     const slot = root.querySelector<HTMLElement>('[data-slot="inventory-0"]')!;
     const painting = root.querySelector<HTMLElement>('[data-slot="inventory-1"]')!;
@@ -425,7 +425,7 @@ describe('enchanted icon glint and tooltip', () => {
     const stack = createItemStack(ItemId.DiamondChestplate, 1, { metadata: { enchantment: 'protection' } });
     const creativeInventory = new Inventory();
     creativeInventory.setSlot(0, stack);
-    creativeInventory.setSlot({ section: 'armor', slot: 'legs' }, createItemStack(ItemId.LeatherLeggings, 1, {
+    creativeInventory.setSlot({ section: 'armor', slot: 'legs' }, createItemStack(ItemId.IronLeggings, 1, {
       durability: 20,
       metadata: { enchantment: 'protection' },
     }));

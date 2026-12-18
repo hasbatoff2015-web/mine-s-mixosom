@@ -861,7 +861,7 @@ export class WorldEventsManager {
     event.phase = 'warning_sent';
     this.persist();
     const remain = Math.max(1, minutesRemaining(event.spawnAt, this.host.now()));
-    this.host.broadcast(`Через ${remain} мин появится ивентовый сундук с редким лутом!`);
+    this.host.broadcast(`Через ${remain} мин появится сундук события с редким лутом!`);
   }
 
   private beginSpawn(now: number): void {
@@ -1163,9 +1163,9 @@ export class WorldEventsManager {
     const coords = this.config.announceCoordinates ? ` Координаты: ${chest.x} ${chest.y} ${chest.z}.` : '';
     if (locked) {
       const remain = Math.max(1, minutesRemaining(timeline.unlockAt, now));
-      this.host.broadcast(`Ивентовый сундук появился.${coords} Сундук откроется через ${remain} мин.`);
+      this.host.broadcast(`Сундук события появился.${coords} Сундук откроется через ${remain} мин.`);
     } else {
-      this.host.broadcast(`Ивентовый сундук появился.${coords} Сундук открыт!`);
+      this.host.broadcast(`Сундук события появился.${coords} Сундук открыт!`);
     }
     return { ok: true, event };
   }
@@ -1196,7 +1196,7 @@ export class WorldEventsManager {
     active.phase = 'active_unlocked';
     active.chestLocked = false;
     this.persist();
-    this.host.broadcast('Ивентовый сундук открыт!');
+    this.host.broadcast('Сундук события открыт!');
   }
 
   private cleanup(reason: 'expired' | 'manual'): void {
@@ -1221,7 +1221,7 @@ export class WorldEventsManager {
     this.host.markDirty();
     this.host.flush();
     this.host.persistWorld?.();
-    this.host.broadcast(reason === 'manual' ? 'Ивентовый сундук убран администратором.' : 'Ивентовый сундук исчез, место восстановлено.');
+    this.host.broadcast(reason === 'manual' ? 'Сундук события убран администратором.' : 'Сундук события исчез, место восстановлено.');
   }
 
   private recover(now: number): void {
