@@ -11,13 +11,13 @@
       "id": "pig.png",
       "width": 128,
       "height": 64,
-      "sha256": "5076edd00d7e12da528e73db7b1569f26b9151df694191f8dfeb0fa486488269"
+      "sha256": "824798ba309363959fcb12d7e41ce66003430fadca4268b4101d02c6f3bef894"
     },
     {
       "id": "sheep.png",
       "width": 128,
       "height": 64,
-      "sha256": "88e9fcf2ae2591ea5efc6890dca2f1f984b23581b18cbf9346ef5ef11ef6111b"
+      "sha256": "d5c73cb2a5745308ab652c03677ce6fbfcac82248e783305759d98bb9503e8d9"
     },
     {
       "id": "sheep_fur.png",

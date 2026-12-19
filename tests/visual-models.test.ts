@@ -113,6 +113,14 @@ describe('legacy textured mob models', () => {
     expect(head.boxes.length).toBeGreaterThanOrEqual(6);
     expect(head.boxes.some((entry) => (entry.rotation?.[2] ?? 0) !== 0)).toBe(true);
     expect(Math.min(...head.boxes.map((entry) => entry.origin[2]))).toBeLessThan(-8);
+    const muzzle = head.boxes.find((entry) => entry.origin[2] < -8 && entry.size[0] > 4)!;
+    const nose = head.boxes.find((entry) => entry.origin[2] < -9)!;
+    expect(muzzle.faceUvRects?.front).toEqual({ u: 6.5, v: 10.5, width: 6, height: 3.5 });
+    expect(nose.faceUvRects?.front).toEqual({ u: 8, v: 12, width: 3, height: 1.5 });
+    for (const face of ['left', 'right', 'top', 'bottom', 'back'] as const) {
+      expect(muzzle.faceUvRects?.[face]).toEqual({ u: 7.5, v: 11, width: 4, height: 1 });
+      expect(nose.faceUvRects?.[face]).toEqual({ u: 7.5, v: 11, width: 4, height: 1 });
+    }
   });
 
   it('gives the boar a longer snout, standing ears and a bulkier chest', () => {
