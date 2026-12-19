@@ -107,7 +107,7 @@ const COW_PINK_SIDE = { u: 9, v: 11, width: 1.5, height: 3 };
 const COW_PINK_TOP = { u: 7.5, v: 11, width: 5, height: 1 };
 const COW_PINK_BOTTOM = { u: 7.5, v: 13, width: 5, height: 0.5 };
 const COW_MUZZLE = {
-  front: { u: 7, v: 11, width: 6, height: 3 },
+  front: { u: 7.5, v: 11, width: 5, height: 3 },
   back: COW_PINK_TOP,
   left: COW_PINK_SIDE,
   right: COW_PINK_SIDE,

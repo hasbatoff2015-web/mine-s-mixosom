@@ -108,14 +108,24 @@ describe('legacy textured mob models', () => {
     ))).toBe(true);
   });
 
-  it('adds cow ears, horns and muzzle without moving the head pivot', () => {
+  it('adds cow ears, horns and muzzle without moving the head pivot', async () => {
     const head = COW_MODEL.parts.find((part) => part.name === 'head')!;
     expect(head.boxes.length).toBeGreaterThanOrEqual(6);
     expect(head.boxes.some((entry) => (entry.rotation?.[2] ?? 0) !== 0)).toBe(true);
     expect(Math.min(...head.boxes.map((entry) => entry.origin[2]))).toBeLessThan(-8);
     const muzzle = head.boxes.find((entry) => entry.origin[2] < -8 && entry.size[0] > 4)!;
     expect(head.boxes.filter((entry) => entry.origin[2] < -8)).toHaveLength(1);
-    expect(muzzle.faceUvRects?.front).toEqual({ u: 7, v: 11, width: 6, height: 3 });
+    expect(muzzle.faceUvRects?.front).toEqual({ u: 7.5, v: 11, width: 5, height: 3 });
+    const cowSheet = decodeRgbaPng(await readFile('public/textures/entity/cow.png'));
+    const front = muzzle.faceUvRects!.front!;
+    for (const x of [front.u * 2, (front.u + front.width) * 2 - 1]) {
+      for (let y = front.v * 2; y < (front.v + front.height) * 2; y += 1) {
+        const i = (cowSheet.width * y + x) * 4;
+        expect(cowSheet.data[i + 3], `muzzle edge ${x},${y}`).toBe(255);
+        expect(cowSheet.data[i]! + cowSheet.data[i + 1]! + cowSheet.data[i + 2]!, `muzzle edge ${x},${y}`)
+          .toBeGreaterThan(280);
+      }
+    }
     expect(muzzle.faceUvRects?.left).toEqual({ u: 9, v: 11, width: 1.5, height: 3 });
     expect(muzzle.faceUvRects?.right).toEqual({ u: 9, v: 11, width: 1.5, height: 3 });
     expect(muzzle.faceUvRects?.top).toEqual({ u: 7.5, v: 11, width: 5, height: 1 });
