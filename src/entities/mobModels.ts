@@ -103,14 +103,16 @@ const SHEEP_SKIN = uvPatch(30, 20, 2, 2);
 const SHEEP_WOOL = uvPatch(32, 18, 3, 3);
 const COW_HIDE = uvPatch(2, 10, 2, 2);
 const COW_HORN = uvPatch(22.5, 0.5, 1.5, 2.5);
-const COW_PINK = { u: 7.5, v: 11, width: 4, height: 1 };
+const COW_PINK_SIDE = { u: 9, v: 11, width: 1.5, height: 3 };
+const COW_PINK_TOP = { u: 7.5, v: 11, width: 5, height: 1 };
+const COW_PINK_BOTTOM = { u: 7.5, v: 13, width: 5, height: 0.5 };
 const COW_MUZZLE = {
-  front: { u: 6.5, v: 10.5, width: 6, height: 3.5 },
-  back: COW_PINK, left: COW_PINK, right: COW_PINK, top: COW_PINK, bottom: COW_PINK,
-};
-const COW_NOSE = {
-  front: { u: 8, v: 12, width: 3, height: 1.5 },
-  back: COW_PINK, left: COW_PINK, right: COW_PINK, top: COW_PINK, bottom: COW_PINK,
+  front: { u: 7, v: 11, width: 6, height: 3 },
+  back: COW_PINK_TOP,
+  left: COW_PINK_SIDE,
+  right: COW_PINK_SIDE,
+  top: COW_PINK_TOP,
+  bottom: COW_PINK_BOTTOM,
 };
 const PIG_HIDE = uvPatch(20, 10, 2, 2);
 const PIG_SNOUT = {
@@ -140,8 +142,7 @@ export const COW_MODEL: LegacyModelDefinition = {
       box([3.8, -0.4, -3.8], [3.8, 2.3, 3.6], [0, 0], {
         faceUvRects: COW_HIDE, rotation: [0.28, 0, -0.92], mirror: true,
       }),
-      box([-2.7, 0.15, -8.5], [5.4, 3.5, 2.7], [0, 0], { faceUvRects: COW_MUZZLE }),
-      box([-1.35, 0.55, -9.15], [2.7, 1.7, 0.85], [0, 0], { faceUvRects: COW_NOSE }),
+      box([-2.7, 0.15, -8.7], [5.4, 3.5, 2.9], [0, 0], { faceUvRects: COW_MUZZLE }),
     ]),
     modelPart('body', [0, 5, 2], [
       box([-6, -10, -7], [12, 18, 10], [18, 4]),

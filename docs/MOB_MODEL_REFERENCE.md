@@ -27,7 +27,7 @@
 | Head | `(0,4,-8)` | `(-4,-4,-6); 8×8×6; 0,0` | Legacy match |
 | Horns | head | `2×4.8×2`, наклон наружу и вверх, UV-пятно рога | Alpha approximation |
 | Ears | head | `3.8×2.3×3.6`, слегка опущены | Alpha approximation |
-| Muzzle / nose | head | выступающие `5.4×3.5×2.7` и `2.7×1.7×0.85` | Alpha approximation |
+| Muzzle | head | один куб `(-2.7,0.15,-8.7); 5.4×3.5×2.9`, ноздри только на передней грани | Alpha approximation |
 | Body | `(0,5,2)`, `rx=π/2` | `(-6,-10,-7); 12×18×10; 18,4` | Legacy match |
 | Udder | body | `(-2,2,-8); 4×6×1; 52,0` | Legacy match |
 | Legs 1–4 | `(-4,12,7)`, `(4,12,7)`, `(-4,12,-6)`, `(4,12,-6)` | `(-2,0,-2); 4×12×4; 0,16` | Legacy match |
