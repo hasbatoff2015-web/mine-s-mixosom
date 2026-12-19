@@ -94,13 +94,47 @@ const quadrupedLegParts = (
   box([-2, 0, -2], [4, height, 4], [0, 16], { mirror: index % 2 === 1, ...options }),
 ]));
 
+const uvPatch = (u: number, v: number, width: number, height: number) => {
+  const rect = { u, v, width, height };
+  return { front: rect, back: rect, left: rect, right: rect, top: rect, bottom: rect };
+};
+
+const SHEEP_SKIN = uvPatch(30, 20, 2, 2);
+const SHEEP_WOOL = uvPatch(32, 18, 3, 3);
+const COW_HIDE = uvPatch(2, 10, 2, 2);
+const COW_HORN = uvPatch(22.5, 0.5, 1.5, 2.5);
+const COW_MUZZLE = uvPatch(6.5, 10.5, 6, 3.5);
+const COW_NOSE = uvPatch(8, 12, 3, 1.5);
+const PIG_HIDE = uvPatch(20, 10, 2, 2);
+const PIG_SNOUT = {
+  front: { u: 17, v: 17, width: 4, height: 3 },
+  back: { u: 21, v: 17, width: 4, height: 3 },
+  left: { u: 16, v: 17, width: 1, height: 3 },
+  right: { u: 21, v: 17, width: 1, height: 3 },
+  top: { u: 17, v: 16, width: 4, height: 1 },
+  bottom: { u: 21, v: 16, width: 4, height: 1 },
+};
+const PIG_CHEST = uvPatch(36, 16, 4, 4);
+
 export const COW_MODEL: LegacyModelDefinition = {
   texturePath: 'entity/cow', logicalTextureSize: [64, 32],
   parts: [
     modelPart('head', [0, 4, -8], [
       box([-4, -4, -6], [8, 8, 6], [0, 0]),
-      box([-5, -5, -4], [1, 3, 1], [22, 0]),
-      box([4, -5, -4], [1, 3, 1], [22, 0], { mirror: true }),
+      box([-5.5, -8.4, -4.4], [2, 4.8, 2], [22, 0], {
+        faceUvRects: COW_HORN, rotation: [-0.28, 0, 0.42],
+      }),
+      box([3.5, -8.4, -4.4], [2, 4.8, 2], [22, 0], {
+        faceUvRects: COW_HORN, rotation: [-0.28, 0, -0.42], mirror: true,
+      }),
+      box([-7.6, -0.4, -3.8], [3.8, 2.3, 3.6], [0, 0], {
+        faceUvRects: COW_HIDE, rotation: [0.28, 0, 0.92],
+      }),
+      box([3.8, -0.4, -3.8], [3.8, 2.3, 3.6], [0, 0], {
+        faceUvRects: COW_HIDE, rotation: [0.28, 0, -0.92], mirror: true,
+      }),
+      box([-2.7, 0.15, -8.5], [5.4, 3.5, 2.7], [0, 0], { faceUvRects: COW_MUZZLE }),
+      box([-1.35, 0.55, -9.15], [2.7, 1.7, 0.85], [0, 0], { faceUvRects: COW_NOSE }),
     ]),
     modelPart('body', [0, 5, 2], [
       box([-6, -10, -7], [12, 18, 10], [18, 4]),
@@ -115,9 +149,14 @@ export const PIG_MODEL: LegacyModelDefinition = {
   parts: [
     modelPart('head', [0, 12, -6], [
       box([-4, -4, -8], [8, 8, 8], [0, 0]),
-      box([-2, 0, -9], [4, 3, 1], [16, 16]),
+      box([-2.2, -0.15, -12.1], [4.4, 3.3, 4.2], [16, 16], { faceUvRects: PIG_SNOUT }),
+      box([-3.7, -6.5, -5.4], [2.3, 2.7, 1.5], [0, 0], { faceUvRects: PIG_HIDE }),
+      box([1.4, -6.5, -5.4], [2.3, 2.7, 1.5], [0, 0], { faceUvRects: PIG_HIDE, mirror: true }),
     ]),
-    modelPart('body', [0, 11, 2], [box([-5, -10, -7], [10, 16, 8], [28, 8])], [Math.PI / 2, 0, 0]),
+    modelPart('body', [0, 11, 2], [
+      box([-5, -10, -7], [10, 16, 8], [28, 8]),
+      box([-5.7, -10.3, -7.6], [11.4, 6.4, 8.8], [28, 8], { faceUvRects: PIG_CHEST }),
+    ], [Math.PI / 2, 0, 0]),
     ...quadrupedLegParts(6, [[-3, 18, 7], [3, 18, 7], [-3, 18, -5], [3, 18, -5]]),
   ],
 };
@@ -125,7 +164,15 @@ export const PIG_MODEL: LegacyModelDefinition = {
 export const SHEEP_BASE_MODEL: LegacyModelDefinition = {
   texturePath: 'entity/sheep', logicalTextureSize: [64, 32],
   parts: [
-    modelPart('head', [0, 6, -8], [box([-3, -4, -6], [6, 6, 8], [0, 0])]),
+    modelPart('head', [0, 6, -8], [
+      box([-3, -4, -6], [6, 6, 8], [0, 0]),
+      box([-7.8, -2.9, -3.7], [4.8, 2.35, 2.05], [28, 8], {
+        faceUvRects: SHEEP_SKIN, rotation: [0.1, 0, 0.2],
+      }),
+      box([3, -2.9, -3.7], [4.8, 2.35, 2.05], [28, 8], {
+        faceUvRects: SHEEP_SKIN, rotation: [0.1, 0, -0.2], mirror: true,
+      }),
+    ]),
     modelPart('body', [0, 5, 2], [box([-4, -10, -7], [8, 16, 6], [28, 8])], [Math.PI / 2, 0, 0]),
     ...quadrupedLegParts(12, [[-3, 12, 7], [3, 12, 7], [-3, 12, -5], [3, 12, -5]]),
   ],
@@ -134,8 +181,19 @@ export const SHEEP_BASE_MODEL: LegacyModelDefinition = {
 export const SHEEP_WOOL_MODEL: LegacyModelDefinition = {
   texturePath: 'entity/sheep_fur', logicalTextureSize: [64, 32],
   parts: [
-    modelPart('head', [0, 6, -8], [box([-3, -4, -4], [6, 6, 6], [0, 0], { inflate: 0.6 })]),
-    modelPart('body', [0, 5, 2], [box([-4, -10, -7], [8, 16, 6], [28, 8], { inflate: 1.75 })], [Math.PI / 2, 0, 0]),
+    modelPart('head', [0, 6, -8], [
+      box([-3, -4, -4], [6, 6, 6], [0, 0], { inflate: 0.6 }),
+      box([-2.6, -5.7, -2.4], [2.6, 2.0, 2.5], [0, 0], { faceUvRects: SHEEP_WOOL }),
+      box([0.2, -5.5, -1.5], [2.4, 1.8, 2.3], [0, 0], { faceUvRects: SHEEP_WOOL }),
+    ]),
+    modelPart('body', [0, 5, 2], [
+      box([-4, -10, -7], [8, 16, 6], [28, 8], { inflate: 1.75 }),
+      box([-2.4, -5.6, -9.5], [4.8, 5.0, 2.6], [28, 8], { faceUvRects: SHEEP_WOOL }),
+      box([-6.9, -3.8, -5.6], [2.7, 5.2, 3.5], [28, 8], { faceUvRects: SHEEP_WOOL }),
+      box([4.2, -3.8, -5.6], [2.7, 5.2, 3.5], [28, 8], { faceUvRects: SHEEP_WOOL }),
+      box([-2.4, 4.6, -5.5], [4.8, 2.7, 3.8], [28, 8], { faceUvRects: SHEEP_WOOL }),
+      box([-2.5, -11.6, -5.3], [5.0, 2.8, 3.6], [28, 8], { faceUvRects: SHEEP_WOOL }),
+    ], [Math.PI / 2, 0, 0]),
     ...quadrupedLegParts(6, [[-3, 12, 7], [3, 12, 7], [-3, 12, -5], [3, 12, -5]], { inflate: 0.5, texturePath: 'entity/sheep_fur' }),
   ],
 };
@@ -379,7 +437,10 @@ export function createMobModel(
       return { ...definition, texturePath: options.texturePath };
     });
     const built = buildLegacyModel(visuals, `mob:${kind}`, definitions);
-    if (kind === 'skeleton' || kind === 'nether_skeleton' || kind === 'zombie' || kind === 'spider') {
+    if (
+      kind === 'skeleton' || kind === 'nether_skeleton' || kind === 'zombie' || kind === 'spider'
+      || kind === 'cow' || kind === 'pig' || kind === 'sheep'
+    ) {
       for (const part of built.parts.values()) visuals.mergeRigidCuboids(part);
     }
     if (kind === 'mega_zombie') built.root.scale.setScalar(MEGA_ZOMBIE_MODEL_SCALE);

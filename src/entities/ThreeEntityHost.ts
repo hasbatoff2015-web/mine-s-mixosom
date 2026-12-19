@@ -289,7 +289,8 @@ export class ThreeEntityHost implements EntityHost {
     const wings = model.wings.map(asObject3D);
     const speed = state.sitting ? 0 : state.locomotionSpeed;
     const walkPhase = state.sitting ? 0 : state.walkPhase;
-    const swing = Math.sin(walkPhase) * Math.min(0.65, speed * 0.22);
+    const gait = state.kind === 'sheep' ? 0.78 : state.kind === 'cow' ? 0.62 : state.kind === 'pig' ? 0.94 : 1;
+    const swing = Math.sin(walkPhase) * Math.min(0.65, speed * 0.22) * gait;
     visual.rotation.y = state.yaw;
     this.applyPetAppearance(state);
     if (state.kind === 'creeper' || state.kind === 'pet_creeper') {
@@ -322,6 +323,28 @@ export class ThreeEntityHost implements EntityHost {
         leg.rotation.y = Number(leg.userData.baseRotationY ?? 0);
         leg.rotation.z = Number(leg.userData.baseRotationZ ?? 0);
       });
+    }
+    if (state.kind === 'sheep' || state.kind === 'cow' || state.kind === 'pig') {
+      const moving = Math.min(1, speed / 2);
+      const head = model.head ? asObject3D(model.head) : undefined;
+      const body = model.parts.get('body');
+      if (head) {
+        const nod = state.kind === 'pig' ? 0.09 : state.kind === 'sheep' ? 0.065 : 0.032;
+        head.rotation.x = Number(head.userData.baseRotationX ?? 0)
+          + Math.sin(walkPhase * (state.kind === 'pig' ? 2 : 1)) * moving * nod;
+        head.rotation.y = Number(head.userData.baseRotationY ?? 0);
+        head.rotation.z = Number(head.userData.baseRotationZ ?? 0)
+          + (state.kind === 'sheep' ? Math.sin(walkPhase) * moving * 0.05 : 0);
+      }
+      if (body) {
+        const bodyObject = asObject3D(body);
+        const roll = state.kind === 'pig' ? 0.055 : state.kind === 'sheep' ? 0.04 : 0.028;
+        bodyObject.rotation.x = Number(bodyObject.userData.baseRotationX ?? 0);
+        bodyObject.rotation.y = Number(bodyObject.userData.baseRotationY ?? 0)
+          + (state.kind === 'cow' ? Math.sin(walkPhase) * moving * 0.035 : 0);
+        bodyObject.rotation.z = Number(bodyObject.userData.baseRotationZ ?? 0)
+          + Math.sin(walkPhase) * moving * roll;
+      }
     }
     if (state.kind === 'chicken') {
       const flap = Math.sin(state.visualAge * (speed > 0.1 ? 14 : 4)) * (speed > 0.1 ? 0.35 : 0.08);

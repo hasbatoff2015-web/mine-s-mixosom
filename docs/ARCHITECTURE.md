@@ -1,5 +1,11 @@
 # Архитектура
 
+## Овца, корова и кабан · 2026-12-20
+
+Дополнительные кубоиды живут в тех же частях `mobModels.ts`. Шерсть овцы по-прежнему вторая definition на общих pivot, поэтому слой можно скрыть или перекрасить вместе с `entity/sheep_fur`. `ThreeEntityHost` задаёт отдельную амплитуду шага, кивок головы и лёгкий крен корпуса. Кубоиды одной части объединяются `mergeRigidCuboids`.
+
+[Ракурсы и проверки](reports/2026-12-20_passive-mobs.md)
+
 ## Ночной паук · 2026-12-19
 
 Напрыгивание выполняет общий для сервера и одиночной игры `MobManager`. Направление фиксируется до паузы. В полёте `moveVoxelBody` проверяет столкновения без автоматического подъёма на ступеньку. Клиент получает положение, скорость и состояние атаки в существующем снимке.
@@ -2071,7 +2077,7 @@ Caps зависят от coarse pointer profile. Restore может принуд
 
 `LegacyModel` является единым adapter для code-defined rigs: `16 model units = 1 block`, legacy Y направлен вниз, default ground plane равен `Y=24`. `rotationPoint` создаёт `Group pivot`, а `addBox origin` остаётся локальным центром cuboid; Euler X/Z меняют знак после отражения Y. Opt-in `physicalSize` и `faceUvRects` исправляют конкретный authored sheet без изменения logical UV layout остальных моделей. Несколько definitions могут добавлять boxes в parts с одинаковыми именами — так base sheep и wool остаются разными слоями на общих pivots.
 
-Cow, pig, chicken, sheep, zombie, skeleton, creeper и spider имеют отдельные legacy definitions. Chicken сохраняет ровно две независимые grounded leg parts с opposite gait; их per-face UV remap выбирает непрозрачные authored shin/foot pixels. Sheep добавляет inflated fur layer поверх более длинных base legs, чтобы шерсть не заменяла видимые ноги. Только skeleton torso материал получает `DoubleSide`, сохраняя читаемость тонкой грудной клетки; zombie outer headwear использует локальный `alphaTest=0.45`, а остальные mob materials остаются на базовом threshold/front side. Skeleton bow — один item visual на lifetime модели, дочерний hand anchor. Spider имеет eyes overlay. Animation всегда вычисляет `baseRotation + bounded offset`, поэтому pose не накапливает ошибку. Soft horizontal mob separation использует не более `1024` unordered pair checks за update. Physics AABB остаётся в `MobDefinition` и не зависит от visual mesh. Числовой reference и честные пометки exact/approx находятся в `MOB_MODEL_REFERENCE.md`.
+Cow, pig, chicken, sheep, zombie, skeleton, creeper и spider имеют отдельные legacy definitions. Chicken сохраняет ровно две независимые grounded leg parts с opposite gait; их per-face UV remap выбирает непрозрачные authored shin/foot pixels. Sheep добавляет inflated fur layer поверх более длинных base legs, чтобы шерсть не заменяла видимые ноги. У овцы, коровы и кабана дополнительные уши, рога, морда и кубики шерсти остаются в тех же articulated parts. Только skeleton torso материал получает `DoubleSide`, сохраняя читаемость тонкой грудной клетки; zombie outer headwear использует локальный `alphaTest=0.45`, а остальные mob materials остаются на базовом threshold/front side. Skeleton bow — один item visual на lifetime модели, дочерний hand anchor. Spider имеет eyes overlay. Animation всегда вычисляет `baseRotation + bounded offset`, поэтому pose не накапливает ошибку. Soft horizontal mob separation использует не более `1024` unordered pair checks за update. Physics AABB остаётся в `MobDefinition` и не зависит от visual mesh. Числовой reference и честные пометки exact/approx находятся в `MOB_MODEL_REFERENCE.md`.
 
 ## Basic redstone
 

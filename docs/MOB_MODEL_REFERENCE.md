@@ -25,32 +25,41 @@
 | Part | Pivot | Boxes (`origin; size; UV`) | Статус |
 |---|---|---|---|
 | Head | `(0,4,-8)` | `(-4,-4,-6); 8×8×6; 0,0` | Legacy match |
-| Horns | head | `(-5,-5,-4)` и `(4,-5,-4); 1×3×1; 22,0` | Legacy match |
+| Horns | head | `2×4.8×2`, наклон наружу и вверх, UV-пятно рога | Alpha approximation |
+| Ears | head | `3.8×2.3×3.6`, слегка опущены | Alpha approximation |
+| Muzzle / nose | head | выступающие `5.4×3.5×2.7` и `2.7×1.7×0.85` | Alpha approximation |
 | Body | `(0,5,2)`, `rx=π/2` | `(-6,-10,-7); 12×18×10; 18,4` | Legacy match |
 | Udder | body | `(-2,2,-8); 4×6×1; 52,0` | Legacy match |
 | Legs 1–4 | `(-4,12,7)`, `(4,12,7)`, `(-4,12,-6)`, `(4,12,-6)` | `(-2,0,-2); 4×12×4; 0,16` | Legacy match |
+
+Walk: меньшая амплитуда ног, лёгкий кивок и рыскание корпуса. Хитбокс `0.9×1.4` не менялся.
 
 ## Pig
 
 | Part | Pivot | Boxes | Статус |
 |---|---|---|---|
 | Head | `(0,12,-6)` | `(-4,-4,-8); 8×8×8; 0,0` | Legacy match |
-| Snout | head | `(-2,0,-9); 4×3×1; 16,16` | Legacy match |
-| Body | `(0,11,2)`, `rx=π/2` | `(-5,-10,-7); 10×16×8; 28,8` | Legacy match |
+| Snout | head | `(-2.2,-0.15,-12.1); 4.4×3.3×4.2`, исходный пятачок | Alpha approximation |
+| Ears | head | стоячие `2.3×2.7×1.5` | Alpha approximation |
+| Body | `(0,11,2)`, `rx=π/2` | `10×16×8` плюс более широкий перед `11.4×6.4×8.8` | Alpha approximation |
 | Legs 1–4 | `(-3,18,7)`, `(3,18,7)`, `(-3,18,-5)`, `(3,18,-5)` | `(-2,0,-2); 4×6×4; 0,16` | Legacy match |
+
+Клыки остаются на текстуре. Walk: чуть более частый кивок головы. Хитбокс `0.9×1.15` не менялся.
 
 ## Sheep
 
-Base skin и fleece — две отдельные definitions, которые делят имена/pivots articulated parts.
+Base skin и fleece — две отдельные definitions, которые делят имена/pivots articulated parts. Уши стоят на базовой голове, кубики шерсти — только на слое `sheep_fur`.
 
 | Layer/part | Pivot | Boxes | Статус |
 |---|---|---|---|
-| Base head | `(0,6,-8)` | `(-3,-4,-6); 6×6×8; 0,0` | Cross-version approximation |
+| Base head | `(0,6,-8)` | `(-3,-4,-6); 6×6×8; 0,0` плюс длинные боковые уши | Cross-version approximation |
 | Base body | `(0,5,2)`, `rx=π/2` | `(-4,-10,-7); 8×16×6; 28,8` | Legacy match |
 | Base legs | `±3,12,7/-5` | `(-2,0,-2); 4×12×4; 0,16` | Alpha visual correction: skin legs reach ground below fleece |
-| Wool head | same head pivot | `(-3,-4,-4); 6×6×6`, inflate `0.6` | Cross-version approximation |
-| Wool body | same body pivot | `8×16×6`, inflate `1.75` | Legacy match |
+| Wool head | same head pivot | `(-3,-4,-4); 6×6×6`, inflate `0.6`, два кубика сверху | Cross-version approximation |
+| Wool body | same body pivot | `8×16×6`, inflate `1.75`, пять выступающих кубиков | Legacy match |
 | Wool legs | same leg pivots | `4×6×4`, inflate `0.5` | Cross-version approximation |
+
+На листе `sheep.png` изменена только передняя грань головы. Walk: меньший шаг ног и лёгкий крен головы. Хитбокс `0.9×1.35` не менялся.
 
 ## Chicken
 

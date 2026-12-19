@@ -8,6 +8,8 @@ const select = document.querySelector('select')!;
 for (const { kind } of Object.values(MOB_DEFINITIONS)) {
   select.add(new Option(kind, kind));
 }
+const requestedKind = new URLSearchParams(location.search).get('kind');
+if (requestedKind && requestedKind in MOB_DEFINITIONS) select.value = requestedKind;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -44,7 +46,11 @@ function frameMob(): void {
   const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
   const angle = Math.atan(Math.tan(halfFov) * Math.min(camera.aspect, 1));
   const distance = 1.15 * radius / Math.sin(angle);
-  camera.position.set(0.6, 0.25, -1).setLength(distance).add(controls.target);
+  const view = new URLSearchParams(location.search).get('view');
+  const offset = view === 'front' ? [0, 0.12, -1] as const
+    : view === 'side' ? [1, 0.12, 0] as const
+    : [0.6, 0.25, -1] as const;
+  camera.position.set(offset[0], offset[1], offset[2]).setLength(distance).add(controls.target);
   controls.minDistance = radius * 0.25;
   controls.maxDistance = distance * 4;
   controls.update();

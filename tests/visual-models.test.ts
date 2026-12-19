@@ -6,6 +6,7 @@ import { MOB_DEFINITIONS, type MobKind } from '../src/entities/mobDefinitions';
 import {
   CHICKEN_MODEL,
   COW_MODEL,
+  PIG_MODEL,
   createMobModel,
   MOB_MODEL_DESCRIPTORS,
   SHEEP_BASE_MODEL,
@@ -100,6 +101,51 @@ describe('legacy textured mob models', () => {
       .toBe(true);
     expect(SHEEP_BASE_MODEL.parts.find((part) => part.name === 'leg1')?.boxes[0]?.size[1]).toBe(12);
     expect(SHEEP_WOOL_MODEL.parts.find((part) => part.name === 'leg1')?.boxes[0]?.size[1]).toBe(6);
+    expect(SHEEP_BASE_MODEL.parts.find((part) => part.name === 'head')?.boxes.length).toBe(3);
+    expect(SHEEP_WOOL_MODEL.parts.find((part) => part.name === 'body')?.boxes.length).toBeGreaterThan(1);
+    expect(SHEEP_WOOL_MODEL.parts.flatMap((part) => part.boxes).every((entry) => (
+      entry.texturePath === undefined || entry.texturePath === 'entity/sheep_fur'
+    ))).toBe(true);
+  });
+
+  it('adds cow ears, horns and muzzle without moving the head pivot', () => {
+    const head = COW_MODEL.parts.find((part) => part.name === 'head')!;
+    expect(head.boxes.length).toBeGreaterThanOrEqual(6);
+    expect(head.boxes.some((entry) => (entry.rotation?.[2] ?? 0) !== 0)).toBe(true);
+    expect(Math.min(...head.boxes.map((entry) => entry.origin[2]))).toBeLessThan(-8);
+  });
+
+  it('gives the boar a longer snout, standing ears and a bulkier chest', () => {
+    const head = PIG_MODEL.parts.find((part) => part.name === 'head')!;
+    const body = PIG_MODEL.parts.find((part) => part.name === 'body')!;
+    expect(head.boxes.some((entry) => entry.origin[2] < -11)).toBe(true);
+    expect(head.boxes.filter((entry) => entry.origin[1] < -6)).toHaveLength(2);
+    expect(body.boxes.length).toBe(2);
+    expect(body.boxes[1]!.size[0]).toBeGreaterThan(body.boxes[0]!.size[0]);
+  });
+
+  it('keeps sheep, cow and boar walk cycles distinct from the shared quadruped swing', () => {
+    const host = new ThreeEntityHost(new THREE.Scene());
+    const pose = (kind: 'sheep' | 'cow' | 'pig') => {
+      const mob = host.createMob(kind);
+      const { width, height, speed } = MOB_DEFINITIONS[kind];
+      host.syncMob({
+        ...mob, kind, width, height, walkPhase: Math.PI / 2, locomotionSpeed: speed,
+        x: 0, y: 0, z: 0, yaw: 0, state: 'wander', visualAge: 1, stateSeconds: 1,
+        deathSeconds: 0, fuseSeconds: 0, onFire: false, hurtFlashSeconds: 0,
+      });
+      return mob.model;
+    };
+    const sheep = pose('sheep');
+    const cow = pose('cow');
+    const pig = pose('pig');
+    expect(Math.abs(sheep.legs[0]!.rotation.x)).toBeGreaterThan(Math.abs(cow.legs[0]!.rotation.x));
+    expect(sheep.head!.rotation.z).not.toBe(0);
+    expect(cow.parts.get('body')!.rotation.y).not.toBe(0);
+    expect(pig.head!.rotation.x).not.toBe(0);
+    expect(MOB_DEFINITIONS.sheep).toMatchObject({ width: 0.9, height: 1.35 });
+    expect(MOB_DEFINITIONS.cow).toMatchObject({ width: 0.9, height: 1.4 });
+    expect(MOB_DEFINITIONS.pig).toMatchObject({ width: 0.9, height: 1.15 });
   });
 
   it('keeps the spider face and glow UVs with eight bent legs planted at ground level', () => {
