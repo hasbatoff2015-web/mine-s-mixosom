@@ -440,7 +440,7 @@ export const MOB_LEGACY_MODELS: Readonly<Record<MobKind, readonly LegacyModelDef
   zombie: [ZOMBIE_MODEL], skeleton: [SKELETON_MODEL], nether_skeleton: [NETHER_SKELETON_MODEL],
   creeper: [CREEPER_MODEL], spider: [SPIDER_MODEL],
   mega_zombie: [MUTANT_ZOMBIE_MODEL],
-  pet_bee: [BEE_MODEL as unknown as LegacyModelDefinition],
+  pet_bee: [BEE_MODEL],
   pet_creeper: [CREEPER_MODEL],
 };
 
@@ -508,7 +508,7 @@ export function createMobModel(
     });
     const built = buildLegacyModel(visuals, `mob:${kind}`, definitions);
     if (
-      kind === 'skeleton' || kind === 'nether_skeleton' || kind === 'zombie' || kind === 'spider'
+      kind === 'skeleton' || kind === 'nether_skeleton' || kind === 'zombie' || kind === 'spider' || kind === 'pet_bee'
       || kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken' || kind === 'wolf' || kind === 'cat'
     ) {
       for (const part of built.parts.values()) visuals.mergeRigidCuboids(part);

@@ -170,7 +170,10 @@ export class ThreeEntityHost implements EntityHost {
 
   createMob(kind: MobKind, options?: MobCreateOptions): { visual: EntityVisual; model: MobModel } {
     let model = createMobModel(this.voxelVisuals ??= new VoxelVisualFactory(), kind, options);
-    if (kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken' || kind === 'cat' || kind === 'wolf') bindCentroidUVs(asObject3D(model.head!));
+    if (kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken'
+      || kind === 'cat' || kind === 'wolf' || kind === 'pet_bee') {
+      bindCentroidUVs(asObject3D(model.head!));
+    }
     if (kind === 'spider') bindSpiderEyeGlow(asObject3D(model.head!));
     if (kind === 'creeper') bindCrystalGlow(asObject3D(model.head!));
     if (kind === 'skeleton') {
