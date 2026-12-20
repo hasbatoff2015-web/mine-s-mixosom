@@ -109,6 +109,11 @@ describe('world events plugin commands', () => {
     expect(chat(world, ada, '/events force spawn').some((line) => line.includes('прав'))).toBe(true);
     expect(chat(world, op, '/events status').some((line) => line.includes('World events'))).toBe(true);
     expect(chat(world, op, '/events status').some((line) => line.includes('Europe/Moscow'))).toBe(true);
+    expect(chat(world, ada, '/events bar here').some((line) => line.includes('прав'))).toBe(true);
+    expect(chat(world, op, '/events bar 8 70 -4').some((line) => line.includes('Точка бара: 8.0 70.0 -4.0'))).toBe(true);
+    expect(world.worldEvents.barOrigin()).toEqual({ x: 8, y: 70, z: -4 });
+    expect(chat(world, op, '/events bar clear').some((line) => line.includes('выключен'))).toBe(true);
+    expect(world.worldEvents.barOrigin()).toBeUndefined();
 
     const given = chat(world, op, '/wand');
     expect(given.some((line) => line.includes('Режим выделения включён'))).toBe(true);
