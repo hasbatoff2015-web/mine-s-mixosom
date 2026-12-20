@@ -268,63 +268,115 @@ export const ZOMBIE_MODEL: LegacyModelDefinition = {
   ],
 };
 
+// The old head repeats the face on every side. Use the neck fur for the other faces.
+const dogFur = uvPatch(28, 7.5, 6, 5);
+const dogCream = uvPatch(28, 10.5, 4, 2);
+const dogEar = { ...uvPatch(28, 1, 2, 2), front: { u: 16, v: 15, width: 2, height: 2 } };
+
+function petLeg(name: string, x: number, z: number, cat = false): LegacyModelPart {
+  const height = cat ? 6 : 7;
+  const width = cat ? 1.65 : 2.45;
+  const paw = width + 0.45;
+  const offset: [number, number] = cat ? [8, 13] : [0, 18];
+  const toes = cat ? uvPatch(10, 19, 2, 2) : uvPatch(2, 25, 2, 2);
+  return modelPart(name, [x, 24 - height, z], [
+    box([-1, -0.55, -1], [2, height, 2], offset, { physicalSize: [width, height - 0.6, width] }),
+    box([-paw / 2, height - 1.65, -paw / 2 - 0.7], [paw, 1.65, paw + 0.7], offset, { faceUvRects: toes }),
+  ]);
+}
+
 export const WOLF_MODEL: LegacyModelDefinition = {
   texturePath: 'entity/wolf/wolf', logicalTextureSize: [64, 32],
   parts: [
-    modelPart('head', [-1, 13.5, -7], [
-      box([-3, -3, -2], [6, 6, 4], [0, 0]),
-      box([-3, -5, 0], [2, 2, 1], [16, 14]),
-      box([1, -5, 0], [2, 2, 1], [16, 14]),
-      box([-1.5, 0, -5], [3, 3, 4], [0, 10]),
+    modelPart('head', [0, 12, -6.7], [
+      box([-3.7, -3.2, -2.8], [7.4, 6.4, 5.6], [0, 0], {
+        faceUvRects: {
+          ...dogFur,
+          front: { u: 5, v: 5, width: 5, height: 4 },
+          top: { u: 28, v: 0.5, width: 7, height: 5.5 },
+        },
+      }),
+      box([-3.8, -5.35, -0.7], [2.4, 2.8, 1.85], [16, 14], { rotation: [0, 0, -0.22], faceUvRects: dogEar }),
+      box([1.4, -5.35, -0.7], [2.4, 2.8, 1.85], [16, 14], { rotation: [0, 0, 0.22], faceUvRects: dogEar, mirror: true }),
+      box([-2, 0.25, -5.1], [4, 2.65, 2.65], [0, 10], {
+        faceUvRects: { ...dogCream, front: { u: 5.5, v: 7.5, width: 4, height: 2.5 } },
+      }),
+      box([-0.88, 0.08, -5.48], [1.76, 1.28, 0.85], [7, 7.5], {
+        faceUvRects: uvPatch(7, 7.5, 1, 1),
+      }),
     ]),
-    // Vanilla body/mane rotateAngleX is +π/2. The previous follow-up negated body
-    // rotation so the torso reached the head while the mane/collar stayed at Z=+2
-    // (body centre). Sitting already uses mane pivot Z=-3; standing must match.
-    // This pack leaves the vanilla top island (24,14) empty; remap that end-cap
-    // to the painted underside so alphaTest does not punch a hole in the abdomen.
-    modelPart('body', [0, 14, 2], [box([-4, -2, -3], [6, 9, 6], [18, 14], {
-      faceUvRects: { top: { u: 30, v: 14, width: 6, height: 6 } },
+    modelPart('body', [0, 14.8, 2], [box([-3, -4.5, -3], [6, 9, 6], [18, 14], {
+      physicalSize: [6.8, 10, 6.5],
+      faceUvRects: {
+        top: { u: 30, v: 14, width: 6, height: 6 },
+        back: { u: 36, v: 21, width: 6, height: 7 },
+        left: { u: 18, v: 21, width: 6, height: 7 },
+        right: { u: 30, v: 21, width: 6, height: 7 },
+      },
     })], [Math.PI / 2, 0, 0]),
-    modelPart('mane', [-1, 14, -3], [box([-4, -3, -3], [8, 6, 7], [21, 0])], [Math.PI / 2, 0, 0]),
-    modelPart('leg1', [-2.5, 16, 7], [box([-1, 0, -1], [2, 8, 2], [0, 18])]),
-    modelPart('leg2', [0.5, 16, 7], [box([-1, 0, -1], [2, 8, 2], [0, 18])]),
-    modelPart('leg3', [-2.5, 16, -4], [box([-1, 0, -1], [2, 8, 2], [0, 18])]),
-    modelPart('leg4', [0.5, 16, -4], [box([-1, 0, -1], [2, 8, 2], [0, 18])]),
-    modelPart('tail', [-1, 12, 8], [box([-1, 0, -1], [2, 8, 2], [9, 18])]),
+    modelPart('mane', [0, 14, -3.5], [box([-4, -3, -3.5], [8, 6, 7], [21, 0], {
+      faceUvRects: {
+        top: { u: 28, v: 0.5, width: 8, height: 6.5 },
+        front: { u: 28, v: 7.5, width: 8, height: 5 },
+        back: { u: 43, v: 7.5, width: 8, height: 5 },
+        left: { u: 21, v: 7.5, width: 7, height: 5 },
+        right: { u: 36, v: 7.5, width: 7, height: 5 },
+      },
+    })], [Math.PI / 2, 0, 0]),
+    petLeg('leg1', -1.85, 5.25), petLeg('leg2', 1.85, 5.25),
+    petLeg('leg3', -1.85, -4), petLeg('leg4', 1.85, -4),
+    modelPart('tail', [0, 13, 6.5], [
+      box([-1.35, -0.45, -1.35], [2.7, 6.5, 2.7], [9, 18], { faceUvRects: uvPatch(11, 20.5, 2, 5) }),
+      box([-1, 5.4, -1], [2, 2.8, 2], [9, 18], { faceUvRects: dogCream, rotation: [0.24, 0, 0] }),
+    ], [0.85, 0, 0]),
   ],
 };
 
 export const WOLF_COLLAR_MODEL: LegacyModelDefinition = {
   texturePath: 'entity/wolf/wolf_collar', logicalTextureSize: [64, 32],
   parts: [
-    modelPart('mane', [-1, 14, -3], [
-      box([-4, -3, -3], [8, 6, 7], [21, 0], { inflate: 0.35, layer: 'collar', alphaTest: 0.1 }),
+    modelPart('mane', [0, 14, -3.5], [
+      box([-4.15, -1.85, -3.65], [8.3, 1.3, 7.3], [21, 0], {
+        faceUvRects: uvPatch(28, 7, 8, 1), layer: 'collar',
+      }),
     ], [Math.PI / 2, 0, 0]),
   ],
 };
 
+const catEar = { ...uvPatch(2, 10, 1, 2), front: { u: 2, v: 11, width: 1, height: 2 } };
+
 export const CAT_MODEL: LegacyModelDefinition = {
   texturePath: 'entity/cat/black', logicalTextureSize: [64, 32],
   parts: [
-    modelPart('head', [0, 15, -9], [
-      box([-2.5, -2, -3], [5, 4, 5], [0, 0]),
-      box([-1.5, 0, -4], [3, 2, 2], [0, 24]),
-      box([-2, -3, 0], [1, 1, 2], [0, 10]),
-      box([1, -3, 0], [1, 1, 2], [6, 10]),
+    modelPart('head', [0, 14.25, -6.6], [
+      box([-2.5, -2, -2.5], [5, 4, 5], [0, 0], { physicalSize: [6.6, 5.3, 5] }),
+      box([-1.5, 0.05, -3.15], [3, 2, 2], [0, 24], {
+        physicalSize: [2.85, 1.85, 1.85],
+        faceUvRects: {
+          ...uvPatch(6.5, 8, 2, 1),
+          front: { u: 2, v: 26, width: 3, height: 2 },
+        },
+      }),
+      ...[-1, 1].flatMap(side => [
+        box([side * 2.18 - 1, -4.1, -1.35], [2, 2, 2], [0, 10], {
+          faceUvRects: catEar, rotation: [0, 0, side * 0.18],
+        }),
+        box([side * 2.48 - 0.62, -4.95, -1.1], [1.24, 1.3, 1.5], [0, 10], {
+          faceUvRects: uvPatch(2, 10, 1, 2), rotation: [0, 0, side * 0.18],
+        }),
+      ]),
     ]),
-    // Vanilla addBox Z=-8. Local Z=+4 through Rx(-π/2) raised the sausage 0.25
-    // and left a gap between rear legs and the torso underside.
-    modelPart('body', [0, 12, -10], [box([-2, 3, -8], [4, 16, 6], [20, 0])], [Math.PI / 2, 0, 0]),
-    // Vanilla ModelOcelot keeps the first segment at 0.9 rad and bends the
-    // second around 1.7278761 rad. The pivots are chosen so tail2 starts at
-    // tail1's transformed tip; giving both segments 0.9 makes them read as
-    // two parallel independent sticks.
-    modelPart('tail1', [0, 15, 8], [box([-0.5, 0, 0], [1, 8, 1], [0, 15])], [0.9, 0, 0]),
-    modelPart('tail2', [0, 20, 14], [box([-0.5, 0, 0], [1, 8, 1], [4, 15])], [1.7278761, 0, 0]),
-    modelPart('backLeftLeg', [1.1, 18, 5], [box([-1, 0, 1], [2, 6, 2], [8, 13])]),
-    modelPart('backRightLeg', [-1.1, 18, 5], [box([-1, 0, 1], [2, 6, 2], [8, 13])]),
-    modelPart('frontLeftLeg', [1.2, 13.8, -5], [box([-1, 0, 0], [2, 10, 2], [40, 0])]),
-    modelPart('frontRightLeg', [-1.2, 13.8, -5], [box([-1, 0, 0], [2, 10, 2], [40, 0])]),
+    modelPart('body', [0, 16, 0], [
+      box([-2, -8, -3], [4, 16, 6], [20, 0], { physicalSize: [4.9, 13, 5.65] }),
+    ], [Math.PI / 2, 0, 0]),
+    modelPart('tail1', [0, 15.5, 5.8], [
+      box([-0.5, -1, -0.5], [1, 8, 1], [0, 15], { physicalSize: [1.5, 6.8, 1.5] }),
+    ], [2.45, 0, 0]),
+    { ...modelPart('tail2', [0, 6, 0], [
+      box([-0.5, -1.2, -0.5], [1, 8, 1], [4, 15], { physicalSize: [1.25, 6.5, 1.25] }),
+    ], [-0.75, 0, 0]), parent: 'tail1' },
+    petLeg('backLeftLeg', 1.24, 4.65, true), petLeg('backRightLeg', -1.24, 4.65, true),
+    petLeg('frontLeftLeg', 1.18, -4.6, true), petLeg('frontRightLeg', -1.18, -4.6, true),
   ],
 };
 
@@ -459,7 +511,7 @@ export function createMobModel(
     const built = buildLegacyModel(visuals, `mob:${kind}`, definitions);
     if (
       kind === 'skeleton' || kind === 'nether_skeleton' || kind === 'zombie' || kind === 'spider'
-      || kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken'
+      || kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken' || kind === 'wolf' || kind === 'cat'
     ) {
       for (const part of built.parts.values()) visuals.mergeRigidCuboids(part);
     }

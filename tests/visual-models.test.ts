@@ -328,74 +328,38 @@ describe('legacy textured mob models', () => {
     visuals.dispose();
   });
 
-  it('keeps the wolf legacy pivots, four legs, mane and tail grounded', () => {
-    expect(WOLF_MODEL.logicalTextureSize).toEqual([64, 32]);
-    expect(WOLF_MODEL.parts.map((part) => part.name)).toEqual([
-      'head', 'body', 'mane', 'leg1', 'leg2', 'leg3', 'leg4', 'tail',
-    ]);
-    expect(WOLF_MODEL.parts.find((part) => part.name === 'head')?.rotationPoint).toEqual([-1, 13.5, -7]);
-    expect(WOLF_MODEL.parts.find((part) => part.name === 'body')).toMatchObject({
-      rotationPoint: [0, 14, 2],
-      rotation: [Math.PI / 2, 0, 0],
-      boxes: [{
-        origin: [-4, -2, -3],
-        size: [6, 9, 6],
-        textureOffset: [18, 14],
-        faceUvRects: { top: { u: 30, v: 14, width: 6, height: 6 } },
-      }],
-    });
-    expect(WOLF_MODEL.parts.find((part) => part.name === 'mane')?.rotationPoint).toEqual([-1, 14, -3]);
-    expect(WOLF_COLLAR_MODEL.parts[0]?.rotationPoint).toEqual([-1, 14, -3]);
-    expect(WOLF_MODEL.parts.find((part) => part.name === 'mane')?.boxes[0]).toMatchObject({
-      origin: [-4, -3, -3], size: [8, 6, 7], textureOffset: [21, 0],
-    });
-    const legs = WOLF_MODEL.parts.filter((part) => part.name.startsWith('leg'));
-    expect(legs).toHaveLength(4);
-    expect(legs.map((part) => part.rotationPoint)).toEqual([
-      [-2.5, 16, 7], [0.5, 16, 7], [-2.5, 16, -4], [0.5, 16, -4],
-    ]);
-    expect(WOLF_MODEL.parts.find((part) => part.name === 'tail')?.rotationPoint).toEqual([-1, 12, 8]);
+  it('keeps paws grounded and batches the new pet details by joint', () => {
     const visuals = new VoxelVisualFactory();
-    const model = createMobModel(visuals, 'wolf');
-    expect(model.legs).toHaveLength(4);
-    expect(model.tail).toBeDefined();
-    expect(model.mane).toBeDefined();
-    const root = asObject3D(model.root)!;
-    root.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(root);
-    expect(bounds.min.y).toBeLessThan(0.2);
-    expect(bounds.min.y).toBeGreaterThan(-0.15);
+    for (const kind of ['wolf', 'cat'] as const) {
+      const model = createMobModel(visuals, kind);
+      expect(model.legs).toHaveLength(4);
+      for (const leg of model.legs) {
+        expect(new THREE.Box3().setFromObject(asObject3D(leg)!).min.y).toBeCloseTo(0);
+      }
+      expect(asObject3D(model.head)!.children).toHaveLength(1);
+      expect(model.tail).toBeDefined();
+      if (kind === 'cat') expect(asObject3D(model.tail2)!.parent).toBe(model.tail);
+      else expect(asObject3D(model.mane)!.children).toHaveLength(2);
+    }
     visuals.dispose();
   });
 
-  it('keeps the cat/ocelot legacy pivots, split tail and grounded legs', () => {
-    expect(CAT_MODEL.logicalTextureSize).toEqual([64, 32]);
-    expect(CAT_MODEL.parts.map((part) => part.name)).toEqual([
-      'head', 'body', 'tail1', 'tail2', 'backLeftLeg', 'backRightLeg', 'frontLeftLeg', 'frontRightLeg',
-    ]);
-    expect(CAT_MODEL.parts.find((part) => part.name === 'head')?.rotationPoint).toEqual([0, 15, -9]);
-    expect(CAT_MODEL.parts.find((part) => part.name === 'body')).toMatchObject({
-      rotationPoint: [0, 12, -10],
-      rotation: [Math.PI / 2, 0, 0],
-      boxes: [{ origin: [-2, 3, -8], size: [4, 16, 6], textureOffset: [20, 0] }],
-    });
-    expect(CAT_MODEL.parts.find((part) => part.name === 'tail1')).toMatchObject({
-      rotationPoint: [0, 15, 8], rotation: [0.9, 0, 0],
-    });
-    expect(CAT_MODEL.parts.find((part) => part.name === 'tail2')).toMatchObject({
-      rotationPoint: [0, 20, 14], rotation: [1.7278761, 0, 0],
-    });
-    const visuals = new VoxelVisualFactory();
-    const model = createMobModel(visuals, 'cat');
-    expect(model.legs).toHaveLength(4);
-    expect(model.tail).toBeDefined();
-    expect(model.tail2).toBeDefined();
-    const root = asObject3D(model.root)!;
-    root.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(root);
-    expect(bounds.min.y).toBeLessThan(0.2);
-    expect(bounds.min.y).toBeGreaterThan(-0.3);
-    visuals.dispose();
+  it('keeps every pet face opaque across all coats, moods and the separate collar', async () => {
+    const coats = ['snowy', 'ginger'].flatMap(coat => ['', '_angry', '_tame'].map(suffix => `wolf/${coat}${suffix}`));
+    const cats = ['black', 'red', 'siamese'].map(name => `cat/${name}`);
+    for (const [model, paths] of [[WOLF_MODEL, coats], [WOLF_COLLAR_MODEL, ['wolf/wolf_collar']], [CAT_MODEL, cats]] as const) {
+      for (const path of paths) {
+        const image = decodeRgbaPng(await readFile(`public/textures/entity/${path}.png`));
+        for (const part of model.parts) {
+          for (const box of part.boxes) {
+            const faces = cuboidUvRects({ ...box, logicalTextureSize: model.logicalTextureSize });
+            for (const [face, rect] of Object.entries(faces)) {
+              expect(sheetOpaqueRatio(image, rect), `${path} ${part.name} ${face}`).toBe(1);
+            }
+          }
+        }
+      }
+    }
   });
 
   it('keeps cat tail2 joined to tail1 as a bent continuation in stand, walk and sit', () => {
@@ -413,7 +377,7 @@ describe('legacy textured mob models', () => {
       const dir2 = new THREE.Vector3(0, -1, 0).applyQuaternion(q2).normalize();
       const root1 = tail1.getWorldPosition(new THREE.Vector3());
       const root2 = tail2.getWorldPosition(new THREE.Vector3());
-      const tip1 = root1.clone().addScaledVector(dir1, 8 / 16);
+      const tip1 = root1.clone().addScaledVector(dir1, 6 / 16);
       return {
         seam: tip1.distanceTo(root2),
         bend: dir1.angleTo(dir2),
@@ -452,6 +416,7 @@ describe('legacy textured mob models', () => {
     }));
     applyWolfVisualPose(wolf, false, 0, 0);
     const wolfIdle = snapshot(wolf);
+    applyCatVisualPose(cat, false, 0, 0);
     const catBase = snapshot(cat);
     applyWolfVisualPose(wolf, true, 12, 2);
     applyCatVisualPose(cat, true, 12, 2);
@@ -618,7 +583,7 @@ describe('legacy textured mob models', () => {
     const walkA = tail.rotation.z;
     const walkAAxis = tailAxis();
     expect(Math.abs(tail.rotation.y)).toBeLessThan(1e-6);
-    applyWolfVisualPose(model, false, Math.PI / 0.6662, 2);
+    applyWolfVisualPose(model, false, Math.PI / 0.8, 2);
     const walkB = tail.rotation.z;
     const walkBAxis = tailAxis();
     expect(Math.abs(tail.rotation.y)).toBeLessThan(1e-6);

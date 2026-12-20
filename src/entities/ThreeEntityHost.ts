@@ -170,7 +170,7 @@ export class ThreeEntityHost implements EntityHost {
 
   createMob(kind: MobKind, options?: MobCreateOptions): { visual: EntityVisual; model: MobModel } {
     let model = createMobModel(this.voxelVisuals ??= new VoxelVisualFactory(), kind, options);
-    if (kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken') bindCentroidUVs(asObject3D(model.head!));
+    if (kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken' || kind === 'cat' || kind === 'wolf') bindCentroidUVs(asObject3D(model.head!));
     if (kind === 'spider') bindSpiderEyeGlow(asObject3D(model.head!));
     if (kind === 'creeper') bindCrystalGlow(asObject3D(model.head!));
     if (kind === 'skeleton') {
@@ -329,7 +329,7 @@ export class ThreeEntityHost implements EntityHost {
         maxHealth: state.maxHealth,
       });
     } else if (state.kind === 'cat') {
-      applyCatVisualPose(model, state.sitting === true, walkPhase, speed);
+      applyCatVisualPose(model, state.sitting === true, walkPhase, speed, state.visualAge);
     } else if (state.kind === 'chicken') {
       const moving = Math.min(1, speed / 1.8);
       // Keep the broad feet level and lift only the one travelling forward.
