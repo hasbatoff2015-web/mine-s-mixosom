@@ -23,6 +23,7 @@ export type UiQaScene =
   | 'menu-trade'
   | 'menu-rating'
   | 'clan-ranking'
+  | 'clan-progress'
   | 'trade-session'
   | 'chat-open'
   | 'pause'
@@ -430,6 +431,94 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       close: () => ui.closeClan(),
     };
     ui.openClan(ranking, clanActions);
+  } else if (scene === 'clan-progress') {
+    showHud(20, 20);
+    const cardState = (tab: 'overview' | 'tasks' | 'treasury' | 'appearance'): ServerClanMessage => ({
+      type: 'clan',
+      screen: 'card',
+      title: 'Волки',
+      search: '',
+      page: 1,
+      totalPages: 1,
+      totalCount: 1,
+      clans: [],
+      members: [
+        { playerId: 'a', name: 'Ada', balance: 1200, balanceLabel: '1.2К', isOwner: true, role: 'leader', roleLabel: 'Глава', online: true, kills: 4, killsLabel: '🗡️ 4 Уб.', weeklyActive: true },
+        { playerId: 'b', name: 'Bob', balance: 400, balanceLabel: '400', isOwner: false, role: 'member', roleLabel: 'Участник', online: false, kills: 1, killsLabel: '🗡️ 1 Уб.', weeklyActive: false },
+      ],
+      card: {
+        clanId: 'clan-1',
+        name: 'Волки',
+        icon: 'swords',
+        totalBalance: 1600,
+        totalLabel: '1.6К',
+        memberCount: 2,
+        ownerId: 'a',
+        ownerName: 'Ada',
+        isOwner: true,
+        isMember: true,
+        isFull: false,
+        joinState: 'own',
+        maxMembers: 22,
+        tab,
+        progression: {
+          level: 2,
+          totalXp: 1400,
+          xpFloor: 1000,
+          xpNext: 3000,
+          maxLevel: false,
+          dailyXp: 120,
+          weeklyXp: 300,
+          totalWeekXp: 420,
+          status: 'active',
+          delinquencyWeeks: 0,
+          privilegesEnabled: true,
+          timeZone: 'Europe/Moscow',
+        },
+        dailyTasks: [
+          { id: 'D-RES-01', title: 'Заготовка древесины', description: '', category: 'RESOURCES', difficulty: 'EASY', progress: 12, target: 32, xp: 10, status: 'in_progress', creditedXp: 0 },
+          { id: 'D-MOB-04', title: 'Охотничий день', description: '', category: 'MOB_HUNT', difficulty: 'MEDIUM', progress: 20, target: 20, xp: 15, status: 'complete', creditedXp: 15 },
+          { id: 'D-TIME-03', title: 'Час активности', description: '', category: 'ACTIVE_TIME', difficulty: 'EASY', progress: 1800, target: 3600, xp: 10, status: 'in_progress', creditedXp: 0 },
+        ],
+        weeklyTasks: [
+          { id: 'W-RES-01', title: 'Общий запас', description: '', category: 'RESOURCES', progress: 400, target: 500, xp: 300, status: 'in_progress', creditedXp: 0, slot: 0 },
+          { id: 'W-BUILD-01', title: 'Стены клана', description: '', category: 'BUILDING', progress: 1600, target: 1600, xp: 300, status: 'complete', creditedXp: 300, slot: 1 },
+          { id: 'W-TIME-01', title: 'Десять часов активности клана', description: '', category: 'ACTIVE_TIME', progress: 8000, target: 9000, xp: 400, status: 'in_progress', creditedXp: 0, slot: 2 },
+        ],
+        treasury: {
+          balance: 750,
+          activeMembers: 1,
+          rosterCount: 2,
+          maintenance: 10,
+          shortfall: 0,
+          restorationFee: 15,
+          canRestore: false,
+          statusLabel: 'Содержание оплачено',
+          ledger: [{ transactionId: 'dep-1', type: 'member_deposit', amount: 750, actorName: 'Ada', timestamp: 1, resultingBalance: 750 }],
+        },
+        appearance: {
+          backgroundId: 'bg_plain',
+          frameId: 'frame_plain',
+          emblemStyleId: 'emblem_plain',
+          emblemIcon: 'swords',
+          bannerDesignId: 'BANNER-01',
+          canEdit: true,
+          bannerChangeCost: 500,
+          firstBannerFree: false,
+          backgrounds: [{ id: 'bg_plain', unlocked: true, level: 1 }, { id: 'bg_forest', unlocked: false, level: 3 }],
+          frames: [{ id: 'frame_plain', unlocked: true, level: 1 }, { id: 'frame_oak', unlocked: false, level: 3 }],
+          emblems: [{ id: 'emblem_plain', unlocked: true, level: 1 }, { id: 'emblem_round', unlocked: false, level: 3 }],
+          banners: [{ id: 'BANNER-01', unlocked: true, level: 2 }, { id: 'BANNER-07', unlocked: false, level: 4 }],
+        },
+      },
+    });
+    const clanActions = {
+      send: (action: ClientClanActionMessage) => {
+        if (action.action === 'open_tab' && action.tab) ui.openClan(cardState(action.tab), clanActions);
+      },
+      close: () => ui.closeClan(),
+    };
+    ui.openClan(cardState('overview'), clanActions);
   } else if (scene === 'trade-session') {
     showHud(20, 20);
     const emptySlots = Array.from({ length: TRADE_SLOT_COUNT }, () => null);

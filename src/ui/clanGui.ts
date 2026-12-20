@@ -16,7 +16,7 @@ export function clanScreenContext(state: ServerClanMessage): string {
     || state.screen === 'add'
     || state.screen === 'requests'
   ) {
-    return state.card?.clanId ?? '';
+    return `${state.card?.clanId ?? ''}:${state.card?.tab ?? ''}`;
   }
   return '';
 }
@@ -63,6 +63,73 @@ export function clanCrestHtml(appearance: {
   const frame = appearance?.frameId ?? 'frame_plain';
   const style = appearance?.emblemStyleId ?? 'emblem_plain';
   return `<span class="mc-clan-crest mc-clan-crest-${background} mc-clan-crest-${frame} mc-clan-crest-${style}" aria-hidden="true">${clanIconHtml(appearance?.emblemIcon ?? fallbackIcon)}</span>`;
+}
+
+const CLAN_CATEGORY_LABEL: Record<string, string> = {
+  RESOURCES: 'Ресурсы',
+  MOB_HUNT: 'Охота',
+  PVP: 'PvP',
+  ACTIVE_TIME: 'Активность',
+  EXPLORATION: 'Исследование',
+  BUILDING: 'Строительство',
+  TRADE_ECONOMY: 'Торговля',
+};
+
+const CLAN_STATUS_LABEL: Record<string, string> = {
+  available: 'доступно',
+  in_progress: 'в процессе',
+  complete: 'выполнено',
+  expired: 'истекло',
+  xp_cap: 'лимит XP исчерпан',
+};
+
+const CLAN_LEDGER_LABEL: Record<string, string> = {
+  member_deposit: 'Взнос',
+  weekly_maintenance: 'Содержание',
+  inactive_restoration: 'Восстановление',
+  banner_change: 'Смена знамени',
+};
+
+const CLAN_APPEARANCE_LABEL: Record<string, string> = {
+  bg_plain: 'Простой фон',
+  bg_forest: 'Лесной фон',
+  bg_dusk: 'Сумеречный фон',
+  bg_ember: 'Угольный фон',
+  bg_royal: 'Королевский фон',
+  frame_plain: 'Простая рамка',
+  frame_oak: 'Дубовая рамка',
+  frame_iron: 'Железная рамка',
+  frame_gold: 'Золотая рамка',
+  frame_obsidian: 'Обсидиановая рамка',
+  emblem_plain: 'Простая эмблема',
+  emblem_round: 'Круглая эмблема',
+  emblem_kite: 'Каплевидная эмблема',
+  emblem_banneret: 'Вымпел',
+  emblem_seal: 'Печать',
+};
+
+export function clanDifficultyLabel(difficulty: string): string {
+  if (difficulty === 'EASY') return 'лёгкое';
+  if (difficulty === 'MEDIUM') return 'среднее';
+  if (difficulty === 'HARD') return 'сложное';
+  return difficulty;
+}
+
+export function clanCategoryLabel(category: string): string {
+  return CLAN_CATEGORY_LABEL[category] ?? category;
+}
+
+export function clanTaskStatusLabel(status: string): string {
+  return CLAN_STATUS_LABEL[status] ?? status;
+}
+
+export function clanLedgerTypeLabel(type: string): string {
+  return CLAN_LEDGER_LABEL[type] ?? type;
+}
+
+export function clanAppearanceLabel(id: string): string {
+  if (id.startsWith('BANNER-')) return `Знамя ${id.slice(7)}`;
+  return CLAN_APPEARANCE_LABEL[id] ?? id;
 }
 
 export function clanProgressBarHtml(label: string, current: number, max: number): string {

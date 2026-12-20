@@ -3716,6 +3716,15 @@ textarea,
 
 .mc-clan-stage:has([data-clan-tab]) .mc-clan-panel {
   width: calc(292px * var(--mc-ui-scale, 3));
+  height: calc(268px * var(--mc-ui-scale, 3));
+  max-height: calc(268px * var(--mc-ui-scale, 3));
+  overflow: hidden;
+}
+
+.mc-clan-stage:has([data-clan-tab]) .mc-clan-body {
+  max-height: calc(252px * var(--mc-ui-scale, 3));
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 .mc-clan-tabs,
@@ -3723,6 +3732,14 @@ textarea,
   display: flex;
   flex-wrap: wrap;
   gap: calc(3px * var(--mc-ui-scale, 3));
+}
+
+.mc-clan-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #2b2b2b;
+  padding-bottom: calc(3px * var(--mc-ui-scale, 3));
 }
 
 .mc-clan-progress-track {
@@ -3739,6 +3756,17 @@ textarea,
 .mc-clan-task,
 .mc-clan-ledger {
   font-size: calc(6px * var(--mc-ui-scale, 3));
+}
+
+.mc-clan-deposit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(3px * var(--mc-ui-scale, 3));
+}
+
+.mc-clan-choice .mc-label,
+.mc-clan-body > .mc-label {
+  margin-top: calc(4px * var(--mc-ui-scale, 3));
 }
 
 .mc-clan-crest {
