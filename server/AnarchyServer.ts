@@ -616,6 +616,7 @@ export class AnarchyServer {
     }
     sendText(socket, encoded);
     this.send(socket, { type: 'holograms', holograms: [...this.world.hologramsForDimension(player.dimension)] });
+    this.send(socket, this.world.eventChestBarMessage());
     this.world.sendAnnouncementBoards(player);
     this.send(socket, { type: 'buyers', buyers: this.world.buyer.networkBuyers() });
     // Resume after disconnect still needs a full remoteInfo (appearance, fire,

@@ -241,6 +241,42 @@ describe('world events lifecycle', () => {
     expect(messages).toEqual([]);
   });
 
+  it('shows an orange warning bar, then a green locked bar, and hides it after unlock', () => {
+    const world = new VoxelWorld('world-events-bar');
+    const host = memoryHost(world);
+    host.nowMs = Date.UTC(2026, 8, 19, 19, 45, 0);
+    const manager = new WorldEventsManager(host);
+    manager.setConfig({
+      ...DEFAULT_WORLD_EVENTS_CONFIG,
+      timeZone: 'UTC',
+      dailyTime: '20:00',
+      warningMinutes: 15,
+      unlockDelayMinutes: 5,
+    });
+    manager.load();
+    manager.enabled = true;
+    manager.tick();
+    expect(manager.barSnapshot()).toBeNull();
+
+    manager.setBarOrigin({ x: 8, y: 70, z: 8 });
+    const warning = manager.barSnapshot();
+    expect(warning?.phase).toBe('warning');
+    expect(warning?.origin).toEqual({ x: 8, y: 70, z: 8 });
+    expect(warning?.endsAt).toBe(Date.UTC(2026, 8, 19, 20, 0, 0));
+    expect(warning?.chest).toBeUndefined();
+
+    const spawned = spawnChest(manager, world);
+    const locked = manager.barSnapshot();
+    expect(locked?.phase).toBe('locked');
+    expect(locked?.chest).toEqual({ x: spawned.x, y: spawned.y, z: spawned.z });
+    expect(locked?.startsAt).toBe(host.nowMs);
+
+    host.nowMs = spawned.event.unlockAt + 1;
+    manager.tick();
+    expect(manager.active?.phase).toBe('active_unlocked');
+    expect(manager.barSnapshot()).toBeNull();
+  });
+
   it('does not count a failed search as the daily spawn', () => {
     const world = new VoxelWorld('world-events-retry');
     const host = memoryHost(world);

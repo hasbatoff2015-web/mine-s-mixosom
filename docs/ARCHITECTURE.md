@@ -1,5 +1,11 @@
 # Архитектура
 
+## Бар сундука события · 2026-12-21
+
+Сервер шлёт `event_chest_bar` при смене фазы и при входе. Клиент сам считает остаток по `startsAt`/`endsAt` и прячет бар дальше 100 блоков от `barOrigin` в `plugin-data/world-events/state.json`. Тот же DOM `#boss-bar` показывает босса, если `megaZombieHealthBarVisible`, иначе сундук. Предупреждение без координат сундука пишет «Сундук события»; после спавна добавляются координаты.
+
+[Отчёт](reports/2026-12-21_event-chest-bar.md)
+
 ## Ребаланс экономики · 2026-12-20
 
 `blockReward` всегда возвращает 0, поэтому `rewardBlockBreak` и отложенный PostgreSQL pipeline больше не создают `BLOCK_BREAK`. Выплаты за мобов остаются в `MOB_REWARDS`. Покупка лота вызывает `CurrencyPort.settleWithFee`: покупатель списывается на `listing.price`, продавец получает `price - floor(price * 200 / 10000)`, комиссия уничтожается в той же операции. Возврат идёт через `refundWithFee` только если исходная продажа совпадает по pair/source, сторонам, цене и комиссии. Legacy JSON пишет пару балансов и истории через `economy/pair-journal`. Обычный `settle()` не менялся.

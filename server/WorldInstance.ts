@@ -830,6 +830,7 @@ export class WorldInstance {
   readonly tokens = new Map<string, string>();
   private readonly playerJoinLease = new Map<string, number>();
   private nextPlayerJoinLease = 1;
+  private lastEventChestBarKey = '';
   /** Joins that still need a free online slot and have not published yet. */
   private pendingJoinSlots = 0;
   /** Rejoins that started while this player was already connected. */
@@ -6715,6 +6716,7 @@ export class WorldInstance {
     this.autoMine.tick();
     this.holograms.noteAutomineSchedule();
     this.worldEvents.tick();
+    this.syncEventChestBar();
     this.duels.tick();
     this.megaZombie.tick(dt);
     this.flushBlockChanges();
@@ -7658,6 +7660,18 @@ export class WorldInstance {
     this.sendAnnouncementBoards(player);
     this.snapCosmeticPet(player);
     return moved;
+  }
+
+  eventChestBarMessage(): { type: 'event_chest_bar'; bar: ReturnType<WorldEventsManager['barSnapshot']> } {
+    return { type: 'event_chest_bar', bar: this.worldEvents.barSnapshot() };
+  }
+
+  private syncEventChestBar(): void {
+    const message = this.eventChestBarMessage();
+    const key = JSON.stringify(message.bar);
+    if (key === this.lastEventChestBarKey) return;
+    this.lastEventChestBarKey = key;
+    this.broadcast(message);
   }
 
   hologramsForDimension(dimension: DimensionId): readonly NetworkHologram[] {

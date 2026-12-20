@@ -23,6 +23,9 @@ const HELP = {
     { usage: '/events template list', description: 'Список шаблонов', permission: 'events.manage' },
     { usage: '/events template delete <name>', description: 'Удалить шаблон', permission: 'events.manage' },
     { usage: '/events reload', description: 'Перечитать конфиг', permission: 'events.manage' },
+    { usage: '/events bar here', description: 'Точка видимости бара сундука', permission: 'events.manage' },
+    { usage: '/events bar <x> <y> <z>', description: 'Задать точку бара сундука', permission: 'events.manage' },
+    { usage: '/events bar clear', description: 'Убрать бар сундука', permission: 'events.manage' },
   ],
 };
 
@@ -109,6 +112,37 @@ export function createWorldEventsPlugin(ctx: BuiltinPluginContext): Plugin {
           if (sub === 'status') return ok(manager.statusLines());
 
           if (!canManage(sender.playerId, sender.name)) return fail('Недостаточно прав для выполнения этой команды.');
+
+          if (sub === 'bar') {
+            const action = args[1]?.toLowerCase();
+            if (!action) {
+              const origin = manager.barOrigin();
+              return ok(origin
+                ? `Точка бара: ${origin.x.toFixed(1)} ${origin.y.toFixed(1)} ${origin.z.toFixed(1)}. Радиус 100 блоков.`
+                : 'Точка бара не задана. /events bar here');
+            }
+            if (action === 'clear') {
+              manager.clearBarOrigin();
+              return ok('Бар сундука события выключен.');
+            }
+            if (action === 'here') {
+              const player = api.getPlayer(sender.playerId);
+              if (!player) return fail('Только для игрока.');
+              const pos = player.position();
+              const saved = manager.setBarOrigin({ x: pos.x, y: pos.y, z: pos.z });
+              if (!saved.ok) return fail(saved.error);
+              return ok(`Точка бара: ${pos.x.toFixed(1)} ${pos.y.toFixed(1)} ${pos.z.toFixed(1)}. Радиус 100 блоков.`);
+            }
+            const x = Number(args[1]);
+            const y = Number(args[2]);
+            const z = Number(args[3]);
+            if (![x, y, z].every((axis) => Number.isFinite(axis))) {
+              return usageError('/events bar here | /events bar <x> <y> <z> | /events bar clear');
+            }
+            const saved = manager.setBarOrigin({ x, y, z });
+            if (!saved.ok) return fail(saved.error);
+            return ok(`Точка бара: ${x.toFixed(1)} ${y.toFixed(1)} ${z.toFixed(1)}. Радиус 100 блоков.`);
+          }
 
           if (sub === 'reload') {
             const next = toConfig(api.loadConfig({ ...DEFAULT_WORLD_EVENTS_CONFIG }));
