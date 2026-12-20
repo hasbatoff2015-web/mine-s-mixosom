@@ -108,8 +108,8 @@ describe('legacy textured mob models', () => {
     ))).toBe(true);
   });
 
-  it('maps all sheep, cow and boar faces to opaque texels', async () => {
-    for (const model of [SHEEP_BASE_MODEL, SHEEP_WOOL_MODEL, COW_MODEL, PIG_MODEL]) {
+  it('maps all sheep, cow, chicken and boar faces to opaque texels', async () => {
+    for (const model of [SHEEP_BASE_MODEL, SHEEP_WOOL_MODEL, COW_MODEL, PIG_MODEL, CHICKEN_MODEL]) {
       const sheet = decodeRgbaPng(await readFile(`public/textures/${model.texturePath}.png`));
       const sx = sheet.width / model.logicalTextureSize[0];
       const sy = sheet.height / model.logicalTextureSize[1];
@@ -132,6 +132,7 @@ describe('legacy textured mob models', () => {
 
   it('adds cow ears, horns and muzzle without moving the head pivot', async () => {
     const head = COW_MODEL.parts.find((part) => part.name === 'head')!;
+    expect(COW_MODEL.parts.filter((part) => part.name.startsWith('leg'))).toHaveLength(4);
     expect(head.boxes.length).toBeGreaterThanOrEqual(6);
     expect(head.boxes.some((entry) => (entry.rotation?.[2] ?? 0) !== 0)).toBe(true);
     expect(Math.min(...head.boxes.map((entry) => entry.origin[2]))).toBeLessThan(-8);
@@ -204,21 +205,30 @@ describe('legacy textured mob models', () => {
     expect(bounds.max.x - bounds.min.x).toBeGreaterThan(1.9);
   });
 
-  it('keeps chicken 1.8 leg boxes and samples the authored yellow island, not the transparent 26,0 slot', () => {
-    const rightLeg = CHICKEN_MODEL.parts.find((part) => part.name === 'rightLeg')!;
-    const leftLeg = CHICKEN_MODEL.parts.find((part) => part.name === 'leftLeg')!;
-    expect(rightLeg.rotationPoint).toEqual([-2, 19, 1]);
-    expect(leftLeg.rotationPoint).toEqual([1, 19, 1]);
-    expect(rightLeg.boxes[0]).toMatchObject({ origin: [-1, 0, -3], size: [3, 5, 3], textureOffset: [29, 0] });
-    expect(leftLeg.boxes[0]).toMatchObject({ origin: [-1, 0, -3], size: [3, 5, 3], textureOffset: [29, 0], mirror: true });
-    expect(rightLeg.boxes[0]?.textureOffset).not.toEqual([26, 0]);
-    const model = createMobModel(new VoxelVisualFactory(), 'chicken');
-    expect(model.legs).toHaveLength(2);
-    expect(model.legSwingSigns).toEqual([1, -1]);
-    const pivotY = legacyRotationPointToWorld(rightLeg.rotationPoint)[1];
-    const localCenterY = legacyBoxCenterToLocal(rightLeg.boxes[0]!)[1];
-    expect(pivotY + localCenterY - rightLeg.boxes[0]!.size[1] / 32).toBeCloseTo(0, 8);
-    expect(COW_MODEL.parts.filter((part) => part.name.startsWith('leg'))).toHaveLength(4);
+  it('steps with level chicken feet and resets the head and feet at rest', () => {
+    const host = new ThreeEntityHost(new THREE.Scene());
+    const mob = host.createMob('chicken');
+    const { width, height, speed } = MOB_DEFINITIONS.chicken;
+    expect([width, height]).toEqual([0.45, 0.75]);
+    const pose = (locomotionSpeed: number) => host.syncMob({
+      ...mob, kind: 'chicken', width, height, walkPhase: Math.PI / 4, locomotionSpeed,
+      x: 0, y: 0, z: 0, yaw: 0, state: 'wander', visualAge: 1, stateSeconds: 1,
+      deathSeconds: 0, fuseSeconds: 0, onFire: false, hurtFlashSeconds: 0,
+    });
+    const [right, left] = mob.model.legs.map(asObject3D);
+    const head = asObject3D(mob.model.head)!;
+    let meshes = 0;
+    asObject3D(mob.visual)!.traverse(child => { if (child instanceof THREE.Mesh) meshes++; });
+    expect(meshes).toBe(6);
+    const rest = head.position.clone();
+    pose(speed);
+    expect(head.position.z).toBeLessThan(rest.z);
+    expect(right!.position.z).toBeLessThan(left!.position.z);
+    expect(new THREE.Box3().setFromObject(right!).min.y).toBeGreaterThan(0);
+    expect(new THREE.Box3().setFromObject(left!).min.y).toBeCloseTo(0);
+    pose(0);
+    expect(head.position.equals(rest)).toBe(true);
+    expect(new THREE.Box3().setFromObject(right!).min.y).toBeCloseTo(0);
   });
 
   it('uses classic 64x32 biped UV slots for zombie limbs instead of empty 64x64 player overlays', () => {

@@ -28,7 +28,7 @@ export interface MobModelDescriptor {
 export const MOB_MODEL_DESCRIPTORS: Readonly<Record<MobKind, MobModelDescriptor>> = Object.freeze({
   cow: Object.freeze({ kind: 'cow', texturePath: 'entity/cow', logicalTextureSize: [64, 32] as const }),
   pig: Object.freeze({ kind: 'pig', texturePath: 'entity/pig', logicalTextureSize: [64, 32] as const }),
-  chicken: Object.freeze({ kind: 'chicken', texturePath: 'entity/chicken', logicalTextureSize: [64, 32] as const }),
+  chicken: Object.freeze({ kind: 'chicken', texturePath: 'entity/hen', logicalTextureSize: [64, 32] as const }),
   sheep: Object.freeze({ kind: 'sheep', texturePath: 'entity/sheep', logicalTextureSize: [64, 32] as const, overlayTexturePaths: Object.freeze(['entity/sheep_fur']) }),
   wolf: Object.freeze({
     kind: 'wolf',
@@ -206,22 +206,34 @@ export const SHEEP_WOOL_MODEL: LegacyModelDefinition = {
   ],
 };
 
+const chickenLeg = (name: string, x: number) => modelPart(name, [x, 20.5, 0], [
+  box([-0.5, 0, -0.5], [1, 3, 1], [45, 19]),
+  box([-1, 2.5, -2], [2, 1, 3], [32, 19]),
+]);
+
 export const CHICKEN_MODEL: LegacyModelDefinition = {
-  texturePath: 'entity/chicken', logicalTextureSize: [64, 32],
+  texturePath: 'entity/hen', logicalTextureSize: [64, 32],
   parts: [
-    modelPart('head', [0, 15, -4], [
-      box([-2, -6, -2], [4, 6, 3], [0, 0]),
-      box([-2, -4, -4], [4, 2, 2], [14, 0]),
-      box([-1, -2, -3], [2, 2, 2], [14, 4]),
+    modelPart('head', [0, 15, -3], [
+      box([-3, -4, -3], [6, 5, 5], [0, 0]),
+      box([-1.5, -1.6, -4.85], [3, 2, 2], [32, 12], { physicalSize: [2.6, 1.45, 2] }),
+      box([-0.75, -0.5, -3.55], [1.5, 2, 1], [44, 12]),
+      box([-0.85, -5.7, -2.35], [1.7, 2, 2.5], [44, 12]),
+      box([-0.7, -5.2, 0], [1.4, 1.5, 1.65], [44, 12]),
     ]),
-    modelPart('body', [0, 16, 0], [box([-3, -4, -3], [6, 8, 6], [0, 9])], [Math.PI / 2, 0, 0]),
-    // 1.8 ModelChicken addBox stays 3×5×3 at pivots 19. This pack's 64×32 sheet
-    // paints the yellow leg/foot at logical ~32,0 — not the vanilla 26,0 island
-    // (that region is transparent here, so legs vanished to alphaTest).
-    modelPart('rightLeg', [-2, 19, 1], [box([-1, 0, -3], [3, 5, 3], [29, 0])]),
-    modelPart('leftLeg', [1, 19, 1], [box([-1, 0, -3], [3, 5, 3], [29, 0], { mirror: true })]),
-    modelPart('rightWing', [-4, 13, 0], [box([0, 0, -3], [1, 4, 6], [24, 13])]),
-    modelPart('leftWing', [4, 13, 0], [box([-1, 0, -3], [1, 4, 6], [24, 13], { mirror: true })]),
+    modelPart('body', [0, 18, 0.5], [
+      box([-3.5, -3, -4], [7, 6, 8], [0, 11]),
+      box([-2, -4.5, 3.65], [4, 4, 2], [48, 0], { rotation: [-0.71, 0, 0] }),
+      box([-1.3, -6.1, 2.95], [2.6, 4, 2], [48, 0], { rotation: [-0.4, 0, 0] }),
+    ]),
+    chickenLeg('rightLeg', -1.65),
+    chickenLeg('leftLeg', 1.65),
+    modelPart('rightWing', [-3.25, 16, 0.8], [
+      box([-1.6, 0, -3], [2, 4, 6], [31, 0], { rotation: [-0.14, 0, 0] }),
+    ]),
+    modelPart('leftWing', [3.25, 16, 0.8], [
+      box([-0.4, 0, -3], [2, 4, 6], [31, 0], { rotation: [-0.14, 0, 0] }),
+    ]),
   ],
 };
 
@@ -447,7 +459,7 @@ export function createMobModel(
     const built = buildLegacyModel(visuals, `mob:${kind}`, definitions);
     if (
       kind === 'skeleton' || kind === 'nether_skeleton' || kind === 'zombie' || kind === 'spider'
-      || kind === 'cow' || kind === 'pig' || kind === 'sheep'
+      || kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken'
     ) {
       for (const part of built.parts.values()) visuals.mergeRigidCuboids(part);
     }

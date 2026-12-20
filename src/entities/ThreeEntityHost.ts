@@ -170,7 +170,7 @@ export class ThreeEntityHost implements EntityHost {
 
   createMob(kind: MobKind, options?: MobCreateOptions): { visual: EntityVisual; model: MobModel } {
     let model = createMobModel(this.voxelVisuals ??= new VoxelVisualFactory(), kind, options);
-    if (kind === 'cow' || kind === 'pig' || kind === 'sheep') bindCentroidUVs(asObject3D(model.head!));
+    if (kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken') bindCentroidUVs(asObject3D(model.head!));
     if (kind === 'spider') bindSpiderEyeGlow(asObject3D(model.head!));
     if (kind === 'creeper') bindCrystalGlow(asObject3D(model.head!));
     if (kind === 'skeleton') {
@@ -330,6 +330,28 @@ export class ThreeEntityHost implements EntityHost {
       });
     } else if (state.kind === 'cat') {
       applyCatVisualPose(model, state.sitting === true, walkPhase, speed);
+    } else if (state.kind === 'chicken') {
+      const moving = Math.min(1, speed / 1.8);
+      // Keep the broad feet level and lift only the one travelling forward.
+      const lift = Math.cos(walkPhase) * moving * 0.05;
+      legs.forEach((leg, index) => {
+        const direction = model.legSwingSigns[index]!;
+        leg.position.z = leg.userData.basePositionZ - direction * swing * 0.26;
+        leg.position.y = leg.userData.basePositionY + Math.max(0, direction * lift);
+      });
+      const step = walkPhase * 2;
+      const nod = Math.sin(step) * moving;
+      const head = asObject3D(model.head!);
+      head.position.z = head.userData.basePositionZ - nod * 0.028;
+      head.position.y = head.userData.basePositionY + Math.cos(step) * moving * 0.012;
+      head.rotation.x = -nod * 0.085;
+      head.rotation.z = swing * 0.08;
+      const flap = Math.sin(state.visualAge * 4) * 0.025 - moving * 0.08 - nod * 0.055;
+      wings.forEach((wing, index) => {
+        wing.rotation.x = Number(wing.userData.baseRotationX ?? 0);
+        wing.rotation.y = Number(wing.userData.baseRotationY ?? 0);
+        wing.rotation.z = Number(wing.userData.baseRotationZ ?? 0) + (index === 0 ? flap : -flap);
+      });
     } else if (state.kind === 'spider') {
       const stride = state.state === 'attack' ? 0 : Math.min(1, speed / 2);
       legs.forEach((leg, index) => {
@@ -369,14 +391,6 @@ export class ThreeEntityHost implements EntityHost {
         bodyObject.rotation.z = Number(bodyObject.userData.baseRotationZ ?? 0)
           + Math.sin(walkPhase) * moving * roll;
       }
-    }
-    if (state.kind === 'chicken') {
-      const flap = Math.sin(state.visualAge * (speed > 0.1 ? 14 : 4)) * (speed > 0.1 ? 0.35 : 0.08);
-      wings.forEach((wing, index) => {
-        wing.rotation.x = Number(wing.userData.baseRotationX ?? 0);
-        wing.rotation.y = Number(wing.userData.baseRotationY ?? 0);
-        wing.rotation.z = Number(wing.userData.baseRotationZ ?? 0) + (index === 0 ? flap : -flap);
-      });
     }
     if (state.kind === 'zombie') {
       const torso = model.parts.get('body')!;
