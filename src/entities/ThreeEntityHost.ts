@@ -48,6 +48,29 @@ function asObject3D(visual: EntityVisual): THREE.Object3D {
   return visual as THREE.Object3D;
 }
 
+// Under MSAA a pixel centre can be outside the face and sample a neighbouring
+// UV island. Interpolate at a covered point, keeping the full texels at the edges.
+function bindCentroidUVs(head: THREE.Object3D): void {
+  // Rigid cuboids are merged per material. The head shares its skin (and wool) with the body.
+  for (const mesh of head.children) {
+    if (!(mesh instanceof THREE.Mesh)) continue;
+    const material: THREE.MeshBasicMaterial = mesh.material;
+    const compile = material.onBeforeCompile;
+    material.customProgramCacheKey = () => 'entity-centroid-uv-v1';
+    material.onBeforeCompile = function (shader, renderer) {
+      compile.call(this, shader, renderer);
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <uv_pars_vertex>',
+        THREE.ShaderChunk.uv_pars_vertex.replace('varying vec2 vMapUv;', 'centroid varying vec2 vMapUv;'),
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <uv_pars_fragment>',
+        THREE.ShaderChunk.uv_pars_fragment.replace('varying vec2 vMapUv;', 'centroid varying vec2 vMapUv;'),
+      );
+    };
+  }
+}
+
 // The eye overlay stays fullbright. Tint the surrounding shell only in low voxel light.
 function bindSpiderEyeGlow(head: THREE.Object3D): void {
   const mesh = head.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -147,6 +170,7 @@ export class ThreeEntityHost implements EntityHost {
 
   createMob(kind: MobKind, options?: MobCreateOptions): { visual: EntityVisual; model: MobModel } {
     let model = createMobModel(this.voxelVisuals ??= new VoxelVisualFactory(), kind, options);
+    if (kind === 'cow' || kind === 'pig' || kind === 'sheep') bindCentroidUVs(asObject3D(model.head!));
     if (kind === 'spider') bindSpiderEyeGlow(asObject3D(model.head!));
     if (kind === 'creeper') bindCrystalGlow(asObject3D(model.head!));
     if (kind === 'skeleton') {

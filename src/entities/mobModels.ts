@@ -102,7 +102,7 @@ const uvPatch = (u: number, v: number, width: number, height: number) => {
 const SHEEP_SKIN = uvPatch(30, 20, 2, 2);
 const SHEEP_WOOL = uvPatch(32, 18, 3, 3);
 const COW_HIDE = uvPatch(2, 10, 2, 2);
-const COW_HORN = uvPatch(22.5, 0.5, 1.5, 2.5);
+const COW_HORN = uvPatch(23, 0.5, 1.5, 2.5);
 const COW_PINK_SIDE = { u: 9, v: 11, width: 1.5, height: 3 };
 const COW_PINK_TOP = { u: 7.5, v: 11, width: 5, height: 1 };
 const COW_PINK_BOTTOM = { u: 7.5, v: 13, width: 5, height: 0.5 };
@@ -117,7 +117,7 @@ const COW_MUZZLE = {
 const PIG_HIDE = uvPatch(20, 10, 2, 2);
 const PIG_SNOUT = {
   front: { u: 17, v: 17, width: 4, height: 3 },
-  back: { u: 21, v: 17, width: 4, height: 3 },
+  back: { u: 21, v: 17, width: 1, height: 3 },
   left: { u: 16, v: 17, width: 1, height: 3 },
   right: { u: 21, v: 17, width: 1, height: 3 },
   top: { u: 17, v: 16, width: 4, height: 1 },
@@ -130,10 +130,10 @@ export const COW_MODEL: LegacyModelDefinition = {
   parts: [
     modelPart('head', [0, 4, -8], [
       box([-4, -4, -6], [8, 8, 6], [0, 0]),
-      box([-5.5, -8.4, -4.4], [2, 4.8, 2], [22, 0], {
+      box([-4.9, -8.2, -4.4], [2, 4.8, 2], [22, 0], {
         faceUvRects: COW_HORN, rotation: [-0.28, 0, 0.42],
       }),
-      box([3.5, -8.4, -4.4], [2, 4.8, 2], [22, 0], {
+      box([2.9, -8.2, -4.4], [2, 4.8, 2], [22, 0], {
         faceUvRects: COW_HORN, rotation: [-0.28, 0, -0.42], mirror: true,
       }),
       box([-7.6, -0.4, -3.8], [3.8, 2.3, 3.6], [0, 0], {
@@ -146,7 +146,9 @@ export const COW_MODEL: LegacyModelDefinition = {
     ]),
     modelPart('body', [0, 5, 2], [
       box([-6, -10, -7], [12, 18, 10], [18, 4]),
-      box([-2, 2, -8], [4, 6, 1], [52, 0]),
+      box([-2, 2, -8], [4, 6, 1], [52, 0], {
+        faceUvRects: { back: { u: 53, v: 1, width: 4, height: 6 } },
+      }),
     ], [Math.PI / 2, 0, 0]),
     ...quadrupedLegParts(12, [[-4, 12, 7], [4, 12, 7], [-4, 12, -6], [4, 12, -6]]),
   ],
@@ -199,8 +201,6 @@ export const SHEEP_WOOL_MODEL: LegacyModelDefinition = {
       box([-2.4, -5.6, -9.5], [4.8, 5.0, 2.6], [28, 8], { faceUvRects: SHEEP_WOOL }),
       box([-6.9, -3.8, -5.6], [2.7, 5.2, 3.5], [28, 8], { faceUvRects: SHEEP_WOOL }),
       box([4.2, -3.8, -5.6], [2.7, 5.2, 3.5], [28, 8], { faceUvRects: SHEEP_WOOL }),
-      box([-2.4, 4.6, -5.5], [4.8, 2.7, 3.8], [28, 8], { faceUvRects: SHEEP_WOOL }),
-      box([-2.5, -11.6, -5.3], [5.0, 2.8, 3.6], [28, 8], { faceUvRects: SHEEP_WOOL }),
     ], [Math.PI / 2, 0, 0]),
     ...quadrupedLegParts(6, [[-3, 12, 7], [3, 12, 7], [-3, 12, -5], [3, 12, -5]], { inflate: 0.5, texturePath: 'entity/sheep_fur' }),
   ],

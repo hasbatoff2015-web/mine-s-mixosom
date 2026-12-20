@@ -108,6 +108,28 @@ describe('legacy textured mob models', () => {
     ))).toBe(true);
   });
 
+  it('maps all sheep, cow and boar faces to opaque texels', async () => {
+    for (const model of [SHEEP_BASE_MODEL, SHEEP_WOOL_MODEL, COW_MODEL, PIG_MODEL]) {
+      const sheet = decodeRgbaPng(await readFile(`public/textures/${model.texturePath}.png`));
+      const sx = sheet.width / model.logicalTextureSize[0];
+      const sy = sheet.height / model.logicalTextureSize[1];
+      for (const part of model.parts) {
+        for (const [index, box] of part.boxes.entries()) {
+          const faces = cuboidUvRects({ ...box, logicalTextureSize: model.logicalTextureSize });
+          for (const [face, { u, v, width, height }] of Object.entries(faces)) {
+            let minAlpha = 255;
+            for (let y = Math.floor(v * sy); y < (v + height) * sy; y++) {
+              for (let x = Math.floor(u * sx); x < (u + width) * sx; x++) {
+                minAlpha = Math.min(minAlpha, sheet.data[(y * sheet.width + x) * 4 + 3]);
+              }
+            }
+            expect(minAlpha, `${model.texturePath} ${part.name}[${index}] ${face}`).toBe(255);
+          }
+        }
+      }
+    }
+  });
+
   it('adds cow ears, horns and muzzle without moving the head pivot', async () => {
     const head = COW_MODEL.parts.find((part) => part.name === 'head')!;
     expect(head.boxes.length).toBeGreaterThanOrEqual(6);
