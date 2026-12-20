@@ -77,3 +77,5 @@ QA-сцена `?qaUi=auction-sell-confirm`: цена 100 → комиссия 2,
 
 База: `origin/main` `a0cdee90260f9772026548f9e119f133c9c2af9e`.
 Ветка: `cursor/economy-rebalance-no-mining-reward-auction-fee`.
+Коммит реализации: `6cd8468baa8e5670c3747c5c974d0b2d3404990a`.
+Слияние в `main` и деплой не выполнялись.
