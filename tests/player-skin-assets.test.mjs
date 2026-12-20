@@ -7,6 +7,7 @@ import {
   PRODUCTION_PLAYER_SKINS,
   skinHasTranslucentOuterLayer,
 } from '../src/rendering/player/MinecraftSkin';
+import { playerSkinLayerMasks, readPlayerSkinPng } from '../scripts/player-skin-png.mjs';
 import { scanProductionPlayerSkins } from '../scripts/validate-player-skin-alpha.mjs';
 
 function pngDimensions(path) {
@@ -23,6 +24,15 @@ describe('bundled player skin assets', () => {
       const path = resolve('public', 'textures', `${skin.texturePath}.png`);
       expect(pngDimensions(path), skin.id).toEqual([64, 64]);
       expect(skin.texturePath).not.toMatch(/[\s\\]/);
+    }
+  });
+
+  it('covers every base face even when all outer layers are hidden', () => {
+    for (const skin of BUILTIN_MINECRAFT_SKINS) {
+      const { alpha } = readPlayerSkinPng(resolve('public', 'textures', `${skin.texturePath}.png`));
+      const { base } = playerSkinLayerMasks(skin.defaultModel);
+      const missing = [...base].filter((pixel) => alpha[pixel] < 255 * 0.01);
+      expect(missing, skin.id).toEqual([]);
     }
   });
 

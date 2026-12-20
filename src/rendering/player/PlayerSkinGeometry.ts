@@ -57,11 +57,14 @@ export function playerSkinPartDefinition(
   variant: PlayerModelVariant,
   layer: PlayerSkinLayer,
   presentation: PlayerSkinPresentation = 'world',
+  textureModel: PlayerModelVariant = variant,
 ): TexturedCuboidDefinition {
   const size = playerSkinPartSize(part, variant);
   const pixel = presentation === 'firstPerson' ? 0.04 : PLAYER_MODEL_PIXEL;
   return {
-    size,
+    // A Slim sheet reserves 3 columns for the palm and 14 around the arm.
+    // Using the rig width here would sample unused pixels on a Classic override.
+    size: playerSkinPartSize(part, textureModel),
     textureOffset: layer === 'base' ? BASE_OFFSETS[part] : OUTER_OFFSETS[part],
     logicalTextureSize: [64, 64],
     physicalSize: [size[0] * pixel, size[1] * pixel, size[2] * pixel],
@@ -87,11 +90,14 @@ export class PlayerSkinGeometryCache {
     variant: PlayerModelVariant,
     layer: PlayerSkinLayer,
     presentation: PlayerSkinPresentation = 'world',
+    textureModel: PlayerModelVariant = variant,
   ): THREE.BufferGeometry {
-    const key = `${presentation}:${variant}:${part}:${layer}`;
+    const arm = part === 'rightArm' || part === 'leftArm';
+    const layout = arm ? textureModel : variant;
+    const key = `${presentation}:${variant}:${part}:${layer}:${layout}`;
     let geometry = this.geometries.get(key);
     if (!geometry) {
-      geometry = createTexturedCuboidGeometry(playerSkinPartDefinition(part, variant, layer, presentation));
+      geometry = createTexturedCuboidGeometry(playerSkinPartDefinition(part, variant, layer, presentation, layout));
       geometry.name = `player-skin:${key}`;
       this.geometries.set(key, geometry);
     }

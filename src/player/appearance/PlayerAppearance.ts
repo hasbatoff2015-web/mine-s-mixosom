@@ -44,9 +44,10 @@ export function createPlayerAppearance(
     readonly layers?: Partial<PlayerSkinLayers>;
   } = {},
 ): PlayerAppearance {
+  const skinId = appearance.skinId?.trim() || DEFAULT_PLAYER_APPEARANCE.skinId;
   return Object.freeze({
-    skinId: appearance.skinId?.trim() || DEFAULT_PLAYER_APPEARANCE.skinId,
-    model: appearance.model === 'slim' ? 'slim' : 'classic',
+    skinId,
+    model: appearance.model ?? skinDescriptor(skinId)?.defaultModel ?? DEFAULT_PLAYER_APPEARANCE.model,
     layers: Object.freeze({ ...ALL_PLAYER_SKIN_LAYERS, ...appearance.layers }),
   });
 }
@@ -96,7 +97,7 @@ export function parseNetworkAppearance(raw: unknown): PlayerAppearance | undefin
   if (!layers) return undefined;
   return createPlayerAppearance({
     skinId,
-    model: raw.model === 'slim' ? 'slim' : 'classic',
+    model: raw.model,
     layers,
   });
 }

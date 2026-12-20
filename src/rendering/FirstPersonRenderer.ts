@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { useCentroidUVs } from './TexturedCuboid';
 import {
   bowPullingTexturePath,
   isSwordItem,
@@ -143,14 +144,15 @@ export class FirstPersonRenderer {
     this.appearance = createPlayerAppearance(options.appearance ?? DEFAULT_PLAYER_APPEARANCE);
     this.skinHandle = this.skins.acquire(this.appearance.skinId);
     this.armMaterial = new THREE.MeshLambertMaterial({ map: this.skinHandle.texture, flatShading: true, transparent: true, alphaTest: 0.01 });
+    useCentroidUVs(this.armMaterial);
     this.armMesh = new THREE.Mesh(
-      this.skinGeometries.get('rightArm', this.appearance.model, 'base', 'firstPerson'),
+      this.skinGeometries.get('rightArm', this.appearance.model, 'base', 'firstPerson', this.skinHandle.textureModel),
       this.armMaterial,
     );
     this.armMesh.name = 'first-person:right-arm';
     this.armMesh.position.y = -0.22;
     this.armOuterMesh = new THREE.Mesh(
-      this.skinGeometries.get('rightArm', this.appearance.model, 'outer', 'firstPerson'),
+      this.skinGeometries.get('rightArm', this.appearance.model, 'outer', 'firstPerson', this.skinHandle.textureModel),
       this.armMaterial,
     );
     this.armOuterMesh.name = 'first-person:right-sleeve';
@@ -215,8 +217,8 @@ export class FirstPersonRenderer {
     this.appearance = next;
     this.armMaterial.map = nextHandle.texture;
     this.armMaterial.needsUpdate = true;
-    this.armMesh.geometry = this.skinGeometries.get('rightArm', next.model, 'base', 'firstPerson');
-    this.armOuterMesh.geometry = this.skinGeometries.get('rightArm', next.model, 'outer', 'firstPerson');
+    this.armMesh.geometry = this.skinGeometries.get('rightArm', next.model, 'base', 'firstPerson', nextHandle.textureModel);
+    this.armOuterMesh.geometry = this.skinGeometries.get('rightArm', next.model, 'outer', 'firstPerson', nextHandle.textureModel);
     this.armOuterMesh.visible = next.layers.rightSleeve;
     previous.release();
   }

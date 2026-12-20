@@ -155,7 +155,7 @@ export function createTexturedCuboidGeometry(definition: TexturedCuboidDefinitio
 }
 
 /** Sample a covered point at MSAA edges, even when the pixel centre is outside the face. */
-export function useCentroidUVs(material: THREE.MeshBasicMaterial): void {
+export function useCentroidUVs(material: THREE.Material): void {
   const compile = material.onBeforeCompile;
   material.customProgramCacheKey = () => 'entity-centroid-uv-v1';
   material.onBeforeCompile = function (shader, renderer) {
