@@ -89,6 +89,7 @@ describe('Anarchy server gameplay authority', () => {
     const sink = new MemorySink();
     const result = world.join({ sink, name });
     if ('error' in result) return result;
+    world.permissions.op(result.player.id);
     return { ...result, sink };
   }
 

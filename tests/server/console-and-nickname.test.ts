@@ -139,7 +139,7 @@ describe('display nickname join and server console', () => {
 
     const unknown = world.dispatchConsole('unknowncommand');
     expect(unknown.ok).toBe(false);
-    expect(unknown.lines.some((line) => line.includes("Unknown command 'unknowncommand'"))).toBe(true);
+    expect(unknown.lines.some((line) => line.includes("Неизвестная команда 'unknowncommand'"))).toBe(true);
   });
 
   it('reads stdin lines through CommandRegistry as the console sender', async () => {
@@ -158,7 +158,7 @@ describe('display nickname join and server console', () => {
     expect(text).toContain('> op Misha');
     expect(text).toContain('Unknown player.');
     expect(text).toContain('> unknowncommand');
-    expect(text).toContain("Unknown command 'unknowncommand'");
+    expect(text).toContain("Неизвестная команда 'unknowncommand'");
     expect(formatConsoleResult('plugins', { ok: true, lines: ['Plugins:'] })).toContain('> plugins');
   });
 });

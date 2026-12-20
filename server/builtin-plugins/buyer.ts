@@ -74,7 +74,7 @@ export function createBuyerPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Управление скупщиками и продавцами',
         permission: 'buyer.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]?.toLowerCase();
           const need = (node: string): boolean => api.hasPermission(sender.playerId, node) || api.isOperator(sender.playerId);
           if (sub === 'list') {

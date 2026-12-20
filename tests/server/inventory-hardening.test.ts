@@ -154,6 +154,7 @@ describe('inventory mutation hardening', () => {
   it('moves carry revision for cursor, craft grid, death, and /clear without a no-op bump', async () => {
     const world = await start();
     const player = addPlayer(world, 'Ada');
+    world.permissions.op(player.id);
     player.inventory.clear();
     const slotRevision = player.inventory.revision;
     replaceCarryState(player, createItemStack('diamond', 1), player.craftSlots);

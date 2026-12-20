@@ -25,7 +25,7 @@ export function createMenuPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Главное меню',
         permission: 'spawn.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (isConsoleSender(sender)) return fail('Консоль не может открыть меню.');
           ctx.openGameMenu(sender.playerId, 'root');
           return ok('Открыто главное меню.');

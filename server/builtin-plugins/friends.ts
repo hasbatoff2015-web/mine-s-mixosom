@@ -27,7 +27,7 @@ export function createFriendsPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Друзья',
         permission: 'friends.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (isConsoleSender(sender)) return fail('Консоль не может открыть друзей.');
           ctx.openGameMenu(sender.playerId, 'friends');
           return ok('Открыто меню друзей.');

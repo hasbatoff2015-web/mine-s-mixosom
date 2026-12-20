@@ -291,7 +291,7 @@ export function createClaimsPlugin(ctx: BuiltinPluginContext): Plugin {
         };
         store.claims.push(created);
         save(store);
-        player.sendMessage(`Claim '${name}' created.`);
+        player.sendMessage(`Приват «${name}» создан.`);
         ctx.claimBoundaries.show(player.id, created);
       });
       api.registerEvent('blockBroken', (event) => {
@@ -379,7 +379,7 @@ export function createClaimsPlugin(ctx: BuiltinPluginContext): Plugin {
         usage: '/claim help',
         description: 'Protect land',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();
           if (sub === 'migrate-owner' || sub === 'migrate-member') {
             if (!isConsoleSender(sender)) return fail('Only the server console can migrate claims.');
@@ -454,7 +454,7 @@ if (!api.hasPermission(sender.playerId, 'claim.create') && !api.isOperator(sende
               flags: {},
             });
             save(store);
-            return ok(`Claim '${name}' created.`);
+            return ok(`Приват «${name}» создан.`);
           }
           if (sub === 'delete') {
             const name = args[1]?.toLowerCase();

@@ -1,5 +1,13 @@
 # Тестирование
 
+## 2026-12-21 Chat command colors
+
+```text
+npx vitest run tests/server/chat-notifications.test.ts tests/chat-styles.test.ts
+```
+
+`/help` for a default player lists `/spawn` and omits `/pay`, `/boss`, `/events`, `/holograms`, `/plugins`, `/rtpportal`, and `/tp`. Help lines have `kind: 'command'` and no `style`.
+
 ## 2026-10-25 Seller mode on buyer NPCs
 
 ```text
@@ -23,6 +31,14 @@ npx vitest run tests/server/saplings-and-drops.test.ts tests/fall-damage.test.ts
 ```
 
 Contracts: leaf drop keeps the leaf and adds a sapling at 0.2; gravel is flint at 0.1 otherwise gravel; saplings plant only on dirt/grass/farmland/snow; growth waits `SAPLING_GROW_MS` of real time, survives `blockStates` restore, and will not overwrite a solid build; glass/ice/glowstone have no step event while `glass.break` stays; fall damage is `floor(ceil(distance - 3) / 2)` once and lethal falls leave 1 HP; melee/lava/void still kill; chat close PNG is the attached 1283×1226 file and the control is Tab. Main HUD `#chat-close` is `right: -6px; top: 113.3px; 166.78×159.38`, `#chat-visibility` is `right: 7.61px; top: 255.8px; 137.78×124.8`.
+## 2026-12-20 Chat notifications, colors, and request rows
+
+```text
+npx vitest run tests/chat-styles.test.ts tests/live-form-patch.test.ts tests/server/chat-notifications.test.ts tests/server/friend-join-chat.test.ts tests/server/direct-messages.test.ts tests/server/economy-plugin.test.ts
+```
+
+Contracts: friend/trade/clan request rows disappear after accept or reject even if the button stays focused. A private message writes `Ник написал вам сообщение в ЛС.` without the body. `/help` hides admin commands, `/pay`, and `/balance` from a default player. Friend join/leave lines use `style: presence`. `Сундук события появился` maps to `spawn`, other event lines to `event`.
+
 ## 2026-09-28 Friend join chat and player chat bubbles
 
 ```text

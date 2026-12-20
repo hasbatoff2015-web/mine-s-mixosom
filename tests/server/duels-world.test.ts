@@ -332,7 +332,7 @@ describe('authoritative 1v1 duels', { timeout: 180_000 }, () => {
     world.handleChat(ada.player, '/tpa Cara');
     expect(ada.player.controller.position.x).toBeCloseTo(stayed.x, 3);
     world.handleChat(cara.player, '/tpaccept');
-    expect(texts(cara.sink).join('\n')).toContain('больше не используется');
+    expect(texts(cara.sink).join('\n')).toContain('Неизвестная команда');
 
     world.duels.onPlayerQuit(bob.player.id);
     expect(world.duels.phaseKind()).toBe('loot');

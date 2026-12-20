@@ -111,8 +111,9 @@ describe('friend join system chat', () => {
       playerId: 'server',
       text: 'Bob зашел в игру.',
       kind: 'system',
+      style: 'presence',
     });
-    expect(notice[0]?.style).toBeUndefined();
+    expect(notice[0]?.style).toBe('presence');
     expect(JSON.stringify(ada.sink.payloads)).not.toContain('Друг Bob');
     expect(notice[0]?.messageId).toMatch(/^[0-9a-f-]{36}$/i);
     expect(friendNotices(cara.sink, 'Bob')).toHaveLength(0);
@@ -120,10 +121,10 @@ describe('friend join system chat', () => {
     expect(friendNotices(bob.sink, 'Bob')).toHaveLength(0);
 
     const log = new ChatLog();
-    const entry = log.push('system', notice[0]!.text, 0, { id: notice[0]!.messageId });
+    const entry = log.push('system', notice[0]!.text, 0, { id: notice[0]!.messageId, style: 'presence' });
     expect(entry.kind).toBe('system');
-    expect(entry.style).toBeUndefined();
-    expect(readFileSync('src/style.css', 'utf8')).toContain('.chat-line.kind-system { color: #c8c8c8; }');
+    expect(entry.style).toBe('presence');
+    expect(readFileSync('src/style.css', 'utf8')).toContain('.chat-line.style-presence { color: #9bb8a4; }');
   });
 
   it('does not treat a pending request as a friendship', async () => {
@@ -203,16 +204,17 @@ describe('friend join system chat', () => {
       playerId: 'server',
       text: 'Bob вышел из игры.',
       kind: 'system',
+      style: 'presence',
     });
-    expect(notice[0]?.style).toBeUndefined();
+    expect(notice[0]?.style).toBe('presence');
     expect(leaveNotices(cara.sink, 'Bob')).toHaveLength(0);
     expect(leaveNotices(bob.sink, 'Bob')).toHaveLength(0);
     expect(readFileSync('src/style.css', 'utf8')).toContain('.chat-line.kind-system { color: #c8c8c8; }');
 
     const log = new ChatLog();
-    const entry = log.push('system', notice[0]!.text, 0, { id: notice[0]!.messageId });
+    const entry = log.push('system', notice[0]!.text, 0, { id: notice[0]!.messageId, style: 'presence' });
     expect(entry.kind).toBe('system');
-    expect(entry.style).toBeUndefined();
+    expect(entry.style).toBe('presence');
   });
 
   it('does not announce a leave for a pending request', async () => {

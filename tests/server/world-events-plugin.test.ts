@@ -216,7 +216,7 @@ describe('world events plugin commands', () => {
     chat(world, op, '/claim pos1');
     op.player.controller.teleport([x + 82, y + 4, z + 82]);
     chat(world, op, '/claim pos2');
-    expect(chat(world, op, '/claim create nearbyok').some((line) => line.includes("Claim 'nearbyok' created"))).toBe(true);
+    expect(chat(world, op, '/claim create nearbyok').some((line) => line.includes("Приват «nearbyok» создан"))).toBe(true);
 
     const diamond = world.events.emit(
       'blockPlace',
@@ -241,18 +241,18 @@ describe('world events plugin commands', () => {
     chat(world, op, '/claim pos1');
     op.player.controller.teleport([x + 3, y + 6, z + 3]);
     chat(world, op, '/claim pos2');
-    expect(chat(world, op, '/claim create afterevent').some((line) => line.includes("Claim 'afterevent' created"))).toBe(true);
+    expect(chat(world, op, '/claim create afterevent').some((line) => line.includes("Приват «afterevent» создан"))).toBe(true);
 
     op.player.controller.teleport([x + 200, y, z + 200]);
     chat(world, op, '/claim pos1');
     op.player.controller.teleport([x + 210, y + 8, z + 210]);
     chat(world, op, '/claim pos2');
-    expect(chat(world, op, '/claim create overlap-a').some((line) => line.includes("Claim 'overlap-a' created"))).toBe(true);
+    expect(chat(world, op, '/claim create overlap-a').some((line) => line.includes("Приват «overlap-a» создан"))).toBe(true);
     op.player.controller.teleport([x + 205, y, z + 205]);
     chat(world, op, '/claim pos1');
     op.player.controller.teleport([x + 215, y + 8, z + 215]);
     chat(world, op, '/claim pos2');
-    expect(chat(world, op, '/claim create overlap-b').some((line) => line.includes("Claim 'overlap-b' created"))).toBe(true);
+    expect(chat(world, op, '/claim create overlap-b').some((line) => line.includes("Приват «overlap-b» создан"))).toBe(true);
   });
 
   it('reconnects and late-joins the same shrine without persistent modifications', async () => {

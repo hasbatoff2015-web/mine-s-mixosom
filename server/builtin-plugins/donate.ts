@@ -90,7 +90,7 @@ export function createDonatePlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Донат-привилегии',
         permission: 'player',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]?.toLowerCase();
           if (!sub) return ok(describe(sender.playerId, sender.name));
           if (sub === 'info' && !args[1]) return ok(describe(sender.playerId, sender.name));
@@ -177,7 +177,7 @@ export function createDonatePlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Открыть свой портальный сундук',
         permission: 'enderchest.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const opened = ctx.openPortalChest(sender.playerId);
           return opened.ok ? ok('Портальный сундук открыт.') : fail(opened.error ?? 'Не удалось открыть сундук.');
         },
@@ -190,7 +190,7 @@ export function createDonatePlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Объявление в общий чат',
         permission: 'announce.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const text = sanitizeAnnouncementText(args.join(' '));
           if (!text) return fail(`Введите текст объявления до ${ANNOUNCE_TEXT_MAX} символов.`);
           const operator = api.isOperator(sender.playerId);
@@ -219,7 +219,7 @@ export function createDonatePlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Посмотреть инвентарь игрока',
         permission: 'invsee.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const target = args[0];
           if (!target) return usageError('/invsee <player>');
           const operator = api.isOperator(sender.playerId);
@@ -249,7 +249,7 @@ export function createDonatePlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Изменить инвентарь игрока',
         permission: 'operator',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const target = args[0];
           if (!target) return usageError('/invseeop <player>');
           if (!api.isOperator(sender.playerId)) return fail('Недостаточно прав для выполнения этой команды.');
@@ -265,7 +265,7 @@ export function createDonatePlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Цвет ника',
         permission: 'player',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const operator = api.isOperator(sender.playerId);
           if (!operator && !api.hasPermission(sender.playerId, 'nick.color')) {
             return fail('Цвет ника доступен с привилегии PREMIUM.');

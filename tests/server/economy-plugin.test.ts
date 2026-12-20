@@ -108,6 +108,7 @@ describe('Economy plugin', () => {
     const world = await boot();
     const ada = join(world, 'Ada');
     const bob = join(world, 'Bob');
+    world.permissions.op(ada.player.id);
     expect(chat(world, ada, '/bal')[0]).toBe(`Баланс: ${formatMegacoins(ECONOMY_INITIAL_BALANCE)}`);
     expect(chat(world, ada, '/balance Bob')[0]).toBe(`Баланс Bob: ${formatMegacoins(ECONOMY_INITIAL_BALANCE)}`);
     expect(chat(world, ada, '/balance Missing')[0]).toMatch(/не найден/);
@@ -117,6 +118,7 @@ describe('Economy plugin', () => {
     const world = await boot();
     const ada = join(world, 'Ada');
     const bob = join(world, 'Bob');
+    world.permissions.op(ada.player.id);
     world.economy.deposit(ada.player.id, 500, 'ADMIN_GIVE');
     expect(chat(world, ada, '/pay Ada 10')[0]).toMatch(/самому себе/);
     expect(chat(world, ada, '/pay Bob 0')[0]).toMatch(/положительным/);

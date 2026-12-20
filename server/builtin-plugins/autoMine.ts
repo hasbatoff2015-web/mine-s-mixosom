@@ -123,7 +123,7 @@ export function createAutoMinePlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Управление авто-шахтами',
         permission: 'automine.manage',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();
           const player = api.getPlayer(sender.playerId);
 

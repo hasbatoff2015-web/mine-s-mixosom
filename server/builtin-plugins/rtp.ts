@@ -73,7 +73,7 @@ export function createRtpPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Teleport to a random safe location',
         permission: 'rtp.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (args[0]?.toLowerCase() === 'config') {
 if (!api.hasPermission(sender.playerId, 'server.admin') && !api.isOperator(sender.playerId)) {
               return fail('Недостаточно прав для выполнения этой команды.');
@@ -94,7 +94,7 @@ if (!api.hasPermission(sender.playerId, 'server.admin') && !api.isOperator(sende
             cancelOnMove: Boolean(api.getConfig('cancelOnMove', config.cancelOnMove)),
             cancelOnDamage: Boolean(api.getConfig('cancelOnDamage', config.cancelOnDamage)),
           });
-          return started.ok ? ok('Searching for a safe location...') : fail(started.error ?? 'RTP failed.');
+          return started.ok ? ok([]) : fail(started.error ?? 'Не удалось найти безопасное место.');
         },
       });
     },

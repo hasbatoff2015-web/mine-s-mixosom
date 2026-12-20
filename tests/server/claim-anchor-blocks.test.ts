@@ -377,7 +377,7 @@ describe('Anarchy claim-anchor blocks', () => {
     chat(world, ada, '/claim pos1');
     ada.player.controller.teleport([x + 88.5, y + 4, z + 8.5]);
     chat(world, ada, '/claim pos2');
-    expect(chat(world, ada, '/claim create garden').some((line) => line.includes("Claim 'garden' created"))).toBe(true);
+    expect(chat(world, ada, '/claim create garden').some((line) => line.includes("Приват «garden» создан"))).toBe(true);
 
     bob.sink.payloads.length = 0;
     expect(placeAnchor(world, bob.player, x + 84, y, z + 4, BlockId.DiamondBlock)).toEqual({ ok: false, reason: 'cancelled' });
@@ -406,7 +406,7 @@ describe('Anarchy claim-anchor blocks', () => {
     chat(world, ada, '/claim pos1');
     ada.player.controller.teleport([iron.volume.maxX + 0.5, y + 3, iron.volume.maxZ + 0.5]);
     chat(world, ada, '/claim pos2');
-    expect(chat(world, ada, '/claim create overlay').some((line) => line.includes("Claim 'overlay' created"))).toBe(true);
+    expect(chat(world, ada, '/claim create overlay').some((line) => line.includes("Приват «overlay» создан"))).toBe(true);
   });
 
   it('treats vertical iron spacing 20 as overlap and 21 as clear, same as X/Z', async () => {

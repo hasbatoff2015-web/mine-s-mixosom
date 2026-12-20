@@ -18,16 +18,21 @@ export function isHelpRequest(args: readonly string[]): boolean {
   return key === 'help' || key === '?' || key === '--help';
 }
 
-export function formatPluginHelp(meta: PluginHelpMeta): string[] {
+export function formatPluginHelp(
+  meta: PluginHelpMeta,
+  viewer?: { operator?: boolean; hasPermission?(permission: string): boolean },
+): string[] {
   const lines = [
     `${meta.title} — ${meta.description}`,
-    'Commands:',
+    'Команды:',
   ];
   for (const command of meta.commands) {
-    const permission = command.permission && command.permission !== 'player'
-      ? `  perm: ${command.permission}`
-      : '';
-    lines.push(`  ${command.usage} — ${command.description}${permission}`);
+    const permission = command.permission;
+    if (permission && permission !== 'player') {
+      const allowed = viewer?.operator === true || viewer?.hasPermission?.(permission) === true;
+      if (!allowed) continue;
+    }
+    lines.push(`  ${command.usage} — ${command.description}`);
   }
   return lines;
 }

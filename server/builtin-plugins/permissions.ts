@@ -37,9 +37,11 @@ export function createPermissionsPlugin(ctx: BuiltinPluginContext): Plugin {
         usage: '/permissions help',
         description: 'Permission and role administration',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();
           if (sub === 'info') {
+            const adminInfo = api.hasPermission(sender.playerId, 'server.admin') || api.isOperator(sender.playerId);
+            if (args[1] && !adminInfo) return fail('Недостаточно прав для выполнения этой команды.');
             const target = args[1] ? ctx.resolvePermissionSubject(args[1]) : { ok: true as const, playerId: sender.playerId, name: sender.name };
             if (!target.ok) return fail(target.error);
             if (!target.playerId || target.playerId === 'console') return fail('Unknown player.');
@@ -139,8 +141,8 @@ const admin = api.hasPermission(sender.playerId, 'server.admin') || api.isOperat
         usage: '/op <player>',
         description: 'Grant operator (all permissions)',
         permission: 'operator',
-        execute: (args) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+        execute: (args, sender) => {
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (!args[0]) return usageError('/op <player>');
           const target = ctx.resolvePermissionSubject(args[0]);
           if (!target.ok) return fail(target.error);
@@ -155,8 +157,8 @@ const admin = api.hasPermission(sender.playerId, 'server.admin') || api.isOperat
         usage: '/deop <player>',
         description: 'Revoke operator',
         permission: 'operator',
-        execute: (args) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+        execute: (args, sender) => {
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (!args[0]) return usageError('/deop <player>');
           const target = ctx.resolvePermissionSubject(args[0]);
           if (!target.ok) return fail(target.error);

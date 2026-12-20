@@ -96,6 +96,7 @@ import {
 import {
   CHAT_NO_CLAN_HINT,
   formatPlayerChatLine,
+  isPinnedChatStyle,
   type ChatChannel,
 } from '../../shared/chat';
 import { CHAT_COOLDOWN_MESSAGE, isTeleportRestrictionMessage, pvpBadgeText } from '../../shared/playerRules';
@@ -1980,15 +1981,19 @@ export class GameUI {
     this.chatHistorySource = history;
   }
 
-  fadeChatLines(nowMs: number, opacityOf: (ageMs: number) => number): void {
-    if (!this.chatDisplayEnabled) return;
+  fadeChatLines(nowMs: number, opacityOf: (ageMs: number, pinned?: boolean) => number): void {
     if (this.chatOpen) {
       this.revealChatLines();
       return;
     }
     for (const node of this.chatLogInner.children) {
       const line = node as HTMLElement;
-      const opacity = opacityOf(nowMs - Number(line.dataset.at ?? nowMs));
+      const pinned = line.classList.contains('chat-pin');
+      if (!this.chatDisplayEnabled && !pinned) {
+        line.style.display = 'none';
+        continue;
+      }
+      const opacity = opacityOf(nowMs - Number(line.dataset.at ?? nowMs), pinned);
       line.style.opacity = String(opacity);
       line.style.display = opacity <= 0.02 ? 'none' : '';
     }
@@ -2089,8 +2094,8 @@ export class GameUI {
     line.className = `chat-line kind-${message.kind}`;
     if (message.channel === 'nearby') line.classList.add('channel-nearby');
     if (message.channel === 'clan') line.classList.add('channel-clan');
-      if (message.style === 'announcement') line.classList.add('style-announcement');
-      if (message.style === 'notice') line.classList.add('style-notice');
+    if (message.style) line.classList.add(`style-${message.style}`);
+    if (isPinnedChatStyle(message.style)) line.classList.add('chat-pin');
     line.dataset.at = String(message.createdAtMs);
     line.dataset.id = message.id;
     if (message.channel) line.dataset.channel = message.channel;

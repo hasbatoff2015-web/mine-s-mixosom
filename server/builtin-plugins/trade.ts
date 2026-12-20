@@ -25,7 +25,7 @@ export function createTradePlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Обмен',
         permission: 'trade.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (isConsoleSender(sender)) return fail('Консоль не может открыть обмен.');
           ctx.openGameMenu(sender.playerId, 'trade');
           return ok('Открыто меню обмена.');

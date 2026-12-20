@@ -71,7 +71,7 @@ export function createWandPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Общий инструмент выделения',
         permission: 'wand.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const player = api.getPlayer(sender.playerId);
           if (!player) return fail('Игрок не найден.');
           const sub = args[0]?.toLowerCase();

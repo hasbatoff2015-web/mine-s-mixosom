@@ -480,7 +480,7 @@ import {
   takePendingAppearance,
 } from '../net/remoteAppearance';
 import type { ClientInventoryActionMessage, ContainerKind, NetworkBuyerNpc, NetworkHologram, RemotePlayerInfo, ServerDimensionMessage, ServerMessage, ServerPlayerStateMessage, ServerWelcomeMessage } from '../../shared/protocol';
-import { CHAT_NO_CLAN_HINT, CHAT_TOO_LONG_ERROR, retainedChatDraft, type ChatChannel, type ChatMessageStyle } from '../../shared/chat';
+import { CHAT_NO_CLAN_HINT, CHAT_TOO_LONG_ERROR, retainedChatDraft, sanitizeChatMessageStyle, type ChatChannel, type ChatMessageStyle } from '../../shared/chat';
 import { CHAT_COOLDOWN_MESSAGE, clientPvpDeadline } from '../../shared/playerRules';
 import { sanitizePlayerNameStyle, type PlayerNameStyle } from '../../shared/donationRanks';
 import { adaptiveJobBudgetMs, countInitialAreaProgress, initialAreaReady, lightContextReady, lightingHaloRadius, missingChunkCoords } from '../world/worldJobs';
@@ -1906,7 +1906,7 @@ export class Game {
           }
           this.pushChat(message.kind === 'error' ? 'error' : message.kind === 'command' ? 'command' : 'system', message.text, {
             channel: message.channel,
-            style: message.style,
+            style: sanitizeChatMessageStyle(message.style),
             id: message.messageId,
           });
         }

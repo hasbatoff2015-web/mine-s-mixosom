@@ -162,8 +162,8 @@ In-game: `/permissions help`, `/op`, `/deop`, `/plugins help`. Server terminal: 
 - Block rewards (natural / AutoMine-generated only): Dirt/Grass/Sand/Gravel/Clay/Sandstone **1**, Stone **2**, logs **3**, Coal Ore **8**, Diamond Ore **25**. Player-placed copies pay **0**. TNT / explosion `blockBroken` (no `playerId`) pays **0**. AutoMine fill uses `applyBlockBatch` (not `blockPlaced`) and clears placed marks so regenerated ore pays through the same table.
 - Mob rewards: chicken 2, pig/sheep 3, cow 4, spider 8, zombie 10, skeleton 12, creeper 15. Unknown kinds pay 0. One `entityId` cannot be rewarded twice.
 - PvP: killer receives `floor(victimBalance * 0.10)`, victim loses that amount, atomic, reason `PLAYER_KILL`. Balance 0 or 1 → 0. Same killer→victim pair has a **5 minute** anti-farm cooldown (PvP itself is unchanged). Duplicate `entityDeath` for the same death does not double-pay. Persistent kill statistic is separate: `recordPvpKill` increments `kills` even when the money reward is on cooldown; mob deaths never call it. Clan/menu rankings read `getKills` / `rankPlayers`.
-- Commands: `/balance` `/bal`, `/pay`, `/baltop`, `/transactions`, `/eco give|take|set|reset|balance|transactions`.
-- Permissions: `economy.balance`, `economy.pay`, `economy.baltop`, `economy.transactions`, `economy.admin`, `economy.*`. Default role gets the player nodes. Admin role gets `economy.*`. OP bypasses via PermissionService.
+- Commands: `/balance` `/bal`, `/pay`, `/baltop`, `/transactions`, `/eco give|take|set|reset|balance|transactions`. `/balance` and `/pay` требуют `economy.balance` / `economy.pay` и обычному игроку не выдаются. OP и admin сохраняют доступ.
+- Permissions: `economy.balance`, `economy.pay`, `economy.baltop`, `economy.transactions`, `economy.admin`, `economy.*`. Default role gets `economy.baltop` and `economy.transactions`. Admin role gets `economy.*`. OP bypasses via PermissionService.
 
 ## Daily rewards
 

@@ -40,8 +40,6 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, readonly string[]> = {
     'back.use',
     'claim.use',
     'claim.create',
-    'economy.balance',
-    'economy.pay',
     'economy.baltop',
     'economy.transactions',
     'auction.use',

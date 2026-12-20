@@ -140,6 +140,12 @@ function syncAttributes(live: HTMLElement, fresh: HTMLElement): void {
   live.hidden = fresh.hidden;
 }
 
+/** Keep only a focused text field. Buttons must not pin a stale request row. */
+function shouldKeepFocusedField(current: Node, active: EventTarget | null): boolean {
+  if (!isTextField(active)) return false;
+  return current === active || (current instanceof HTMLElement && current.contains(active));
+}
+
 function patchChildren(
   live: HTMLElement,
   fresh: HTMLElement,
@@ -160,14 +166,14 @@ function patchChildren(
       if (current.textContent !== incoming.textContent) current.textContent = incoming.textContent;
       continue;
     }
-    if (active instanceof Node && (current === active || (current instanceof HTMLElement && current.contains(active)))) {
+    if (shouldKeepFocusedField(current, active)) {
       continue;
     }
     current.replaceWith(incoming.cloneNode(true));
   }
   for (let index = shared; index < liveChildren.length; index += 1) {
     const current = liveChildren[index]!;
-    if (active instanceof Node && (current === active || (current instanceof HTMLElement && current.contains(active)))) {
+    if (shouldKeepFocusedField(current, active)) {
       continue;
     }
     current.remove();

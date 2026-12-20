@@ -31,8 +31,9 @@ export function createPluginAdminPlugin(ctx: BuiltinPluginContext): Plugin {
         aliases: ['pl'],
         usage: '/plugins [list|info|enable|disable|reload]',
         description: 'Administer server plugins',
+        permission: 'plugins.manage',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
 if (!api.hasPermission(sender.playerId, 'plugins.manage') && !api.isOperator(sender.playerId)) {
             return fail('Недостаточно прав для выполнения этой команды.');
           }

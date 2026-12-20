@@ -94,7 +94,7 @@ export function createKitPlugin(ctx: BuiltinPluginContext): Plugin {
           if (!player) return false;
           return deliverKit(player, kit);
         });
-        if (result === 'granted') api.getPlayer(event.playerId)?.sendMessage('Выдан стартовый набор.');
+        if (result === 'granted') return;
       });
 
       api.registerCommand({
@@ -103,7 +103,7 @@ export function createKitPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Наборы предметов',
         permission: 'player',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();
           const admin = isAdmin(sender.playerId, sender.name);
 

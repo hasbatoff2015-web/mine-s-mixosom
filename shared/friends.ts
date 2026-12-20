@@ -20,6 +20,22 @@ export function friendJoinChatText(name: string): string {
 export function friendLeaveChatText(name: string): string {
   return `${name} вышел из игры.`;
 }
+
+export function friendRequestChatText(name: string): string {
+  return `${name} хочет добавить вас в друзья.`;
+}
+
+export function friendAcceptedRequesterChatText(name: string): string {
+  return `${name} добавил вас в друзья.`;
+}
+
+export function friendAcceptedSelfChatText(name: string): string {
+  return `Вы и ${name} теперь друзья.`;
+}
+
+export function friendDirectMessageChatText(name: string): string {
+  return `${name} написал вам сообщение в ЛС.`;
+}
 export const FRIENDS_SELF_CARD_LABEL = 'Это вы';
 export const FRIENDS_ALREADY_LABEL = 'Уже в друзьях';
 export const FRIENDS_OUTGOING_LABEL = 'Заявка отправлена';

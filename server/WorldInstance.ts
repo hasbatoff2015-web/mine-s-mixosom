@@ -131,8 +131,10 @@ import { MAX_CHAT_LENGTH } from '../shared/config';
 import {
   CHAT_NO_CLAN_HINT,
   CHAT_TOO_LONG_ERROR,
+  inferSystemChatStyle,
   isWithinNearbyChatRange,
   type ChatChannel,
+  type ChatMessageStyle,
 } from '../shared/chat';
 import {
   clickLookFromAction,
@@ -229,10 +231,10 @@ import {
   toMenuClaim,
   type GameMenuSession,
 } from './services/gameMenu';
-import { FRIENDS_MAX, friendJoinChatText, friendLeaveChatText } from '../shared/friends';
+import { FRIENDS_MAX, friendDirectMessageChatText, friendJoinChatText, friendLeaveChatText, friendRequestChatText } from '../shared/friends';
 import { DIRECT_MESSAGE_NOT_FRIEND_ERROR, friendsMenuBadgeCount, normalizeDirectMessageText } from '../shared/directMessages';
 import { HOME_MAX_DEFAULT, HOME_MISSING_ERROR, resolveHomeLimit } from '../shared/homes';
-import { CLAN_CREATE_COST, CLAN_DONATE_CREATE_COST } from '../shared/clans';
+import { CLAN_CREATE_COST, CLAN_DONATE_CREATE_COST, clanInviteChat, clanJoinRequestChat } from '../shared/clans';
 import { formatDurationMs, sanitizePlayerNameStyle, type PlayerNameStyle } from '../shared/donationRanks';
 import { attemptCoordinateTeleport } from './services/coordinateTeleport';
 import { buildDonateMenu } from './services/donateMenuView';
@@ -1077,17 +1079,7 @@ export class WorldInstance {
         return this.money.displayName(playerId);
       },
       sendMessage: (playerId, text, extra) => {
-        const target = this.players.get(playerId);
-        if (!target?.connected) return;
-        this.sendTo(target, {
-          type: 'chat',
-          from: 'server',
-          playerId: 'server',
-          text,
-          kind: 'system',
-          ...(extra?.channel ? { channel: extra.channel } : {}),
-          ...(extra?.style ? { style: extra.style } : {}),
-        });
+        this.sendSystemChat(playerId, text, extra?.style ?? inferSystemChatStyle(text), extra?.channel);
       },
       acceptPlayerChat: (playerId) => {
         const now = Date.now();
@@ -1137,16 +1129,8 @@ export class WorldInstance {
         ? (this.players.get(playerId)?.name ?? this.storedPlayers[playerId]?.name ?? playerId.slice(0, 8))
         : this.money.displayName(playerId),
       lookupPlayer: (idOrName) => this.findPlayerIdentity(idOrName),
-      sendMessage: (playerId, text) => {
-        const target = this.players.get(playerId);
-        if (!target?.connected) return;
-        this.sendTo(target, {
-          type: 'chat',
-          from: 'server',
-          playerId: 'server',
-          text,
-          kind: 'system',
-        });
+      sendMessage: (playerId, text, style) => {
+        this.sendSystemChat(playerId, text, style ?? inferSystemChatStyle(text) ?? 'social');
       },
       notifyUnread,
     });
@@ -1158,16 +1142,8 @@ export class WorldInstance {
       lookupPlayer: (idOrName) => this.findPlayerIdentity(idOrName),
       inventory: (playerId) => this.players.get(playerId)?.inventory,
       balance: (playerId) => this.money.getBalance(playerId),
-      sendMessage: (playerId, text) => {
-        const target = this.players.get(playerId);
-        if (!target?.connected) return;
-        this.sendTo(target, {
-          type: 'chat',
-          from: 'server',
-          playerId: 'server',
-          text,
-          kind: 'system',
-        });
+      sendMessage: (playerId, text, style) => {
+        this.sendSystemChat(playerId, text, style ?? 'social');
       },
       notifyUnread,
       retainStack: (playerId, stack) => this.retainHeldReturn(playerId, stack),
@@ -1350,7 +1326,7 @@ export class WorldInstance {
           }
         }
       },
-      broadcast: (text) => this.broadcastChat('system', 'server', text),
+      broadcast: (text) => this.broadcastChat('system', 'server', text, undefined, inferSystemChatStyle(text) ?? 'event'),
       send: (playerId, text) => {
         const player = this.players.get(playerId);
         if (!player) return;
@@ -1433,7 +1409,7 @@ export class WorldInstance {
     });
     let megaZombieSerial = 1;
     this.megaZombie = new MegaZombieService({
-      broadcast: (text) => this.broadcastChat('system', 'server', text),
+      broadcast: (text) => this.broadcastChat('system', 'server', text, undefined, inferSystemChatStyle(text) ?? 'boss'),
       log: (message) => serverLog(`mega-zombie ${message}`),
       load: () => this.pluginStore.load('mega-zombie/config', {
         spawn: null,
@@ -3035,7 +3011,10 @@ export class WorldInstance {
             );
             this.events.emit('playerJoin', { playerId: existing.id, name: existing.name, firstJoin: false });
             this.buyer.restoreOverflow(existing.id, existing.inventory);
-            if (!wasConnected) this.notifyFriendsOfPresence(existing, 'joined');
+            if (!wasConnected) {
+              this.notifyFriendsOfPresence(existing, 'joined');
+              this.notifyJoinInbox(existing);
+            }
             this.ensureCosmeticPet(existing);
             return { player: existing, resumed: true, previousConnectionId, connectionId };
           },
@@ -3070,6 +3049,7 @@ export class WorldInstance {
             this.events.emit('playerJoin', { playerId: restored.id, name: restored.name, firstJoin: false });
             this.buyer.restoreOverflow(restored.id, restored.inventory);
             this.notifyFriendsOfPresence(restored, 'joined');
+            this.notifyJoinInbox(restored);
             this.ensureCosmeticPet(restored);
             return { player: restored, resumed: true, connectionId };
           },
@@ -3127,6 +3107,7 @@ export class WorldInstance {
         this.buyer.restoreOverflow(player.id, player.inventory);
         this.dirty = true;
         this.notifyFriendsOfPresence(player, 'joined');
+        this.notifyJoinInbox(player);
         this.ensureCosmeticPet(player);
         return { player, resumed: false, connectionId };
       },
@@ -3151,8 +3132,91 @@ export class WorldInstance {
         playerId: 'server',
         text,
         kind: 'system',
+        style: 'presence',
       });
     }
+  }
+
+  private sendSystemChat(
+    playerId: string,
+    text: string,
+    style?: ChatMessageStyle,
+    channel?: ChatChannel,
+  ): void {
+    const target = this.players.get(playerId);
+    if (!target?.connected) return;
+    const resolved = style ?? inferSystemChatStyle(text);
+    this.sendTo(target, {
+      type: 'chat',
+      from: 'server',
+      playerId: 'server',
+      text,
+      kind: 'system',
+      ...(channel ? { channel } : {}),
+      ...(resolved ? { style: resolved } : {}),
+    });
+  }
+
+  private notifyJoinInbox(player: ServerPlayer): void {
+    const unread = this.directMessages.totalUnread(player.id);
+    if (unread > 0) {
+      this.sendSystemChat(
+        player.id,
+        unread === 1 ? 'У вас 1 непрочитанное сообщение в ЛС.' : `У вас ${unread} непрочитанных сообщений в ЛС.`,
+        'social',
+      );
+    }
+    for (const request of this.friends.incomingRequests(player.id)) {
+      this.sendSystemChat(player.id, friendRequestChatText(this.friendsDisplayName(request.fromPlayerId)), 'social');
+    }
+    for (const invitation of this.clan.invitationsFor(player.id)) {
+      const clan = this.clan.getClan(invitation.clanId);
+      if (!clan) continue;
+      this.sendSystemChat(
+        player.id,
+        clanInviteChat(this.clanDisplayName(invitation.fromPlayerId), clan.name),
+        'clan',
+      );
+    }
+    const owned = this.clan.playerClan(player.id);
+    if (owned && owned.ownerId === player.id) {
+      for (const request of this.clan.requestsForClan(owned.clanId)) {
+        this.sendSystemChat(player.id, clanJoinRequestChat(this.clanDisplayName(request.playerId), owned.name), 'clan');
+      }
+    }
+    this.flushOfflineAuctionSales(player);
+  }
+
+  private friendsDisplayName(playerId: string): string {
+    return this.players.get(playerId)?.name ?? this.storedPlayers[playerId]?.name ?? this.money.displayName(playerId);
+  }
+
+  private clanDisplayName(playerId: string): string {
+    return this.friendsDisplayName(playerId);
+  }
+
+  private auctionSaleNoticeKey = 'auction/offline-sales';
+
+  private queueOfflineAuctionSale(sellerId: string, buyerName: string, price: number): void {
+    const store = this.pluginStore.load<Record<string, Array<{ buyerName: string; price: number }>>>(this.auctionSaleNoticeKey, {});
+    const rows = store[sellerId] ?? [];
+    rows.push({ buyerName, price });
+    store[sellerId] = rows.slice(-20);
+    this.pluginStore.save(this.auctionSaleNoticeKey, store);
+  }
+
+  private flushOfflineAuctionSales(player: ServerPlayer): void {
+    const store = this.pluginStore.load<Record<string, Array<{ buyerName: string; price: number }>>>(this.auctionSaleNoticeKey, {});
+    const rows = store[player.id] ?? [];
+    if (rows.length === 0) return;
+    delete store[player.id];
+    this.pluginStore.save(this.auctionSaleNoticeKey, store);
+    if (rows.length === 1) {
+      const row = rows[0]!;
+      this.sendSystemChat(player.id, `${row.buyerName} купил ваш лот за ${formatMegacoins(row.price)}.`, 'reward');
+      return;
+    }
+    this.sendSystemChat(player.id, `Пока вас не было, купили ваши лоты: ${rows.length}.`, 'reward');
   }
 
   /**
@@ -3362,15 +3426,9 @@ export class WorldInstance {
         this.auction.openBrowse(player.id, search);
         this.auction.session(player.id).page = page;
         const seller = this.players.get(bought.listing!.sellerPlayerId);
-        if (seller?.connected) {
-          this.sendTo(seller, {
-            type: 'chat',
-            from: 'server',
-            playerId: 'server',
-            text: `${player.name} купил ваш лот за ${formatMegacoins(bought.listing!.price)}.`,
-            kind: 'system',
-          });
-        }
+        const saleText = `${player.name} купил ваш лот за ${formatMegacoins(bought.listing!.price)}.`;
+        if (seller?.connected) this.sendSystemChat(seller.id, saleText, 'reward');
+        else this.queueOfflineAuctionSale(bought.listing!.sellerPlayerId, player.name, bought.listing!.price);
         this.flushAuction(player);
       };
       if (isPromise(result)) {
@@ -3781,14 +3839,8 @@ export class WorldInstance {
     }
     if (done.inventoryDirty) this.flushPlayerInventory(player);
     if (done.broadcast) this.broadcastBuyers();
-    if (done.chat) {
-      this.sendTo(player, {
-        type: 'chat',
-        from: 'server',
-        playerId: 'server',
-        text: done.chat,
-        kind: 'system',
-      });
+    if (done.chat && !done.chat.startsWith('Вы купили') && !done.chat.startsWith('Вы продали')) {
+      this.sendSystemChat(player.id, done.chat, inferSystemChatStyle(done.chat));
     }
     if (done.openHologramEditor && done.buyer) {
       this.openBuyerHologramEditor(player, done.buyer.hologramName);
@@ -4467,6 +4519,7 @@ export class WorldInstance {
       return;
     }
     this.flushFriendMenuBadge(recipient);
+    this.sendSystemChat(recipient.id, friendDirectMessageChatText(player.name), 'social');
   }
 
   private sendFriendHistory(player: ServerPlayer, friendId: string, beforeSeq?: number): void {
@@ -6276,6 +6329,7 @@ export class WorldInstance {
     const dispatched = this.commands.dispatch(text, {
       ...player.commandSender(),
       operator: this.isOperator(player),
+      hasPermission: (permission) => this.permissions.has(player.id, permission) || this.isOperator(player),
     });
     const publish = (result: { ok: boolean; lines: readonly string[] } | undefined): { ok: boolean; lines: readonly string[] } => {
       const lines = result?.lines ?? ['Команда не выполнена.'];
@@ -6313,6 +6367,7 @@ export class WorldInstance {
       const dispatched = this.commands.dispatch(text, {
         ...player.commandSender(),
         operator: this.isOperator(player),
+        hasPermission: (permission) => this.permissions.has(player.id, permission) || this.isOperator(player),
         ...(clientRequestId ? { clientRequestId } : {}),
       });
       const publish = (result: { ok: boolean; lines: readonly string[] } | undefined): void => {
@@ -6329,7 +6384,6 @@ export class WorldInstance {
           name,
           lines: result?.lines ?? [],
         });
-        this.sendPlayerNotice(player, text, kind);
         for (const line of result?.lines ?? []) {
           this.sendPlayerNotice(player, line, kind);
         }
@@ -6373,15 +6427,29 @@ export class WorldInstance {
     channel?: ChatChannel,
   ): void {
     const notice = text === CHAT_COOLDOWN_MESSAGE || isTeleportRestrictionMessage(text);
+    // Command and error lines stay gray. Inferring a color from words like «клан»
+    // painted /help rows and then pinned them while chat was hidden.
+    const style = notice
+      ? 'notice' as const
+      : kind === 'system'
+        ? inferSystemChatStyle(text)
+        : undefined;
     this.sendTo(player, {
       type: 'chat',
       from: 'server',
       playerId: 'server',
       text,
       kind: notice ? 'system' : kind,
-      ...(notice ? { style: 'notice' as const, channel: channel ?? 'global' } : {}),
-      ...(!notice && channel ? { channel } : {}),
+      ...(style ? { style } : {}),
+      ...(notice ? { channel: channel ?? 'global' } : channel ? { channel } : {}),
     });
+  }
+
+  private commandVisibleTo(sender: { playerId: string; operator?: boolean; hasPermission?(permission: string): boolean }, permission?: string): boolean {
+    const needed = permission ?? 'player';
+    if (needed === 'player') return true;
+    if (sender.operator || this.permissions.isOperator(sender.playerId)) return true;
+    return sender.hasPermission?.(needed) === true || this.permissions.has(sender.playerId, needed);
   }
 
   syncPvpTimer(playerId: string, until: number, now = Date.now()): void {
@@ -7875,7 +7943,7 @@ export class WorldInstance {
         if (player) this.closeDuelTransientUi(player);
       },
       refreshGameMenu: (playerId) => this.refreshGameMenu(playerId),
-      sendMessage: (playerId, text) => this.duelSystemMessage(playerId, text),
+      sendMessage: (playerId, text, style) => this.duelSystemMessage(playerId, text, style),
       notifyDuels: (playerId) => this.notifyUnread(playerId, 'duels'),
       capturePose: (playerId) => {
         const player = this.players.get(playerId);
@@ -7993,16 +8061,8 @@ export class WorldInstance {
     }
   }
 
-  private duelSystemMessage(playerId: string, text: string): void {
-    const player = this.players.get(playerId);
-    if (!player?.connected) return;
-    this.sendTo(player, {
-      type: 'chat',
-      from: 'server',
-      playerId: 'server',
-      text,
-      kind: 'system',
-    });
+  private duelSystemMessage(playerId: string, text: string, style?: ChatMessageStyle): void {
+    this.sendSystemChat(playerId, text, style ?? 'duel');
   }
 
   private setDuelCountdownHologram(text: string, x: number, y: number, z: number): void {
@@ -8449,6 +8509,10 @@ export class WorldInstance {
       snapshot: () => player.snapshot(),
       teleport: (x: number, y: number, z: number) => this.hardRelocatePlayer(player, x, y, z),
       sendMessage: (text: string, kind: 'system' | 'command' | 'error' = 'system') => {
+        if (kind === 'system') {
+          instance.sendSystemChat(player.id, text, inferSystemChatStyle(text));
+          return;
+        }
         instance.sendTo(player, {
           type: 'chat',
           from: 'server',
@@ -8542,7 +8606,7 @@ export class WorldInstance {
         const found = instance.connectedPlayers().find((entry) => entry.id === idOrName || entry.name.toLowerCase() === lower);
         return found ? instance.createPluginPlayer(found) : undefined;
       },
-      broadcast: (text) => instance.broadcastChat('system', 'server', text),
+      broadcast: (text) => instance.broadcastChat('system', 'server', text, undefined, inferSystemChatStyle(text)),
       permissions: () => instance.permissions,
       teleports: () => instance.teleports,
       history: () => instance.teleportHistory,
@@ -9302,13 +9366,21 @@ export class WorldInstance {
     return { ok: true, appearance: player.appearance };
   }
 
-  private broadcastChat(kind: 'player' | 'system', playerId: string, text: string, from?: string): void {
+  private broadcastChat(
+    kind: 'player' | 'system',
+    playerId: string,
+    text: string,
+    from?: string,
+    style?: ChatMessageStyle,
+  ): void {
+    const resolved = style ?? (kind === 'system' ? inferSystemChatStyle(text) : undefined);
     this.broadcast({
       type: 'chat',
       from: from ?? (kind === 'system' ? 'server' : playerId),
       playerId,
       text,
       kind,
+      ...(resolved ? { style: resolved } : {}),
     });
   }
 
@@ -9944,13 +10016,14 @@ export class WorldInstance {
       name: 'help',
       usage: '/help [command]',
       description: 'List server commands',
-      execute: (args) => {
+      execute: (args, sender) => {
+        const visible = (command: { permission?: string }) => this.commandVisibleTo(sender, command.permission);
         if (args[0]) {
           const command = this.commands.find(args[0]);
-          if (!command) return fail(`Unknown command '${args[0]}'.`);
+          if (!command || !visible(command)) return fail(`Неизвестная команда '${args[0]}'.`);
           return ok(`${command.usage} — ${command.description}`);
         }
-        return ok(this.commands.list().map((command) => `${command.usage} — ${command.description}`));
+        return ok(this.commands.list().filter(visible).map((command) => `${command.usage} — ${command.description}`));
       },
     });
     this.commands.register({
@@ -9987,6 +10060,7 @@ export class WorldInstance {
       name: 'seed',
       usage: '/seed',
       description: 'Show the Anarchy world seed',
+      permission: 'operator',
       execute: () => ok(`Seed: ${this.seed}`),
     });
     this.commands.register({
@@ -10048,6 +10122,7 @@ export class WorldInstance {
       aliases: ['teleport'],
       usage: '/tp <x> <y> <z>',
       description: 'Teleport to coordinates',
+      permission: 'tp.coords',
       execute: (args, sender) => {
         const player = this.players.get(sender.playerId);
         if (!player) return fail('Player not found.');
@@ -10067,7 +10142,7 @@ export class WorldInstance {
           },
           consume: (playerId, now, commit) => this.donation.consumeIf(playerId, 'coords', 1, commit, now),
         }, player.id, point);
-        if (result.ok) return ok(`Teleported to ${point.x.toFixed(1)}, ${point.y.toFixed(1)}, ${point.z.toFixed(1)}`);
+        if (result.ok) return ok([]);
         if (result.remainingMs) return fail(`Телепортация по координатам будет доступна через ${formatDurationMs(result.remainingMs)}.`);
         if (result.error === 'Не удалось выполнить команду.') return fail(failure);
         return fail(result.error);
@@ -10077,6 +10152,7 @@ export class WorldInstance {
       name: 'clear',
       usage: '/clear',
       description: 'Clear your inventory',
+      permission: 'operator',
       execute: (_args, sender) => {
         const player = this.players.get(sender.playerId);
         if (!player) return fail('Player not found.');
@@ -10126,6 +10202,7 @@ export class WorldInstance {
       name: 'kill',
       usage: '/kill',
       description: 'Kill yourself',
+      permission: 'operator',
       execute: (_args, sender) => {
         const player = this.players.get(sender.playerId);
         if (!player) return fail('Player not found.');

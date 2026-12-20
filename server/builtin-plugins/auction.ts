@@ -36,7 +36,7 @@ export function createAuctionPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Аукцион',
         permission: 'auction.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (isConsoleSender(sender)) return fail('Консоль не может открыть аукцион.');
           const sub = args[0]?.toLowerCase();
           if (!sub) {

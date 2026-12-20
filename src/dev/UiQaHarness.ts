@@ -109,6 +109,19 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
         openMenu({ ...ratingState(), ratingKind: action.ratingKind as ServerMenuMessage['ratingKind'] });
         return;
       }
+      if ((action.action === 'friends_accept' || action.action === 'friends_reject') && action.requestId) {
+        const current = friendsState();
+        const accepted = current.friendRequests?.find((row) => row.requestId === action.requestId);
+        openMenu({
+          ...current,
+          friendRequests: (current.friendRequests ?? []).filter((row) => row.requestId !== action.requestId),
+          friends: action.action === 'friends_accept' && accepted
+            ? [...(current.friends ?? []), { playerId: accepted.playerId, name: accepted.name, online: true, canTeleport: false, unreadCount: 0 }]
+            : current.friends,
+          friendCount: action.action === 'friends_accept' ? (current.friendCount ?? 0) + 1 : current.friendCount,
+        });
+        return;
+      }
       if (action.action === 'friends_chat' && action.playerId) {
         openMenu(friendChatState(action.playerId));
         ui.applyDirectMessage({
@@ -451,6 +464,11 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     ui.appendChat({ id: '1', kind: 'player', text: 'Привет, как дела?', createdAtMs: Date.now(), channel: 'global', from: 'Ada' });
     ui.appendChat({ id: '2', kind: 'player', text: 'Рядом есть железо', createdAtMs: Date.now(), channel: 'nearby', from: 'Bob' });
     ui.appendChat({ id: '3', kind: 'system', text: 'Добро пожаловать на сервер.', createdAtMs: Date.now() });
+    ui.appendChat({ id: '4', kind: 'system', text: 'Ada написал вам сообщение в ЛС.', createdAtMs: Date.now(), style: 'social' });
+    ui.appendChat({ id: '5', kind: 'system', text: 'Игрок Bob пригласил вас в клан Волки. Примите приглашение в меню', createdAtMs: Date.now(), style: 'clan' });
+    ui.appendChat({ id: '6', kind: 'system', text: 'Титановый мутант появился на арене!', createdAtMs: Date.now(), style: 'boss' });
+    ui.appendChat({ id: '7', kind: 'system', text: 'Через 5 мин появится сундук события с редким лутом!', createdAtMs: Date.now(), style: 'event' });
+    ui.appendChat({ id: '8', kind: 'system', text: 'Сундук события появился. Сундук открыт!', createdAtMs: Date.now(), style: 'spawn' });
     ui.openChat();
   } else if (scene === 'auction') {
     showHud(20, 20);

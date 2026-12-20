@@ -404,6 +404,8 @@ describe('direct messages on the authoritative server', () => {
     expect(bobDm).toHaveLength(0);
     expect(world.directMessages.unreadCount(bob.player.id, ada.player.id)).toBe(3);
     expect(world.directMessages.unreadCount(bob.player.id, cara.player.id)).toBe(2);
+    expect(bob.sink.payloads.some((payload) => (payload as { text?: string }).text === 'Ada написал вам сообщение в ЛС.')).toBe(true);
+    expect(bob.sink.payloads.some((payload) => (payload as { text?: string }).text === 'Cara написал вам сообщение в ЛС.')).toBe(true);
     expect(world.notifications.counts(bob.player.id).friends).toBe(1);
     const rooted = lastOf<ServerMenuMessage>(bob.sink, 'menu');
     expect(rooted?.screen).toBe('root');
@@ -411,7 +413,7 @@ describe('direct messages on the authoritative server', () => {
     for (const sink of [ada.sink, bob.sink, cara.sink, eve.sink]) {
       expect(sink.payloads.some((payload) => {
         const message = payload as { type?: string; text?: string; kind?: string };
-        return message.type === 'chat' && (message.text?.includes(secret) || message.kind === 'player' && message.text?.includes('cara-1'));
+        return message.type === 'chat' && (message.text?.includes(secret) || message.text?.includes('cara-1'));
       })).toBe(false);
       expect(sink.payloads.some((payload) => (payload as { type?: string }).type === 'chat_bubble')).toBe(false);
     }
