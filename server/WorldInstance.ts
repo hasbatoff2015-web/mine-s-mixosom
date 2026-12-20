@@ -3668,6 +3668,7 @@ export class WorldInstance {
     this.money.rememberName(player.id, player.name);
     const beforeIds = new Set(this.clan.playerClan(player.id)?.memberIds ?? []);
     const isClose = message.action === 'close';
+    const bannersBefore = JSON.stringify(this.clan.bannerSnapshot());
     const clanOutcome = this.clan.handleAction(player.id, message);
     const finishClan = (): void => {
     if (isClose) this.menuReturn.delete(player.id);
@@ -3680,7 +3681,7 @@ export class WorldInstance {
       if (other?.connected) this.flushClan(other);
     }
     if (restoring) this.tryRestoreMenu(player);
-    this.broadcastClanBanners();
+    if (JSON.stringify(this.clan.bannerSnapshot()) !== bannersBefore) this.broadcastClanBanners();
     };
     if (isPromise(clanOutcome)) {
       this.money.track?.(clanOutcome.then(finishClan, finishClan));

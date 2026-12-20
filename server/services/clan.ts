@@ -2043,6 +2043,10 @@ export class ClanService {
         session.message = CLAN_OWNER_ONLY_ERROR;
         return;
       }
+      if (this.economy.backend === 'postgres' && !isClientMoneyRequestId(message.clientRequestId)) {
+        session.message = MONEY_REQUEST_REQUIRED;
+        return;
+      }
       const requestId = message.clientRequestId ?? `banner:${clan.clanId}:${message.bannerDesignId}:${this.now()}`;
       const result = this.progression.selectBanner(clan.clanId, clan.icon, message.bannerDesignId ?? '', playerId, requestId);
       if (result.ok && clan.base) {
@@ -2901,7 +2905,16 @@ export class ClanService {
     }
     const requestId = request?.requestId ?? clientRequestId ?? `json:${playerId}:${this.now()}:${amount}`;
     const existing = this.progression.pendingDeposit(requestId);
-    if (existing?.status === 'committed' || this.progression.ledgerFor(clan.clanId, 200).some((row) => row.transactionId === requestId)) {
+    const ledgerHit = this.progression.ledgerEntry(requestId);
+    if (ledgerHit) {
+      if (ledgerHit.clanId === clan.clanId && ledgerHit.type === 'member_deposit' && ledgerHit.amount === amount && ledgerHit.actorPlayerId === playerId) {
+        session.message = 'Пополнение уже зачислено.';
+        return;
+      }
+      session.message = 'Этот идентификатор запроса уже использован другой операцией.';
+      return;
+    }
+    if (existing?.status === 'committed') {
       session.message = 'Пополнение уже зачислено.';
       return;
     }
@@ -2937,6 +2950,9 @@ export class ClanService {
     const activeMembers = previousWeek
       ? clan.memberIds.filter((id) => this.progression.isActiveMember(id, previousWeek)).length
       : 0;
+    if (this.economy.backend === 'postgres' && !isClientMoneyRequestId(clientRequestId)) {
+      return { ok: false, error: MONEY_REQUEST_REQUIRED };
+    }
     const requestId = clientRequestId ?? `restore:${clan.clanId}:${this.now()}`;
     return this.progression.restoreClan(clan.clanId, clan.icon, playerId, requestId, activeMembers);
   }

@@ -2,6 +2,7 @@ import {
   clanDayKey,
   clanWeekKey,
   clanWeekKeysBetween,
+  nextClanWeekKey,
   normalizeClanTimeZone,
 } from '../../shared/clanCalendar';
 import {
@@ -479,15 +480,19 @@ export class ClanProgressionEngine {
     const weekId = `${clanId}:${weekKey}`;
     const day = this.file.exploreDay[dayId] ?? { chunks: [], biomes: [], dimensions: [], distance: 0 };
     const week = this.file.exploreWeek[weekId] ?? { chunks: [], biomes: [] };
-    let chunkAdded = false;
+    let dayChunkAdded = false;
+    let weekChunkAdded = false;
     let biomeAddedDay = false;
     let biomeAddedWeek = false;
     let dimensionAdded = false;
     if (!day.chunks.includes(input.chunkKey)) {
       day.chunks.push(input.chunkKey);
-      chunkAdded = true;
+      dayChunkAdded = true;
     }
-    if (!week.chunks.includes(input.chunkKey)) week.chunks.push(input.chunkKey);
+    if (!week.chunks.includes(input.chunkKey)) {
+      week.chunks.push(input.chunkKey);
+      weekChunkAdded = true;
+    }
     if (!day.biomes.includes(input.biome)) {
       day.biomes.push(input.biome);
       biomeAddedDay = true;
@@ -503,11 +508,13 @@ export class ClanProgressionEngine {
     if (!input.teleported && input.distance > 0 && input.distance < 12) day.distance += input.distance;
     this.file.exploreDay[dayId] = day;
     this.file.exploreWeek[weekId] = week;
-    if (chunkAdded) {
+    if (dayChunkAdded) {
       this.applyEvent({ eventId: `chunk:${dayId}:${input.chunkKey}`, playerId, metric: 'unique_chunks_visited', amount: 1, chunkKey: input.chunkKey }, clanId);
-    } else {
+    }
+    if (weekChunkAdded) {
       this.applyEvent({ eventId: `chunkw:${weekId}:${input.chunkKey}`, playerId, metric: 'unique_chunks_visited', amount: 1, chunkKey: `week:${input.chunkKey}` }, clanId);
     }
+    if (!dayChunkAdded && !weekChunkAdded) this.markDirty();
     if (biomeAddedDay) this.applyEvent({ eventId: `biome:${dayId}:${input.biome}`, playerId, metric: 'unique_biomes_visited', amount: 1, biome: input.biome }, clanId);
     if (biomeAddedWeek) this.applyEvent({ eventId: `biomew:${weekId}:${input.biome}`, playerId, metric: 'unique_biomes_visited', amount: 1, biome: `week:${input.biome}` }, clanId);
     if (dimensionAdded) this.applyEvent({ eventId: `dim:${dayId}:${input.dimension}`, playerId, metric: 'dimension_visits', amount: 1, dimension: input.dimension }, clanId);
@@ -605,7 +612,14 @@ export class ClanProgressionEngine {
   }
 
   debitTreasury(clanId: string, icon: ClanIconId, amount: number, type: ClanLedgerEntry['type'], transactionId: string, actorPlayerId?: string): boolean {
-    if (this.file.ledger.some((row) => row.transactionId === transactionId)) return true;
+    const existing = this.file.ledger.find((row) => row.transactionId === transactionId);
+    if (existing) {
+      return existing.clanId === clanId
+        && existing.type === type
+        && existing.amount === -amount
+        && (existing.actorPlayerId ?? undefined) === (actorPlayerId ?? undefined);
+    }
+    if (!Number.isInteger(amount) || amount <= 0) return false;
     const progress = this.progressOf(clanId, icon);
     if (progress.treasuryBalance < amount) return false;
     progress.treasuryBalance -= amount;
@@ -622,8 +636,20 @@ export class ClanProgressionEngine {
     return true;
   }
 
+  ledgerEntry(transactionId: string): ClanLedgerEntry | undefined {
+    return this.file.ledger.find((row) => row.transactionId === transactionId);
+  }
+
   restoreClan(clanId: string, icon: ClanIconId, actorPlayerId: string, requestId: string, activeMemberCount: number): { ok: true } | { ok: false; error: string } {
     const progress = this.progressOf(clanId, icon);
+    const existing = this.ledgerEntry(requestId);
+    if (existing) {
+      const fee = clanRestorationFee(progress.level, activeMemberCount);
+      if (existing.clanId === clanId && existing.type === 'inactive_restoration' && existing.amount === -fee && existing.actorPlayerId === actorPlayerId) {
+        return { ok: true };
+      }
+      return { ok: false, error: 'Этот идентификатор запроса уже использован другой операцией.' };
+    }
     if (progress.status !== 'inactive') return { ok: false, error: 'Клан не находится в неактивном статусе.' };
     const fee = clanRestorationFee(progress.level, activeMemberCount);
     if (!this.debitTreasury(clanId, icon, fee, 'inactive_restoration', requestId, actorPlayerId)) {
@@ -665,6 +691,16 @@ export class ClanProgressionEngine {
       return { ok: false, error: 'Это знамя ещё не открыто.' };
     }
     if (progress.bannerDesignId === designId) return { ok: true, charged: 0 };
+    const existing = this.ledgerEntry(requestId);
+    if (existing) {
+      if (existing.clanId === clanId && existing.type === 'banner_change' && existing.amount === -CLAN_BANNER_CHANGE_COST && existing.actorPlayerId === actorPlayerId) {
+        progress.bannerDesignId = designId;
+        if (progress.banner) progress.banner = { ...progress.banner, designId };
+        this.persist();
+        return { ok: true, charged: 0 };
+      }
+      return { ok: false, error: 'Этот идентификатор запроса уже использован другой операцией.' };
+    }
     const first = !progress.bannerDesignId;
     if (!first) {
       if (!this.debitTreasury(clanId, icon, CLAN_BANNER_CHANGE_COST, 'banner_change', requestId, actorPlayerId)) {
@@ -722,6 +758,9 @@ export class ClanProgressionEngine {
     const missed = clanWeekKeysBetween(progress.lastProcessedWeekKey, currentWeek);
     for (const finishedWeek of missed) {
       this.closeWeek(progress, clanId, memberIds, finishedWeek);
+      progress.weekLevelSnapshot = progress.level;
+      progress.lastProcessedWeekKey = nextClanWeekKey(finishedWeek);
+      this.persist();
     }
     progress.lastProcessedWeekKey = currentWeek;
     progress.weekKey = currentWeek;
@@ -737,11 +776,11 @@ export class ClanProgressionEngine {
     if (progress.lastMaintenance?.weekKey === finishedWeek) return;
     const activeMemberCount = memberIds.filter((id) => this.isActiveMember(id, finishedWeek)).length;
     const requiredFee = clanWeeklyMaintenance(progress.weekLevelSnapshot || progress.level, activeMemberCount);
-    const paid = requiredFee === 0
+    let paid = requiredFee === 0
       ? activeMemberCount > 0
       : progress.treasuryBalance >= requiredFee;
     if (requiredFee > 0 && progress.treasuryBalance >= requiredFee) {
-      this.debitTreasury(clanId, progress.appearance.emblemIcon, requiredFee, 'weekly_maintenance', `maint:${clanId}:${finishedWeek}`);
+      paid = this.debitTreasury(clanId, progress.appearance.emblemIcon, requiredFee, 'weekly_maintenance', `maint:${clanId}:${finishedWeek}`);
     }
     if (paid) {
       progress.delinquencyWeeks = 0;

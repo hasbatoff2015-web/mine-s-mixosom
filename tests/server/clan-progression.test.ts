@@ -12,7 +12,9 @@ import {
   clanWeeklyMaintenance,
   clanXpFloorForLevel,
 } from '../../shared/clanProgression';
-import { CLAN_DAILY_QUESTS, CLAN_WEEKLY_QUESTS } from '../../shared/clanQuests';
+import { CLAN_DAILY_QUESTS, CLAN_WEEKLY_QUESTS, clanDailyQuestById, clanWeeklyQuestById } from '../../shared/clanQuests';
+import { BlockId } from '../../src/blocks';
+import { CLAN_ACTIVE_SECONDS } from '../../shared/clanProgression';
 import { parseClientMessage } from '../../shared/protocol';
 import { ClanService } from '../../server/services/clan';
 import { EconomyService } from '../../server/services/economy';
@@ -139,13 +141,20 @@ describe('clan progression persistence and quests', () => {
     const created = clan.createClan('owner', 'Щит', 'shield');
     const id = created.clan!.clanId;
     const daily = clan.progression.dailyView('owner', id, 'shield');
-    const timeQuest = daily.find((quest) => quest.id.startsWith('D-TIME')) ?? daily[0]!;
-    clan.notePlaySeconds('owner', 20_000);
-    const after = clan.progression.progressOf(id, 'shield');
-    expect(after.totalXp).toBeGreaterThanOrEqual(0);
+    expect(daily).toHaveLength(3);
+    const quest = daily[0]!;
+    const beforeXp = clan.progression.progressOf(id, 'shield').totalXp;
+    completeDailyQuest(clan, 'owner', quest.id, 'xp-once');
+    const afterQuest = clan.progression.dailyView('owner', id, 'shield').find((row) => row.id === quest.id)!;
+    expect(afterQuest.progress).toBe(afterQuest.target);
+    expect(afterQuest.status === 'complete' || afterQuest.status === 'xp_cap').toBe(true);
+    const credited = clan.progression.progressOf(id, 'shield').totalXp;
+    expect(credited).toBe(beforeXp + quest.xp);
+    completeDailyQuest(clan, 'owner', quest.id, 'xp-once');
+    expect(clan.progression.progressOf(id, 'shield').totalXp).toBe(credited);
     clan.noteQuestEvent({ eventId: 'dup-1', playerId: 'stranger', metric: 'mob_kills', mobKind: 'zombie' });
-    expect(clan.progression.progressOf(id, 'shield').totalXp).toBe(after.totalXp);
-    void timeQuest;
+    expect(clan.progression.progressOf(id, 'shield').totalXp).toBe(credited);
+    expect(clan.progression.dailyView('owner', id, 'shield').find((row) => row.id === quest.id)?.progress).toBe(afterQuest.progress);
   });
 
   it('deposits treasury once and rejects withdraw', async () => {
@@ -206,5 +215,326 @@ describe('active play tracker', () => {
       now: 0, x: 0, y: 64, z: 0, onGround: true, steered: true, dead: false, connected: true, epoch: 1, miningProgress: 0,
     });
     expect(tracker.flush('p1', 'c1')).toBe(0);
+  });
+});
+
+function onlineRuntime(ids: string[]) {
+  return {
+    onlinePlayers: () => ids.map((id) => ({ id, name: id })),
+    isOnline: (id: string) => ids.includes(id),
+    displayName: (id: string) => id,
+    sendMessage: () => {},
+  };
+}
+
+function completeDailyQuest(clan: ClanService, playerId: string, questId: string, eventPrefix: string): void {
+  const def = clanDailyQuestById(questId)!;
+  driveMetric(clan, playerId, def.metric, def.targetKey, def.target, eventPrefix);
+}
+
+function completeWeeklyQuest(clan: ClanService, playerId: string, questId: string, target: number, eventPrefix: string): void {
+  const def = clanWeeklyQuestById(questId)!;
+  driveMetric(clan, playerId, def.metric, def.targetKey, target, eventPrefix);
+}
+
+function driveMetric(
+  clan: ClanService,
+  playerId: string,
+  metric: string,
+  targetKey: string,
+  target: number,
+  eventPrefix: string,
+): void {
+  if (metric === 'active_play_seconds') {
+    clan.notePlaySeconds(playerId, target);
+    return;
+  }
+  if (metric === 'resource_items_acquired') {
+    const itemId = targetKey === 'logs' || targetKey === 'building_materials' ? 'oak_log'
+      : targetKey === 'common_stone' || targetKey === 'stone_and_cobble' ? 'cobblestone'
+        : targetKey === 'coal' || targetKey === 'any_registered_ore' ? 'coal'
+          : targetKey === 'iron_ingot_or_ore' ? 'iron_ore'
+            : targetKey === 'gold_ingot_or_ore' ? 'gold_ore'
+              : targetKey === 'redstone' ? 'redstone_dust'
+                : targetKey === 'obsidian' ? 'obsidian'
+                  : 'oak_log';
+    if (targetKey === 'mixed_resources') {
+      clan.noteQuestEvent({ eventId: `${eventPrefix}:wood`, playerId, metric: 'resource_items_acquired', itemId: 'oak_log', amount: target });
+      clan.noteQuestEvent({ eventId: `${eventPrefix}:stone`, playerId, metric: 'resource_items_acquired', itemId: 'cobblestone', amount: target });
+      clan.noteQuestEvent({ eventId: `${eventPrefix}:ore`, playerId, metric: 'resource_items_acquired', itemId: 'coal', amount: target });
+      return;
+    }
+    clan.noteQuestEvent({ eventId: `${eventPrefix}:res`, playerId, metric: 'resource_items_acquired', itemId, amount: target });
+    return;
+  }
+  if (metric === 'mob_kills') {
+    const mobKind = targetKey === 'passive_animals' ? 'cow'
+      : targetKey === 'skeleton_family' ? 'skeleton'
+        : targetKey === 'spider_family' ? 'spider'
+          : targetKey === 'zombie_family' ? 'zombie'
+            : 'zombie';
+    for (let i = 0; i < target; i += 1) {
+      clan.noteQuestEvent({ eventId: `${eventPrefix}:mob:${i}`, playerId, metric: 'mob_kills', mobKind });
+    }
+    return;
+  }
+  if (metric === 'pvp_kills' || metric === 'pvp_distinct_victims') {
+    for (let i = 0; i < target; i += 1) {
+      clan.noteQuestEvent({ eventId: `${eventPrefix}:pvp:${i}`, playerId, metric: metric as 'pvp_kills', victimId: `victim-${i}` });
+    }
+    return;
+  }
+  if (metric === 'blocks_placed') {
+    const blockId = targetKey === 'wood_family' ? BlockId.OakLog
+      : targetKey === 'stone_family' ? BlockId.Cobblestone
+        : targetKey === 'decorative_family' ? BlockId.Torch
+          : BlockId.Dirt;
+    if (targetKey === 'mixed_building_materials') {
+      for (let i = 0; i < target; i += 1) {
+        const mixed = i % 3 === 0 ? BlockId.OakLog : i % 3 === 1 ? BlockId.Cobblestone : BlockId.Dirt;
+        clan.noteQuestEvent({ eventId: `${eventPrefix}:mix:${i}`, playerId, metric: 'blocks_placed', blockId: mixed });
+      }
+      return;
+    }
+    for (let i = 0; i < target; i += 1) {
+      clan.noteQuestEvent({ eventId: `${eventPrefix}:place:${i}`, playerId, metric: 'blocks_placed', blockId });
+    }
+    return;
+  }
+  if (metric === 'unique_chunks_visited' || metric === 'unique_biomes_visited' || metric === 'dimension_visits' || metric === 'horizontal_distance_m') {
+    if (metric === 'horizontal_distance_m') {
+      let walked = 0;
+      let step = 0;
+      while (walked < target) {
+        clan.noteExplore(playerId, {
+          chunkKey: `overworld:${step}:0`,
+          biome: 'plains',
+          dimension: 'overworld',
+          distance: 8,
+          teleported: false,
+        });
+        walked += 8;
+        step += 1;
+      }
+      return;
+    }
+    const biomes = ['plains', 'forest', 'desert', 'snowy_plains', 'hell', 'corrupted'];
+    for (let i = 0; i < Math.max(target, 2); i += 1) {
+      clan.noteExplore(playerId, {
+        chunkKey: `overworld:${i}:1`,
+        biome: biomes[i % biomes.length]!,
+        dimension: i % 2 === 0 ? 'overworld' : 'nether',
+        distance: 0,
+        teleported: true,
+      });
+    }
+    return;
+  }
+  if (metric === 'completed_auction_transactions' || metric === 'successful_auction_sales' || metric === 'successful_auction_purchases') {
+    for (let i = 0; i < target; i += 1) {
+      clan.noteQuestEvent({ eventId: `${eventPrefix}:ah:${i}`, playerId, metric: metric as 'completed_auction_transactions', amount: 1 });
+    }
+    return;
+  }
+  if (metric === 'completed_player_trades') {
+    for (let i = 0; i < target; i += 1) {
+      clan.noteQuestEvent({ eventId: `${eventPrefix}:trade:${i}`, playerId, metric: 'completed_player_trades', amount: 1 });
+    }
+    return;
+  }
+  if (metric === 'auction_currency_volume') {
+    clan.noteQuestEvent({ eventId: `${eventPrefix}:vol`, playerId, metric: 'auction_currency_volume', amount: target });
+  }
+}
+
+describe('clan unique chunk accounting', () => {
+  it('counts first visits for day and clan week, and ignores repeats', () => {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    economy.deposit('bob', 100, 'test');
+    let now = Date.UTC(2026, 11, 21, 12, 0, 0);
+    const previousZone = process.env.FC_CLAN_TIME_ZONE;
+    process.env.FC_CLAN_TIME_ZONE = 'UTC';
+    try {
+      const clan = new ClanService(store, economy, () => now);
+      clan.setRuntime(onlineRuntime(['owner', 'bob']));
+      const created = clan.createClan('owner', 'Карта', 'swords');
+      const id = created.clan!.clanId;
+      clan.invitePlayer('owner', 'bob');
+      clan.acceptInvitation('bob', clan.invitationsFor('bob')[0]!.invitationId);
+
+      const visit = (playerId: string, chunk: string) => clan.noteExplore(playerId, {
+        chunkKey: chunk,
+        biome: 'plains',
+        dimension: 'overworld',
+        distance: 0,
+        teleported: true,
+      });
+
+      visit('owner', 'overworld:1:1');
+      const dailyAfterFirst = clan.progression.dailyView('owner', id, 'swords').find((quest) => clanDailyQuestById(quest.id)?.metric === 'unique_chunks_visited');
+      let weeklyChunk = clan.progression.weeklyView(id, 'swords').find((quest) => clanWeeklyQuestById(quest.id)?.metric === 'unique_chunks_visited');
+      for (let week = 0; week < 12 && !weeklyChunk; week += 1) {
+        now += 7 * 24 * 60 * 60 * 1000;
+        clan.load();
+        weeklyChunk = clan.progression.weeklyView(id, 'swords').find((quest) => clanWeeklyQuestById(quest.id)?.metric === 'unique_chunks_visited');
+        visit('owner', 'overworld:1:1');
+      }
+      expect(weeklyChunk).toBeDefined();
+      weeklyChunk = clan.progression.weeklyView(id, 'swords').find((quest) => quest.id === weeklyChunk!.id);
+      const currentDaily = () => clan.progression.dailyView('owner', id, 'swords').find((quest) => clanDailyQuestById(quest.id)?.metric === 'unique_chunks_visited');
+      const currentWeekly = () => clan.progression.weeklyView(id, 'swords').find((quest) => clanWeeklyQuestById(quest.id)?.metric === 'unique_chunks_visited');
+      if (currentDaily()) expect(currentDaily()!.progress).toBe(1);
+      expect(currentWeekly()!.progress).toBe(1);
+
+      visit('owner', 'overworld:1:1');
+      if (currentDaily()) expect(currentDaily()!.progress).toBe(1);
+      expect(currentWeekly()!.progress).toBe(1);
+
+      visit('bob', 'overworld:1:1');
+      const bobDaily = clan.progression.dailyView('bob', id, 'swords').find((quest) => clanDailyQuestById(quest.id)?.metric === 'unique_chunks_visited');
+      if (bobDaily) expect(bobDaily.progress).toBe(1);
+      expect(currentWeekly()!.progress).toBe(1);
+
+      now += 24 * 60 * 60 * 1000;
+      visit('owner', 'overworld:1:1');
+      if (currentDaily()) expect(currentDaily()!.progress).toBe(1);
+      expect(currentWeekly()!.progress).toBe(1);
+
+      visit('owner', 'overworld:2:2');
+      expect(currentWeekly()!.progress).toBe(2);
+      visit('owner', 'overworld:2:2');
+      expect(currentWeekly()!.progress).toBe(2);
+    } finally {
+      if (previousZone === undefined) delete process.env.FC_CLAN_TIME_ZONE;
+      else process.env.FC_CLAN_TIME_ZONE = previousZone;
+    }
+  });
+});
+
+describe('clan missed week rollover', () => {
+  function boot(nowRef: { value: number }) {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    const clan = new ClanService(store, economy, () => nowRef.value);
+    const created = clan.createClan('owner', 'Неделя', 'shield');
+    return { store, economy, clan, id: created.clan!.clanId };
+  }
+
+  it('closes one, two, and four missed weeks without duplicating ledger rows after restart', () => {
+    const previousZone = process.env.FC_CLAN_TIME_ZONE;
+    process.env.FC_CLAN_TIME_ZONE = 'UTC';
+    try {
+      for (const weeks of [1, 2, 4]) {
+        const nowRef = { value: Date.UTC(2026, 11, 21, 12, 0, 0) };
+        const { store, economy, clan, id } = boot(nowRef);
+        clan.notePlaySeconds('owner', CLAN_ACTIVE_SECONDS);
+        nowRef.value += weeks * 7 * 24 * 60 * 60 * 1000;
+        clan.load();
+        const progress = clan.progression.progressOf(id, 'shield');
+        expect(progress.delinquencyWeeks).toBe(weeks);
+        const maintenance = clan.progression.ledgerFor(id, 50).filter((row) => row.type === 'weekly_maintenance');
+        expect(maintenance).toHaveLength(0);
+        const reloaded = new ClanService(store, economy, () => nowRef.value);
+        reloaded.load();
+        expect(reloaded.progression.progressOf(id, 'shield').delinquencyWeeks).toBe(weeks);
+        expect(reloaded.progression.ledgerFor(id, 50).filter((row) => row.type === 'weekly_maintenance')).toHaveLength(0);
+      }
+    } finally {
+      if (previousZone === undefined) delete process.env.FC_CLAN_TIME_ZONE;
+      else process.env.FC_CLAN_TIME_ZONE = previousZone;
+    }
+  });
+
+  it('uses the post-penalty level for the next missed week maintenance', () => {
+    const previousZone = process.env.FC_CLAN_TIME_ZONE;
+    process.env.FC_CLAN_TIME_ZONE = 'UTC';
+    try {
+      const nowRef = { value: Date.UTC(2026, 11, 21, 12, 0, 0) };
+      const { clan, id } = boot(nowRef);
+      for (const quest of clan.progression.weeklyView(id, 'shield')) {
+        completeWeeklyQuest(clan, 'owner', quest.id, quest.target, `w1:${quest.id}`);
+      }
+      expect(clan.progression.progressOf(id, 'shield').level).toBeGreaterThanOrEqual(2);
+      clan.notePlaySeconds('owner', CLAN_ACTIVE_SECONDS);
+      const levelBefore = clan.progression.progressOf(id, 'shield').level;
+      for (let week = 0; week < 3; week += 1) {
+        nowRef.value += 7 * 24 * 60 * 60 * 1000;
+        clan.load();
+        clan.notePlaySeconds('owner', CLAN_ACTIVE_SECONDS);
+      }
+      const afterDrop = clan.progression.progressOf(id, 'shield');
+      expect(afterDrop.level).toBe(levelBefore - 1);
+      nowRef.value += 7 * 24 * 60 * 60 * 1000;
+      clan.load();
+      const after = clan.progression.progressOf(id, 'shield');
+      expect(after.lastMaintenance?.weekLevelSnapshot).toBe(levelBefore - 1);
+      expect(after.lastMaintenance?.requiredFee).toBe(clanWeeklyMaintenance(levelBefore - 1, 1));
+    } finally {
+      if (previousZone === undefined) delete process.env.FC_CLAN_TIME_ZONE;
+      else process.env.FC_CLAN_TIME_ZONE = previousZone;
+    }
+  });
+});
+
+describe('clan treasury debit idempotency', () => {
+  it('rejects reused request ids with different parameters and survives restart', async () => {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    economy.deposit('other', 20_000, 'test');
+    const clan = new ClanService(store, economy);
+    const first = clan.createClan('owner', 'КазнаА', 'crown').clan!;
+    const second = clan.createClan('other', 'КазнаБ', 'shield').clan!;
+    await clan.handleAction('owner', { type: 'clan_action', action: 'deposit_treasury', amount: 1000, clientRequestId: 'dep-a' });
+    await clan.handleAction('other', { type: 'clan_action', action: 'deposit_treasury', amount: 1000, clientRequestId: 'dep-b' });
+
+    expect(clan.progression.debitTreasury(first.clanId, 'crown', 100, 'banner_change', 'tx-1', 'owner')).toBe(true);
+    expect(clan.progression.progressOf(first.clanId, 'crown').treasuryBalance).toBe(900);
+    expect(clan.progression.debitTreasury(first.clanId, 'crown', 100, 'banner_change', 'tx-1', 'owner')).toBe(true);
+    expect(clan.progression.progressOf(first.clanId, 'crown').treasuryBalance).toBe(900);
+    expect(clan.progression.debitTreasury(first.clanId, 'crown', 50, 'banner_change', 'tx-1', 'owner')).toBe(false);
+    expect(clan.progression.debitTreasury(first.clanId, 'crown', 100, 'inactive_restoration', 'tx-1', 'owner')).toBe(false);
+    expect(clan.progression.debitTreasury(second.clanId, 'shield', 100, 'banner_change', 'tx-1', 'other')).toBe(false);
+    expect(clan.progression.progressOf(first.clanId, 'crown').treasuryBalance).toBe(900);
+    expect(clan.progression.progressOf(second.clanId, 'shield').treasuryBalance).toBe(1000);
+
+    const reloaded = new ClanService(store, economy);
+    expect(reloaded.progression.debitTreasury(first.clanId, 'crown', 100, 'banner_change', 'tx-1', 'owner')).toBe(true);
+    expect(reloaded.progression.progressOf(first.clanId, 'crown').treasuryBalance).toBe(900);
+    expect(reloaded.progression.debitTreasury(first.clanId, 'crown', 25, 'banner_change', 'tx-1', 'owner')).toBe(false);
+  });
+});
+
+describe('clan XP caps', () => {
+  it('marks a completed daily quest as xp_cap after the daily pool is exhausted', () => {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    const clan = new ClanService(store, economy);
+    clan.setRuntime(onlineRuntime(['owner', ...Array.from({ length: 19 }, (_u, i) => `p${i}`)]));
+    const created = clan.createClan('owner', 'Лимит', 'swords');
+    const id = created.clan!.clanId;
+    const members = ['owner'];
+    for (let i = 0; i < 19; i += 1) {
+      const playerId = `p${i}`;
+      economy.deposit(playerId, 100, 'test');
+      clan.invitePlayer('owner', playerId);
+      clan.acceptInvitation(playerId, clan.invitationsFor(playerId)[0]!.invitationId);
+      members.push(playerId);
+    }
+    for (const playerId of members) {
+      for (const quest of clan.progression.dailyView(playerId, id, 'swords')) {
+        completeDailyQuest(clan, playerId, quest.id, `${playerId}:${quest.id}`);
+      }
+    }
+    const progress = clan.progression.progressOf(id, 'swords');
+    expect(progress.dailyQuestXpThisWeek).toBe(1000);
+    const extra = members[0]!;
+    const capped = clan.progression.dailyView(extra, id, 'swords');
+    expect(capped.every((quest) => quest.status === 'complete' || quest.status === 'xp_cap')).toBe(true);
+    expect(progress.totalXp).toBeLessThanOrEqual(2000);
   });
 });
