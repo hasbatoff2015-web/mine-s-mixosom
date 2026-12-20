@@ -358,6 +358,12 @@ export interface HudState {
   playInfo?: string;
   /** Active mega zombie. Null hides the bar. Omitted updates leave the previous bar. */
   boss?: { readonly health: number; readonly maxHealth: number } | null;
+  /** Event chest countdown. Shown only when the boss bar is hidden. */
+  eventChest?: {
+    readonly phase: 'warning' | 'locked';
+    readonly label: string;
+    readonly progress: number;
+  } | null;
 }
 
 export interface InventoryContext {
@@ -532,6 +538,7 @@ export class GameUI {
   private pvpShownSeconds = -1;
   private heartsHtml = '';
   private bossBar?: HTMLElement;
+  private bossName?: HTMLElement;
   private bossFill?: HTMLElement;
   private bossPercent?: HTMLElement;
   private bossKey = '';
@@ -663,6 +670,7 @@ export class GameUI {
     this.portalCountdown = this.root.querySelector('#portal-countdown')!;
     this.hearts = this.root.querySelector('.hearts')!;
     this.bossBar = this.root.querySelector('#boss-bar') ?? undefined;
+    this.bossName = this.root.querySelector('#boss-bar .boss-bar-name') ?? undefined;
     this.bossFill = this.root.querySelector('#boss-bar .boss-bar-track > span') ?? undefined;
     this.bossPercent = this.root.querySelector('#boss-bar .boss-bar-percent') ?? undefined;
     this.hunger = this.root.querySelector('.hunger')!;
@@ -1520,26 +1528,45 @@ export class GameUI {
     this.pointerLockFallback.onclick = null;
   }
 
-  private renderBossBar(boss: { readonly health: number; readonly maxHealth: number } | null): void {
+  private renderBossBar(
+    boss: { readonly health: number; readonly maxHealth: number } | null,
+    eventChest: HudState['eventChest'] = null,
+  ): void {
     const bar = this.bossBar;
     const fill = this.bossFill;
     const percent = this.bossPercent;
+    const name = this.bossName;
     if (!bar || !fill || !percent) return;
-    if (!boss || boss.maxHealth <= 0) {
-      if (this.bossKey !== 'hidden') {
-        this.bossKey = 'hidden';
-        bar.classList.add('hidden');
-      }
+    if (boss && boss.maxHealth > 0) {
+      const ratio = Math.max(0, Math.min(1, boss.health / boss.maxHealth));
+      const shown = Math.round(ratio * 100);
+      const key = `boss:${shown}:${ratio.toFixed(4)}`;
+      if (key === this.bossKey) return;
+      this.bossKey = key;
+      bar.classList.remove('hidden', 'event-warning', 'event-locked');
+      if (name) name.textContent = 'ТИТАНОВЫЙ МУТАНТ';
+      fill.style.width = `${(ratio * 100).toFixed(2)}%`;
+      percent.textContent = `${shown}%`;
       return;
     }
-    const ratio = Math.max(0, Math.min(1, boss.health / boss.maxHealth));
-    const shown = Math.round(ratio * 100);
-    const key = `${shown}:${ratio.toFixed(4)}`;
-    if (key === this.bossKey) return;
-    this.bossKey = key;
-    bar.classList.remove('hidden');
-    fill.style.width = `${(ratio * 100).toFixed(2)}%`;
-    percent.textContent = `${shown}%`;
+    if (eventChest) {
+      const ratio = Math.max(0, Math.min(1, eventChest.progress));
+      const shown = Math.round(ratio * 100);
+      const key = `chest:${eventChest.phase}:${eventChest.label}:${shown}:${ratio.toFixed(4)}`;
+      if (key === this.bossKey) return;
+      this.bossKey = key;
+      bar.classList.remove('hidden', 'event-warning', 'event-locked');
+      bar.classList.add(eventChest.phase === 'warning' ? 'event-warning' : 'event-locked');
+      if (name) name.textContent = eventChest.label;
+      fill.style.width = `${(ratio * 100).toFixed(2)}%`;
+      percent.textContent = `${shown}%`;
+      return;
+    }
+    if (this.bossKey !== 'hidden') {
+      this.bossKey = 'hidden';
+      bar.classList.add('hidden');
+      bar.classList.remove('event-warning', 'event-locked');
+    }
   }
 
   updateHud(state: HudState): void {
@@ -1563,7 +1590,9 @@ export class GameUI {
       this.selectedItemText = selectedItemText;
       this.selectedItem.textContent = selectedItemText;
     }
-    if (state.boss !== undefined) this.renderBossBar(state.boss);
+    if (state.boss !== undefined || state.eventChest !== undefined) {
+      this.renderBossBar(state.boss ?? null, state.eventChest ?? null);
+    }
     const heartsHtml = [
       ...heartHudIcons(state.health).icons.map((icon) => this.heartIconHtml(icon)),
       ...absorptionHudIcons(state.absorption ?? 0).icons.map((icon) => this.absorptionHeartIconHtml(icon)),

@@ -1,5 +1,13 @@
 # Тестирование
 
+## 2026-12-21 Event chest bar
+
+```text
+npx vitest run tests/event-chest-bar.test.ts tests/server/world-events.test.ts tests/server/world-events-plugin.test.ts
+```
+
+Бар скрыт без точки `/events bar`. После предупреждения снимок `warning`, после спавна `locked` с координатами сундука, после открытия `null`. Обычный игрок не может задать точку.
+
 ## 2026-10-25 Seller mode on buyer NPCs
 
 ```text
