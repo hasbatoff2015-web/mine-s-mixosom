@@ -50,6 +50,42 @@ const standard = {
   ],
 };
 
+// Facets use the same cuts and dimensions as the standard set. The visor,
+// shoulders and breastplate catch the light along a common diagonal.
+const ruby = {
+  ...standard,
+  visor: [
+    '6666666666555555', '4777655544555444', '4666554445555443', '3555444555544433',
+    '3433335445333333', '34....3333....43', '43............34', '4..............4',
+    '2..............2', '................', '................', '................',
+  ],
+  temple: [
+    '5555555555555444', '6666555444444333', '4655544444443333', '4555444444433333',
+    '4554444444333444', '4444444433344443', '3333444333444433', '3333333344443333',
+    '2222333333333333', '....222233333333', '........22223333', '............2222',
+  ],
+  chest: [
+    '6666........6666', '67661......16554', '667661....165544', '6766561..1655443',
+    '6655556116555443', '5555555665554433', '4555555555544334', '4455555554443344',
+    '3444555444334443', '3344444443344453', '4333444333445553', '4433333344555543',
+    '3444334455555443', '3444445555544433', '3444555554444333', '3345555444433332',
+    '3344444443333332', '2334444333333222', '2223333333322222', '2222222222222222',
+  ],
+  shoulder: [
+    '66666555', '67765554', '46555544', '45555443', '35554433',
+    '35444334', '34433444', '33333333', '22222222',
+  ],
+  thigh: [
+    '22222222', '34444443', '35555543', '35555443', '35554443', '35544443',
+    '35444433', '34444333', '34443343', '34433443', '34334443', '33444433',
+    '34444333', '34443332', '33333332', '22222222',
+  ],
+  shin: [
+    '66666555', '44444443', '35565443', '35655443', '35554433',
+    '35444334', '34433444', '33334443', '23333332', '11111111',
+  ],
+};
+
 const titanium = {
   visor: [
     '5655445665445565', '4565546776455654', '3454457887544543', '3343346776433433',
@@ -97,7 +133,7 @@ const save = (path, img) => writeFileSync(new URL(path, root), encodeRgbaPng(img
 function build(material, swatches) {
   const palette = swatches.split(' ').map(rgb => Buffer.from(rgb + 'ff', 'hex'));
   const heavy = material === 'titanium';
-  const art = heavy ? titanium : standard;
+  const art = heavy ? titanium : material === 'ruby' ? ruby : standard;
   const atlas = image(128, 64);
   const tiles = {};
   const pixel = (img, x, y, ink) => {
@@ -131,15 +167,18 @@ function build(material, swatches) {
       case 'strap': return 0;
       case 'back': {
         const step = y - Math.floor(i / 2);
+        if (material === 'ruby' && step >= 4 && step <= 8) return [5, 4, 3, 3, 4][step - 4];
         if (heavy && step >= 1 && step <= 5) return [5, 6, 4, 3, 2][step - 1];
         if (heavy && y > 9 && y < 17 && i > 1) return step % 5 === 0 ? 2 : 3;
         return y === 0 ? 5 : y > 16 || i === 0 ? 3 : 4;
       }
       case 'flank': return y === 19 ? 2 : y > 13 ? 3 : 4;
       case 'guard':
+        if (material === 'ruby' && i && x + y >= 9 && x + y < 12) return 3;
         if (heavy) return !i || y === 9 || y > 13 ? 2 : (y < 6 && i > 1) || y === 10 ? 4 : 3;
         return !i || y >= 13 ? 3 : 4;
       case 'boot':
+        if (material === 'ruby' && y > 1 && y < 6 && i > 0) return x + y < 6 ? 5 : 4;
         if (!y) return 5;
         if (y > 7) return 1;
         if (!i || (heavy && y === 1)) return 2;
