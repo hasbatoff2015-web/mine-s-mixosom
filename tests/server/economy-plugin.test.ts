@@ -8,7 +8,6 @@ import { ANARCHY_WORLD_SEED } from '../../src/world/import/anarchy';
 import { loadServerConfig } from '../../server/config';
 import { WorldInstance, type ConnectedSink } from '../../server/WorldInstance';
 import {
-  BLOCK_REWARDS,
   ECONOMY_INITIAL_BALANCE,
   ECONOMY_MAX_BALANCE,
   formatMegacoins,
@@ -167,7 +166,7 @@ describe('Economy plugin', () => {
     expect(chat(world, op, '/eco transactions Ada')[0]).toMatch(/История Ada/);
   });
 
-  it('rewards natural blocks and not player-placed or TNT-destroyed blocks', async () => {
+  it('pays nothing for natural, placed, ore, wood, or TNT-destroyed blocks', async () => {
     const world = await boot();
     const ada = join(world, 'Ada');
     const before = world.economy.getBalance(ada.player.id);
@@ -178,15 +177,10 @@ describe('Economy plugin', () => {
     breakNatural(world, ada, BlockId.OakLog);
     breakNatural(world, ada, BlockId.CoalOre);
     breakNatural(world, ada, BlockId.DiamondOre);
-    const expected = before
-      + BLOCK_REWARDS[BlockId.Stone]!
-      + BLOCK_REWARDS[BlockId.Dirt]!
-      + BLOCK_REWARDS[BlockId.Sand]!
-      + BLOCK_REWARDS[BlockId.Gravel]!
-      + BLOCK_REWARDS[BlockId.OakLog]!
-      + BLOCK_REWARDS[BlockId.CoalOre]!
-      + BLOCK_REWARDS[BlockId.DiamondOre]!;
-    expect(world.economy.getBalance(ada.player.id)).toBe(expected);
+    breakNatural(world, ada, BlockId.IronOre);
+    breakNatural(world, ada, BlockId.GoldOre);
+    breakNatural(world, ada, BlockId.RedstoneOre);
+    expect(world.economy.getBalance(ada.player.id)).toBe(before);
 
     const x = Math.floor(ada.player.controller.position.x) + 3;
     const y = Math.floor(ada.player.controller.position.y);
@@ -197,14 +191,17 @@ describe('Economy plugin', () => {
     world.events.emit('blockPlaced', { playerId: ada.player.id, x, y, z, blockId: BlockId.Stone });
     world.world.setBlock(x, y, z, BlockId.Stone);
     world.gameplay.breakBlock(ada.player, x, y, z);
-    expect(world.economy.getBalance(ada.player.id)).toBe(expected);
+    expect(world.economy.getBalance(ada.player.id)).toBe(before);
 
     world.world.setBlock(x, y + 1, z, BlockId.DiamondOre);
     world.events.emit('blockBroken', { x, y: y + 1, z, blockId: BlockId.DiamondOre });
-    expect(world.economy.getBalance(ada.player.id)).toBe(expected);
+    world.events.emit('blockBroken', {
+      playerId: ada.player.id, x, y: y + 1, z, blockId: BlockId.DiamondOre, rewardEventId: 'repeat-break',
+    });
+    expect(world.economy.getBalance(ada.player.id)).toBe(before);
   });
 
-  it('rewards AutoMine-generated blocks through the same EconomyService table', async () => {
+  it('pays nothing for AutoMine-generated blocks', async () => {
     const world = await boot();
     const op = join(world, 'Op');
     const volume = volumeFromCorners({ x: 4, y: 40, z: 4 }, { x: 4, y: 40, z: 4 });
@@ -217,7 +214,7 @@ describe('Economy plugin', () => {
     world.setGameMode(op.player, 'creative');
     const before = world.economy.getBalance(op.player.id);
     expect(world.gameplay.breakBlock(op.player, 4, 40, 4).ok).toBe(true);
-    expect(world.economy.getBalance(op.player.id)).toBe(before + BLOCK_REWARDS[BlockId.DiamondOre]!);
+    expect(world.economy.getBalance(op.player.id)).toBe(before);
   });
 
   it('rewards mob kills once and ignores unknown kinds', async () => {

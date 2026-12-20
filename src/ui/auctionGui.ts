@@ -1,5 +1,7 @@
 import type { ItemStack } from '../inventory';
 import type { AuctionScreenKind, ServerAuctionMessage } from '../../shared/protocol';
+import { auctionFee, auctionSellerPayout } from '../../shared/auctionFee';
+import { formatMegacoinAmount } from '../../shared/megacoins';
 
 export type AuctionBackParent = 'menu' | 'browse' | 'sell-pick' | 'mine';
 
@@ -55,8 +57,20 @@ export function auctionLogicalHeight(screen: string): number {
   if (screen === 'sell-pick') return 222;
   if (auctionMarketScreen(screen)) return 292;
   if (screen === 'manage') return 236;
-  if (screen === 'sell-confirm') return 204;
+  if (screen === 'sell-confirm') return 248;
+  if (screen === 'relist') return 260;
   return 218;
+}
+
+/** Live seller preview. Display only; the server recomputes the fee on sale. */
+export function auctionFeePreviewHtml(priceText: string, formatCoins: (value: number) => string = formatMegacoinAmount): string {
+  const price = /^\d+$/.test(priceText.trim()) ? Number(priceText.trim()) : NaN;
+  if (!Number.isInteger(price) || price <= 0) {
+    return `<div class="mc-ah-fee" data-ah-fee-preview>Комиссия 2%. Укажите цену, чтобы увидеть сумму к получению.</div>`;
+  }
+  const fee = auctionFee(price);
+  const payout = auctionSellerPayout(price);
+  return `<div class="mc-ah-fee" data-ah-fee-preview>Цена лота: ${formatCoins(price)} · комиссия 2%: ${formatCoins(fee)} · вы получите: ${formatCoins(payout)}</div>`;
 }
 
 export const AUCTION_CLAIM_HINT = 'Заберите этот предмет';

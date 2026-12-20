@@ -109,31 +109,28 @@ describe.skipIf(databaseUrl === '')('postgres gameplay economy', () => {
     expect((await megacoin.reconcile(ada)).matches).toBe(true);
   });
 
-  it('pays a block break once per source and again for a new break', async () => {
+  it('pays nothing for a block break and does not create a BLOCK_BREAK source', async () => {
     const first = randomUUID();
+    const before = money.getBalance(ada);
     const paid = await money.rewardBlockBreak(ada, BlockId.DiamondOre, {}, first);
-    expect(paid.ok).toBe(true);
-    expect(money.getBalance(ada)).toBe(125);
-    const again = await money.rewardBlockBreak(ada, BlockId.DiamondOre, {}, first);
-    expect(money.getBalance(ada)).toBe(125);
-    expect(again.replayed).toBe(true);
-    await money.rewardBlockBreak(ada, BlockId.DiamondOre, {}, randomUUID());
-    expect(money.getBalance(ada)).toBe(150);
-    expect(await money.rewardBlockBreak(ada, BlockId.DiamondOre, { placed: true }, randomUUID())).toMatchObject({ ok: false, amount: 0 });
-    expect(money.getBalance(ada)).toBe(150);
+    expect(paid).toMatchObject({ ok: false, amount: 0 });
+    expect(money.getBalance(ada)).toBe(before);
+    expect(await megacoin.findBySource('BLOCK_BREAK', first)).toBeNull();
+    await money.rewardBlockBreak(ada, BlockId.DiamondOre, { source: 'automine' }, randomUUID());
+    expect(money.getBalance(ada)).toBe(before);
   });
 
   it('pays mob economy UUIDs once and rejects runtime mob-N', async () => {
     const uuidA = randomUUID();
     const uuidB = randomUUID();
     expect((await money.rewardMobKill(ada, 'zombie', 'mob-1')).ok).toBe(false);
-    expect(money.getBalance(ada)).toBe(150);
+    expect(money.getBalance(ada)).toBe(100);
     expect((await money.rewardMobKill(ada, 'zombie', uuidA)).ok).toBe(true);
-    expect(money.getBalance(ada)).toBe(160);
+    expect(money.getBalance(ada)).toBe(110);
     expect((await money.rewardMobKill(ada, 'zombie', uuidA)).ok).toBe(false);
-    expect(money.getBalance(ada)).toBe(160);
+    expect(money.getBalance(ada)).toBe(110);
     expect((await money.rewardMobKill(ada, 'zombie', uuidB)).ok).toBe(true);
-    expect(money.getBalance(ada)).toBe(170);
+    expect(money.getBalance(ada)).toBe(120);
   });
 
   it('moves a PvP share in one transfer and does not pay the same death twice', async () => {
@@ -273,6 +270,9 @@ describe.skipIf(databaseUrl === '')('postgres gameplay economy', () => {
     const operation = await megacoin.findBySource('AUCTION_PURCHASE', listed.listing!.economySettlementId);
     expect(operation?.kind).toBe('TRANSFER');
     expect(operation?.legs).toHaveLength(2);
+    expect(operation?.legs[0]?.delta).toBe(-100);
+    expect(operation?.legs[1]?.delta).toBe(98);
+    expect(operation?.metadata).toMatchObject({ price: 100, fee: 2, sellerPayout: 98, destroyed: 2 });
     const listing = auction.getListing(listingId)!;
     listing.status = 'ACTIVE';
     const sameBuyer = new Inventory();

@@ -5,6 +5,7 @@ import {
   AUCTION_CLAIMABLE_CLASS,
   auctionClaimHint,
   auctionClaimableClass,
+  auctionFeePreviewHtml,
   auctionIconStack,
   clampAuctionAmount,
   isAuctionClaimableStatus,
@@ -81,5 +82,14 @@ describe('auction GUI helpers', () => {
     const expensive = splitAuctionTooltip('Зелье невидимости\nЦена: 100 000 000 Мегакоинов\nПродавец: Ada');
     expect(expensive.name).toBe('Зелье невидимости');
     expect(expensive.price).toBe('Цена: 100 000 000 Мегакоинов');
+  });
+
+  it('shows the 2% fee preview from the typed lot price', () => {
+    expect(auctionFeePreviewHtml('')).toContain('Комиссия 2%');
+    expect(auctionFeePreviewHtml('50')).toContain('комиссия 2%: 1');
+    expect(auctionFeePreviewHtml('50')).toContain('вы получите: 49');
+    expect(auctionFeePreviewHtml('1000')).toContain('комиссия 2%: 20');
+    expect(auctionFeePreviewHtml('1000')).toContain('вы получите: 980');
+    expect(auctionFeePreviewHtml('10')).toContain('комиссия 2%: 0');
   });
 });

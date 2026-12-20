@@ -2086,6 +2086,13 @@ textarea,
   margin: 0;
 }
 
+.mc-ah-fee {
+  margin: 0 0 calc(5px * var(--mc-ui-scale, 3));
+  color: var(--mc-text-secondary);
+  font-size: calc(6px * var(--mc-ui-scale, 3));
+  line-height: 1.25;
+}
+
 .mc-ah-search input,
 .mc-ah-field input {
   display: block;
@@ -3621,6 +3628,7 @@ textarea,
 
 .mc-ah-search,
 .mc-ah-field,
+.mc-ah-fee,
 .mc-menu-count,
 .mc-clan-count,
 .mc-clan-rank,

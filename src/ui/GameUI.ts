@@ -26,7 +26,7 @@ import { inventoryPaintMode, patchContainerDynamic, patchCreativeDynamic, CREATI
 import {
   CONTAINER_STRINGS,
 } from './containerStrings';
-import { auctionBackButtonHtml, auctionClaimableClass, auctionFormContext, auctionIconStack, auctionLogicalHeight, auctionLogicalWidth, auctionShowsBack, auctionSlotHint, clampAuctionAmount } from './auctionGui';
+import { auctionBackButtonHtml, auctionClaimableClass, auctionFeePreviewHtml, auctionFormContext, auctionIconStack, auctionLogicalHeight, auctionLogicalWidth, auctionShowsBack, auctionSlotHint, clampAuctionAmount } from './auctionGui';
 import { applyInterfaceScale, readLiveInterfaceField } from './interfaceScale';
 import {
   clanBalanceHtml,
@@ -4431,6 +4431,12 @@ export class GameUI {
     return amount.toLocaleString('ru-RU');
   }
 
+  private writeAuctionFeePreview(priceText: string): void {
+    const host = this.modal?.querySelector('[data-ah-fee-preview]');
+    if (!host) return;
+    host.outerHTML = auctionFeePreviewHtml(priceText, (value) => this.formatCoins(value));
+  }
+
   private auctionTabsHtml(state: ServerAuctionMessage, active: 'browse' | 'mine' | 'history'): string {
     const used = state.activeListingCount ?? 0;
     const limit = state.listingLimit && state.listingLimit > 0 ? state.listingLimit : '—';
@@ -4482,7 +4488,10 @@ export class GameUI {
       const kind = row.kind === 'sell' ? 'Продажа' : 'Покупка';
       const total = row.totalPrice ?? 0;
       const unit = formatAuctionUnitPrice(total, row.quantity ?? 1);
-      const detail = `${kind}\n${row.title}\n${unit} / шт · всего ${this.formatCoins(total)}\n${row.ago}`;
+      const feeLine = row.kind === 'sell' && row.fee !== undefined && row.sellerPayout !== undefined
+        ? `\nкомиссия ${this.formatCoins(row.fee)} · получено ${this.formatCoins(row.sellerPayout)}`
+        : '';
+      const detail = `${kind}\n${row.title}\n${unit} / шт · всего ${this.formatCoins(total)}${feeLine}\n${row.ago}`;
       const tone = row.kind === 'sell' ? 'is-sell' : 'is-buy';
       return `<div class="mc-ah-cell ${tone}" data-ah-detail="${this.escape(detail)}">${this.slotHtml(stack, `ah-hist-${index}`, false, detail, kind, 'auction')}</div>`;
     }).join('');
@@ -4575,6 +4584,7 @@ export class GameUI {
     this.writeAuctionMessage(state.message);
     const price = this.modal?.querySelector<HTMLInputElement>('[data-ah-price]');
     if (price) this.applyEchoValue(price, state.selected?.priceText ?? '', false);
+    this.writeAuctionFeePreview(price?.value ?? state.selected?.priceText ?? '');
   }
 
   private acceptAuctionView(state: ServerAuctionMessage): boolean {
@@ -4739,6 +4749,7 @@ export class GameUI {
         <label class="mc-ah-field">Цена за весь лот
           <input data-ah-price type="text" inputmode="numeric" maxlength="9" value="${this.escape(state.selected?.priceText ?? '')}" autocomplete="off" spellcheck="false" name="ah-price" />
         </label>
+        ${auctionFeePreviewHtml(state.selected?.priceText ?? '', (value) => this.formatCoins(value))}
         <div class="mc-ah-actions">
           <button type="button" class="mc-ah-btn" data-ah-action="create">ВЫСТАВИТЬ НА ПРОДАЖУ</button>
         </div>
@@ -4804,6 +4815,7 @@ export class GameUI {
         <label class="mc-ah-field">Новая цена за весь лот
           <input data-ah-price type="text" inputmode="numeric" maxlength="9" value="${this.escape(state.selected?.priceText ?? '')}" autocomplete="off" spellcheck="false" name="ah-price" />
         </label>
+        ${auctionFeePreviewHtml(state.selected?.priceText ?? '', (value) => this.formatCoins(value))}
         <div class="mc-ah-actions">
           <button type="button" class="mc-ah-btn" data-ah-action="confirm-relist">ВЫСТАВИТЬ НА ПРОДАЖУ</button>
         </div>
@@ -4860,6 +4872,7 @@ export class GameUI {
       const digits = price.value.replace(/[^\d]/g, '');
       if (price.value !== digits) price.value = digits;
       this.noteFieldSend(price, digits);
+      this.writeAuctionFeePreview(digits);
       this.auctionActions?.send({ type: 'auction_action', action: 'set_price', price: digits });
     });
     this.modal!.addEventListener('pointerover', (event) => {

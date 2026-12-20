@@ -86,6 +86,35 @@ export interface CurrencyPort {
     request?: EconomyCommandRequest,
     sourceId?: string,
   ): EconomyResult | Promise<EconomyResult>;
+  /**
+   * Auction sale. Buyer pays `price`. Seller receives `price - fee`.
+   * The fee is destroyed in the same atomic operation. `settle()` stays a
+   * full-amount transfer for other mechanics.
+   */
+  settleWithFee(
+    fromPlayerId: string,
+    toPlayerId: string,
+    price: number,
+    fee: number,
+    debitReason: string,
+    creditReason: string,
+    pairId?: string,
+    request?: EconomyCommandRequest,
+    sourceId?: string,
+  ): EconomyResult | Promise<EconomyResult>;
+  /**
+   * Reverse a completed auction sale. Seller returns the payout, buyer
+   * receives the original price, and the destroyed fee is restored.
+   */
+  refundWithFee(
+    sellerPlayerId: string,
+    buyerPlayerId: string,
+    price: number,
+    fee: number,
+    pairId?: string,
+    request?: EconomyCommandRequest,
+    sourceId?: string,
+  ): EconomyResult | Promise<EconomyResult>;
   setBalance(
     playerId: string,
     amount: number,

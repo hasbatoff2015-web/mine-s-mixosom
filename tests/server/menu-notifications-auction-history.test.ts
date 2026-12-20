@@ -156,8 +156,16 @@ describe('AuctionService deal history', () => {
       type: 'buy', itemId: 'diamond', quantity: 32, totalPrice: 12_000, timestamp: now,
     });
     const sellRow = auction.historyRows('seller')[0]!;
-    expect(sellRow.title).toBe(auctionHistoryTitle('sell', 32, displayNameFor('diamond', 'ru'), formatMegacoins(12_000)));
-    expect(sellRow.title).toBe('Вы продали 32 Алмаз за 12 000 Мегакоинов');
+    expect(sellRow.title).toBe(auctionHistoryTitle(
+      'sell',
+      32,
+      displayNameFor('diamond', 'ru'),
+      formatMegacoins(12_000),
+      { feeLabel: formatMegacoins(240), payoutLabel: formatMegacoins(11_760) },
+    ));
+    expect(sellRow.title).toBe('Вы продали 32 Алмаз за 12 000 Мегакоинов. Комиссия 240 Мегакоинов. Получено 11 760 Мегакоинов');
+    expect(sellRow.fee).toBe(240);
+    expect(sellRow.sellerPayout).toBe(11_760);
     expect(sellRow.ago).toBe('меньше часа назад');
     expect(auction.historyRows('buyer')[0]!.title).toBe('Вы купили 32 Алмаз за 12 000 Мегакоинов');
     expect(notifications.counts('seller').auction).toBe(1);
@@ -385,7 +393,7 @@ describe('menu unread notifications', () => {
     world.handleMenuAction(ada.player, { type: 'menu_action', action: 'auction_history' });
     const adaHistory = lastMenu(ada.sink);
     expect(adaHistory?.screen).toBe('auction-history');
-    expect(adaHistory?.auctionHistory?.[0]?.title).toBe('Вы продали 32 Алмаз за 12 000 Мегакоинов');
+    expect(adaHistory?.auctionHistory?.[0]?.title).toBe('Вы продали 32 Алмаз за 12 000 Мегакоинов. Комиссия 240 Мегакоинов. Получено 11 760 Мегакоинов');
     world.handleMenuAction(bob.player, { type: 'menu_action', action: 'open', screen: 'auction' });
     world.handleMenuAction(bob.player, { type: 'menu_action', action: 'auction_history' });
     expect(lastMenu(bob.sink)?.auctionHistory?.[0]?.title).toBe('Вы купили 32 Алмаз за 12 000 Мегакоинов');
