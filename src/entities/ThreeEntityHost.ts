@@ -34,10 +34,12 @@ import { applyCatVisualPose, applyWolfVisualPose } from './petPoses';
 import { PET_BEE_MODEL_SCALE } from './cosmeticPets';
 import { beeBodyPitch, beeBobOffset, beeLegRadians, beeWingRadians } from './beeVisual';
 import { MEGA_ZOMBIE_FOOT_LIFT, MEGA_ZOMBIE_MODEL_SCALE } from './megaZombie';
+import { TitanEffects, type TitanSoundPlayer } from './megaZombieVisual';
 import { applyMegaZombiePose } from './megaZombiePose';
 import { PRIMED_TNT_TEXTURE_KEY } from '../blocks/tnt';
 
 export interface ThreeEntityHostOptions {
+  readonly onBossSound?: TitanSoundPlayer;
   readonly itemVisuals?: ItemVisualFactory;
   readonly arrowVisuals?: ArrowVisualFactory;
   readonly ownsItemVisuals?: boolean;
@@ -112,12 +114,15 @@ export class ThreeEntityHost implements EntityHost {
   private tntGeometry?: THREE.BoxGeometry;
   private readonly tntMaps = new Map<string, THREE.Texture>();
   private readonly tntMaterials: THREE.Material[] = [];
+  private readonly onBossSound?: TitanSoundPlayer;
+  private readonly titans = new WeakMap<THREE.Object3D, TitanEffects>();
   private disposed = false;
 
   constructor(
     private readonly scene: THREE.Object3D,
     options: ThreeEntityHostOptions = {},
   ) {
+    this.onBossSound = options.onBossSound;
     this.providedItemVisuals = options.itemVisuals;
     this.ownsItemVisuals = options.ownsItemVisuals ?? options.itemVisuals === undefined;
     this.providedArrowVisuals = options.arrowVisuals;
@@ -173,6 +178,11 @@ export class ThreeEntityHost implements EntityHost {
     if (kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken'
       || kind === 'cat' || kind === 'wolf' || kind === 'pet_bee') {
       bindCentroidUVs(asObject3D(model.head!));
+    }
+    if (kind === 'mega_zombie') {
+      const head = asObject3D(model.head!);
+      bindCentroidUVs(head);
+      this.titans.set(asObject3D(model.root), new TitanEffects(head, asObject3D(model.parts.get('chest')!)));
     }
     if (kind === 'spider') bindSpiderEyeGlow(asObject3D(model.head!));
     if (kind === 'creeper') bindCrystalGlow(asObject3D(model.head!));
@@ -424,6 +434,8 @@ export class ThreeEntityHost implements EntityHost {
         child.geometry.dispose();
       }
     });
+    this.titans.get(object)?.dispose();
+    this.titans.delete(object);
     if (options?.materials) disposeOwnedEntityMaterials(object);
     object.removeFromParent();
   }
@@ -479,6 +491,7 @@ export class ThreeEntityHost implements EntityHost {
   }
 
   private syncMegaZombie(state: MobVisualState, visual: THREE.Object3D): EntityVisual | undefined {
+    this.titans.get(visual)?.update(state, this.onBossSound);
     const pose = applyMegaZombiePose(state.model.parts, state);
     const fallRadians = pose.fall * (80 * Math.PI / 180);
     visual.rotation.x = 0;
@@ -486,7 +499,8 @@ export class ThreeEntityHost implements EntityHost {
     visual.rotation.z = -fallRadians;
     visual.scale.setScalar(MEGA_ZOMBIE_MODEL_SCALE);
     const hurtJolt = state.state === 'hurt' ? Math.sin(state.stateSeconds * 45) * 0.06 : 0;
-    visual.position.set(state.x + hurtJolt + pose.shake, state.y + MEGA_ZOMBIE_FOOT_LIFT, state.z);
+    // Roll onto the pauldron instead of burying the lower arm below the floor.
+    visual.position.set(state.x + hurtJolt + pose.shake, state.y + MEGA_ZOMBIE_FOOT_LIFT + 1.36 * pose.fall, state.z);
     visual.userData.megaDeathTint = pose.tint;
     return this.syncFireOverlay(state, visual);
   }

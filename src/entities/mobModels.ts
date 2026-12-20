@@ -508,7 +508,7 @@ export function createMobModel(
     });
     const built = buildLegacyModel(visuals, `mob:${kind}`, definitions);
     if (
-      kind === 'skeleton' || kind === 'nether_skeleton' || kind === 'zombie' || kind === 'spider' || kind === 'pet_bee'
+      kind === 'skeleton' || kind === 'nether_skeleton' || kind === 'zombie' || kind === 'mega_zombie' || kind === 'spider' || kind === 'pet_bee'
       || kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken' || kind === 'wolf' || kind === 'cat'
     ) {
       for (const part of built.parts.values()) visuals.mergeRigidCuboids(part);

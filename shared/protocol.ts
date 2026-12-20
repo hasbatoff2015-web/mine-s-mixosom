@@ -281,6 +281,8 @@ export interface EntitySnapshot {
   readonly mobKind?: string;
   readonly health?: number;
   readonly maxHealth?: number;
+  readonly bossStrike?: number;
+  readonly bossStrikeAge?: number;
   readonly onFire?: boolean;
   readonly hurt?: boolean;
   readonly invisible?: boolean;

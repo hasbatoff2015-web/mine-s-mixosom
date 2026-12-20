@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { decodeScene, sceneEncoder } from '../shared/sceneFrame';
 import { describe, expect, it } from 'vitest';
 import { PlayerArrowManager } from '../src/combat/PlayerArrowManager';
 import {
@@ -21,10 +22,11 @@ import { VoxelWorld } from '../src/world/World';
 import { EventBus } from '../server/events';
 import { ServerGameplay } from '../server/gameplay';
 
-function clientSession(world: VoxelWorld) {
+function clientSession(world: VoxelWorld, sounds: string[] = []) {
   const scene = new THREE.Scene();
   const visuals = new ItemVisualFactory();
-  const mobs = new MobManager(scene, world, { automaticSpawning: false });
+  const host = createThreeEntityHost(scene, { onBossSound: event => sounds.push(event) });
+  const mobs = new MobManager(host, world, { automaticSpawning: false });
   return {
     scene,
     drops: new DroppedItemManager(scene, world, { visualFactory: visuals }),
@@ -37,6 +39,108 @@ function clientSession(world: VoxelWorld) {
 }
 
 describe('mega zombie replication', () => {
+  it('keeps alternating strikes and HP effects in sync across repeated scene frames', () => {
+    const world = new VoxelWorld('titan-effects');
+    const gameplay = new ServerGameplay(world, new EventBus());
+    const pos = new Vec3(4, 70, 4);
+    const boss = gameplay.mobs.spawn('mega_zombie', pos, { force: true, id: 'titan' })!;
+    const sounds: string[] = [];
+    const session = clientSession(world, sounds);
+    const send = () => {
+      const data = sceneEncoder(1)([], gameplay.snapshotsNear(pos));
+      const frame = decodeScene(JSON.parse(data))!;
+      applyEntitySnapshots(session, frame.snapshot.entities);
+      session.mobs.interpolateVisuals(1);
+    };
+    boss.health = 1200;
+    send();
+    expect(sounds).toEqual([]); // Joining mid-fight doesn't replay previous thresholds.
+    const remote = session.mobs.get(boss.id)!;
+    boss.state = 'attack';
+    boss.attackCooldownSeconds = boss.definition.attackCooldownSeconds - 0.19;
+    for (const strike of [1, 2]) {
+      boss.boss!.strikes = strike;
+      send();
+      send();
+      const parts = remote.model!.parts;
+      const arm1 = parts.get('arm1')!.rotation.x;
+      const arm2 = parts.get('arm2')!.rotation.x;
+      expect(arm1 > arm2).toBe(strike === 1);
+    }
+    expect(sounds).toEqual(['titan.strike', 'titan.strike']);
+    boss.health = 76;
+    send();
+    send();
+    session.mobs.tickRemoteVisuals(1.3);
+    send();
+    expect(sounds.slice(2)).toEqual(['titan.rage']);
+    boss.health = 75;
+    send();
+    send();
+    expect(sounds.slice(2)).toEqual(['titan.rage', 'titan.arc']);
+    boss.health = 0;
+    boss.state = 'die';
+    send();
+    send();
+    expect(sounds.slice(2)).toEqual(['titan.rage', 'titan.arc', 'titan.death']);
+    session.mobs.dispose();
+  });
+
+  it('vents once per decade, keeps overload latched and reuses the same particles locally', () => {
+    const sounds: string[] = [];
+    const session = clientSession(new VoxelWorld('titan-local'), sounds);
+    const mob = session.mobs.spawn('mega_zombie', new Vec3(4, 70, 4), { force: true })!;
+    const frame = (seconds: number, health: number) => {
+      mob.ageSeconds = seconds;
+      mob.health = health;
+      session.mobs.interpolateVisuals(1);
+    };
+    const pool = (mob.visual as THREE.Object3D).getObjectByProperty('isInstancedMesh', true) as THREE.InstancedMesh;
+    for (let n = 1; n <= 9; n++) {
+      const hp = 1500 - n * 150;
+      frame(n * 2, hp + 1);
+      expect(sounds).toHaveLength(n - 1);
+      frame(n * 2, hp);
+      frame(n * 2 + 0.5, hp);
+      expect(pool.visible).toBe(true);
+      frame(n * 2 + 1.25, hp);
+      expect(pool.visible).toBe(false);
+      frame(n * 2 + 1.4, hp + 10);
+      frame(n * 2 + 1.5, hp);
+      expect(sounds).toHaveLength(n);
+    }
+    expect(sounds).toEqual(Array(9).fill('titan.rage'));
+    frame(20, 75);
+    expect(pool.count).toBe(12);
+    frame(21.6, 90);
+    expect(sounds.slice(9)).toEqual(['titan.arc', 'titan.arc']);
+    frame(22, 0);
+    frame(23, 0);
+    expect(pool.visible).toBe(false);
+    expect(sounds.slice(11)).toEqual(['titan.death']);
+    session.mobs.dispose();
+  });
+
+  it('consumes skipped thresholds together and serializes separate hits during a vent', () => {
+    const sounds: string[] = [];
+    const session = clientSession(new VoxelWorld('titan-burst'), sounds);
+    const mob = session.mobs.spawn('mega_zombie', new Vec3(4, 70, 4), { force: true })!;
+    const frame = (seconds: number, health: number) => {
+      mob.ageSeconds = seconds;
+      mob.health = health;
+      session.mobs.interpolateVisuals(1);
+    };
+    frame(0, 600);
+    frame(0.1, 450);
+    frame(0.2, 300);
+    expect(sounds).toEqual(['titan.rage']);
+    frame(1.25, 300);
+    frame(2.5, 300);
+    frame(4, 300);
+    expect(sounds).toEqual(Array(3).fill('titan.rage'));
+    session.mobs.dispose();
+  });
+
   it('replicates spawn, health, fire, death, and a late join beyond interest radius', () => {
     const world = new VoxelWorld('mega-net');
     const gameplay = new ServerGameplay(world, new EventBus());

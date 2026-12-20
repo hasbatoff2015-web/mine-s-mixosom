@@ -68,6 +68,8 @@ export interface MobVisualState {
   readonly angry?: boolean;
   readonly health?: number;
   readonly maxHealth?: number;
+  readonly bossStrike?: number;
+  readonly bossStrikeAge?: number;
   fireOverlay?: EntityVisual;
 }
 

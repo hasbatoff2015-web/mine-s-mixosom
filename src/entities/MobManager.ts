@@ -694,7 +694,8 @@ export class MobManager {
         this.applyMobLight(mob);
       }
       const skeleton = mob.kind === 'skeleton' || mob.kind === 'nether_skeleton';
-      if (skeleton || mob.kind === 'creeper' || mob.kind === 'pet_creeper') mob.ageSeconds += delta;
+      if (skeleton || mob.boss || mob.kind === 'creeper' || mob.kind === 'pet_creeper') mob.ageSeconds += delta;
+      if (mob.boss) mob.attackCooldownSeconds = Math.max(0, mob.attackCooldownSeconds - delta);
       const speed = Math.hypot(mob.velocity.x, mob.velocity.z);
       mob.locomotionSpeed = mob.sitting ? 0 : speed;
       if (!mob.sitting && speed > 0.05) {
@@ -1747,6 +1748,7 @@ export class MobManager {
       if (mob.attackCooldownSeconds <= 0) {
         const focus = this.playerById.get(chosen.id);
         if (focus) this.emitPlayerDamage(mob, focus, mob.definition.attackDamage, 'melee', context);
+        runtime.strikes++;
         mob.attackCooldownSeconds = mob.definition.attackCooldownSeconds;
       }
       return;
@@ -2307,6 +2309,10 @@ export class MobManager {
       locomotionSpeed: mob.locomotionSpeed,
       state: mob.state,
       stateSeconds: mob.stateSeconds,
+      bossStrike: mob.boss?.strikes,
+      bossStrikeAge: mob.boss
+        ? Math.max(0, mob.definition.attackCooldownSeconds - mob.attackCooldownSeconds - FIXED_DT * (1 - alpha))
+        : undefined,
       deathSeconds: mobDeathVisualSeconds(
         mob.deathSeconds,
         alpha,

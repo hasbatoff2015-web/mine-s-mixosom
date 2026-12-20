@@ -94,6 +94,7 @@ export interface MegaZombieRuntime {
   configuredSpawn: ArenaPoint | null;
   revengePlayerId: string | null;
   revengeSeconds: number;
+  strikes: number;
   lastPlayerAttackerId: string | null;
   lastPlayerAttackerName: string | null;
 }
@@ -107,6 +108,7 @@ export function createMegaZombieRuntime(
     configuredSpawn,
     revengePlayerId: null,
     revengeSeconds: 0,
+    strikes: 0,
     lastPlayerAttackerId: null,
     lastPlayerAttackerName: null,
   };

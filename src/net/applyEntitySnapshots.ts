@@ -155,6 +155,10 @@ export function applyEntitySnapshots(
           mob.state = snap.state;
           mob.stateSeconds = 0;
         }
+        if (mob.boss && snap.bossStrike !== undefined && snap.bossStrikeAge !== undefined) {
+          mob.boss.strikes = snap.bossStrike;
+          mob.attackCooldownSeconds = Math.max(0, mob.definition.attackCooldownSeconds - snap.bossStrikeAge);
+        }
         if (mob.kind === 'mega_zombie' && snap.anchorX !== undefined && snap.anchorY !== undefined && snap.anchorZ !== undefined) {
           mob.boss ??= createMegaZombieRuntime();
           mob.boss.configuredSpawn = { x: snap.anchorX, y: snap.anchorY, z: snap.anchorZ };

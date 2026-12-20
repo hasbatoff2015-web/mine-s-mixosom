@@ -3,6 +3,10 @@ import type { BlockSoundGroup } from '../blocks/types';
 export type BlockSoundAction = 'hit' | 'break' | 'place' | 'step';
 
 export type NamedSoundEventId =
+  | 'titan.rage'
+  | 'titan.death'
+  | 'titan.strike'
+  | 'titan.arc'
   | 'explosion'
   | 'bow.shoot'
   | 'arrow.hit'
