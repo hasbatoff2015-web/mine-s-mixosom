@@ -183,7 +183,7 @@ export class MegaZombieService {
     if (this.host.findBoss()) return { ok: false, message: 'Титановый мутант уже на арене.' };
     const spawned = this.trySpawn(true);
     return spawned.ok
-      ? { ok: true, message: spawned.message }
+      ? { ok: true, message: 'Титановый мутант вызван.' }
       : { ok: false, message: spawned.message };
   }
 

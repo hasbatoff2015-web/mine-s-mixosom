@@ -85,7 +85,8 @@ describe('mega zombie world integration', () => {
     world.tick();
     const lines = sink.payloads.flatMap((payload) => payload.lines ?? []);
     const texts = sink.payloads.map((payload) => payload.text ?? '');
-    expect(texts.some((text) => text.includes(MEGA_ZOMBIE_SPAWN_TEXT)) || lines.some((line) => line.includes('Титановый мутант'))).toBe(true);
+    expect(texts.filter((text) => text === MEGA_ZOMBIE_SPAWN_TEXT)).toHaveLength(1);
+    expect(lines).toContain('Титановый мутант вызван.');
     expect(lines.some((line) => line.startsWith('AABB:'))).toBe(true);
     const denied = new MemorySink();
     const guest = world.join({ sink: denied, name: 'Ada' });

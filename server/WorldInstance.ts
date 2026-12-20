@@ -6427,7 +6427,13 @@ export class WorldInstance {
     channel?: ChatChannel,
   ): void {
     const notice = text === CHAT_COOLDOWN_MESSAGE || isTeleportRestrictionMessage(text);
-    const style = notice ? 'notice' as const : inferSystemChatStyle(text);
+    // Command and error lines stay gray. Inferring a color from words like «клан»
+    // painted /help rows and then pinned them while chat was hidden.
+    const style = notice
+      ? 'notice' as const
+      : kind === 'system'
+        ? inferSystemChatStyle(text)
+        : undefined;
     this.sendTo(player, {
       type: 'chat',
       from: 'server',
@@ -10116,6 +10122,7 @@ export class WorldInstance {
       aliases: ['teleport'],
       usage: '/tp <x> <y> <z>',
       description: 'Teleport to coordinates',
+      permission: 'tp.coords',
       execute: (args, sender) => {
         const player = this.players.get(sender.playerId);
         if (!player) return fail('Player not found.');

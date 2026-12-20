@@ -103,6 +103,7 @@ export function createWorldEventsPlugin(ctx: BuiltinPluginContext): Plugin {
         aliases: ['event'],
         usage: '/events help',
         description: 'Управление мировыми ивентами',
+        permission: 'events.manage',
         execute: (args, sender) => {
           if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();

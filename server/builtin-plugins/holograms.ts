@@ -69,6 +69,7 @@ export function createHologramsPlugin(ctx: BuiltinPluginContext): Plugin {
         aliases: ['holo', 'hologram'],
         usage: '/holograms help',
         description: 'Manage named holograms',
+        permission: 'holograms.create',
         execute: (args, sender) => {
           if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();

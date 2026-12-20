@@ -243,7 +243,7 @@ describe('Anarchy builtin plugins', () => {
     expect(chat(world, ada, '/plugins list').some((line) => line.includes('permissions'))).toBe(true);
     expect(chat(world, op, '/deop Ada').some((line) => line.includes('Removed operator'))).toBe(true);
     expect(world.permissions.isOperator(ada.player.id)).toBe(false);
-    expect(chat(world, ada, '/plugins help').some((line) => line.includes('Plugins'))).toBe(true);
+    expect(chat(world, ada, '/plugins help').some((line) => line.includes('прав'))).toBe(true);
   });
 
   it('searches RTP inside configured bounds and stays safe', async () => {

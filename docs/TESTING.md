@@ -1,5 +1,13 @@
 # Тестирование
 
+## 2026-12-21 Chat command colors
+
+```text
+npx vitest run tests/server/chat-notifications.test.ts tests/chat-styles.test.ts
+```
+
+`/help` for a default player lists `/spawn` and omits `/pay`, `/boss`, `/events`, `/holograms`, `/plugins`, `/rtpportal`, and `/tp`. Help lines have `kind: 'command'` and no `style`.
+
 ## 2026-10-25 Seller mode on buyer NPCs
 
 ```text

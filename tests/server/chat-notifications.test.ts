@@ -81,6 +81,15 @@ describe('chat notifications and player command limits', () => {
     expect(help).not.toContain('/gamemode');
     expect(help).not.toContain('/pay');
     expect(help).not.toContain('/balance');
+    expect(help).not.toContain('/boss');
+    expect(help).not.toContain('/events');
+    expect(help).not.toContain('/holograms');
+    expect(help).not.toContain('/plugins');
+    expect(help).not.toContain('/rtpportal');
+    expect(help).not.toContain('/tp ');
+    const helpLines = chatLines(ada.sink).filter((line) => line.text.startsWith('/'));
+    expect(helpLines.length).toBeGreaterThan(0);
+    expect(helpLines.every((line) => line.style === undefined && line.kind === 'command')).toBe(true);
     ada.sink.payloads.length = 0;
     world.handleChat(ada.player, '/pay Bob 1');
     expect(chatLines(ada.sink).some((line) => line.text.includes('Недостаточно прав'))).toBe(true);
