@@ -31,6 +31,7 @@ import {
 } from '../../shared/auctionHistory';
 import type { NotificationCategory } from '../../shared/notifications';
 import { formatMegacoins } from './economy';
+import { AUCTION_FEE_BPS, auctionFee, auctionSellerPayout } from '../../shared/auctionFee';
 import { isPromise, thenResult, type CurrencyPort, type EconomyCommandRequest } from '../economy/currencyPort';
 import { isClientMoneyRequestId, MONEY_REQUEST_REQUIRED } from '../economy/moneyRequest';
 import type { SettlementService } from '../settlements/service';
@@ -96,6 +97,8 @@ export interface AuctionHistoryEntry {
   quantity: number;
   totalPrice: number;
   timestamp: number;
+  readonly fee?: number;
+  readonly sellerPayout?: number;
 }
 
 export interface AuctionRuntime {
@@ -252,13 +255,59 @@ function sameReturnedStack(left: ItemStack | null, right: ItemStack | null): boo
 
 function samePurchasePayload(
   stored: Readonly<Record<string, unknown>>,
-  next: { buyerId: string; sellerId: string; price: number; listingId: string; item: Record<string, unknown> },
+  next: {
+    buyerId: string;
+    sellerId: string;
+    price: number;
+    listingId: string;
+    item: Record<string, unknown>;
+    fee?: number;
+    sellerPayout?: number;
+  },
 ): boolean {
-  return stored.buyerId === next.buyerId
-    && stored.sellerId === next.sellerId
-    && stored.listingId === next.listingId
-    && stored.price === next.price
-    && sameStackRecord(stored.item, next.item);
+  if (
+    stored.buyerId !== next.buyerId
+    || stored.sellerId !== next.sellerId
+    || stored.listingId !== next.listingId
+    || stored.price !== next.price
+    || !sameStackRecord(stored.item, next.item)
+  ) return false;
+  if (typeof stored.fee === 'number' && stored.fee !== next.fee) return false;
+  if (typeof stored.sellerPayout === 'number' && stored.sellerPayout !== next.sellerPayout) return false;
+  return true;
+}
+
+function frozenAuctionFee(price: number, stored?: Readonly<Record<string, unknown>>): number {
+  if (stored && typeof stored.fee === 'number' && Number.isInteger(stored.fee) && stored.fee >= 0 && stored.fee < price) {
+    return stored.fee;
+  }
+  return auctionFee(price);
+}
+
+function auctionPurchasePayload(
+  buyerId: string,
+  listing: AuctionListing,
+  fee: number,
+): {
+  buyerId: string;
+  sellerId: string;
+  price: number;
+  listingId: string;
+  item: Record<string, unknown>;
+  fee: number;
+  sellerPayout: number;
+  feeBps: number;
+} {
+  return {
+    buyerId,
+    sellerId: listing.sellerPlayerId,
+    price: listing.price,
+    listingId: listing.listingId,
+    item: stackRecord(listing.item),
+    fee,
+    sellerPayout: listing.price - fee,
+    feeBps: AUCTION_FEE_BPS,
+  };
 }
 
 function sameStackRecord(stored: unknown, next: Record<string, unknown>): boolean {
@@ -789,10 +838,12 @@ export class AuctionService {
       if (this.settlements && this.durability) {
         return this.buyDurable(buyerId, buyerName, inventory, listing, request);
       }
-      const moved = this.economy.settle(
+      const fee = auctionFee(listing.price);
+      const moved = this.economy.settleWithFee(
         buyerId,
         listing.sellerPlayerId,
         listing.price,
+        fee,
         'AUCTION_PURCHASE',
         'AUCTION_SALE',
         listing.listingId,
@@ -805,12 +856,11 @@ export class AuctionService {
         }
         const leftover = inventory.add(cloneStack(listing.item)!);
         if (leftover) {
-          const refund = this.economy.settle(
+          const refund = this.economy.refundWithFee(
             listing.sellerPlayerId,
             buyerId,
             listing.price,
-            'AUCTION_REFUND',
-            'AUCTION_REFUND',
+            fee,
             listing.listingId,
             undefined,
             listing.economySettlementId,
@@ -973,7 +1023,15 @@ export class AuctionService {
    */
   private async bindPurchaseBuyer(
     listing: AuctionListing,
-    payload: { buyerId: string; sellerId: string; price: number; listingId: string; item: Record<string, unknown> },
+    payload: {
+      buyerId: string;
+      sellerId: string;
+      price: number;
+      listingId: string;
+      item: Record<string, unknown>;
+      fee?: number;
+      sellerPayout?: number;
+    },
   ): Promise<'ok' | 'conflict'> {
     const settlements = this.settlements;
     if (!settlements) return 'conflict';
@@ -1002,14 +1060,10 @@ export class AuctionService {
     const settlements = this.settlements;
     const durability = this.durability;
     if (!settlements || !durability) return { ok: false, error: SETTLEMENT_RECOVERING };
-    const payload = {
-      buyerId,
-      sellerId: listing.sellerPlayerId,
-      price: listing.price,
-      listingId: listing.listingId,
-      item: stackRecord(listing.item),
-    };
     const started = (async () => {
+      const preview = await settlements.get(listing.economySettlementId);
+      const fee = frozenAuctionFee(listing.price, preview?.payload);
+      const payload = auctionPurchasePayload(buyerId, listing, fee);
       const bound = await this.bindPurchaseBuyer(listing, payload);
       if (bound === 'conflict') return { ok: false as const, error: 'conflict' };
       if (this.haltAfter === 'purchase-prepared') {
@@ -1032,10 +1086,12 @@ export class AuctionService {
         return { ok: false as const, error: 'conflict' };
       }
       if (!existing || existing.phase === 'PREPARED') {
-        const moved = await this.economy.settle(
+        const settledFee = frozenAuctionFee(listing.price, existing?.payload ?? payload);
+        const moved = await this.economy.settleWithFee(
           buyerId,
           listing.sellerPlayerId,
           listing.price,
+          settledFee,
           'AUCTION_PURCHASE',
           'AUCTION_SALE',
           listing.listingId,
@@ -1111,13 +1167,7 @@ export class AuctionService {
         await this.settlements.begin({
           settlementId: listing.economySettlementId,
           kind: 'AUCTION_PURCHASE',
-          payload: {
-            buyerId,
-            sellerId: listing.sellerPlayerId,
-            price: listing.price,
-            listingId: listing.listingId,
-            item: stackRecord(listing.item),
-          },
+          payload: auctionPurchasePayload(buyerId, listing, auctionFee(listing.price)),
         });
         await this.settlements.advance(listing.economySettlementId, 'PREPARED', 'MONEY_COMMITTED');
       }
@@ -1207,7 +1257,12 @@ export class AuctionService {
           entry.quantity,
           displayNameFor(entry.itemId, 'ru'),
           formatMegacoins(entry.totalPrice),
+          entry.type === 'sell' && entry.fee !== undefined && entry.sellerPayout !== undefined
+            ? { feeLabel: formatMegacoins(entry.fee), payoutLabel: formatMegacoins(entry.sellerPayout) }
+            : undefined,
         ),
+        ...(entry.fee !== undefined ? { fee: entry.fee } : {}),
+        ...(entry.sellerPayout !== undefined ? { sellerPayout: entry.sellerPayout } : {}),
         ago: formatHoursAgo(entry.timestamp, now),
         timestamp: entry.timestamp,
       }));
@@ -1224,7 +1279,11 @@ export class AuctionService {
     const quantity = listing.item.count;
     const totalPrice = listing.price;
     const itemId = listing.item.itemId;
-    this.addHistory({ playerId: listing.sellerPlayerId, type: 'sell', itemId, quantity, totalPrice, timestamp });
+    const fee = auctionFee(listing.price);
+    const sellerPayout = auctionSellerPayout(listing.price);
+    this.addHistory({
+      playerId: listing.sellerPlayerId, type: 'sell', itemId, quantity, totalPrice, timestamp, fee, sellerPayout,
+    });
     this.addHistory({ playerId: buyerId, type: 'buy', itemId, quantity, totalPrice, timestamp });
   }
 
@@ -1460,6 +1519,8 @@ function parseHistoryEntry(value: unknown): AuctionHistoryEntry | undefined {
   if (!Number.isInteger(quantity) || quantity < 1) return undefined;
   if (!Number.isInteger(totalPrice) || totalPrice < 0) return undefined;
   if (!Number.isFinite(timestamp)) return undefined;
+  const fee = Number(value.fee);
+  const sellerPayout = Number(value.sellerPayout);
   return {
     id: value.id,
     playerId: value.playerId,
@@ -1468,6 +1529,8 @@ function parseHistoryEntry(value: unknown): AuctionHistoryEntry | undefined {
     quantity,
     totalPrice,
     timestamp,
+    ...(Number.isInteger(fee) && fee >= 0 ? { fee } : {}),
+    ...(Number.isInteger(sellerPayout) && sellerPayout >= 0 ? { sellerPayout } : {}),
   };
 }
 

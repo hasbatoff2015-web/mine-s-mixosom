@@ -6,7 +6,6 @@ import {
   ECONOMY_INITIAL_BALANCE,
   ECONOMY_PVP_KILL_COOLDOWN_MS,
   ECONOMY_TRANSACTION_HISTORY_LIMIT,
-  blockReward,
   mobReward,
   type EconomyResult,
   type EconomyService,
@@ -191,6 +190,68 @@ export class PostgresGameplayEconomy implements CurrencyPort {
     return this.move(fromPlayerId, toPlayerId, amount, debitReason, creditReason, request, source);
   }
 
+  settleWithFee(
+    fromPlayerId: string,
+    toPlayerId: string,
+    price: number,
+    fee: number,
+    debitReason: string,
+    creditReason: string,
+    pairId?: string,
+    request?: EconomyCommandRequest,
+    sourceId?: string,
+  ): Promise<EconomyResult> {
+    const id = sourceId ?? pairId;
+    const source = id ? { type: 'AUCTION_PURCHASE', id } : undefined;
+    const run = async (tx?: Parameters<MegacoinService['transferWithFee']>[1]) => {
+      const mutation = await this.megacoin.transferWithFee({
+        fromPlayerId,
+        toPlayerId,
+        price,
+        fee,
+        debitReason,
+        creditReason,
+        fromDisplayName: this.names.get(fromPlayerId),
+        toDisplayName: this.names.get(toPlayerId),
+        metadata: { feeBps: 200 },
+        ...(source ? { source } : {}),
+        ...(request ? { requestId: request.requestId, actorId: request.actorId } : {}),
+      }, tx);
+      return this.fromTransfer(mutation, fromPlayerId, toPlayerId, !tx);
+    };
+    if (!request) return this.guard(() => run());
+    return this.command(request, (tx) => run(tx), [fromPlayerId, toPlayerId]);
+  }
+
+  refundWithFee(
+    sellerPlayerId: string,
+    buyerPlayerId: string,
+    price: number,
+    fee: number,
+    pairId?: string,
+    request?: EconomyCommandRequest,
+    sourceId?: string,
+  ): Promise<EconomyResult> {
+    const id = sourceId ?? pairId;
+    const source = id ? { type: 'AUCTION_REFUND', id } : undefined;
+    const run = async (tx?: Parameters<MegacoinService['refundWithFee']>[1]) => {
+      const mutation = await this.megacoin.refundWithFee({
+        sellerPlayerId,
+        buyerPlayerId,
+        price,
+        fee,
+        sellerDisplayName: this.names.get(sellerPlayerId),
+        buyerDisplayName: this.names.get(buyerPlayerId),
+        metadata: { feeBps: 200 },
+        ...(source ? { source } : {}),
+        ...(request ? { requestId: request.requestId, actorId: request.actorId } : {}),
+      }, tx);
+      return this.fromTransfer(mutation, sellerPlayerId, buyerPlayerId, !tx);
+    };
+    if (!request) return this.guard(() => run());
+    return this.command(request, (tx) => run(tx), [sellerPlayerId, buyerPlayerId]);
+  }
+
   /**
    * One accepted trade is one source. A offers moneyA and B offers moneyB, so
    * A's delta is moneyB - moneyA. A negative delta pays the other player.
@@ -285,20 +346,13 @@ export class PostgresGameplayEconomy implements CurrencyPort {
   }
 
   rewardBlockBreak(
-    playerId: string,
-    blockId: number,
+    _playerId: string,
+    _blockId: number,
     options: BlockBreakRewardOptions = {},
-    sourceId?: string,
+    _sourceId?: string,
   ): Promise<EconomyResult> {
     if (options.explosion) return Promise.resolve({ ok: false, error: 'explosion', amount: 0 });
-    const placed = options.source === 'automine' ? false : Boolean(options.placed);
-    if (placed) return Promise.resolve({ ok: false, error: 'placed', amount: 0 });
-    const amount = blockReward(blockId);
-    if (amount <= 0) return Promise.resolve({ ok: false, error: 'no-reward', amount: 0 });
-    if (!sourceId || !UUID_TEXT.test(sourceId)) {
-      return Promise.resolve({ ok: false, error: 'invalid-source', amount: 0 });
-    }
-    return this.credit(playerId, amount, 'BLOCK_BREAK', undefined, { type: 'BLOCK_BREAK', id: sourceId });
+    return Promise.resolve({ ok: false, error: 'no-reward', amount: 0 });
   }
 
   rewardMobKill(playerId: string, kind: string, economyInstanceId: string): Promise<EconomyResult> {

@@ -13,7 +13,9 @@
  * inside one gameplay mode. Anarchy and Survival may reuse a source id.
  *
  * Ledger identity is `economy_ledger.entry_id`. A transfer has one operation
- * and two ledger legs. Corrections are new operations. Ledger rows are not edited.
+ * and two ledger legs. An auction sale with a fee keeps two legs whose amounts
+ * differ by the destroyed commission. Corrections are new operations. Ledger
+ * rows are not edited.
  *
  * `listByRequestId` is a lookup, not a second idempotency store. It refuses
  * more than `ECONOMY_REQUEST_LOOKUP_LIMIT` rows instead of returning a prefix.
@@ -130,6 +132,42 @@ export interface EconomyTransferInput {
   readonly debitReason?: string;
   /** Ledger reason on the recipient leg. Defaults to `reason`. */
   readonly creditReason?: string;
+  readonly actorId?: string;
+  readonly source?: EconomySource;
+  readonly requestId?: string;
+  readonly metadata?: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * Auction sale. Buyer is debited `price`. Seller is credited `price - fee`.
+ * `fee` is destroyed and stored in operation metadata. A zero fee is a full transfer.
+ */
+export interface EconomyTransferWithFeeInput {
+  readonly fromPlayerId: string;
+  readonly toPlayerId: string;
+  readonly fromDisplayName?: string;
+  readonly toDisplayName?: string;
+  readonly price: number;
+  readonly fee: number;
+  readonly debitReason: string;
+  readonly creditReason: string;
+  readonly actorId?: string;
+  readonly source?: EconomySource;
+  readonly requestId?: string;
+  readonly metadata?: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * Reverse of `EconomyTransferWithFeeInput`. Seller returns the payout, buyer
+ * receives the original price, and the destroyed fee is restored.
+ */
+export interface EconomyRefundWithFeeInput {
+  readonly sellerPlayerId: string;
+  readonly buyerPlayerId: string;
+  readonly sellerDisplayName?: string;
+  readonly buyerDisplayName?: string;
+  readonly price: number;
+  readonly fee: number;
   readonly actorId?: string;
   readonly source?: EconomySource;
   readonly requestId?: string;

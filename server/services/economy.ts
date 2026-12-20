@@ -1,4 +1,4 @@
-import { BlockId, getBlockDefinition } from '../../src/blocks';
+import { type BlockId, getBlockDefinition } from '../../src/blocks';
 import type { MobKind } from '../../src/entities/mobDefinitions';
 import { formatMegacoinAmount } from '../../shared/megacoins';
 import { TransactionHistory } from './transactionHistory';
@@ -31,6 +31,8 @@ export type EconomyReason =
   | 'AUCTION'
   | 'AUCTION_PURCHASE'
   | 'AUCTION_SALE'
+  | 'AUCTION_FEE'
+  | 'AUCTION_REFUND'
   | 'CLAN_CREATE'
   | 'TRADE'
   | 'OTHER';
@@ -84,23 +86,10 @@ export interface BlockBreakRewardOptions {
 }
 
 /**
- * Small natural-block payouts. Ores are the noticeable ones; one diamond must
- * not replace a starting bank. Player-placed copies of these ids pay 0.
+ * Mining never mints Megacoins. The table stays exported so callers and tests
+ * share one lookup; every current and future block id pays 0.
  */
-export const BLOCK_REWARDS: Readonly<Partial<Record<BlockId, number>>> = Object.freeze({
-  [BlockId.Dirt]: 1,
-  [BlockId.GrassBlock]: 1,
-  [BlockId.Sand]: 1,
-  [BlockId.Gravel]: 1,
-  [BlockId.Clay]: 1,
-  [BlockId.Sandstone]: 1,
-  [BlockId.Stone]: 2,
-  [BlockId.OakLog]: 3,
-  [BlockId.BirchLog]: 3,
-  [BlockId.SpruceLog]: 3,
-  [BlockId.CoalOre]: 8,
-  [BlockId.DiamondOre]: 25,
-});
+export const BLOCK_REWARDS: Readonly<Partial<Record<BlockId, number>>> = Object.freeze({});
 
 /** Peaceful mobs are small change; hostiles pay more; creeper is the top ordinary kill. */
 export const MOB_REWARDS: Readonly<Partial<Record<MobKind, number>>> = Object.freeze({
@@ -112,6 +101,7 @@ export const MOB_REWARDS: Readonly<Partial<Record<MobKind, number>>> = Object.fr
   zombie: 10,
   skeleton: 12,
   creeper: 15,
+  nether_skeleton: 20,
 });
 
 const REASON_LABELS: Readonly<Record<string, string>> = {
@@ -129,6 +119,8 @@ const REASON_LABELS: Readonly<Record<string, string>> = {
   AUCTION: 'аукцион',
   AUCTION_PURCHASE: 'покупка на аукционе',
   AUCTION_SALE: 'продажа на аукционе',
+  AUCTION_FEE: 'комиссия аукциона',
+  AUCTION_REFUND: 'возврат аукциона',
   CLAN_CREATE: 'создание клана',
   TRADE: 'обмен',
   OTHER: 'другое',
@@ -171,8 +163,8 @@ export function pvpKillReward(victimBalance: number): number {
   return Math.floor(victimBalance * ECONOMY_PVP_KILL_SHARE);
 }
 
-export function blockReward(blockId: number): number {
-  return BLOCK_REWARDS[blockId as BlockId] ?? 0;
+export function blockReward(_blockId: number): number {
+  return 0;
 }
 
 export function mobReward(kind: string): number {
@@ -291,6 +283,34 @@ export class EconomyService {
     return undefined;
   }
 
+  private findPairedTransaction(pairId: string, reason: string, playerId: string): EconomyTransaction | undefined {
+    for (let index = this.history.transactions.length - 1; index >= 0; index -= 1) {
+      const entry = this.history.transactions[index];
+      if (entry?.pairId === pairId && entry.reason === reason && entry.playerId === playerId) return entry;
+    }
+    return undefined;
+  }
+
+  /** Apply in-memory legs, persist once, and restore the snapshot if save fails. */
+  private commitPair(applyLegs: () => EconomyResult): EconomyResult {
+    const balances = [...this.players.values()].map((entry) => ({ playerId: entry.playerId, balance: entry.balance }));
+    const nextId = this.history.nextId;
+    const rows = [...this.history.transactions];
+    try {
+      const result = applyLegs();
+      this.persistBalances();
+      this.persistTransactions();
+      return result;
+    } catch (error) {
+      for (const snap of balances) {
+        const player = this.players.get(snap.playerId);
+        if (player) player.balance = snap.balance;
+      }
+      this.history = new TransactionHistory(nextId, rows);
+      throw error;
+    }
+  }
+
   /**
    * Atomic two-sided move. Either both balances change or neither does.
    * Two linked transaction rows share `pairId`.
@@ -360,6 +380,104 @@ export class EconomyService {
       toBalance: credit.balance,
       transactions: [debit.transaction!, credit.transaction!],
     };
+  }
+
+  /**
+   * Atomic auction sale: buyer pays `price`, seller receives `price - fee`,
+   * fee is destroyed. A repeated `pairId` does not move money again.
+   */
+  settleWithFee(
+    fromPlayerId: string,
+    toPlayerId: string,
+    price: number,
+    fee: number,
+    debitReason: string,
+    creditReason: string,
+    pairId?: string,
+  ): EconomyResult {
+    if (fromPlayerId === toPlayerId) {
+      return { ok: false, error: 'Нельзя перевести Мегакоины самому себе.' };
+    }
+    const parsed = parseFeeSplit(price, fee);
+    if (!parsed) return failAmount();
+    const link = pairId ?? this.nextPairId();
+    const existing = this.findPairedTransaction(link, debitReason, fromPlayerId);
+    if (existing) {
+      return {
+        ok: true,
+        replayed: true,
+        amount: existing.amount,
+        fromBalance: this.getBalance(fromPlayerId),
+        toBalance: this.getBalance(toPlayerId),
+      };
+    }
+    const from = this.ensurePlayer(fromPlayerId);
+    const to = this.ensurePlayer(toPlayerId);
+    if (from.balance < parsed.price) {
+      return { ok: false, error: 'Недостаточно Мегакоинов.', balance: from.balance };
+    }
+    if (to.balance + parsed.payout > ECONOMY_MAX_BALANCE) {
+      return { ok: false, error: 'У получателя недостаточно места для этой суммы.', balance: to.balance };
+    }
+    return this.commitPair(() => {
+      const debit = this.apply(from, 'withdraw', parsed.price, debitReason, toPlayerId, link, false);
+      const credit = this.apply(to, 'deposit', parsed.payout, creditReason, fromPlayerId, link, false);
+      return {
+        ok: true,
+        amount: parsed.price,
+        fromBalance: debit.balance,
+        toBalance: credit.balance,
+        transactions: [debit.transaction!, credit.transaction!],
+      };
+    });
+  }
+
+  /**
+   * Reverse a fee sale. Seller returns the payout, buyer receives the original
+   * price, destroyed fee is restored. A repeated pair does not mint again.
+   */
+  refundWithFee(
+    sellerPlayerId: string,
+    buyerPlayerId: string,
+    price: number,
+    fee: number,
+    pairId?: string,
+  ): EconomyResult {
+    if (sellerPlayerId === buyerPlayerId) {
+      return { ok: false, error: 'Нельзя перевести Мегакоины самому себе.' };
+    }
+    const parsed = parseFeeSplit(price, fee);
+    if (!parsed) return failAmount();
+    const link = pairId ?? this.nextPairId();
+    const existing = this.findPairedTransaction(link, 'AUCTION_REFUND', buyerPlayerId);
+    if (existing) {
+      return {
+        ok: true,
+        replayed: true,
+        amount: existing.amount,
+        fromBalance: this.getBalance(sellerPlayerId),
+        toBalance: this.getBalance(buyerPlayerId),
+      };
+    }
+    const seller = this.ensurePlayer(sellerPlayerId);
+    const buyer = this.ensurePlayer(buyerPlayerId);
+    if (seller.balance < parsed.payout) {
+      return { ok: false, error: 'Недостаточно Мегакоинов.', balance: seller.balance };
+    }
+    if (buyer.balance + parsed.price > ECONOMY_MAX_BALANCE) {
+      return { ok: false, error: 'У получателя недостаточно места для этой суммы.', balance: buyer.balance };
+    }
+    return this.commitPair(() => {
+      const debit = this.apply(seller, 'withdraw', parsed.payout, 'AUCTION_REFUND', buyerPlayerId, link, false);
+      const credit = this.apply(buyer, 'deposit', parsed.price, 'AUCTION_REFUND', sellerPlayerId, link, false);
+      return {
+        ok: true,
+        amount: parsed.price,
+        fromBalance: debit.balance,
+        toBalance: credit.balance,
+        transactions: [debit.transaction!, credit.transaction!],
+      };
+    });
   }
 
   setBalance(playerId: string, amount: number, reason: string): EconomyResult {
@@ -484,13 +602,9 @@ export class EconomyService {
     if (changed) this.placedDirty = true;
   }
 
-  rewardBlockBreak(playerId: string, blockId: number, options: BlockBreakRewardOptions = {}): EconomyResult {
+  rewardBlockBreak(_playerId: string, _blockId: number, options: BlockBreakRewardOptions = {}): EconomyResult {
     if (options.explosion) return { ok: false, error: 'explosion', amount: 0 };
-    const placed = options.source === 'automine' ? false : Boolean(options.placed);
-    if (placed) return { ok: false, error: 'placed', amount: 0 };
-    const amount = blockReward(blockId);
-    if (amount <= 0) return { ok: false, error: 'no-reward', amount: 0 };
-    return this.deposit(playerId, amount, 'BLOCK_BREAK');
+    return { ok: false, error: 'no-reward', amount: 0 };
   }
 
   rewardMobKill(playerId: string, kind: string, entityId: string): EconomyResult {
@@ -629,6 +743,16 @@ export class EconomyService {
 
 function failAmount(): EconomyResult {
   return { ok: false, error: 'Сумма должна быть целым положительным числом.' };
+}
+
+function parseFeeSplit(price: number, fee: number): { price: number; fee: number; payout: number } | undefined {
+  const parsedPrice = parseIntegerAmount(price);
+  const parsedFee = parseIntegerAmount(fee);
+  if (parsedPrice === undefined || parsedPrice <= 0) return undefined;
+  if (parsedFee === undefined || parsedFee < 0 || parsedFee > parsedPrice) return undefined;
+  const payout = parsedPrice - parsedFee;
+  if (payout <= 0) return undefined;
+  return { price: parsedPrice, fee: parsedFee, payout };
 }
 
 export function reasonLabel(reason: string, extra?: string): string {

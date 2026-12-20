@@ -227,11 +227,13 @@ describe('AuctionService', () => {
     expect(buyerInv.getSlot(0)).toEqual(createItemStack(itemId, 3));
     expect(sellerInv.getSlot(0)).toBeNull();
     expect(economy.getBalance('buyer')).toBe(750);
-    expect(economy.getBalance('seller')).toBe(350);
+    expect(economy.getBalance('seller')).toBe(345);
     const buyTx = economy.getTransactionHistory('buyer')[0]!;
     const saleTx = economy.getTransactionHistory('seller')[0]!;
     expect(buyTx.reason).toBe('AUCTION_PURCHASE');
+    expect(buyTx.amount).toBe(250);
     expect(saleTx.reason).toBe('AUCTION_SALE');
+    expect(saleTx.amount).toBe(245);
     expect(buyTx.pairId).toBe(created.listing!.listingId);
     expect(saleTx.pairId).toBe(created.listing!.listingId);
     const again = auction.buyListing('other', 'Carl', new Inventory(), created.listing!.listingId);

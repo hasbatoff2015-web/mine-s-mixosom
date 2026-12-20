@@ -10,6 +10,8 @@ import type {
   EconomyFractionInput,
   EconomySetBalanceInput,
   EconomyTransferInput,
+  EconomyTransferWithFeeInput,
+  EconomyRefundWithFeeInput,
   EconomyWriteInput,
   EnsureAccountInput,
   DailyRewardClaimInput,
@@ -32,6 +34,8 @@ export interface EconomyRepository {
    */
   claimDailyReward(tx: Queryable, input: DailyRewardClaimInput): Promise<DailyRewardClaimResult>;
   transfer(tx: Queryable, input: EconomyTransferInput): Promise<EconomyMutation>;
+  transferWithFee(tx: Queryable, input: EconomyTransferWithFeeInput): Promise<EconomyMutation>;
+  refundWithFee(tx: Queryable, input: EconomyRefundWithFeeInput): Promise<EconomyMutation>;
   transferFraction(tx: Queryable, input: EconomyFractionInput): Promise<EconomyMutation & { readonly amount: number }>;
   setBalance(tx: Queryable, input: EconomySetBalanceInput): Promise<EconomyAdjustment>;
   updateDisplayName(tx: Queryable, playerId: string, displayName: string): Promise<EconomyAccount | null>;

@@ -36,6 +36,8 @@ import {
   type EconomySetBalanceInput,
   type EconomySource,
   type EconomyTransferInput,
+  type EconomyTransferWithFeeInput,
+  type EconomyRefundWithFeeInput,
   type EconomyWriteInput,
   type EnsureAccountInput,
   type DailyRewardClaimInput,
@@ -318,6 +320,152 @@ export class PostgresEconomyRepository implements EconomyRepository {
       replayed: false,
       operation: await this.requireOperation(tx, operationId),
       accounts: [fromAccount, toAccount],
+    };
+  }
+
+  /**
+   * One TRANSFER: buyer `-price`, seller `+(price - fee)`. The fee is not
+   * credited to any wallet. Replay compares the original unequal legs.
+   */
+  async transferWithFee(tx: Queryable, input: EconomyTransferWithFeeInput): Promise<EconomyMutation> {
+    const payout = input.price - input.fee;
+    const fromName = nameFor(input.fromPlayerId, input.fromDisplayName);
+    const toName = nameFor(input.toPlayerId, input.toDisplayName);
+    const fromFirst = input.fromPlayerId < input.toPlayerId;
+    const first = await this.lockAccount(
+      tx,
+      fromFirst ? input.fromPlayerId : input.toPlayerId,
+      fromFirst ? fromName : toName,
+    );
+    const second = await this.lockAccount(
+      tx,
+      fromFirst ? input.toPlayerId : input.fromPlayerId,
+      fromFirst ? toName : fromName,
+    );
+    const from = fromFirst ? first : second;
+    const to = fromFirst ? second : first;
+    const operationId = randomUUID();
+    const metadata = {
+      ...(input.metadata ?? {}),
+      price: input.price,
+      fee: input.fee,
+      sellerPayout: payout,
+      destroyed: input.fee,
+    };
+    const inserted = await this.insertOperation(tx, {
+      operationId,
+      kind: 'TRANSFER',
+      actorId: input.actorId ?? null,
+      source: input.source,
+      requestId: input.requestId ?? null,
+      metadata,
+    });
+    if (!inserted) {
+      const existing = await this.requireSource(tx, input.source);
+      assertSame(existing, 'TRANSFER', [
+        {
+          playerId: input.fromPlayerId,
+          delta: -input.price,
+          reason: input.debitReason,
+          counterpartyPlayerId: input.toPlayerId,
+        },
+        {
+          playerId: input.toPlayerId,
+          delta: payout,
+          reason: input.creditReason,
+          counterpartyPlayerId: input.fromPlayerId,
+        },
+      ]);
+      return {
+        replayed: true,
+        operation: existing,
+        accounts: [await this.mustAccount(tx, input.fromPlayerId), await this.mustAccount(tx, input.toPlayerId)],
+      };
+    }
+    if (from.balance < input.price) throw new EconomyInsufficientError();
+    const toNext = to.balance + payout;
+    if (toNext > ECONOMY_MAX_BALANCE) throw new EconomyLimitError();
+    const fromAccount = await this.updateBalance(tx, from.playerId, from.balance - input.price);
+    const toAccount = await this.updateBalance(tx, to.playerId, toNext);
+    await this.insertLeg(tx, operationId, 0, from.playerId, -input.price, from.balance, input.debitReason, to.playerId);
+    await this.insertLeg(tx, operationId, 1, to.playerId, payout, to.balance, input.creditReason, from.playerId);
+    return {
+      replayed: false,
+      operation: await this.requireOperation(tx, operationId),
+      accounts: [fromAccount, toAccount],
+    };
+  }
+
+  /**
+   * Reverse a fee sale in one TRANSFER: seller `-payout`, buyer `+price`.
+   * The previously destroyed fee is restored as part of the buyer credit.
+   */
+  async refundWithFee(tx: Queryable, input: EconomyRefundWithFeeInput): Promise<EconomyMutation> {
+    const payout = input.price - input.fee;
+    const sellerName = nameFor(input.sellerPlayerId, input.sellerDisplayName);
+    const buyerName = nameFor(input.buyerPlayerId, input.buyerDisplayName);
+    const sellerFirst = input.sellerPlayerId < input.buyerPlayerId;
+    const first = await this.lockAccount(
+      tx,
+      sellerFirst ? input.sellerPlayerId : input.buyerPlayerId,
+      sellerFirst ? sellerName : buyerName,
+    );
+    const second = await this.lockAccount(
+      tx,
+      sellerFirst ? input.buyerPlayerId : input.sellerPlayerId,
+      sellerFirst ? buyerName : sellerName,
+    );
+    const seller = sellerFirst ? first : second;
+    const buyer = sellerFirst ? second : first;
+    const operationId = randomUUID();
+    const metadata = {
+      ...(input.metadata ?? {}),
+      price: input.price,
+      fee: input.fee,
+      sellerPayout: payout,
+      restoredFee: input.fee,
+    };
+    const inserted = await this.insertOperation(tx, {
+      operationId,
+      kind: 'TRANSFER',
+      actorId: input.actorId ?? null,
+      source: input.source,
+      requestId: input.requestId ?? null,
+      metadata,
+    });
+    if (!inserted) {
+      const existing = await this.requireSource(tx, input.source);
+      assertSame(existing, 'TRANSFER', [
+        {
+          playerId: input.sellerPlayerId,
+          delta: -payout,
+          reason: 'AUCTION_REFUND',
+          counterpartyPlayerId: input.buyerPlayerId,
+        },
+        {
+          playerId: input.buyerPlayerId,
+          delta: input.price,
+          reason: 'AUCTION_REFUND',
+          counterpartyPlayerId: input.sellerPlayerId,
+        },
+      ]);
+      return {
+        replayed: true,
+        operation: existing,
+        accounts: [await this.mustAccount(tx, input.sellerPlayerId), await this.mustAccount(tx, input.buyerPlayerId)],
+      };
+    }
+    if (seller.balance < payout) throw new EconomyInsufficientError();
+    const buyerNext = buyer.balance + input.price;
+    if (buyerNext > ECONOMY_MAX_BALANCE) throw new EconomyLimitError();
+    const sellerAccount = await this.updateBalance(tx, seller.playerId, seller.balance - payout);
+    const buyerAccount = await this.updateBalance(tx, buyer.playerId, buyerNext);
+    await this.insertLeg(tx, operationId, 0, seller.playerId, -payout, seller.balance, 'AUCTION_REFUND', buyer.playerId);
+    await this.insertLeg(tx, operationId, 1, buyer.playerId, input.price, buyer.balance, 'AUCTION_REFUND', seller.playerId);
+    return {
+      replayed: false,
+      operation: await this.requireOperation(tx, operationId),
+      accounts: [sellerAccount, buyerAccount],
     };
   }
 

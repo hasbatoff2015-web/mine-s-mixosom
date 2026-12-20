@@ -38,7 +38,12 @@ export function auctionHistoryTitle(
   quantity: number,
   itemName: string,
   priceLabel: string,
+  sale?: { readonly feeLabel: string; readonly payoutLabel: string },
 ): string {
   const verb = kind === 'sell' ? 'продали' : 'купили';
-  return `Вы ${verb} ${quantity} ${itemName} за ${priceLabel}`;
+  const base = `Вы ${verb} ${quantity} ${itemName} за ${priceLabel}`;
+  if (kind === 'sell' && sale) {
+    return `${base}. Комиссия ${sale.feeLabel}. Получено ${sale.payoutLabel}`;
+  }
+  return base;
 }

@@ -23,6 +23,8 @@ import {
   type EconomySource,
   type EconomyFractionInput,
   type EconomyTransferInput,
+  type EconomyTransferWithFeeInput,
+  type EconomyRefundWithFeeInput,
   type EconomyWriteInput,
   type EnsureAccountInput,
   type DailyRewardClaimInput,
@@ -148,6 +150,50 @@ export class MegacoinService {
       metadata: parseMetadata(input.metadata),
     };
     return this.run(tx, (db) => this.repository.transfer(db, parsed));
+  }
+
+  async transferWithFee(input: EconomyTransferWithFeeInput, tx?: Queryable): Promise<EconomyMutation> {
+    const fromPlayerId = parsePlayerId(input.fromPlayerId);
+    const toPlayerId = parsePlayerId(input.toPlayerId);
+    if (fromPlayerId === toPlayerId) throw new EconomyValidationError('transfer requires two players');
+    const price = parsePositiveAmount(input.price);
+    const fee = parseFeeAmount(input.fee, price);
+    const parsed: EconomyTransferWithFeeInput = {
+      fromPlayerId,
+      toPlayerId,
+      ...(input.fromDisplayName !== undefined ? { fromDisplayName: parseDisplayName(input.fromDisplayName) } : {}),
+      ...(input.toDisplayName !== undefined ? { toDisplayName: parseDisplayName(input.toDisplayName) } : {}),
+      price,
+      fee,
+      debitReason: parseReason(input.debitReason),
+      creditReason: parseReason(input.creditReason),
+      ...optionalActor(input.actorId),
+      ...optionalSource(input.source),
+      ...optionalRequest(input.requestId),
+      metadata: parseMetadata(input.metadata),
+    };
+    return this.run(tx, (db) => this.repository.transferWithFee(db, parsed));
+  }
+
+  async refundWithFee(input: EconomyRefundWithFeeInput, tx?: Queryable): Promise<EconomyMutation> {
+    const sellerPlayerId = parsePlayerId(input.sellerPlayerId);
+    const buyerPlayerId = parsePlayerId(input.buyerPlayerId);
+    if (sellerPlayerId === buyerPlayerId) throw new EconomyValidationError('transfer requires two players');
+    const price = parsePositiveAmount(input.price);
+    const fee = parseFeeAmount(input.fee, price);
+    const parsed: EconomyRefundWithFeeInput = {
+      sellerPlayerId,
+      buyerPlayerId,
+      ...(input.sellerDisplayName !== undefined ? { sellerDisplayName: parseDisplayName(input.sellerDisplayName) } : {}),
+      ...(input.buyerDisplayName !== undefined ? { buyerDisplayName: parseDisplayName(input.buyerDisplayName) } : {}),
+      price,
+      fee,
+      ...optionalActor(input.actorId),
+      ...optionalSource(input.source),
+      ...optionalRequest(input.requestId),
+      metadata: parseMetadata(input.metadata),
+    };
+    return this.run(tx, (db) => this.repository.refundWithFee(db, parsed));
   }
 
   /**
@@ -284,6 +330,13 @@ function safeDisplayName(value: unknown): string | undefined {
 function parsePositiveAmount(value: unknown): number {
   if (!Number.isSafeInteger(value) || typeof value !== 'number' || value < 1 || value > ECONOMY_MAX_BALANCE) {
     throw new EconomyValidationError('amount must be a positive integer within the balance maximum');
+  }
+  return value;
+}
+
+function parseFeeAmount(value: unknown, price: number): number {
+  if (!Number.isSafeInteger(value) || typeof value !== 'number' || value < 0 || value >= price) {
+    throw new EconomyValidationError('fee must be an integer from 0 to price - 1');
   }
   return value;
 }

@@ -33,6 +33,8 @@ function postgresPort(mutate: (kind: string) => EconomyResult | Promise<EconomyR
     withdraw: () => mutate('withdraw'),
     transfer: () => mutate('transfer'),
     settle: () => mutate('settle'),
+    settleWithFee: () => mutate('settleWithFee'),
+    refundWithFee: () => mutate('refundWithFee'),
     setBalance: () => ok(),
     resetBalance: () => ok(),
     rewardBlockBreak: () => ok(),
@@ -80,7 +82,7 @@ describe('client money request boundaries', () => {
       payload: { listingId: listed.listing!.listingId },
     });
     expect(paid.ok).toBe(true);
-    expect(calls).toEqual(['settle']);
+    expect(calls).toEqual(['settleWithFee']);
 
     const buyer = new BuyerService(
       store,
@@ -108,14 +110,14 @@ describe('client money request boundaries', () => {
     expect(unsold.ok).toBe(false);
     expect(unsold.error).toBe(MONEY_REQUEST_REQUIRED);
     expect(buyer.session('ada')?.tradeSlot?.count).toBe(1);
-    expect(calls).toEqual(['settle']);
+    expect(calls).toEqual(['settleWithFee']);
 
     const clans = new ClanService(store, economy);
     const missingFee = await clans.createClan('ada', 'North', 'crown');
     expect(missingFee.ok).toBe(false);
     expect(missingFee.error).toBe(MONEY_REQUEST_REQUIRED);
     expect(clans.playerClan('ada')).toBeUndefined();
-    expect(calls).toEqual(['settle']);
+    expect(calls).toEqual(['settleWithFee']);
     const request: EconomyCommandRequest = {
       requestId: randomUUID(),
       operation: 'economy.clan_create',
@@ -124,7 +126,7 @@ describe('client money request boundaries', () => {
     };
     const created = await clans.createClan('ada', 'North', 'crown', request);
     expect(created.ok).toBe(true);
-    expect(calls).toEqual(['settle', 'withdraw']);
+    expect(calls).toEqual(['settleWithFee', 'withdraw']);
 
     const trade = new TradeService(economy);
     const inventories = new Map<string, Inventory>([['ada', new Inventory()], ['bob', new Inventory()]]);
