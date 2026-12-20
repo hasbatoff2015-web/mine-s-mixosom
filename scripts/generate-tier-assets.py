@@ -3,8 +3,8 @@
 
 The generator preserves source silhouettes and alpha masks. It performs a
 controlled luminance-to-palette remap; it never resamples item or block art.
-The supplied 5x Netherite armor sheets are reduced to the armor renderer's
-128x64 contract with nearest-neighbor sampling before recoloring.
+This script still maintains the legacy 128x64 sheets. Current player armour
+and inventory icons are generated together by scripts/generate-armor.mjs.
 
 God Sword is not a material tier. Blade pixels follow the iron sword's
 luminance into a dark titanium palette, the grip is recolored off the wooden
@@ -308,25 +308,6 @@ def generate_tools() -> list[GeneratedAsset]:
     return generated
 
 
-def generate_armor_icons() -> list[GeneratedAsset]:
-    generated: list[GeneratedAsset] = []
-    for material, palette in (("ruby", RUBY_PALETTE), ("titanium", TITANIUM_PALETTE)):
-        for piece in ARMOR_ITEM_NAMES:
-            template = SOURCE_TEXTURES / "items" / f"diamond_{piece}.png"
-            source = load_rgba(template)
-            image, mask = remap_luminance(source, palette, opaque)
-            generated.append(
-                GeneratedAsset(
-                    ITEM_OUTPUT_DIR / f"{material}_{piece}.png",
-                    template,
-                    image,
-                    mask,
-                    "armor_icon",
-                )
-            )
-    return generated
-
-
 def generate_ingots() -> list[GeneratedAsset]:
     template = SOURCE_TEXTURES / "items" / "iron_ingot.png"
     source = load_rgba(template)
@@ -441,7 +422,7 @@ def generate_ore() -> list[GeneratedAsset]:
 
 
 def generate_all() -> list[GeneratedAsset]:
-    return generate_armor() + generate_armor_icons() + generate_ingots() + generate_tools() + generate_ore() + [generate_god_sword()]
+    return generate_armor() + generate_ingots() + generate_tools() + generate_ore() + [generate_god_sword()]
 
 
 def expected_source(asset: GeneratedAsset) -> Image.Image:
@@ -546,7 +527,7 @@ def validate_asset(asset: GeneratedAsset, actual: Image.Image | None = None) -> 
             detail = "wooden handle" if asset.kind == "tool" else "stone background"
             raise ValueError(f"{asset.path}: changed preserved {detail} pixel at index {index}")
 
-    if asset.kind in {"armor", "armor_icon", "tool", "ingot"} and 0 not in output_alpha:
+    if asset.kind in {"armor", "tool", "ingot"} and 0 not in output_alpha:
         raise ValueError(f"{asset.path}: expected a transparent background")
     if asset.kind == "ore" and min(output_alpha) != 255:
         raise ValueError(f"{asset.path}: ore texture must remain fully opaque")
@@ -608,7 +589,9 @@ def create_contact_sheet(assets: list[GeneratedAsset]) -> Image.Image:
             x = left + col * 148
             y = 438 + row * 146
             draw.text((x, y), f"{name.upper()} - 32x32", fill=(174, 184, 196), font=font)
-            paste_pixel_art(sheet, by_name[f"{prefix}_{name}.png"], (x, y + 18, 136, 116))
+            filename = f"{prefix}_{name}.png"
+            image = load_rgba(ITEM_OUTPUT_DIR / filename) if name in ARMOR_ITEM_NAMES else by_name[filename]
+            paste_pixel_art(sheet, image, (x, y + 18, 136, 116))
 
     draw.text((492, 1034), "TITANIUM ORE - 32x32", fill=(174, 184, 196), font=font)
     paste_pixel_art(sheet, by_name["titanium_ore.png"], (668, 1018, 116, 72))

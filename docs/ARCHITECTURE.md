@@ -1,5 +1,11 @@
 # Архитектура
 
+## Броня MegaCraft · 2026-12-20
+
+`PlayerArmorVisual` прикрепляет к существующему скелету девять сеток. Шлем следует за головой, нагрудник за корпусом и плечами, пояс поножей за корпусом, поножи и ботинки за ногами. У Slim наплечники на пиксель уже. `PlayerArmorGeometryCache` разделяет геометрию по слоту, суставу, типу брони и ширине плеча. Рельеф титана объединяется при создании геометрии. Смена комплекта или типа рук обновляет геометрию базовой сетки и зачарования вместе.
+
+`node scripts/generate-armor.mjs` строит атласы 128×64 в `assets/megacraft/armor/` и иконки 32×32 в `public/textures/item/` из общей пиксельной разметки. Размеры граней хранятся в `armorPanels.json`. Защитная полоса в один пиксель, ближайшая фильтрация и интерполяция UV внутри покрытой части пикселя защищают границы при MSAA. На материал приходится одна общая текстура. Экземпляры с освещением конкретного игрока переиспользуются в пределах одного приоритета.
+
 ## Ребаланс экономики · 2026-12-20
 
 `blockReward` всегда возвращает 0, поэтому `rewardBlockBreak` и отложенный PostgreSQL pipeline больше не создают `BLOCK_BREAK`. Выплаты за мобов остаются в `MOB_REWARDS`. Покупка лота вызывает `CurrencyPort.settleWithFee`: покупатель списывается на `listing.price`, продавец получает `price - floor(price * 200 / 10000)`, комиссия уничтожается в той же операции. Возврат идёт через `refundWithFee` только если исходная продажа совпадает по pair/source, сторонам, цене и комиссии. Legacy JSON пишет пару балансов и истории через `economy/pair-journal`. Обычный `settle()` не менялся.
@@ -917,11 +923,9 @@ World SFX share the SP catalog. The server emits `{ type: 'world_sound', sounds:
 
 Recipe Book Online still sends `inventory_action recipe` so a previous grid returns to inventory, but the client always installs `ghostFromRecipe` so missing ingredients render red. Server `applyRecipe` / result click remain the craft authority.
 
-## Deterministic armor cutout depth policy — 2026-09-08
+## Глубина отрисовки брони
 
-Armor remains a child presentation of the canonical `PlayerVisual` rig. Its textures are alpha-tested cutouts, not blended transparent objects: base and leather overlay use `transparent=false`, `alphaTest=0.1`, `depthTest=true` and `depthWrite=true`. This keeps the meshes in Three.js's opaque queue and removes camera-distance transparent sorting from the result.
-
-Intentional cuboid overlaps use one material-independent priority table: body/head `0`, right arm/leg `1`, left arm/leg `2`. Base mesh `renderOrder` is `20 + priority`; leather overlay is `30 + priority`, after its corresponding armor base within the opaque queue. These values occupy a numeric namespace above skin values but do not place armor after a translucent outer from the separate transparent queue. Dynamic QA showed that opaque ordering alone still left a coplanar hatch at oblique crouch angles, so entity-owned per-priority material clones also apply a bounded polygon bias: disabled/zero for priority 0, then factor+units `-1/-1` and `-2/-2`. This is a depth tie-breaker only; geometry dimensions, positions, scale, UVs, texture atlases, pivots and inner/outer inflate remain unchanged.
+У брони включены проверка и запись глубины, `alphaTest=0.1`. Порядок отрисовки корпуса и головы — 20, правых конечностей — 21, левых — 22. При равной глубине применяются фиксированные смещения 0, −1 и −2. При надетой защите корпуса или ног отключается зависящее от наклона смещение внешнего слоя скина, чтобы грани рукавов и ног не проступали через броню.
 
 ## Ruby / Titanium equipment progression — 2026-09-08
 
@@ -933,29 +937,23 @@ Ruby gear использует существующие shaped material loops. T
 
 Titanium Ore — последний `ORE_RULES` entry (Y 4–12, one attempt, size 3, 0.75 per chunk). `spawnChance` вызывает RNG только когда поле присутствует, поэтому старые rules сохраняют прежнюю RNG sequence и старые ore positions. Генератор не сканирует и не изменяет уже загруженные chunks. Текущая persistence model хранит seed и modification deltas, но не полный manifest неизменённых посещённых chunks; поэтому строгая pre-update visited-chunk идентичность после process restart без изменения save schema технически недоказуема и зафиксирована как известное ограничение, а не скрытая migration.
 
-Armor rendering остаётся в `PlayerVisual -> PlayerArmorVisual`: Ruby/Titanium выбирают свои layer 1/2 через тот же slot resolver, shell geometry, body pivots и shared caches. Сеть передаёт только authoritative item IDs в существующем `snapshot.equipment`; material не принимается от клиента и protocol shape не меняется. Invisibility скрывает skin/body, но оставляет armor/held item; first person не создаёт armor meshes.
+Ruby и Titanium используют те же слоты и серверные идентификаторы предметов, что и раньше.
 
 Canonical armor totals: Diamond 17, Ruby 18, Titanium 20. `SurvivalSystem` продолжает применять fixed `(25 - armorPoints) / 25`, поэтому reductions равны 68%, 72% и 80%; `MAX_ARMOR_POINTS` остаётся 20, toughness/penetration не вводились.
 
 ## Ruby / Titanium generated asset pipeline — 2026-09-08
 
-`scripts/generate-tier-assets.py` is the single reproducible owner of the 25 Ruby/Titanium PNG outputs. It reads existing RGBA templates, selects material pixels, normalizes source luminance across 4–6 fixed palette levels and writes RGBA PNGs without blur, anti-aliasing or item/block resampling. `--check` regenerates expected pixels in memory and fails on a missing/stale output, size or alpha change, color outside the declared palette, changed wooden handle, or changed ore matrix.
+`scripts/generate-tier-assets.py` обслуживает старые листы брони, инструментов, слитков и руды. Актуальные иконки и модели брони принадлежат `scripts/generate-armor.mjs`.
 
-Armor follows the renderer's existing path instead of creating a second asset route: `assets/minecraft/textures/models/armor/{ruby,titanium}_layer_{1,2}.png`. Ruby keeps Diamond UV/silhouette/alpha. Titanium keeps Netherite UV/silhouette/alpha; the supplied Netherite images are exact 5× replications and are reduced from 640×320 to the expected 128×64 with nearest-neighbor before remap.
+Item sprites are written to `public/textures/item`, and `titanium_ore.png` to `public/textures/block`, matching the current runtime conventions. Iron tools are the source because their wooden pixels exactly share the four opaque RGB values in `stick.png`; only non-handle opaque pixels enter the material remap. Emerald Ore is the ore template: its grayscale pixels are the stone matrix, while pixels with RGB channel spread ≥12 are the inclusion mask.
 
-Item sprites are written to `public/textures/item`, and `titanium_ore.png` to `public/textures/block`, matching the current runtime conventions. Iron tools are the source because their wooden pixels exactly share the four opaque RGB values in `stick.png`; only non-handle opaque pixels enter the material remap. Diamond item armor silhouettes supply the eight independent Ruby/Titanium inventory icons; model layer atlases are never reused as item icons. Emerald Ore is the ore template: its grayscale pixels are the stone matrix, while pixels with RGB channel spread ≥12 are the inclusion mask.
+## Экипировка игрока
 
-## Vanilla-style player armor presentation — 2026-09-07
-
-`PlayerArmorVisual` is a presentation child of the canonical `PlayerVisual`; it is not a second rig. Its head, torso, arm and leg shell meshes attach directly to the existing articulated pivots, so `PlayerVisualAnimator` remains the sole owner of idle/walk/sprint/sneak/jump/attack/mining/bow/eat/block motion. Base model dimensions and legacy 64×32 cuboid UV islands are reused with vanilla armor deformation: outer `layer_1` shells inflate by 1 model pixel, inner leggings `layer_2` by 0.5 pixel. Helmet uses head, chestplate uses torso+arms, leggings use waist+legs, and boots use legs. Slim skins retain their 3 px body arms and shoulder pivot while armor sleeves intentionally keep vanilla 4 px shell width.
-
-`PlayerArmorGeometryCache` shares immutable cuboid geometry by part/layer; `PlayerArmorMaterialCache` shares one loaded texture/template per material/layer/pass and creates only per-player entity-light material clones. Textures are sRGB, nearest-filtered, clamp-to-edge, mipmaps off and alpha-tested with depth write. Slot signatures make unchanged render frames a no-op: equip/unequip swaps visibility/material references on meshes built once per view, never rebuilding geometry per tick or snapshot. Leather is a tinted base pass plus white overlay; chainmail holes use the same alpha-cutout path. Missing assets log a deterministic error and do not silently substitute iron.
-
-Local armor is derived from the canonical `Inventory.armor` exact item IDs every render and applied only to the local third-person `PlayerVisual`. `FirstPersonRenderer` has no equipment input and creates no helmet, chestplate sleeve, torso, leggings or boots around the camera, matching vanilla first-person semantics. `PlayerVisual` invisibility hides skin base and enabled outer layers only; armor shells and the held-item child keep their equipment-driven visibility. Remote players inherit the same rule because `RemotePlayerView` renders through the same `PlayerVisual`.
+Локальный персонаж получает идентификаторы предметов из `Inventory.armor`. Сетевой персонаж использует тот же `PlayerVisual`. Невидимость скрывает кожу, одежду, броню, зачарование и предмет в руке. Камера от первого лица не рисует броню.
 
 Online authority remains server-side. The Node-safe optional `PlayerEquipmentState { head, chest, legs, feet }` is included in `RemotePlayerInfo` and `PlayerSnapshot`; `WorldInstance` derives it from each server `Inventory`, never from a client equipment claim. `RemotePlayerView.reset/applySnapshot` updates the already existing `PlayerVisual`, and dead/reset views force empty equipment. Optional fields preserve empty fallback compatibility for older fixtures without a protocol version bump or second packet stream. This changes presentation only: armor points, damage reduction, durability, inventory sync and fixed 20 TPS gameplay paths are untouched.
 
-The current gameplay registry contains leather/gold/iron/diamond/ruby/titanium armor. Chainmail texture routing is accepted for exact conventional item IDs by the isolated presentation resolver and QA harness so transparent assets are correct when/if supplied; chainmail is not exposed in Creative, recipes, saves or combat.
+В реестре доступны железные, золотые, алмазные, рубиновые и титановые комплекты. Кольчуга доступна только в QA. Кожаная броня выведена из игры.
 
 ## PR #64 onto current main — 2026-09-07
 

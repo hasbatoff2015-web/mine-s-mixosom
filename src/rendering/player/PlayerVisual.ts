@@ -303,7 +303,13 @@ export class PlayerVisual {
 
   setArmor(equipment: PlayerEquipmentState): void {
     this.assertActive();
-    this.armor.setEquipment(equipment);
+    if (!this.armor.setEquipment(equipment)) return;
+    // At grazing angles a slope bias can pull the top of a sleeve or trousers
+    // through opaque armour. The fixed depth units still separate skin seams.
+    const covered = equipment.chest || equipment.legs || equipment.feet;
+    for (const [bias, material] of this.outerMaterials) {
+      material.polygonOffsetFactor = covered ? 0 : -bias;
+    }
   }
 
   swing(): void {
