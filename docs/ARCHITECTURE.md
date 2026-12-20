@@ -2,7 +2,7 @@
 
 ## Ребаланс экономики · 2026-12-20
 
-`blockReward` всегда возвращает 0, поэтому `rewardBlockBreak` и отложенный PostgreSQL pipeline больше не создают `BLOCK_BREAK`. Выплаты за мобов остаются в `MOB_REWARDS`. Покупка лота вызывает `CurrencyPort.settleWithFee`: покупатель списывается на `listing.price`, продавец получает `price - floor(price * 200 / 10000)`, комиссия уничтожается в той же операции. Возврат идёт через `refundWithFee`. Обычный `settle()` не менялся.
+`blockReward` всегда возвращает 0, поэтому `rewardBlockBreak` и отложенный PostgreSQL pipeline больше не создают `BLOCK_BREAK`. Выплаты за мобов остаются в `MOB_REWARDS`. Покупка лота вызывает `CurrencyPort.settleWithFee`: покупатель списывается на `listing.price`, продавец получает `price - floor(price * 200 / 10000)`, комиссия уничтожается в той же операции. Возврат идёт через `refundWithFee` только если исходная продажа совпадает по pair/source, сторонам, цене и комиссии. Legacy JSON пишет пару балансов и истории через `economy/pair-journal`. Обычный `settle()` не менялся.
 
 [Отчёт](reports/2026-12-20_economy-rebalance-no-mining-reward-auction-fee.md)
 

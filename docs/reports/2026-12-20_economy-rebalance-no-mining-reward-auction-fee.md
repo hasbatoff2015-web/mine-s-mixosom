@@ -34,11 +34,11 @@
 
 Клиент только показывает расчёт. Сервер заново считает комиссию из `listing.price`.
 
-Legacy JSON: `settleWithFee` проверяет балансы, пишет обе проводки и сохраняет один раз. Повтор того же `pairId` не двигает деньги. Если запись не удалась, балансы и история откатываются.
+Legacy JSON: `settleWithFee` проверяет балансы, пишет обе проводки и сохраняет один раз. Повтор того же `pairId` не двигает деньги. Перед записью пары сервис сохраняет `economy/pair-journal`. Если запись балансов или истории не удалась, оба файла возвращаются к предыдущему состоянию. Если процесс упал после журнала, следующий `load()` дописывает ту же пару.
 
 PostgreSQL: одна операция `TRANSFER` с источником `AUCTION_PURCHASE`. Нога покупателя `-price`, нога продавца `+(price - fee)`. Комиссия хранится в metadata (`price`, `fee`, `sellerPayout`, `destroyed`). Отдельного кошелька аукциона нет. Повтор источника сравнивает исходные ноги и не пересчитывает комиссию.
 
-Возврат: `refundWithFee` списывает у продавца выплату, возвращает покупателю полную цену и восстанавливает уничтоженную комиссию. Источник `AUCTION_REFUND` идемпотентен.
+Возврат: `refundWithFee` сначала находит исходную продажу и сверяет pair/source, продавца, покупателя, цену и комиссию. Без этой продажи деньги не создаются. Совпадающий повтор возвращает replay, другой запрос отклоняется. Затем продавец отдаёт выплату, покупатель получает полную цену, уничтоженная комиссия восстанавливается. Источник `AUCTION_REFUND` идемпотентен.
 
 Durable payload сохраняет `fee`, `sellerPayout` и `feeBps`. Восстановление использует сохранённую комиссию этой сделки.
 
@@ -46,10 +46,11 @@ Durable payload сохраняет `fee`, `sellerPayout` и `feeBps`. Восст
 
 ## Tests
 
-- `npx vitest run` целевые файлы экономики, аукциона, GUI: 209 passed, 31 skipped
-- `npm run test:server`: 1431 passed, 1 failed до сборки (`release-deploy` без `dist/`), после `build:server` + `build:admin` этот файл 12/12
-- `npm run typecheck:server`, `typecheck:client`, `typecheck:sim`, `npm run check:boundaries`, `npm run build:server`, `npm run build` — PASS
-- PostgreSQL integration skipped: нет `FC_TEST_DATABASE_URL` и локальной Postgres
+- Целевые тесты экономики, аукциона, JSON rollback и repository refund: 124 passed
+- `npm run test:server`: 1439 passed, 81 skipped; один прогон `tick-latency` дал 73.57 мс при пороге 50 мс, повтор того же файла прошёл с maxGameplay 20.34 мс
+- `npm run typecheck:server`, `typecheck:client`, `npm run check:boundaries`, `npm run build`, `npm run build:server`, `npm run build:admin` — PASS
+- Сценарий падения второй записи JSON проверен: после ошибки `economy/transactions` оба файла и пересозданный `EconomyService` совпадают с исходным состоянием
+- PostgreSQL refund проверен unit-тестом repository на контролируемом Queryable. Живая интеграция skipped: нет `FC_TEST_DATABASE_URL`
 
 ## Visual QA
 
@@ -61,7 +62,7 @@ QA-сцена `?qaUi=auction-sell-confirm`: цена 100 → комиссия 2,
 
 ## Known issues
 
-- PostgreSQL fee/refund не прогнан на живой базе в этой среде.
+- PostgreSQL fee/refund не прогнан на живой базе в этой среде. Unit-тест repository не заменяет интеграцию.
 - Исторические проводки `BLOCK_BREAK` сохранены.
 - `/pay`, NPC, ежедневные награды, PvP и кланы не менялись.
 

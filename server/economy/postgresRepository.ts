@@ -417,6 +417,52 @@ export class PostgresEconomyRepository implements EconomyRepository {
     );
     const seller = sellerFirst ? first : second;
     const buyer = sellerFirst ? second : first;
+    if (!input.source) throw new EconomyValidationError('auction refund requires the original purchase source');
+    const purchase = await this.findBySource(tx, 'AUCTION_PURCHASE', input.source.id);
+    if (!purchase) throw new EconomySourceConflictError();
+    assertSame(purchase, 'TRANSFER', [
+      {
+        playerId: input.buyerPlayerId,
+        delta: -input.price,
+        reason: 'AUCTION_PURCHASE',
+        counterpartyPlayerId: input.sellerPlayerId,
+      },
+      {
+        playerId: input.sellerPlayerId,
+        delta: payout,
+        reason: 'AUCTION_SALE',
+        counterpartyPlayerId: input.buyerPlayerId,
+      },
+    ]);
+    if (
+      (purchase.metadata.price !== undefined && purchase.metadata.price !== input.price)
+      || (purchase.metadata.fee !== undefined && purchase.metadata.fee !== input.fee)
+      || (purchase.metadata.sellerPayout !== undefined && purchase.metadata.sellerPayout !== payout)
+    ) {
+      throw new EconomySourceConflictError();
+    }
+    const existingRefund = await this.findBySource(tx, 'AUCTION_REFUND', input.source.id);
+    if (existingRefund) {
+      assertSame(existingRefund, 'TRANSFER', [
+        {
+          playerId: input.sellerPlayerId,
+          delta: -payout,
+          reason: 'AUCTION_REFUND',
+          counterpartyPlayerId: input.buyerPlayerId,
+        },
+        {
+          playerId: input.buyerPlayerId,
+          delta: input.price,
+          reason: 'AUCTION_REFUND',
+          counterpartyPlayerId: input.sellerPlayerId,
+        },
+      ]);
+      return {
+        replayed: true,
+        operation: existingRefund,
+        accounts: [await this.mustAccount(tx, input.sellerPlayerId), await this.mustAccount(tx, input.buyerPlayerId)],
+      };
+    }
     const operationId = randomUUID();
     const metadata = {
       ...(input.metadata ?? {}),

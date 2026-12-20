@@ -1,3 +1,4 @@
+import { unlinkSync } from 'node:fs';
 import { type BlockId, getBlockDefinition } from '../../src/blocks';
 import type { MobKind } from '../../src/entities/mobDefinitions';
 import { formatMegacoinAmount } from '../../shared/megacoins';
@@ -139,6 +140,11 @@ interface PlacedFile {
   cells: string[];
 }
 
+interface PairJournalFile {
+  balances: BalanceFile;
+  transactions: TransactionFile;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -199,6 +205,7 @@ export class EconomyService {
   }
 
   load(): void {
+    this.recoverPairJournal();
     const balances = this.store.load<BalanceFile>('economy/balances', { players: [] });
     this.players.clear();
     for (const entry of Array.isArray(balances.players) ? balances.players : []) {
@@ -291,15 +298,28 @@ export class EconomyService {
     return undefined;
   }
 
-  /** Apply in-memory legs, persist once, and restore the snapshot if save fails. */
+  /**
+   * Apply in-memory legs, journal the new pair, then write balances and history.
+   * A caught failure restores both files. A crash leaves the journal so the next
+   * load can finish the same pair.
+   */
   private commitPair(applyLegs: () => EconomyResult): EconomyResult {
+    const previousBalances = this.balanceSnapshot();
+    const previousTransactions = this.transactionSnapshot();
     const balances = [...this.players.values()].map((entry) => ({ playerId: entry.playerId, balance: entry.balance }));
     const nextId = this.history.nextId;
     const rows = [...this.history.transactions];
     try {
       const result = applyLegs();
-      this.persistBalances();
-      this.persistTransactions();
+      const nextBalances = this.balanceSnapshot();
+      const nextTransactions = this.transactionSnapshot();
+      this.store.save('economy/pair-journal', {
+        balances: nextBalances,
+        transactions: nextTransactions,
+      } satisfies PairJournalFile);
+      this.store.save('economy/balances', nextBalances);
+      this.store.save('economy/transactions', nextTransactions);
+      this.clearPairJournal();
       return result;
     } catch (error) {
       for (const snap of balances) {
@@ -307,8 +327,45 @@ export class EconomyService {
         if (player) player.balance = snap.balance;
       }
       this.history = new TransactionHistory(nextId, rows);
+      this.store.save('economy/balances', previousBalances);
+      this.store.save('economy/transactions', previousTransactions);
+      this.clearPairJournal();
       throw error;
     }
+  }
+
+  private recoverPairJournal(): void {
+    const journal = this.store.load<PairJournalFile | null>('economy/pair-journal', null);
+    if (!journal || !isRecord(journal) || !isRecord(journal.balances) || !isRecord(journal.transactions)) return;
+    this.store.save('economy/balances', journal.balances);
+    this.store.save('economy/transactions', journal.transactions);
+    this.clearPairJournal();
+  }
+
+  private clearPairJournal(): void {
+    try {
+      unlinkSync(this.store.pathFor('economy/pair-journal'));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+
+  private balanceSnapshot(): BalanceFile {
+    return {
+      players: [...this.players.values()].map((entry) => ({
+        playerId: entry.playerId,
+        balance: entry.balance,
+        name: entry.name,
+        kills: entry.kills ?? 0,
+      })),
+    };
+  }
+
+  private transactionSnapshot(): TransactionFile {
+    return {
+      nextId: this.history.nextId,
+      transactions: [...this.history.transactions],
+    };
   }
 
   /**
@@ -448,16 +505,39 @@ export class EconomyService {
     }
     const parsed = parseFeeSplit(price, fee);
     if (!parsed) return failAmount();
-    const link = pairId ?? this.nextPairId();
-    const existing = this.findPairedTransaction(link, 'AUCTION_REFUND', buyerPlayerId);
-    if (existing) {
-      return {
-        ok: true,
-        replayed: true,
-        amount: existing.amount,
-        fromBalance: this.getBalance(sellerPlayerId),
-        toBalance: this.getBalance(buyerPlayerId),
-      };
+    if (!pairId) return { ok: false, error: 'conflict' };
+    const saleDebit = this.findPairedTransaction(pairId, 'AUCTION_PURCHASE', buyerPlayerId);
+    const saleCredit = this.findPairedTransaction(pairId, 'AUCTION_SALE', sellerPlayerId);
+    if (
+      !saleDebit
+      || !saleCredit
+      || saleDebit.amount !== parsed.price
+      || saleCredit.amount !== parsed.payout
+      || saleDebit.relatedPlayerId !== sellerPlayerId
+      || saleCredit.relatedPlayerId !== buyerPlayerId
+    ) {
+      return { ok: false, error: 'conflict' };
+    }
+    const existingCredit = this.findPairedTransaction(pairId, 'AUCTION_REFUND', buyerPlayerId);
+    const existingDebit = this.findPairedTransaction(pairId, 'AUCTION_REFUND', sellerPlayerId);
+    if (existingCredit || existingDebit) {
+      if (
+        existingCredit
+        && existingDebit
+        && existingCredit.amount === parsed.price
+        && existingDebit.amount === parsed.payout
+        && existingCredit.relatedPlayerId === sellerPlayerId
+        && existingDebit.relatedPlayerId === buyerPlayerId
+      ) {
+        return {
+          ok: true,
+          replayed: true,
+          amount: existingCredit.amount,
+          fromBalance: this.getBalance(sellerPlayerId),
+          toBalance: this.getBalance(buyerPlayerId),
+        };
+      }
+      return { ok: false, error: 'conflict' };
     }
     const seller = this.ensurePlayer(sellerPlayerId);
     const buyer = this.ensurePlayer(buyerPlayerId);
@@ -468,8 +548,8 @@ export class EconomyService {
       return { ok: false, error: 'У получателя недостаточно места для этой суммы.', balance: buyer.balance };
     }
     return this.commitPair(() => {
-      const debit = this.apply(seller, 'withdraw', parsed.payout, 'AUCTION_REFUND', buyerPlayerId, link, false);
-      const credit = this.apply(buyer, 'deposit', parsed.price, 'AUCTION_REFUND', sellerPlayerId, link, false);
+      const debit = this.apply(seller, 'withdraw', parsed.payout, 'AUCTION_REFUND', buyerPlayerId, pairId, false);
+      const credit = this.apply(buyer, 'deposit', parsed.price, 'AUCTION_REFUND', sellerPlayerId, pairId, false);
       return {
         ok: true,
         amount: parsed.price,
@@ -726,14 +806,7 @@ export class EconomyService {
   }
 
   private persistBalances(): void {
-    this.store.save('economy/balances', {
-      players: [...this.players.values()].map((entry) => ({
-        playerId: entry.playerId,
-        balance: entry.balance,
-        name: entry.name,
-        kills: entry.kills ?? 0,
-      })),
-    });
+    this.store.save('economy/balances', this.balanceSnapshot());
   }
 
   private persistTransactions(): void {

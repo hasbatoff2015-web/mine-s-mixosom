@@ -181,6 +181,7 @@ export class MegacoinService {
     if (sellerPlayerId === buyerPlayerId) throw new EconomyValidationError('transfer requires two players');
     const price = parsePositiveAmount(input.price);
     const fee = parseFeeAmount(input.fee, price);
+    if (!input.source) throw new EconomyValidationError('auction refund requires the original purchase source');
     const parsed: EconomyRefundWithFeeInput = {
       sellerPlayerId,
       buyerPlayerId,
@@ -189,7 +190,7 @@ export class MegacoinService {
       price,
       fee,
       ...optionalActor(input.actorId),
-      ...optionalSource(input.source),
+      source: parseSource(input.source),
       ...optionalRequest(input.requestId),
       metadata: parseMetadata(input.metadata),
     };
