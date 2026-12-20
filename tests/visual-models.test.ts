@@ -345,7 +345,7 @@ describe('legacy textured mob models', () => {
   });
 
   it('keeps every pet face opaque across all coats, moods and the separate collar', async () => {
-    const coats = ['snowy', 'ginger'].flatMap(coat => ['', '_angry', '_tame'].map(suffix => `wolf/${coat}${suffix}`));
+    const coats = ['snowy', 'ginger'].flatMap(coat => ['', '_tame'].map(suffix => `wolf/${coat}${suffix}`));
     const cats = ['black', 'red', 'siamese'].map(name => `cat/${name}`);
     for (const [model, paths] of [[WOLF_MODEL, coats], [WOLF_COLLAR_MODEL, ['wolf/wolf_collar']], [CAT_MODEL, cats]] as const) {
       for (const path of paths) {

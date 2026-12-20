@@ -178,7 +178,6 @@ copies.push([join('entity', 'chest', 'normal.png'), join('entity', 'chest', 'nor
 copies.push([join('entity', 'bed', 'white.png'), join('entity', 'bed', 'white.png')]);
 copies.push([join('entity', 'sign.png'), join('entity', 'sign.png')]);
 copies.push([join('entity', 'wolf', 'wolf.png'), join('entity', 'wolf', 'wolf.png')]);
-copies.push([join('entity', 'wolf', 'wolf_angry.png'), join('entity', 'wolf', 'wolf_angry.png')]);
 copies.push([join('entity', 'wolf', 'wolf_tame.png'), join('entity', 'wolf', 'wolf_tame.png')]);
 copies.push([join('entity', 'wolf', 'wolf_collar.png'), join('entity', 'wolf', 'wolf_collar.png')]);
 copies.push([join('entity', 'cat', 'black.png'), join('entity', 'cat', 'black.png')]);

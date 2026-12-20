@@ -1,5 +1,5 @@
 {
-  "integrated": 15,
+  "integrated": 13,
   "records": [
     {
       "id": "cow.png",
@@ -62,12 +62,6 @@
       "sha256": "d997e1597b511a3a0b7b6127d8c1147bc65e20d2372fd254160b26f8aa95f70f"
     },
     {
-      "id": "wolf/snowy_angry.png",
-      "width": 128,
-      "height": 64,
-      "sha256": "a1cc3f61a430e49fce95a64167bad92b5e89270b0f81e1206190d5c65f31bfe3"
-    },
-    {
       "id": "wolf/snowy_tame.png",
       "width": 128,
       "height": 64,
@@ -78,12 +72,6 @@
       "width": 128,
       "height": 64,
       "sha256": "36b4a69a61d7ae0a91df59844278d2af01c90c4ccff5f7a2ed9a03cbaa1b4936"
-    },
-    {
-      "id": "wolf/ginger_angry.png",
-      "width": 128,
-      "height": 64,
-      "sha256": "0b6fa13b29e756ff817ff2e9f04db43c72f62ac47d9667750b84582f31de444b"
     },
     {
       "id": "wolf/ginger_tame.png",

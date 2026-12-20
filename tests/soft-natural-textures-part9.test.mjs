@@ -15,7 +15,7 @@ function alpha(bytes) {
 describe('soft natural peaceful mob textures', () => {
   it('keeps sheet sizes and original alpha for every imported animal', () => {
     const report = importSoftNaturalTexturesPart9();
-    expect(report.integrated).toBe(15);
+    expect(report.integrated).toBe(13);
     const direct = new Map(PART9_DIRECT.map((entry) => [entry.target, entry]));
     for (const record of report.records) {
       const current = readFileSync(`public/textures/entity/${record.id}`);

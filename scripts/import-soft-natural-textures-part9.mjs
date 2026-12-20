@@ -24,7 +24,7 @@ export const PART9_DIRECT = Object.freeze([
 ]);
 
 export const PART9_WOLF_COATS = Object.freeze(['snowy', 'ginger']);
-export const PART9_WOLF_STATES = Object.freeze(['', '_angry', '_tame']);
+export const PART9_WOLF_STATES = Object.freeze(['', '_tame']);
 
 export function decodePng(bytes) {
   const width = bytes.readUInt32BE(16);
@@ -309,7 +309,6 @@ export function importSoftNaturalTexturesPart9() {
   });
 
   const wolfBefore = decodePng(readFileSync(join(BEFORE_ROOT, 'wolf/wolf.png')));
-  const wolfAngry = decodePng(readFileSync(join(BEFORE_ROOT, 'wolf/wolf_angry.png')));
   const wolfTame = decodePng(readFileSync(join(BEFORE_ROOT, 'wolf/wolf_tame.png')));
   const coats = {
     snowy: decodePng(readFileSync(join(SOURCE_ROOT, 'wolf-snowy.png'))),
@@ -319,7 +318,6 @@ export function importSoftNaturalTexturesPart9() {
     const base = buildWolf(coats[coat], wolfBefore);
     const states = {
       '': base,
-      _angry: deriveWolfState(base, wolfBefore, wolfAngry),
       _tame: deriveWolfState(base, wolfBefore, wolfTame),
     };
     for (const suffix of PART9_WOLF_STATES) {

@@ -2,7 +2,7 @@ import type { CatVariant } from './petTypes';
 import { fallbackCatVariant, fallbackWolfCoat, isPetKind } from './petTypes';
 import type { MobKind } from './mobDefinitions';
 
-export type WolfAppearance = 'wild' | 'angry' | 'tamed';
+export type WolfAppearance = 'wild' | 'tamed';
 
 export interface PetAppearanceState {
   readonly kind: MobKind;
@@ -13,7 +13,6 @@ export interface PetAppearanceState {
 
 export function wolfAppearance(state: Pick<PetAppearanceState, 'ownerId' | 'angry'>): WolfAppearance {
   if (state.ownerId) return 'tamed';
-  if (state.angry) return 'angry';
   return 'wild';
 }
 
@@ -22,7 +21,6 @@ export function petBodyTexturePath(state: PetAppearanceState): string | undefine
     const coat = fallbackWolfCoat(state.variant);
     const appearance = wolfAppearance(state);
     if (appearance === 'tamed') return `entity/wolf/${coat}_tame`;
-    if (appearance === 'angry') return `entity/wolf/${coat}_angry`;
     return `entity/wolf/${coat}`;
   }
   if (state.kind === 'cat') return `entity/cat/${fallbackCatVariant(state.variant)}`;
