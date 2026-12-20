@@ -182,7 +182,9 @@ export class ThreeEntityHost implements EntityHost {
     if (kind === 'mega_zombie') {
       const head = asObject3D(model.head!);
       bindCentroidUVs(head);
-      this.titans.set(asObject3D(model.root), new TitanEffects(head, asObject3D(model.parts.get('chest')!)));
+      const root = asObject3D(model.root);
+      this.titans.set(root, new TitanEffects(root, head, asObject3D(model.parts.get('chest')!),
+        this.voxelVisuals.texture('entity/titan_discharge')));
     }
     if (kind === 'spider') bindSpiderEyeGlow(asObject3D(model.head!));
     if (kind === 'creeper') bindCrystalGlow(asObject3D(model.head!));

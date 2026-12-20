@@ -111,7 +111,17 @@ describe('mega zombie replication', () => {
     }
     expect(sounds).toEqual(Array(9).fill('titan.rage'));
     frame(20, 75);
-    expect(pool.count).toBe(12);
+    // Only steam uses the instance pool. Electricity rides the existing joints.
+    expect(pool.count).toBe(0);
+    expect(pool.visible).toBe(false);
+    const armUv = (name: string) => {
+      const part = mob.model!.parts.get(name) as THREE.Object3D;
+      const mesh = part.children[0] as THREE.Mesh;
+      const uv = mesh.geometry.getAttribute('arcUv');
+      expect(uv.count).toBe(mesh.geometry.getAttribute('position').count);
+      return uv.getX(0);
+    };
+    expect(armUv('forearm1')).not.toBeCloseTo(armUv('forearm2'));
     frame(21.6, 90);
     expect(sounds.slice(9)).toEqual(['titan.arc', 'titan.arc']);
     frame(22, 0);
