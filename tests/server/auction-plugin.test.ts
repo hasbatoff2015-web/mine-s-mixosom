@@ -155,7 +155,7 @@ describe('Auction plugin', () => {
     );
     expect(stoneAfter - stoneBefore).toBe(20);
     expect(world.economy.getBalance(bob.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 400 - 250);
-    expect(world.economy.getBalance(ada.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    expect(world.economy.getBalance(ada.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 245);
     expect(world.auction.getListing(listingId)?.status).toBe('SOLD');
     const afterBuy = lastAuction(bob.sink)!;
     expect(afterBuy.screen).toBe('browse');
@@ -185,17 +185,17 @@ describe('Auction plugin', () => {
     world.disconnect(ada.player.id);
     world.economy.deposit(bob.player.id, 50, 'ADMIN_GIVE');
     expect(world.auction.buyListing(bob.player.id, bob.player.name, bob.player.inventory, listingId).ok).toBe(true);
-    expect(world.economy.getBalance(ada.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 80);
+    expect(world.economy.getBalance(ada.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 79);
 
     await world.save();
     await world.stop();
     worlds.splice(worlds.indexOf(world), 1);
     const again = await boot(dir);
     expect(again.auction.getListing(listingId)?.status).toBe('SOLD');
-    expect(again.economy.getBalance(ada.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 80);
+    expect(again.economy.getBalance(ada.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 79);
     const adaAgain = join(again, 'Ada', adaToken);
     expect(adaAgain.player.inventory.getSlot(0)).toBeNull();
-    expect(again.economy.getBalance(adaAgain.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 80);
+    expect(again.economy.getBalance(adaAgain.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 79);
   });
 
   it('returns cancelled items only when inventory has room', async () => {

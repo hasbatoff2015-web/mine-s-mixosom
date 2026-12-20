@@ -775,9 +775,19 @@ describe('stage 2C auction delivery', () => {
     let calls = 0;
     const port = {
       backend: 'postgres' as const,
-      settle: async (...args: Parameters<NonNullable<CurrencyPort['settle']>>) => {
+      settleWithFee: async (
+        fromPlayerId: string,
+        toPlayerId: string,
+        price: number,
+        _fee: number,
+        debitReason: string,
+        creditReason: string,
+        pairId?: string,
+        request?: EconomyCommandRequest,
+        sourceId?: string,
+      ) => {
         calls += 1;
-        return settle(...args);
+        return settle(fromPlayerId, toPlayerId, price, debitReason, creditReason, pairId, request, sourceId);
       },
       rememberName: () => undefined,
     } as unknown as CurrencyPort;
@@ -801,7 +811,7 @@ describe('stage 2C auction delivery', () => {
     expect(phaseOf(env.memory, 'AUCTION_PURCHASE')).not.toBe('COMPLETE');
     disk.persist('bea');
     const reloadedDisk = disk.reload();
-    const reloaded = new AuctionService(env.store, { backend: 'postgres', settle: async () => { throw new Error('second charge'); }, rememberName: () => undefined } as unknown as CurrencyPort, () => 1_000);
+    const reloaded = new AuctionService(env.store, { backend: 'postgres', settleWithFee: async () => { throw new Error('second charge'); }, rememberName: () => undefined } as unknown as CurrencyPort, () => 1_000);
     reloaded.setStage2C({ durability: reloadedDisk, settlements: settlementService(env.memory).service });
     expect(await reloaded.recoverPurchases(async () => 'bea')).toBe(0);
     expect(reloadedDisk.total('bea', 'diamond')).toBe(63);
@@ -835,7 +845,7 @@ describe('stage 2C auction delivery', () => {
     const again = await auction.buyListing('cara', 'Cara', new Inventory(), env.listingId, moneyRequest('cara', 'economy.auction_purchase', { listingId: env.listingId }));
     expect(again.ok).toBe(false);
     expect(calls()).toBe(1);
-    const restarted = new AuctionService(env.store, { backend: 'postgres', settle: async () => { throw new Error('second charge'); } } as unknown as CurrencyPort, () => 1_000);
+    const restarted = new AuctionService(env.store, { backend: 'postgres', settleWithFee: async () => { throw new Error('second charge'); } } as unknown as CurrencyPort, () => 1_000);
     const reloaded = disk.reload();
     restarted.setStage2C({ durability: reloaded, settlements: settlementService(env.memory).service });
     expect(await restarted.recoverPurchases(async () => 'bea')).toBe(1);
@@ -855,7 +865,7 @@ describe('stage 2C auction delivery', () => {
     const rival = await auction.buyListing('cara', 'Cara', new Inventory(), env.listingId, moneyRequest('cara', 'economy.auction_purchase', { listingId: env.listingId }));
     expect(rival.ok).toBe(false);
     expect(calls()).toBe(1);
-    const restarted = new AuctionService(env.store, { backend: 'postgres', settle: async () => { throw new Error('second charge'); } } as unknown as CurrencyPort, () => 1_000);
+    const restarted = new AuctionService(env.store, { backend: 'postgres', settleWithFee: async () => { throw new Error('second charge'); } } as unknown as CurrencyPort, () => 1_000);
     const reloaded = disk.reload();
     restarted.setStage2C({ durability: reloaded, settlements: env.service });
     expect(await restarted.recoverPurchases(async () => 'bea')).toBe(1);
@@ -876,7 +886,7 @@ describe('stage 2C auction delivery', () => {
     expect(disk.total('bea', 'diamond')).toBe(2);
     expect(phaseOf(env.memory, 'AUCTION_PURCHASE')).toBe('DOMAIN_DURABLE');
     const reloaded = disk.reload();
-    const restarted = new AuctionService(env.store, { backend: 'postgres', settle: async () => { throw new Error('second charge'); } } as unknown as CurrencyPort, () => 1_000);
+    const restarted = new AuctionService(env.store, { backend: 'postgres', settleWithFee: async () => { throw new Error('second charge'); } } as unknown as CurrencyPort, () => 1_000);
     restarted.setStage2C({ durability: reloaded, settlements: settlementService(env.memory).service });
     expect(await restarted.recoverPurchases(async () => 'bea')).toBe(1);
     expect(phaseOf(env.memory, 'AUCTION_PURCHASE')).toBe('COMPLETE');

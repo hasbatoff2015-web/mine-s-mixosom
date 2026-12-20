@@ -179,30 +179,34 @@ describe('Economy rewards', () => {
     return new EconomyService(new JsonFileStore(dir), now);
   }
 
-  it('pays the centralized block table and skips placed / TNT / unknown', async () => {
+  it('pays nothing for any block break, including ores, placed copies, and AutoMine', async () => {
     const economy = await service();
-    expect(BLOCK_REWARDS[BlockId.Dirt]).toBe(1);
-    expect(BLOCK_REWARDS[BlockId.Stone]).toBe(2);
-    expect(BLOCK_REWARDS[BlockId.OakLog]).toBe(3);
-    expect(BLOCK_REWARDS[BlockId.CoalOre]).toBe(8);
-    expect(BLOCK_REWARDS[BlockId.DiamondOre]).toBe(25);
-    expect(economy.rewardBlockBreak('p', BlockId.Stone).ok).toBe(true);
-    expect(economy.getBalance('p')).toBe(102);
+    expect(BLOCK_REWARDS[BlockId.Dirt]).toBeUndefined();
+    expect(BLOCK_REWARDS[BlockId.Stone]).toBeUndefined();
+    expect(BLOCK_REWARDS[BlockId.OakLog]).toBeUndefined();
+    expect(BLOCK_REWARDS[BlockId.CoalOre]).toBeUndefined();
+    expect(BLOCK_REWARDS[BlockId.DiamondOre]).toBeUndefined();
+    expect(economy.rewardBlockBreak('p', BlockId.Stone).ok).toBe(false);
+    expect(economy.getBalance('p')).toBe(100);
     expect(economy.rewardBlockBreak('p', BlockId.Stone, { placed: true }).ok).toBe(false);
     expect(economy.rewardBlockBreak('p', BlockId.DiamondOre, { explosion: true }).ok).toBe(false);
     expect(economy.rewardBlockBreak('p', BlockId.IronOre).ok).toBe(false);
-    expect(economy.rewardBlockBreak('p', BlockId.DiamondOre, { source: 'automine' }).amount).toBe(25);
-    expect(economy.getBalance('p')).toBe(127);
+    expect(economy.rewardBlockBreak('p', BlockId.DiamondOre, { source: 'automine' }).amount).toBe(0);
+    expect(economy.getBalance('p')).toBe(100);
+    expect(economy.getTransactionHistory('p').some((tx) => tx.reason === 'BLOCK_BREAK')).toBe(false);
   });
 
   it('pays peaceful mobs less than hostiles and ignores unknown or duplicate deaths', async () => {
     const economy = await service();
     expect(MOB_REWARDS.cow).toBeLessThan(MOB_REWARDS.zombie!);
+    expect(MOB_REWARDS.nether_skeleton).toBe(20);
     expect(economy.rewardMobKill('p', 'cow', 'mob-1').amount).toBe(4);
     expect(economy.rewardMobKill('p', 'zombie', 'mob-2').amount).toBe(10);
+    expect(economy.rewardMobKill('p', 'nether_skeleton', 'mob-nether').amount).toBe(20);
+    expect(economy.rewardMobKill('p', 'mega_zombie', 'mob-boss').ok).toBe(false);
     expect(economy.rewardMobKill('p', 'cow', 'mob-1').ok).toBe(false);
     expect(economy.rewardMobKill('p', 'ender_dragon', 'mob-3').ok).toBe(false);
-    expect(economy.getBalance('p')).toBe(114);
+    expect(economy.getBalance('p')).toBe(134);
   });
 
   it('takes a floored 10% on PvP, stays atomic, and respects cooldown', async () => {
@@ -256,6 +260,29 @@ describe('Economy rewards', () => {
     expect(overflow.ok).toBe(false);
     expect(economy.getBalance('buyer')).toBe(250);
     expect(economy.getBalance('seller')).toBe(350);
+  });
+
+  it('settles an auction fee atomically and refunds the original price', async () => {
+    const economy = await service();
+    economy.setBalance('buyer', 2_000, 'ADMIN_SET');
+    economy.setBalance('seller', 100, 'ADMIN_SET');
+    const sold = economy.settleWithFee('buyer', 'seller', 1_000, 20, 'AUCTION_PURCHASE', 'AUCTION_SALE', 'ah-fee');
+    expect(sold.ok).toBe(true);
+    expect(economy.getBalance('buyer')).toBe(1_000);
+    expect(economy.getBalance('seller')).toBe(1_080);
+    expect(economy.getBalance('buyer') + economy.getBalance('seller')).toBe(2_080);
+    const replay = economy.settleWithFee('buyer', 'seller', 1_000, 20, 'AUCTION_PURCHASE', 'AUCTION_SALE', 'ah-fee');
+    expect(replay.replayed).toBe(true);
+    expect(economy.getBalance('buyer')).toBe(1_000);
+    expect(economy.getBalance('seller')).toBe(1_080);
+    const refund = economy.refundWithFee('seller', 'buyer', 1_000, 20, 'ah-fee');
+    expect(refund.ok).toBe(true);
+    expect(economy.getBalance('buyer')).toBe(2_000);
+    expect(economy.getBalance('seller')).toBe(100);
+    const refundAgain = economy.refundWithFee('seller', 'buyer', 1_000, 20, 'ah-fee');
+    expect(refundAgain.replayed).toBe(true);
+    expect(economy.getBalance('buyer')).toBe(2_000);
+    expect(economy.getBalance('seller')).toBe(100);
   });
 
   it('records persistent PvP kills independently of the economy cooldown and ignores mobs', async () => {

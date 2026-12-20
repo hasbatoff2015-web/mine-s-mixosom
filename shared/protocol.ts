@@ -1932,6 +1932,8 @@ export interface NetworkAuctionHistoryRow {
   readonly quantity?: number;
   readonly unitPrice?: number;
   readonly totalPrice?: number;
+  readonly fee?: number;
+  readonly sellerPayout?: number;
 }
 
 export interface NetworkRankingRow {

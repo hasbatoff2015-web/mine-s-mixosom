@@ -124,7 +124,7 @@ describe('auction purchase identity', () => {
     const charges: Array<{ buyerId: string; sourceId: string }> = [];
     const port = {
       backend: 'postgres',
-      settle: async (buyerId: string, _seller: string, _price: number, _debit: string, _credit: string, _pair?: string, _request?: EconomyCommandRequest, sourceId?: string) => {
+      settleWithFee: async (buyerId: string, _seller: string, _price: number, _fee: number, _debit: string, _credit: string, _pair?: string, _request?: EconomyCommandRequest, sourceId?: string) => {
         const id = sourceId ?? '';
         const prior = charges.find((row) => row.sourceId === id);
         if (prior) {
@@ -206,7 +206,7 @@ describe('auction purchase identity', () => {
     const charges: string[] = [];
     const port = {
       backend: 'postgres',
-      settle: async (buyerId: string, _s: string, _p: number, _d: string, _c: string, _pair?: string, _request?: EconomyCommandRequest, sourceId?: string) => {
+      settleWithFee: async (buyerId: string, _s: string, _p: number, _fee: number, _d: string, _c: string, _pair?: string, _request?: EconomyCommandRequest, sourceId?: string) => {
         charges.push(`${buyerId}:${sourceId}`);
         return { ok: true, replayed: false };
       },
