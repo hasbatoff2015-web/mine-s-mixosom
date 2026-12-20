@@ -206,7 +206,7 @@ describe('Anarchy TNT types vs claims', () => {
     chat(world, ada, '/claim pos1');
     ada.player.controller.teleport([x + 4.5, y + 3, z + 4.5]);
     chat(world, ada, '/claim pos2');
-    expect(chat(world, ada, '/claim create garden').some((line) => line.includes("Claim 'garden' created"))).toBe(true);
+    expect(chat(world, ada, '/claim create garden').some((line) => line.includes("Приват «garden» создан"))).toBe(true);
 
     world.world.setBlock(x + 2, y, z + 2, BlockId.Dirt);
     world.world.setBlock(x + 6, y, z + 2, BlockId.Dirt);

@@ -40,7 +40,7 @@ export function createClanPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Рейтинг кланов',
         permission: 'clan.list',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (isConsoleSender(sender)) return fail('Консоль не может открыть кланы.');
           if (args.length > 0) return usageError('/clans');
           ctx.openClan(sender.playerId, 'ranking');
@@ -54,7 +54,7 @@ export function createClanPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Управление кланом',
         permission: 'clan.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           if (isConsoleSender(sender)) return fail('Консоль не может управлять кланом.');
           const sub = args[0]?.toLowerCase();
           const need = (node: string): boolean => api.hasPermission(sender.playerId, node) || api.isOperator(sender.playerId);

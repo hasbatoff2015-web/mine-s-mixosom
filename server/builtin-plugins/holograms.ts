@@ -19,7 +19,7 @@ const HELP = {
     { usage: '/holograms create <name>', description: 'Create a hologram at your position', permission: 'holograms.create' },
     { usage: '/holograms delete <name>', description: 'Delete a hologram', permission: 'holograms.create' },
     { usage: '/holograms list', description: 'List holograms', permission: 'holograms.create' },
-    { usage: '/holograms info <name>', description: 'Show hologram details' },
+    { usage: '/holograms info <name>', description: 'Show hologram details', permission: 'holograms.create' },
     { usage: '/holograms move <name>', description: 'Move a hologram to your position', permission: 'holograms.create' },
     { usage: '/holograms movehere <name>', description: 'Alias of move', permission: 'holograms.create' },
     { usage: '/holograms line add <name> <text>', description: 'Append a line', permission: 'holograms.create' },
@@ -70,14 +70,16 @@ export function createHologramsPlugin(ctx: BuiltinPluginContext): Plugin {
         usage: '/holograms help',
         description: 'Manage named holograms',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();
           const store = load();
           if (sub === 'list') {
+            if (!canEdit(sender.playerId, sender.name)) return fail('Недостаточно прав для выполнения этой команды.');
             const names = store.holograms.map((entry) => entry.name);
             return ok(names.length > 0 ? `Holograms: ${names.join(', ')}` : 'No holograms.');
           }
           if (sub === 'info') {
+            if (!canEdit(sender.playerId, sender.name)) return fail('Недостаточно прав для выполнения этой команды.');
             const name = args[1]?.toLowerCase();
             if (!name) return usageError('/holograms info <name>');
             const hologram = store.holograms.find((entry) => entry.name === name);

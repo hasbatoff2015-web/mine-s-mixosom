@@ -81,7 +81,7 @@ export function createHomePlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Teleport to a home',
         permission: 'home.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (args[0]?.toLowerCase() === 'config') {
 if (!api.hasPermission(sender.playerId, 'server.admin') && !api.isOperator(sender.playerId)) {
               return fail('Недостаточно прав для выполнения этой команды.');
@@ -124,7 +124,7 @@ if (!api.hasPermission(sender.playerId, 'server.admin') && !api.isOperator(sende
             cancelOnMove: Boolean(api.getConfig('cancelOnMove', config.cancelOnMove)),
             cancelOnDamage: Boolean(api.getConfig('cancelOnDamage', config.cancelOnDamage)),
           });
-          return result.ok ? ok(`Teleporting to home '${dest.name}'.`) : fail(result.error ?? 'Teleport failed.');
+          return result.ok ? ok([]) : fail(result.error ?? 'Телепортация не выполнена.');
         },
       });
       api.registerCommand({
@@ -133,7 +133,7 @@ if (!api.hasPermission(sender.playerId, 'server.admin') && !api.isOperator(sende
         description: 'Set a home at your position',
         permission: 'home.sethome',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const player = api.getPlayer(sender.playerId);
           if (!player) return fail('Player not found.');
           const parsed = validateHomeName(args[0] ?? 'home');
@@ -157,7 +157,7 @@ if (!api.hasPermission(sender.playerId, 'server.admin') && !api.isOperator(sende
             }
             return fail(result.error ?? HOME_LIMIT_ERROR(max));
           }
-          return ok(`Home '${result.home?.name}' set.`);
+          return ok(`Дом «${result.home?.name}» сохранён.`);
         },
       });
       api.registerCommand({
@@ -167,8 +167,8 @@ if (!api.hasPermission(sender.playerId, 'server.admin') && !api.isOperator(sende
         permission: 'home.use',
         execute: (_args, sender) => {
           const homes = ctx.homes.list(sender.playerId);
-          if (homes.length === 0) return ok('You have no homes. Use /sethome.');
-          return ok(`Homes: ${homes.map((home) => home.name).join(', ')}`);
+          if (homes.length === 0) return ok('Домов нет. Используйте /sethome.');
+          return ok(`Дома: ${homes.map((home) => home.name).join(', ')}`);
         },
       });
       api.registerCommand({
@@ -177,12 +177,12 @@ if (!api.hasPermission(sender.playerId, 'server.admin') && !api.isOperator(sende
         description: 'Delete a home',
         permission: 'home.sethome',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const name = args[0];
           if (!name) return usageError('/delhome <name>');
           const result = ctx.homes.remove(sender.playerId, name);
           if (!result.ok) return fail(result.error === HOME_MISSING_ERROR ? `Home '${name}' not found.` : (result.error ?? HOME_MISSING_ERROR));
-          return ok(`Deleted home '${name}'.`);
+          return ok(`Дом «${name}» удалён.`);
         },
       });
     },

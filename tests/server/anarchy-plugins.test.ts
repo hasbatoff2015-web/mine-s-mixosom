@@ -159,7 +159,8 @@ describe('Anarchy builtin plugins', () => {
     const lines = chat(world, ada, '/tp 8 70 8');
     expect(lines.some((line) => line.includes('прав'))).toBe(true);
     const op = join(world, 'Op');
-    expect(chat(world, op, '/tp 8 70 8').some((line) => line.includes('Teleported to 8.0, 70.0, 8.0'))).toBe(true);
+    expect(chat(world, op, '/tp 8 70 8').some((line) => line.includes('прав'))).toBe(false);
+    expect(op.player.controller.position.x).toBeCloseTo(8, 1);
     expect(world.commands.find('tp')?.usage).toBe('/tp <x> <y> <z>');
     expect(world.commands.find('tpa')).toBeDefined();
     expect(chat(world, op, '/tpa help').some((line) => line.includes('TPA'))).toBe(true);
@@ -171,7 +172,7 @@ describe('Anarchy builtin plugins', () => {
     const bob = join(world, 'Bob');
     expect(chat(world, ada, '/tpa').some((line) => line.includes('прав'))).toBe(true);
     expect(chat(world, ada, '/tpa Bob').some((line) => line.includes('прав'))).toBe(true);
-    expect(chat(world, bob, '/tpaccept').some((line) => line.includes('больше не используется'))).toBe(true);
+    expect(chat(world, bob, '/tpaccept').some((line) => line.includes('Неизвестная команда'))).toBe(true);
     const op = join(world, 'Op');
     const before = bob.player.controller.position.x;
     bob.sink.payloads.length = 0;
@@ -195,10 +196,10 @@ describe('Anarchy builtin plugins', () => {
     ada.player.controller.teleport([8, 70, 8]);
     let clock = Date.now();
     const clockSpy = vi.spyOn(Date, 'now').mockImplementation(() => clock);
-    expect(chat(world, ada, '/spawn').some((line) => line.includes('Teleporting to spawn'))).toBe(true);
+    chat(world, ada, '/spawn');
     expect(ada.player.controller.position.x).toBeCloseTo(20.5, 1);
     chat(world, ada, '/sethome');
-    expect(chat(world, ada, '/homes')[0]).toContain('home');
+    expect(chat(world, ada, '/homes')[0]).toContain('Дома:');
     ada.player.controller.teleport([40, 70, 40]);
     clock += 6_000;
     chat(world, ada, '/home');
@@ -214,7 +215,7 @@ describe('Anarchy builtin plugins', () => {
     clock += 6_000;
     expect(chat(world, ada, '/back').some((line) => line.includes('BOSS'))).toBe(true);
     world.donation.grant(ada.player.id, 'boss');
-    expect(chat(world, ada, '/back').some((line) => line.includes('previous'))).toBe(true);
+    chat(world, ada, '/back');
     expect(ada.player.controller.position.x).toBeCloseTo(50, 1);
     clockSpy.mockRestore();
 
@@ -262,7 +263,7 @@ describe('Anarchy builtin plugins', () => {
     chat(world, op, '/rtp config set maxAttempts 8');
     chat(world, op, '/rtp config set attemptsPerTick 4');
     const ada = join(world, 'Ada');
-    expect(chat(world, ada, '/rtp').some((line) => line.includes('Searching'))).toBe(true);
+    chat(world, ada, '/rtp');
     for (let i = 0; i < 12; i += 1) world.tick();
     const pos = ada.player.controller.position;
     expect(pos.x).toBeGreaterThanOrEqual(-10_000);
@@ -305,7 +306,7 @@ describe('Anarchy builtin plugins', () => {
     chat(world, ada, '/claim pos1');
     ada.player.controller.teleport([x + 2.5, y + 3, z + 2.5]);
     chat(world, ada, '/claim pos2');
-    expect(chat(world, ada, '/claim create garden').some((line) => line.includes("Claim 'garden' created"))).toBe(true);
+    expect(chat(world, ada, '/claim create garden').some((line) => line.includes("Приват «garden» создан"))).toBe(true);
     world.world.setBlock(x, y + 1, z, BlockId.Dirt);
     world.setGameMode(bob.player, 'creative');
     bob.player.controller.teleport([x + 0.5, y, z + 0.5]);

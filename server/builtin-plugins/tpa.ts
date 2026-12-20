@@ -28,7 +28,7 @@ export function createTpaPlugin(_ctx: BuiltinPluginContext): Plugin {
         description: 'Телепортироваться к игроку',
         permission: 'operator',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (!operator(sender)) return fail(playerText.noPermission);
           const name = args[0];
           if (!name) return usageError('/tpa <player>');
@@ -55,7 +55,7 @@ export function createTpaPlugin(_ctx: BuiltinPluginContext): Plugin {
         description: 'Телепортировать игрока к себе',
         permission: 'operator',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (!operator(sender)) return fail(playerText.noPermission);
           const name = args[0];
           if (!name) return usageError('/tpahere <player>');
@@ -79,20 +79,6 @@ export function createTpaPlugin(_ctx: BuiltinPluginContext): Plugin {
         },
       });
 
-      api.registerCommand({
-        name: 'tpaccept',
-        usage: '/tpaccept',
-        description: 'Больше не используется',
-        permission: 'player',
-        execute: () => fail(playerText.commandRetired),
-      });
-      api.registerCommand({
-        name: 'tpdeny',
-        usage: '/tpdeny',
-        description: 'Больше не используется',
-        permission: 'player',
-        execute: () => fail(playerText.commandRetired),
-      });
     },
   };
 }

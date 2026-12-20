@@ -76,7 +76,7 @@ export interface TradeRuntime {
   lookupPlayer(idOrName: string): { id: string; name: string; connected: boolean } | undefined;
   inventory(playerId: string): Inventory | undefined;
   balance(playerId: string): number;
-  sendMessage(playerId: string, text: string): void;
+  sendMessage(playerId: string, text: string, style?: 'social'): void;
   notifyUnread?(playerId: string, category: 'trade'): void;
   /** Accepts a stack that does not fit in the live inventory. Returns false if it was not retained. */
   retainStack?(playerId: string, stack: ItemStack): boolean;
@@ -246,7 +246,7 @@ export class TradeService {
       createdAt: Date.now(),
     };
     this.requests.push(request);
-    this.runtime.sendMessage(target.id, `${this.runtime.displayName(fromPlayerId)} предлагает обмен.`);
+    this.runtime.sendMessage(target.id, `${this.runtime.displayName(fromPlayerId)} предлагает обмен.`, 'social');
     this.runtime.notifyUnread?.(target.id, 'trade');
     return { ok: true, affected: [fromPlayerId, target.id] };
   }
@@ -285,6 +285,13 @@ export class TradeService {
     ));
     if (!request) return { ok: false, error: TRADE_REQUEST_MISSING_ERROR };
     this.requests.splice(0, this.requests.length, ...this.requests.filter((entry) => entry.requestId !== requestId));
+    const otherId = request.fromPlayerId === playerId ? request.toPlayerId : request.fromPlayerId;
+    const actor = this.runtime.displayName(playerId);
+    this.runtime.sendMessage(
+      otherId,
+      request.toPlayerId === playerId ? `${actor} отклонил обмен.` : `${actor} отменил обмен.`,
+      'social',
+    );
     return { ok: true, affected: [request.fromPlayerId, request.toPlayerId] };
   }
 
@@ -483,8 +490,8 @@ export class TradeService {
         offerA.slots.fill(null);
         offerB.slots.fill(null);
         this.dropSession(session);
-        this.runtime.sendMessage(session.playerA, 'Обмен выполнен.');
-        this.runtime.sendMessage(session.playerB, 'Обмен выполнен.');
+        this.runtime.sendMessage(session.playerA, 'Обмен выполнен.', 'social');
+        this.runtime.sendMessage(session.playerB, 'Обмен выполнен.', 'social');
         return {
           ok: true as const,
           completed: true,
@@ -559,8 +566,8 @@ export class TradeService {
       offerA.slots.fill(null);
       offerB.slots.fill(null);
       this.dropSession(session);
-      this.runtime.sendMessage(session.playerA, 'Обмен выполнен.');
-      this.runtime.sendMessage(session.playerB, 'Обмен выполнен.');
+      this.runtime.sendMessage(session.playerA, 'Обмен выполнен.', 'social');
+      this.runtime.sendMessage(session.playerB, 'Обмен выполнен.', 'social');
       return { ok: true as const, completed: true, closed: true, affected: [session.playerA, session.playerB] };
     })();
   }
@@ -626,8 +633,8 @@ export class TradeService {
       };
     }
     this.dropSession(session);
-    this.runtime.sendMessage(session.playerA, message);
-    this.runtime.sendMessage(session.playerB, message);
+    this.runtime.sendMessage(session.playerA, message, 'social');
+    this.runtime.sendMessage(session.playerB, message, 'social');
     return { ok: true, closed: true, affected: [session.playerA, session.playerB] };
   }
 

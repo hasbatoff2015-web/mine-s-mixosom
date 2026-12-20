@@ -75,7 +75,7 @@ export interface DuelRuntime {
   relocateToWorldSpawn(playerId: string): boolean;
   closeTransientUi(playerId: string): void;
   refreshGameMenu(playerId: string): void;
-  sendMessage(playerId: string, text: string): void;
+  sendMessage(playerId: string, text: string, style?: 'duel'): void;
   notifyDuels(playerId: string): void;
   capturePose(playerId: string): DuelPose | undefined;
   worldSpawnPose(): DuelPose;
@@ -408,7 +408,7 @@ export class DuelService {
       expiresAt: now + DUEL_INVITE_TTL_MS,
     };
     this.invites.set(invite.requestId, invite);
-    this.deps.runtime.sendMessage(target.id, duelChallengeMessage(from.name));
+    this.deps.runtime.sendMessage(target.id, duelChallengeMessage(from.name), 'duel');
     this.deps.runtime.notifyDuels(target.id);
     this.deps.runtime.refreshGameMenu(from.id);
     this.deps.runtime.refreshGameMenu(target.id);
@@ -488,7 +488,7 @@ export class DuelService {
     this.invites.delete(invite.requestId);
     this.rejectUntil.set(pairKey(invite.fromId, invite.toId), now + DUEL_REJECT_COOLDOWN_MS);
     const target = this.deps.directory.get(invite.toId);
-    this.deps.runtime.sendMessage(invite.fromId, duelRejectedMessage(target?.name ?? 'Игрок'));
+    this.deps.runtime.sendMessage(invite.fromId, duelRejectedMessage(target?.name ?? 'Игрок'), 'duel');
     this.deps.runtime.refreshGameMenu(invite.fromId);
     this.deps.runtime.refreshGameMenu(invite.toId);
     return { ok: true };
@@ -552,8 +552,8 @@ export class DuelService {
     if (!this.commitOnce(phase.matchId)) return;
     this.recordWin(winnerId, loserId);
     this.deps.runtime.respawnAtWorldSpawn(loserId);
-    this.deps.runtime.sendMessage(winnerId, 'Вы победили в дуэли.');
-    this.deps.runtime.sendMessage(loserId, 'Вы проиграли дуэль.');
+    this.deps.runtime.sendMessage(winnerId, 'Вы победили в дуэли.', 'duel');
+    this.deps.runtime.sendMessage(loserId, 'Вы проиграли дуэль.', 'duel');
     this.phase = {
       kind: 'loot',
       matchId: phase.matchId,
@@ -774,7 +774,7 @@ export class DuelService {
       const burst = duelStartBurstPosition(this.arena.spawn1, this.arena.spawn2);
       this.deps.runtime.emitFightStartBurst(burst.x, burst.y, burst.z);
     }
-    for (const id of phase.players) this.deps.runtime.sendMessage(id, DUEL_STARTED);
+    for (const id of phase.players) this.deps.runtime.sendMessage(id, DUEL_STARTED, 'duel');
   }
 
   private syncCountdownHologram(elapsedMs: number): void {
@@ -808,7 +808,7 @@ export class DuelService {
     const dropIds = this.deps.runtime.dropAllResources(quitterId);
     this.deps.runtime.relocateToWorldSpawn(quitterId);
     this.recordWin(winnerId, quitterId);
-    this.deps.runtime.sendMessage(winnerId, 'Соперник вышел. Победа за вами.');
+    this.deps.runtime.sendMessage(winnerId, 'Соперник вышел. Победа за вами.', 'duel');
     this.phase = {
       kind: 'loot',
       matchId: phase.matchId,
@@ -829,8 +829,8 @@ export class DuelService {
     this.deps.runtime.relocateToWorldSpawn(a);
     this.deps.runtime.relocateToWorldSpawn(b);
     this.recordTimeout(a, b);
-    this.deps.runtime.sendMessage(a, 'Время дуэли вышло. Оба игрока получают поражение.');
-    this.deps.runtime.sendMessage(b, 'Время дуэли вышло. Оба игрока получают поражение.');
+    this.deps.runtime.sendMessage(a, 'Время дуэли вышло. Оба игрока получают поражение.', 'duel');
+    this.deps.runtime.sendMessage(b, 'Время дуэли вышло. Оба игрока получают поражение.', 'duel');
     this.phase = {
       kind: 'timeout_cleanup',
       matchId: phase.matchId,
@@ -853,7 +853,7 @@ export class DuelService {
     for (const id of players) {
       const pose = poses[id];
       if (pose) this.deps.runtime.restorePreDuelPose(id, pose);
-      this.deps.runtime.sendMessage(id, 'Дуэль отменена.');
+      this.deps.runtime.sendMessage(id, 'Дуэль отменена.', 'duel');
     }
     this.phase = { kind: 'idle' };
     this.clearHologram();
@@ -896,7 +896,7 @@ export class DuelService {
     if (!this.invites.has(invite.requestId)) return;
     this.invites.delete(invite.requestId);
     const target = this.deps.directory.get(invite.toId);
-    this.deps.runtime.sendMessage(invite.fromId, duelExpiredMessage(target?.name || this.statsOf(invite.toId).displayName || 'игроку'));
+    this.deps.runtime.sendMessage(invite.fromId, duelExpiredMessage(target?.name || this.statsOf(invite.toId).displayName || 'игроку'), 'duel');
     this.deps.runtime.refreshGameMenu(invite.fromId);
     this.deps.runtime.refreshGameMenu(invite.toId);
   }

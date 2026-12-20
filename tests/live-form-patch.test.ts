@@ -889,4 +889,81 @@ describe('donate resize', () => {
     expect(stage.style.getPropertyValue('--mc-ui-scale')).toBe('1');
     expect(Number(stage.style.getPropertyValue('--mc-logical-width'))).toBeLessThanOrEqual(440);
   });
+
+  it('drops a friend request row after accept even while the button stays focused', () => {
+    const { root, ui } = mount();
+    const base: ServerMenuMessage = {
+      type: 'menu',
+      screen: 'friends',
+      title: 'Друзья',
+      friendNameText: '',
+      friendRequests: [{ playerId: 'bob', name: 'Боб', online: true, canTeleport: false, requestId: 'req-1' }],
+      friends: [],
+      friendCount: 0,
+      friendMax: 50,
+      message: '',
+    };
+    ui.openGameMenu(base, { send() {}, close() {} });
+    const accept = root.querySelector<HTMLButtonElement>('[data-menu-friend-accept="req-1"]')!;
+    accept.focus();
+    accept.click();
+    ui.applyGameMenu({
+      ...base,
+      friendRequests: [],
+      friends: [{ playerId: 'bob', name: 'Боб', online: true, canTeleport: false }],
+      friendCount: 1,
+    });
+    expect(root.querySelector('[data-menu-friend-accept="req-1"]')).toBeNull();
+    expect(root.textContent).toContain('Нет заявок.');
+  });
+
+  it('drops a trade request row after reject even while the button stays focused', () => {
+    const { root, ui } = mount();
+    const base: ServerMenuMessage = {
+      type: 'menu',
+      screen: 'trade',
+      title: 'Обмен',
+      tradeNearby: [],
+      tradeIncoming: [{ playerId: 'bob', name: 'Боб', requestId: 'tr-1' }],
+      tradeOutgoing: [],
+      tradeNameText: '',
+      message: '',
+    };
+    ui.openGameMenu(base, { send() {}, close() {} });
+    const reject = root.querySelector<HTMLButtonElement>('[data-menu-trade-reject="tr-1"]')!;
+    reject.focus();
+    reject.click();
+    ui.applyGameMenu({ ...base, tradeIncoming: [] });
+    expect(root.querySelector('[data-menu-trade-reject="tr-1"]')).toBeNull();
+  });
+
+  it('drops a clan invitation row after reject even while the button stays focused', () => {
+    const { root, ui } = mount();
+    const clan = (patch: Partial<ServerClanMessage>): ServerClanMessage => ({
+      type: 'clan',
+      screen: 'accept',
+      title: 'Приглашения',
+      search: '',
+      page: 1,
+      totalPages: 1,
+      totalCount: 1,
+      clans: [],
+      invitations: [{
+        invitationId: 'cinv-1',
+        clanId: 'clan-1',
+        clanName: 'Волки',
+        icon: 'swords',
+        ownerName: 'Ada',
+        fromName: 'Ada',
+        expiresAt: Date.now() + 1000,
+      }],
+      ...patch,
+    });
+    ui.openClan(clan({}), { send() {}, close() {} });
+    const reject = root.querySelector<HTMLButtonElement>('[data-clan-action="reject_invitation"]')!;
+    reject.focus();
+    reject.click();
+    ui.applyClan(clan({ invitations: [], totalCount: 0 }));
+    expect(root.querySelector('[data-clan-invitation-id="cinv-1"]')).toBeNull();
+  });
 });

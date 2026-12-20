@@ -255,7 +255,7 @@ export class TeleportService {
       this.pending.delete(playerId);
       if (governed) this.rules!.commit(playerId, reason, Date.now());
       if (!options.silent) {
-        actor.sendMessage(`Teleported to ${dest.x.toFixed(1)}, ${dest.y.toFixed(1)}, ${dest.z.toFixed(1)}.`);
+        // Arrival is visible in the world; skip the extra chat line.
       }
       return { ok: true };
     } finally {
@@ -309,7 +309,7 @@ export class TeleportService {
     if ((options.cooldownMs ?? 0) > 0) {
       this.cooldownUntil.set(`${playerId}:${reason}`, Date.now() + (options.cooldownMs ?? 0));
     }
-    actor.sendMessage(`Teleporting in ${(warmupMs / 1000).toFixed(1)}s...`);
+    actor.sendMessage(`Телепортация через ${(warmupMs / 1000).toFixed(1)} с...`);
     return { ok: true };
   }
 

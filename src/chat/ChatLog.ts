@@ -1,6 +1,7 @@
 import { MAX_CHAT_MESSAGES } from './chatScroll';
 import {
   CHAT_TAB_HISTORY_LIMIT,
+  isPinnedChatStyle,
   type ChatChannel,
   type ChatMessageStyle,
 } from '../../shared/chat';
@@ -21,14 +22,16 @@ export interface ChatMessage {
 
 export const CHAT_VISIBLE_MS = 8_000;
 export const CHAT_FADE_MS = 2_000;
+export const CHAT_PINNED_VISIBLE_MS = 16_000;
 export const CHAT_MAX_MESSAGES = MAX_CHAT_MESSAGES;
 export const CHAT_HISTORY_LIMIT = 40;
 export { CHAT_TAB_HISTORY_LIMIT };
 
-export function chatLineOpacity(ageMs: number): number {
-  if (ageMs <= CHAT_VISIBLE_MS) return 1;
-  if (ageMs >= CHAT_VISIBLE_MS + CHAT_FADE_MS) return 0;
-  return 1 - (ageMs - CHAT_VISIBLE_MS) / CHAT_FADE_MS;
+export function chatLineOpacity(ageMs: number, pinned = false): number {
+  const visibleMs = pinned ? CHAT_PINNED_VISIBLE_MS : CHAT_VISIBLE_MS;
+  if (ageMs <= visibleMs) return 1;
+  if (ageMs >= visibleMs + CHAT_FADE_MS) return 0;
+  return 1 - (ageMs - visibleMs) / CHAT_FADE_MS;
 }
 
 export type HistoryStep =
@@ -136,7 +139,9 @@ export class ChatLog {
 
   visible(nowMs: number, open: boolean): readonly ChatMessage[] {
     if (open) return this.messages;
-    return this.messages.filter((message) => chatLineOpacity(nowMs - message.createdAtMs) > 0.02);
+    return this.messages.filter((message) => (
+      chatLineOpacity(nowMs - message.createdAtMs, isPinnedChatStyle(message.style)) > 0.02
+    ));
   }
 
   forTab(tab: ChatChannel): ChatMessage[] {

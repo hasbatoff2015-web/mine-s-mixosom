@@ -793,6 +793,10 @@ In-game social menu stays on `ServerMenuMessage` / `menu_action` / `gameMenuGui`
 
 `ServerGameplay.hurtPlayerResult` asks `blocksPlayerStrike(attacker, victim)` before damage. Only a melee or projectile hit that `survival.damage` accepts calls `notePlayerStrike`, which sets both players' deadlines to `now + 10s` and sends `pvp_timer` to each of them. Welcome also carries `pvpUntil` for that player. The client converts it with `serverNow` and only replaces the text of `#pvp-badge`.
 
+## Chat notifications and colors — 2026-12-20
+
+`ServerChatMessage.style` now includes `social`, `clan`, `boss`, `event`, `spawn`, `reward`, `duel`, and `presence` besides `announcement` and `notice`. The client paints those classes and keeps pinned styles visible for 16 seconds. `CHAT OFF` still shows pinned lines. Direct messages stay in the friend modal; the world chat only gets `Ник написал вам сообщение в ЛС.` Clan join requests notify the leader. A joining player gets a short inbox of unread DMs, friend requests, clan invites, leader applications, and offline auction sales. `handleChat` no longer echoes the typed slash command. Successful spawn/home/rtp/back moves stay silent. `patchPreservingFocus` keeps only a focused text field, so a focused accept/reject button cannot pin a stale request row.
+
 ## Chat channels — 2026-09-12
 
 Player chat stays on the existing `ClientChatMessage` / `ServerChatMessage` / `ChatLog` / `GameUI` `#chat` path. The client sends only intent `{ type: 'chat', text, channel?: 'global'|'nearby'|'clan' }`. Parse strips forged `from` / `playerId` / recipients / coords / `clanId`. Sender is the authenticated player. `MAX_CHAT_LENGTH` is **128**; over-length is rejected (not sliced).

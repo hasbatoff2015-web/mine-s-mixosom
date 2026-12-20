@@ -15,7 +15,7 @@ const HELP = {
   description: 'Ежедневные timed-ивенты. Первый тип — сундук события с мини-локацией.',
   commands: [
     { usage: '/events help', description: 'Показать справку' },
-    { usage: '/events status', description: 'Статус текущего и следующего ивента' },
+    { usage: '/events status', description: 'Статус текущего и следующего ивента', permission: 'events.manage' },
     { usage: '/events force spawn', description: 'Заспавнить ивент сейчас', permission: 'events.manage' },
     { usage: '/events force cleanup', description: 'Убрать ивент и восстановить мир', permission: 'events.manage' },
     { usage: '/events template save <name>', description: 'Сохранить выделение wand как шаблон', permission: 'events.manage' },
@@ -104,9 +104,12 @@ export function createWorldEventsPlugin(ctx: BuiltinPluginContext): Plugin {
         usage: '/events help',
         description: 'Управление мировыми ивентами',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();
-          if (sub === 'status') return ok(manager.statusLines());
+          if (sub === 'status') {
+            if (!canManage(sender.playerId, sender.name)) return fail('Недостаточно прав для выполнения этой команды.');
+            return ok(manager.statusLines());
+          }
 
           if (!canManage(sender.playerId, sender.name)) return fail('Недостаточно прав для выполнения этой команды.');
 

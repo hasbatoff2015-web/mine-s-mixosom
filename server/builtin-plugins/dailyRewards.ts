@@ -21,8 +21,8 @@ const HELP = {
   title: 'Ежедневные награды',
   description: 'Одна награда за календарный день Москвы. Суммы задаются отдельно для этого режима.',
   commands: [
-    { usage: '/dailyreward status', description: 'Состояние, backend и серия' },
-    { usage: '/dailyreward series', description: 'Показать уровни серии' },
+    { usage: '/dailyreward status', description: 'Состояние, backend и серия', permission: 'dailyreward.manage' },
+    { usage: '/dailyreward series', description: 'Показать уровни серии', permission: 'dailyreward.manage' },
     { usage: '/dailyreward enable', description: 'Включить выплаты', permission: 'dailyreward.manage' },
     { usage: '/dailyreward disable', description: 'Выключить будущие выплаты', permission: 'dailyreward.manage' },
     { usage: '/dailyreward set <день> <сумма>', description: 'Изменить или добавить уровень', permission: 'dailyreward.manage' },
@@ -390,10 +390,14 @@ export function createDailyRewardsPlugin(
         description: 'Ежедневные награды за вход',
         permission: 'player',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();
-          if (sub === 'status') return ok(statusLines());
+          if (sub === 'status') {
+            if (!canManage(sender)) return fail('Недостаточно прав для выполнения этой команды.');
+            return ok(statusLines());
+          }
           if (sub === 'series') {
+            if (!canManage(sender)) return fail('Недостаточно прав для выполнения этой команды.');
             const series = seriesState();
             if (series.state === 'corrupt') return ok('Серия повреждена и не используется.');
             if (series.state === 'empty') return ok('Серия пуста.');

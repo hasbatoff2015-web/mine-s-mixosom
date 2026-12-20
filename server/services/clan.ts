@@ -52,8 +52,15 @@ import {
   clanAnnounceCooldownLabel,
   clanAnnouncementChat,
   clanBaseCooldownLabel,
+  clanDeletedChat,
+  clanInviteAcceptedChat,
   clanInviteChat,
+  clanJoinRequestChat,
+  clanKickedChat,
+  clanLeaderTransferredChat,
   clanNameKey,
+  clanPromotedChat,
+  clanRequestAcceptedChat,
   clanRoleLabel,
   defaultClanCreatePolicy,
   formatRemainingDuration,
@@ -210,7 +217,7 @@ export interface ClanRuntime {
   onlinePlayers(): readonly { id: string; name: string }[];
   isOnline(playerId: string): boolean;
   displayName(playerId: string): string;
-  sendMessage(playerId: string, text: string, extra?: { channel?: 'global' | 'nearby' | 'clan'; style?: 'announcement' }): void;
+  sendMessage(playerId: string, text: string, extra?: { channel?: 'global' | 'nearby' | 'clan'; style?: 'announcement' | 'clan' }): void;
   /** Shared 3s chat window. Returns the player-facing error, or undefined when the line may be sent. */
   acceptPlayerChat?(playerId: string): string | undefined;
   lookupPlayer?(idOrName: string): { id: string; name: string; connected: boolean } | undefined;
@@ -943,7 +950,10 @@ export class ClanService {
         if (request.clanId === clan.clanId) this.requests.delete(id);
       }
       this.persist();
-      for (const memberId of released) this.clearCreateDraft(memberId);
+      for (const memberId of released) {
+        this.clearCreateDraft(memberId);
+        if (memberId !== playerId) this.runtime.sendMessage(memberId, clanDeletedChat(clan.name), { style: 'clan' });
+      }
       this.closeSession(playerId);
       const session = this.session(playerId);
       session.screen = 'ranking';
@@ -985,7 +995,7 @@ export class ClanService {
       };
       this.invitations.set(invitation.invitationId, invitation);
       this.persist();
-      this.runtime.sendMessage(targetId, clanInviteChat(this.runtime.displayName(ownerId), clan.name));
+      this.runtime.sendMessage(targetId, clanInviteChat(this.runtime.displayName(ownerId), clan.name), { style: 'clan' });
       this.runtime.notifyUnread?.(targetId, 'clans');
       const session = this.session(ownerId);
       if (!options.keepScreen) {
@@ -1035,6 +1045,7 @@ export class ClanService {
       this.syncRoles(clan);
       this.clearPlayerPending(playerId);
       this.persist();
+      this.runtime.sendMessage(clan.ownerId, clanInviteAcceptedChat(this.runtime.displayName(playerId)), { style: 'clan' });
       const session = this.session(playerId);
       session.screen = 'card';
       session.selectedClanId = clan.clanId;
@@ -1328,6 +1339,8 @@ export class ClanService {
       clan.ownerId = targetId;
       this.syncRoles(clan);
       this.persist();
+      this.runtime.sendMessage(targetId, clanLeaderTransferredChat(clan.name), { style: 'clan' });
+      this.runtime.sendMessage(ownerId, `Вы передали главу клана ${clan.name}.`, { style: 'clan' });
       const session = this.session(ownerId);
       session.screen = 'card';
       session.selectedClanId = clan.clanId;
@@ -1349,6 +1362,7 @@ export class ClanService {
       this.syncRoles(clan);
       this.persist();
       this.runtime.notifyUnread?.(targetId, 'clans');
+      this.runtime.sendMessage(targetId, clanPromotedChat(clan.name), { style: 'clan' });
       const session = this.session(ownerId);
       session.selectedMemberId = targetId;
       session.screen = 'member-card';
@@ -1387,6 +1401,7 @@ export class ClanService {
       this.detachFromClans(targetId);
       this.persist();
       this.runtime.notifyUnread?.(targetId, 'clans');
+      this.runtime.sendMessage(targetId, clanKickedChat(clan.name), { style: 'clan' });
       const kicked = this.session(targetId);
       if (kicked.screen !== 'closed') {
         kicked.screen = 'ranking';
@@ -1437,6 +1452,8 @@ export class ClanService {
       };
       this.requests.set(request.requestId, request);
       this.persist();
+      this.runtime.sendMessage(clan.ownerId, clanJoinRequestChat(this.runtime.displayName(playerId), clan.name), { style: 'clan' });
+      this.runtime.notifyUnread?.(clan.ownerId, 'clans');
       const session = this.session(playerId);
       session.screen = 'card';
       session.selectedClanId = clanId;
@@ -1468,6 +1485,7 @@ export class ClanService {
       this.syncRoles(clan);
       this.clearPlayerPending(request.playerId);
       this.persist();
+      this.runtime.sendMessage(request.playerId, clanRequestAcceptedChat(clan.name), { style: 'clan' });
       const session = this.session(ownerId);
       session.screen = 'card';
       session.selectedClanId = clan.clanId;

@@ -96,7 +96,7 @@ describe('claim and home identity', () => {
     const owner = enter(world, 'AdminOwner');
     const impostor = enter(world, 'AdminOwner');
     const cased = enter(world, 'adminowner');
-    expect(createClaim(world, owner).some((line) => line.includes('created') || line.includes('Claim'))).toBe(true);
+    expect(createClaim(world, owner).some((line) => line.includes('создан') || line.includes('Приват'))).toBe(true);
     const claim = world.pluginStore.load<{ claims: Array<{ id: string; owner: string; members: string[] }> }>('claims/claims', { claims: [] }).claims
       .find((entry) => entry.owner === owner.player.id);
     expect(claim).toBeTruthy();
@@ -119,7 +119,7 @@ describe('claim and home identity', () => {
     owner.player.name = 'Renamed';
     expect(world.pluginStore.load<{ claims: Array<{ owner: string }> }>('claims/claims', { claims: [] }).claims
       .some((entry) => entry.owner === owner.player.id)).toBe(true);
-    expect(chat(world, owner, '/sethome base').some((line) => line.toLowerCase().includes('home'))).toBe(true);
+    expect(chat(world, owner, '/sethome base').some((line) => line.includes('сохранён'))).toBe(true);
     const away = enter(world, 'Renamed');
     expect(chat(world, away, '/homes').join(' ')).not.toMatch(/base/);
     expect(chat(world, away, '/home base').join(' ')).toMatch(/not found/i);

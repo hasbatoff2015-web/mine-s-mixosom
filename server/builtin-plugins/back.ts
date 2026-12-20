@@ -27,7 +27,7 @@ export function createBackPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Teleport to your previous location',
         permission: 'back.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const operator = api.isOperator(sender.playerId);
           const allowed = operator || api.hasPermission(sender.playerId, 'back.death');
           if (!allowed) return fail('Эта функция доступна с привилегии BOSS.');
@@ -64,12 +64,12 @@ export function createBackPlugin(ctx: BuiltinPluginContext): Plugin {
               if (used.error === 'Не удалось выполнить команду.') return fail(failure);
               return fail(used.error);
             }
-            return ok(`Returned to your previous ${target.reason} location.`);
+            return ok([]);
           }
           const result = go();
           return result.ok
-            ? ok(`Returned to your previous ${target.reason} location.`)
-            : fail(result.error ?? 'Teleport failed.');
+            ? ok([])
+            : fail(result.error ?? 'Телепортация не выполнена.');
         },
       });
     },

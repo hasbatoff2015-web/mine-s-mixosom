@@ -44,7 +44,7 @@ export function createSpawnPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Teleport to the server spawn',
         permission: 'spawn.use',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (args[0]?.toLowerCase() === 'config') {
 if (!api.hasPermission(sender.playerId, 'server.admin') && !api.isOperator(sender.playerId)) {
               return fail('Недостаточно прав для выполнения этой команды.');
@@ -63,7 +63,7 @@ if (!api.hasPermission(sender.playerId, 'server.admin') && !api.isOperator(sende
             cancelOnMove: Boolean(api.getConfig('cancelOnMove', config.cancelOnMove)),
             cancelOnDamage: Boolean(api.getConfig('cancelOnDamage', config.cancelOnDamage)),
           });
-          return result.ok ? ok('Teleporting to spawn.') : fail(result.error ?? 'Teleport failed.');
+          return result.ok ? ok([]) : fail(result.error ?? 'Телепортация не выполнена.');
         },
       });
       api.registerCommand({

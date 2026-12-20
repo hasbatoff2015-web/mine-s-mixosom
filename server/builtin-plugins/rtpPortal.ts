@@ -106,7 +106,7 @@ export function createRtpPortalPlugin(ctx: BuiltinPluginContext): Plugin {
         usage: '/rtpportal help',
         description: 'Configure water RTP portals',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();
           if (sub === 'pos1' || sub === 'pos2') {
 if (!api.hasPermission(sender.playerId, 'rtpportal.create') && !api.isOperator(sender.playerId)) {

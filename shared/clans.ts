@@ -125,6 +125,34 @@ export function clanInviteChat(inviterName: string, clanName: string): string {
   return `Игрок ${inviterName} пригласил вас в клан ${clanName}. Примите приглашение в меню`;
 }
 
+export function clanJoinRequestChat(playerName: string, clanName: string): string {
+  return `${playerName} подал заявку в клан ${clanName}.`;
+}
+
+export function clanRequestAcceptedChat(clanName: string): string {
+  return `Вас приняли в клан ${clanName}.`;
+}
+
+export function clanInviteAcceptedChat(playerName: string): string {
+  return `${playerName} принял приглашение в клан.`;
+}
+
+export function clanKickedChat(clanName: string): string {
+  return `Вас исключили из клана ${clanName}.`;
+}
+
+export function clanDeletedChat(clanName: string): string {
+  return `Клан ${clanName} удалён.`;
+}
+
+export function clanPromotedChat(clanName: string): string {
+  return `Вас назначили ветераном клана ${clanName}.`;
+}
+
+export function clanLeaderTransferredChat(clanName: string): string {
+  return `Вы стали главой клана ${clanName}.`;
+}
+
 export function clanAnnouncementChat(text: string): string {
   return `[ОБЪЯВЛЕНИЕ ОТ ГЛАВЫ КЛАНА] - ${text}`;
 }

@@ -27,7 +27,7 @@ export interface FriendsRuntime {
   isOnline(playerId: string): boolean;
   displayName(playerId: string): string;
   lookupPlayer(idOrName: string): { id: string; name: string; connected: boolean } | undefined;
-  sendMessage(playerId: string, text: string): void;
+  sendMessage(playerId: string, text: string, style?: 'social'): void;
   notifyUnread?(playerId: string, category: 'friends'): void;
 }
 
@@ -145,7 +145,7 @@ export class FriendsService {
     };
     this.store.requests.push(request);
     this.persist();
-    this.runtime.sendMessage(target.id, `${this.runtime.displayName(fromPlayerId)} хочет добавить вас в друзья.`);
+    this.runtime.sendMessage(target.id, `${this.runtime.displayName(fromPlayerId)} хочет добавить вас в друзья.`, 'social');
     this.runtime.notifyUnread?.(target.id, 'friends');
     return { ok: true, request, affected: [fromPlayerId, target.id] };
   }
@@ -163,7 +163,8 @@ export class FriendsService {
       && !(entry.fromPlayerId === playerId && entry.toPlayerId === request.fromPlayerId)
     ));
     this.persist();
-    this.runtime.sendMessage(request.fromPlayerId, `${this.runtime.displayName(playerId)} добавил вас в друзья.`);
+    this.runtime.sendMessage(request.fromPlayerId, `${this.runtime.displayName(playerId)} добавил вас в друзья.`, 'social');
+    this.runtime.sendMessage(playerId, `Вы и ${this.runtime.displayName(request.fromPlayerId)} теперь друзья.`, 'social');
     return { ok: true, request, affected: [playerId, request.fromPlayerId] };
   }
 

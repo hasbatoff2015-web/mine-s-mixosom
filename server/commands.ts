@@ -125,7 +125,7 @@ export class CommandRegistry {
     if (!handler) {
       return {
         parsed,
-        result: { ok: false, lines: [`Unknown command '${parsed.name}'. Type /help for a list.`] },
+        result: { ok: false, lines: [`Неизвестная команда '${parsed.name}'. Список: /help.`] },
       };
     }
     const permission = handler.permission ?? 'player';

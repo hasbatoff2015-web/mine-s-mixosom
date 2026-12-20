@@ -162,7 +162,8 @@ describe('nickname privilege escalation', () => {
 
     expect(world.permissions.has(whileAway.player.id, 'spawn.use')).toBe(true);
     expect(world.permissions.has(whileAway.player.id, 'home.use')).toBe(true);
-    expect(chat(world, whileAway, '/spawn').some((line) => line.toLowerCase().includes('spawn'))).toBe(true);
+    chat(world, whileAway, '/spawn');
+    expect(world.permissions.has(whileAway.player.id, 'spawn.use')).toBe(true);
 
     let api: ServerAPI | undefined;
     const probe: Plugin = {

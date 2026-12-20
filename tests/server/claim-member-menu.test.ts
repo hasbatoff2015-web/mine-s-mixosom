@@ -88,7 +88,7 @@ describe('claim member menu identity', () => {
     chat(world, player, '/claim pos1');
     player.player.controller.teleport([x + 2.5, y, z + 2.5]);
     chat(world, player, '/claim pos2');
-    expect(chat(world, player, '/claim create den').join(' ')).toMatch(/created|Claim/i);
+    expect(chat(world, player, '/claim create den').join(' ')).toMatch(/создан|Приват/i);
   }
 
   function claimOf(world: WorldInstance, ownerId: string) {

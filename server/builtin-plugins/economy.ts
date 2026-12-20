@@ -128,7 +128,7 @@ export function createEconomyPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Показать баланс Мегакоинов',
         permission: 'economy.balance',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (args.length === 0) {
             if (isConsoleSender(sender)) return usageError('/balance <player>');
             return afterName(economy.rememberName(sender.playerId, sender.name), () => (
@@ -149,7 +149,7 @@ export function createEconomyPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Перевести Мегакоины другому игроку',
         permission: 'economy.pay',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (isConsoleSender(sender)) return fail('Консоль не может использовать /pay. Используйте /eco give.');
           const name = args[0];
           const amount = parsePositiveInt(args[1]);
@@ -189,8 +189,8 @@ export function createEconomyPlugin(ctx: BuiltinPluginContext): Plugin {
         usage: '/baltop',
         description: 'Игроки с наибольшим балансом',
         permission: 'economy.baltop',
-        execute: (args) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+        execute: (args, sender) => {
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           const top = economy.getTopBalances(ECONOMY_BALT0P_DEFAULT_LIMIT);
           return afterMoney(top, (rows) => {
             if (rows.length === 0) return ok('Пока никто не имеет Мегакоинов.');
@@ -209,7 +209,7 @@ export function createEconomyPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Последние операции с Мегакоинами',
         permission: 'economy.transactions',
         execute: (args, sender) => {
-          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args)) return ok(formatPluginHelp(HELP, sender));
           if (isConsoleSender(sender)) return usageError('/eco transactions <player>');
           const rows = economy.getTransactionHistory(sender.playerId, ECONOMY_COMMAND_HISTORY_LIMIT);
           return afterMoney(rows, (history) => {
@@ -229,7 +229,7 @@ export function createEconomyPlugin(ctx: BuiltinPluginContext): Plugin {
         description: 'Администрирование экономики',
 permission: 'economy.admin',
         execute: (args, sender) => {
-          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP));
+          if (isHelpRequest(args) || args.length === 0) return ok(formatPluginHelp(HELP, sender));
           const sub = args[0]!.toLowerCase();
           if (sub === 'give' || sub === 'take' || sub === 'set') {
             const target = requireTarget(args[1], `/eco ${sub} <player> <amount>`);

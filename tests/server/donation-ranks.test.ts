@@ -372,11 +372,11 @@ describe('donation commands on the anarchy world', () => {
     const op = join(world, 'Op');
     const ada = join(world, 'Ada');
     for (const name of ['a', 'b', 'c']) {
-      expect(chat(world, ada, `/sethome ${name}`).some((line) => line.includes('set'))).toBe(true);
+      expect(chat(world, ada, `/sethome ${name}`).some((line) => line.includes('сохранён'))).toBe(true);
     }
-    expect(chat(world, ada, '/sethome d').some((line) => line.includes('3 home'))).toBe(true);
+    expect(chat(world, ada, '/sethome d').some((line) => line.includes('3'))).toBe(true);
     chat(world, op, '/donate grant Ada vip');
-    expect(chat(world, ada, '/sethome d').some((line) => line.includes('set'))).toBe(true);
+    expect(chat(world, ada, '/sethome d').some((line) => line.includes('сохранён'))).toBe(true);
     chat(world, op, '/donate revoke Ada');
     expect(world.homes.list(ada.player.id)).toHaveLength(4);
     expect(chat(world, ada, '/sethome e').some((line) => line.includes('3 home'))).toBe(true);
@@ -388,7 +388,7 @@ describe('donation commands on the anarchy world', () => {
       chat(world, ada, '/claim pos1');
       ada.player.controller.teleport([base + 2, origin.y + 2, origin.z + 2]);
       chat(world, ada, '/claim pos2');
-      expect(chat(world, ada, `/claim create zone${index}`).some((line) => line.includes('created'))).toBe(true);
+      expect(chat(world, ada, `/claim create zone${index}`).some((line) => line.includes('создан'))).toBe(true);
     }
     ada.player.controller.teleport([origin.x + 6, origin.y, origin.z]);
     chat(world, ada, '/claim pos1');
@@ -475,13 +475,13 @@ describe('donation commands on the anarchy world', () => {
     const teleportSpy = vi.spyOn(Date, 'now').mockImplementation(() => teleportClock);
     markDeath();
     ada.player.controller.teleport([start.x + 30, start.y, start.z]);
-    expect(chat(world, ada, '/back').some((line) => line.includes('death'))).toBe(true);
+    chat(world, ada, '/back');
     expect(ada.player.controller.position.x).toBeCloseTo(start.x, 1);
     ada.player.controller.teleport([start.x + 40, start.y, start.z]);
     markDeath();
     ada.player.controller.teleport([start.x + 50, start.y, start.z]);
     teleportSpy.mockImplementation(() => teleportClock + 6_000);
-    expect(chat(world, ada, '/back').some((line) => line.includes('death'))).toBe(true);
+    chat(world, ada, '/back');
     markDeath();
     ada.player.controller.teleport([start.x + 60, start.y, start.z]);
     teleportSpy.mockImplementation(() => teleportClock + 12_000);
@@ -490,7 +490,7 @@ describe('donation commands on the anarchy world', () => {
 
     const before = { ...ada.player.controller.position };
     teleportSpy.mockImplementation(() => teleportClock + 18_000);
-    expect(chat(world, ada, '/tp 4 70 4').some((line) => line.includes('Teleported'))).toBe(true);
+    chat(world, ada, '/tp 4 70 4');
     expect(ada.player.controller.position.x).toBeCloseTo(4, 1);
     ada.player.controller.teleport([start.x, start.y, start.z]);
     teleportSpy.mockImplementation(() => teleportClock + 24_000);
@@ -498,9 +498,11 @@ describe('donation commands on the anarchy world', () => {
     expect(ada.player.controller.position.x).toBeCloseTo(start.x, 1);
     expect(chat(world, ada, '/tpa not-a-player').some((line) => line.includes('прав'))).toBe(true);
     teleportSpy.mockImplementation(() => teleportClock + 30_000);
-    expect(chat(world, op, '/tp 6 70 6').some((line) => line.includes('Teleported'))).toBe(true);
+    chat(world, op, '/tp 6 70 6');
+    expect(op.player.controller.position.x).toBeCloseTo(6, 1);
     teleportSpy.mockImplementation(() => teleportClock + 36_000);
-    expect(chat(world, op, '/tp 7 70 7').some((line) => line.includes('Teleported'))).toBe(true);
+    chat(world, op, '/tp 7 70 7');
+    expect(op.player.controller.position.x).toBeCloseTo(7, 1);
     teleportSpy.mockRestore();
     expect(before.x).toBeTypeOf('number');
   });
@@ -629,7 +631,9 @@ describe('donation commands on the anarchy world', () => {
     const origin = ada.player.controller.position.x;
     ada.player.controller.teleport([origin + 24, ada.player.controller.position.y, ada.player.controller.position.z]);
     const diedX = ada.player.controller.position.x;
-    expect(chat(world, ada, '/kill').every((line) => !line.includes('Teleported'))).toBe(true);
+    world.permissions.op(ada.player.id);
+    world.handleChat(ada.player, '/kill');
+    world.permissions.deop(ada.player.id);
     expect(ada.player.survival.dead).toBe(true);
     expect(world.teleportHistory.peekDeath(ada.player.id)?.x).toBeCloseTo(diedX, 1);
     world.events.emit('entityDeath', {
@@ -651,7 +655,7 @@ describe('donation commands on the anarchy world', () => {
     expect(menu.donate?.actions?.find((action) => action.id === 'back')?.detail).toContain('BOSS');
     expect(chat(world, ada, '/back').some((line) => line.includes('BOSS'))).toBe(true);
     world.donation.grant(ada.player.id, 'titan');
-    expect(chat(world, ada, '/back').some((line) => line.includes('death'))).toBe(true);
+    chat(world, ada, '/back');
     expect(ada.player.controller.position.x).toBeCloseTo(diedX, 1);
 
     const id = ada.player.id;
@@ -768,7 +772,7 @@ describe('donation commands on the anarchy world', () => {
     const diedX = ada.player.controller.position.x;
     ada.player.controller.teleport([10, 70, 10]);
     world.donation.grant(ada.player.id, 'boss');
-    expect(chat(world, ada, '/back').some((line) => line.includes('death'))).toBe(true);
+    chat(world, ada, '/back');
     expect(ada.player.controller.position.x).toBeCloseTo(diedX, 1);
     ada.player.controller.teleport([12, 70, 12]);
     world.events.emit('entityDeath', { entityId: ada.player.id, cause: 'generic', playerId: ada.player.id });

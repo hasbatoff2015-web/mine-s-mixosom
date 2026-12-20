@@ -107,7 +107,7 @@ describe('Phase 8 plugin platform', () => {
     expect(world.commands.find('hello')).toBeUndefined();
     const joined = join(world, 'Ada');
     world.handleChat(joined.player, '/hello');
-    expect(joined.sink.payloads.some((payload) => String((payload as { text?: string }).text ?? '').includes("Unknown command 'hello'"))).toBe(true);
+    expect(joined.sink.payloads.some((payload) => String((payload as { text?: string }).text ?? '').includes("Неизвестная команда 'hello'"))).toBe(true);
   });
 
   it('registers /hello when discovering server/plugin-examples', async () => {
@@ -286,6 +286,7 @@ describe('Phase 8 plugin platform', () => {
     await world.plugins.enableAll();
     const joined = join(world);
     const player = joined.player;
+    world.permissions.op(player.id);
     world.setGameMode(player, 'creative');
     const x = Math.floor(player.controller.position.x);
     const y = Math.floor(player.controller.position.y) + 2;
