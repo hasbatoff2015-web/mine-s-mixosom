@@ -720,7 +720,13 @@ export type ClanActionKind =
   | 'set_base'
   | 'confirm_set_base'
   | 'cancel_set_base'
-  | 'teleport_to_base';
+  | 'teleport_to_base'
+  | 'open_tab'
+  | 'deposit_treasury'
+  | 'confirm_restore'
+  | 'select_crest'
+  | 'select_banner'
+  | 'refresh_tasks';
 
 export interface ClientClanActionMessage {
   readonly type: 'clan_action';
@@ -736,6 +742,13 @@ export interface ClientClanActionMessage {
   readonly text?: string;
   readonly sort?: 'money' | 'kills';
   readonly clientRequestId?: string;
+  readonly tab?: 'overview' | 'tasks' | 'treasury' | 'appearance';
+  readonly amount?: number;
+  readonly backgroundId?: string;
+  readonly frameId?: string;
+  readonly emblemStyleId?: string;
+  readonly emblemIcon?: string;
+  readonly bannerDesignId?: string;
 }
 
 export type BuyerActionKind =
@@ -1389,6 +1402,21 @@ export interface ServerHologramsMessage {
   readonly holograms: readonly NetworkHologram[];
 }
 
+export interface NetworkClanBanner {
+  readonly clanId: string;
+  readonly designId: string;
+  readonly worldId: string;
+  readonly dimension?: 'nether';
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+export interface ServerClanBannersMessage {
+  readonly type: 'clan_banners';
+  readonly banners: readonly NetworkClanBanner[];
+}
+
 export interface ServerHologramEditorMessage {
   readonly type: 'hologram_editor';
   readonly hologram: NetworkHologram;
@@ -1508,6 +1536,13 @@ export interface NetworkClanRow {
   readonly memberCount: number;
   readonly createdAt: number;
   readonly sort?: 'money' | 'kills';
+  readonly level?: number;
+  readonly appearance?: {
+    readonly backgroundId: string;
+    readonly frameId: string;
+    readonly emblemStyleId: string;
+    readonly emblemIcon: string;
+  };
 }
 
 export interface NetworkClanMember {
@@ -1521,6 +1556,7 @@ export interface NetworkClanMember {
   readonly online: boolean;
   readonly kills: number;
   readonly killsLabel: string;
+  readonly weeklyActive?: boolean;
 }
 
 export interface NetworkClanPlayerRow {
@@ -1590,6 +1626,78 @@ export interface ServerClanMessage {
     readonly baseCooldownUntil?: number;
     readonly baseCooldownLabel?: string;
     readonly canTeleportToBase?: boolean;
+    readonly maxMembers?: number;
+    readonly tab?: 'overview' | 'tasks' | 'treasury' | 'appearance';
+    readonly progression?: {
+      readonly level: number;
+      readonly totalXp: number;
+      readonly xpFloor: number;
+      readonly xpNext: number;
+      readonly maxLevel: boolean;
+      readonly dailyXp: number;
+      readonly weeklyXp: number;
+      readonly totalWeekXp: number;
+      readonly status: 'active' | 'inactive';
+      readonly delinquencyWeeks: number;
+      readonly privilegesEnabled: boolean;
+      readonly timeZone: string;
+    };
+    readonly dailyTasks?: readonly {
+      readonly id: string;
+      readonly title: string;
+      readonly description: string;
+      readonly category: string;
+      readonly difficulty: string;
+      readonly progress: number;
+      readonly target: number;
+      readonly xp: number;
+      readonly status: string;
+      readonly creditedXp: number;
+    }[];
+    readonly weeklyTasks?: readonly {
+      readonly id: string;
+      readonly title: string;
+      readonly description: string;
+      readonly category: string;
+      readonly progress: number;
+      readonly target: number;
+      readonly xp: number;
+      readonly status: string;
+      readonly creditedXp: number;
+      readonly slot: number;
+    }[];
+    readonly treasury?: {
+      readonly balance: number;
+      readonly activeMembers: number;
+      readonly rosterCount: number;
+      readonly maintenance: number;
+      readonly shortfall: number;
+      readonly restorationFee: number;
+      readonly canRestore: boolean;
+      readonly statusLabel: string;
+      readonly ledger: readonly {
+        readonly transactionId: string;
+        readonly type: string;
+        readonly amount: number;
+        readonly actorName?: string;
+        readonly timestamp: number;
+        readonly resultingBalance: number;
+      }[];
+    };
+    readonly appearance?: {
+      readonly backgroundId: string;
+      readonly frameId: string;
+      readonly emblemStyleId: string;
+      readonly emblemIcon: string;
+      readonly bannerDesignId?: string;
+      readonly canEdit: boolean;
+      readonly bannerChangeCost: number;
+      readonly firstBannerFree: boolean;
+      readonly backgrounds: readonly { readonly id: string; readonly unlocked: boolean; readonly level: number }[];
+      readonly frames: readonly { readonly id: string; readonly unlocked: boolean; readonly level: number }[];
+      readonly emblems: readonly { readonly id: string; readonly unlocked: boolean; readonly level: number }[];
+      readonly banners: readonly { readonly id: string; readonly unlocked: boolean; readonly level: number }[];
+    };
   };
   readonly playerCard?: {
     readonly playerId: string;
@@ -2020,6 +2128,7 @@ export type ServerMessage =
   | ServerCommandResultMessage
   | ServerTimeMessage
   | ServerHologramsMessage
+  | ServerClanBannersMessage
   | ServerHologramEditorMessage
   | ServerClaimBoundaryMessage
   | ServerAuctionMessage
@@ -2103,6 +2212,7 @@ export const SERVER_MESSAGE_TYPES = [
   'dimension',
   'time',
   'holograms',
+  'clan_banners',
   'hologram_editor',
   'claim_boundary',
   'auction',
@@ -2193,6 +2303,7 @@ export const CLAN_ACTIONS: readonly ClanActionKind[] = [
   'friends_request', 'friends_cancel',
   'reject_invitation', 'open_announce', 'set_announce_text', 'send_announcement',
   'set_base', 'confirm_set_base', 'cancel_set_base', 'teleport_to_base',
+  'open_tab', 'deposit_treasury', 'confirm_restore', 'select_crest', 'select_banner', 'refresh_tasks',
 ];
 
 export const MENU_ACTIONS: readonly MenuActionKind[] = [
@@ -3089,6 +3200,17 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       const text = typeof raw.text === 'string' ? raw.text : undefined;
       const clientRequestId = parseEconomyRequestId(raw.clientRequestId, 'clan_action.clientRequestId invalid');
       if (clientRequestId && typeof clientRequestId === 'object') return clientRequestId;
+      const tab = raw.tab === 'overview' || raw.tab === 'tasks' || raw.tab === 'treasury' || raw.tab === 'appearance'
+        ? raw.tab
+        : undefined;
+      if (raw.tab !== undefined && tab === undefined) return { error: 'clan_action.tab invalid' };
+      const amount = raw.amount === undefined ? undefined : finite(raw.amount) ? Math.floor(raw.amount) : undefined;
+      if (raw.amount !== undefined && (amount === undefined || amount <= 0)) return { error: 'clan_action.amount invalid' };
+      const backgroundId = typeof raw.backgroundId === 'string' ? raw.backgroundId.slice(0, 32) : undefined;
+      const frameId = typeof raw.frameId === 'string' ? raw.frameId.slice(0, 32) : undefined;
+      const emblemStyleId = typeof raw.emblemStyleId === 'string' ? raw.emblemStyleId.slice(0, 32) : undefined;
+      const emblemIcon = typeof raw.emblemIcon === 'string' ? raw.emblemIcon.slice(0, 32) : undefined;
+      const bannerDesignId = typeof raw.bannerDesignId === 'string' ? raw.bannerDesignId.slice(0, 32) : undefined;
       return {
         type: 'clan_action',
         action: raw.action as ClanActionKind,
@@ -3103,6 +3225,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         ...(text !== undefined ? { text } : {}),
         ...(sort ? { sort } : {}),
         ...(clientRequestId ? { clientRequestId } : {}),
+        ...(tab ? { tab } : {}),
+        ...(amount !== undefined ? { amount } : {}),
+        ...(backgroundId ? { backgroundId } : {}),
+        ...(frameId ? { frameId } : {}),
+        ...(emblemStyleId ? { emblemStyleId } : {}),
+        ...(emblemIcon ? { emblemIcon } : {}),
+        ...(bannerDesignId ? { bannerDesignId } : {}),
       };
     }
     case 'buyer_interact': {
@@ -3442,6 +3571,26 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
         return { error: 'command_result invalid' };
       }
       return raw as unknown as ServerCommandResultMessage;
+    }
+    case 'clan_banners': {
+      if (!Array.isArray(raw.banners)) return { error: 'clan_banners invalid' };
+      const banners: NetworkClanBanner[] = [];
+      for (const entry of raw.banners.slice(0, 256)) {
+        if (!entry || typeof entry !== 'object') continue;
+        const row = entry as Record<string, unknown>;
+        if (typeof row.clanId !== 'string' || typeof row.designId !== 'string' || typeof row.worldId !== 'string') continue;
+        if (!finite(row.x) || !finite(row.y) || !finite(row.z)) continue;
+        banners.push({
+          clanId: row.clanId,
+          designId: row.designId,
+          worldId: row.worldId,
+          ...(row.dimension === 'nether' ? { dimension: 'nether' as const } : {}),
+          x: Math.floor(row.x),
+          y: Math.floor(row.y),
+          z: Math.floor(row.z),
+        });
+      }
+      return { type: 'clan_banners', banners };
     }
     case 'holograms': {
       if (!Array.isArray(raw.holograms)) return { error: 'holograms invalid' };

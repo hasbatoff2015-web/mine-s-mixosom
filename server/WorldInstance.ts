@@ -21,7 +21,9 @@ import type { AuthLinkStatus, YandexSyncState } from '../shared/protocol';
 import { BlockId, getBlockDefinition, isKnownBlockId } from '../src/blocks';
 import { CombatSystem } from '../src/combat';
 import { TIME_PRESETS, resolveItemId } from '../src/chat/commands';
-import { TICK_RATE, PLAYER_NET_REACH, WORLDGEN_VERSION, blockKey, chunkKey, floorDiv, isValidWorldY } from '../src/core/constants';
+import { TICK_RATE, PLAYER_NET_REACH, WORLDGEN_VERSION, CHUNK_SIZE, blockKey, chunkKey, floorDiv, isValidWorldY } from '../src/core/constants';
+import { ActivePlaytimeTracker } from './services/activePlaytime';
+import { pvpAllowed } from './config';
 import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld, relocateStandingPoseInsidePlayableWorld } from '../src/world/worldBorder';
 import { inputSeqAfterReconnect } from '../src/core/onlineSession';
 import {
@@ -813,6 +815,9 @@ export class WorldInstance {
   readonly money: import('./economy/currencyPort').CurrencyPort;
   readonly auction: AuctionService;
   readonly clan: ClanService;
+  readonly clanPlaytime: ActivePlaytimeTracker;
+  private readonly clanExplore = new Map<string, { x: number; z: number; epoch: number; chunk: string }>();
+  private lastClanPlayFlushAt = 0;
   readonly buyer: BuyerService;
   readonly homes: HomeService;
   readonly friends: FriendsService;
@@ -1004,7 +1009,10 @@ export class WorldInstance {
     });
     this.gameplay.serverMode = config.serverMode;
     this.gameplay.onPersistentStateChanged = () => { this.dirty = true; };
-    this.gameplay.onAcceptedBlockDrop = (itemId, count, sourceId) => this.resources.noteMine(itemId, count, sourceId);
+    this.gameplay.onAcceptedBlockDrop = (itemId, count, sourceId, playerId) => {
+      this.resources.noteMine(itemId, count, sourceId);
+      if (playerId) this.clan.noteQuestEvent({ eventId: `mine:${sourceId}:${itemId}`, playerId, metric: 'resource_items_acquired', itemId, amount: count });
+    };
     this.gameplay.onProducedResource = (itemId, count) => this.resources.noteReward(itemId, count);
     this.gameplay.onCraftedResource = (commit) => this.resources.noteCraft(commit);
     this.gameplay.onCreativeResource = (previous, next) => this.resources.noteCreative(previous, next);
@@ -1035,7 +1043,10 @@ export class WorldInstance {
     });
     this.netherGameplay.serverMode = config.serverMode;
     this.netherGameplay.onPersistentStateChanged = () => { this.dirty = true; };
-    this.netherGameplay.onAcceptedBlockDrop = (itemId, count, sourceId) => this.resources.noteMine(itemId, count, sourceId);
+    this.netherGameplay.onAcceptedBlockDrop = (itemId, count, sourceId, playerId) => {
+      this.resources.noteMine(itemId, count, sourceId);
+      if (playerId) this.clan.noteQuestEvent({ eventId: `mine:${sourceId}:${itemId}`, playerId, metric: 'resource_items_acquired', itemId, amount: count });
+    };
     this.netherGameplay.onProducedResource = (itemId, count) => this.resources.noteReward(itemId, count);
     this.netherGameplay.onCraftedResource = (commit) => this.resources.noteCraft(commit);
     this.netherGameplay.onCreativeResource = (previous, next) => this.resources.noteCreative(previous, next);
@@ -1054,6 +1065,8 @@ export class WorldInstance {
     this.money = createGameplayEconomy(config, this.database, this.pluginStore, this.economy);
     this.auction = new AuctionService(this.pluginStore, this.money);
     this.clan = new ClanService(this.pluginStore, this.money);
+    this.clan.configureProgression({ pvpAllowed: pvpAllowed(config.serverMode) });
+    this.clanPlaytime = new ActivePlaytimeTracker();
     this.homes = new HomeService(this.pluginStore);
     this.friends = new FriendsService(this.pluginStore);
     this.directMessages = new DirectMessageService(this.pluginStore, (a, b) => this.friends.isFriend(a, b));
@@ -1194,6 +1207,7 @@ export class WorldInstance {
       void this.referral.reconcilePaid(playerId);
     });
     this.bindReferralActivity();
+    this.bindClanProgression();
     this.bindAnnouncementBoards();
     this.clan.setCreateCost((playerId) => (
       this.donation.effectiveRank(playerId) === 'default' ? CLAN_CREATE_COST : CLAN_DONATE_CREATE_COST
@@ -3372,6 +3386,15 @@ export class WorldInstance {
           });
         }
         this.flushAuction(player);
+        if (bought.listing) {
+          const price = bought.listing.price;
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:buyer`, playerId: player.id, metric: 'completed_auction_transactions', amount: 1 });
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:buy`, playerId: player.id, metric: 'successful_auction_purchases', amount: 1 });
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:volb`, playerId: player.id, metric: 'auction_currency_volume', amount: price });
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:seller`, playerId: bought.listing.sellerPlayerId, metric: 'completed_auction_transactions', amount: 1 });
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:sale`, playerId: bought.listing.sellerPlayerId, metric: 'successful_auction_sales', amount: 1 });
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:vols`, playerId: bought.listing.sellerPlayerId, metric: 'auction_currency_volume', amount: price });
+        }
       };
       if (isPromise(result)) {
         this.money.track?.(result.then(finishBuy, () => finishBuy({ ok: false, error: 'Экономика временно недоступна.' })));
@@ -3657,6 +3680,7 @@ export class WorldInstance {
       if (other?.connected) this.flushClan(other);
     }
     if (restoring) this.tryRestoreMenu(player);
+    this.broadcastClanBanners();
     };
     if (isPromise(clanOutcome)) {
       this.money.track?.(clanOutcome.then(finishClan, finishClan));
@@ -4151,6 +4175,12 @@ export class WorldInstance {
   }
 
   private flushTradeResult(result: { affected?: readonly string[]; closed?: boolean }, error?: string): void {
+    if (result.closed && (result.affected?.length ?? 0) >= 2) {
+      const stamp = result.affected!.slice().sort().join(':');
+      for (const id of result.affected ?? []) {
+        this.clan.noteQuestEvent({ eventId: `trade:${stamp}:${id}`, playerId: id, metric: 'completed_player_trades', amount: 1 });
+      }
+    }
     for (const id of result.affected ?? []) {
       const other = this.players.get(id);
       if (!other?.connected) continue;
@@ -6728,6 +6758,7 @@ export class WorldInstance {
     }
     this.lastTickMetrics = metrics;
     this.sampleReferralActivity();
+    this.sampleClanPlaytime();
     this.finishRtpSearches();
     this.teleports.tick(dt * 1000);
     if (this.tickNumber % 20 === 0) this.refreshOpenDonateMenus();
@@ -7673,6 +7704,18 @@ export class WorldInstance {
       type: 'holograms',
       holograms: this.hologramsForDimension(player.dimension),
     });
+    this.sendClanBanners(player);
+  }
+
+  private sendClanBanners(player: ServerPlayer): void {
+    this.sendTo(player, {
+      type: 'clan_banners',
+      banners: this.clan.bannerSnapshot().filter((banner) => (banner.dimension ?? 'overworld') === player.dimension),
+    });
+  }
+
+  broadcastClanBanners(): void {
+    for (const player of this.connectedPlayers()) this.sendClanBanners(player);
   }
 
   private broadcastDimension(dimension: DimensionId, message: Parameters<WorldInstance['sendTo']>[1], exceptId?: string): void {
@@ -9711,6 +9754,123 @@ export class WorldInstance {
       const quitting = this.players.get(event.playerId);
       void this.referral.onQuit(event.playerId, quitting?.connectionId);
     });
+  }
+
+  private bindClanProgression(): void {
+    this.events.on('blockPlaced', (event) => {
+      this.clan.noteQuestEvent({
+        eventId: `place:${event.playerId}:${event.x}:${event.y}:${event.z}:${event.blockId}:${this.tickNumber}`,
+        playerId: event.playerId,
+        metric: 'blocks_placed',
+        blockId: event.blockId,
+      });
+      this.clanPlaytime.mark(event.playerId, this.players.get(event.playerId)?.connectionId ?? '', Date.now());
+    });
+    this.events.on('blockBroken', (event) => {
+      if (event.playerId) this.clanPlaytime.mark(event.playerId, this.players.get(event.playerId)?.connectionId ?? '', Date.now());
+    });
+    this.events.on('itemPickup', (event) => {
+      if (event.cancelled) return;
+      this.clan.noteQuestEvent({
+        eventId: `pickup:${event.entityId}:${event.playerId}`,
+        playerId: event.playerId,
+        metric: 'resource_items_acquired',
+        itemId: event.itemId,
+        amount: event.count,
+      });
+    });
+    this.events.on('entityDeath', (event) => {
+      const killer = event.attackerId;
+      if (!killer) return;
+      this.clanPlaytime.mark(killer, this.players.get(killer)?.connectionId ?? '', Date.now());
+      if (event.mobKind) {
+        this.clan.noteQuestEvent({
+          eventId: `mob:${event.economyInstanceId ?? event.entityId}`,
+          playerId: killer,
+          metric: 'mob_kills',
+          mobKind: event.mobKind,
+        });
+        return;
+      }
+      if (event.playerId && event.playerId !== killer) {
+        this.clan.noteQuestEvent({
+          eventId: `pvp:${event.deathEventId ?? event.entityId}`,
+          playerId: killer,
+          metric: 'pvp_kills',
+          victimId: event.playerId,
+        });
+        this.clan.noteQuestEvent({
+          eventId: `pvp-distinct:${event.deathEventId ?? event.entityId}`,
+          playerId: killer,
+          metric: 'pvp_distinct_victims',
+          victimId: event.playerId,
+        });
+      }
+    });
+    this.events.on('playerMove', (event) => {
+      const player = this.players.get(event.playerId);
+      if (!player) return;
+      const chunk = `${player.dimension}:${floorDiv(event.x, CHUNK_SIZE)}:${floorDiv(event.z, CHUNK_SIZE)}`;
+      const previous = this.clanExplore.get(event.playerId);
+      const teleported = !previous || previous.epoch !== player.movementEpoch;
+      const distance = previous && !teleported ? Math.hypot(event.x - previous.x, event.z - previous.z) : 0;
+      this.clanExplore.set(event.playerId, { x: event.x, z: event.z, epoch: player.movementEpoch, chunk });
+      const world = player.dimension === 'nether' ? this.netherWorld : this.world;
+      this.clan.noteExplore(event.playerId, {
+        chunkKey: chunk,
+        biome: world.questBiomeAt(event.x, event.z),
+        dimension: player.dimension,
+        distance,
+        teleported,
+      });
+    });
+    this.events.on('playerJoin', (event) => {
+      const player = this.players.get(event.playerId);
+      if (!player) return;
+      this.clanPlaytime.own(player.id, player.connectionId, Date.now());
+      this.sendClanBanners(player);
+    });
+    this.events.on('playerQuit', (event) => {
+      const player = this.players.get(event.playerId);
+      const seconds = this.clanPlaytime.release(event.playerId, player?.connectionId);
+      if (seconds > 0) this.clan.notePlaySeconds(event.playerId, seconds);
+      this.clan.progression.persistIfDirty();
+      this.clanExplore.delete(event.playerId);
+    });
+  }
+
+  private sampleClanPlaytime(): void {
+    const now = Date.now();
+    for (const player of this.players.values()) {
+      if (!player.connected) continue;
+      this.clanPlaytime.own(player.id, player.connectionId, now);
+      const input = player.lastInput;
+      this.clanPlaytime.observe(player.id, player.connectionId, {
+        now,
+        x: player.controller.position.x,
+        y: player.controller.position.y,
+        z: player.controller.position.z,
+        onGround: player.controller.onGround,
+        steered: Math.abs(input.forward) > 0.05
+          || Math.abs(input.right) > 0.05
+          || Math.abs(player.vehicleForward) > 0.05
+          || Math.abs(input.vehicleForward ?? 0) > 0.05,
+        dead: player.survival.dead,
+        connected: true,
+        epoch: player.movementEpoch,
+        miningProgress: player.miningProgress,
+        spectator: player.gamemode === 'spectator',
+        creative: player.gamemode === 'creative',
+      });
+      if (now - this.lastClanPlayFlushAt >= 15_000) {
+        const seconds = this.clanPlaytime.flush(player.id, player.connectionId);
+        if (seconds > 0) this.clan.notePlaySeconds(player.id, seconds);
+      }
+    }
+    if (now - this.lastClanPlayFlushAt >= 15_000) {
+      this.lastClanPlayFlushAt = now;
+      this.clan.progression.persistIfDirty();
+    }
   }
 
   private sampleReferralActivity(): void {

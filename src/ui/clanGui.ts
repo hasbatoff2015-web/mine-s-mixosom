@@ -49,8 +49,26 @@ export function clanBalanceHtml(label: string): string {
   return `<span class="mc-clan-balance">${CLAN_COIN_HTML}<span>${label} МК</span></span>`;
 }
 
-export function clanMembersHtml(count: number): string {
-  return `<span class="mc-clan-count">${count}/${CLAN_MAX_MEMBERS}</span>`;
+export function clanMembersHtml(count: number, maxMembers = CLAN_MAX_MEMBERS): string {
+  return `<span class="mc-clan-count">${count}/${maxMembers}</span>`;
+}
+
+export function clanCrestHtml(appearance: {
+  backgroundId?: string;
+  frameId?: string;
+  emblemStyleId?: string;
+  emblemIcon?: string;
+} | undefined, fallbackIcon?: string): string {
+  const background = appearance?.backgroundId ?? 'bg_plain';
+  const frame = appearance?.frameId ?? 'frame_plain';
+  const style = appearance?.emblemStyleId ?? 'emblem_plain';
+  return `<span class="mc-clan-crest mc-clan-crest-${background} mc-clan-crest-${frame} mc-clan-crest-${style}" aria-hidden="true">${clanIconHtml(appearance?.emblemIcon ?? fallbackIcon)}</span>`;
+}
+
+export function clanProgressBarHtml(label: string, current: number, max: number): string {
+  const safeMax = Math.max(1, max);
+  const pct = Math.max(0, Math.min(100, Math.round((current / safeMax) * 100)));
+  return `<div class="mc-clan-progress"><div class="mc-clan-progress-label">${label}</div><div class="mc-clan-progress-track"><div class="mc-clan-progress-fill" style="width:${pct}%"></div></div></div>`;
 }
 
 export function clanRowLabel(row: Pick<NetworkClanRow, 'icon' | 'name'>): string {

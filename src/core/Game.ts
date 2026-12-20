@@ -848,6 +848,7 @@ export class Game {
   private onlineRespawnPending = false;
   private readonly chat = new ChatLog();
   private holograms?: HologramRenderer;
+  private clanBanners: readonly import('../../shared/protocol').NetworkClanBanner[] = [];
   private serverTimeOffsetMs = 0;
   /** Last online chat line, restored if the server rejects it for the rate limit. */
   private pendingChatDraft = '';
@@ -1992,6 +1993,10 @@ export class Game {
       case 'holograms':
         this.holograms?.sync(message.holograms);
         return;
+      case 'clan_banners':
+        this.clanBanners = message.banners;
+        this.session?.worldRenderer.syncClanBanners(message.banners);
+        return;
       case 'duel_effect':
         if (message.effect === 'fight_start_burst') {
           this.session?.fireworkVisuals.spawnBurst(message.x, message.y, message.z, {
@@ -2097,6 +2102,7 @@ export class Game {
       blockStates: message.blockStates,
     });
     const worldRenderer = new WorldRenderer(world, atlas, (x, y, z) => world.getBlockState(x, y, z));
+    worldRenderer.syncClanBanners(this.clanBanners);
     this.scene.add(worldRenderer.group);
     session.world = world;
     session.worldRenderer = worldRenderer;
@@ -4089,6 +4095,7 @@ export class Game {
         return { ...worldState, ...redstoneState };
       },
     );
+    worldRenderer.syncClanBanners(this.clanBanners);
     this.scene.add(worldRenderer.group);
     this.worldBorderRenderer?.dispose();
     this.worldBorderRenderer = new WorldBorderRenderer(this.scene);
@@ -5445,6 +5452,7 @@ export class Game {
       if (!worldState && !redstoneState) return undefined;
       return { ...worldState, ...redstoneState };
     });
+    worldRenderer.syncClanBanners(this.clanBanners);
     this.scene.add(worldRenderer.group);
     session.worldRenderer = worldRenderer;
     session.cameraCollision = worldCameraCollisionSource(world);

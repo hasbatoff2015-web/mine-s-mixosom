@@ -36,6 +36,8 @@ import {
   clanJoinDisabled,
   clanKillsHtml,
   clanMembersHtml,
+  clanCrestHtml,
+  clanProgressBarHtml,
   clanRankHtml,
   clanSortButtonsHtml,
   clanScreenContext,
@@ -5104,10 +5106,13 @@ export class GameUI {
     const sameClan = liveClan?.getAttribute('data-clan-screen') === state.screen
       && (liveClan.dataset.clanContext ?? '') === clanScreenContext(state);
     const keep = sameClan ? this.captureClanInputFocus() : undefined;
-    const logicalHeight = state.screen === 'create' || state.screen === 'card' || state.screen === 'member-card' || state.screen === 'announce' ? 268
+    const manage = state.screen === 'card' && state.card?.isMember && (state.card.tab ?? 'overview') !== 'overview';
+    const logicalWidth = manage ? 292 : 220;
+    const logicalHeight = state.screen === 'create' || state.screen === 'card' || state.screen === 'member-card' || state.screen === 'announce'
+      ? (manage ? 300 : 268)
       : state.screen === 'ranking' || state.screen === 'requests' || state.screen === 'accept' ? 252
         : 220;
-    const presented = this.presentWindow(220, logicalHeight);
+    const presented = this.presentWindow(logicalWidth, logicalHeight);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     const modal = this.resetOverlayModal();
@@ -5294,9 +5299,20 @@ export class GameUI {
     const teleportBase = card?.canTeleportToBase
       ? `<button type="button" class="mc-ah-btn" data-clan-action="teleport_to_base">Телепорт на базу клана</button>`
       : '';
+    const tabs = card?.isMember
+      ? `<div class="mc-clan-tabs">${(['overview', 'tasks', 'treasury', 'appearance'] as const).map((tab) =>
+        `<button type="button" class="mc-ah-btn${(card.tab ?? 'overview') === tab ? ' is-on' : ''}" data-clan-tab="${tab}">${
+          tab === 'overview' ? 'Обзор' : tab === 'tasks' ? 'Задания' : tab === 'treasury' ? 'Казна' : 'Внешний вид'
+        }</button>`).join('')}</div>`
+      : '';
+    if (card?.isMember && card.tab === 'tasks') return this.clanTasksHtml(state, tabs, message);
+    if (card?.isMember && card.tab === 'treasury') return this.clanTreasuryHtml(state, tabs, message);
+    if (card?.isMember && card.tab === 'appearance') return this.clanAppearanceHtml(state, tabs, message);
     return `<div class="mc-ah-body mc-clan-body" data-clan-screen="card">
-      <div class="mc-label mc-clan-card-title">${clanIconHtml(card?.icon)} ${this.escape(card?.name ?? state.title)}</div>
-      <div class="mc-clan-card-meta">${clanBalanceHtml(card?.totalLabel ?? '0')} ${card?.killsLabel ? clanKillsHtml(card.killsLabel) : ''} ${clanMembersHtml(card?.memberCount ?? 0)}</div>
+      ${tabs}
+      <div class="mc-label mc-clan-card-title">${clanCrestHtml(card?.appearance, card?.icon)} ${this.escape(card?.name ?? state.title)}</div>
+      <div class="mc-clan-card-meta">${clanBalanceHtml(card?.totalLabel ?? '0')} ${card?.killsLabel ? clanKillsHtml(card.killsLabel) : ''} ${clanMembersHtml(card?.memberCount ?? 0, card?.maxMembers)}</div>
+      ${card?.progression ? `<div class="mc-clan-card-meta">Уровень ${card.progression.level} · ${card.progression.totalXp} / ${card.progression.xpNext} XP</div>${clanProgressBarHtml('Опыт клана', card.progression.totalXp, card.progression.xpNext)}` : ''}
       <div class="mc-clan-owner">Глава: ${this.escape(card?.ownerName ?? '')}</div>
       ${baseStatus}
       ${clanSortButtonsHtml(state.memberSort ?? card?.memberSort, 'data-clan-member-sort')}
@@ -5317,7 +5333,7 @@ export class GameUI {
     if (state.screen === 'ranking') {
       return (state.clans ?? []).map((row) => `<button type="button" class="mc-clan-row" data-clan-id="${this.escape(row.clanId)}">
         ${clanRankHtml(row.rank)}
-        <span class="mc-clan-row-name">${clanIconHtml(row.icon)}<span>${this.escape(row.name)}</span></span>
+        <span class="mc-clan-row-name">${clanCrestHtml(row.appearance, row.icon)}<span>${this.escape(row.name)}</span></span>
         ${(state.rankingSort ?? row.sort) === 'kills'
           ? clanKillsHtml(row.killsLabel ?? '🗡️ 0 Уб.')
           : clanBalanceHtml(row.totalLabel)}
@@ -5360,7 +5376,7 @@ export class GameUI {
       const metric = sort === 'kills' ? clanKillsHtml(row.killsLabel) : clanBalanceHtml(row.balanceLabel);
       return `<button type="button" class="mc-clan-row${row.isOwner ? ' is-owner' : ''}${state.card?.selectedMemberId === row.playerId ? ' is-selected' : ''}" data-clan-member="${this.escape(row.playerId)}">
       <span class="mc-status-dot ${row.online ? 'is-online' : 'is-offline'}" aria-hidden="true"></span>
-      <span class="mc-clan-row-name">${this.escape(row.name)}</span>
+      <span class="mc-clan-row-name">${this.escape(row.name)}${row.weeklyActive ? ' · активен' : ''}</span>
       <span class="mc-clan-role">${this.escape(row.roleLabel)}</span>
       ${metric}
     </button>`;
@@ -5404,6 +5420,84 @@ export class GameUI {
         ${transfer}
         ${kick}
       </div>
+      ${message}
+    </div>`;
+  }
+
+  private clanTasksHtml(state: ServerClanMessage, tabs: string, message: string): string {
+    const card = state.card;
+    const progression = card?.progression;
+    const daily = (card?.dailyTasks ?? []).map((task) => `<div class="mc-clan-task">
+      <div class="mc-clan-task-title">${this.escape(task.title)} · ${this.escape(task.difficulty)}</div>
+      <div class="mc-clan-task-meta">${this.escape(task.category)} · ${task.progress} / ${task.target} · ${task.xp} XP · ${this.escape(task.status)}</div>
+      ${clanProgressBarHtml(task.title, task.progress, task.target)}
+    </div>`).join('');
+    const weekly = (card?.weeklyTasks ?? []).map((task) => `<div class="mc-clan-task">
+      <div class="mc-clan-task-title">${this.escape(task.title)}</div>
+      <div class="mc-clan-task-meta">${task.progress} / ${task.target} · ${task.xp} XP · ${this.escape(task.status)}</div>
+      ${clanProgressBarHtml(task.title, task.progress, task.target)}
+    </div>`).join('');
+    return `<div class="mc-ah-body mc-clan-body" data-clan-screen="card">
+      ${tabs}
+      <div class="mc-label">Задания клана</div>
+      ${progression ? clanProgressBarHtml(`Недельный опыт ${progression.totalWeekXp} / 2 000 XP`, progression.totalWeekXp, 2000) : ''}
+      ${progression ? clanProgressBarHtml(`Ежедневный пул ${progression.dailyXp} / 1 000 XP`, progression.dailyXp, 1000) : ''}
+      ${progression ? clanProgressBarHtml(`Еженедельный пул ${progression.weeklyXp} / 1 000 XP`, progression.weeklyXp, 1000) : ''}
+      ${progression ? clanProgressBarHtml(progression.maxLevel ? 'Максимальный уровень' : `До уровня ${progression.level + 1}`, progression.totalXp, progression.xpNext) : ''}
+      <div class="mc-label">Личные задания</div>
+      ${daily}
+      <div class="mc-label">Общие задания недели</div>
+      ${weekly}
+      ${message}
+    </div>`;
+  }
+
+  private clanTreasuryHtml(state: ServerClanMessage, tabs: string, message: string): string {
+    const treasury = state.card?.treasury;
+    const ledger = (treasury?.ledger ?? []).map((row) =>
+      `<div class="mc-clan-ledger">${this.escape(row.type)} · ${row.amount} · ${this.escape(row.actorName ?? 'система')} · ${row.resultingBalance}</div>`).join('');
+    return `<div class="mc-ah-body mc-clan-body" data-clan-screen="card">
+      ${tabs}
+      <div class="mc-label">Казна клана</div>
+      <div class="mc-clan-card-meta">Баланс: ${treasury?.balance ?? 0} МК</div>
+      <div class="mc-clan-card-meta">Активные участники: ${treasury?.activeMembers ?? 0} / ${treasury?.rosterCount ?? 0}</div>
+      <div class="mc-clan-card-meta">Содержание: ${treasury?.maintenance ?? 0} МК · недостача ${treasury?.shortfall ?? 0}</div>
+      <div class="mc-clan-card-meta">${this.escape(treasury?.statusLabel ?? '')}</div>
+      ${treasury?.canRestore ? `<div class="mc-clan-card-meta">Восстановление: ${treasury.restorationFee} МК</div>
+        <button type="button" class="mc-ah-btn" data-clan-action="confirm_restore" data-clan-request-id="${crypto.randomUUID()}">Восстановить клан</button>` : ''}
+      <div class="mc-clan-card-meta">Снять деньги нельзя</div>
+      <label class="mc-ah-search"><input data-clan-deposit type="number" min="1" step="1" placeholder="Сумма" /></label>
+      <div class="mc-ah-actions">
+        <button type="button" class="mc-ah-btn" data-clan-deposit-quick="100">100</button>
+        <button type="button" class="mc-ah-btn" data-clan-deposit-quick="500">500</button>
+        <button type="button" class="mc-ah-btn" data-clan-deposit-quick="1000">1000</button>
+        <button type="button" class="mc-ah-btn" data-clan-action="deposit_treasury">Внести</button>
+      </div>
+      <div class="mc-label">Последние операции</div>
+      ${ledger || '<div class="mc-ah-empty">Операций пока нет.</div>'}
+      ${message}
+    </div>`;
+  }
+
+  private clanAppearanceHtml(state: ServerClanMessage, tabs: string, message: string): string {
+    const appearance = state.card?.appearance;
+    const canEdit = appearance?.canEdit === true;
+    const option = (kind: string, id: string, unlocked: boolean, level: number, selected: boolean) =>
+      `<button type="button" class="mc-ah-btn${selected ? ' is-on' : ''}" data-clan-${kind}="${this.escape(id)}" ${!canEdit || !unlocked ? 'disabled' : ''}>${this.escape(id)}${unlocked ? '' : ` · ур. ${level}`}</button>`;
+    return `<div class="mc-ah-body mc-clan-body" data-clan-screen="card">
+      ${tabs}
+      <div class="mc-label">Внешний вид</div>
+      <div class="mc-clan-card-title">${clanCrestHtml(appearance, appearance?.emblemIcon)}</div>
+      <div class="mc-clan-card-meta">Знамя: ${this.escape(appearance?.bannerDesignId ?? 'не выбрано')}</div>
+      <div class="mc-label">Фоны</div>
+      <div class="mc-clan-choice">${(appearance?.backgrounds ?? []).map((row) => option('background', row.id, row.unlocked, row.level, row.id === appearance?.backgroundId)).join('')}</div>
+      <div class="mc-label">Рамки</div>
+      <div class="mc-clan-choice">${(appearance?.frames ?? []).map((row) => option('frame', row.id, row.unlocked, row.level, row.id === appearance?.frameId)).join('')}</div>
+      <div class="mc-label">Эмблемы</div>
+      <div class="mc-clan-choice">${(appearance?.emblems ?? []).map((row) => option('emblem', row.id, row.unlocked, row.level, row.id === appearance?.emblemStyleId)).join('')}</div>
+      <div class="mc-label">Знамёна</div>
+      <div class="mc-clan-choice">${(appearance?.banners ?? []).map((row) => option('banner', row.id, row.unlocked, row.level, row.id === appearance?.bannerDesignId)).join('')}</div>
+      <div class="mc-clan-card-meta">${appearance?.firstBannerFree ? 'Первый выбор знамени бесплатный' : `Смена знамени: ${appearance?.bannerChangeCost ?? 500} МК из казны`}</div>
       ${message}
     </div>`;
   }
@@ -5561,6 +5655,37 @@ export class GameUI {
         actions.send({ type: 'clan_action', action: 'select_member', playerId: member.dataset.clanMember });
         return;
       }
+      const tab = target.closest<HTMLElement>('[data-clan-tab]');
+      if (tab?.dataset.clanTab) {
+        actions.send({ type: 'clan_action', action: 'open_tab', tab: tab.dataset.clanTab as 'overview' | 'tasks' | 'treasury' | 'appearance' });
+        return;
+      }
+      const quick = target.closest<HTMLElement>('[data-clan-deposit-quick]');
+      if (quick?.dataset.clanDepositQuick) {
+        const input = this.modal?.querySelector<HTMLInputElement>('[data-clan-deposit]');
+        if (input) input.value = quick.dataset.clanDepositQuick;
+        return;
+      }
+      const background = target.closest<HTMLElement>('[data-clan-background]');
+      if (background?.dataset.clanBackground) {
+        actions.send({ type: 'clan_action', action: 'select_crest', backgroundId: background.dataset.clanBackground });
+        return;
+      }
+      const frame = target.closest<HTMLElement>('[data-clan-frame]');
+      if (frame?.dataset.clanFrame) {
+        actions.send({ type: 'clan_action', action: 'select_crest', frameId: frame.dataset.clanFrame });
+        return;
+      }
+      const emblem = target.closest<HTMLElement>('[data-clan-emblem]');
+      if (emblem?.dataset.clanEmblem) {
+        actions.send({ type: 'clan_action', action: 'select_crest', emblemStyleId: emblem.dataset.clanEmblem });
+        return;
+      }
+      const banner = target.closest<HTMLElement>('[data-clan-banner]');
+      if (banner?.dataset.clanBanner) {
+        actions.send({ type: 'clan_action', action: 'select_banner', bannerDesignId: banner.dataset.clanBanner, clientRequestId: crypto.randomUUID() });
+        return;
+      }
       const rankingSort = target.closest<HTMLElement>('[data-clan-ranking-sort]');
       if (rankingSort?.dataset.clanRankingSort === 'money' || rankingSort?.dataset.clanRankingSort === 'kills') {
         event.preventDefault();
@@ -5594,6 +5719,7 @@ export class GameUI {
       event.preventDefault();
       const inviteName = this.modal?.querySelector<HTMLInputElement>('[data-clan-invite-name]')?.value;
       const announceText = this.modal?.querySelector<HTMLInputElement>('[data-clan-announce-text]')?.value;
+      const depositAmount = Number(this.modal?.querySelector<HTMLInputElement>('[data-clan-deposit]')?.value ?? '');
       actions.send({
         type: 'clan_action',
         action: kind,
@@ -5607,6 +5733,8 @@ export class GameUI {
         ...(current.selected?.requestId ? { requestId: current.selected.requestId } : {}),
         ...(kind === 'invite_by_name' && inviteName !== undefined ? { name: inviteName } : {}),
         ...(kind === 'send_announcement' && announceText !== undefined ? { text: announceText } : {}),
+        ...(kind === 'deposit_treasury' || kind === 'confirm_restore' ? { clientRequestId: crypto.randomUUID() } : {}),
+        ...(kind === 'deposit_treasury' && Number.isFinite(depositAmount) ? { amount: Math.floor(depositAmount) } : {}),
       });
     });
   }

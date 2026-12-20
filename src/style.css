@@ -3714,6 +3714,42 @@ textarea,
   width: calc(220px * var(--mc-ui-scale, 3));
 }
 
+.mc-clan-stage:has([data-clan-tab]) .mc-clan-panel {
+  width: calc(292px * var(--mc-ui-scale, 3));
+}
+
+.mc-clan-tabs,
+.mc-clan-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(3px * var(--mc-ui-scale, 3));
+}
+
+.mc-clan-progress-track {
+  height: calc(6px * var(--mc-ui-scale, 3));
+  background: #2b2b2b;
+  border: 1px solid #111;
+}
+
+.mc-clan-progress-fill {
+  height: 100%;
+  background: #6aa84f;
+}
+
+.mc-clan-task,
+.mc-clan-ledger {
+  font-size: calc(6px * var(--mc-ui-scale, 3));
+}
+
+.mc-clan-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(12px * var(--mc-ui-scale, 3));
+  border: 1px solid #8d8d8d;
+  background: #3a3a3a;
+}
+
 .mc-clan-body {
   gap: calc(4px * var(--mc-ui-scale, 3));
 }

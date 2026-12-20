@@ -307,7 +307,7 @@ export class ServerGameplay {
   lastTickMs = 0;
   onPersistentStateChanged?: () => void;
   /** Accepted survival harvest drop. Scanning must not call this again. */
-  onAcceptedBlockDrop?: (itemId: string, count: number, sourceId: string) => void;
+  onAcceptedBlockDrop?: (itemId: string, count: number, sourceId: string, playerId?: string) => void;
   /** A new monitored stack from boss loot or a detached block. Not a moved stack. */
   onProducedResource?: (itemId: string, count: number) => void;
   onCraftedResource?: (commit: CommittedCraft) => void;
@@ -1060,7 +1060,7 @@ export class ServerGameplay {
           });
         },
       });
-      for (const [itemId, count] of produced) this.onAcceptedBlockDrop?.(itemId, count, rewardEventId);
+      for (const [itemId, count] of produced) this.onAcceptedBlockDrop?.(itemId, count, rewardEventId, player.id);
     }
     if (player.gamemode === 'survival') {
       const tool = player.inventory.getSlot(player.selectedSlot);

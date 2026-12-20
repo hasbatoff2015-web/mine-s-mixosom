@@ -1,5 +1,11 @@
 # Архитектура
 
+## Клановая прогрессия · 2026-12-20
+
+`ClanService` остаётся владельцем членства. Прогрессия, задания, казна и знамёна живут в `ClanProgressionEngine` и файлах `plugin-data/clans/clans.json` + `plugin-data/clans/progress.json`. Клиент шлёт только intent: вкладка, сумма, выбранные ID оформления. XP, прогресс заданий и баланс казны считает сервер. Неделя и день считаются в `FC_CLAN_TIME_ZONE`, по умолчанию `Europe/Moscow`. Активное время считает отдельный `ActivePlaytimeTracker`, реферальный clock не менялся. Знамя — серверный объект на якоре базы, клиент рисует его `ClanBannerRenderer`.
+
+[Отчёт](reports/2026-12-20_clan-progression-treasury-quests-banners.md)
+
 ## Ребаланс экономики · 2026-12-20
 
 `blockReward` всегда возвращает 0, поэтому `rewardBlockBreak` и отложенный PostgreSQL pipeline больше не создают `BLOCK_BREAK`. Выплаты за мобов остаются в `MOB_REWARDS`. Покупка лота вызывает `CurrencyPort.settleWithFee`: покупатель списывается на `listing.price`, продавец получает `price - floor(price * 200 / 10000)`, комиссия уничтожается в той же операции. Возврат идёт через `refundWithFee` только если исходная продажа совпадает по pair/source, сторонам, цене и комиссии. Legacy JSON пишет пару балансов и истории через `economy/pair-journal`. Обычный `settle()` не менялся.
