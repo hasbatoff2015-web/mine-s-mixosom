@@ -147,6 +147,12 @@ describe('clan overlay CSS contracts', () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
     const gameUi = readFileSync(new URL('../src/ui/GameUI.ts', import.meta.url), 'utf8');
+    const wrapAt = css.indexOf('.mc-clan-tabs,');
+    const narrowTabsAt = css.indexOf('.mc-clan-stage.is-clan-narrow .mc-clan-tabs');
+    expect(wrapAt).toBeGreaterThan(-1);
+    expect(narrowTabsAt).toBeGreaterThan(wrapAt);
+    expect(css.slice(narrowTabsAt, narrowTabsAt + 180)).toContain('flex-wrap: nowrap');
+    expect(css.slice(narrowTabsAt, narrowTabsAt + 180)).toContain('overflow-x: auto');
     expect(css).toContain('.mc-clan-sort {');
     expect(css).toContain('grid-template-columns: 1fr 1fr');
     expect(css).toContain('.mc-ah-btn.is-on');

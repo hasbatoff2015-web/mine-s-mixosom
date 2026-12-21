@@ -3715,9 +3715,14 @@ textarea,
 }
 
 .mc-clan-stage:has([data-clan-tab]) .mc-clan-panel {
+  display: flex;
+  flex-direction: column;
   width: calc(var(--mc-logical-width, 420) * 1px * var(--mc-ui-scale, 3));
   height: calc(var(--mc-logical-height, 300) * 1px * var(--mc-ui-scale, 3));
-  max-height: calc(var(--mc-logical-height, 300) * 1px * var(--mc-ui-scale, 3));
+  max-height: min(
+    calc(var(--mc-logical-height, 300) * 1px * var(--mc-ui-scale, 3)),
+    calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px))
+  );
   overflow: hidden;
   background:
     linear-gradient(180deg, rgba(42, 44, 48, 0.98), rgba(22, 23, 26, 0.98));
@@ -3728,7 +3733,9 @@ textarea,
 }
 
 .mc-clan-stage:has([data-clan-tab]) .mc-clan-body {
-  max-height: calc((var(--mc-logical-height, 300) - 16) * 1px * var(--mc-ui-scale, 3));
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -4009,38 +4016,9 @@ textarea,
 }
 
 .mc-clan-manage .mc-clan-list {
-  min-height: calc(42px * var(--mc-ui-scale, 3));
-  max-height: calc(72px * var(--mc-ui-scale, 3));
-}
-
-@media (max-width: 720px), (hover: none) {
-  .mc-clan-stage-grid {
-    grid-template-columns: 1fr;
-  }
-  .mc-clan-banner-col {
-    display: none;
-  }
-  .mc-clan-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-  .mc-clan-stats,
-  .mc-clan-meters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .mc-clan-manage .mc-clan-list {
-    max-height: calc(48px * var(--mc-ui-scale, 3));
-  }
-  .mc-clan-tab,
-  .mc-clan-swatch {
-    min-height: 28px;
-  }
-  .mc-clan-tip {
-    width: 22px;
-    height: 22px;
-    min-width: 22px;
-    min-height: 22px;
-  }
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
 }
 
 .mc-clan-tabs,
@@ -4051,11 +4029,62 @@ textarea,
 }
 
 .mc-clan-tabs {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  position: static;
   background: #2b2b2b;
   padding-bottom: calc(3px * var(--mc-ui-scale, 3));
+}
+
+.mc-clan-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #1c1e22;
+}
+
+/* Narrow layout is a class from renderClan, not a second breakpoint.
+   This rule stays after the shared wrap rule so tabs scroll instead of wrapping. */
+.mc-clan-stage.is-clan-narrow .mc-clan-stage-grid {
+  grid-template-columns: 1fr;
+}
+
+.mc-clan-stage.is-clan-narrow .mc-clan-banner-col {
+  display: none;
+}
+
+.mc-clan-stage.is-clan-narrow .mc-clan-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mc-clan-stage.is-clan-narrow .mc-clan-tab {
+  flex: none;
+}
+
+.mc-clan-stage.is-clan-narrow .mc-clan-stats,
+.mc-clan-stage.is-clan-narrow .mc-clan-meters {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mc-clan-stage.is-clan-narrow .mc-clan-tab,
+.mc-clan-stage.is-clan-narrow .mc-clan-swatch {
+  min-height: 28px;
+}
+
+.mc-clan-stage.is-clan-narrow .mc-clan-tip {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+}
+
+.mc-clan-manage .mc-ah-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-top: calc(3px * var(--mc-ui-scale, 3));
+  background: #1c1e22;
 }
 
 .mc-clan-progress-track {
@@ -4111,10 +4140,9 @@ textarea,
   display: flex;
   flex-direction: column;
   gap: calc(3px * var(--mc-ui-scale, 3));
-  min-height: calc(78px * var(--mc-ui-scale, 3));
-  max-height: calc(108px * var(--mc-ui-scale, 3));
-  overflow-x: hidden;
-  overflow-y: auto;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
 }
 
 .mc-clan-row {

@@ -2756,9 +2756,19 @@ export class GameUI {
       return;
     }
     if (this.isClanOpen()) {
-      const logicalHeight = Number(stage.dataset.logicalHeight) || 248;
-      const logicalWidth = Number(stage.dataset.logicalWidth) || 220;
-      const presented = this.presentWindow(logicalWidth, logicalHeight, field);
+      const layout = this.clanWindowLayout(this.clanState, field);
+      const stale = stage.classList.contains('is-clan-narrow') !== layout.narrow
+        || Number(stage.dataset.logicalWidth) !== layout.logicalWidth
+        || Number(stage.dataset.logicalHeight) !== layout.logicalHeight;
+      if (stale) {
+        this.hideClanTip();
+        this.clanForceRender = true;
+        this.renderClan();
+        this.clanForceRender = false;
+        return;
+      }
+      const presented = this.presentClanWindow(this.clanState, layout, field);
+      stage.style.setProperty('--mc-logical-height', String(layout.logicalHeight));
       this.applyStageScale(stage, presented.scale, presented.logicalWidth);
       return;
     }
@@ -5114,20 +5124,17 @@ export class GameUI {
     const state = this.clanState;
     const actions = this.clanActions;
     if (!state || !actions || state.screen === 'closed') return;
-    if (this.tryPatchClanBody(state)) return;
+    if (!this.clanForceRender && this.tryPatchClanBody(state)) return;
     const liveClan = this.modal?.querySelector<HTMLElement>('[data-clan-screen]');
     const sameClan = liveClan?.getAttribute('data-clan-screen') === state.screen
       && (liveClan.dataset.clanContext ?? '') === clanScreenContext(state);
     const keep = sameClan ? this.captureClanInputFocus() : undefined;
-    const manage = state.screen === 'card' && state.card?.isMember;
+    const depositDraft = sameClan ? this.modal?.querySelector<HTMLInputElement>('[data-clan-deposit]')?.value : undefined;
     const field = readLiveInterfaceField();
-    const narrowManage = manage && (field.touchWindows || field.fieldWidth < 640);
-    const logicalWidth = manage ? (narrowManage ? 220 : 420) : 220;
-    const logicalHeight = state.screen === 'create' || state.screen === 'card' || state.screen === 'member-card' || state.screen === 'announce'
-      ? (manage ? (narrowManage ? 340 : 308) : 268)
-      : state.screen === 'ranking' || state.screen === 'requests' || state.screen === 'accept' ? 252
-        : 220;
-    const presented = this.presentWindow(logicalWidth, logicalHeight, field);
+    const layout = this.clanWindowLayout(state, field);
+    const logicalWidth = layout.logicalWidth;
+    const logicalHeight = layout.logicalHeight;
+    const presented = this.presentClanWindow(state, layout, field);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     const modal = this.resetOverlayModal();
@@ -5135,7 +5142,7 @@ export class GameUI {
       ? `<button type="button" class="mc-close mc-back" data-clan-action="back" aria-label="Назад">←</button>`
       : '';
     modal.innerHTML = `
-      <div class="mc-stage mc-clan-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}; --mc-logical-height:${logicalHeight}">
+      <div class="mc-stage mc-clan-stage${layout.narrow ? ' is-clan-narrow' : ''}" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}; --mc-logical-height:${logicalHeight}">
         ${back}
         <div class="mc-panel mc-clan-panel" data-container-kind="clan">
           ${this.presentClanBody(state)}
@@ -5146,8 +5153,49 @@ export class GameUI {
     this.bindClanChrome();
     this.modal?.querySelector<HTMLElement>('.mc-stage')?.setAttribute('data-logical-height', String(logicalHeight));
     this.modal?.querySelector<HTMLElement>('.mc-stage')?.setAttribute('data-logical-width', String(logicalWidth));
+    this.modal?.querySelector<HTMLElement>('.mc-clan-tab.is-on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     this.resetFieldEcho(this.modal!);
     this.restoreClanInputFocus(keep);
+    const deposit = this.modal?.querySelector<HTMLInputElement>('[data-clan-deposit]');
+    if (deposit && depositDraft && !deposit.value) deposit.value = depositDraft;
+  }
+
+  private clanForceRender = false;
+
+  /** Wide card needs about 420 logical px. Below 760 CSS px that panel drops under a readable scale. */
+  private clanWindowLayout(state: ServerClanMessage | undefined, field: ReturnType<typeof readLiveInterfaceField>): {
+    narrow: boolean;
+    logicalWidth: number;
+    logicalHeight: number;
+  } {
+    const manage = state?.screen === 'card' && state.card?.isMember;
+    const narrow = !!manage && (field.fieldWidth < 760 || field.fieldHeight < 520);
+    const logicalWidth = manage ? (narrow ? 220 : 420) : 220;
+    const logicalHeight = state?.screen === 'create' || state?.screen === 'card' || state?.screen === 'member-card' || state?.screen === 'announce'
+      ? (manage ? (narrow ? 340 : 308) : 268)
+      : state?.screen === 'ranking' || state?.screen === 'requests' || state?.screen === 'accept' ? 252
+        : 220;
+    return { narrow, logicalWidth, logicalHeight };
+  }
+
+  /** Back and close sit outside the panel. The shared window fit reserves only the close control. */
+  private presentClanWindow(
+    state: ServerClanMessage | undefined,
+    layout: { logicalWidth: number; logicalHeight: number },
+    field: ReturnType<typeof readLiveInterfaceField>,
+  ): { scale: number; logicalWidth: number } {
+    const presented = this.presentWindow(layout.logicalWidth, layout.logicalHeight, field);
+    if (!state || !showsClanBack(state.screen, state.source)) return presented;
+    let scale = presented.scale;
+    const available = Math.max(160, field.fieldWidth - 16);
+    while (scale > 0.5) {
+      const chrome = Math.max(44, 22 * scale);
+      const gap = 4 * scale;
+      const occupied = presented.logicalWidth * scale + 2 * (gap + chrome);
+      if (occupied <= available) break;
+      scale = Math.max(0.5, scale - 0.5);
+    }
+    return { scale, logicalWidth: presented.logicalWidth };
   }
 
   private captureClanInputFocus(): { kind: 'search' | 'name' | 'invite' | 'announce' | 'deposit'; value: string; start: number; end: number } | undefined {
@@ -5457,6 +5505,7 @@ export class GameUI {
         : `Уровень ${progression.level}. Опыт ${progression.totalXp} / ${progression.xpNext}.`)
       : '';
     return `<div class="mc-ah-body mc-clan-body mc-clan-manage" data-clan-screen="card">
+      <div class="mc-clan-sticky">
       <header class="mc-clan-hero">
         ${clanCrestHtml(card?.appearance, card?.icon)}
         <div class="mc-clan-hero-copy">
@@ -5473,6 +5522,7 @@ export class GameUI {
         </div>` : ''}
       </header>
       ${tabs}
+      </div>
       <div class="mc-clan-stage-grid">
         <aside class="mc-clan-banner-col" aria-hidden="true">
           ${clanCrestHtml(card?.appearance, card?.icon)}
@@ -5557,9 +5607,9 @@ export class GameUI {
       </section>
       <div class="mc-clan-owner">Глава: ${this.escape(card?.ownerName ?? '')}</div>
       ${card?.baseLabel ? `<div class="mc-clan-base-status">${this.escape(card.baseLabel)}</div>` : ''}
+      <div class="mc-ah-actions">${requests}${announce}${setBase}${teleportBase}</div>
       ${clanSortButtonsHtml(state.memberSort ?? card?.memberSort, 'data-clan-member-sort')}
       <div class="mc-clan-list" data-clan-list>${this.clanMemberHtml(state)}</div>
-      <div class="mc-ah-actions">${requests}${announce}${setBase}${teleportBase}</div>
       ${card?.canSetBase && card.baseCooldownLabel ? `<div class="mc-clan-cooldown">${this.escape(card.baseCooldownLabel)}</div>` : ''}
     `;
     return this.clanManageShell(state, tabs, body, message);
@@ -5939,6 +5989,7 @@ export class GameUI {
       const tip = (event.target as HTMLElement | null)?.closest('[data-clan-tip], .mc-clan-tip-pop');
       if (!tip) this.hideClanTip();
     });
+    modal.querySelector('.mc-clan-body')?.addEventListener('scroll', () => this.hideClanTip(), { passive: true });
   }
 
   private showClanTip(anchor: HTMLElement, pinned = true, point?: { x: number; y: number }): void {
@@ -5961,18 +6012,33 @@ export class GameUI {
     if (body) body.textContent = text;
     pop.classList.toggle('is-pinned', pinned);
     pop.hidden = false;
+    // The clan stage is not CSS-transformed. Scale only multiplies lengths through
+    // --mc-ui-scale, so getBoundingClientRect deltas and absolute left/top share CSS pixels.
+    const scale = Number.parseFloat(stage.style.getPropertyValue('--mc-ui-scale')) || 1;
     const rect = anchor.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
-    const popWidth = Math.min(260, Math.max(180, stageRect.width * 0.42));
+    const popWidth = Math.min(Math.max(160, 120 * scale), Math.max(120, stageRect.width - 16));
     pop.style.width = `${popWidth}px`;
     pop.style.maxWidth = `${popWidth}px`;
-    const cursorX = (point?.x ?? rect.right) - stageRect.left;
-    const cursorY = (point?.y ?? rect.top) - stageRect.top;
-    const left = Math.min(Math.max(8, cursorX + 12), Math.max(8, stageRect.width - popWidth - 8));
-    const above = cursorY - pop.offsetHeight - 10;
-    const below = cursorY + 14;
-    const top = above >= 8 ? above : Math.min(below, Math.max(8, stageRect.height - pop.offsetHeight - 8));
+    const anchorLeft = rect.left - stageRect.left;
+    const anchorRight = rect.right - stageRect.left;
+    const anchorTop = rect.top - stageRect.top;
+    const anchorBottom = rect.bottom - stageRect.top;
+    const gap = 8;
+    let left = anchorRight + gap;
+    if (left + popWidth > stageRect.width - gap) left = anchorLeft - popWidth - gap;
+    if (left < gap) left = Math.min(Math.max(gap, anchorLeft), Math.max(gap, stageRect.width - popWidth - gap));
     pop.style.left = `${left}px`;
+    pop.style.top = `${Math.max(gap, anchorTop)}px`;
+    const popHeight = pop.offsetHeight;
+    const beside = left >= anchorRight || left + popWidth <= anchorLeft;
+    let top = anchorTop;
+    if (!beside) {
+      const below = anchorBottom + gap;
+      const above = anchorTop - popHeight - gap;
+      top = below + popHeight <= stageRect.height - gap ? below : Math.max(gap, above);
+    }
+    if (top + popHeight > stageRect.height - gap) top = Math.max(gap, stageRect.height - popHeight - gap);
     pop.style.top = `${top}px`;
     this.clanTipOpen = anchor;
   }
