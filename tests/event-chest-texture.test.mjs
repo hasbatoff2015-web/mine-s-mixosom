@@ -82,7 +82,7 @@ describe('event chest visual assets', () => {
 
   it('reports which event-chest source was actually decoded', async () => {
     const loaded = await loadEventChestSource();
-    expect(['windows-canonical', 'repo-surrogate', 'normal-fallback']).toContain(loaded.sourceKind);
-    expect(loaded.sourcePath).toMatch(/event_chest\.png|event-chest-source\.png|normal\.png$/);
+    expect(loaded.sourceKind).toBe('current-chest');
+    expect(loaded.sourcePath.replaceAll('\\', '/')).toMatch(/public\/textures\/entity\/chest\/normal\.png$/);
   });
 });

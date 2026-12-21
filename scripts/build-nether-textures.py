@@ -216,36 +216,6 @@ def crop_bottom(w, h, pixels, fraction):
     return w, nh, out
 
 
-def box_down_rect(w: int, h: int, pixels: bytearray, dw: int, dh: int) -> bytearray:
-    out = bytearray(dw * dh * 4)
-    for y in range(dh):
-        y0 = y * h // dh
-        y1 = max(y0 + 1, (y + 1) * h // dh)
-        for x in range(dw):
-            x0 = x * w // dw
-            x1 = max(x0 + 1, (x + 1) * w // dw)
-            sr = sg = sb = sa = n = 0
-            for yy in range(y0, y1):
-                row = yy * w * 4
-                for xx in range(x0, x1):
-                    i = row + xx * 4
-                    a = pixels[i + 3]
-                    sr += pixels[i] * a
-                    sg += pixels[i + 1] * a
-                    sb += pixels[i + 2] * a
-                    sa += a
-                    n += 1
-            o = (y * dw + x) * 4
-            if sa == 0:
-                out[o:o + 4] = b"\x00\x00\x00\x00"
-            else:
-                out[o] = sr // sa
-                out[o + 1] = sg // sa
-                out[o + 2] = sb // sa
-                out[o + 3] = sa // n
-    return out
-
-
 def write_supplied_tile(src_name: str, dest_name: str) -> None:
     src = NETHER_SRC / src_name
     if not src.is_file():
@@ -258,12 +228,9 @@ def main() -> None:
     fire = read_png(BLOCK / "fire.png")
     write_png(BLOCK / "soul_fire.png", *recolor(*fire, (0, 40, 48), (0, 180, 190), (180, 255, 255)))
     write_png(BLOCK / "corrupted_fire.png", *recolor(*fire, (0, 32, 42), (0, 150, 162), (150, 255, 236)))
-    wither = NETHER_SRC / "wither_skeleton.png"
-    if not wither.is_file():
-        raise SystemExit(f"missing supplied texture {wither}")
-    ww, wh, wpixels = read_png(wither)
-    sheet = wpixels if (ww, wh) == (64, 32) else box_down_rect(ww, wh, wpixels, 64, 32)
-    write_png(ENTITY / "nether_skeleton.png", 64, 32, sheet)
+    # The current 64×32 sheet already has the in-game UV layout.
+    sheet = ROOT / "assets/texture-packs/soft-natural/part8/nether_skeleton.png"
+    (ENTITY / "nether_skeleton.png").write_bytes(sheet.read_bytes())
     for src_name, dest_name in SUPPLIED_TILES:
         write_supplied_tile(src_name, dest_name)
 

@@ -9,6 +9,10 @@ import { breakingStagePixels } from '../src/rendering/breakingOverlayPixels.ts';
 
 it('rejects retired sources, matching PNGs and ID3 metadata', () => checkPublicAssets('public'));
 
+it('keeps retired images out of generator inputs and documentation', () => {
+  for (const root of ['scripts', 'assets', 'docs', 'tests']) checkPublicAssets(root, { checkAudio: false });
+});
+
 it('resolves every atlas entry except the two generated tiles', () => {
   for (const block of BLOCKS) {
     for (const key of Object.values(block.textures)) {

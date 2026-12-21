@@ -3,14 +3,13 @@
  *
  * Uses the checked-in 128px chest UV layout.
  */
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeRgbaPng, encodeRgbaPng } from './png-rgba.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const sourcePath = join(root, 'scripts/event-chest-source.png');
-const fallbackSource = join(root, 'public/textures/entity/chest/normal.png');
+const sourcePath = join(root, 'public/textures/entity/chest/normal.png');
 const outEntity = join(root, 'public/textures/entity/chest/event.png');
 const outBlock = join(root, 'public/textures/block/event_chest.png');
 
@@ -270,21 +269,8 @@ export function eventLatchBounds(img) {
 }
 
 export async function loadEventChestSource() {
-  const candidates = [
-    { path: sourcePath, kind: 'repo-surrogate' },
-    { path: fallbackSource, kind: 'normal-fallback' },
-  ];
-  let lastError;
-  for (const candidate of candidates) {
-    try {
-      const image = decodeRgbaPng(await readFile(candidate.path));
-      return { image, sourcePath: candidate.path, sourceKind: candidate.kind };
-    } catch (error) {
-      lastError = error;
-      if (!error || error.code !== 'ENOENT') throw error;
-    }
-  }
-  throw lastError;
+  const image = decodeRgbaPng(await readFile(sourcePath));
+  return { image, sourcePath, sourceKind: 'current-chest' };
 }
 
 export async function writeEventChestTextures() {
@@ -302,11 +288,6 @@ export async function writeEventChestTextures() {
   if (!srcMask.equals(dstMask)) throw new Error('alpha mask diverged from source');
   await writeFile(outEntity, encodeRgbaPng(painted));
   await writeFile(outBlock, encodeRgbaPng(paintBlockIcon(painted)));
-  try {
-    await readFile(sourcePath);
-  } catch {
-    await copyFile(fallbackSource, sourcePath);
-  }
   return {
     sourcePath: loaded.sourcePath,
     sourceKind: loaded.sourceKind,
