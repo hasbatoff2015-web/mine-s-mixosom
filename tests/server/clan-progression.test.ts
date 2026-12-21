@@ -538,3 +538,122 @@ describe('clan XP caps', () => {
     expect(progress.totalXp).toBeLessThanOrEqual(2000);
   });
 });
+
+describe('clan membership playtime', () => {
+  function boot(nowRef: { value: number }) {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    economy.deposit('other', 20_000, 'test');
+    economy.deposit('bob', 100, 'test');
+    const clan = new ClanService(store, economy, () => nowRef.value);
+    clan.setRuntime(onlineRuntime(['owner', 'other', 'bob']));
+    return { store, economy, clan };
+  }
+
+  it('counts only time spent inside the attributed clan and ignores legacy global seconds', () => {
+    const previousZone = process.env.FC_CLAN_TIME_ZONE;
+    process.env.FC_CLAN_TIME_ZONE = 'UTC';
+    try {
+      const nowRef = { value: Date.UTC(2026, 11, 21, 12, 0, 0) };
+      const { store, economy, clan } = boot(nowRef);
+      const first = clan.createClan('owner', 'Альфа', 'swords').clan!;
+      const second = clan.createClan('other', 'Бета', 'shield').clan!;
+
+      clan.notePlaySeconds('bob', 4_000);
+      expect(clan.progression.playSecondsWeek('bob', clan.progression.currentWeekKey(), first.clanId)).toBe(0);
+
+      clan.invitePlayer('owner', 'bob');
+      clan.acceptInvitation('bob', clan.invitationsFor('bob')[0]!.invitationId);
+      expect(clan.progression.isActiveMember('bob', clan.progression.currentWeekKey(), first.clanId)).toBe(false);
+
+      clan.notePlaySeconds('bob', 2 * 3600, first.clanId);
+      expect(clan.progression.isActiveMember('bob', clan.progression.currentWeekKey(), first.clanId)).toBe(false);
+      clan.notePlaySeconds('bob', 3600, first.clanId);
+      expect(clan.progression.isActiveMember('bob', clan.progression.currentWeekKey(), first.clanId)).toBe(true);
+
+      clan.leaveClan('bob');
+      clan.notePlaySeconds('bob', 3600);
+      expect(clan.progression.playSecondsWeek('bob', clan.progression.currentWeekKey(), first.clanId)).toBe(3 * 3600);
+
+      clan.invitePlayer('other', 'bob');
+      clan.acceptInvitation('bob', clan.invitationsFor('bob')[0]!.invitationId);
+      clan.notePlaySeconds('bob', 2 * 3600, second.clanId);
+      expect(clan.progression.playSecondsWeek('bob', clan.progression.currentWeekKey(), first.clanId)).toBe(3 * 3600);
+      expect(clan.progression.playSecondsWeek('bob', clan.progression.currentWeekKey(), second.clanId)).toBe(2 * 3600);
+      expect(clan.progression.isActiveMember('bob', clan.progression.currentWeekKey(), second.clanId)).toBe(false);
+
+      clan.leaveClan('bob');
+      clan.invitePlayer('owner', 'bob');
+      clan.acceptInvitation('bob', clan.invitationsFor('bob')[0]!.invitationId);
+      clan.notePlaySeconds('bob', 600, first.clanId);
+      expect(clan.progression.playSecondsWeek('bob', clan.progression.currentWeekKey(), first.clanId)).toBe(3 * 3600 + 600);
+
+      const week = clan.progression.currentWeekKey();
+      clan.progression.persist();
+      const saved = store.load('clans/progress', {});
+      store.save('clans/progress', {
+        ...saved,
+        playtimeWeek: { [`bob:${week}`]: 20_000 },
+        playtimeDay: { [`bob:${clan.progression.currentDayKey()}`]: 20_000 },
+      });
+      const reloaded = new ClanService(store, economy, () => nowRef.value);
+      expect(reloaded.progression.playSecondsWeek('bob', week, first.clanId)).toBe(3 * 3600 + 600);
+      expect(reloaded.progression.isActiveMember('bob', week, first.clanId)).toBe(true);
+      expect(reloaded.progression.isActiveMember('bob', week, second.clanId)).toBe(false);
+    } finally {
+      if (previousZone === undefined) delete process.env.FC_CLAN_TIME_ZONE;
+      else process.env.FC_CLAN_TIME_ZONE = previousZone;
+    }
+  });
+
+  it('keeps two hours in each of two clans below the activity threshold', () => {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    economy.deposit('other', 20_000, 'test');
+    economy.deposit('bob', 100, 'test');
+    const clan = new ClanService(store, economy);
+    clan.setRuntime(onlineRuntime(['owner', 'other', 'bob']));
+    const first = clan.createClan('owner', 'Альфа', 'swords').clan!;
+    const second = clan.createClan('other', 'Бета', 'shield').clan!;
+    clan.invitePlayer('owner', 'bob');
+    clan.acceptInvitation('bob', clan.invitationsFor('bob')[0]!.invitationId);
+    clan.notePlaySeconds('bob', 2 * 3600, first.clanId);
+    clan.leaveClan('bob');
+    clan.invitePlayer('other', 'bob');
+    clan.acceptInvitation('bob', clan.invitationsFor('bob')[0]!.invitationId);
+    clan.notePlaySeconds('bob', 2 * 3600, second.clanId);
+    const week = clan.progression.currentWeekKey();
+    expect(clan.progression.isActiveMember('bob', week, first.clanId)).toBe(false);
+    expect(clan.progression.isActiveMember('bob', week, second.clanId)).toBe(false);
+  });
+
+  it('splits attributed seconds across day and week boundaries and credits time quests only for that clan', () => {
+    const previousZone = process.env.FC_CLAN_TIME_ZONE;
+    process.env.FC_CLAN_TIME_ZONE = 'UTC';
+    try {
+      const nowRef = { value: Date.UTC(2026, 11, 20, 23, 0, 0) };
+      const { clan } = boot(nowRef);
+      const created = clan.createClan('owner', 'Часы', 'swords').clan!;
+      const sunday = clan.progression.currentDayKey();
+      const oldWeek = clan.progression.currentWeekKey();
+      clan.notePlaySeconds('owner', 120, created.clanId, sunday, oldWeek);
+      nowRef.value = Date.UTC(2026, 11, 21, 0, 30, 0);
+      const monday = clan.progression.currentDayKey();
+      const newWeek = clan.progression.currentWeekKey();
+      clan.notePlaySeconds('owner', 60, created.clanId, monday, newWeek);
+      expect(sunday).not.toBe(monday);
+      expect(oldWeek).not.toBe(newWeek);
+      expect(clan.progression.playSecondsDay('owner', sunday, created.clanId)).toBe(120);
+      expect(clan.progression.playSecondsDay('owner', monday, created.clanId)).toBe(60);
+      expect(clan.progression.playSecondsWeek('owner', oldWeek, created.clanId)).toBe(120);
+      expect(clan.progression.playSecondsWeek('owner', newWeek, created.clanId)).toBe(60);
+      const daily = clan.progression.dailyView('owner', created.clanId, 'swords').find((quest) => quest.id.startsWith('D-TIME'));
+      if (daily) expect(daily.progress).toBe(60);
+    } finally {
+      if (previousZone === undefined) delete process.env.FC_CLAN_TIME_ZONE;
+      else process.env.FC_CLAN_TIME_ZONE = previousZone;
+    }
+  });
+});

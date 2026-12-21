@@ -308,6 +308,8 @@ export class ServerGameplay {
   onPersistentStateChanged?: () => void;
   /** Accepted survival harvest drop. Scanning must not call this again. */
   onAcceptedBlockDrop?: (itemId: string, count: number, sourceId: string, playerId?: string) => void;
+  /** Fired only after the inventory actually accepted items. */
+  onInventoryItemAccepted?: (playerId: string, itemId: string, count: number, sourceId: string) => void;
   /** A new monitored stack from boss loot or a detached block. Not a moved stack. */
   onProducedResource?: (itemId: string, count: number) => void;
   onCraftedResource?: (commit: CommittedCraft) => void;
@@ -654,6 +656,8 @@ export class ServerGameplay {
       if (accepted > 0) {
         player.inventoryDirty = true;
         this.emitWorldSound('item.pickup', entity.position.x, entity.position.y, entity.position.z);
+        const left = remainder?.count ?? 0;
+        this.onInventoryItemAccepted?.(player.id, stamped.itemId, accepted, `pickup:${entity.id}:${player.id}:${left}:${accepted}`);
       }
       return accepted;
     });
@@ -1046,12 +1050,18 @@ export class ServerGameplay {
       }
       const origin = new Vec3(x + 0.5, y + 0.3, z + 0.5);
       const tool = player.inventory.getSlot(player.selectedSlot);
+      let magnetInsert = 0;
       const produced = deliverHarvestStacks(stacks, {
         magnetism: toolHasMagnetism(tool),
         authorize: (stack) => this.authorizeBlockDrop(stack, origin, player.id),
         insert: (stack) => {
           const remainder = player.inventory.add(stack);
-          if ((remainder?.count ?? 0) !== stack.count) player.inventoryDirty = true;
+          const inserted = stack.count - (remainder?.count ?? 0);
+          if (inserted > 0) {
+            player.inventoryDirty = true;
+            magnetInsert += 1;
+            this.onInventoryItemAccepted?.(player.id, stack.itemId, inserted, `magnet:${rewardEventId}:${stack.itemId}:${magnetInsert}`);
+          }
           return remainder;
         },
         spawn: (stack) => {

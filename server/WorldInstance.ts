@@ -817,6 +817,7 @@ export class WorldInstance {
   readonly clan: ClanService;
   readonly clanPlaytime: ActivePlaytimeTracker;
   private readonly clanExplore = new Map<string, { x: number; z: number; epoch: number; chunk: string }>();
+  private readonly clanPlayAttr = new Map<string, { clanId?: string; dayKey: string; weekKey: string }>();
   private lastClanPlayFlushAt = 0;
   readonly buyer: BuyerService;
   readonly homes: HomeService;
@@ -1009,9 +1010,11 @@ export class WorldInstance {
     });
     this.gameplay.serverMode = config.serverMode;
     this.gameplay.onPersistentStateChanged = () => { this.dirty = true; };
-    this.gameplay.onAcceptedBlockDrop = (itemId, count, sourceId, playerId) => {
+    this.gameplay.onAcceptedBlockDrop = (itemId, count, sourceId) => {
       this.resources.noteMine(itemId, count, sourceId);
-      if (playerId) this.clan.noteQuestEvent({ eventId: `mine:${sourceId}:${itemId}`, playerId, metric: 'resource_items_acquired', itemId, amount: count });
+    };
+    this.gameplay.onInventoryItemAccepted = (playerId, itemId, count, sourceId) => {
+      this.clan.noteQuestEvent({ eventId: sourceId, playerId, metric: 'resource_items_acquired', itemId, amount: count });
     };
     this.gameplay.onProducedResource = (itemId, count) => this.resources.noteReward(itemId, count);
     this.gameplay.onCraftedResource = (commit) => this.resources.noteCraft(commit);
@@ -1043,9 +1046,11 @@ export class WorldInstance {
     });
     this.netherGameplay.serverMode = config.serverMode;
     this.netherGameplay.onPersistentStateChanged = () => { this.dirty = true; };
-    this.netherGameplay.onAcceptedBlockDrop = (itemId, count, sourceId, playerId) => {
+    this.netherGameplay.onAcceptedBlockDrop = (itemId, count, sourceId) => {
       this.resources.noteMine(itemId, count, sourceId);
-      if (playerId) this.clan.noteQuestEvent({ eventId: `mine:${sourceId}:${itemId}`, playerId, metric: 'resource_items_acquired', itemId, amount: count });
+    };
+    this.netherGameplay.onInventoryItemAccepted = (playerId, itemId, count, sourceId) => {
+      this.clan.noteQuestEvent({ eventId: sourceId, playerId, metric: 'resource_items_acquired', itemId, amount: count });
     };
     this.netherGameplay.onProducedResource = (itemId, count) => this.resources.noteReward(itemId, count);
     this.netherGameplay.onCraftedResource = (commit) => this.resources.noteCraft(commit);
@@ -3678,7 +3683,10 @@ export class WorldInstance {
     for (const playerId of notify) {
       if (restoring && playerId === player.id) continue;
       const other = this.players.get(playerId);
-      if (other?.connected) this.flushClan(other);
+      if (other?.connected) {
+        this.syncClanPlayAttribution(other);
+        this.flushClan(other);
+      }
     }
     if (restoring) this.tryRestoreMenu(player);
     if (JSON.stringify(this.clan.bannerSnapshot()) !== bannersBefore) this.broadcastClanBanners();
@@ -9770,16 +9778,6 @@ export class WorldInstance {
     this.events.on('blockBroken', (event) => {
       if (event.playerId) this.clanPlaytime.mark(event.playerId, this.players.get(event.playerId)?.connectionId ?? '', Date.now());
     });
-    this.events.on('itemPickup', (event) => {
-      if (event.cancelled) return;
-      this.clan.noteQuestEvent({
-        eventId: `pickup:${event.entityId}:${event.playerId}`,
-        playerId: event.playerId,
-        metric: 'resource_items_acquired',
-        itemId: event.itemId,
-        amount: event.count,
-      });
-    });
     this.events.on('entityDeath', (event) => {
       const killer = event.attackerId;
       if (!killer) return;
@@ -9829,15 +9827,45 @@ export class WorldInstance {
       const player = this.players.get(event.playerId);
       if (!player) return;
       this.clanPlaytime.own(player.id, player.connectionId, Date.now());
+      this.clanPlayAttr.set(player.id, this.currentClanPlayAttr(player.id));
       this.sendClanBanners(player);
     });
     this.events.on('playerQuit', (event) => {
       const player = this.players.get(event.playerId);
-      const seconds = this.clanPlaytime.release(event.playerId, player?.connectionId);
-      if (seconds > 0) this.clan.notePlaySeconds(event.playerId, seconds);
+      this.flushClanPlayInterval(event.playerId, player?.connectionId, true);
       this.clan.progression.persistIfDirty();
       this.clanExplore.delete(event.playerId);
+      this.clanPlayAttr.delete(event.playerId);
     });
+  }
+
+  private currentClanPlayAttr(playerId: string): { clanId?: string; dayKey: string; weekKey: string } {
+    return {
+      clanId: this.clan.playerClan(playerId)?.clanId,
+      dayKey: this.clan.progression.currentDayKey(),
+      weekKey: this.clan.progression.currentWeekKey(),
+    };
+  }
+
+  private flushClanPlayInterval(playerId: string, connectionId: string | undefined, release: boolean): void {
+    const attr = this.clanPlayAttr.get(playerId) ?? this.currentClanPlayAttr(playerId);
+    const seconds = release
+      ? this.clanPlaytime.release(playerId, connectionId)
+      : connectionId
+        ? this.clanPlaytime.flush(playerId, connectionId)
+        : 0;
+    if (seconds > 0 && attr.clanId) {
+      this.clan.notePlaySeconds(playerId, seconds, attr.clanId, attr.dayKey, attr.weekKey);
+    }
+  }
+
+  private syncClanPlayAttribution(player: ServerPlayer): void {
+    const next = this.currentClanPlayAttr(player.id);
+    const prev = this.clanPlayAttr.get(player.id);
+    if (prev && (prev.clanId !== next.clanId || prev.dayKey !== next.dayKey || prev.weekKey !== next.weekKey)) {
+      this.flushClanPlayInterval(player.id, player.connectionId, false);
+    }
+    this.clanPlayAttr.set(player.id, next);
   }
 
   private sampleClanPlaytime(): void {
@@ -9845,6 +9873,7 @@ export class WorldInstance {
     for (const player of this.players.values()) {
       if (!player.connected) continue;
       this.clanPlaytime.own(player.id, player.connectionId, now);
+      this.syncClanPlayAttribution(player);
       const input = player.lastInput;
       this.clanPlaytime.observe(player.id, player.connectionId, {
         now,
@@ -9864,8 +9893,7 @@ export class WorldInstance {
         creative: player.gamemode === 'creative',
       });
       if (now - this.lastClanPlayFlushAt >= 15_000) {
-        const seconds = this.clanPlaytime.flush(player.id, player.connectionId);
-        if (seconds > 0) this.clan.notePlaySeconds(player.id, seconds);
+        this.flushClanPlayInterval(player.id, player.connectionId, false);
       }
     }
     if (now - this.lastClanPlayFlushAt >= 15_000) {

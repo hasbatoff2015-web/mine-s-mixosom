@@ -137,6 +137,9 @@ interface ProgressFile {
   dailyHistory: Record<string, Array<{ dayKey: string; ids: string[] }>>;
   playtimeWeek: Record<string, number>;
   playtimeDay: Record<string, number>;
+  playtimeClanWeek: Record<string, number>;
+  playtimeClanDay: Record<string, number>;
+  playtimeAttributionVersion: number;
   receipts: string[];
   ledger: ClanLedgerEntry[];
   pendingDeposits: Array<{
@@ -183,6 +186,9 @@ function emptyFile(): ProgressFile {
     dailyHistory: {},
     playtimeWeek: {},
     playtimeDay: {},
+    playtimeClanWeek: {},
+    playtimeClanDay: {},
+    playtimeAttributionVersion: 2,
     receipts: [],
     ledger: [],
     pendingDeposits: [],
@@ -344,6 +350,9 @@ export class ClanProgressionEngine {
       dailyHistory: loaded.dailyHistory && typeof loaded.dailyHistory === 'object' ? loaded.dailyHistory : {},
       playtimeWeek: loaded.playtimeWeek && typeof loaded.playtimeWeek === 'object' ? loaded.playtimeWeek : {},
       playtimeDay: loaded.playtimeDay && typeof loaded.playtimeDay === 'object' ? loaded.playtimeDay : {},
+      playtimeClanWeek: loaded.playtimeClanWeek && typeof loaded.playtimeClanWeek === 'object' ? loaded.playtimeClanWeek : {},
+      playtimeClanDay: loaded.playtimeClanDay && typeof loaded.playtimeClanDay === 'object' ? loaded.playtimeClanDay : {},
+      playtimeAttributionVersion: 2,
       receipts: Array.isArray(loaded.receipts) ? loaded.receipts.filter((id) => typeof id === 'string').slice(-20_000) : [],
       ledger: Array.isArray(loaded.ledger) ? loaded.ledger : [],
       pendingDeposits: Array.isArray(loaded.pendingDeposits) ? loaded.pendingDeposits : [],
@@ -408,33 +417,39 @@ export class ClanProgressionEngine {
     this.persist();
   }
 
-  addPlaySeconds(playerId: string, clanId: string | undefined, seconds: number): void {
-    if (seconds <= 0) return;
-    const dayKey = this.currentDayKey();
-    const weekKey = this.currentWeekKey();
-    this.file.playtimeDay[`${playerId}:${dayKey}`] = (this.file.playtimeDay[`${playerId}:${dayKey}`] ?? 0) + seconds;
-    this.file.playtimeWeek[`${playerId}:${weekKey}`] = (this.file.playtimeWeek[`${playerId}:${weekKey}`] ?? 0) + seconds;
-    if (clanId) {
-      this.applyEvent({
-        eventId: `time:${playerId}:${dayKey}:${this.file.playtimeDay[`${playerId}:${dayKey}`]}`,
-        playerId,
-        metric: 'active_play_seconds',
-        amount: seconds,
-      }, clanId);
-    }
+  addPlaySeconds(
+    playerId: string,
+    clanId: string | undefined,
+    seconds: number,
+    dayKey = this.currentDayKey(),
+    weekKey = this.currentWeekKey(),
+  ): void {
+    if (seconds <= 0 || !clanId) return;
+    const dayStore = `${clanId}:${playerId}:${dayKey}`;
+    const weekStore = `${clanId}:${playerId}:${weekKey}`;
+    this.file.playtimeClanDay[dayStore] = (this.file.playtimeClanDay[dayStore] ?? 0) + seconds;
+    this.file.playtimeClanWeek[weekStore] = (this.file.playtimeClanWeek[weekStore] ?? 0) + seconds;
+    this.applyEvent({
+      eventId: `time:${clanId}:${playerId}:${dayKey}:${this.file.playtimeClanDay[dayStore]}`,
+      playerId,
+      metric: 'active_play_seconds',
+      amount: seconds,
+    }, clanId);
     this.markDirty();
   }
 
-  playSecondsDay(playerId: string, dayKey = this.currentDayKey()): number {
-    return this.file.playtimeDay[`${playerId}:${dayKey}`] ?? 0;
+  playSecondsDay(playerId: string, dayKey = this.currentDayKey(), clanId?: string): number {
+    if (!clanId) return 0;
+    return this.file.playtimeClanDay[`${clanId}:${playerId}:${dayKey}`] ?? 0;
   }
 
-  playSecondsWeek(playerId: string, weekKey = this.currentWeekKey()): number {
-    return this.file.playtimeWeek[`${playerId}:${weekKey}`] ?? 0;
+  playSecondsWeek(playerId: string, weekKey = this.currentWeekKey(), clanId?: string): number {
+    if (!clanId) return 0;
+    return this.file.playtimeClanWeek[`${clanId}:${playerId}:${weekKey}`] ?? 0;
   }
 
-  isActiveMember(playerId: string, weekKey: string): boolean {
-    return this.playSecondsWeek(playerId, weekKey) >= CLAN_ACTIVE_SECONDS;
+  isActiveMember(playerId: string, weekKey: string, clanId: string): boolean {
+    return this.playSecondsWeek(playerId, weekKey, clanId) >= CLAN_ACTIVE_SECONDS;
   }
 
   applyEvent(event: ClanQuestEvent, clanId: string): void {
@@ -774,7 +789,7 @@ export class ClanProgressionEngine {
 
   private closeWeek(progress: ClanProgressRecord, clanId: string, memberIds: readonly string[], finishedWeek: string): void {
     if (progress.lastMaintenance?.weekKey === finishedWeek) return;
-    const activeMemberCount = memberIds.filter((id) => this.isActiveMember(id, finishedWeek)).length;
+    const activeMemberCount = memberIds.filter((id) => this.isActiveMember(id, finishedWeek, clanId)).length;
     const requiredFee = clanWeeklyMaintenance(progress.weekLevelSnapshot || progress.level, activeMemberCount);
     let paid = requiredFee === 0
       ? activeMemberCount > 0
@@ -814,7 +829,7 @@ export class ClanProgressionEngine {
     const progress = this.progressOf(clanId, icon);
     const weekKey = this.currentWeekKey();
     if (progress.weekKey === weekKey && progress.weeklyTasks.length === 3) return;
-    const previousWeekActive = memberIds.filter((id) => this.isActiveMember(id, progress.lastMaintenance?.weekKey ?? '')).length;
+    const previousWeekActive = memberIds.filter((id) => this.isActiveMember(id, progress.lastMaintenance?.weekKey ?? '', clanId)).length;
     const snapshot = progress.lastMaintenance?.weekKey ? progress.activeMembersSnapshot : previousWeekActive;
     progress.activeMembersSnapshot = snapshot;
     progress.weeklyScale = clanWeeklyScale(snapshot);

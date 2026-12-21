@@ -2518,7 +2518,7 @@ export class ClanService {
         online: this.runtime.isOnline(memberId),
         kills,
         killsLabel: formatKillsLabel(kills),
-        weeklyActive: this.progression.isActiveMember(memberId, this.progression.currentWeekKey()),
+        weeklyActive: this.progression.isActiveMember(memberId, this.progression.currentWeekKey(), clan.clanId),
       };
     });
     const metric = sort === 'kills' ? 'kills' : 'money';
@@ -2757,9 +2757,15 @@ export class ClanService {
     this.progression.noteExplore(playerId, clan.clanId, input);
   }
 
-  notePlaySeconds(playerId: string, seconds: number): void {
-    const clan = this.playerClan(playerId);
-    this.progression.addPlaySeconds(playerId, clan?.clanId, seconds);
+  notePlaySeconds(
+    playerId: string,
+    seconds: number,
+    clanId?: string,
+    dayKey?: string,
+    weekKey?: string,
+  ): void {
+    const attributed = clanId ?? this.playerClan(playerId)?.clanId;
+    this.progression.addPlaySeconds(playerId, attributed, seconds, dayKey, weekKey);
   }
 
   bannerSnapshot() {
@@ -2825,7 +2831,7 @@ export class ClanService {
     const session = this.session(playerId);
     const previousWeek = progress.lastMaintenance?.weekKey;
     const activeMembers = previousWeek
-      ? clan.memberIds.filter((id) => this.progression.isActiveMember(id, previousWeek)).length
+      ? clan.memberIds.filter((id) => this.progression.isActiveMember(id, previousWeek, clan.clanId)).length
       : 0;
     const maintenance = clanWeeklyMaintenance(progress.level, activeMembers);
     const restorationFee = clanRestorationFee(progress.level, activeMembers);
@@ -2948,7 +2954,7 @@ export class ClanService {
     const progress = this.progression.progressOf(clan.clanId, clan.icon);
     const previousWeek = progress.lastMaintenance?.weekKey;
     const activeMembers = previousWeek
-      ? clan.memberIds.filter((id) => this.progression.isActiveMember(id, previousWeek)).length
+      ? clan.memberIds.filter((id) => this.progression.isActiveMember(id, previousWeek, clan.clanId)).length
       : 0;
     if (this.economy.backend === 'postgres' && !isClientMoneyRequestId(clientRequestId)) {
       return { ok: false, error: MONEY_REQUEST_REQUIRED };
