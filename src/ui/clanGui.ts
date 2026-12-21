@@ -194,17 +194,17 @@ export function clanRowLabel(row: Pick<NetworkClanRow, 'icon' | 'name'>): string
 }
 
 export function clanJoinDisabled(state: ServerClanMessage['card']): boolean {
-  if (!state) return true;
+  if (!state || state.isMember) return true;
   return state.joinState !== 'none' && state.joinState !== 'invited';
 }
 
 export function clanJoinCaption(state: ServerClanMessage['card']): string {
-  if (!state) return 'Отправить запрос на вступление в клан';
-  if (state.joinState === 'invited') return 'Вступить в клан';
+  if (!state) return 'Вступление недоступно';
+  if (state.joinState === 'invited') return 'Вступить';
   if (state.joinState === 'sent') return 'Заявка отправлена';
   if (state.joinState === 'full') return 'Клан заполнен';
   if (state.joinState === 'other-clan') return state.joinLabel ?? 'Вы уже состоите в другом клане.';
-  return 'Отправить запрос на вступление в клан';
+  return state.joinState === 'none' ? 'Подать заявку' : 'Вы уже в клане';
 }
 
 export function showsClanBack(screen: ServerClanMessage['screen'], source?: 'menu'): boolean {

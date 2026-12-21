@@ -445,13 +445,18 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     ui.openClan(ranking, clanActions);
   } else if (scene === 'clan-progress') {
     showHud(20, 20);
-    const owner = new URLSearchParams(location.search).get('clanRole') !== 'member';
+    const params = new URLSearchParams(location.search);
+    const role = params.get('clanRole');
+    const owner = role !== 'member' && role !== 'public';
+    const join = params.get('join');
+    let joinState: NonNullable<ServerClanMessage['card']>['joinState'] = role !== 'public' ? 'own'
+      : join === 'invited' || join === 'sent' || join === 'full' || join === 'other-clan' ? join : 'none';
     const choices = (levels: Record<string, number>) =>
       Object.entries(levels).map(([id, level]) => ({ id, level, unlocked: level <= 2 }));
     let memberSort: 'money' | 'kills' = 'money';
     let tab: ClanTabId = 'overview';
     let balance = 750;
-    const cardState = (tab: ClanTabId): ServerClanMessage => ({
+    const memberState = (tab: ClanTabId): ServerClanMessage => ({
       type: 'clan',
       screen: 'card',
       title: 'Волки',
@@ -538,14 +543,56 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
         },
       },
     });
+    let publicRefresh = false;
+    const cardState = (tab: ClanTabId): ServerClanMessage => {
+      const state = memberState(tab);
+      if (joinState === 'own') return state;
+      const card = state.card!;
+      const members = [...state.members!];
+      const count = joinState === 'full' ? 22 : 20;
+      for (let i = members.length; i < count; i++) {
+        const kills = i * 3;
+        const coins = 1000 - i * 30;
+        members.push({
+          ...members[1]!, playerId: `m${i}`, name: i === 2 ? 'NorthernExplorer' : `Scout_${i}`,
+          online: i === 2 ? !publicRefresh : i % 3 !== 0, balance: coins, balanceLabel: String(coins), kills, killsLabel: `${kills} Уб.`,
+        });
+      }
+      members.sort((a, b) => memberSort === 'kills' ? b.kills - a.kills : b.balance - a.balance);
+      const totalBalance = members.reduce((sum, member) => sum + member.balance, 0);
+      return {
+        ...state, members, memberSort,
+        card: {
+          clanId: card.clanId, icon: card.icon, name: card.name, ownerId: card.ownerId, ownerName: card.ownerName,
+          memberCount: members.length, maxMembers: 22, isOwner: false, isMember: false, joinState, isFull: joinState === 'full',
+          totalBalance, totalLabel: totalBalance.toLocaleString('ru-RU'),
+          killsLabel: `${members.reduce((sum, member) => sum + member.kills, 0)} Уб.`,
+          appearance: { ...card.appearance!, backgroundId: 'bg_forest' },
+          progression: params.has('maxLevel') ? { ...card.progression!, level: 10, maxLevel: true } : card.progression!,
+        },
+      };
+    };
     const clanActions = {
       send: (action: ClientClanActionMessage) => {
         uiRoot.dataset.qaClanAction = action.action;
+        if (action.action === 'join') {
+          const invited = joinState === 'invited';
+          ui.applyClan({
+            ...cardState(tab), screen: invited ? 'accept-confirm' : 'join-confirm',
+            selected: { prompt: invited ? 'Вступить в клан?' : 'Подать заявку?' },
+          });
+        }
+        if (action.action === 'confirm_join' || action.action === 'confirm_accept') {
+          joinState = action.action === 'confirm_join' ? 'sent' : 'own';
+          ui.applyClan(cardState(tab));
+        }
         if (action.action === 'open_tab' && action.tab) {
           tab = action.tab;
           ui.openClan(cardState(tab), clanActions);
         }
-        if (action.action === 'back') ui.openClan(cardState(tab), clanActions);
+        if (action.action === 'back' || action.action === 'cancel_accept' || action.action === 'cancel_join') {
+          ui.openClan(cardState(tab), clanActions);
+        }
         if (action.action === 'set_member_sort' && action.sort) {
           memberSort = action.sort;
           ui.applyClan(cardState(tab));
@@ -566,8 +613,8 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
               balanceLabel: member.balanceLabel,
               kills: member.kills,
               killsLabel: member.killsLabel,
-              isSelf: member.playerId === (owner ? 'a' : 'b'),
-              friendState: member.playerId === (owner ? 'a' : 'b') ? 'self' : 'none',
+              isSelf: joinState === 'own' && member.playerId === (owner ? 'a' : 'b'),
+              friendState: joinState === 'own' && member.playerId === (owner ? 'a' : 'b') ? 'self' : 'none',
               canKick: owner && member.playerId !== 'a',
               canPromote: owner && member.role === 'member',
               canDemote: false,
@@ -580,9 +627,10 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       close: () => ui.closeClan(),
     };
     uiRoot.addEventListener('qa-clan-refresh', () => {
+      publicRefresh = true;
       balance += 100;
       ui.applyClan(cardState(tab));
-    }, { once: true });
+    }, { once: true, signal: qaEvents.signal });
     ui.openClan(cardState(tab), clanActions);
   } else if (scene === 'trade-session') {
     showHud(20, 20);

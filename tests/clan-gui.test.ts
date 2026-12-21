@@ -96,10 +96,14 @@ describe('clan GUI helpers', () => {
       joinState: 'none',
     };
     expect(clanJoinDisabled(none)).toBe(false);
-    expect(clanJoinCaption({ ...none, joinState: 'invited' })).toBe('Вступить в клан');
+    expect(clanJoinCaption(none)).toBe('Подать заявку');
+    expect(clanJoinCaption({ ...none, joinState: 'invited' })).toBe('Вступить');
     expect(clanJoinDisabled({ ...none, joinState: 'invited' })).toBe(false);
     expect(clanJoinCaption({ ...none, joinState: 'sent' })).toBe('Заявка отправлена');
     expect(clanJoinCaption({ ...none, joinState: 'full' })).toBe('Клан заполнен');
+    expect(clanJoinDisabled({ ...none, joinState: 'sent' })).toBe(true);
+    expect(clanJoinDisabled({ ...none, joinState: 'full' })).toBe(true);
+    expect(clanJoinCaption({ ...none, joinState: 'other-clan', joinLabel: 'Уже в клане' })).toBe('Уже в клане');
     expect(clanJoinDisabled({ ...none, joinState: 'other-clan' })).toBe(true);
     expect(clanJoinDisabled({ ...none, joinState: 'own' })).toBe(true);
   });

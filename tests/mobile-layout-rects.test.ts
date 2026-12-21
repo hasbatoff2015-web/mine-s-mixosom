@@ -549,6 +549,25 @@ describe('coarse mobile layout rects', () => {
             deposit.value, el('.mc-clan-main').scrollWidth <= el('.mc-clan-main').clientWidth];
         `), `${width}x${height}`).toEqual([width < 760 ? '220' : '480', 'nowrap', 4, 'treasury', true, '275', true]);
       }
+      await cdp.send('Page.navigate', { url: vite.resolvedUrls!.local[0]! + '?qaUi=clan-progress&clanRole=public' });
+      expect(await evaluate(`
+        for (let i = 0; i < 200 && !el('.mc-clan-public'); i++) await new Promise(r => setTimeout(r, 50));
+        el('[data-clan-member-sort=kills]').click();
+        const main = el('.mc-clan-main');
+        main.scrollTop = main.scrollHeight;
+        const top = main.scrollTop;
+        el('#ui-root').dispatchEvent(new Event('qa-clan-refresh'));
+        const join = el('[data-clan-action=join]');
+        const r = join.getBoundingClientRect();
+        const reachable = join.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2));
+        const stable = main.scrollTop === top && top > 0 && !!el('[data-clan-member-sort=kills].is-on');
+        el('.clan-roster [data-clan-member=b]').click();
+        el('.mc-back').click();
+        const returned = el('.mc-clan-main').scrollTop === top;
+        el('[data-clan-action=join]').click();
+        el('[data-clan-action=confirm_join]').click();
+        return [stable, reachable, returned, el('[data-clan-action=join]').disabled, !el('[data-clan-tab]')];
+      `)).toEqual([true, true, true, true, true]);
     } finally {
       await vite.close();
     }

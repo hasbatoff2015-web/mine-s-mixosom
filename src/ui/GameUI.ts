@@ -501,6 +501,7 @@ export class GameUI {
   private auctionSearchTimer?: number;
   private auctionViewSeq = 0;
   private clanState?: ServerClanMessage;
+  private publicRosterPosition?: { clanId: string; top: number };
   private clanActions?: ClanGuiActions;
   private clanSearchTimer?: number;
   private buyerState?: ServerBuyerMessage;
@@ -2646,6 +2647,7 @@ export class GameUI {
     if (!this.clanState) return;
     this.hideClanTip();
     this.clanState = undefined;
+    this.publicRosterPosition = undefined;
     this.releaseOverlay(options);
   }
 
@@ -5038,6 +5040,12 @@ export class GameUI {
 
   private patchClan(state: ServerClanMessage): void {
     const prev = this.clanState;
+    if (prev?.screen === 'card' && prev.card && !prev.card.isMember && state.screen === 'member-card') {
+      this.publicRosterPosition = {
+        clanId: prev.card.clanId,
+        top: this.modal?.querySelector('.mc-clan-main')?.scrollTop ?? 0,
+      };
+    }
     const actions = this.clanActions;
     if (!actions || !this.modal || !prev || prev.screen !== state.screen) {
       this.clanState = state;
@@ -5130,9 +5138,18 @@ export class GameUI {
     const hasBack = Boolean(this.modal?.querySelector('[data-clan-action="back"]'));
     if (hasBack !== showsClanBack(state.screen, state.source)) return false;
     const fresh = parseMarkup(this.presentClanBody(state));
-    patchPreservingFocus(live, fresh, document.activeElement, (current, incoming) => {
+    // The patcher reuses rows by position. Keep focus by player id, but allow departed rows to disappear.
+    const focusedRow = live.querySelector<HTMLElement>('.clan-roster [data-clan-member]:focus');
+    const focusedMember = focusedRow?.dataset.clanMember;
+    patchPreservingFocus(live, fresh, focusedRow ? null : document.activeElement, (current, incoming) => {
       this.syncEchoField(current, incoming, false);
     });
+    if (focusedMember) {
+      const rows = live.querySelectorAll<HTMLElement>('.clan-roster [data-clan-member]');
+      const match = Array.from(rows).find(row => row.dataset.clanMember === focusedMember);
+      if (match) match.focus({ preventScroll: true });
+      else focusedRow.blur();
+    }
     return true;
   }
 
@@ -5168,6 +5185,11 @@ export class GameUI {
         <div class="mc-item-tooltip"></div>
       </div>`;
     this.bindClanChrome();
+    if (state.screen !== 'member-card' && this.publicRosterPosition) {
+      const main = modal.querySelector<HTMLElement>('.mc-clan-public .mc-clan-main');
+      if (main && this.publicRosterPosition.clanId === state.card?.clanId) main.scrollTop = this.publicRosterPosition.top;
+      this.publicRosterPosition = undefined;
+    }
     this.modal?.querySelector<HTMLElement>('.mc-stage')?.setAttribute('data-logical-height', String(logicalHeight));
     this.modal?.querySelector<HTMLElement>('.mc-stage')?.setAttribute('data-logical-width', String(logicalWidth));
     this.modal?.querySelector<HTMLElement>('.mc-clan-tab.is-on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
@@ -5183,23 +5205,23 @@ export class GameUI {
     logicalWidth: number;
     logicalHeight: number;
   } {
-    const manage = state?.screen === 'card' && state.card?.isMember;
-    const narrow = !!manage && field.fieldWidth < 760;
-    const logicalWidth = manage && !narrow ? 480 : 220;
-    const logicalHeight = state?.screen === 'create' || state?.screen === 'card' || state?.screen === 'member-card' || state?.screen === 'announce'
-      ? (manage ? (narrow ? 340 : 308) : 268)
+    const card = state?.screen === 'card';
+    const narrow = card && field.fieldWidth < 760;
+    const logicalWidth = card && !narrow ? 480 : 220;
+    const logicalHeight = card ? (narrow ? 340 : 308)
+      : state?.screen === 'create' || state?.screen === 'member-card' || state?.screen === 'announce' ? 268
       : state?.screen === 'ranking' || state?.screen === 'requests' || state?.screen === 'accept' ? 252
         : 220;
     return { narrow, logicalWidth, logicalHeight };
   }
 
-  /** Member chrome sits inside the hero. Other cards still need two outside controls. */
+  /** Both clan views have their chrome inside the hero. Other screens need outside controls. */
   private presentClanWindow(
     state: ServerClanMessage | undefined,
     layout: { logicalWidth: number; logicalHeight: number },
     field: ReturnType<typeof readLiveInterfaceField>,
   ): { scale: number; logicalWidth: number } {
-    if (state?.screen === 'card' && state.card?.isMember) {
+    if (state?.screen === 'card') {
       // No inventory slots to fit: use the same window geometry for every pointer.
       return this.presentWindow(layout.logicalWidth, layout.logicalHeight, { ...field, touchWindows: false });
     }
@@ -5364,51 +5386,41 @@ export class GameUI {
       </div>`;
     }
     const card = state.card;
-    const joinDisabled = clanJoinDisabled(card);
-    const joinCaption = clanJoinCaption(card);
-    const showJoin = card && !card.isMember;
-    const requests = card?.canInvite || card?.isOwner
-      ? `<button type="button" class="mc-ah-btn" data-clan-action="open_requests">Запросы</button>`
-      : '';
-    const announce = card?.canAnnounce
-      ? `<button type="button" class="mc-ah-btn" data-clan-action="open_announce">Объявление соклановцам</button>`
-      : '';
-    const baseStatus = card?.isMember && card.baseLabel
-      ? `<div class="mc-clan-base-status">${this.escape(card.baseLabel)}</div>`
-      : '';
-    const setBaseDisabled = card?.setBaseDisabled ? ' disabled' : '';
-    const setBase = card?.canSetBase
-      ? `<button type="button" class="mc-ah-btn" data-clan-action="set_base"${setBaseDisabled}>${this.escape(card.setBaseLabel ?? 'Добавить точку базы клана')}</button>`
-      : '';
-    const setBaseCooldown = card?.canSetBase && card.baseCooldownLabel
-      ? `<div class="mc-clan-cooldown">${this.escape(card.baseCooldownLabel)}</div>`
-      : '';
-    const teleportBase = card?.canTeleportToBase
-      ? `<button type="button" class="mc-ah-btn" data-clan-action="teleport_to_base">Телепорт на базу клана</button>`
-      : '';
-    const tabs = card?.isMember ? this.clanTabsHtml(card.tab ?? 'overview') : '';
-    if (card?.isMember && card.tab === 'tasks') return this.clanTasksHtml(state, tabs, message);
-    if (card?.isMember && card.tab === 'treasury') return this.clanTreasuryHtml(state, tabs, message);
-    if (card?.isMember && card.tab === 'appearance') return this.clanAppearanceHtml(state, tabs, message);
-    if (card?.isMember) return this.clanOverviewHtml(state, tabs, message);
-    return `<div class="mc-ah-body mc-clan-body" data-clan-screen="card">
-      ${tabs}
-      <div class="mc-label mc-clan-card-title">${clanCrestHtml(card?.appearance, card?.icon)} ${this.escape(card?.name ?? state.title)}</div>
-      <div class="mc-clan-card-meta">${clanBalanceHtml(card?.totalLabel ?? '0')} ${card?.killsLabel ? clanKillsHtml(card.killsLabel) : ''} ${clanMembersHtml(card?.memberCount ?? 0, card?.maxMembers)}</div>
-      ${card?.progression ? `<div class="mc-clan-card-meta">Уровень ${card.progression.level} · ${card.progression.totalXp} / ${card.progression.xpNext} XP</div>${clanProgressBarHtml('Опыт клана', card.progression.totalXp, card.progression.xpNext)}` : ''}
-      <div class="mc-clan-owner">Глава: ${this.escape(card?.ownerName ?? '')}</div>
-      ${baseStatus}
-      ${clanSortButtonsHtml(state.memberSort ?? card?.memberSort, 'data-clan-member-sort')}
-      <div class="mc-clan-list" data-clan-list>${this.clanMemberHtml(state)}</div>
-      <div class="mc-ah-actions">
-        ${showJoin ? `<button type="button" class="mc-ah-btn"${joinDisabled ? ' disabled' : ''} data-clan-action="join">${this.escape(joinCaption)}</button>` : ''}
-        ${requests}
-        ${announce}
-        ${setBase}
-        ${teleportBase}
+    if (!card?.isMember) return this.clanPublicCardHtml(state, message);
+    const tabs = this.clanTabsHtml(card.tab ?? 'overview');
+    if (card.tab === 'tasks') return this.clanTasksHtml(state, tabs, message);
+    if (card.tab === 'treasury') return this.clanTreasuryHtml(state, tabs, message);
+    if (card.tab === 'appearance') return this.clanAppearanceHtml(state, tabs, message);
+    return this.clanOverviewHtml(state, tabs, message);
+  }
+
+  private clanPublicCardHtml(state: ServerClanMessage, message: string): string {
+    const card = state.card;
+    if (!card) return `<div class="mc-ah-body mc-clan-body" data-clan-screen="card">${message}</div>`;
+    const disabled = clanJoinDisabled(card);
+    const owner = state.members?.some(row => row.playerId === card.ownerId)
+      ? `<button type="button" class="mc-ah-btn" data-clan-member="${this.escape(card.ownerId)}">${this.escape(card.ownerName)} →</button>`
+      : `<b>${this.escape(card.ownerName)}</b>`;
+    return `<div class="mc-ah-body mc-clan-body mc-clan-screen mc-clan-public" data-clan-screen="card">
+      ${this.clanHeroHtml(state)}
+      <div class="mc-clan-main mc-ah-body">
+        <div class="clan-public-summary">
+          <div class="mc-clan-stats">
+            <div class="mc-clan-stat">${CLAN_COIN_HTML}<div>Баланс участников<b>${this.escape(card.totalLabel)} МК</b></div></div>
+            ${card.killsLabel ? `<div class="mc-clan-stat"><span class="clan-art duels"></span><div>Убийства<b>${clanKillsHtml(this.escape(card.killsLabel))}</b></div></div>` : ''}
+            <div class="mc-clan-stat"><span class="clan-art people"></span><div>Участники<b>${clanMembersHtml(card.memberCount, card.maxMembers)}</b></div></div>
+            ${card.progression ? `<div class="mc-clan-stat"><span class="clan-art overview"></span><div>Уровень клана<b>${card.progression.level}</b></div></div>` : ''}
+          </div>
+          <section class="mc-clan-block mc-clan-owner">
+            <span class="clan-art crown"></span>Глава клана ${owner}
+          </section>
+        </div>
+        ${this.clanRosterHtml(state)}
       </div>
-      ${setBaseCooldown}
-      ${message}
+      <footer class="clan-join">
+        ${message}
+        <button type="button" class="mc-ah-btn${disabled ? '' : ' mc-btn-positive'}" data-clan-action="join"${disabled ? ' disabled' : ''}>${this.escape(clanJoinCaption(card))}</button>
+      </footer>
     </div>`;
   }
 
@@ -5456,10 +5468,10 @@ export class GameUI {
   private clanMemberHtml(state: ServerClanMessage): string {
     const sort = state.memberSort ?? state.card?.memberSort ?? 'money';
     return (state.members ?? []).map((row) => {
-      const metric = sort === 'kills' ? clanKillsHtml(row.killsLabel) : clanBalanceHtml(row.balanceLabel);
+      const metric = sort === 'kills' ? clanKillsHtml(this.escape(row.killsLabel)) : clanBalanceHtml(this.escape(row.balanceLabel));
       return `<button type="button" class="mc-clan-row${row.isOwner ? ' is-owner' : ''}${state.card?.selectedMemberId === row.playerId ? ' is-selected' : ''}" data-clan-member="${this.escape(row.playerId)}">
-      <span class="mc-status-dot ${row.online ? 'is-online' : 'is-offline'}" aria-hidden="true"></span>
-      <span class="mc-clan-row-name">${this.escape(row.name)}${row.weeklyActive ? ' · активен' : ''}</span>
+      <span class="mc-status-dot ${row.online ? 'is-online' : 'is-offline'}" role="img" aria-label="${row.online ? 'В сети' : 'Не в сети'}"></span>
+      <span class="mc-clan-row-name">${this.escape(row.name)}${state.card?.isMember && row.weeklyActive ? ' · активен' : ''}</span>
       <span class="mc-clan-role">${this.escape(row.roleLabel)}</span>
       ${metric}
     </button>`;
@@ -5515,7 +5527,7 @@ export class GameUI {
       </button>`).join('')}</nav>`;
   }
 
-  private clanManageShell(state: ServerClanMessage, tabs: string, body: string, message: string): string {
+  private clanHeroHtml(state: ServerClanMessage): string {
     const card = state.card;
     const progression = card?.progression;
     const xpTip = progression
@@ -5523,8 +5535,7 @@ export class GameUI {
         ? `Уровень ${progression.level}. Максимальный уровень.`
         : `Уровень ${progression.level}. Опыт ${progression.totalXp} / ${progression.xpNext}.`)
       : '';
-    return `<div class="mc-ah-body mc-clan-body mc-clan-manage" data-clan-screen="card">
-      <header class="mc-clan-hero">
+    return `<header class="mc-clan-hero">
         ${clanCrestHtml(card?.appearance, card?.icon)}
         <div class="mc-clan-hero-copy">
           <div class="mc-clan-hero-name">${this.escape(card?.name ?? state.title)}</div>
@@ -5534,13 +5545,19 @@ export class GameUI {
         ${progression ? `<div class="mc-clan-hero-level" ${clanTipAttr(xpTip)}>
           <span class="mc-clan-level-badge">${progression.level}</span>
           <div class="mc-clan-hero-xp">
-            <div><strong>${progression.maxLevel ? 'Макс. уровень' : 'Уровень клана'}</strong>
+            ${progression.maxLevel ? '<b class="clan-max-level">Максимальный уровень</b>' : `
+            <div><strong>Уровень клана</strong>
               <span>${progression.totalXp} / ${progression.xpNext} XP</span></div>
-            ${clanProgressBarHtml('', progression.totalXp, progression.xpNext)}
+            ${clanProgressBarHtml('', progression.totalXp, progression.xpNext)}`}
           </div>
           ${clanTipButtonHtml(xpTip)}
         </div>` : ''}
-      </header>
+      </header>`;
+  }
+
+  private clanManageShell(state: ServerClanMessage, tabs: string, body: string, message: string): string {
+    return `<div class="mc-ah-body mc-clan-body mc-clan-screen mc-clan-manage" data-clan-screen="card">
+      ${this.clanHeroHtml(state)}
       ${tabs}
       <div class="mc-clan-main mc-ah-body">${message}${body}</div>
     </div>`;
@@ -5597,14 +5614,14 @@ export class GameUI {
       ? `<button type="button" class="mc-ah-btn" data-clan-action="open_requests">Запросы</button>`
       : '';
     const announce = card?.canAnnounce
-      ? `<button type="button" class="mc-ah-btn" data-clan-action="open_announce">Объявление</button>`
+      ? `<button type="button" class="mc-ah-btn" data-clan-action="open_announce" aria-label="Объявление соклановцам">Объявление</button>`
       : '';
     const setBaseDisabled = card?.setBaseDisabled ? ' disabled' : '';
     const setBase = card?.canSetBase
       ? `<button type="button" class="mc-ah-btn" data-clan-action="set_base"${setBaseDisabled}>${this.escape(card.setBaseLabel ?? 'Добавить точку базы клана')}</button>`
       : '';
     const teleportBase = card?.canTeleportToBase
-      ? `<button type="button" class="mc-ah-btn" data-clan-action="teleport_to_base">Телепорт на базу</button>`
+      ? `<button type="button" class="mc-ah-btn" data-clan-action="teleport_to_base" aria-label="Телепорт на базу клана">Телепорт на базу</button>`
       : '';
     const controls = requests + announce + setBase + teleportBase;
     const body = `
@@ -5635,13 +5652,17 @@ export class GameUI {
           </section>` : ''}
         </div>
       </div>
-      <section class="mc-clan-block clan-roster">
-        <div class="mc-clan-block-head"><span class="clan-art people"></span>Участники
-          ${clanSortButtonsHtml(state.memberSort ?? card?.memberSort, 'data-clan-member-sort')}</div>
-        <div class="mc-clan-list" data-clan-list>${this.clanMemberHtml(state)}</div>
-      </section>
+      ${this.clanRosterHtml(state)}
     `;
     return this.clanManageShell(state, tabs, body, message);
+  }
+
+  private clanRosterHtml(state: ServerClanMessage): string {
+    return `<section class="mc-clan-block clan-roster">
+        <div class="mc-clan-block-head"><span class="clan-art people"></span>Участники
+          ${clanSortButtonsHtml(state.memberSort ?? state.card?.memberSort, 'data-clan-member-sort')}</div>
+        <div class="mc-clan-list" data-clan-list>${this.clanMemberHtml(state)}</div>
+      </section>`;
   }
 
   private clanTasksHtml(state: ServerClanMessage, tabs: string, message: string): string {
@@ -5991,6 +6012,11 @@ export class GameUI {
       const kind = button?.dataset.clanAction;
       if (!kind || kind === 'back' || !isClanActionKind(kind)) return;
       if (button instanceof HTMLButtonElement && button.disabled) return;
+      if (kind === 'join') {
+        if (clanJoinDisabled(current.card)) return;
+        // Suppress a second tap until the server replaces or patches this button.
+        if (button instanceof HTMLButtonElement) button.disabled = true;
+      }
       event.preventDefault();
       const inviteName = this.modal?.querySelector<HTMLInputElement>('[data-clan-invite-name]')?.value;
       const announceText = this.modal?.querySelector<HTMLInputElement>('[data-clan-announce-text]')?.value;
