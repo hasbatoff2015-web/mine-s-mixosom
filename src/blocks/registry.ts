@@ -256,7 +256,7 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
   }),
   block(BlockId.Chest, 'chest', {
     category: 'utility', hardness: 2.5, tool: 'axe', tier: 'hand', flammable: true,
-    textures: { all: 'block/oak_planks' },
+    textures: { all: 'block/chest_front' },
     opaque: false, occludesFaces: false, renderShape: 'chest',
   }),
   block(BlockId.PortalChest, 'portal_chest', {
@@ -291,7 +291,7 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
   block(BlockId.WhiteBed, 'white_bed', {
     category: 'utility', hardness: 0.2, opaque: false, occludesFaces: false,
     renderShape: 'bed', tool: 'axe', tier: 'hand', flammable: true,
-    textures: { all: 'block/white_wool' },
+    textures: { all: 'block/bed_pillow' },
   }),
   block(BlockId.OakSign, 'oak_sign', {
     category: 'utility', hardness: 1, solid: false, opaque: false, occludesFaces: false,
