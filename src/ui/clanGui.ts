@@ -1,5 +1,7 @@
 import { CLAN_ICON_GLYPH, CLAN_ICON_IDS, CLAN_MAX_MEMBERS, isClanIconId, type ClanIconId } from '../../shared/clans';
 import { formatCompactMegacoins } from '../../shared/megacoins';
+import { CLAN_BANNER_IDS } from '../../shared/clanProgression';
+import { clanBannerPreviewDataUrl } from '../rendering/clanBannerDesigns';
 import { keepAuctionSearchDraft } from './auctionGui';
 import type { NetworkClanRow, ServerClanMessage } from '../../shared/protocol';
 
@@ -62,7 +64,18 @@ export function clanCrestHtml(appearance: {
   const background = appearance?.backgroundId ?? 'bg_plain';
   const frame = appearance?.frameId ?? 'frame_plain';
   const style = appearance?.emblemStyleId ?? 'emblem_plain';
-  return `<span class="mc-clan-crest mc-clan-crest-${background} mc-clan-crest-${frame} mc-clan-crest-${style}" aria-hidden="true">${clanIconHtml(appearance?.emblemIcon ?? fallbackIcon)}</span>`;
+  const icon = appearance?.emblemIcon ?? fallbackIcon;
+  return `<span class="mc-clan-crest mc-clan-crest-${background} mc-clan-crest-${frame} mc-clan-crest-${style}" aria-hidden="true">${clanIconHtml(icon, icon === 'swords' ? 'is-swords' : '')}</span>`;
+}
+
+// Reuse the cloth painted in the world. Only known designs enter this bounded cache.
+const bannerPreviews = new Map<string, string>();
+export function clanBannerHtml(id: string): string {
+  if (!CLAN_BANNER_IDS.some((known) => known === id)) return '';
+  const url = bannerPreviews.get(id) ?? clanBannerPreviewDataUrl(id);
+  if (!url) return '';
+  bannerPreviews.set(id, url);
+  return `<img class="mc-clan-banner" alt="${clanAppearanceLabel(id)}" src="${url}" draggable="false">`;
 }
 
 const CLAN_CATEGORY_LABEL: Record<string, string> = {
@@ -147,15 +160,17 @@ export function clanTipButtonHtml(text: string): string {
   return `<button type="button" class="mc-clan-tip" ${clanTipAttr(text)} aria-label="Подробнее">i</button>`;
 }
 
-export function clanCategoryGlyph(category: string): string {
-  if (category === 'RESOURCES') return '▣';
-  if (category === 'MOB_HUNT') return '✦';
-  if (category === 'PVP') return '⚔';
-  if (category === 'ACTIVE_TIME') return '◷';
-  if (category === 'EXPLORATION') return '⌖';
-  if (category === 'BUILDING') return '⌂';
-  if (category === 'TRADE_ECONOMY') return '◆';
-  return '•';
+export function clanCategoryIcon(category: string): string {
+  switch (category) {
+    case 'RESOURCES': return 'resources';
+    case 'MOB_HUNT': return 'hunt';
+    case 'PVP': return 'duels';
+    case 'ACTIVE_TIME': return 'time';
+    case 'EXPLORATION': return 'appearance';
+    case 'BUILDING': return 'overview';
+    case 'TRADE_ECONOMY': return 'treasury';
+    default: return 'tasks';
+  }
 }
 
 export function clanLedgerGlyph(type: string): string {
@@ -172,13 +187,6 @@ export function clanLedgerTimeLabel(timestamp: number): string {
   if (Number.isNaN(date.getTime())) return '';
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${pad(date.getDate())}.${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-export function clanTabGlyph(tab: 'overview' | 'tasks' | 'treasury' | 'appearance'): string {
-  if (tab === 'overview') return '⛨';
-  if (tab === 'tasks') return '▤';
-  if (tab === 'treasury') return '▣';
-  return '⚑';
 }
 
 export function clanRowLabel(row: Pick<NetworkClanRow, 'icon' | 'name'>): string {

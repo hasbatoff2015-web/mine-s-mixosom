@@ -456,6 +456,64 @@ describe('coarse mobile layout rects', () => {
     }
   }, 60_000);
 
+  it('keeps clan navigation, quest tips and the live deposit across layout changes', async () => {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({ server: { host: '127.0.0.1', port: 0, hmr: false } });
+    try {
+      await vite.listen();
+      const launched = await launchChrome(360, 640, vite.resolvedUrls!.local[0]! + '?qaUi=clan-progress');
+      chromeJobs.push(launched);
+      const { cdp } = launched;
+      const evaluate = async (body: string) => {
+        const probe = await cdp.send('Runtime.evaluate', {
+          awaitPromise: true, returnByValue: true,
+          expression: `(async () => {
+            const el = s => document.querySelector(s);
+            const box = s => el(s).getBoundingClientRect();
+            const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            ${body}
+          })()`,
+        });
+        expect(probe.exceptionDetails).toBeUndefined();
+        return (probe.result as { value: unknown }).value;
+      };
+      expect(await evaluate(`
+        for (let i = 0; i < 200 && !el('.mc-clan-main'); i++) await new Promise(r => setTimeout(r, 50));
+        await document.fonts.ready;
+        const requests = box('[data-clan-action=open_requests]');
+        const visible = requests.bottom <= box('.mc-clan-main').bottom;
+        el('.mc-clan-tab[data-clan-tab=tasks]').click();
+        await frame();
+        el('.mc-clan-task .mc-clan-tip').click();
+        const tip = box('.mc-clan-tip-pop');
+        const panel = box('.mc-clan-panel');
+        return visible && tip.top >= box('.mc-clan-meters').bottom && tip.bottom <= panel.bottom
+          && tip.left >= panel.left && tip.right <= panel.right;
+      `)).toBe(true);
+      expect(await evaluate(`
+        el('.mc-clan-tip-close').click();
+        el('.mc-clan-tab[data-clan-tab=treasury]').click();
+        window.deposit = el('[data-clan-deposit]');
+        deposit.focus();
+        deposit.value = '275';
+        el('#ui-root').dispatchEvent(new Event('qa-clan-refresh'));
+        return el('.mc-clan-treasury-balance').textContent.includes('850');
+      `)).toBe(true);
+      for (const [width, height] of [[1366, 768], [760, 640], [740, 360], [390, 740]] as const) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        expect(await evaluate(`
+          await frame();
+          const tabs = el('.mc-clan-tabs');
+          return [el('.mc-clan-stage').dataset.logicalWidth, getComputedStyle(tabs).flexWrap,
+            tabs.children.length, el('.mc-clan-tab.is-on').dataset.clanTab, document.activeElement === deposit,
+            deposit.value, el('.mc-clan-main').scrollWidth <= el('.mc-clan-main').clientWidth];
+        `), `${width}x${height}`).toEqual([width < 760 ? '220' : '480', 'nowrap', 4, 'treasury', true, '275', true]);
+      }
+    } finally {
+      await vite.close();
+    }
+  }, 60_000);
+
   it('sizes the creative inventory from the viewport scale alone', async () => {
     server?.close();
     const { containerUiScaleWithClose, MC_CREATIVE_WIDTH, MC_CREATIVE_HEIGHT, MC_SLOT_PITCH } = await import('../src/ui/containerTheme');

@@ -5,6 +5,12 @@ import type { ClientClanActionMessage, ClientDirectMessageActionMessage, ClientM
 import { normalizeDirectMessageText } from '../../shared/directMessages';
 import { HOME_MAX_DEFAULT } from '../../shared/homes';
 import { TRADE_SLOT_COUNT } from '../../shared/trade';
+import { CLAN_BASE_CHANGE_LABEL, CLAN_BASE_PRESENT_LABEL } from '../../shared/clans';
+import {
+  CLAN_BACKGROUND_UNLOCK_LEVEL, CLAN_FRAME_UNLOCK_LEVEL, CLAN_EMBLEM_UNLOCK_LEVEL, CLAN_BANNER_UNLOCK_LEVEL,
+  type ClanTabId,
+} from '../../shared/clanProgression';
+import { clanDailyQuestById, clanWeeklyQuestById } from '../../shared/clanQuests';
 
 export type UiQaScene =
   | 'loading'
@@ -433,7 +439,13 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     ui.openClan(ranking, clanActions);
   } else if (scene === 'clan-progress') {
     showHud(20, 20);
-    const cardState = (tab: 'overview' | 'tasks' | 'treasury' | 'appearance'): ServerClanMessage => ({
+    const owner = new URLSearchParams(location.search).get('clanRole') !== 'member';
+    const choices = (levels: Record<string, number>) =>
+      Object.entries(levels).map(([id, level]) => ({ id, level, unlocked: level <= 2 }));
+    let memberSort: 'money' | 'kills' = 'money';
+    let tab: ClanTabId = 'overview';
+    let balance = 750;
+    const cardState = (tab: ClanTabId): ServerClanMessage => ({
       type: 'clan',
       screen: 'card',
       title: 'Волки',
@@ -455,7 +467,15 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
         memberCount: 2,
         ownerId: 'a',
         ownerName: 'Ada',
-        isOwner: true,
+        isOwner: owner,
+        canInvite: owner,
+        canAnnounce: owner,
+        canSetBase: owner,
+        setBaseLabel: CLAN_BASE_CHANGE_LABEL,
+        canTeleportToBase: true,
+        baseLabel: CLAN_BASE_PRESENT_LABEL,
+        killsLabel: '5 Уб.',
+        memberSort,
         isMember: true,
         isFull: false,
         joinState: 'own',
@@ -476,17 +496,17 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
           timeZone: 'Europe/Moscow',
         },
         dailyTasks: [
-          { id: 'D-RES-01', title: 'Заготовка древесины', description: '', category: 'RESOURCES', difficulty: 'EASY', progress: 12, target: 32, xp: 10, status: 'in_progress', creditedXp: 0 },
-          { id: 'D-MOB-04', title: 'Охотничий день', description: '', category: 'MOB_HUNT', difficulty: 'MEDIUM', progress: 20, target: 20, xp: 15, status: 'complete', creditedXp: 15 },
-          { id: 'D-TIME-03', title: 'Час активности', description: '', category: 'ACTIVE_TIME', difficulty: 'EASY', progress: 1800, target: 3600, xp: 10, status: 'in_progress', creditedXp: 0 },
+          { ...clanDailyQuestById('D-RES-01')!, progress: 12, status: 'in_progress', creditedXp: 0 },
+          { ...clanDailyQuestById('D-MOB-04')!, progress: 20, status: 'complete', creditedXp: 15 },
+          { ...clanDailyQuestById('D-TIME-03')!, progress: 1800, status: 'in_progress', creditedXp: 0 },
         ],
         weeklyTasks: [
-          { id: 'W-RES-01', title: 'Общий запас', description: '', category: 'RESOURCES', progress: 400, target: 500, xp: 300, status: 'in_progress', creditedXp: 0, slot: 0 },
-          { id: 'W-BUILD-01', title: 'Стены клана', description: '', category: 'BUILDING', progress: 1600, target: 1600, xp: 300, status: 'complete', creditedXp: 300, slot: 1 },
-          { id: 'W-TIME-01', title: 'Десять часов активности клана', description: '', category: 'ACTIVE_TIME', progress: 8000, target: 9000, xp: 400, status: 'in_progress', creditedXp: 0, slot: 2 },
+          { ...clanWeeklyQuestById('W-RES-01')!, progress: 400, target: 2000, xp: 300, status: 'in_progress', creditedXp: 0, slot: 0 },
+          { ...clanWeeklyQuestById('W-BUILD-01')!, progress: 1600, target: 1600, xp: 300, status: 'complete', creditedXp: 300, slot: 1 },
+          { ...clanWeeklyQuestById('W-TIME-01')!, progress: 8000, target: 36000, xp: 400, status: 'in_progress', creditedXp: 0, slot: 2 },
         ],
         treasury: {
-          balance: 750,
+          balance,
           activeMembers: 1,
           rosterCount: 2,
           maintenance: 10,
@@ -502,19 +522,28 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
           emblemStyleId: 'emblem_plain',
           emblemIcon: 'swords',
           bannerDesignId: 'BANNER-01',
-          canEdit: true,
+          canEdit: owner,
           bannerChangeCost: 500,
           firstBannerFree: false,
-          backgrounds: [{ id: 'bg_plain', unlocked: true, level: 1 }, { id: 'bg_forest', unlocked: false, level: 3 }],
-          frames: [{ id: 'frame_plain', unlocked: true, level: 1 }, { id: 'frame_oak', unlocked: false, level: 3 }],
-          emblems: [{ id: 'emblem_plain', unlocked: true, level: 1 }, { id: 'emblem_round', unlocked: false, level: 3 }],
-          banners: [{ id: 'BANNER-01', unlocked: true, level: 2 }, { id: 'BANNER-07', unlocked: false, level: 4 }],
+          backgrounds: choices(CLAN_BACKGROUND_UNLOCK_LEVEL),
+          frames: choices(CLAN_FRAME_UNLOCK_LEVEL),
+          emblems: choices(CLAN_EMBLEM_UNLOCK_LEVEL),
+          banners: choices(CLAN_BANNER_UNLOCK_LEVEL),
         },
       },
     });
     const clanActions = {
       send: (action: ClientClanActionMessage) => {
-        if (action.action === 'open_tab' && action.tab) ui.openClan(cardState(action.tab), clanActions);
+        uiRoot.dataset.qaClanAction = action.action;
+        if (action.action === 'open_tab' && action.tab) {
+          tab = action.tab;
+          ui.openClan(cardState(tab), clanActions);
+        }
+        if (action.action === 'back') ui.openClan(cardState(tab), clanActions);
+        if (action.action === 'set_member_sort' && action.sort) {
+          memberSort = action.sort;
+          ui.applyClan(cardState(tab));
+        }
         if (action.action === 'select_member' && action.playerId) {
           const member = cardState('overview').members?.find((row) => row.playerId === action.playerId);
           if (!member) return;
@@ -531,12 +560,12 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
               balanceLabel: member.balanceLabel,
               kills: member.kills,
               killsLabel: member.killsLabel,
-              isSelf: member.playerId === 'a',
-              friendState: member.playerId === 'a' ? 'self' : 'none',
-              canKick: member.playerId !== 'a',
-              canPromote: member.role === 'member',
+              isSelf: member.playerId === (owner ? 'a' : 'b'),
+              friendState: member.playerId === (owner ? 'a' : 'b') ? 'self' : 'none',
+              canKick: owner && member.playerId !== 'a',
+              canPromote: owner && member.role === 'member',
               canDemote: false,
-              canTransfer: member.playerId !== 'a',
+              canTransfer: owner && member.playerId !== 'a',
               statusLabel: member.online ? 'В сети' : `Игрок ${member.name} не в сети`,
             },
           }, clanActions);
@@ -544,7 +573,11 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       },
       close: () => ui.closeClan(),
     };
-    ui.openClan(cardState('overview'), clanActions);
+    uiRoot.addEventListener('qa-clan-refresh', () => {
+      balance += 100;
+      ui.applyClan(cardState(tab));
+    }, { once: true });
+    ui.openClan(cardState(tab), clanActions);
   } else if (scene === 'trade-session') {
     showHud(20, 20);
     const emptySlots = Array.from({ length: TRADE_SLOT_COUNT }, () => null);
