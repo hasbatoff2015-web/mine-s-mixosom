@@ -6,6 +6,7 @@ import {
   generatedHeldTexturePath,
   getItemDefinition,
   itemHeldMeshKind,
+  isSwordItem,
   itemIconDescriptor,
   itemRenderProfile,
   itemUsesGeneratedHeldGeometry,
@@ -35,6 +36,9 @@ import { bindEntityLightReceiver, createEntityMaterial } from './worldLighting';
 import { vegetationTextureTint, WHITE_TINT } from './vegetationTint';
 import { CHEST_TEXTURE_KEY, chestTextureKeyForBlock, createClosedChestGeometry } from './chestModel';
 import { ENCHANTING_TABLE_HEIGHT } from '../world/blockGeometry';
+
+const TOOL_TEXTURES = new Set(ITEMS.filter(item => item.kind === 'tool' || isSwordItem(item))
+  .map(item => generatedHeldTexturePath(item)));
 
 interface AtlasSource {
   readonly texture: THREE.Texture;
@@ -150,10 +154,7 @@ export class ItemVisualFactory {
     root.name = `item-model:${itemId}`;
     root.userData.itemId = itemId;
     root.userData.itemKind = definition.kind;
-    root.userData.itemGlintVariant = definition.kind === 'tool'
-      || (definition.kind === 'weapon' && definition.weapon === 'sword')
-      ? 'tool'
-      : 'standard';
+    root.userData.itemGlintVariant = definition.kind === 'tool' || isSwordItem(definition) ? 'tool' : 'standard';
     root.userData.renderCategory = itemRenderProfile(definition).category;
     root.userData.heldMeshKind = itemHeldMeshKind(definition);
     root.userData.texturePath = generatedHeldTexturePath(definition);
@@ -667,7 +668,7 @@ export class ItemVisualFactory {
     return new THREE.Mesh(geometry, surface);
   }
 
-  private async loadGeneratedAsset(texturePath: string): Promise<void> {
+  async loadGeneratedAsset(texturePath: string): Promise<void> {
     if (this.generatedGeometries.has(texturePath) && this.itemTextures.has(texturePath)) return;
     const image = new Image();
     image.decoding = 'async';
@@ -695,8 +696,10 @@ export class ItemVisualFactory {
       alpha,
     };
     this.generatedMasks.set(texturePath, mask);
-    this.generatedGeometries.set(texturePath, createGeneratedItemGeometry(mask));
+    const contourFaces = TOOL_TEXTURES.has(texturePath);
+    this.generatedGeometries.set(texturePath, createGeneratedItemGeometry(mask, { contourFaces }));
     const texture = new THREE.Texture(image);
+    if (contourFaces) texture.channel = 1;
     texture.needsUpdate = true;
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.magFilter = THREE.NearestFilter;

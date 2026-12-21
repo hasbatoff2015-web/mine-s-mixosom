@@ -4,15 +4,10 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ThreeEntityHost } from '../src/entities/ThreeEntityHost';
 import { createMobModel } from '../src/entities/mobModels';
-import {
-  BEE_BEDROCK_BONES,
-  BEE_MODEL,
-  beeLegacyBoxOrigin,
-  beeLegacyChildPivot,
-} from '../src/entities/beeModel';
+import { BEE_MODEL } from '../src/entities/beeModel';
 import { PET_BEE_MODEL_SCALE, PET_CREEPER_MODEL_SCALE } from '../src/entities/cosmeticPets';
 import { VoxelVisualFactory } from '../src/entities/voxelVisuals';
-import type { MobKind } from '../src/entities/mobDefinitions';
+import { MOB_DEFINITIONS, type MobKind } from '../src/entities/mobDefinitions';
 import type { MobModel, MobVisualState } from '../src/entities/EntityHost';
 import { cuboidUvRects } from '../src/rendering/TexturedCuboid';
 import { MobManager } from '../src/entities/MobManager';
@@ -38,8 +33,8 @@ function state(kind: MobKind, model: MobModel, visualAge: number, fuseSeconds = 
     deathSeconds: 0,
     fuseSeconds,
     onFire: false,
-    width: 0.5,
-    height: kind === 'pet_creeper' ? 0.8 : 1.7,
+    width: MOB_DEFINITIONS[kind].width,
+    height: MOB_DEFINITIONS[kind].height,
     hurtFlashSeconds: 0,
     health: 20,
     maxHealth: 20,
@@ -47,27 +42,15 @@ function state(kind: MobKind, model: MobModel, visualAge: number, fuseSeconds = 
 }
 
 describe('bee and mini creeper visuals', () => {
-  it('adapts the bedrock bee cubes, pivots, and UV islands', () => {
-    const body = BEE_BEDROCK_BONES[0]!;
-    expect(body.cubes[0]).toMatchObject({ origin: [-3, 2, -5], size: [7, 7, 10], uv: [0, 0] });
-    expect(body.cubes[1]?.uv).toEqual([2, 0]);
-    expect(body.cubes[2]?.uv).toEqual([2, 3]);
-    const right = BEE_BEDROCK_BONES.find((bone) => bone.name === 'rightwing_bone')!;
-    const left = BEE_BEDROCK_BONES.find((bone) => bone.name === 'leftwing_bone')!;
-    expect(right.cubes[0]).toMatchObject({ size: [9, 0, 6], uv: [0, 18] });
-    expect(left.cubes[0]).toMatchObject({ size: [9, 0, 6], uv: [9, 24] });
-    expect(BEE_BEDROCK_BONES.find((bone) => bone.name === 'stinger')?.cubes[0]?.uv).toEqual([26, 7]);
-    expect(BEE_BEDROCK_BONES.filter((bone) => bone.name.startsWith('leg_')).map((bone) => bone.cubes[0]?.uv)).toEqual([
-      [26, 1], [26, 3], [26, 5],
-    ]);
-    const bodyPart = BEE_MODEL.parts.find((part) => part.name === 'body')!;
-    expect(bodyPart.boxes[0]?.origin).toEqual(beeLegacyBoxOrigin([-3, 2, -5], [7, 7, 10], body.pivot));
-    expect(bodyPart.boxes[0]?.textureOffset).toEqual([0, 0]);
-    expect(BEE_MODEL.parts.find((part) => part.name === 'rightwing_bone')?.rotationPoint).toEqual(
-      beeLegacyChildPivot(right.pivot, body.pivot),
-    );
-    expect(BEE_MODEL.parts.find((part) => part.name === 'leftwing_bone')?.boxes[0]?.textureOffset).toEqual([9, 24]);
-    expect(BEE_MODEL.parts.filter((part) => part.name.startsWith('leg_'))).toHaveLength(3);
+  it('raises four dark stripes without changing the face or body dimensions', () => {
+    const body = BEE_MODEL.parts.find(part => part.name === 'body')!.boxes[0]!;
+    expect(body.size).toEqual([7, 7, 10]);
+    expect(cuboidUvRects({ ...body, logicalTextureSize: BEE_MODEL.logicalTextureSize }).front)
+      .toEqual({ u: 10, v: 10, width: 7, height: 7 });
+    const details = BEE_MODEL.parts.find(part => part.name === 'details')!;
+    const stripes = details.boxes.filter(box => box.size[0] > body.size[0]);
+    expect(stripes.map(box => [box.origin[2], box.size[2]])).toEqual([[-3, 1], [-1, 1], [1, 1], [3, 2]]);
+    expect(details.boxes.filter(box => box.origin[2] < -5)).toHaveLength(4);
   });
 
   it('builds a bee with body, wings, antennae, legs, and a stinger', () => {
@@ -82,7 +65,7 @@ describe('bee and mini creeper visuals', () => {
       'mob:pet_bee:leftwing_bone',
     ]);
     expect(model.legs).toHaveLength(3);
-    expect((model.parts.get('body') as THREE.Object3D).children.filter((child) => child instanceof THREE.Mesh)).toHaveLength(3);
+    expect((model.parts.get('body') as THREE.Object3D).children.filter((child) => child instanceof THREE.Mesh)).toHaveLength(1);
     const root = model.root as THREE.Object3D;
     const wingMeshes: THREE.Mesh[] = [];
     for (const wing of model.wings) {
@@ -122,13 +105,14 @@ describe('bee and mini creeper visuals', () => {
     });
     expect(positions).toBeDefined();
     expect((model.parts.get('stinger') as THREE.Object3D).position.z).toBeGreaterThan(0);
-    const antenna = (model.parts.get('body') as THREE.Object3D).children.filter((child) => child instanceof THREE.Mesh)[1] as THREE.Mesh;
-    expect(antenna.position.z).toBeLessThan(bodyMesh.position.z);
+    const details = model.parts.get('details') as THREE.Object3D;
+    expect(details.children).toHaveLength(1);
+    expect(details.parent).toBe(model.parts.get('body'));
     visuals.dispose();
     host.dispose();
   });
 
-  it('maps the committed bee sheet onto the bedrock face islands', () => {
+  it('maps the committed bee sheet onto the original face islands', () => {
     const bytes = readFileSync(new URL('../public/textures/entity/bee.png', import.meta.url));
     const blob = createHash('sha1').update(Buffer.from(`blob ${bytes.length}\0`)).update(bytes).digest('hex');
     expect(blob).toBe('1989dd79ad09470d4e4343114074b04b504978f7');
@@ -152,15 +136,22 @@ describe('bee and mini creeper visuals', () => {
     const headSide = sample(body.left.u + body.left.width - 1, body.left.v + 2);
     const rearSide = sample(body.left.u, body.left.v + 2);
     expect(headSide[0]).toBeGreaterThan(rearSide[0]);
-    const rightWing = cuboidUvRects({ size: [9, 0, 6], textureOffset: [0, 18], logicalTextureSize: [64, 64] });
-    const leftWing = cuboidUvRects({ size: [9, 0, 6], textureOffset: [9, 24], logicalTextureSize: [64, 64] });
-    expect(sample(rightWing.top.u, rightWing.top.v)[3]).toBe(0);
-    expect(sample(rightWing.top.u + 3, rightWing.top.v)[3]).toBe(255);
-    expect(sample(leftWing.top.u, leftWing.top.v)[3]).toBe(0);
-    expect(sample(leftWing.top.u + 3, leftWing.top.v)[3]).toBe(255);
-    const stinger = cuboidUvRects({ size: [0, 1, 2], textureOffset: [26, 7], logicalTextureSize: [64, 64] });
-    expect(sample(stinger.left.u, stinger.left.v)[3]).toBe(255);
-    expect(sample(stinger.left.u, stinger.left.v)[0]).toBeLessThan(80);
+    for (const part of BEE_MODEL.parts.filter(part => part.name.endsWith('wing_bone'))) {
+      const wing = part.boxes[0]!.faceUvRects!.top!;
+      expect(sample(wing.u, wing.v)[3]).toBe(0);
+      expect(sample(wing.u + 3, wing.v)[3]).toBe(255);
+    }
+    const bands = BEE_MODEL.parts.find(part => part.name === 'details')!.boxes.slice(0, 4);
+    for (const band of bands) {
+      for (const rect of Object.values(band.faceUvRects!)) {
+        for (let x = rect.u; x < rect.u + rect.width; x++) {
+          for (let y = rect.v; y < rect.v + rect.height; y++) {
+            expect(sample(x, y)[3]).toBe(255);
+            expect(sample(x, y)[0]).toBeLessThan(120);
+          }
+        }
+      }
+    }
     const bodyPart = BEE_MODEL.parts.find((part) => part.name === 'body')!;
     const bodyBox = bodyPart.boxes[0]!;
     expect(bodyBox.faceUvFlipU).toEqual({ left: true, right: true });
@@ -173,8 +164,7 @@ describe('bee and mini creeper visuals', () => {
     for (const part of BEE_MODEL.parts) {
       for (const box of part.boxes) {
         const rects = cuboidUvRects({
-          size: box.size,
-          textureOffset: box.textureOffset,
+          ...box,
           logicalTextureSize: [64, 64],
         });
         for (const rect of Object.values(rects)) {
@@ -379,11 +369,9 @@ describe('bee and mini creeper visuals', () => {
     expect(Math.max(...frontPixels.map((pixel) => pixel[0]))).toBeGreaterThan(180);
 
     const bodyCenter = bodyMesh.getWorldPosition(new THREE.Vector3());
-    const antennae = body.children.filter((child) => child instanceof THREE.Mesh && child !== bodyMesh);
-    expect(antennae).toHaveLength(2);
-    for (const antenna of antennae) {
-      expect((antenna as THREE.Mesh).getWorldPosition(new THREE.Vector3()).z).toBeLessThan(bodyCenter.z);
-    }
+    const details = new THREE.Box3().setFromObject(created.model.parts.get('details') as THREE.Object3D);
+    expect(details.min.z).toBeLessThan(frontZ);
+    expect(details.max.y).toBeGreaterThan(new THREE.Box3().setFromObject(bodyMesh).max.y);
     const stinger = created.model.parts.get('stinger') as THREE.Object3D;
     expect(stinger.getWorldPosition(new THREE.Vector3()).z).toBeGreaterThan(bodyCenter.z);
 
@@ -479,11 +467,10 @@ describe('bee and mini creeper visuals', () => {
     const hostileBounds = new THREE.Box3().setFromObject(hostileRoot);
     const miniSize = miniBounds.getSize(new THREE.Vector3());
     const hostileSize = hostileBounds.getSize(new THREE.Vector3());
-    expect(miniSize.y).toBeGreaterThanOrEqual(0.75);
-    expect(miniSize.y).toBeLessThanOrEqual(0.85);
+    expect(miniSize.y).toBeCloseTo(0.45);
     expect(miniBounds.min.y).toBeGreaterThan(-0.02);
     expect(miniBounds.min.y).toBeLessThan(0.08);
-    expect(hostileSize.y).toBeGreaterThan(1.4);
+    expect(hostileSize.y).toBeCloseTo(0.9);
     expect(miniSize.y).toBeLessThan(hostileSize.y * 0.6);
     expect(mini.model.legs).toHaveLength(hostile.model.legs.length);
     host.dispose();

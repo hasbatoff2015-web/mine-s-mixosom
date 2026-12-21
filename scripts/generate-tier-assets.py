@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Generate Ruby, Titanium, and God Sword pixel assets from repository textures.
 
-The generator preserves source silhouettes and alpha masks. It performs a
+The generator preserves source masks except for the shaped God Sword. It performs a
 controlled luminance-to-palette remap; it never resamples item or block art.
-The supplied 5x Netherite armor sheets are reduced to the armor renderer's
-128x64 contract with nearest-neighbor sampling before recoloring.
+This script still maintains the legacy 128x64 sheets. Current player armour
+and inventory icons are generated together by scripts/generate-armor.mjs.
 
 God Sword is not a material tier. Blade pixels follow the iron sword's
 luminance into a dark titanium palette, the grip is recolored off the wooden
-handle, and crimson energy is painted from fixed coordinates inside the same
-alpha mask.
+handle, and crimson energy follows the swept guard and blade.
+Ordinary and titanium tools are maintained by recolor-soft-natural-tools.mjs.
 
 Usage:
     python scripts/generate-tier-assets.py
@@ -157,8 +157,11 @@ GOD_SWORD_VEIN = (
     (14, 17, GOD_RED_CRIMSON),
 )
 
-# Guard stays the iron-sword shape. The center is the bright energy core.
+# Crimson inlays run out to both swept tips.
 GOD_SWORD_GUARD = (
+    (6, 13, GOD_RED_RUBY), (6, 14, GOD_RED_DEEP), (6, 15, GOD_RED_BRIGHT),
+    (18, 25, GOD_RED_RUBY), (17, 25, GOD_RED_DEEP), (16, 25, GOD_RED_BRIGHT),
+    (15, 24, GOD_RED_HOT), (14, 23, GOD_RED_DEEP),
     (8, 18, GOD_RED_CORE), (7, 18, GOD_RED_HOT), (9, 18, GOD_RED_BRIGHT),
     (8, 17, GOD_RED_HOT), (7, 17, GOD_RED_RUBY), (9, 17, GOD_RED_RUBY),
     (8, 19, GOD_RED_RUBY), (7, 19, GOD_RED_DEEP), (6, 18, GOD_RED_DEEP),
@@ -284,49 +287,6 @@ def handle_colors() -> frozenset[tuple[int, int, int]]:
     return frozenset(pixel[:3] for pixel in pixel_data(stick) if pixel[3] > 0)
 
 
-def generate_tools() -> list[GeneratedAsset]:
-    generated: list[GeneratedAsset] = []
-    wooden_palette = handle_colors()
-    for material, palette in (("ruby", RUBY_PALETTE), ("titanium", TITANIUM_PALETTE)):
-        for tool in TOOL_NAMES:
-            template = SOURCE_TEXTURES / "items" / f"iron_{tool}.png"
-            source = load_rgba(template)
-            image, mask = remap_luminance(
-                source,
-                palette,
-                lambda pixel, handles=wooden_palette: pixel[:3] not in handles,
-            )
-            generated.append(
-                GeneratedAsset(
-                    ITEM_OUTPUT_DIR / f"{material}_{tool}.png",
-                    template,
-                    image,
-                    mask,
-                    "tool",
-                )
-            )
-    return generated
-
-
-def generate_armor_icons() -> list[GeneratedAsset]:
-    generated: list[GeneratedAsset] = []
-    for material, palette in (("ruby", RUBY_PALETTE), ("titanium", TITANIUM_PALETTE)):
-        for piece in ARMOR_ITEM_NAMES:
-            template = SOURCE_TEXTURES / "items" / f"diamond_{piece}.png"
-            source = load_rgba(template)
-            image, mask = remap_luminance(source, palette, opaque)
-            generated.append(
-                GeneratedAsset(
-                    ITEM_OUTPUT_DIR / f"{material}_{piece}.png",
-                    template,
-                    image,
-                    mask,
-                    "armor_icon",
-                )
-            )
-    return generated
-
-
 def generate_ingots() -> list[GeneratedAsset]:
     template = SOURCE_TEXTURES / "items" / "iron_ingot.png"
     source = load_rgba(template)
@@ -385,9 +345,23 @@ def god_blade_metal_color(x: int, y: int, rgb: tuple[int, int, int]) -> tuple[in
     return facet
 
 
+def god_sword_template(template: Path) -> Image.Image:
+    """Sweep the guard toward the point, preserving blade, grip and pommel."""
+    source = load_rgba(template)
+    # Shade samples from the original metal, before the graphite palette pass.
+    dark = source.getpixel((31, 1))
+    facet = source.getpixel((28, 1))
+    for y, start, end in ((11, 7, 7), (12, 6, 7), (13, 5, 7), (14, 4, 7), (15, 4, 8)):
+        for x in range(start, end + 1):
+            ink = dark if x in (start, end) else facet
+            source.putpixel((x, y), ink)
+            source.putpixel((31 - y, 31 - x), ink)
+    return source
+
+
 def generate_god_sword() -> GeneratedAsset:
     template = SOURCE_TEXTURES / "items" / "iron_sword.png"
-    source = load_rgba(template)
+    source = god_sword_template(template)
     handles = handle_colors()
     grip_ranks = god_grip_ranks()
     reds = god_sword_red_colors()
@@ -441,13 +415,15 @@ def generate_ore() -> list[GeneratedAsset]:
 
 
 def generate_all() -> list[GeneratedAsset]:
-    return generate_armor() + generate_armor_icons() + generate_ingots() + generate_tools() + generate_ore() + [generate_god_sword()]
+    return generate_armor() + generate_ingots() + generate_ore() + [generate_god_sword()]
 
 
 def expected_source(asset: GeneratedAsset) -> Image.Image:
     if asset.kind == "armor" and asset.path.name.startswith("titanium_"):
         layer = 1 if "layer_1" in asset.path.name else 2
         return normalized_netherite(layer)
+    if asset.kind == "god_sword":
+        return god_sword_template(asset.template)
     return load_rgba(asset.template)
 
 
@@ -461,7 +437,7 @@ def validate_god_sword(asset: GeneratedAsset, output: Image.Image, source: Image
     output_pixels = pixel_data(output)
     source_pixels = pixel_data(source)
     if [pixel[3] for pixel in output_pixels] != [pixel[3] for pixel in source_pixels]:
-        raise ValueError(f"{asset.path}: alpha mask differs from the iron sword")
+        raise ValueError(f"{asset.path}: alpha mask differs from the shaped God Sword")
     accents = god_sword_red_colors()
     handles = handle_colors()
     grip = frozenset(GOD_GRIP_PALETTE)
@@ -543,10 +519,9 @@ def validate_asset(asset: GeneratedAsset, actual: Image.Image | None = None) -> 
             if output_pixel[:3] not in allowed:
                 raise ValueError(f"{asset.path}: non-palette remapped pixel at index {index}")
         elif output_pixel != source_pixel:
-            detail = "wooden handle" if asset.kind == "tool" else "stone background"
-            raise ValueError(f"{asset.path}: changed preserved {detail} pixel at index {index}")
+            raise ValueError(f"{asset.path}: changed preserved pixel at index {index}")
 
-    if asset.kind in {"armor", "armor_icon", "tool", "ingot"} and 0 not in output_alpha:
+    if asset.kind in {"armor", "ingot"} and 0 not in output_alpha:
         raise ValueError(f"{asset.path}: expected a transparent background")
     if asset.kind == "ore" and min(output_alpha) != 255:
         raise ValueError(f"{asset.path}: ore texture must remain fully opaque")
@@ -608,7 +583,9 @@ def create_contact_sheet(assets: list[GeneratedAsset]) -> Image.Image:
             x = left + col * 148
             y = 438 + row * 146
             draw.text((x, y), f"{name.upper()} - 32x32", fill=(174, 184, 196), font=font)
-            paste_pixel_art(sheet, by_name[f"{prefix}_{name}.png"], (x, y + 18, 136, 116))
+            filename = f"{prefix}_{name}.png"
+            image = load_rgba(ITEM_OUTPUT_DIR / filename) if name in ARMOR_ITEM_NAMES + TOOL_NAMES else by_name[filename]
+            paste_pixel_art(sheet, image, (x, y + 18, 136, 116))
 
     draw.text((492, 1034), "TITANIUM ORE - 32x32", fill=(174, 184, 196), font=font)
     paste_pixel_art(sheet, by_name["titanium_ore.png"], (668, 1018, 116, 72))
@@ -643,9 +620,11 @@ def main() -> None:
         action="store_true",
         help="do not write or require the contact sheet",
     )
+    parser.add_argument("--god-sword-only", action="store_true", help="generate or check only the God Sword")
     args = parser.parse_args()
-
-    assets = generate_all()
+    if args.god_sword_only:
+        args.no_preview = True
+    assets = [generate_god_sword()] if args.god_sword_only else generate_all()
     if args.check:
         verify_written(assets, check_preview=not args.no_preview)
         action = "Verified"

@@ -835,6 +835,10 @@ export class ServerGameplay {
         ...(mob.kind === 'wolf' ? { variant: fallbackWolfCoat(mob.wolfCoat) } : {}),
         ...(mob.angry ? { angry: true } : {}),
         ...(mob.kind === 'creeper' ? { fuse: mob.fuseSeconds } : {}),
+        ...(mob.boss && mob.state === 'attack' ? {
+          bossStrike: mob.boss.strikes,
+          bossStrikeAge: mob.definition.attackCooldownSeconds - mob.attackCooldownSeconds,
+        } : {}),
         ...(mob.kind === 'mega_zombie' && mob.boss?.configuredSpawn ? {
           anchorX: mob.boss.configuredSpawn.x,
           anchorY: mob.boss.configuredSpawn.y,

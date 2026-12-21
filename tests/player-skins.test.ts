@@ -334,6 +334,41 @@ describe('Minecraft-compatible player skins', () => {
     registry.dispose();
   });
 
+  it('uses the skin layout for palms and sleeves independently of the selected arm width', () => {
+    const fixture = createVisual();
+    const renderer = new FirstPersonRenderer(fixture.items, {
+      skinRegistry: fixture.registry,
+      skinGeometries: fixture.geometries,
+      appearance: DEFAULT_PLAYER_APPEARANCE,
+    });
+    for (const [skinId, layout, model] of [
+      ['0f15ad5e5c148f40', 'slim', 'classic'],
+      ['astra_06', 'classic', 'slim'],
+      ['0f15ad5e5c148f40', 'slim', 'slim'],
+    ] as const) {
+      expect(createPlayerAppearance({ skinId }).model).toBe(layout);
+      const appearance = createPlayerAppearance({ skinId, model });
+      fixture.visual.setAppearance(appearance);
+      renderer.setAppearance(appearance);
+      for (const layer of ['base', 'outer'] as const) {
+        const width = (model === 'slim' ? 3 : 4) + (layer === 'outer' ? 0.5 : 0);
+        for (const arm of ['rightArm', 'leftArm'] as const) {
+          const geometry = skinMesh(fixture.visual, arm, layer).geometry;
+          expect(axisSpan(geometry, 'x')).toBeCloseTo(width * PLAYER_MODEL_PIXEL);
+          expect(geometry.getAttribute('uv').array)
+            .toEqual(fixture.geometries.get(arm, layout, layer).getAttribute('uv').array);
+        }
+        const name = layer === 'base' ? 'first-person:right-arm' : 'first-person:right-sleeve';
+        const hand = renderer.root.getObjectByName(name) as THREE.Mesh;
+        expect(axisSpan(hand.geometry, 'x')).toBeCloseTo(width * 0.04);
+        expect(hand.geometry.getAttribute('uv').array)
+          .toEqual(fixture.geometries.get('rightArm', layout, layer, 'firstPerson').getAttribute('uv').array);
+      }
+    }
+    renderer.dispose();
+    fixture.dispose();
+  });
+
   it('aligns both hands, skin layers and armor on classic and slim rigs facing −Z', () => {
     const fixture = createVisual();
     const { visual } = fixture;

@@ -1,197 +1,91 @@
-/**
- * Bedrock bee geometry adapted to LegacyModel.
- *
- * Source numbers are the public `geometry.bee` bones (texture 64×64). They are
- * not copied as a Mojang JSON file. Bedrock is Y-up and states pivots in
- * absolute model pixels. This rig is Y-down, 16 pixels = 1 block, and a child
- * pivot is the parent's pivot subtracted, then Y-flipped.
- *
- * Entity root is bedrock model Y=0. The body cube center is therefore at
- * local Y = 5.5/16 before `PET_BEE_MODEL_SCALE`.
- */
+import type { LegacyModelBox, LegacyModelDefinition, LegacyModelPart } from './LegacyModel';
 
-const DEG = Math.PI / 180;
-/** Visual thickness for a bedrock zero-size axis. UV still uses the source size. */
-const PLANE = 0.12;
+// Local coordinates around the flight pivot, in sixteenths of a block.
+const dark = { u: 26, v: 9, width: 2, height: 1 };
+const charcoal = { front: dark, back: dark, left: dark, right: dark, top: dark, bottom: dark };
 
-export const BEE_BODY_PIVOT: readonly [number, number, number] = [0.5, 5, 0];
-
-export interface BeeBedrockCube {
-  readonly origin: readonly [number, number, number];
-  readonly size: readonly [number, number, number];
-  readonly uv: readonly [number, number];
-}
-
-export interface BeeBedrockBone {
-  readonly name: string;
-  readonly parent?: 'body';
-  readonly pivot: readonly [number, number, number];
-  readonly rotation?: readonly [number, number, number];
-  readonly cubes: readonly BeeBedrockCube[];
-}
-
-/** Official bedrock layout, pixels, Y-up. */
-export const BEE_BEDROCK_BONES: readonly BeeBedrockBone[] = [
-  {
-    name: 'body',
-    pivot: BEE_BODY_PIVOT,
-    cubes: [
-      { origin: [-3, 2, -5], size: [7, 7, 10], uv: [0, 0] },
-      { origin: [2, 7, -8], size: [1, 2, 3], uv: [2, 0] },
-      { origin: [-2, 7, -8], size: [1, 2, 3], uv: [2, 3] },
-    ],
-  },
-  {
-    name: 'stinger',
-    parent: 'body',
-    pivot: [0.5, 6, 1],
-    cubes: [{ origin: [0.5, 5, 5], size: [0, 1, 2], uv: [26, 7] }],
-  },
-  {
-    name: 'rightwing_bone',
-    parent: 'body',
-    pivot: [-1, 9, -3],
-    rotation: [15, -15, 0],
-    cubes: [{ origin: [-10, 9, -3], size: [9, 0, 6], uv: [0, 18] }],
-  },
-  {
-    name: 'leftwing_bone',
-    parent: 'body',
-    pivot: [2, 9, -3],
-    rotation: [15, 15, 0],
-    cubes: [{ origin: [2, 9, -3], size: [9, 0, 6], uv: [9, 24] }],
-  },
-  {
-    name: 'leg_front',
-    parent: 'body',
-    pivot: [2, 2, -2],
-    cubes: [{ origin: [-3, 0, -2], size: [7, 2, 0], uv: [26, 1] }],
-  },
-  {
-    name: 'leg_mid',
-    parent: 'body',
-    pivot: [2, 2, 0],
-    cubes: [{ origin: [-3, 0, 0], size: [7, 2, 0], uv: [26, 3] }],
-  },
-  {
-    name: 'leg_back',
-    parent: 'body',
-    pivot: [2, 2, 2],
-    cubes: [{ origin: [-3, 0, 2], size: [7, 2, 0], uv: [26, 5] }],
-  },
-];
-
-/** Cube corner relative to its bone, legacy Y-down. */
-export function beeLegacyBoxOrigin(
-  origin: readonly [number, number, number],
-  size: readonly [number, number, number],
-  pivot: readonly [number, number, number],
-): readonly [number, number, number] {
-  return [
-    origin[0] - pivot[0],
-    -(origin[1] - pivot[1]) - size[1],
-    origin[2] - pivot[2],
-  ];
-}
-
-/** Child pivot relative to its parent, legacy Y-down. */
-export function beeLegacyChildPivot(
-  child: readonly [number, number, number],
-  parent: readonly [number, number, number],
-): readonly [number, number, number] {
-  return [child[0] - parent[0], -(child[1] - parent[1]), child[2] - parent[2]];
-}
-
-/**
- * Bedrock wing bind pose, as legacy radians.
- * Yaw is kept. Pitch is stored with the opposite legacy sign from a direct
- * axis copy: Three.js +X drops the trailing edge of a wing pivoted on its
- * leading edge, which left the membranes beside the body. The negated pitch
- * lifts that deck above the thorax. The flap itself is added later on Z.
- */
-export function beeLegacyRotation(
-  degrees: readonly [number, number, number],
-): readonly [number, number, number] {
-  return [degrees[0] * DEG, degrees[1] * DEG, -degrees[2] * DEG];
-}
-
-/**
- * Per-face UV corrections measured on the built mesh against `bee.png`.
- *
- * Body cube, legacy cross, no flip: both side windings put the dark end of
- * the island on -Z and the yellow/eye end on +Z. The left island's yellow
- * texels sit on high U; the right island's yellow texels sit on low U, so
- * each side needs its own U flip. The top island's yellow rows sit on high V,
- * which the top winding assigns to +Z, so only that face needs a V flip.
- * Bottom already puts yellow on -Z. Front, back, antennae, legs, and the
- * stinger already face the correct way.
- *
- * Each wing membrane is the top face of a flat cube. The painted tip is the
- * outer corner of that island (high U on the right wing, low U on the left).
- * The unflipped top winding maps that tip to the inner edge, so the point
- * aims at the thorax. Flipping U on the top face sends the tip outward and
- * keeps high V, the tip's other axis, on +Z. Bind-pose yaw stays the Bedrock
- * ±15°.
- */
-function beeCubeUvAdjustment(boneName: string, cubeIndex: number): {
-  readonly faceUvFlipU?: { readonly left?: boolean; readonly right?: boolean; readonly top?: boolean };
-  readonly faceUvFlipV?: { readonly top?: boolean };
-} {
-  if (boneName === 'body' && cubeIndex === 0) {
-    return {
-      faceUvFlipU: { left: true, right: true },
-      faceUvFlipV: { top: true },
-    };
-  }
-  if (boneName === 'rightwing_bone' || boneName === 'leftwing_bone') {
-    return { faceUvFlipU: { top: true } };
-  }
-  return {};
-}
-
-function physicalSize(size: readonly [number, number, number]): readonly [number, number, number] {
-  return [
-    size[0] === 0 ? PLANE : size[0],
-    size[1] === 0 ? PLANE : size[1],
-    size[2] === 0 ? PLANE : size[2],
-  ];
-}
-
-function needsPlane(size: readonly [number, number, number]): boolean {
-  return size[0] === 0 || size[1] === 0 || size[2] === 0;
-}
-
-const bodyPivotLegacy: readonly [number, number, number] = [BEE_BODY_PIVOT[0], 24 - BEE_BODY_PIVOT[1], BEE_BODY_PIVOT[2]];
-
-function bonePart(bone: BeeBedrockBone) {
-  const pivot = bone.parent ? beeLegacyChildPivot(bone.pivot, BEE_BODY_PIVOT) : bodyPivotLegacy;
-  const boxes = bone.cubes.map((cube, index) => {
-    const plane = needsPlane(cube.size);
-    const uv = beeCubeUvAdjustment(bone.name, index);
-    return {
-      origin: beeLegacyBoxOrigin(cube.origin, cube.size, bone.pivot),
-      size: cube.size,
-      textureOffset: cube.uv,
-      ...(uv.faceUvFlipU === undefined ? {} : { faceUvFlipU: uv.faceUvFlipU }),
-      ...(uv.faceUvFlipV === undefined ? {} : { faceUvFlipV: uv.faceUvFlipV }),
-      ...(plane ? {
-        doubleSided: true,
-        alphaTest: cube.size[1] === 0 ? 0.15 : 0.1,
-        physicalSize: physicalSize(cube.size),
-      } : {}),
-    };
-  });
+function stripe(z: number, depth: number, sourceZ = z): LegacyModelBox {
+  // Side columns and top rows run in opposite directions on the sheet.
+  const start = 5 - sourceZ - depth;
+  const edge = { u: start, v: 10, width: depth, height: 7 };
   return {
-    name: bone.name,
-    ...(bone.parent ? { parent: bone.parent } : {}),
-    rotationPoint: pivot,
-    ...(bone.rotation ? { rotation: beeLegacyRotation(bone.rotation) } : {}),
-    boxes,
+    origin: [-3.66, -4.16, z], size: [7.32, 7.32, depth], textureOffset: [0, 0],
+    faceUvRects: {
+      left: edge, right: { ...edge, u: 22 + sourceZ },
+      top: { u: 10, v: start, width: 7, height: depth },
+      bottom: { u: 17, v: start, width: 7, height: depth },
+      front: dark, back: z === 3 ? { u: 27, v: 10, width: 7, height: 7 } : dark,
+    },
+    faceUvFlipU: { left: true, right: true }, faceUvFlipV: { top: true },
+    // The last band ends just beyond the rear face to avoid coplanar surfaces.
+    ...(z === 3 ? { physicalSize: [7.32, 7.32, 2.06] as const } : {}),
   };
 }
 
-export const BEE_MODEL = {
-  texturePath: 'entity/bee',
-  logicalTextureSize: [64, 64] as const,
-  parts: BEE_BEDROCK_BONES.map(bonePart),
+function feeler(side: number): LegacyModelBox[] {
+  return [
+    {
+      origin: [side * 1.94 - 0.3, -4.1, -7.25], size: [0.6, 0.6, 2.8],
+      rotation: [-0.48, -side * 0.25, 0], textureOffset: [2, 0], faceUvRects: charcoal,
+    },
+    {
+      origin: [side * 2.3 - 0.52, -5, -7.65], size: [1.04, 1, 1.05],
+      textureOffset: [2, 0], faceUvRects: charcoal,
+    },
+  ];
+}
+
+// One double-sided cutout per wing. The unused underside samples empty space.
+function wing(side: number): LegacyModelPart {
+  return {
+    name: side < 0 ? 'rightwing_bone' : 'leftwing_bone', parent: 'body',
+    rotationPoint: [side * 1.65, -4.1, -2.3], rotation: [0.25, -side * 0.18, 0],
+    boxes: [{
+      origin: [side < 0 ? -8.7 : 0, 0, -0.85], size: [8.7, 0, 5.35],
+      textureOffset: [0, 0], doubleSided: true, alphaTest: 0.15,
+      faceUvFlipU: { top: true },
+      faceUvRects: {
+        top: { u: side < 0 ? 8 : 15, v: side < 0 ? 18 : 24, width: 7, height: 6 },
+        bottom: { u: 0, v: 32, width: 7, height: 6 },
+      },
+    }],
+  };
+}
+
+function legs(name: string, z: number, row: number): LegacyModelPart {
+  const spread = row === 1 ? 1 : 2;
+  return {
+    name, parent: 'body', rotationPoint: [0, 3, z],
+    boxes: [-1, 1].map((side): LegacyModelBox => {
+      const strip = { u: 29 + side * spread, v: row, width: 1, height: 2 };
+      return {
+        origin: [side * spread - 0.5, -0.2, -0.28], size: [1, 2.2, 0.56], textureOffset: [26, row],
+        faceUvRects: { ...charcoal, front: strip, back: strip, left: strip, right: strip },
+      };
+    }),
+  };
+}
+
+export const BEE_MODEL: LegacyModelDefinition = {
+  texturePath: 'entity/bee', logicalTextureSize: [64, 64],
+  parts: [
+    {
+      name: 'body', rotationPoint: [0, 19, 0],
+      boxes: [{
+        origin: [-3.5, -4, -5], size: [7, 7, 10], textureOffset: [0, 0],
+        faceUvFlipU: { left: true, right: true }, faceUvFlipV: { top: true },
+      }],
+    },
+    {
+      name: 'details', parent: 'body', rotationPoint: [0, 0, 0],
+      // Repeat the first dark island toward the face without repainting the sheet.
+      boxes: [stripe(-3, 1, -1), stripe(-1, 1), stripe(1, 1), stripe(3, 2), ...feeler(-1), ...feeler(1)],
+    },
+    {
+      name: 'stinger', parent: 'body', rotationPoint: [0, -0.5, 5],
+      boxes: [{ origin: [-0.2, -0.4, -0.1], size: [0.4, 0.8, 1.9], textureOffset: [26, 7], faceUvRects: charcoal }],
+    },
+    wing(-1), wing(1),
+    legs('leg_front', -2, 1), legs('leg_mid', 0, 3), legs('leg_back', 2, 5),
+  ],
 };

@@ -138,24 +138,17 @@ const items = {
   apple: 'apple.png', bread: 'bread.png', beef: 'beef_raw.png', cooked_beef: 'beef_cooked.png',
   porkchop: 'porkchop_raw.png', cooked_porkchop: 'porkchop_cooked.png',
   chicken: 'chicken_raw.png', cooked_chicken: 'chicken_cooked.png', golden_apple: 'apple_golden.png',
-  wooden_pickaxe: 'wood_pickaxe.png', wooden_axe: 'wood_axe.png', wooden_shovel: 'wood_shovel.png', wooden_sword: 'wood_sword.png',
-  stone_pickaxe: 'stone_pickaxe.png', stone_axe: 'stone_axe.png', stone_shovel: 'stone_shovel.png', stone_sword: 'stone_sword.png',
-  iron_pickaxe: 'iron_pickaxe.png', iron_axe: 'iron_axe.png', iron_shovel: 'iron_shovel.png', iron_sword: 'iron_sword.png',
-  diamond_pickaxe: 'diamond_pickaxe.png', diamond_axe: 'diamond_axe.png', diamond_shovel: 'diamond_shovel.png', diamond_sword: 'diamond_sword.png',
-  wooden_hoe: 'wood_hoe.png', stone_hoe: 'stone_hoe.png', iron_hoe: 'iron_hoe.png',
-  golden_pickaxe: 'gold_pickaxe.png', golden_axe: 'gold_axe.png', golden_shovel: 'gold_shovel.png',
-  golden_sword: 'gold_sword.png', golden_hoe: 'gold_hoe.png', diamond_hoe: 'diamond_hoe.png',
+  // The tool silhouettes and material textures belong to recolor-soft-natural-tools.mjs.
   wheat_seeds: 'seeds_wheat.png', wheat: 'wheat.png', carrot: 'carrot.png', potato: 'potato.png',
   baked_potato: 'potato_baked.png', melon_seeds: 'seeds_melon.png', melon_slice: 'melon.png',
   pumpkin_seeds: 'seeds_pumpkin.png', pumpkin_pie: 'pumpkin_pie.png',
   bone: 'bone.png', bone_meal: 'dye_powder_white.png',
   bow: 'bow_standby.png',
   bow_pulling_0: 'bow_pulling_0.png', bow_pulling_1: 'bow_pulling_1.png', bow_pulling_2: 'bow_pulling_2.png',
-  iron_helmet: 'iron_helmet.png', iron_chestplate: 'iron_chestplate.png', iron_leggings: 'iron_leggings.png', iron_boots: 'iron_boots.png',
-  gold_helmet: 'gold_helmet.png', gold_chestplate: 'gold_chestplate.png', gold_leggings: 'gold_leggings.png', gold_boots: 'gold_boots.png',
-  diamond_helmet: 'diamond_helmet.png', diamond_chestplate: 'diamond_chestplate.png', diamond_leggings: 'diamond_leggings.png', diamond_boots: 'diamond_boots.png',
+  // Armour icons are authored together with the equipment in generate-armor.mjs.
 };
 
+// The Night Spider face and eye mask are imported together by Soft Natural part 8.
 const entities = {
   cow: join('cow', 'cow.png'),
   pig: join('pig', 'pig.png'),
@@ -165,8 +158,6 @@ const entities = {
   zombie: join('zombie', 'zombie.png'),
   skeleton: join('skeleton', 'skeleton.png'),
   creeper: join('creeper', 'creeper.png'),
-  spider: join('spider', 'spider.png'),
-  spider_eyes: 'spider_eyes.png',
   arrow: join('projectiles', 'arrow.png'),
   spectral_arrow: join('projectiles', 'spectral_arrow.png'),
 };
@@ -179,7 +170,6 @@ copies.push([join('entity', 'chest', 'normal.png'), join('entity', 'chest', 'nor
 copies.push([join('entity', 'bed', 'white.png'), join('entity', 'bed', 'white.png')]);
 copies.push([join('entity', 'sign.png'), join('entity', 'sign.png')]);
 copies.push([join('entity', 'wolf', 'wolf.png'), join('entity', 'wolf', 'wolf.png')]);
-copies.push([join('entity', 'wolf', 'wolf_angry.png'), join('entity', 'wolf', 'wolf_angry.png')]);
 copies.push([join('entity', 'wolf', 'wolf_tame.png'), join('entity', 'wolf', 'wolf_tame.png')]);
 copies.push([join('entity', 'wolf', 'wolf_collar.png'), join('entity', 'wolf', 'wolf_collar.png')]);
 copies.push([join('entity', 'cat', 'black.png'), join('entity', 'cat', 'black.png')]);

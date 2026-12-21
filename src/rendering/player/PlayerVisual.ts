@@ -17,6 +17,7 @@ import {
   MinecraftSkinRegistry,
   type SkinTextureHandle,
 } from './MinecraftSkin';
+import { useCentroidUVs } from '../TexturedCuboid';
 import { setEnchantGlint } from '../EnchantedGlint';
 import { ItemVisualFactory } from '../ItemVisualFactory';
 import {
@@ -167,6 +168,7 @@ export class PlayerVisual {
       transparent: false,
       depthWrite: true,
     });
+    useCentroidUVs(this.baseMaterial);
     this.baseMaterial.name = 'player-skin-material:base';
     const translucentOuter = this.skinHandle.outerLayerAlpha === 'translucent';
     this.outerMaterial = this.createOuterMaterial(0, translucentOuter);
@@ -248,7 +250,17 @@ export class PlayerVisual {
       this.rebuildMeshes();
       this.armor.setModel(next.model);
       bindEntityLightReceiver(this.root);
-    } else this.syncLayerVisibility();
+    } else {
+      if (previous.textureModel !== nextHandle.textureModel) {
+        for (const part of ['leftArm', 'rightArm'] as const) {
+          const meshes = this.partMeshes.get(part)!;
+          for (const layer of ['base', 'outer'] as const) {
+            meshes[layer].geometry = this.geometries.get(part, next.model, layer, 'world', nextHandle.textureModel);
+          }
+        }
+      }
+      this.syncLayerVisibility();
+    }
     previous.release();
   }
 
@@ -303,7 +315,13 @@ export class PlayerVisual {
 
   setArmor(equipment: PlayerEquipmentState): void {
     this.assertActive();
-    this.armor.setEquipment(equipment);
+    if (!this.armor.setEquipment(equipment)) return;
+    // At grazing angles a slope bias can pull the top of a sleeve or trousers
+    // through opaque armour. The fixed depth units still separate skin seams.
+    const covered = equipment.chest || equipment.legs || equipment.feet;
+    for (const [bias, material] of this.outerMaterials) {
+      material.polygonOffsetFactor = covered ? 0 : -bias;
+    }
   }
 
   swing(): void {
@@ -464,7 +482,7 @@ export class PlayerVisual {
     const renderRank = SKIN_PART_RENDER_RANK[part];
     const depthBias = SKIN_PART_DEPTH_BIAS[part];
     const mesh = new THREE.Mesh(
-      this.geometries.get(part, this.appearanceValue.model, layer),
+      this.geometries.get(part, this.appearanceValue.model, layer, 'world', this.skinHandle.textureModel),
       layer === 'base' ? this.baseMaterial : this.outerMaterials.get(depthBias)!,
     );
     mesh.name = `player:${part}:${layer}`;
@@ -481,6 +499,7 @@ export class PlayerVisual {
       transparent,
       depthWrite: true,
     });
+    useCentroidUVs(material);
     material.name = `player-skin-material:outer:depth-bias-${depthBias}`;
     material.polygonOffset = depthBias > 0;
     material.polygonOffsetFactor = -depthBias;

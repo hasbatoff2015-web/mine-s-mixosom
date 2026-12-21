@@ -145,6 +145,12 @@ export function mobDeathVisualSeconds(
   return Math.max(0, deathSeconds - FIXED_DT * (1 - t));
 }
 
+function walkRate(kind: MobKind, speed: number): number {
+  // Short steps track distance even at low speed near the owner or target.
+  if (kind === 'creeper' || kind === 'pet_creeper') return speed * 4.5;
+  return Math.max(3, speed * 4.5);
+}
+
 export const HOSTILE_KINDS: readonly MobKind[] = ['zombie', 'skeleton', 'creeper', 'spider'];
 const UP = new Vec3(0, 1, 0);
 /** Soft horizontal steering budget. Pets do not raise this even if the tamed ceiling grows. */
@@ -399,6 +405,8 @@ export class MobEntity {
   ageSeconds: number;
   onGround = false;
   attackCooldownSeconds = 0;
+  spiderPounced = false;
+  spiderPounce?: { targetId: string; launch: Vec3; windup: number };
   stateSeconds = 0;
   decisionSeconds = 0;
   hurtSeconds = 0;
@@ -685,15 +693,18 @@ export class MobManager {
         mob.hurtFlashSeconds = Math.max(0, mob.hurtFlashSeconds - delta);
         this.applyMobLight(mob);
       }
+      const skeleton = mob.kind === 'skeleton' || mob.kind === 'nether_skeleton';
+      if (skeleton || mob.boss || mob.kind === 'creeper' || mob.kind === 'pet_creeper') mob.ageSeconds += delta;
+      if (mob.boss) mob.attackCooldownSeconds = Math.max(0, mob.attackCooldownSeconds - delta);
       const speed = Math.hypot(mob.velocity.x, mob.velocity.z);
       mob.locomotionSpeed = mob.sitting ? 0 : speed;
       if (!mob.sitting && speed > 0.05) {
         mob.previousWalkPhase = mob.walkPhase;
-        mob.walkPhase += delta * Math.max(3, speed * 4.5);
+        mob.walkPhase += delta * walkRate(mob.kind, speed);
       }
       if (mob.state === 'die') {
         mob.deathSeconds += delta;
-      } else if (mob.kind === 'mega_zombie') {
+      } else if (skeleton || mob.kind === 'mega_zombie') {
         mob.stateSeconds += delta;
       }
     }
@@ -949,14 +960,17 @@ export class MobManager {
         this.snapMobRender(mob);
         continue;
       }
-      this.releaseTrappedMob(mob);
-      this.simulateMobPhysics(mob, delta);
+      if (!mob.spiderPounce) this.releaseTrappedMob(mob);
+      this.simulateMobPhysics(mob, delta, context);
+      if (mob.kind === 'creeper' || mob.kind === 'pet_creeper') {
+        mob.locomotionSpeed = Math.hypot(mob.velocity.x, mob.velocity.z);
+      }
       if (mob.kind === 'mega_zombie' && mob.boss?.arena) {
         clampBossToArena(mob.position, mob.velocity, mob.boss.arena, mob.definition.width, mob.definition.height);
       }
       const speed = mob.sitting ? 0 : mob.locomotionSpeed;
       if (speed > 0.05) {
-        mob.walkPhase += delta * Math.max(3, speed * 4.5);
+        mob.walkPhase += delta * walkRate(mob.kind, speed);
       }
       this.snapIfTeleported(mob);
       this.updateDistanceDespawn(mob, delta, nearestAlive?.position);
@@ -1078,6 +1092,7 @@ export class MobManager {
     }
     const hurt = mob.hurtResistance.receive(amount);
     if (!hurt.accepted) return { accepted: false, fullHurt: false, dealt: 0, killed: false };
+    if (hurt.fullHurt) mob.spiderPounce = undefined;
     mob.health = Math.max(0, mob.health - hurt.rawDamage);
     const dealt = Math.max(0, healthBefore - mob.health);
     mob.resumeState = mob.definition.disposition === 'hostile' || (mob.kind === 'wolf' && !mob.ownerId && mob.angry)
@@ -1493,6 +1508,10 @@ export class MobManager {
       this.updatePassiveAi(mob, delta);
       return;
     }
+    if (mob.spiderPounce) {
+      this.advanceSpiderPounce(mob, delta);
+      return;
+    }
     const intent = this.perceiveHostile(mob, delta, target);
     if (intent.kind === 'idle') {
       mob.fuseSeconds = Math.max(0, mob.fuseSeconds - delta * 2);
@@ -1518,11 +1537,27 @@ export class MobManager {
       return;
     }
 
+    if (mob.kind === 'spider' && !mob.spiderPounced && mob.attackCooldownSeconds <= 0
+      && intent.kind === 'visible' && intent.distance <= 3.2 && this.attackSight(mob, intent.target)) {
+      // Newly spawned bodies get their first ground contact on the next physics step.
+      if (!mob.onGround && mob.velocity.y === 0) return;
+      if (mob.onGround) {
+        // Aim once. At 20 TPS a vertical speed of 5 gives 0.45 s of flight and a 0.5-block apex.
+        const speed = Math.max(0.6, (horizontal.length() - 0.6) / 0.45);
+        const launch = horizontal.normalize().multiplyScalar(speed).setY(5);
+        mob.spiderPounce = { targetId: intent.target.id, launch, windup: 0.3 };
+        mob.spiderPounced = true;
+        this.changeState(mob, 'attack');
+        mob.velocity.set(0, 0, 0);
+        return;
+      }
+    }
     if (intent.kind === 'visible' && intent.distance <= mob.definition.attackRange && this.attackSight(mob, intent.target)) {
       this.changeState(mob, 'attack');
       mob.velocity.x *= 0.25;
       mob.velocity.z *= 0.25;
       if (mob.attackCooldownSeconds <= 0) {
+        if (mob.kind === 'spider') mob.spiderPounced = true;
         this.emitPlayerDamage(mob, intent.target, mob.definition.attackDamage, 'melee', context);
         mob.attackCooldownSeconds = mob.definition.attackCooldownSeconds;
       }
@@ -1530,6 +1565,39 @@ export class MobManager {
     }
     this.changeState(mob, 'chase');
     this.steerToward(mob, horizontal, mob.definition.speed * (mob.kind === 'spider' ? 1.05 : 1));
+  }
+
+  private advanceSpiderPounce(mob: MobEntity, delta: number): void {
+    const pounce = mob.spiderPounce!;
+    if (pounce.windup === 0) return; // Ballistic flight, resolved by normal voxel physics.
+    mob.velocity.x = mob.velocity.z = 0;
+    pounce.windup -= delta;
+    if (pounce.windup > 1e-6) return;
+    const target = this.playerById.get(pounce.targetId);
+    if (!mob.onGround || !target || target.alive === false || target.targetable === false
+      || !this.attackSight(mob, target)) {
+      mob.spiderPounce = undefined;
+      return;
+    }
+    pounce.windup = 0;
+    mob.velocity.copy(pounce.launch);
+  }
+
+  private resolveSpiderPounce(mob: MobEntity, blocked: boolean, context: MobUpdateContext): void {
+    const target = this.playerById.get(mob.spiderPounce!.targetId);
+    const reach = (mob.definition.width + PLAYER_WIDTH) / 2;
+    const hit = !blocked && target && target.alive !== false && target.targetable !== false
+      && Math.abs(mob.position.x - target.position.x) < reach
+      && Math.abs(mob.position.z - target.position.z) < reach
+      && mob.position.y < target.position.y + PLAYER_HEIGHT
+      && mob.position.y + mob.definition.height > target.position.y
+      && this.attackSight(mob, target);
+    if (!hit && !blocked && !mob.onGround) return;
+    mob.spiderPounce = undefined;
+    mob.velocity.x = mob.velocity.z = 0;
+    // A miss consumes the same attack window as a bite.
+    mob.attackCooldownSeconds = mob.definition.attackCooldownSeconds;
+    if (hit) this.emitPlayerDamage(mob, target, mob.definition.attackDamage, 'melee', context);
   }
 
   private attackSight(mob: MobEntity, target: MobPlayerFocus): boolean {
@@ -1547,6 +1615,7 @@ export class MobManager {
   ): HostileIntent {
     const forget = (): void => {
       mob.aggroSeen = false;
+      mob.spiderPounced = false;
       mob.aggroTargetId = undefined;
       mob.unreachableSeconds = 0;
       mob.goalDistance = -1;
@@ -1679,6 +1748,7 @@ export class MobManager {
       if (mob.attackCooldownSeconds <= 0) {
         const focus = this.playerById.get(chosen.id);
         if (focus) this.emitPlayerDamage(mob, focus, mob.definition.attackDamage, 'melee', context);
+        runtime.strikes++;
         mob.attackCooldownSeconds = mob.definition.attackCooldownSeconds;
       }
       return;
@@ -2023,7 +2093,7 @@ export class MobManager {
 
   private cancelHazardousStep(mob: MobEntity, step: number): void {
     if (!mobUsesGroundRoute(mob.kind) || mob.meleeKnockback) return;
-    if (mob.locomotionSpeed < 0.15) return;
+    if (mob.locomotionSpeed < 0.15 && !mob.spiderPounce) return;
     const speed = Math.hypot(mob.velocity.x, mob.velocity.z);
     if (speed < 0.05) return;
     const shape = { width: mob.definition.width, height: mob.definition.height };
@@ -2049,12 +2119,13 @@ export class MobManager {
     }
   }
 
-  private simulateMobPhysics(mob: MobEntity, delta: number): void {
+  private simulateMobPhysics(mob: MobEntity, delta: number, context: MobUpdateContext): void {
     if (mob.kind === 'pet_bee') return;
     const substeps = Math.max(1, Math.ceil(delta / 0.05));
     const step = delta / substeps;
     for (let index = 0; index < substeps; index += 1) {
       const groundedBeforeMove = mob.onGround;
+      const pouncing = mob.spiderPounce?.windup === 0;
       this.cancelHazardousStep(mob, step);
       const sampled = getBlockDefinition(this.world.getBlock(
         Math.floor(mob.position.x),
@@ -2088,9 +2159,10 @@ export class MobManager {
         mob.velocity,
         step,
         { width: mob.definition.width, height: mob.definition.height },
-        { stepHeight: 1.05 },
+        { stepHeight: pouncing ? 0 : 1.05 },
       );
       mob.onGround = result.onGround;
+      if (pouncing) this.resolveSpiderPounce(mob, result.hitX || result.hitZ || result.inLiquid, context);
       if (result.hitY || result.stepped) mob.velocity.y = 0;
       const movedHorizontal = Math.hypot(mob.position.x - beforeX, mob.position.z - beforeZ);
       if ((result.hitX || result.hitZ) && !result.stepped && mob.locomotionSpeed > 0.15 && !mob.meleeKnockback) {
@@ -2203,7 +2275,9 @@ export class MobManager {
         y: mob.networkRenderPose.y,
         z: mob.networkRenderPose.z,
         yaw: mob.networkRenderPose.yaw,
-        walkPhase: mob.walkPhase,
+        walkPhase: mob.kind === 'creeper' || mob.kind === 'pet_creeper'
+          ? mob.previousWalkPhase + (mob.walkPhase - mob.previousWalkPhase) * alpha
+          : mob.walkPhase,
       }
       : interpolatePose(
         {
@@ -2235,6 +2309,10 @@ export class MobManager {
       locomotionSpeed: mob.locomotionSpeed,
       state: mob.state,
       stateSeconds: mob.stateSeconds,
+      bossStrike: mob.boss?.strikes,
+      bossStrikeAge: mob.boss
+        ? Math.max(0, mob.definition.attackCooldownSeconds - mob.attackCooldownSeconds - FIXED_DT * (1 - alpha))
+        : undefined,
       deathSeconds: mobDeathVisualSeconds(
         mob.deathSeconds,
         alpha,

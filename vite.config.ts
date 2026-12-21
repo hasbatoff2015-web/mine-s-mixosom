@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { generatePlayerSkinCatalog } from './scripts/generate-player-skins.mjs';
 import { readPlayerSkinContentHashes } from './scripts/player-skin-content-hashes.mjs';
 import { rebaseBuiltPublicCss } from './scripts/rebase-public-css';
@@ -61,12 +61,25 @@ function rebasePublicCssPlugin(): Plugin {
   };
 }
 
-function moveItemsDevRoutePlugin(): Plugin {
+const DEV_HOST = 'dev-game.megacraft.agariobrainrot.ru';
+
+function devRoutesPlugin(): Plugin {
   return {
-    name: 'moveitems-dev-route',
+    name: 'dev-routes',
+    config(_, { command, mode }) {
+      if (command !== 'build') return;
+      const { VITE_ANARCHY_URL = '' } = loadEnv(mode, process.cwd());
+      const endpoint = URL.canParse(VITE_ANARCHY_URL) ? new URL(VITE_ANARCHY_URL) : undefined;
+      const isDev = endpoint?.hostname === DEV_HOST && ['ws:', 'wss:'].includes(endpoint.protocol);
+      if (mode !== 'development' && !isDev) return;
+      return { build: { rollupOptions: { input: ['index.html', 'mob-viewer/index.html'] } } };
+    },
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
         const path = req.url?.split('?')[0] ?? '';
+        if (path === '/mob-viewer' || path === '/mob-viewer/') {
+          req.url = '/mob-viewer/index.html';
+        }
         if (path === '/moveitems' || path === '/moveitems/') {
           req.url = req.url?.replace(/^\/moveitems\/?/, '/index.html') ?? '/index.html';
         }
@@ -84,7 +97,7 @@ export default defineConfig({
   define: {
     __FC_BUILD_ID__: JSON.stringify(fcBuildId),
   },
-  plugins: [playerSkinHashPlugin(), moveItemsDevRoutePlugin(), rebasePublicCssPlugin()],
+  plugins: [playerSkinHashPlugin(), devRoutesPlugin(), rebasePublicCssPlugin()],
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
@@ -95,6 +108,7 @@ export default defineConfig({
   },
   server: {
     host: true,
+    allowedHosts: [DEV_HOST],
     port: 4173,
   },
   test: {

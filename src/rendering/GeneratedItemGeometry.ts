@@ -27,8 +27,8 @@ export interface GeneratedItemGeometryInfo {
   readonly height: number;
   readonly depth: number;
   readonly opaquePixels: number;
-  readonly frontQuads: 1;
-  readonly backQuads: 1;
+  readonly frontQuads: number;
+  readonly backQuads: number;
   readonly sideSpans: number;
   readonly spansByFacing: GeneratedSpanCounts;
   readonly rawEdgesByFacing: GeneratedSpanCounts;
@@ -58,6 +58,8 @@ export interface GeneratedItemSpan {
 
 export interface GeneratedItemBuildOptions {
   readonly depth?: number;
+  /** Match the cap boundary to the side walls for opaque cutouts under MSAA. */
+  readonly contourFaces?: boolean;
   /** Vertex-color side faces for `qaSideDebug`. Production meshes omit this. */
   readonly debugSides?: boolean;
 }
@@ -95,13 +97,26 @@ export function isGeneratedTransparentAlpha(alpha: number): boolean {
   return alpha === 0;
 }
 
+// A single grid for caps and walls avoids T-junctions: independently rounded
+// long and short edges can disagree by a sample when projected at an angle.
+function toolFaces(mask: GeneratedItemMask) {
+  const faces = [];
+  for (let y = 0; y < mask.height; y++) {
+    for (let x = 0; x < mask.width; x++) {
+      if (!isTransparent(mask, x, y)) faces.push({ x, y, end: x + 1, bottom: y + 1 });
+    }
+  }
+  return faces;
+}
+
 /**
  * Cached vanilla-like item/generated geometry.
  *
- * Front and back are one full-sprite quad each. Silhouette comes from the
- * alpha texture, not from meshed pixels. Side faces exist only on opaque →
- * transparent boundaries and are merged into adjacent spans of the same
- * facing. Texture resolution maps into a fixed 16×16 model so a 32×32 pack
+ * Default sprites use two full quads. Tool caps follow the opaque pixels so the
+ * rasterizer covers exactly the same samples on either side of a joint. A
+ * full quad with alphaTest would discard a whole pixel even if the adjacent
+ * wall only covers some MSAA samples. Only default sprites merge adjacent
+ * side edges. Texture resolution maps into a fixed 16×16 model so a 32×32 pack
  * adds boundary detail without changing item size or thickness.
  *
  * Side-face winding is an outer shell (CCW with the outward normal). Both axes
@@ -127,35 +142,25 @@ export function createGeneratedItemGeometry(
   const buffers: Buffers = { positions: [], normals: [], uvs: [], indices: [] };
   if (debugSides) buffers.colors = [];
   const halfDepth = depth / 2;
-  const width = 1;
-  const height = 1;
+  const faces = options.contourFaces
+    ? toolFaces(mask)
+    : [{ x: 0, y: 0, end: mask.width, bottom: mask.height }];
+  for (const front of [true, false]) {
+    const z = front ? halfDepth : -halfDepth;
+    for (const face of faces) {
+      const u0 = (front ? face.x : face.end) / mask.width;
+      const u1 = (front ? face.end : face.x) / mask.width;
+      const v0 = 1 - face.bottom / mask.height;
+      const v1 = 1 - face.y / mask.height;
+      const color = front ? GENERATED_SIDE_DEBUG_COLORS.front : GENERATED_SIDE_DEBUG_COLORS.back;
+      addQuad(buffers, [
+        [u0 - 0.5, v0 - 0.5, z], [u1 - 0.5, v0 - 0.5, z],
+        [u1 - 0.5, v1 - 0.5, z], [u0 - 0.5, v1 - 0.5, z],
+      ], [0, 0, front ? 1 : -1], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], color);
+    }
+  }
 
-  addQuad(
-    buffers,
-    [
-      [-width / 2, -height / 2, halfDepth],
-      [width / 2, -height / 2, halfDepth],
-      [width / 2, height / 2, halfDepth],
-      [-width / 2, height / 2, halfDepth],
-    ],
-    [0, 0, 1],
-    [[0, 0], [1, 0], [1, 1], [0, 1]],
-    GENERATED_SIDE_DEBUG_COLORS.front,
-  );
-  addQuad(
-    buffers,
-    [
-      [width / 2, -height / 2, -halfDepth],
-      [-width / 2, -height / 2, -halfDepth],
-      [-width / 2, height / 2, -halfDepth],
-      [width / 2, height / 2, -halfDepth],
-    ],
-    [0, 0, -1],
-    [[1, 0], [0, 0], [0, 1], [1, 1]],
-    GENERATED_SIDE_DEBUG_COLORS.back,
-  );
-
-  const spans = collectGeneratedItemSpans(mask);
+  const spans = collectGeneratedItemSpans(mask, !options.contourFaces);
   for (const span of spans) addSideSpan(buffers, mask, span, halfDepth);
 
   const triangleCount = buffers.indices.length / 3;
@@ -164,23 +169,39 @@ export function createGeneratedItemGeometry(
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(buffers.positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(buffers.normals, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(buffers.uvs, 2));
+  if (options.contourFaces) {
+    // Preserve continuous UVs for enchant glint. Sample the base map at a
+    // constant texel center even when only one MSAA sample covers a face.
+    const centers = new Float32Array(buffers.uvs);
+    for (let i = 0; i < faces.length * 2 * 8; i += 8) {
+      const u = (centers[i]! + centers[i + 4]!) / 2;
+      const v = (centers[i + 1]! + centers[i + 5]!) / 2;
+      for (let j = i; j < i + 8; j += 2) {
+        centers[j] = u;
+        centers[j + 1] = v;
+      }
+    }
+    geometry.setAttribute('uv1', new THREE.BufferAttribute(centers, 2));
+  }
   if (buffers.colors) {
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(buffers.colors, 3));
   }
   geometry.setIndex(buffers.indices);
-  geometry.addGroup(0, 6, 0);
-  geometry.addGroup(6, 6, 1);
-  if (buffers.indices.length > 12) geometry.addGroup(12, buffers.indices.length - 12, 2);
+  const capIndices = faces.length * 6;
+  geometry.addGroup(0, capIndices, 0);
+  geometry.addGroup(capIndices, capIndices, 1);
+  if (spans.length) geometry.addGroup(2 * capIndices, spans.length * 6, 2);
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   const box = geometry.boundingBox!;
+  geometry.userData.contourFaces = options.contourFaces;
   geometry.userData.generatedMask = mask;
   geometry.userData.generatedItem = Object.freeze({
     width: mask.width,
     height: mask.height,
     opaquePixels: countOpaquePixels(mask),
-    frontQuads: 1,
-    backQuads: 1,
+    frontQuads: faces.length,
+    backQuads: faces.length,
     sideSpans: spans.length,
     spansByFacing: spanCounts(spans),
     rawEdgesByFacing: countGeneratedBoundaryEdges(mask),
@@ -191,7 +212,7 @@ export function createGeneratedItemGeometry(
       min: [box.min.x, box.min.y, box.min.z],
       max: [box.max.x, box.max.y, box.max.z],
     },
-    uv: uvRanges(buffers.uvs),
+    uv: uvRanges(buffers.uvs, faces.length * 8),
   } satisfies GeneratedItemGeometryInfo);
   return geometry;
 }
@@ -259,7 +280,7 @@ export function attachGeneratedItemSideDebug(
   mesh: THREE.Mesh,
   mask: Readonly<GeneratedItemMask>,
 ): THREE.BufferGeometry {
-  const geometry = createGeneratedItemGeometry(mask, { debugSides: true });
+  const geometry = createGeneratedItemGeometry(mask, { debugSides: true, contourFaces: mesh.geometry.userData.contourFaces });
   const current = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   const map = current instanceof THREE.MeshBasicMaterial ? current.map : null;
   mesh.onBeforeRender = () => {};
@@ -272,15 +293,15 @@ export function attachGeneratedItemSideDebug(
  * Opaque → transparent boundary spans, merged with neighboring edges of the
  * same facing. Out-of-bounds neighbors are transparent, matching vanilla.
  */
-export function collectGeneratedItemSpans(mask: Readonly<GeneratedItemMask>): GeneratedItemSpan[] {
+export function collectGeneratedItemSpans(mask: Readonly<GeneratedItemMask>, merge = true): GeneratedItemSpan[] {
   const spans: GeneratedItemSpan[] = [];
   for (let y = 0; y < mask.height; y += 1) {
     for (let x = 0; x < mask.width; x += 1) {
       if (isTransparent(mask, x, y)) continue;
-      considerSpan(spans, 'up', x, y, isTransparent(mask, x, y - 1));
-      considerSpan(spans, 'down', x, y, isTransparent(mask, x, y + 1));
-      considerSpan(spans, 'left', x, y, isTransparent(mask, x - 1, y));
-      considerSpan(spans, 'right', x, y, isTransparent(mask, x + 1, y));
+      considerSpan(spans, merge, 'up', x, y, isTransparent(mask, x, y - 1));
+      considerSpan(spans, merge, 'down', x, y, isTransparent(mask, x, y + 1));
+      considerSpan(spans, merge, 'left', x, y, isTransparent(mask, x - 1, y));
+      considerSpan(spans, merge, 'right', x, y, isTransparent(mask, x + 1, y));
     }
   }
   return spans;
@@ -323,6 +344,7 @@ function freezeCounts(up: number, down: number, left: number, right: number): Ge
 
 function considerSpan(
   spans: GeneratedItemSpan[],
+  merge: boolean,
   facing: GeneratedSpanFacing,
   x: number,
   y: number,
@@ -332,7 +354,7 @@ function considerSpan(
   const horizontal = facing === 'up' || facing === 'down';
   const anchor = horizontal ? y : x;
   const pos = horizontal ? x : y;
-  const adjacent = spans.find((span) => (
+  const adjacent = merge && spans.find((span) => (
     span.facing === facing
     && span.anchor === anchor
     && (pos === span.max + 1 || pos === span.min - 1)
@@ -478,11 +500,11 @@ function countOpaquePixels(mask: Readonly<GeneratedItemMask>): number {
   return count;
 }
 
-function uvRanges(uvs: readonly number[]): GeneratedItemGeometryInfo['uv'] {
+function uvRanges(uvs: readonly number[], size: number): GeneratedItemGeometryInfo['uv'] {
   return Object.freeze({
-    front: rangeOf(uvs, 0, 8),
-    back: rangeOf(uvs, 8, 8),
-    sides: uvs.length > 16 ? rangeOf(uvs, 16, uvs.length - 16) : EMPTY_UV,
+    front: rangeOf(uvs, 0, size),
+    back: rangeOf(uvs, size, size),
+    sides: rangeOf(uvs, size * 2, uvs.length - size * 2),
   });
 }
 

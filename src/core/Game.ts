@@ -4062,6 +4062,7 @@ export class Game {
       });
     }
     const entityHost = new ThreeEntityHost(this.scene, {
+      onBossSound: (event, x, y, z) => this.playWorld(event, x, y, z),
       itemVisuals,
       arrowVisuals,
       ownsItemVisuals: false,

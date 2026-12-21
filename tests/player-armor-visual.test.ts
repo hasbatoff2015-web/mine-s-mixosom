@@ -11,17 +11,12 @@ import {
   ARMOR_PART_RENDER_PRIORITY,
   ARMOR_TEXTURE_URLS,
   ARMOR_VISUAL_MATERIALS,
-  PLAYER_ARMOR_INNER_INFLATE,
-  PLAYER_ARMOR_OUTER_INFLATE,
   PlayerArmorGeometryCache,
   PlayerArmorMaterialCache,
   armorVisualItemId,
-  playerArmorPartDefinition,
   resolveArmorVisual,
 } from '../src/rendering/player/PlayerArmorVisual';
-import { createTexturedCuboidGeometry } from '../src/rendering/TexturedCuboid';
 import { PLAYER_MODEL_PIXEL, PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
-import { sideEdgeU } from './cuboidUvSample';
 import {
   PlayerVisual,
   SKIN_BASE_RENDER_ORDER,
@@ -29,7 +24,7 @@ import {
   SKIN_PART_RENDER_RANK,
 } from '../src/rendering/player/PlayerVisual';
 
-const ARMOR_ASSETS = import.meta.glob('../assets/minecraft/textures/models/armor/*.png');
+const ARMOR_ASSETS = import.meta.glob('../assets/megacraft/armor/*.png');
 const EMPTY: PlayerEquipmentState = { head: null, chest: null, legs: null, feet: null };
 
 function createVisual() {
@@ -90,13 +85,13 @@ function skinMeshes(visual: PlayerVisual, layer: 'base' | 'outer'): THREE.Mesh[]
   return meshes;
 }
 
-describe('vanilla armor item presentation mapping', () => {
-  it('maps every material slot to layer 1 except leggings on layer 2', () => {
+describe('armor item presentation mapping', () => {
+  it('resolves every material and slot', () => {
     for (const material of ARMOR_VISUAL_MATERIALS) {
-      expect(resolveArmorVisual(armorVisualItemId(material, 'head'))).toMatchObject({ material, slot: 'head', textureLayer: 1 });
-      expect(resolveArmorVisual(armorVisualItemId(material, 'chest'))).toMatchObject({ material, slot: 'chest', textureLayer: 1 });
-      expect(resolveArmorVisual(armorVisualItemId(material, 'legs'))).toMatchObject({ material, slot: 'legs', textureLayer: 2 });
-      expect(resolveArmorVisual(armorVisualItemId(material, 'feet'))).toMatchObject({ material, slot: 'feet', textureLayer: 1 });
+      expect(resolveArmorVisual(armorVisualItemId(material, 'head'))).toMatchObject({ material, slot: 'head' });
+      expect(resolveArmorVisual(armorVisualItemId(material, 'chest'))).toMatchObject({ material, slot: 'chest' });
+      expect(resolveArmorVisual(armorVisualItemId(material, 'legs'))).toMatchObject({ material, slot: 'legs' });
+      expect(resolveArmorVisual(armorVisualItemId(material, 'feet'))).toMatchObject({ material, slot: 'feet' });
     }
   });
 
@@ -111,90 +106,92 @@ describe('vanilla armor item presentation mapping', () => {
   });
 });
 
-describe('vanilla armor geometry and resources', () => {
-  it('uses the 64x32 entity atlas and exact half/one-pixel shell deformation', () => {
-    expect(playerArmorPartDefinition('head', 'outer')).toMatchObject({
-      size: [8, 8, 8], textureOffset: [0, 0], logicalTextureSize: [64, 32],
-    });
-    expect(playerArmorPartDefinition('body', 'inner')).toMatchObject({
-      size: [8, 12, 4], textureOffset: [16, 16], logicalTextureSize: [64, 32],
-    });
-    expect(playerArmorPartDefinition('rightArm', 'outer')).toMatchObject({
-      size: [4, 12, 4], textureOffset: [40, 16], logicalTextureSize: [64, 32],
-    });
-    expect(playerArmorPartDefinition('rightLeg', 'inner')).toMatchObject({
-      size: [4, 12, 4], textureOffset: [0, 16], logicalTextureSize: [64, 32],
-    });
-    expect(playerArmorPartDefinition('body', 'inner').inflate).toBeCloseTo(PLAYER_ARMOR_INNER_INFLATE);
-    expect(playerArmorPartDefinition('body', 'outer').inflate).toBeCloseTo(PLAYER_ARMOR_OUTER_INFLATE);
-    expect(PLAYER_ARMOR_INNER_INFLATE).toBeCloseTo(0.5 * PLAYER_MODEL_PIXEL);
-    expect(PLAYER_ARMOR_OUTER_INFLATE).toBeCloseTo(PLAYER_MODEL_PIXEL);
-  });
-
-  it('keeps legacy left-limb mirror and does not take the player-skin side UV flip', () => {
-    const geometries = new PlayerArmorGeometryCache();
-    for (const part of ['head', 'body', 'rightArm', 'leftArm', 'rightLeg', 'leftLeg'] as const) {
-      for (const shell of ['inner', 'outer'] as const) {
-        const definition = playerArmorPartDefinition(part, shell);
-        expect(definition.faceUvFlipU, part).toBeUndefined();
-        expect(definition.mirror, part).toBe(part === 'leftArm' || part === 'leftLeg');
-        const generated = geometries.get(part, shell);
-        const reference = createTexturedCuboidGeometry(definition);
-        expect(generated.getAttribute('uv').array).toEqual(reference.getAttribute('uv').array);
-        expect(generated.getAttribute('position').array).toEqual(reference.getAttribute('position').array);
-        reference.dispose();
+describe('MegaCraft armor geometry and resources', () => {
+  it('fits both arm widths and keeps the helmet outside the hat layer', () => {
+    const cache = new PlayerArmorGeometryCache();
+    const bounds = (g: THREE.BufferGeometry) => {
+      g.computeBoundingBox();
+      return g.boundingBox!.getSize(new THREE.Vector3()).divideScalar(PLAYER_MODEL_PIXEL);
+    };
+    for (const heavy of [false, true]) {
+      const helmet = cache.get('head', 'head', heavy, 'classic');
+      expect(cache.get('head', 'head', heavy, 'slim')).toBe(helmet);
+      expect(bounds(helmet).x).toBeGreaterThan(9);
+      expect(bounds(helmet).z).toBeGreaterThan(9);
+      for (const part of ['leftArm', 'rightArm'] as const) {
+        const classic = bounds(cache.get('chest', part, heavy, 'classic'));
+        const slim = bounds(cache.get('chest', part, heavy, 'slim'));
+        expect(classic.x - slim.x).toBeCloseTo(1);
+        expect(slim.x).toBeGreaterThan(3.5);
+        expect(slim.z).toBeGreaterThan(4.5);
       }
     }
-    const rightArm = geometries.get('rightArm', 'inner');
-    const leftArm = geometries.get('leftArm', 'inner');
-    for (const yEdge of ['top', 'bottom'] as const) {
-      expect(sideEdgeU(rightArm, -1, 'front', yEdge)).toBeCloseTo(40 / 64);
-      expect(sideEdgeU(rightArm, -1, 'back', yEdge)).toBeCloseTo(44 / 64);
-      expect(sideEdgeU(rightArm, 1, 'front', yEdge)).toBeCloseTo(52 / 64);
-      expect(sideEdgeU(rightArm, 1, 'back', yEdge)).toBeCloseTo(48 / 64);
-      expect(sideEdgeU(leftArm, -1, 'front', yEdge)).toBeCloseTo(44 / 64);
-      expect(sideEdgeU(leftArm, -1, 'back', yEdge)).toBeCloseTo(40 / 64);
-      expect(sideEdgeU(leftArm, 1, 'front', yEdge)).toBeCloseTo(48 / 64);
-      expect(sideEdgeU(leftArm, 1, 'back', yEdge)).toBeCloseTo(52 / 64);
+    cache.dispose();
+    expect(cache.size).toBe(0);
+  });
+
+  it('keeps the belt under the chest edge for all combinations, with a single mesh per joint', () => {
+    const fixture = createVisual();
+    const { visual } = fixture;
+    for (const chest of ['iron_chestplate', 'titanium_chestplate']) {
+      for (const legs of ['diamond_leggings', 'titanium_leggings']) {
+        visual.setArmor({ chest, legs, head: 'titanium_helmet', feet: 'titanium_boots' });
+        const meshes = (['head', 'chest', 'legs', 'feet'] as const)
+          .flatMap(slot => visual.armor.meshes(slot).map(pair => pair.base));
+        expect(meshes).toHaveLength(9);
+        for (const mesh of meshes) {
+          expect(mesh.visible).toBe(true);
+          expect(mesh.geometry.groups).toHaveLength(0);
+          mesh.geometry.computeBoundingBox();
+        }
+        const body = visual.armor.meshes('chest')[0]!.base;
+        const belt = visual.armor.meshes('legs')[0]!.base;
+        expect(belt.parent).toBe(body.parent);
+        expect(belt.geometry.boundingBox!.max.y + belt.position.y)
+          .toBeGreaterThan(body.geometry.boundingBox!.min.y + body.position.y);
+        expect(belt.geometry.boundingBox!.max.z).toBeLessThan(body.geometry.boundingBox!.max.z);
+      }
     }
-    geometries.dispose();
+    fixture.dispose();
   });
 
-  it('ships every supplied atlas without an iron fallback', () => {
-    const expected = [
-      ...ARMOR_VISUAL_MATERIALS.flatMap((material) => [
-        `${material}_layer_1.png`,
-        `${material}_layer_2.png`,
-      ]),
-    ];
-    const paths = Object.keys(ARMOR_ASSETS);
-    expect(paths).toHaveLength(14);
-    for (const filename of expected) expect(paths.some((path) => path.endsWith(filename)), filename).toBe(true);
-    expect(new Set(ARMOR_VISUAL_MATERIALS.flatMap((material) => [
-      ARMOR_TEXTURE_URLS[material][1], ARMOR_TEXTURE_URLS[material][2],
-    ])).size).toBe(12);
-    expect(ARMOR_TEXTURE_URLS.ruby[1]).not.toBe(ARMOR_TEXTURE_URLS.diamond[1]);
-    expect(ARMOR_TEXTURE_URLS.titanium[2]).not.toBe(ARMOR_TEXTURE_URLS.ruby[2]);
+  it('updates glint with the geometry on equipment and model changes', () => {
+    const fixture = createVisual();
+    const { visual } = fixture;
+    const enchanted = { head: true, chest: true, legs: false, feet: false };
+    visual.setArmor({ ...EMPTY, head: 'iron_helmet', chest: 'gold_chestplate', enchanted });
+    const head = visual.armor.meshes('head')[0]!;
+    const arm = visual.armor.meshes('chest')[1]!;
+    const original = head.base.geometry;
+    visual.setArmor({ ...EMPTY, head: 'ruby_helmet', chest: 'gold_chestplate', enchanted });
+    expect(head.base.geometry).toBe(original);
+    visual.setArmor({ ...EMPTY, head: 'titanium_helmet', chest: 'titanium_chestplate', enchanted });
+    expect(head.base.geometry).not.toBe(original);
+    expect(head.glint?.geometry).toBe(head.base.geometry);
+    const previous = arm.base.geometry;
+    const model = visual.appearance.model === 'slim' ? 'classic' : 'slim';
+    visual.setAppearance(createPlayerAppearance({ skinId: '0f15ad5e5c148f40', model }));
+    expect(arm.base.geometry).not.toBe(previous);
+    expect(arm.glint?.geometry).toBe(arm.base.geometry);
+    fixture.dispose();
   });
 
-  it('shares cached nearest-neighbor cutout textures and templates', () => {
+  it('shares one nearest-neighbour cutout atlas per material', () => {
     const cache = new PlayerArmorMaterialCache();
+    const paths = Object.keys(ARMOR_ASSETS);
     for (const material of ARMOR_VISUAL_MATERIALS) {
-      for (const layer of [1, 2] as const) {
-        const base = cache.template(material, layer);
-        expect(cache.template(material, layer)).toBe(base);
-        expect(base.map?.magFilter, `${material}:${layer}`).toBe(THREE.NearestFilter);
-        expect(base.map?.minFilter, `${material}:${layer}`).toBe(THREE.NearestFilter);
-        expect(base.map?.generateMipmaps, `${material}:${layer}`).toBe(false);
-        expect(base.alphaTest, `${material}:${layer}`).toBeGreaterThan(0);
-        expect(base.transparent, `${material}:${layer}`).toBe(false);
-        expect(base.depthWrite, `${material}:${layer}`).toBe(true);
-        expect(base.depthTest, `${material}:${layer}`).toBe(true);
-      }
+      expect(paths.some(path => path.endsWith('/' + material + '.png'))).toBe(true);
+      const base = cache.template(material);
+      expect(cache.template(material)).toBe(base);
+      expect(base.map?.magFilter).toBe(THREE.NearestFilter);
+      expect(base.map?.minFilter).toBe(THREE.NearestFilter);
+      expect(base.map?.generateMipmaps).toBe(false);
+      expect(base.alphaTest).toBeGreaterThan(0);
+      expect(base.transparent).toBe(false);
+      expect(base.depthWrite && base.depthTest).toBe(true);
     }
-    const iron = cache.template('iron', 1);
-    const chain = cache.template('chainmail', 1);
-    expect(chain.map).not.toBe(iron.map);
+    expect(new Set(Object.values(ARMOR_TEXTURE_URLS)).size).toBe(ARMOR_VISUAL_MATERIALS.length);
+    expect(cache.textureCount).toBe(ARMOR_VISUAL_MATERIALS.length);
     cache.dispose();
   });
 });
@@ -226,7 +223,7 @@ describe('PlayerArmorVisual slot visibility', () => {
           expect(baseMaterial.polygonOffset, `${material}:${slot}:${pair.part}:polygonOffset`)
             .toBe(priority > 0);
           expect(baseMaterial.polygonOffsetFactor, `${material}:${slot}:${pair.part}:polygonOffsetFactor`)
-            .toBe(-priority);
+            .toBe(0);
           expect(baseMaterial.polygonOffsetUnits, `${material}:${slot}:${pair.part}:polygonOffsetUnits`)
             .toBe(-priority);
         }
@@ -281,6 +278,18 @@ describe('PlayerArmorVisual slot visibility', () => {
     fixture.dispose();
   });
 
+  it('suspends slope bias under armor and restores it on unequip', () => {
+    const fixture = createVisual();
+    const materials = skinMeshes(fixture.visual, 'outer').map(mesh => mesh.material as THREE.Material);
+    const before = materials.map(m => m.polygonOffsetFactor);
+    expect(before.some(value => value < 0)).toBe(true);
+    fixture.visual.setArmor({ ...EMPTY, legs: 'iron_leggings' });
+    expect(materials.every(m => m.polygonOffsetFactor === 0)).toBe(true);
+    fixture.visual.setArmor(EMPTY);
+    expect(materials.map(m => m.polygonOffsetFactor)).toEqual(before);
+    fixture.dispose();
+  });
+
   it('shows only the shell group selected by each independent slot', () => {
     const fixture = createVisual();
     const visual = fixture.visual;
@@ -314,10 +323,10 @@ describe('PlayerArmorVisual slot visibility', () => {
     };
     visual.setArmor(mixed);
     expect(visual.armor.meshes('head')[0]!.base).toBe(helmet);
-    expect(materialName(helmet)).toContain(':ruby:1:base');
-    expect(materialName(visual.armor.meshes('chest')[0]!.base)).toContain(':titanium:1:base');
-    expect(materialName(visual.armor.meshes('legs')[0]!.base)).toContain(':ruby:2:base');
-    expect(materialName(visual.armor.meshes('feet')[0]!.base)).toContain(':titanium:1:base');
+    expect(materialName(helmet)).toContain(':ruby:base');
+    expect(materialName(visual.armor.meshes('chest')[0]!.base)).toContain(':titanium:base');
+    expect(materialName(visual.armor.meshes('legs')[0]!.base)).toContain(':ruby:base');
+    expect(materialName(visual.armor.meshes('feet')[0]!.base)).toContain(':titanium:base');
     expect(visibleBaseCount(visual, 'head')).toBe(1);
     expect(visibleBaseCount(visual, 'chest')).toBe(3);
     expect(visibleBaseCount(visual, 'legs')).toBe(3);
@@ -465,7 +474,7 @@ describe('enchanted armor glint', () => {
     const body = chest.find((pair) => pair.part === 'body')!;
     const arm = chest.find((pair) => pair.part === 'rightArm')!;
     expect((body.base.material as THREE.Material).polygonOffset).toBe(false);
-    expect((arm.base.material as THREE.Material).polygonOffsetFactor).toBe(-ARMOR_PART_RENDER_PRIORITY.rightArm);
+    expect((arm.base.material as THREE.Material).polygonOffsetFactor).toBe(0);
     expect(body.glint!.material).not.toBe(arm.glint!.material);
 
     visual.setHeldItem('iron_sword', true);

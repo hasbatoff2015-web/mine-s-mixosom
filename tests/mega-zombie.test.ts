@@ -295,12 +295,15 @@ describe('mega zombie simulation', () => {
 
   it('melees a player standing in range', () => {
     const mobs = manager('boss-hit');
-    mobs.spawn('mega_zombie', new Vec3(8, 72, 8), { force: true, bossArena: ARENA });
-    mobs.update(0.05, {
-      players: [{ id: 'ada', position: new Vec3(8, 72, 10), alive: true, targetable: true }],
-    });
-    const hits = mobs.consumePlayerDamage();
-    expect(hits.some((hit) => hit.mobKind === 'mega_zombie' && hit.amount === MEGA_ZOMBIE_ATTACK_DAMAGE)).toBe(true);
+    const boss = mobs.spawn('mega_zombie', new Vec3(8, 72, 8), { force: true, bossArena: ARENA })!;
+    const players = [{ id: 'ada', position: new Vec3(8, 72, 10), alive: true, targetable: true }];
+    for (let tick = 0; tick <= 25; tick++) {
+      mobs.update(0.05, { players });
+      const hits = mobs.consumePlayerDamage();
+      expect(hits.length).toBe(tick % 25 === 0 ? 1 : 0);
+      if (hits.length) expect(hits[0]).toMatchObject({ mobKind: 'mega_zombie', amount: MEGA_ZOMBIE_ATTACK_DAMAGE });
+      expect(boss.boss?.strikes).toBe(tick < 25 ? 1 : 2);
+    }
     mobs.dispose();
   });
 });

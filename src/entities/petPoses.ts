@@ -30,31 +30,11 @@ function applyLegacyPivot(part: EntityVisual, pivot: LegacyVector, rotation: Leg
   part.rotation.z = euler[2];
 }
 
-function offsetLegacyPivot(part: EntityVisual, offset: LegacyVector, rotation?: LegacyVector): void {
-  const base: LegacyVector = [
-    numberData(part, 'baseLegacyPivotX', 0),
-    numberData(part, 'baseLegacyPivotY', 0),
-    numberData(part, 'baseLegacyPivotZ', 0),
-  ];
-  const pivot: LegacyVector = [base[0] + offset[0], base[1] + offset[1], base[2] + offset[2]];
-  const position = legacyRotationPointToWorld(pivot);
-  part.position.x = position[0];
-  part.position.y = position[1];
-  part.position.z = position[2];
-  if (rotation) {
-    const euler = legacyRotationToThree(rotation);
-    part.rotation.x = euler[0];
-    part.rotation.y = euler[1];
-    part.rotation.z = euler[2];
-  }
-}
-
-/** Vanilla ModelWolf wild tail pitch. Keeps the 8px tail behind the rump. */
-export const WOLF_TAIL_WILD_PITCH = Math.PI / 5;
+export const WOLF_TAIL_WILD_PITCH = 0.85;
 /** Vanilla ModelWolf angry tail pitch; lateral wag is suppressed. */
 export const WOLF_TAIL_ANGRY_PITCH = 1.5393804;
-export const WOLF_TAIL_STANDING_PIVOT: LegacyVector = [-1, 12, 8];
-export const WOLF_TAIL_SITTING_PIVOT: LegacyVector = [-1, 21, 6];
+export const WOLF_TAIL_STANDING_PIVOT: LegacyVector = [0, 13, 6.5];
+export const WOLF_TAIL_SITTING_PIVOT: LegacyVector = [0, 21, 5];
 
 export interface WolfTailPoseState {
   readonly sitting?: boolean;
@@ -88,8 +68,8 @@ export function wolfTailLegacyRotation(state: WolfTailPoseState): LegacyVector {
   const wagAmplitude = Math.min(0.18, Math.max(0, state.locomotionSpeed) * 0.07);
   const wag = state.angry === true
     ? 0
-    : Math.cos(state.walkPhase * 0.6662) * wagAmplitude;
-  return [pitch, 0, wag];
+    : Math.cos(state.walkPhase * 0.8) * wagAmplitude;
+  return [state.sitting ? Math.max(1.48, pitch) : pitch, 0, wag];
 }
 
 export function applyWolfVisualPose(
@@ -115,24 +95,31 @@ export function applyWolfVisualPose(
   });
 
   if (sitting) {
-    if (mane) applyLegacyPivot(mane, [-1, 16, -3], [(Math.PI * 2) / 5, 0, 0]);
-    if (body) applyLegacyPivot(body, [0, 18, 0], [Math.PI / 4, 0, 0]);
+    if (head) applyLegacyPivot(head, [0, 11.6, -5], [0, 0, 0]);
+    if (mane) applyLegacyPivot(mane, [0, 14.8, -2.6], [1.12, 0, 0]);
+    if (body) applyLegacyPivot(body, [0, 18.2, 1], [0.83, 0, 0]);
     if (tail) applyLegacyPivot(tail, WOLF_TAIL_SITTING_PIVOT, tailRotation);
-    const legs = model.legs;
-    if (legs[0]) applyLegacyPivot(legs[0], [-2.5, 22, 2], [(Math.PI * 3) / 2, 0, 0]);
-    if (legs[1]) applyLegacyPivot(legs[1], [0.5, 22, 2], [(Math.PI * 3) / 2, 0, 0]);
-    if (legs[2]) applyLegacyPivot(legs[2], [-2.49, 17, -4], [5.811947, 0, 0]);
-    if (legs[3]) applyLegacyPivot(legs[3], [0.51, 17, -4], [5.811947, 0, 0]);
+    model.legs.forEach((leg, i) => {
+      const side = i % 2 ? 1 : -1;
+      if (i < 2) applyLegacyPivot(leg, [side * 2.45, 22.55, 4.7], [-Math.PI / 2, 0, 0]);
+      else applyLegacyPivot(leg, [side * 1.8, 17, -4.25], [0, 0, 0]);
+    });
     return;
   }
 
-  const swing = Math.sin(walkPhase) * Math.min(0.65, locomotionSpeed * 0.22);
+  const stride = Math.min(1, locomotionSpeed / 2);
+  const swing = Math.sin(walkPhase) * stride * 0.36;
+  const lift = Math.cos(walkPhase) * stride * 0.045;
   model.legs.forEach((leg, index) => {
-    leg.rotation.x = numberData(leg, 'baseRotationX', 0)
-      + swing * (model.legSwingSigns[index] ?? (index % 2 === 0 ? 1 : -1));
+    const sign = model.legSwingSigns[index]!;
+    leg.rotation.x = swing * sign;
+    leg.position.y += Math.max(0, sign * lift);
   });
+  if (head) {
+    head.rotation.z = swing * 0.12;
+    head.position.y += Math.sin(walkPhase * 2) * stride * 0.018;
+  }
   if (tail) applyLegacyPivot(tail, WOLF_TAIL_STANDING_PIVOT, tailRotation);
-  void head;
 }
 
 export function applyCatVisualPose(
@@ -140,48 +127,37 @@ export function applyCatVisualPose(
   sitting: boolean,
   walkPhase: number,
   locomotionSpeed: number,
+  age = 0,
 ): void {
   for (const part of model.parts.values()) resetPartToBase(part);
-  const body = model.parts.get('body');
-  const head = model.head;
-  const tail1 = model.tail ?? model.parts.get('tail1');
-  const tail2 = model.tail2 ?? model.parts.get('tail2');
-  const backLeft = model.parts.get('backLeftLeg') ?? model.legs[0];
-  const backRight = model.parts.get('backRightLeg') ?? model.legs[1];
-  const frontLeft = model.parts.get('frontLeftLeg') ?? model.legs[2];
-  const frontRight = model.parts.get('frontRightLeg') ?? model.legs[3];
-
+  const body = model.parts.get('body')!;
+  const head = model.head!;
+  const tail = model.tail!;
+  const tip = model.tail2!;
   if (sitting) {
-    if (body) offsetLegacyPivot(body, [0, -4, 5], [Math.PI / 4, 0, 0]);
-    if (head) offsetLegacyPivot(head, [0, -3.3, 1]);
-    if (tail1) offsetLegacyPivot(tail1, [0, 8, -2], [1.7278761, 0, 0]);
-    if (tail2) offsetLegacyPivot(tail2, [0, 2, -0.8], [2.670354, 0, 0]);
-    if (frontLeft) applyLegacyPivot(frontLeft, [1.2, 15.8, -7], [-0.15707964, 0, 0]);
-    if (frontRight) applyLegacyPivot(frontRight, [-1.2, 15.8, -7], [-0.15707964, 0, 0]);
-    // Vanilla ModelOcelot uses -PI/2 here. applyLegacyPivot already performs
-    // the Y-down -> Three.js rotation reflection, so pre-flipping this to +PI/2
-    // double-compensates and throws the haunches through/out of the sitting pose.
-    if (backLeft) applyLegacyPivot(backLeft, [1.1, 21, 1], [-Math.PI / 2, 0, 0]);
-    if (backRight) applyLegacyPivot(backRight, [-1.1, 21, 1], [-Math.PI / 2, 0, 0]);
+    applyLegacyPivot(body, [0, 17, -0.35], [0.66, 0, 0]);
+    applyLegacyPivot(head, [0, 10.4, -4.1], [0, 0, 0]);
+    applyLegacyPivot(tail, [0, 22.85, 4], [1.54, 0, -0.65]);
+    tip.rotation.x = -0.045;
+    tip.rotation.z = 0.8 + Math.sin(age * 1.6) * 0.12;
+    model.legs.forEach((leg, i) => {
+      const side = i % 2 ? -1 : 1;
+      if (i < 2) applyLegacyPivot(leg, [side * 1.9, 22.95, 4.55], [-Math.PI / 2, 0, 0]);
+      else applyLegacyPivot(leg, [side * 1.15, 18, -2.7], [0, 0, 0]);
+    });
     return;
   }
-
-  const swing = Math.sin(walkPhase) * Math.min(0.55, locomotionSpeed * 0.24);
-  model.legs.forEach((leg, index) => {
-    const sign = model.legSwingSigns[index] ?? (index % 2 === 0 ? 1 : -1);
-    const euler = legacyRotationToThree([swing * sign, 0, 0]);
-    leg.rotation.x = numberData(leg, 'baseRotationX', 0) + euler[0];
+  const stride = Math.min(1, locomotionSpeed / 2);
+  model.legs.forEach((leg, i) => {
+    const phase = walkPhase + (i < 2 ? 0.48 : 0);
+    const sign = model.legSwingSigns[i]!;
+    leg.rotation.x = Math.sin(phase) * stride * sign * 0.41;
+    leg.position.y += Math.max(0, Math.cos(phase) * sign) * stride * 0.035;
   });
-  // Vanilla ModelOcelot keeps tail1 at 0.9 and articulates tail2 around
-  // 1.7278761. Moving both segments by nearly the same delta makes the split
-  // tail look like two unrelated parallel rods instead of one two-joint tail.
-  // resetPartToBase() has already restored tail1, so only bend the second joint.
-  if (tail2) {
-    const bend = Math.cos(walkPhase * 0.7) * Math.min(0.16, locomotionSpeed * 0.09);
-    const euler = legacyRotationToThree([1.7278761 + bend, 0, 0]);
-    tail2.rotation.x = euler[0];
-    tail2.rotation.y = euler[1];
-    tail2.rotation.z = euler[2];
-  }
-  void tail1;
+  body.rotation.y = Math.sin(walkPhase) * stride * 0.045;
+  head.rotation.z = -body.rotation.y;
+  // The tip inherits the root motion and follows with a slight delay.
+  tail.rotation.z = Math.sin(age * 2) * 0.22;
+  tip.rotation.z = Math.sin(age * 2 - 0.8) * 0.28;
+  tip.rotation.x -= Math.sin(age * 1.6) * 0.14;
 }

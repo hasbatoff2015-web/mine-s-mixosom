@@ -12,15 +12,12 @@ export type CosmeticPetSelection = (typeof COSMETIC_PET_SELECTIONS)[number];
 export const COSMETIC_PET_KINDS = ['pet_bee', 'pet_creeper'] as const;
 export type CosmeticPetKind = (typeof COSMETIC_PET_KINDS)[number];
 
-/** Unscaled creeper rig, feet at world Y=0, top of the head at this height. */
-export const CREEPER_MODEL_HEIGHT = 1.625;
-/** Unscaled creeper body width (8 model units). */
-export const CREEPER_MODEL_WIDTH = 0.5;
-/**
- * Uniform rig scale. 1.625 × 0.49 = 0.79625, inside the 0.75–0.85 block target.
- * Applied every visual sync; a one-shot root scale is overwritten.
- */
-export const PET_CREEPER_MODEL_SCALE = 0.49;
+/** Cube side and foot height in blocks, shared by simulation and both rigs. */
+export const CREEPER_MODEL_WIDTH = 0.72;
+export const CREEPER_FOOT_HEIGHT = CREEPER_MODEL_WIDTH / 4;
+export const CREEPER_MODEL_HEIGHT = CREEPER_MODEL_WIDTH + CREEPER_FOOT_HEIGHT;
+export const CREEPER_EYE_HEIGHT = CREEPER_MODEL_HEIGHT - CREEPER_MODEL_WIDTH * 7.5 / 16;
+export const PET_CREEPER_MODEL_SCALE = 0.5;
 export const PET_CREEPER_HEIGHT = CREEPER_MODEL_HEIGHT * PET_CREEPER_MODEL_SCALE;
 export const PET_CREEPER_WIDTH = CREEPER_MODEL_WIDTH * PET_CREEPER_MODEL_SCALE;
 

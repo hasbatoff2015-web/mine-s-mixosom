@@ -59,6 +59,9 @@ describe('multiplayer creeper fuse', () => {
     const session = clientSession(world);
     applyEntitySnapshots(session, first);
     const clientCreeper = session.mobs.get('creep-1')!;
+    expect(clientCreeper.definition).toEqual(serverCreeper.definition);
+    expect(clientCreeper.definition).toMatchObject({ width: 0.72, eyeHeight: 0.5625 });
+    expect(clientCreeper.definition.height).toBeCloseTo(0.9);
     expect(clientCreeper.fuseSeconds).toBe(0.75);
     expect(session.mobs.get('zombie-1')?.fuseSeconds).toBe(0);
     session.mobs.interpolateVisuals(1);
@@ -78,6 +81,11 @@ describe('multiplayer creeper fuse', () => {
     expect(cleared?.fuse).toBe(0);
     applyEntitySnapshots(session, gameplay.snapshotsNear(origin));
     expect(clientCreeper.fuseSeconds).toBe(0);
+    session.mobs.interpolateVisuals(1);
+    session.mobs.tickRemoteVisuals(0.05);
+    session.mobs.interpolateVisuals(1);
+    expectCreeperScale(visual, 0.8);
+    session.mobs.tickRemoteVisuals(0.15);
     session.mobs.interpolateVisuals(1);
     expectCreeperScale(visual, 0);
     expect(visual.scale.toArray()).toEqual([1, 1, 1]);
