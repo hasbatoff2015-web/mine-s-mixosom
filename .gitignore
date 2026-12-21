@@ -10,10 +10,8 @@ Thumbs.db
 *.zip
 .qa-screens/
 
-# Local Minecraft Java reference audio (never commit / ship).
 .local/
 .scale-*/
-.local/minecraft-reference-audio/
 
 # Local production pack from `npm run pack:release`. Not a world save.
 /release/

@@ -1,4 +1,4 @@
-import { skinDescriptor, type MinecraftSkinDescriptor } from './builtinSkins';
+import { skinDescriptor, type PlayerSkinDescriptor } from './builtinSkins';
 
 /**
  * Store metadata for player skins.
@@ -252,7 +252,7 @@ export function orderedSkinIds(): readonly string[] {
 }
 
 /** Texture descriptors in store order. Throws if a classified id has no PNG descriptor. */
-export function orderedPlayerSkins(): readonly MinecraftSkinDescriptor[] {
+export function orderedPlayerSkins(): readonly PlayerSkinDescriptor[] {
   return ORDERED_IDS.map((skinId) => {
     const descriptor = skinDescriptor(skinId);
     if (!descriptor) throw new Error(`Skin ${skinId} is missing from the texture catalog.`);

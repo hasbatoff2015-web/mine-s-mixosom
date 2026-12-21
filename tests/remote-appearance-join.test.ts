@@ -10,7 +10,7 @@ import {
   takePendingAppearance,
 } from '../src/net/remoteAppearance';
 import { RemotePlayerView } from '../src/net/RemotePlayerView';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual } from '../src/rendering/player/PlayerVisual';
@@ -38,7 +38,7 @@ describe('remote appearance join without reconnect', () => {
   });
 
   it('applies a later appearance update to an existing remote visual', () => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);

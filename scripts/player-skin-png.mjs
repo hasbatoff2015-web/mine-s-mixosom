@@ -129,7 +129,7 @@ export function decodePlayerSkinPng(png, label = 'player-skin.png') {
     throw new PlayerSkinCatalogError(
       label,
       'The PNG is missing a valid IHDR header.',
-      'Re-export a modern Minecraft Java skin as a 64×64 PNG.',
+      'Re-export a modern skin as a 64×64 PNG.',
     );
   }
   const width = ihdr.data.readUInt32BE(0);

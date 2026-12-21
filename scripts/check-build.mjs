@@ -1,3 +1,4 @@
+import { checkPublicAssets } from './check-public-assets.mjs';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { extname, join, relative, sep } from 'node:path';
 
@@ -27,6 +28,7 @@ try {
   process.exit(1);
 }
 
+checkPublicAssets(rootPath);
 const total = files.reduce((sum, file) => sum + file.bytes, 0);
 const invalid = files.filter((file) => /[\s\u0400-\u04ff]/u.test(file.path));
 const hasIndex = files.some((file) => file.path === 'index.html');

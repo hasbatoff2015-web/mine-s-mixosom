@@ -3,7 +3,7 @@ import { BlockId, horizontalFacingNormal, type HorizontalFacing } from '../block
 import { ChunkMesher } from '../rendering/ChunkMesher';
 import { ItemVisualFactory } from '../rendering/ItemVisualFactory';
 import { TextureAtlas } from '../rendering/TextureAtlas';
-import { MinecraftSkinRegistry } from '../rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../rendering/player/PlayerSkin';
 import { PlayerSkinGeometryCache } from '../rendering/player/PlayerSkinGeometry';
 import { PlayerVisual } from '../rendering/player/PlayerVisual';
 import { DEFAULT_PLAYER_APPEARANCE } from '../player/appearance/PlayerAppearance';
@@ -38,11 +38,11 @@ export async function startBedQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLE
   const bedMaterial = new THREE.MeshBasicMaterial({ map: atlas.texture, side: THREE.DoubleSide });
   scene.add(new THREE.Mesh(meshed.opaque, bedMaterial));
   let player: PlayerVisual | undefined;
-  let skins: MinecraftSkinRegistry | undefined;
+  let skins: PlayerSkinRegistry | undefined;
   let geometries: PlayerSkinGeometryCache | undefined;
   let items: ItemVisualFactory | undefined;
   if (params.get('pose') === '1') {
-    skins = new MinecraftSkinRegistry();
+    skins = new PlayerSkinRegistry();
     geometries = new PlayerSkinGeometryCache();
     items = new ItemVisualFactory({ atlas });
     const model = params.get('model') === 'slim' ? 'slim' : 'classic';

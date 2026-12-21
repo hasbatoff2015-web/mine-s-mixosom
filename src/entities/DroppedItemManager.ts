@@ -19,7 +19,7 @@ import { resolveEntityHost } from './resolveEntityHost';
 
 export const DROPPED_ITEM_WIDTH = 0.28;
 export const DROPPED_ITEM_HEIGHT = 0.28;
-/** Minecraft 1.8-style ground spin: one radian per second. */
+/** ground spin: one radian per second. */
 export const DROPPED_ITEM_SPIN_RADIANS_PER_SECOND = 1;
 /** Vertical bob amplitude. The same amount is added as hover so the mesh stays above the ground. */
 export const DROPPED_ITEM_BOB_AMPLITUDE = 0.1;

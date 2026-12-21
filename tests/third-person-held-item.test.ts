@@ -8,7 +8,7 @@ import {
 } from '../src/items';
 import { isMoveItemsCalibratorPath } from '../src/dev/moveItemsRoute';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual } from '../src/rendering/player/PlayerVisual';
 import {
@@ -219,7 +219,7 @@ describe('third-person held item calibrator state', () => {
 
 describe('PlayerVisual third-person held calibration', () => {
   it('applies sword, tool and axe production poses then live overlay without mutating defaults', () => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);

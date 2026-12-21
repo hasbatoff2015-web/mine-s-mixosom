@@ -40,5 +40,5 @@ export function catTexturePath(variant: CatVariant): string {
 }
 
 export const WOLF_COLLAR_TEXTURE_PATH = 'entity/wolf/wolf_collar';
-/** Minecraft 1.9 default red dye. The collar sheet itself is white + alpha. */
+/** default red dye. The collar sheet itself is white + alpha. */
 export const WOLF_COLLAR_COLOR = 0xb02e26;

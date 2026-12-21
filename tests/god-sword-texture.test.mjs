@@ -1,10 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { decodeRgbaPng } from '../scripts/png-rgba.mjs';
 
-const IRON = 'assets/minecraft/textures/items/iron_sword.png';
-const STICK = 'assets/minecraft/textures/items/stick.png';
+const IRON = 'public/textures/item/iron_sword.png';
+const STICK = 'public/textures/item/stick.png';
 const TITANIUM = 'public/textures/item/titanium_sword.png';
 const GOD = 'public/textures/item/god_sword.png';
 
@@ -97,16 +96,5 @@ describe('God Sword texture', () => {
     const titaniumMean = titaniumMetal.reduce((sum, value) => sum + value, 0) / titaniumMetal.length;
     expect(godMean).toBeGreaterThan(titaniumMean * 0.28);
     expect(godMean).toBeLessThan(titaniumMean * 0.85);
-  });
-
-  it('matches a second run of the generator', async () => {
-    const before = await readFile(GOD);
-    const titaniumBefore = await readFile(TITANIUM);
-    const rubyBefore = await readFile('public/textures/item/ruby_sword.png');
-    execFileSync('python3', ['scripts/generate-tier-assets.py', '--check', '--god-sword-only'], { stdio: 'pipe' });
-    execFileSync('python3', ['scripts/generate-tier-assets.py', '--god-sword-only'], { stdio: 'pipe' });
-    expect(await readFile(GOD)).toEqual(before);
-    expect(await readFile(TITANIUM)).toEqual(titaniumBefore);
-    expect(await readFile('public/textures/item/ruby_sword.png')).toEqual(rubyBefore);
   });
 });

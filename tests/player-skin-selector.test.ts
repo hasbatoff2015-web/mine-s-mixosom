@@ -12,7 +12,7 @@ import { PlayerSkinSelectorSession } from '../src/player/appearance/PlayerSkinSe
 import {
   PRODUCTION_PLAYER_SKINS,
   QA_PLAYER_SKIN_ID,
-  BUILTIN_MINECRAFT_SKINS,
+  BUILTIN_PLAYER_SKINS,
   skinDescriptor,
 } from '../src/player/appearance/builtinSkins';
 import { BUYER_NPC_SKIN_ID } from '../shared/buyers';
@@ -90,7 +90,7 @@ describe('player skin selector', () => {
   ])('falls back to the free starter for retired id %s', (removedSkinId) => {
     expect(skinDescriptor(removedSkinId)).toBeUndefined();
     expect(PRODUCTION_PLAYER_SKINS.some((skin) => skin.id === removedSkinId)).toBe(false);
-    expect(BUILTIN_MINECRAFT_SKINS.some((skin) => skin.id === removedSkinId)).toBe(false);
+    expect(BUILTIN_PLAYER_SKINS.some((skin) => skin.id === removedSkinId)).toBe(false);
     const storedRemoved = memoryStorage({
       [PLAYER_APPEARANCE_STORAGE_KEY]: JSON.stringify({
         skinId: removedSkinId,
@@ -123,7 +123,7 @@ describe('player skin selector', () => {
     expect(classic + slim).toBe(playerPngs.length);
     expect(classic).toBeGreaterThan(0);
     expect(slim).toBeGreaterThan(0);
-    expect(BUILTIN_MINECRAFT_SKINS).toHaveLength(playerPngs.length + 2);
+    expect(BUILTIN_PLAYER_SKINS).toHaveLength(playerPngs.length + 2);
     const discovered = skinDescriptor('14fcedd090af47a4');
     expect(discovered?.defaultModel).toBe('slim');
     expect(playerPngs).toContain('14fcedd090af47a4.png');
@@ -208,7 +208,7 @@ describe('player skin selector', () => {
       texturePath: 'player/skins/buyer_merchant',
       defaultModel: 'classic',
     });
-    expect(BUILTIN_MINECRAFT_SKINS.some((skin) => skin.id === BUYER_NPC_SKIN_ID)).toBe(true);
+    expect(BUILTIN_PLAYER_SKINS.some((skin) => skin.id === BUYER_NPC_SKIN_ID)).toBe(true);
     expect(PRODUCTION_PLAYER_SKINS.some((skin) => skin.id === BUYER_NPC_SKIN_ID)).toBe(false);
     expect(buyerNpcSource).toContain('skinId: BUYER_NPC_SKIN_ID');
     expect(gameSource).toContain("skinId: 'buyer_merchant'");

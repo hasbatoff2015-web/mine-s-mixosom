@@ -26,7 +26,7 @@ export function projectLocalPoint(
 }
 
 export const REFERENCE_F2_IRON_PICKAXE = Object.freeze({
-  minecraftVersion: '1.21.8',
+  referenceVersion: '1.21.8',
   capture: 'F2 framebuffer, no window chrome',
   framebufferWidth: 2048,
   framebufferHeight: 1152,

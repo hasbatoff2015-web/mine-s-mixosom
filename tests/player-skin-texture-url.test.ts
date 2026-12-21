@@ -4,12 +4,12 @@ import { resolve } from 'node:path';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TextureAtlas } from '../src/rendering/TextureAtlas';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
-import { BUILTIN_MINECRAFT_SKINS, QA_PLAYER_SKIN_ID, skinDescriptor } from '../src/player/appearance/builtinSkins';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
+import { BUILTIN_PLAYER_SKINS, QA_PLAYER_SKIN_ID, skinDescriptor } from '../src/player/appearance/builtinSkins';
 import { BUYER_NPC_SKIN_ID } from '../shared/buyers';
 import { createPlayerAppearance } from '../src/player/appearance/PlayerAppearance';
 import playerSkinContentHashes from 'virtual:player-skin-content-hashes';
-import minecraftSkinSource from '../src/rendering/player/MinecraftSkin.ts?raw';
+import playerSkinSource from '../src/rendering/player/PlayerSkin.ts?raw';
 import gameUiSource from '../src/ui/GameUI.ts?raw';
 import buyerNpcSource from '../src/net/BuyerNpcView.ts?raw';
 import gameSource from '../src/core/Game.ts?raw';
@@ -60,14 +60,14 @@ describe('player skin texture URLs', () => {
   });
 
   it('covers every public player/skins PNG with a matching content-hash query', () => {
-    const qa = BUILTIN_MINECRAFT_SKINS.find((skin) => skin.id === QA_PLAYER_SKIN_ID);
+    const qa = BUILTIN_PLAYER_SKINS.find((skin) => skin.id === QA_PLAYER_SKIN_ID);
     expect(qa?.texturePath).toBe('entity/player_uv_test');
     expect(TextureAtlas.url(qa!.texturePath)).toBe(
       `${import.meta.env.BASE_URL}textures/entity/player_uv_test.png`,
     );
 
-    const hashed = BUILTIN_MINECRAFT_SKINS.filter((skin) => skin.texturePath.startsWith('player/skins/'));
-    expect(hashed.length).toBe(BUILTIN_MINECRAFT_SKINS.length - 1);
+    const hashed = BUILTIN_PLAYER_SKINS.filter((skin) => skin.texturePath.startsWith('player/skins/'));
+    expect(hashed.length).toBe(BUILTIN_PLAYER_SKINS.length - 1);
     for (const skin of hashed) {
       expect(TextureAtlas.url(skin.texturePath)).toBe(
         `${import.meta.env.BASE_URL}textures/${skin.texturePath}.png${playerSkinHashQuery(skin.texturePath)}`,
@@ -76,7 +76,7 @@ describe('player skin texture URLs', () => {
   });
 
   it('loads registry skins and selector thumbs through TextureAtlas.url', () => {
-    expect(minecraftSkinSource).toContain('TextureAtlas.url(descriptor.texturePath)');
+    expect(playerSkinSource).toContain('TextureAtlas.url(descriptor.texturePath)');
     expect(gameUiSource).toContain('TextureAtlas.url(`player/skins/${skinId}`)');
   });
 
@@ -98,7 +98,7 @@ describe('player skin texture URLs', () => {
       return new THREE.Texture();
     });
 
-    const registry = new MinecraftSkinRegistry();
+    const registry = new PlayerSkinRegistry();
     const handle = registry.acquire(BUYER_NPC_SKIN_ID);
     expect(handle.skinId).toBe('buyer_merchant');
     expect(handle.skinId).not.toBe('astra_06');
@@ -119,7 +119,7 @@ describe('player skin texture URLs', () => {
       loads.push(url);
       return new THREE.Texture();
     });
-    const registry = new MinecraftSkinRegistry();
+    const registry = new PlayerSkinRegistry();
     const removed = registry.acquire('10126ef69e2cdfdf');
     expect(removed.skinId).toBe('astra_06');
     expect(loads).toEqual([TextureAtlas.url('player/skins/astra_06')]);

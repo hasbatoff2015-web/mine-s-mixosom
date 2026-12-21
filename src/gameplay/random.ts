@@ -110,7 +110,7 @@ export function dropScatterVelocity(
 }
 
 /**
- * Minecraft-like origin jitter around a death/block drop point.
+ * origin jitter around a death/block drop point.
  * Scale 1 spans ~0.5 blocks horizontally; death uses `DEATH_DROP_SCATTER_MULTIPLIER`.
  */
 export function dropScatterOrigin(

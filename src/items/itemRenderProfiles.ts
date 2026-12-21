@@ -12,7 +12,7 @@ export type RenderVector = readonly [x: number, y: number, z: number];
  */
 export type ItemHeldMeshKind = 'block_cube' | 'generated' | 'special_model';
 
-/** Canonical oak door item sprite (`assets/minecraft/textures/items/door_wood.png`). */
+/** Canonical oak door item sprite. */
 export const OAK_DOOR_HELD_TEXTURE = 'item/oak_door';
 
 export interface ItemViewTransform {
@@ -166,7 +166,7 @@ export function thirdPersonItemPose(itemOrId: string | ItemDefinition): ItemView
 }
 
 /**
- * Vanilla 1.21.8 Faithful is textures-only. Item JSON parents:
+ * Item display parents:
  * lever/ladder/door → `item/generated`; button/plate → block inventory cuboid;
  * ordinary blocks → cube. Torch remains generated even though the placed
  * block is a world cuboid.

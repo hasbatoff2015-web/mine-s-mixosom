@@ -1,10 +1,7 @@
 /**
  * Crimson Relic event-chest atlas.
  *
- * Recolours an existing chest entity sheet in place so UV islands, canvas
- * size and the alpha mask stay 1:1 with the source. The Windows-only
- * `event_chest.png` asset is not in this repo; `scripts/event-chest-source.png`
- * is the checked-in UV/alpha source (vanilla/Faithful 128×128 chest layout).
+ * Uses the checked-in 128px chest UV layout.
  */
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -12,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { decodeRgbaPng, encodeRgbaPng } from './png-rgba.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const WINDOWS_SOURCE = 'E:/Games/Minecraft123/assets/minecraft/textures/entity/chest/event_chest.png';
 const sourcePath = join(root, 'scripts/event-chest-source.png');
 const fallbackSource = join(root, 'public/textures/entity/chest/normal.png');
 const outEntity = join(root, 'public/textures/entity/chest/event.png');
@@ -275,7 +271,6 @@ export function eventLatchBounds(img) {
 
 export async function loadEventChestSource() {
   const candidates = [
-    { path: WINDOWS_SOURCE, kind: 'windows-canonical' },
     { path: sourcePath, kind: 'repo-surrogate' },
     { path: fallbackSource, kind: 'normal-fallback' },
   ];

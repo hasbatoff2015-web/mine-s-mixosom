@@ -3,10 +3,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  BUILTIN_MINECRAFT_SKINS,
+  BUILTIN_PLAYER_SKINS,
   PRODUCTION_PLAYER_SKINS,
   skinHasTranslucentOuterLayer,
-} from '../src/rendering/player/MinecraftSkin';
+} from '../src/rendering/player/PlayerSkin';
 import { playerSkinLayerMasks, readPlayerSkinPng } from '../scripts/player-skin-png.mjs';
 import { scanProductionPlayerSkins } from '../scripts/validate-player-skin-alpha.mjs';
 
@@ -19,8 +19,8 @@ function pngDimensions(path) {
 describe('bundled player skin assets', () => {
   it('keeps every skins-folder PNG plus the QA sheet at exact Java 64x64 dimensions', () => {
     const folderCount = readdirSync('public/textures/player/skins').filter((name) => name.endsWith('.png')).length;
-    expect(BUILTIN_MINECRAFT_SKINS).toHaveLength(folderCount + 1);
-    for (const skin of BUILTIN_MINECRAFT_SKINS) {
+    expect(BUILTIN_PLAYER_SKINS).toHaveLength(folderCount + 1);
+    for (const skin of BUILTIN_PLAYER_SKINS) {
       const path = resolve('public', 'textures', `${skin.texturePath}.png`);
       expect(pngDimensions(path), skin.id).toEqual([64, 64]);
       expect(skin.texturePath).not.toMatch(/[\s\\]/);
@@ -28,7 +28,7 @@ describe('bundled player skin assets', () => {
   });
 
   it('covers every base face even when all outer layers are hidden', () => {
-    for (const skin of BUILTIN_MINECRAFT_SKINS) {
+    for (const skin of BUILTIN_PLAYER_SKINS) {
       const { alpha } = readPlayerSkinPng(resolve('public', 'textures', `${skin.texturePath}.png`));
       const { base } = playerSkinLayerMasks(skin.defaultModel);
       const missing = [...base].filter((pixel) => alpha[pixel] < 255 * 0.01);

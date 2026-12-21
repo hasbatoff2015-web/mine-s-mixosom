@@ -5,7 +5,7 @@ import { EmoteSession } from '../src/gameplay/emoteSession';
 import { PlayerVisualAnimator } from '../src/rendering/player/PlayerVisualAnimator';
 import { createEmotePose, emotePoseAtRest, writeEmotePose } from '../src/rendering/player/emotePose';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { PlayerArmorGeometryCache, PlayerArmorMaterialCache } from '../src/rendering/player/PlayerArmorVisual';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual, type PlayerVisualFrameState } from '../src/rendering/player/PlayerVisual';
@@ -179,7 +179,7 @@ describe('emote playback', () => {
 
 describe('emote presentation on the player model', () => {
   it('hides the held item for the emote and keeps armor parented to the body', () => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const materials = new PlayerArmorMaterialCache();

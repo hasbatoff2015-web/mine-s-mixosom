@@ -263,9 +263,7 @@ describe('render-only rail surfaces', () => {
     expect(getBlockDefinition(BlockId.Rail).textures.corner).toBe('block/rail_corner');
     const mesherSource = readFileSync(new URL('../src/rendering/ChunkMesher.ts', import.meta.url), 'utf8');
     const factorySource = readFileSync(new URL('../src/rendering/ItemVisualFactory.ts', import.meta.url), 'utf8');
-    const importerSource = readFileSync(new URL('../scripts/import-assets.mjs', import.meta.url), 'utf8');
     expect(mesherSource).not.toContain('railLocalBoxes');
     expect(factorySource).not.toContain('railLocalBoxes');
-    expect(importerSource).toContain("'blocks/rail_normal_turned.png': 'block/rail_corner.png'");
   });
 });

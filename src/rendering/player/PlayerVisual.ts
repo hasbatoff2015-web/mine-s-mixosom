@@ -14,9 +14,9 @@ import {
   type PlayerSkinLayers,
 } from '../../player/appearance/PlayerAppearance';
 import {
-  MinecraftSkinRegistry,
+  PlayerSkinRegistry,
   type SkinTextureHandle,
-} from './MinecraftSkin';
+} from './PlayerSkin';
 import { useCentroidUVs } from '../TexturedCuboid';
 import { setEnchantGlint } from '../EnchantedGlint';
 import { ItemVisualFactory } from '../ItemVisualFactory';
@@ -154,7 +154,7 @@ export class PlayerVisual {
   private readonly ownedArmorResources?: PlayerArmorResources;
 
   constructor(
-    private readonly skins: MinecraftSkinRegistry,
+    private readonly skins: PlayerSkinRegistry,
     private readonly geometries: PlayerSkinGeometryCache,
     private readonly itemVisuals: ItemVisualFactory,
     appearance: PlayerAppearance,

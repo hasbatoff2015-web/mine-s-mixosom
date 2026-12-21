@@ -41,7 +41,7 @@ function plane(
 }
 
 /**
- * Minecraft-style fire: 4 vertical planes on the cell edges and 2 inner
+ * fire: 4 vertical planes on the cell edges and 2 inner
  * diagonals as an X. Tops taper inward so the silhouette reads as flames,
  * not a cube.
  */

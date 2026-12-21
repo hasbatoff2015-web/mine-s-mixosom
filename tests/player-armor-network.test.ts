@@ -7,7 +7,7 @@ import { RemotePlayerView } from '../src/net/RemotePlayerView';
 import { PlayerController } from '../src/player/PlayerController';
 import { DEFAULT_PLAYER_APPEARANCE } from '../src/player/appearance/PlayerAppearance';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual } from '../src/rendering/player/PlayerVisual';
 import { getArmorPoints } from '../src/survival';
@@ -74,7 +74,7 @@ describe('authoritative player armor equipment snapshots', () => {
   it('applies equip, unequip, and death to one existing remote visual without stale pieces', () => {
     const playerA = serverPlayer('A');
     equip(playerA, RUBY_SET);
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);

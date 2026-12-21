@@ -1,4 +1,4 @@
-/** Logical Minecraft Java container metrics (not CSS pixels). */
+/** Logical container metrics (not CSS pixels). */
 export const MC_SLOT_PITCH = 18;
 export const MC_SLOT_ITEM = 16;
 export const MC_CONTAINER_WIDTH = 176;

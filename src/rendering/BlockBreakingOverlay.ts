@@ -35,7 +35,7 @@ export interface BreakingOverlaySnapshot {
 }
 
 /**
- * Minecraft Java mapping:
+ * mapping:
  * progress in (0, 1) → floor(progress * 10) clamped to 0..9.
  * progress <= 0 or >= 1 → overlay hidden (not yet mining / already broken).
  */

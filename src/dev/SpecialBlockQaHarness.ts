@@ -7,7 +7,7 @@ import { toggleDoorState } from '../gameplay/useInteraction';
 import { DEFAULT_PLAYER_APPEARANCE } from '../player/appearance/PlayerAppearance';
 import { ItemVisualFactory } from '../rendering/ItemVisualFactory';
 import { TextureAtlas } from '../rendering/TextureAtlas';
-import { MinecraftSkinRegistry } from '../rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../rendering/player/PlayerSkin';
 import { PlayerSkinGeometryCache } from '../rendering/player/PlayerSkinGeometry';
 import { PlayerVisual } from '../rendering/player/PlayerVisual';
 import { applySeatVisualRoot, MINECART_RIDER_GAMEPLAY_Y } from '../rendering/player/seatVisual';
@@ -457,7 +457,7 @@ torso upright · hip 90° · straight legs forward · pelvis toward rear wall</d
   carts = new MinecartManager(entityHost, world);
   cart = carts.spawn(8, 40, 8);
   if (cart) cart.alongSpeed = 0;
-  const skins = new MinecraftSkinRegistry();
+  const skins = new PlayerSkinRegistry();
   const geometries = new PlayerSkinGeometryCache();
   player = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
   player.animator.reset(0);

@@ -15,14 +15,6 @@ ENTITY = ROOT / "public" / "textures" / "entity"
 ITEM = ROOT / "public" / "textures" / "item"
 # Original supplied art. Names are stable; the script never looks up machine UUIDs.
 NETHER_SRC = ROOT / "assets" / "nether-src"
-# Older one-off sources used when those files are present. Not required for the five biome textures.
-LEGACY = Path("/home/ubuntu/.cursor/projects/workspace/assets")
-ORE = LEGACY / "60d87732-f20b-4ce6-8179-708ac12f47e4.png"
-CAP = LEGACY / "c1391751-dd25-43ad-bb72-b95a44e99aad.png"
-STEM = LEGACY / "a5433190-9b02-4db8-8e18-7b3fec1bab61.png"
-FLOWER = LEGACY / "d054c8ef-c008-41fb-bdc4-7b78e0eb6251.png"
-SHARD = LEGACY / "e718f4ce-2436-42c0-aab6-1285409bf958.png"
-
 # Supplied art is only resized onto the 32px atlas tile. Colors are not edited.
 SUPPLIED_TILES = (
     ("soul_sand.png", "soul_sand.png"),
@@ -274,28 +266,6 @@ def main() -> None:
     write_png(ENTITY / "nether_skeleton.png", 64, 32, sheet)
     for src_name, dest_name in SUPPLIED_TILES:
         write_supplied_tile(src_name, dest_name)
-
-    supplied = (
-        (ORE, BLOCK / "mythril_ore.png"),
-        (CAP, BLOCK / "nether_mushroom_cap.png"),
-        (STEM, BLOCK / "nether_mushroom_stem.png"),
-    )
-    for src, dest in supplied:
-        if not src.is_file():
-            continue
-        w, h, pixels = read_png(src)
-        write_png(dest, 32, 32, box_down(w, h, pixels, 32))
-
-    if FLOWER.is_file():
-        fw, fh, flower = read_png(FLOWER)
-        write_png(ITEM / "enchantment_flower.png", 32, 32, box_down(fw, fh, flower, 32))
-        write_png(BLOCK / "enchantment_flower.png", 32, 32, box_down(fw, fh, flower, 32))
-        rw, rh, root = crop_bottom(fw, fh, flower, 0.42)
-        write_png(BLOCK / "enchantment_flower_root.png", 32, 32, box_down(rw, rh, root, 32))
-
-    if SHARD.is_file():
-        sw, sh, shard = read_png(SHARD)
-        write_png(ITEM / "enchantment_shard.png", 32, 32, box_down(sw, sh, shard, 32))
 
     print("nether textures written")
 

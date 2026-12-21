@@ -12,9 +12,9 @@ import {
   type PlayerAppearance,
 } from '../player/appearance/PlayerAppearance';
 import {
-  MinecraftSkinRegistry,
+  PlayerSkinRegistry,
   type SkinTextureHandle,
-} from './player/MinecraftSkin';
+} from './player/PlayerSkin';
 import { setEnchantGlint } from './EnchantedGlint';
 import { applyItemViewTransform, ItemVisualFactory } from './ItemVisualFactory';
 import {
@@ -86,7 +86,7 @@ export class FirstPersonRenderer {
   private readonly itemHolder = new THREE.Group();
   private readonly armMesh: THREE.Mesh;
   private readonly armOuterMesh: THREE.Mesh;
-  private readonly skins: MinecraftSkinRegistry;
+  private readonly skins: PlayerSkinRegistry;
   private readonly skinGeometries: PlayerSkinGeometryCache;
   private readonly ownsSkinRegistry: boolean;
   private readonly ownsSkinGeometries: boolean;
@@ -121,7 +121,7 @@ export class FirstPersonRenderer {
     options: {
       readonly qaOverride?: HeldItemQaOverride;
       readonly freezeIdleMotion?: boolean;
-      readonly skinRegistry?: MinecraftSkinRegistry;
+      readonly skinRegistry?: PlayerSkinRegistry;
       readonly skinGeometries?: PlayerSkinGeometryCache;
       readonly appearance?: PlayerAppearance;
       readonly onSwing?: () => void;
@@ -139,7 +139,7 @@ export class FirstPersonRenderer {
     this.root.add(this.armPivot, this.itemHolder);
     this.ownsSkinRegistry = options.skinRegistry === undefined;
     this.ownsSkinGeometries = options.skinGeometries === undefined;
-    this.skins = options.skinRegistry ?? new MinecraftSkinRegistry();
+    this.skins = options.skinRegistry ?? new PlayerSkinRegistry();
     this.skinGeometries = options.skinGeometries ?? new PlayerSkinGeometryCache();
     this.appearance = createPlayerAppearance(options.appearance ?? DEFAULT_PLAYER_APPEARANCE);
     this.skinHandle = this.skins.acquire(this.appearance.skinId);

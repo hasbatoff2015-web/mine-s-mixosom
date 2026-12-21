@@ -4,7 +4,7 @@ import {
   type PlayerAppearance,
 } from '../../player/appearance/PlayerAppearance';
 import { ItemVisualFactory } from '../ItemVisualFactory';
-import { MinecraftSkinRegistry } from './MinecraftSkin';
+import { PlayerSkinRegistry } from './PlayerSkin';
 import { PlayerSkinGeometryCache } from './PlayerSkinGeometry';
 import { PlayerVisual } from './PlayerVisual';
 import type { PlayerArmorResources } from './PlayerArmorVisual';
@@ -50,7 +50,7 @@ export class PreviewRotation {
 
 export interface PlayerAppearancePreviewOptions {
   readonly canvas: HTMLCanvasElement;
-  readonly skins: MinecraftSkinRegistry;
+  readonly skins: PlayerSkinRegistry;
   readonly geometries: PlayerSkinGeometryCache;
   readonly items: ItemVisualFactory;
   readonly appearance: PlayerAppearance;

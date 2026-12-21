@@ -9,7 +9,7 @@ export interface HungerHudState {
   readonly icons: readonly HungerHudIcon[];
 }
 
-/** 10 presentation-only drumsticks from the canonical 0–20 hunger value. */
+/** 10 presentation-only steaks from the canonical 0–20 hunger value. */
 export function hungerHudIcons(hunger: number): HungerHudState {
   const points = Math.floor(clamp(Number.isFinite(hunger) ? hunger : 0, 0, 20));
   const icons: HungerHudIcon[] = [];
