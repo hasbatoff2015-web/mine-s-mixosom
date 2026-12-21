@@ -7512,7 +7512,7 @@ textarea,
   content: '';
   position: absolute;
   inset: -45%;
-  background: repeating-conic-gradient(from 0deg, #ffe58b 0deg 4deg, transparent 5deg 24deg);
+  background: repeating-conic-gradient(from 0deg, #ffb447 0deg 4deg, transparent 5deg 24deg);
   mask: radial-gradient(transparent 0 20%, #000 40% 55%, transparent 72%);
   opacity: 0.95;
 }
@@ -7522,7 +7522,7 @@ textarea,
   position: absolute;
   inset: -130%;
   z-index: -1;
-  background: radial-gradient(circle, rgba(255, 245, 145, 0.38) 0%, rgba(255, 187, 64, 0.12) 28%, transparent 58%);
+  background: radial-gradient(circle, rgba(255, 178, 69, 0.38) 0%, rgba(255, 76, 24, 0.12) 28%, transparent 58%);
 }
 
 #totem-flash img {
@@ -7530,7 +7530,7 @@ textarea,
   height: 78%;
   object-fit: contain;
   image-rendering: pixelated;
-  filter: drop-shadow(0 0 24px #fff0a0) drop-shadow(0 0 48px #ffad38);
+  filter: drop-shadow(0 0 24px #fff0a0) drop-shadow(0 0 48px #ff6818);
 }
 
 #totem-flash span {
@@ -7541,11 +7541,11 @@ textarea,
   height: 10px;
   border-radius: 50%;
   background: #fff5a0;
-  box-shadow: 0 0 12px 4px #ffbd4b;
+  box-shadow: 0 0 12px 4px #ff8b23;
   opacity: 0;
 }
 
-#totem-flash span:nth-of-type(3n) { background: #a8ffbc; box-shadow: 0 0 12px 4px #62e7a3; }
+#totem-flash span:nth-of-type(3n) { background: #ff7024; box-shadow: 0 0 12px 4px #ff3918; }
 #totem-flash.active span { animation: totem-spark 1.25s ease-out both; }
 #totem-flash.active { animation: totem-activate 1.7s ease-out both; }
 

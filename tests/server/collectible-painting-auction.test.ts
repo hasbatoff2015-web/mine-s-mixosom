@@ -40,9 +40,9 @@ describe('collectible paintings on the auction house', () => {
     expect(created.listing?.item.count).toBe(1);
     expect(created.listing?.price).toBe(AUCTION_MIN_PRICE);
     expect(seller.getSlot(0)).toBeNull();
-    expect(auction.toNetworkListing(created.listing!).itemName).toBe('Коллекционная картина #7');
-    expect(listingMatchesSearch(created.listing!, 'коллекционная картина #7')).toBe(true);
-    expect(listingMatchesSearch(created.listing!, 'collectible painting #7')).toBe(true);
+    expect(auction.toNetworkListing(created.listing!).itemName).toBe('Коллекционная картина #6');
+    expect(listingMatchesSearch(created.listing!, 'коллекционная картина #6')).toBe(true);
+    expect(listingMatchesSearch(created.listing!, 'collectible painting #6')).toBe(true);
     expect(listingMatchesSearch(created.listing!, 'солнечная')).toBe(false);
     expect(listingMatchesSearch(created.listing!, 'муся')).toBe(false);
 
@@ -50,8 +50,8 @@ describe('collectible paintings on the auction house', () => {
     const bought = auction.buyListing('buyer', 'Bob', buyer, created.listing!.listingId);
     expect(bought.ok).toBe(true);
     expect(buyer.getSlot(0)).toEqual(createItemStack(ItemId.Painting18LynxRabbit));
-    expect(auction.historyRows('seller')[0]?.title).toContain('Коллекционная картина #7');
-    expect(auction.historyRows('buyer')[0]?.title).toContain('Коллекционная картина #7');
+    expect(auction.historyRows('seller')[0]?.title).toContain('Коллекционная картина #6');
+    expect(auction.historyRows('buyer')[0]?.title).toContain('Коллекционная картина #6');
 
     seller.setSlot(1, createItemStack(ItemId.Painting18LynxRabbit));
     const listed = syncAuction(auction.createListing('seller', 'Ada', seller, 1, 1, 50));

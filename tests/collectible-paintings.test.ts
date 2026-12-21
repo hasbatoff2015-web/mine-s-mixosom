@@ -198,7 +198,7 @@ function playerNear(x: number, y: number, z: number, gamemode: 'survival' | 'cre
 }
 
 describe('collectible painting items', () => {
-  it('registers one unique resource items and one generic block', () => {
+  it('registers one unique resource item and one generic block', () => {
     expect(COLLECTIBLE_PAINTING_IDS).toHaveLength(1);
     expect(new Set(COLLECTIBLE_PAINTING_IDS).size).toBe(1);
     expect(BlockId.CollectiblePainting).toBe(170);

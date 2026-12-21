@@ -315,7 +315,7 @@ describe('stage 3A item identity', () => {
     expect(minted).toBeUndefined();
     expect(requiresUniqueItemIdentity('diamond')).toBe(false);
     expect(requiresUniqueItemIdentity(ItemId.GodSword)).toBe(true);
-    expect(COLLECTIBLE_PAINTING_IDS.filter((id) => requiresUniqueItemIdentity(id))).toHaveLength(8);
+    expect(COLLECTIBLE_PAINTING_IDS.filter((id) => requiresUniqueItemIdentity(id))).toHaveLength(1);
   });
 
   it('preserves an id through clone, save, slot, cursor, hotbar, container, and drop pickup', () => {

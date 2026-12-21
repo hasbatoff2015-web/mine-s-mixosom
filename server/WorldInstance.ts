@@ -10029,7 +10029,7 @@ export class WorldInstance {
       name: 'spawnpet',
       aliases: ['petspawn'],
       permission: 'player',
-      usage: '/spawnpet <bee|creeper|off>',
+      usage: '/spawnpet <bee|crystal|off>',
       description: 'Призвать декоративную летучку или хрустального подрывничка',
       execute: (args, sender) => {
         if (isConsoleSender(sender) || sender.kind !== 'player') {
@@ -10039,6 +10039,7 @@ export class WorldInstance {
         if (!player) return fail('This command can only be used by a player.');
         const kind = args[0]?.trim().toLowerCase();
         if (kind === 'off') return this.setCosmeticPet(player, null);
+        if (kind === 'crystal') return this.setCosmeticPet(player, 'creeper');
         if (kind === 'bee' || kind === 'creeper') return this.setCosmeticPet(player, kind);
         return fail(playerText.spawnpetUsage);
       },

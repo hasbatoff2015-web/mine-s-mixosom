@@ -17,19 +17,20 @@ uniform vec4 uTile;
 uniform float uTime;
 
 void main() {
-  float wave = sin(vUv.y * 7.5 + uTime * 1.15) * 0.018 + sin(vUv.x * 5.5 - uTime * 0.85) * 0.014;
-  vec2 flowA = fract(vUv + vec2(uTime * 0.035, uTime * 0.018) + vec2(wave, wave * 0.45));
-  vec2 flowB = fract(vUv * vec2(1.0, -1.0) + vec2(0.37, 0.2) + vec2(-uTime * 0.022, uTime * 0.03) + vec2(-wave * 0.7, wave));
-  vec2 atlasA = mix(uTile.xy, uTile.zw, flowA);
-  vec2 atlasB = mix(uTile.xy, uTile.zw, flowB);
-  vec4 primary = texture(uMap, atlasA);
-  vec4 secondary = texture(uMap, atlasB);
-  vec3 color = mix(primary.rgb, secondary.rgb, 0.42);
-  float glow = 0.86 + 0.14 * sin(uTime * 1.6 + vUv.x * 5.0 + vUv.y * 3.4);
-  color *= glow;
-  float alpha = max(primary.a, secondary.a) * 0.9;
-  if (alpha < 0.04) discard;
-  fragColor = vec4(color, alpha);
+  // One sheet per opening. Integer periods keep both flows in phase at wrap.
+  float phase = fract(uTime / 12.0);
+  float angle = phase * 6.2831853;
+  vec2 p = (floor(vUv * vec2(48., 72.)) + 0.5) / vec2(48., 72.);
+  float bend = 0.058 * sin(p.y * 12.56637 + angle) + 0.03 * sin(p.y * 31.41593 - angle * 2.);
+  vec2 a = fract(p + vec2(bend, -phase));
+  vec2 b = fract(vec2(p.x - bend, -p.y + phase + 0.31));
+  vec4 mist = texture(uMap, mix(uTile.xy, uTile.zw, a));
+  vec4 veil = texture(uMap, mix(uTile.xy, uTile.zw, b));
+  float seam = abs(p.x - 0.5 - bend * 2. - (veil.r - 0.3) * 0.19);
+  float energy = smoothstep(0.06, 0.76, mist.b + veil.r * 0.5);
+  vec3 smoke = mix(vec3(0.115, 0.105, 0.15), vec3(0.52, 0.235, 0.74), energy);
+  float fire = (1. - smoothstep(0.008, 0.032, seam)) * smoothstep(0.08, 0.45, veil.b);
+  fragColor = vec4(mix(smoke, vec3(1., 0.48, 0.14), fire), 0.87);
 }
 `;
 

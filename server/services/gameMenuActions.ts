@@ -538,7 +538,7 @@ export function applyGameMenuAction(
       session.message = playerText.spawnpetUsage;
       return { kind: 'flush' };
     }
-    const command = host.liveCosmeticPet(player) === pet ? '/spawnpet off' : `/spawnpet ${pet}`;
+    const command = host.liveCosmeticPet(player) === pet ? '/spawnpet off' : `/spawnpet ${pet === 'creeper' ? 'crystal' : pet}`;
     return { kind: 'donate-command', command, screen: 'donate-pets', closeOnSuccess: false };
   }
   void (message.screen as GameMenuScreenKind | undefined);

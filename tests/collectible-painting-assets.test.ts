@@ -18,7 +18,7 @@ function pngInfo(file: string): { width: number; height: number; bitDepth: numbe
 }
 
 describe('collectible painting assets', () => {
-  it('keeps the one committed files square and free of a doubled extension', () => {
+  it('keeps the committed file square and free of a doubled extension', () => {
     const files = readdirSync(DIRECTORY).filter((name) => !name.startsWith('.'));
     expect(files).toHaveLength(1);
     expect(files.some((name) => name.includes('.png.png'))).toBe(false);
