@@ -11,6 +11,7 @@
 [Отчёт и проверки](reports/2026-12-20_clan-progression-treasury-quests-banners.md)
 [Follow-up](reports/2026-12-20_clan-progression-defect-fixes.md)
 [Ресурсы и время](reports/2026-12-21_clan-resource-and-playtime.md)
+[Остаток времени и частичный подбор](reports/2026-12-21_clan-playtime-remainder-and-partial-pickup.md)
 
 ## Ребаланс экономики · 2026-12-20
 

@@ -194,33 +194,44 @@ describe('clan resource credit', () => {
     world.clan.invitePlayer(ada.id, bob.id);
     world.clan.acceptInvitation(bob.id, world.clan.invitationsFor(bob.id)[0]!.invitationId);
 
+    const accepted: Array<{ playerId: string; itemId: string; count: number; sourceId: string }> = [];
+    const previousAccept = world.gameplay.onInventoryItemAccepted;
+    world.gameplay.onInventoryItemAccepted = (playerId, itemId, count, sourceId) => {
+      accepted.push({ playerId, itemId, count, sourceId });
+      previousAccept?.(playerId, itemId, count, sourceId);
+    };
+
     fillInventory(ada, 3);
     world.gameplay.drops.spawn(createItemStack('iron_ore', 10), ada.controller.position, { pickupDelaySeconds: 0 });
+    const beforeFirst = ada.inventory.count('iron_ore');
+    const progressBeforeFirst = resourceProgress(world, ada.id, clanId, 'iron_ore');
     tickPickup(world, ada);
-    expect(ada.inventory.count('iron_ore')).toBe(64);
-    const afterFirst = resourceProgress(world, ada.id, clanId, 'iron_ore');
+    expect(ada.inventory.count('iron_ore') - beforeFirst).toBe(3);
+    expect(accepted).toHaveLength(1);
+    expect(accepted[0]).toMatchObject({ playerId: ada.id, itemId: 'iron_ore', count: 3 });
+    const questCount = matchingQuests(world, ada.id, clanId, 'iron_ore').length;
+    expect(questCount).toBeGreaterThan(0);
+    expect(resourceProgress(world, ada.id, clanId, 'iron_ore')).toBe(progressBeforeFirst + 3 * questCount);
+
     ada.inventory.setSlot(35, createItemStack('iron_ore', 61));
+    const beforeSecond = ada.inventory.count('iron_ore');
+    const progressBeforeSecond = resourceProgress(world, ada.id, clanId, 'iron_ore');
     tickPickup(world, ada);
-    expect(ada.inventory.count('iron_ore')).toBe(64);
-    const afterSecond = resourceProgress(world, ada.id, clanId, 'iron_ore');
-    expect(afterSecond).toBeGreaterThanOrEqual(afterFirst);
+    expect(ada.inventory.count('iron_ore') - beforeSecond).toBe(3);
+    expect(accepted).toHaveLength(2);
+    expect(accepted[1]).toMatchObject({ playerId: ada.id, itemId: 'iron_ore', count: 3 });
+    expect(accepted[0]!.sourceId).not.toBe(accepted[1]!.sourceId);
+    expect(resourceProgress(world, ada.id, clanId, 'iron_ore')).toBe(progressBeforeSecond + 3 * questCount);
 
     world.clan.noteQuestEvent({
-      eventId: 'pickup:repeat:ada:0:3',
+      eventId: accepted[0]!.sourceId,
       playerId: ada.id,
       metric: 'resource_items_acquired',
       itemId: 'iron_ore',
       amount: 3,
     });
-    const afterManual = resourceProgress(world, ada.id, clanId, 'iron_ore');
-    world.clan.noteQuestEvent({
-      eventId: 'pickup:repeat:ada:0:3',
-      playerId: ada.id,
-      metric: 'resource_items_acquired',
-      itemId: 'iron_ore',
-      amount: 3,
-    });
-    expect(resourceProgress(world, ada.id, clanId, 'iron_ore')).toBe(afterManual);
+    expect(resourceProgress(world, ada.id, clanId, 'iron_ore')).toBe(progressBeforeSecond + 3 * questCount);
+    world.gameplay.onInventoryItemAccepted = previousAccept;
 
     ada.controller.teleport([40.5, 80, 40.5]);
     bob.controller.teleport([80.5, 80, 80.5]);
@@ -270,5 +281,106 @@ describe('clan resource credit', () => {
     });
     world.tick();
     expect(world.clan.progression.playSecondsWeek(ada.id, world.clan.progression.currentWeekKey(), clanId)).toBe(afterLeave);
+  });
+
+  it('does not turn a previous clan millisecond remainder into a new clan second', async () => {
+    const previousZone = process.env.FC_CLAN_TIME_ZONE;
+    process.env.FC_CLAN_TIME_ZONE = 'UTC';
+    const realNow = Date.now;
+    let now = Date.UTC(2026, 11, 21, 12, 0, 0);
+    Date.now = () => now;
+    try {
+      const world = await boot();
+      const ada = join(world, 'Ada');
+      const bob = join(world, 'Bob');
+      const carl = join(world, 'Carl');
+      const clanA = createClan(world, ada, 'Альфа');
+      const clanB = createClan(world, carl, 'Бета');
+      world.clan.invitePlayer(ada.id, bob.id);
+      world.clan.acceptInvitation(bob.id, world.clan.invitationsFor(bob.id)[0]!.invitationId);
+      world.tick();
+
+      const move = (at: number, x: number) => {
+        now = at;
+        world.clanPlaytime.observe(bob.id, bob.connectionId, {
+          now: at, x, y: 80, z: 0, onGround: true, steered: true, dead: false, connected: true, epoch: 1, miningProgress: 0,
+        });
+      };
+      const start = now;
+      move(start, 0);
+      move(start + 1_000, 2);
+      move(start + 1_900, 3);
+
+      expect(world.clan.leaveClan(bob.id).ok).toBe(true);
+      world.clan.invitePlayer(carl.id, bob.id);
+      expect(world.clan.acceptInvitation(bob.id, world.clan.invitationsFor(bob.id)[0]!.invitationId).ok).toBe(true);
+      expect(world.clan.playerClan(bob.id)?.clanId).toBe(clanB);
+      world.handleClanAction(bob, { type: 'clan_action', action: 'refresh' });
+      move(start + 2_100, 5);
+      expect(world.clan.leaveClan(bob.id).ok).toBe(true);
+      world.handleClanAction(bob, { type: 'clan_action', action: 'refresh' });
+
+      expect(world.clan.progression.playSecondsWeek(bob.id, world.clan.progression.currentWeekKey(), clanA)).toBe(0);
+      expect(world.clan.progression.playSecondsWeek(bob.id, world.clan.progression.currentWeekKey(), clanB)).toBe(0);
+
+      world.clan.invitePlayer(ada.id, bob.id);
+      expect(world.clan.acceptInvitation(bob.id, world.clan.invitationsFor(bob.id)[0]!.invitationId).ok).toBe(true);
+      world.handleClanAction(bob, { type: 'clan_action', action: 'refresh' });
+      move(start + 2_200, 7);
+      expect(world.clan.leaveClan(bob.id).ok).toBe(true);
+      world.handleClanAction(bob, { type: 'clan_action', action: 'refresh' });
+      expect(world.clan.progression.playSecondsWeek(bob.id, world.clan.progression.currentWeekKey(), clanA)).toBe(1);
+      expect(world.clan.progression.playSecondsWeek(bob.id, world.clan.progression.currentWeekKey(), clanB)).toBe(0);
+    } finally {
+      Date.now = realNow;
+      if (previousZone === undefined) delete process.env.FC_CLAN_TIME_ZONE;
+      else process.env.FC_CLAN_TIME_ZONE = previousZone;
+    }
+  });
+
+  it('keeps millisecond remainders on the original day and week keys', async () => {
+    const previousZone = process.env.FC_CLAN_TIME_ZONE;
+    process.env.FC_CLAN_TIME_ZONE = 'UTC';
+    const realNow = Date.now;
+    let now = Date.UTC(2026, 11, 20, 23, 59, 58);
+    Date.now = () => now;
+    try {
+      const world = await boot();
+      const ada = join(world, 'Ada');
+      const clanId = createClan(world, ada, 'Сутки');
+      world.tick();
+      const move = (at: number, x: number) => {
+        now = at;
+        world.clanPlaytime.observe(ada.id, ada.connectionId, {
+          now: at, x, y: 80, z: 0, onGround: true, steered: true, dead: false, connected: true, epoch: 1, miningProgress: 0,
+        });
+      };
+      const start = now;
+      move(start, 0);
+      move(start + 1_000, 2);
+      move(start + 1_900, 3);
+      const sunday = world.clan.progression.currentDayKey();
+      const oldWeek = world.clan.progression.currentWeekKey();
+
+      now = Date.UTC(2026, 11, 21, 0, 0, 0, 200);
+      world.tick();
+      move(now, 5);
+      ada.survival.dead = true;
+      now += 15_000;
+      world.tick();
+
+      const monday = world.clan.progression.currentDayKey();
+      const newWeek = world.clan.progression.currentWeekKey();
+      expect(sunday).not.toBe(monday);
+      expect(oldWeek).not.toBe(newWeek);
+      expect(world.clan.progression.playSecondsDay(ada.id, sunday, clanId)).toBe(0);
+      expect(world.clan.progression.playSecondsDay(ada.id, monday, clanId)).toBe(0);
+      expect(world.clan.progression.playSecondsWeek(ada.id, oldWeek, clanId)).toBe(0);
+      expect(world.clan.progression.playSecondsWeek(ada.id, newWeek, clanId)).toBe(0);
+    } finally {
+      Date.now = realNow;
+      if (previousZone === undefined) delete process.env.FC_CLAN_TIME_ZONE;
+      else process.env.FC_CLAN_TIME_ZONE = previousZone;
+    }
   });
 });

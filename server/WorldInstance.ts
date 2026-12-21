@@ -818,6 +818,7 @@ export class WorldInstance {
   readonly clanPlaytime: ActivePlaytimeTracker;
   private readonly clanExplore = new Map<string, { x: number; z: number; epoch: number; chunk: string }>();
   private readonly clanPlayAttr = new Map<string, { clanId?: string; dayKey: string; weekKey: string }>();
+  private readonly clanPlayRemainderMs = new Map<string, number>();
   private lastClanPlayFlushAt = 0;
   readonly buyer: BuyerService;
   readonly homes: HomeService;
@@ -9827,7 +9828,9 @@ export class WorldInstance {
       const player = this.players.get(event.playerId);
       if (!player) return;
       this.clanPlaytime.own(player.id, player.connectionId, Date.now());
-      this.clanPlayAttr.set(player.id, this.currentClanPlayAttr(player.id));
+      const attr = this.currentClanPlayAttr(player.id);
+      this.clanPlayAttr.set(player.id, attr);
+      this.restoreClanPlayRemainder(player.id, player.connectionId, attr);
       this.sendClanBanners(player);
     });
     this.events.on('playerQuit', (event) => {
@@ -9847,15 +9850,35 @@ export class WorldInstance {
     };
   }
 
+  private clanPlayRemainderKey(playerId: string, attr: { clanId?: string; dayKey: string; weekKey: string }): string {
+    return `${playerId}:${attr.clanId ?? ''}:${attr.dayKey}:${attr.weekKey}`;
+  }
+
+  private stashClanPlayRemainder(playerId: string, connectionId: string | undefined, attr: { clanId?: string; dayKey: string; weekKey: string }): void {
+    if (!connectionId) return;
+    const remainder = this.clanPlaytime.takeRemainderMs(playerId, connectionId);
+    if (remainder <= 0) return;
+    const key = this.clanPlayRemainderKey(playerId, attr);
+    this.clanPlayRemainderMs.set(key, (this.clanPlayRemainderMs.get(key) ?? 0) + remainder);
+  }
+
+  private restoreClanPlayRemainder(playerId: string, connectionId: string, attr: { clanId?: string; dayKey: string; weekKey: string }): void {
+    const key = this.clanPlayRemainderKey(playerId, attr);
+    const remainder = this.clanPlayRemainderMs.get(key) ?? 0;
+    if (remainder <= 0) return;
+    this.clanPlayRemainderMs.delete(key);
+    this.clanPlaytime.addPendingMs(playerId, connectionId, remainder);
+  }
+
   private flushClanPlayInterval(playerId: string, connectionId: string | undefined, release: boolean): void {
     const attr = this.clanPlayAttr.get(playerId) ?? this.currentClanPlayAttr(playerId);
-    const seconds = release
-      ? this.clanPlaytime.release(playerId, connectionId)
-      : connectionId
-        ? this.clanPlaytime.flush(playerId, connectionId)
-        : 0;
+    const seconds = connectionId ? this.clanPlaytime.flush(playerId, connectionId) : 0;
     if (seconds > 0 && attr.clanId) {
       this.clan.notePlaySeconds(playerId, seconds, attr.clanId, attr.dayKey, attr.weekKey);
+    }
+    if (release) {
+      this.stashClanPlayRemainder(playerId, connectionId, attr);
+      this.clanPlaytime.release(playerId, connectionId);
     }
   }
 
@@ -9864,6 +9887,10 @@ export class WorldInstance {
     const prev = this.clanPlayAttr.get(player.id);
     if (prev && (prev.clanId !== next.clanId || prev.dayKey !== next.dayKey || prev.weekKey !== next.weekKey)) {
       this.flushClanPlayInterval(player.id, player.connectionId, false);
+      this.stashClanPlayRemainder(player.id, player.connectionId, prev);
+      this.restoreClanPlayRemainder(player.id, player.connectionId, next);
+    } else if (!prev) {
+      this.restoreClanPlayRemainder(player.id, player.connectionId, next);
     }
     this.clanPlayAttr.set(player.id, next);
   }

@@ -53,6 +53,17 @@ export class ActivePlayClock {
     return seconds;
   }
 
+  takeRemainderMs(): number {
+    const remainder = this.pendingMs;
+    this.pendingMs = 0;
+    return remainder;
+  }
+
+  addPendingMs(ms: number): void {
+    if (!Number.isFinite(ms) || ms <= 0) return;
+    this.pendingMs += ms;
+  }
+
   mark(now: number): void {
     if (!Number.isFinite(now)) return;
     this.accrue(now);
@@ -170,6 +181,18 @@ export class ActivePlaytimeTracker {
     const current = this.sessions.get(playerId);
     if (!current || current.connectionId !== connectionId) return 0;
     return current.clock.takePendingSeconds();
+  }
+
+  takeRemainderMs(playerId: string, connectionId: string): number {
+    const current = this.sessions.get(playerId);
+    if (!current || current.connectionId !== connectionId) return 0;
+    return current.clock.takeRemainderMs();
+  }
+
+  addPendingMs(playerId: string, connectionId: string, ms: number): void {
+    const current = this.sessions.get(playerId);
+    if (!current || current.connectionId !== connectionId) return;
+    current.clock.addPendingMs(ms);
   }
 
   flushAll(): Array<{ playerId: string; seconds: number }> {
