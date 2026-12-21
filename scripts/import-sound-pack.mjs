@@ -217,6 +217,7 @@ export async function importSoundPack({
         '-nostdin', '-y', '-hide_banner', '-loglevel', 'error',
         ...input, `${filters},volume=${gain.toFixed(3)}dB`,
         '-ac', '1', '-ar', String(SAMPLE_RATE),
+        '-map_metadata', '-1', '-map_metadata:s:a', '-1', '-id3v2_version', '0', '-write_id3v1', '0',
         '-codec:a', 'libmp3lame', '-b:a', '96k',
         encoded,
       ]);
