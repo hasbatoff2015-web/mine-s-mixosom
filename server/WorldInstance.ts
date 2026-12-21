@@ -9822,7 +9822,6 @@ export class WorldInstance {
         dimension: player.dimension,
         distance,
         teleported,
-        segmentKey: `${player.movementEpoch}:${previous?.x ?? 'start'}:${previous?.z ?? 'start'}:${event.x}:${event.z}`,
       });
     });
     this.events.on('playerJoin', (event) => {

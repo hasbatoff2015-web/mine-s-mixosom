@@ -417,38 +417,98 @@ describe('clan progression persistence and quests', () => {
     const clanId = clan.playerClan('owner')!.clanId;
     clan.progression.pinDailyQuests('owner', clanId, ['D-EXP-02', 'D-EXP-05', 'D-EXP-09']);
     clan.progression.pinWeeklyQuests(clanId, 'crown', ['W-EXP-02', 'W-EXP-01', 'W-EXP-03']);
-    const step = (distance: number, segmentKey: string, teleported = false) => {
+    const step = (distance: number, teleported = false, segmentKey?: string) => {
       clan.noteExplore('owner', {
         chunkKey: 'overworld:0:0',
         biome: 'plains',
         dimension: 'overworld',
         distance,
         teleported,
-        segmentKey,
+        ...(segmentKey ? { segmentKey } : {}),
       });
     };
-    step(0.25, 'a');
-    step(0.25, 'b');
-    step(0.25, 'c');
-    step(0.25, 'd');
+    step(0.25);
+    step(0.25);
+    step(0.25);
+    step(0.25);
     expect(clan.progression.dayExploreDistance('owner')).toBe(1);
     expect(clan.progression.dailyView('owner', clanId, 'crown').find((quest) => quest.id === 'D-EXP-02')?.progress).toBe(1);
     expect(clan.progression.weeklyView(clanId, 'crown').find((quest) => quest.id === 'W-EXP-02')?.progress).toBe(1);
 
-    step(0.25, 'd');
+    const lastKey = clan.progression.lastDistanceSegmentKey('owner');
+    expect(lastKey).toBe('seq:4');
+    step(0.25, false, lastKey);
     expect(clan.progression.dayExploreDistance('owner')).toBe(1);
     expect(clan.progression.dailyView('owner', clanId, 'crown').find((quest) => quest.id === 'D-EXP-02')?.progress).toBe(1);
 
-    step(0.4, 'e');
-    step(0.4, 'f');
+    step(0.4);
+    step(0.4);
     expect(clan.progression.dayExploreDistance('owner')).toBeCloseTo(1.8);
     expect(clan.progression.dailyView('owner', clanId, 'crown').find((quest) => quest.id === 'D-EXP-02')?.progress).toBeCloseTo(1.8);
 
-    step(3, 'teleport', true);
-    step(12, 'jump');
-    step(20, 'huge');
+    step(3, true);
+    step(12);
+    step(20);
     expect(clan.progression.dayExploreDistance('owner')).toBeCloseTo(1.8);
     expect(clan.progression.weeklyView(clanId, 'crown').find((quest) => quest.id === 'W-EXP-02')?.progress).toBeCloseTo(1.8);
+  });
+
+  it('counts a repeated A to B walk as a new movement event', () => {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    const clan = new ClanService(store, economy);
+    clan.createClan('owner', 'Маршрут', 'crown');
+    const clanId = clan.playerClan('owner')!.clanId;
+    clan.progression.pinDailyQuests('owner', clanId, ['D-EXP-02', 'D-EXP-05', 'D-EXP-09']);
+    clan.progression.pinWeeklyQuests(clanId, 'crown', ['W-EXP-02', 'W-EXP-01', 'W-EXP-03']);
+    const walk = (distance: number) => {
+      clan.noteExplore('owner', {
+        chunkKey: 'overworld:1:1',
+        biome: 'plains',
+        dimension: 'overworld',
+        distance,
+        teleported: false,
+      });
+    };
+    walk(2);
+    walk(2);
+    walk(2);
+    expect(clan.progression.dayExploreDistance('owner')).toBe(6);
+    expect(clan.progression.lastDistanceSegmentKey('owner')).toBe('seq:3');
+    expect(clan.progression.dailyView('owner', clanId, 'crown').find((quest) => quest.id === 'D-EXP-02')?.progress).toBe(6);
+    expect(clan.progression.weeklyView(clanId, 'crown').find((quest) => quest.id === 'W-EXP-02')?.progress).toBe(6);
+
+    walk(1);
+    walk(1);
+    walk(2);
+    expect(clan.progression.dayExploreDistance('owner')).toBe(10);
+    expect(clan.progression.dailyView('owner', clanId, 'crown').find((quest) => quest.id === 'D-EXP-02')?.progress).toBe(10);
+    expect(clan.progression.weeklyView(clanId, 'crown').find((quest) => quest.id === 'W-EXP-02')?.progress).toBe(10);
+
+    clan.progression.persist();
+    const restored = new ClanService(store, economy);
+    expect(restored.progression.dayExploreDistance('owner')).toBe(10);
+    restored.noteExplore('owner', {
+      chunkKey: 'overworld:1:1',
+      biome: 'plains',
+      dimension: 'overworld',
+      distance: 2,
+      teleported: false,
+      segmentKey: 'seq:6',
+    });
+    expect(restored.progression.dayExploreDistance('owner')).toBe(10);
+    restored.noteExplore('owner', {
+      chunkKey: 'overworld:1:1',
+      biome: 'plains',
+      dimension: 'overworld',
+      distance: 2,
+      teleported: false,
+    });
+    expect(restored.progression.dayExploreDistance('owner')).toBe(12);
+    expect(restored.progression.lastDistanceSegmentKey('owner')).toBe('seq:7');
+    expect(restored.progression.dailyView('owner', clanId, 'crown').find((quest) => quest.id === 'D-EXP-02')?.progress).toBe(12);
+    expect(restored.progression.weeklyView(clanId, 'crown').find((quest) => quest.id === 'W-EXP-02')?.progress).toBe(12);
   });
 });
 

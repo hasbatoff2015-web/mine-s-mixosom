@@ -524,10 +524,11 @@ export class ClanProgressionEngine {
     const distanceAccepted = !input.teleported && input.distance > 0 && input.distance < 12;
     let distanceEventId: string | undefined;
     if (distanceAccepted) {
-      const seq = (day.distanceSeq ?? 0) + 1;
-      const segment = input.segmentKey && input.segmentKey.length > 0 ? input.segmentKey : `seq:${seq}`;
       const keys = day.distanceKeys ?? [];
-      if (!keys.includes(segment)) {
+      const replayKey = input.segmentKey && input.segmentKey.length > 0 ? input.segmentKey : undefined;
+      if (!replayKey) {
+        const seq = (day.distanceSeq ?? 0) + 1;
+        const segment = `seq:${seq}`;
         day.distanceSeq = seq;
         day.distance += input.distance;
         day.distanceKeys = [...keys, segment].slice(-256);
@@ -559,6 +560,12 @@ export class ClanProgressionEngine {
   dayExploreDistance(playerId: string): number {
     const day = this.file.exploreDay[`${playerId}:${this.currentDayKey()}`];
     return day?.distance ?? 0;
+  }
+
+  lastDistanceSegmentKey(playerId: string): string | undefined {
+    const day = this.file.exploreDay[`${playerId}:${this.currentDayKey()}`];
+    const seq = day?.distanceSeq ?? 0;
+    return seq > 0 ? `seq:${seq}` : undefined;
   }
 
   pinDailyQuests(playerId: string, clanId: string, ids: readonly string[]): void {
