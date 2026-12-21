@@ -11,7 +11,7 @@ This pass: `047760ede5916d8ea6b8febcc405e6832cd83cfd`.
 
 ## Goal
 
-Finish Survival minecart LMB drops via the canonical item-drop path, and add a local Minecraft-like chat with a first command set.
+Finish Survival minecart LMB drops via the canonical item-drop path, and add a local chat with a first command set.
 
 ## Already done before the disconnect
 

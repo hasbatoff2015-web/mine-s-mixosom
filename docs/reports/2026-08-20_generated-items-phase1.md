@@ -1,4 +1,4 @@
-# Minecraft generated items — Phase 1
+# Generated items — Phase 1
 
 Дата: 2026-08-20  
 Ветка: `cursor/minecraft-item-pipeline-rework-935a`  
@@ -33,9 +33,9 @@ Phase 1 реализован в существующих модулях. Front/b
 - `docs/ARCHITECTURE.md`
 - `docs/ROADMAP.md`
 - `docs/TESTING.md`
-- `docs/reports/2026-08-20_minecraft-generated-items-phase1.md`
+- `docs/reports/2026-08-20_generated-items-phase1.md`
 
-Не менялись: `specialBlockGeometry` (placed torch), `ArrowVisualFactory` (projectile), `MINECRAFT_1_9_REFERENCE.md`.
+Не менялись: `specialBlockGeometry` (placed torch), `ArrowVisualFactory` (projectile), `MECHANICS_REFERENCE.md`.
 
 ## Architecture decisions
 

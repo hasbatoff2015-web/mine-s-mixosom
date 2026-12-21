@@ -14,7 +14,7 @@ Production defaults **не** переключались. Три candidate поз
 Смена цели зафиксирована:
 
 ```text
-pixel-perfect vanilla projection  →  visual shared Minecraft-like pose
+pixel-perfect vanilla projection  →  visual shared pose
 ```
 
 Три QA candidate:

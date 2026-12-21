@@ -1,6 +1,6 @@
 # Minecraft Java Edition 1.9: reference механик
 
-> Product override, 2026-08-27: melee/armor/hurt resistance/sword blocking переведены на classic 1.8.9. Актуальный контракт — [MINECRAFT_1_8_COMBAT_REFERENCE.md](MINECRAFT_1_8_COMBAT_REFERENCE.md). Shield отсутствует. Исторические cooldown/critical/knockback/shield/armor формулы 1.9 ниже — только справка, **не runtime**. Остальные подсистемы не переводились целиком на 1.8.
+> Product override, 2026-08-27: melee/armor/hurt resistance/sword blocking переведены на classic 1.8.9. Актуальный контракт — [CLASSIC_COMBAT_REFERENCE.md](CLASSIC_COMBAT_REFERENCE.md). Shield отсутствует. Исторические cooldown/critical/knockback/shield/armor формулы 1.9 ниже — только справка, **не runtime**. Остальные подсистемы не переводились целиком на 1.8.
 
 Проверено: **2026-08-16**. Целевая историческая версия — **Java Edition 1.9 release от 2016-02-29**, а не расплывчатое «1.9+». Minecraft используется только как механический ориентир: код, название продукта и оригинальные ассеты не копируются.
 

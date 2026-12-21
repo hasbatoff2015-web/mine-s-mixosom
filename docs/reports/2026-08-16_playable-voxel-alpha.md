@@ -196,7 +196,7 @@ Desktop controls: WASD, Space, Ctrl, Shift, mouse, ЛКМ/ПКМ, `E`, `Q`, `1�
 - `tests/world-state.test.ts`
 - `tests/redstone.test.ts`
 - `docs/PROJECT_STATE.md`, `docs/ROADMAP.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`
-- `docs/MINECRAFT_1_9_REFERENCE.md`, `docs/YANDEX_REQUIREMENTS.md`, `docs/ASSET_AUDIT.md`
+- `docs/MECHANICS_REFERENCE.md`, `docs/YANDEX_REQUIREMENTS.md`, `docs/ASSET_AUDIT.md`
 - `docs/reports/2026-08-16_playable-voxel-alpha.md`
 
 # Architecture decisions

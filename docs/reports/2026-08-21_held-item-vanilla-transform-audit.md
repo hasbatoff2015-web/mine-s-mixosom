@@ -143,10 +143,10 @@ Reference screenshot ~2048×1152 → aspect `1.77778`. При том же aspect
 Один adapter: `src/rendering/heldItemVanillaTransform.ts`.
 
 ```text
-minecraftItemTransformToMatrix4(JSON)
+itemTransformToMatrix4(JSON)
   = T(translationPx / 16) * Rx * Ry * Rz * S
 
-minecraftRotationDegToQuaternion(deg)
+itemRotationDegToQuaternion(deg)
   = quat(Rx * Ry * Rz)     // не Object3D.rotation.set
 
 composeVanillaIdleFirstPersonRightHand()
@@ -211,7 +211,7 @@ Overlay (и `captureHeldItemMatrixDebug`):
 - `src/dev/ItemQaHarness.ts`
 - `src/items/itemRenderProfiles.ts` (comment only)
 - `tests/held-item-vanilla-transform.test.ts` (new)
-- `docs/PROJECT_STATE.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/TESTING.md`, `docs/MINECRAFT_1_9_REFERENCE.md`
+- `docs/PROJECT_STATE.md`, `docs/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/TESTING.md`, `docs/MECHANICS_REFERENCE.md`
 - `docs/reports/2026-08-21_held-item-vanilla-transform-audit.md`
 
 Не менялся: `src/rendering/GeneratedItemGeometry.ts`.

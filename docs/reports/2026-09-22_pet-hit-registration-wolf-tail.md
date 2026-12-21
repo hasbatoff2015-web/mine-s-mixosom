@@ -10,7 +10,7 @@ Fix remaining owner live-QA pet failures on `codex/wolves-cats-pets` without mer
 
 ## Result
 
-Click rays for sequenced melee and `entity_use` use captured `action.yaw/pitch` with command-boundary eye position. `entity_use` freezes the target pose at packet receive like melee. Mob rewind is 8 ticks (400 ms); PvP rewind stays 5. Targeting AABB unions visual core with ± physical width/2. Wolf tail uses a Minecraft-like legacy pose through `legacyRotationToThree`. Operator `/spawnpet <wolf|cat>` exists for QA. Shared 3-feed taming was not rewritten.
+Click rays for sequenced melee and `entity_use` use captured `action.yaw/pitch` with command-boundary eye position. `entity_use` freezes the target pose at packet receive like melee. Mob rewind is 8 ticks (400 ms); PvP rewind stays 5. Targeting AABB unions visual core with ± physical width/2. Wolf tail uses a legacy pose through `legacyRotationToThree`. Operator `/spawnpet <wolf|cat>` exists for QA. Shared 3-feed taming was not rewritten.
 
 ## Implemented
 

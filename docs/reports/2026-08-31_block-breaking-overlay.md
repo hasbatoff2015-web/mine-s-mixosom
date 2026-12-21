@@ -6,7 +6,7 @@ Base main SHA: `a056e6f5d4b7f2e206b697f0a774ece921cbbefa` (`origin/main` at star
 
 ## Goal
 
-Add a Minecraft-like staged crack overlay while mining, without rewriting mining gameplay, remeshing chunks, or merging parallel UI/server branches.
+Add a staged crack overlay while mining, without rewriting mining gameplay, remeshing chunks, or merging parallel UI/server branches.
 
 ## Result
 

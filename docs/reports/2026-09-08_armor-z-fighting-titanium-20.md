@@ -2,7 +2,7 @@
 
 ## Goal
 
-Убрать camera-dependent flicker на пересечениях armor cuboids без изменения Minecraft-style silhouette и поднять полный Titanium set с 19 до 20 armor points.
+Убрать camera-dependent flicker на пересечениях armor cuboids без изменения silhouette и поднять полный Titanium set с 19 до 20 armor points.
 
 ## Result
 

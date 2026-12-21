@@ -136,7 +136,7 @@ No production armor code changed. Leather, chainmail, gold, iron, diamond, ruby 
 ## Changed files
 
 - `src/rendering/player/PlayerVisual.ts`
-- `src/rendering/player/MinecraftSkin.ts`
+- `src/rendering/player/PlayerSkin.ts`
 - `src/player/appearance/builtinSkins.ts`
 - `src/dev/PlayerQaHarness.ts`
 - `scripts/validate-player-skin-alpha.mjs`

@@ -14,14 +14,14 @@ The new PNG was already the file in `public`. The NPC was **not** falling back t
 2. **Call sites.** One id: `BUYER_NPC_SKIN_ID = 'buyer_merchant'`. Descriptor `texturePath: 'player/skins/buyer_merchant'`. `BuyerNpcView` and `Game.syncBuyers` both use that id. No second PNG path.
 3. **Fallback ruled out.** `frontier_explorer` has brown arms ~`(112,83,69)`, not green. Old merchant has green arms ~`(32,63,40)`. Silent `acquire()` fallback to explorer would not look like the retired merchant. `createPlayerAppearance` does not remap `buyer_merchant`. First `acquire('buyer_merchant')` is `PlayerVisual` constructor inside `Game.syncBuyers` (after `itemVisuals` exists); `BuyerNpcView` then `setAppearance` (cache HIT).
 4. **Vite DEV transform (live `:4173`).** `GET /src/rendering/TextureAtlas.ts` still contained unbound `__PLAYER_SKIN_CONTENT_HASHES__` and **zero** `69f4018a158b79b5`. `playerSkinCacheQuery` therefore returned `''`. TextureLoader URL stayed `/textures/player/skins/buyer_merchant.png` with no query.
-5. **HTTP bytes on that unhashed URL.** The same DEV server already returned the **new** PNG (1502 bytes, sha256 `69f4018a…`, `Cache-Control: no-cache`). So if the browser still showed green-black arms, it was serving **cached old bytes** for that stable URL (or a GitHub/preview build of committed HEAD, which still has `81a1c375…`). `MinecraftSkinRegistry` also keeps one decoded `THREE.Texture` per skin id until full reload.
+5. **HTTP bytes on that unhashed URL.** The same DEV server already returned the **new** PNG (1502 bytes, sha256 `69f4018a…`, `Cache-Control: no-cache`). So if the browser still showed green-black arms, it was serving **cached old bytes** for that stable URL (or a GitHub/preview build of committed HEAD, which still has `81a1c375…`). `PlayerSkinRegistry` also keeps one decoded `THREE.Texture` per skin id until full reload.
 6. **HMR.** Replacing the PNG during an open tab does not recreate `Game.playerSkins`. Full page reload is required unless the registry sees a new URL. Public PNG change now triggers Vite `full-reload` plus hash module invalidation.
 
 ## Implemented
 
 - `vite.config.ts` plugin serves `virtual:player-skin-content-hashes` from current `public/textures/player/skins/*.png` (replaces the DEV-broken `define` global).
 - `TextureAtlas.url` appends `?v=<16 hex>` only for keys starting with `player/skins/`. Block/item/entity URLs unchanged.
-- `MinecraftSkinRegistry` stores the load URL; if it changes, reloads image into the same `THREE.Texture`. DEV-only console: skinId, path, URL, cache HIT/MISS/RELOAD, image size/src, sha256 of fetched bytes.
+- `PlayerSkinRegistry` stores the load URL; if it changes, reloads image into the same `THREE.Texture`. DEV-only console: skinId, path, URL, cache HIT/MISS/RELOAD, image size/src, sha256 of fetched bytes.
 - Tests: reject retired sha256; virtual module hash matches file; `acquire('buyer_merchant')` calls `TextureLoader` with hashed merchant URL and does not resolve to `frontier_explorer`.
 - `Game.tryInteractBuyer` uses `this.ui?.isHologramEditorOpen()` like `tryInteractHologram`.
 
@@ -31,7 +31,7 @@ Not changed: Buyer System, PlayerAppearance, PlayerVisual architecture, skin id 
 
 - `vite.config.ts`
 - `src/rendering/TextureAtlas.ts`
-- `src/rendering/player/MinecraftSkin.ts`
+- `src/rendering/player/PlayerSkin.ts`
 - `src/core/Game.ts` (`tryInteractBuyer` optional `ui`)
 - `tests/player-skin-texture-url.test.ts`
 - `tests/player-skin-assets.test.mjs`
@@ -60,7 +60,7 @@ Fresh Vite DEV (`:4175`) serves PNG sha256 `69f4018a…` and inlines `"player/sk
 
 ## Visual QA
 
-Not re-run in a live Anarchy session in this pass. Proof that runtime *requests* the new PNG: virtual module + `TextureAtlas.url` include `?v=` of the current public sha256, `MinecraftSkinRegistry` `TextureLoader.load` uses that URL, and the built `dist` PNG matches public.
+Not re-run in a live Anarchy session in this pass. Proof that runtime *requests* the new PNG: virtual module + `TextureAtlas.url` include `?v=` of the current public sha256, `PlayerSkinRegistry` `TextureLoader.load` uses that URL, and the built `dist` PNG matches public.
 
 After this change a hard reload is required so the browser does not keep a previously cached unhashed PNG / decoded texture. DEV console should show `sha256=69f4018a…` on buyer acquire.
 

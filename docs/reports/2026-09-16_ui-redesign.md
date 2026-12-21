@@ -2,7 +2,7 @@
 
 ## Goal
 
-Bring every existing game overlay to one graphite Minecraft-style visual language (reference: attached Friends/Trade screenshots), without rewriting Economy / Auction / Clan / Claims / Homes / Friends / Trade / Buyer / Chat / Crafting / Inventory / hologram / multiplayer logic.
+Bring every existing game overlay to one graphite visual language (reference: attached Friends/Trade screenshots), without rewriting Economy / Auction / Clan / Claims / Homes / Friends / Trade / Buyer / Chat / Crafting / Inventory / hologram / multiplayer logic.
 
 ## Result
 

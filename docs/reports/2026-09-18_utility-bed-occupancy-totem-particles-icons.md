@@ -2,7 +2,7 @@
 
 ## Goal
 
-On `codex/utility-items-v1` only: one player per bed, Minecraft-like Totem world particles after authoritative activation, and targeted inventory icons for White Bed, Oak Door, Farmland, Sugar Cane.
+On `codex/utility-items-v1` only: one player per bed, Totem world particles after authoritative activation, and targeted inventory icons for White Bed, Oak Door, Farmland, Sugar Cane.
 
 ## Result
 
