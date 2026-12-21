@@ -19,7 +19,7 @@ describe('auction categories', () => {
     expect(auctionCategoryOf('wheat_seeds')).toBe('food');
     expect(auctionCategoryOf('potion_regeneration')).toBe('potions');
     expect(auctionCategoryOf('white_wool')).toBe('decor');
-    expect(auctionCategoryOf('painting_06_golden_cat')).toBe('decor');
+    expect(auctionCategoryOf('painting_18_lynx_rabbit')).toBe('decor');
     expect(auctionCategoryOf('not_a_real_item_yet')).toBe('resources');
     expect(formatAuctionUnitPrice(100, 64)).toBe('1,56');
     expect(formatAuctionUnitPrice(80, 8)).toBe('10');

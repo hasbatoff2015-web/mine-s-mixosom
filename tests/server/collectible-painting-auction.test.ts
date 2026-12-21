@@ -33,10 +33,10 @@ describe('collectible paintings on the auction house', () => {
     const { auction, economy, store } = await setup(() => now);
     economy.setBalance('buyer', 1_000, 'ADMIN_SET');
     const seller = new Inventory();
-    seller.setSlot(0, createItemStack(ItemId.Painting19BurningMask));
+    seller.setSlot(0, createItemStack(ItemId.Painting18LynxRabbit));
     const created = syncAuction(auction.createListing('seller', 'Ada', seller, 0, 1, AUCTION_MIN_PRICE));
     expect(created.ok).toBe(true);
-    expect(created.listing?.item.itemId).toBe(ItemId.Painting19BurningMask);
+    expect(created.listing?.item.itemId).toBe(ItemId.Painting18LynxRabbit);
     expect(created.listing?.item.count).toBe(1);
     expect(created.listing?.price).toBe(AUCTION_MIN_PRICE);
     expect(seller.getSlot(0)).toBeNull();
@@ -49,17 +49,17 @@ describe('collectible paintings on the auction house', () => {
     const buyer = new Inventory();
     const bought = auction.buyListing('buyer', 'Bob', buyer, created.listing!.listingId);
     expect(bought.ok).toBe(true);
-    expect(buyer.getSlot(0)).toEqual(createItemStack(ItemId.Painting19BurningMask));
+    expect(buyer.getSlot(0)).toEqual(createItemStack(ItemId.Painting18LynxRabbit));
     expect(auction.historyRows('seller')[0]?.title).toContain('Коллекционная картина #7');
     expect(auction.historyRows('buyer')[0]?.title).toContain('Коллекционная картина #7');
 
-    seller.setSlot(1, createItemStack(ItemId.Painting20TigerMusya));
+    seller.setSlot(1, createItemStack(ItemId.Painting18LynxRabbit));
     const listed = syncAuction(auction.createListing('seller', 'Ada', seller, 1, 1, 50));
     expect(listed.ok).toBe(true);
     expect(auction.cancelListing('seller', listed.listing!.listingId).ok).toBe(true);
     const claim = new Inventory();
     expect(syncAuction(auction.claimListing('seller', claim, listed.listing!.listingId)).ok).toBe(true);
-    expect(claim.getSlot(0)?.itemId).toBe(ItemId.Painting20TigerMusya);
+    expect(claim.getSlot(0)?.itemId).toBe(ItemId.Painting18LynxRabbit);
 
     seller.setSlot(2, createItemStack(ItemId.Painting18LynxRabbit));
     const expiring = syncAuction(auction.createListing('seller', 'Ada', seller, 2, 1, 80));
@@ -71,18 +71,18 @@ describe('collectible paintings on the auction house', () => {
     expect(syncAuction(auction.claimListing('seller', expiredClaim, expiring.listing!.listingId)).ok).toBe(true);
     expect(expiredClaim.getSlot(0)?.itemId).toBe(ItemId.Painting18LynxRabbit);
 
-    seller.setSlot(3, createItemStack(ItemId.Painting13GucciCharacter));
+    seller.setSlot(3, createItemStack(ItemId.Painting18LynxRabbit));
     const active = syncAuction(auction.createListing('seller', 'Ada', seller, 3, 1, 90));
     expect(active.ok).toBe(true);
     const relisted = auction.relist('seller', active.listing!.listingId, 120);
     expect(relisted.ok).toBe(true);
-    expect(relisted.listing?.item.itemId).toBe(ItemId.Painting13GucciCharacter);
+    expect(relisted.listing?.item.itemId).toBe(ItemId.Painting18LynxRabbit);
     expect(relisted.listing?.price).toBe(120);
 
     const restarted = new AuctionService(store, economy, () => now);
     const again = restarted.getListing(relisted.listing!.listingId);
     expect(again?.status).toBe('ACTIVE');
-    expect(again?.item).toEqual(createItemStack(ItemId.Painting13GucciCharacter));
+    expect(again?.item).toEqual(createItemStack(ItemId.Painting18LynxRabbit));
     expect(again?.price).toBe(120);
   });
 });

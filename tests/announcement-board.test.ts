@@ -89,7 +89,7 @@ describe('announcement boards', () => {
     expect(isItemObtainable(ItemId.AnnouncementBoard)).toBe(false);
     expect(creativeCatalogItems().some((entry) => entry.id === ItemId.AnnouncementBoard)).toBe(false);
     expect(CRAFTING_RECIPES.some((recipe) => recipe.output.item === ItemId.AnnouncementBoard)).toBe(false);
-    expect(getItemDefinition(ItemId.Painting06GoldenCat).placesBlockId).toBe(BlockId.CollectiblePainting);
+    expect(getItemDefinition(ItemId.Painting18LynxRabbit).placesBlockId).toBe(BlockId.CollectiblePainting);
   });
 
   it('places one 4×3 board on every wall and rejects overlap, missing support, and non-operators', () => {
@@ -131,13 +131,13 @@ describe('announcement boards', () => {
     const voxel = world();
     voxel.setBlock(2, 40, 2, BlockId.Stone);
     const ctx = context(voxel);
-    ctx.inventory.setSlot(0, createItemStack(ItemId.Painting06GoldenCat, 1));
+    ctx.inventory.setSlot(0, createItemStack(ItemId.Painting18LynxRabbit, 1));
     const painted = placeBlockAt(ctx, 2, 40, 3, BlockId.CollectiblePainting, {
       x: 2, y: 40, z: 2, block: BlockId.Stone,
       normal: { x: 0, y: 0, z: 1 }, distance: 1, point: { x: 2.5, y: 40.5, z: 3 },
     } as never);
     expect(painted).toEqual({ ok: true });
-    expect(voxel.getBlockState(2, 40, 3)?.paintingItemId).toBe(ItemId.Painting06GoldenCat);
+    expect(voxel.getBlockState(2, 40, 3)?.paintingItemId).toBe(ItemId.Painting18LynxRabbit);
 
     const edge = world();
     wall(edge, 'south', 14, 40, 2);
@@ -168,11 +168,11 @@ describe('announcement boards', () => {
 
   it('drops a bad announcement id and keeps an old painting id', () => {
     const cleaned = sanitizeBlockRenderState({
-      paintingItemId: ItemId.Painting06GoldenCat,
+      paintingItemId: ItemId.Painting18LynxRabbit,
       announcementBoardId: '../secret',
       boardU: 9,
     });
-    expect(cleaned.paintingItemId).toBe(ItemId.Painting06GoldenCat);
+    expect(cleaned.paintingItemId).toBe(ItemId.Painting18LynxRabbit);
     expect(cleaned.announcementBoardId).toBeUndefined();
     const wire = parseNetworkBlockState({
       facing: 'east',

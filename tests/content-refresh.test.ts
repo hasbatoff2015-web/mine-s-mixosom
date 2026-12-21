@@ -12,6 +12,13 @@ import { Chunk } from '../src/world/Chunk';
 import { VoxelWorld } from '../src/world/World';
 
 const removed = [
+  'painting_03_sunset_cat',
+  'painting_06_golden_cat',
+  'painting_08_smirk',
+  'painting_13_gucci_character',
+  'painting_17_troll_smile',
+  'painting_19_burning_mask',
+  'painting_20_tiger_musya',
   'painting_01_villager_hmm', 'painting_02_night_guardian', 'painting_04_grass_cat',
   'painting_05_dark_steve', 'painting_07_sunny_bee', 'painting_09_rainbow_ghast',
   'painting_10_giant_zombie', 'painting_11_crowd_scream', 'painting_12_underwater_patrick',
@@ -41,8 +48,8 @@ describe('catalog and save compatibility', () => {
     expect(itemSourceHint('enchantment_flower')).toContain('пепельном песке');
   });
 
-  it('keeps eight stable designs and never resolves retired ids to new textures', () => {
-    expect(COLLECTIBLE_PAINTING_IDS.map(id => id.split('_')[1])).toEqual(['03','06','08','13','17','18','19','20']);
+  it('keeps one stable designs and never resolves retired ids to new textures', () => {
+    expect(COLLECTIBLE_PAINTING_IDS.map(id => id.split('_')[1])).toEqual(['18']);
     const catalog = creativeCatalogItems().map(item => item.id);
     for (const id of removed) {
       expect(isKnownItemId(id)).toBe(false);
@@ -59,7 +66,7 @@ describe('catalog and save compatibility', () => {
   it('preserves adjacent stacks, metadata and original slot numbers', () => {
     const base = new Inventory().serialize();
     const slots = [...base.slots];
-    const keep = createItemStack('painting_03_sunset_cat', 1, { metadata: { itemInstanceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' } });
+    const keep = createItemStack('painting_18_lynx_rabbit', 1, { metadata: { itemInstanceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' } });
     removed.forEach((itemId, index) => { slots[index] = { itemId, count: 1 }; });
     slots[17] = keep;
     const saved = { ...base, slots };
@@ -76,7 +83,7 @@ describe('catalog and save compatibility', () => {
 
   it('clears only retired wall art in an unloaded negative chunk without creating drops', () => {
     const a = Chunk.index(15, 50, 0), b = Chunk.index(14, 50, 0);
-    const keep = { paintingItemId: 'painting_03_sunset_cat', paintingInstanceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' };
+    const keep = { paintingItemId: 'painting_18_lynx_rabbit', paintingInstanceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' };
     const data = {
       timeOfDay: 1, chests: {}, furnaces: {},
       modifications: { '-1,0': { [a]: BlockId.CollectiblePainting, [b]: BlockId.CollectiblePainting } },

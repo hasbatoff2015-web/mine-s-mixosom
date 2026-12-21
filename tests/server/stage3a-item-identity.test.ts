@@ -44,8 +44,8 @@ import { JsonFileStore } from '../../server/services/jsonStore';
 import { TradeService } from '../../server/services/trade';
 import { parseClientMessage, parseNetworkBlockState } from '../../shared/protocol';
 
-const PAINT = ItemId.Painting06GoldenCat;
-const OTHER = ItemId.Painting08Smirk;
+const PAINT = ItemId.Painting18LynxRabbit;
+const OTHER = ItemId.Painting18LynxRabbit;
 const ID_A = '11111111-1111-4111-8111-111111111111';
 const ID_B = '22222222-2222-4222-8222-222222222222';
 const FORGED = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';

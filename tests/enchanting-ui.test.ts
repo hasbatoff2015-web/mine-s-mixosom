@@ -355,7 +355,7 @@ describe('enchanted icon glint and tooltip', () => {
     const inventory = new Inventory();
     inventory.setSlot(0, createItemStack(ItemId.IronSword));
     inventory.setSlot(1, createItemStack(ItemId.IronSword, 1, { metadata: { enchantment: 'sharpness' } }));
-    inventory.setSlot(2, createItemStack(ItemId.Painting06GoldenCat));
+    inventory.setSlot(2, createItemStack(ItemId.Painting18LynxRabbit));
     const { root, ui } = openTable(inventory);
     ui.updateHud(hud(inventory));
     const plain = root.querySelector<HTMLElement>('[data-slot="inventory-0"]')!;
@@ -389,7 +389,7 @@ describe('enchanted icon glint and tooltip', () => {
   it('keeps glint and the enchantment hint when a player slot is patched in place', () => {
     const inventory = new Inventory();
     inventory.setSlot(0, createItemStack(ItemId.IronSword));
-    inventory.setSlot(1, createItemStack(ItemId.Painting06GoldenCat));
+    inventory.setSlot(1, createItemStack(ItemId.Painting18LynxRabbit));
     const { root, ui } = openTable(inventory);
     const slot = root.querySelector<HTMLElement>('[data-slot="inventory-0"]')!;
     const painting = root.querySelector<HTMLElement>('[data-slot="inventory-1"]')!;

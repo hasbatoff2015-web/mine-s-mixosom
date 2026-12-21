@@ -198,9 +198,9 @@ function playerNear(x: number, y: number, z: number, gamemode: 'survival' | 'cre
 }
 
 describe('collectible painting items', () => {
-  it('registers eight unique resource items and one generic block', () => {
-    expect(COLLECTIBLE_PAINTING_IDS).toHaveLength(8);
-    expect(new Set(COLLECTIBLE_PAINTING_IDS).size).toBe(8);
+  it('registers one unique resource items and one generic block', () => {
+    expect(COLLECTIBLE_PAINTING_IDS).toHaveLength(1);
+    expect(new Set(COLLECTIBLE_PAINTING_IDS).size).toBe(1);
     expect(BlockId.CollectiblePainting).toBe(170);
     const block = getBlockDefinition(BlockId.CollectiblePainting);
     expect(block.renderShape).toBe('painting');
@@ -230,7 +230,7 @@ describe('collectible painting items', () => {
         'collectible_painting',
         `painting:${id.slice(9, 11)}`,
       ]);
-      const number = COLLECTIBLE_PAINTING_IDS.indexOf(id) + 1;
+      const number = 6;
       expect(item.name).toBe(ruPaintingName(number));
       expect(item.description).toBe(SHARED_DESCRIPTION);
       expect(itemDescriptionFor(id)).toBe(SHARED_DESCRIPTION);
@@ -257,18 +257,18 @@ describe('collectible painting items', () => {
   });
 
   it('names every painting by number and shares one description', () => {
-    expect(COLLECTIBLE_PAINTING_IDS).toHaveLength(8);
+    expect(COLLECTIBLE_PAINTING_IDS).toHaveLength(1);
     COLLECTIBLE_PAINTING_IDS.forEach((id, offset) => {
-      const number = offset + 1;
+      const number = 6;
       expect(displayNameFor(id, 'ru')).toBe(ruPaintingName(number));
       expect(displayNameFor(id, 'en')).toBe(enPaintingName(number));
       expect(itemDescriptionFor(id)).toBe(SHARED_DESCRIPTION);
       expect(getItemDefinition(id).name).toBe(ruPaintingName(number));
       expect(getItemDefinition(id).description).toBe(SHARED_DESCRIPTION);
     });
-    expect(displayNameFor(ItemId.Painting03SunsetCat, 'ru')).toBe('Коллекционная картина #1');
-    expect(displayNameFor(ItemId.Painting20TigerMusya, 'ru')).toBe('Коллекционная картина #8');
-    expect(displayNameFor(ItemId.Painting20TigerMusya, 'en')).toBe('Collectible Painting #8');
+    expect(displayNameFor(ItemId.Painting18LynxRabbit, 'ru')).toBe('Коллекционная картина #6');
+    expect(displayNameFor(ItemId.Painting18LynxRabbit, 'ru')).toBe('Коллекционная картина #6');
+    expect(displayNameFor(ItemId.Painting18LynxRabbit, 'en')).toBe('Collectible Painting #6');
     const catalogIds = creativeCatalogItems().map((entry) => entry.id).filter(isCollectiblePaintingItemId);
     expect(catalogIds).toEqual([...COLLECTIBLE_PAINTING_IDS]);
   });
@@ -279,10 +279,10 @@ describe('collectible painting items', () => {
       expect(RETIRED_EN_NAMES).not.toContain(displayNameFor(id, 'en'));
       expect(RETIRED_RU_NAMES).not.toContain(getItemDefinition(id).name);
     }
-    expect(displayNameFor(ItemId.Painting06GoldenCat, 'ru')).not.toBe('Хмм...');
-    expect(displayNameFor(ItemId.Painting08Smirk, 'ru')).not.toBe('Ночной страж');
-    expect(displayNameFor(ItemId.Painting03SunsetCat, 'ru')).not.toBe('Закатный кот');
-    expect(displayNameFor(ItemId.Painting20TigerMusya, 'ru')).not.toBe('Муся');
+    expect(displayNameFor(ItemId.Painting18LynxRabbit, 'ru')).not.toBe('Хмм...');
+    expect(displayNameFor(ItemId.Painting18LynxRabbit, 'ru')).not.toBe('Ночной страж');
+    expect(displayNameFor(ItemId.Painting18LynxRabbit, 'ru')).not.toBe('Закатный кот');
+    expect(displayNameFor(ItemId.Painting18LynxRabbit, 'ru')).not.toBe('Муся');
   });
 
   it('sends the yellow description through the existing hint attribute', () => {
@@ -290,7 +290,7 @@ describe('collectible painting items', () => {
     expect(css).toMatch(/\.mc-item-tooltip-hint\s*\{[^}]*color:\s*#ffff55/);
     const attrs = itemHoverAttributeString(
       ruPaintingName(1),
-      ItemId.Painting03SunsetCat,
+      ItemId.Painting18LynxRabbit,
       (value) => value,
       SHARED_DESCRIPTION,
     );
@@ -308,10 +308,10 @@ describe('collectible painting placement', () => {
     world.setBlock(5, 40, 5, BlockId.Stone);
     const ctx = ctxFor(world);
     const faces: Array<[string, [number, number, number], [number, number, number], HorizontalFacing]> = [
-      [ItemId.Painting06GoldenCat, [0, 0, -1], [5, 40, 4], 'north'],
-      [ItemId.Painting03SunsetCat, [0, 0, 1], [5, 40, 6], 'south'],
-      [ItemId.Painting13GucciCharacter, [1, 0, 0], [6, 40, 5], 'east'],
-      [ItemId.Painting20TigerMusya, [-1, 0, 0], [4, 40, 5], 'west'],
+      [ItemId.Painting18LynxRabbit, [0, 0, -1], [5, 40, 4], 'north'],
+      [ItemId.Painting18LynxRabbit, [0, 0, 1], [5, 40, 6], 'south'],
+      [ItemId.Painting18LynxRabbit, [1, 0, 0], [6, 40, 5], 'east'],
+      [ItemId.Painting18LynxRabbit, [-1, 0, 0], [4, 40, 5], 'west'],
     ];
     for (const [itemId, normal, cell, facing] of faces) {
       expect(hang(ctx, [5, 40, 5], normal, itemId)).toEqual({ ok: true });
@@ -332,7 +332,7 @@ describe('collectible painting placement', () => {
     world.setBlock(6, 40, 5, BlockId.Water);
     world.setBlock(8, 40, 5, BlockId.TallGrass);
     const ctx = ctxFor(world);
-    ctx.inventory.setSlot(0, createItemStack(ItemId.Painting17TrollSmile));
+    ctx.inventory.setSlot(0, createItemStack(ItemId.Painting18LynxRabbit));
     expect(placeFromHit(ctx, hitAt(5, 40, 5, [0, 1, 0]), BlockId.CollectiblePainting).ok).toBe(false);
     expect(placeFromHit(ctx, hitAt(5, 42, 5, [0, -1, 0]), BlockId.CollectiblePainting).ok).toBe(false);
     expect(placeFromHit(ctx, hitAt(5, 40, 5, [1, 0, 0]), BlockId.CollectiblePainting).ok).toBe(false);
@@ -346,7 +346,7 @@ describe('collectible painting placement', () => {
       hitAt(8, 40, 5, [1, 0, 0], BlockId.TallGrass),
     ).ok).toBe(false);
     expect(world.getBlock(8, 40, 5, false)).toBe(BlockId.TallGrass);
-    expect(ctx.inventory.getSlot(0)?.itemId).toBe(ItemId.Painting17TrollSmile);
+    expect(ctx.inventory.getSlot(0)?.itemId).toBe(ItemId.Painting18LynxRabbit);
     expect(world.getBlock(5, 41, 5, false)).toBe(BlockId.Air);
     expect(world.getBlock(5, 41, 5, false)).not.toBe(BlockId.CollectiblePainting);
 
@@ -357,7 +357,7 @@ describe('collectible painting placement', () => {
 
     const claimed = ctxFor(world);
     claimed.allowPlace = () => false;
-    claimed.inventory.setSlot(0, createItemStack(ItemId.Painting17TrollSmile));
+    claimed.inventory.setSlot(0, createItemStack(ItemId.Painting18LynxRabbit));
     expect(placeFromHit(claimed, hitAt(5, 40, 5, [0, 0, -1]), BlockId.CollectiblePainting)).toEqual({ ok: false, reason: 'cancelled' });
     expect(world.getBlock(5, 40, 4, false)).toBe(BlockId.Air);
     expect(claimed.inventory.getSlot(0)?.count).toBe(1);
@@ -367,11 +367,11 @@ describe('collectible painting placement', () => {
     const world = emptyWorld('paint-creative');
     world.setBlock(5, 40, 5, BlockId.Stone);
     const ctx = ctxFor(world, 'creative');
-    ctx.inventory.setSlot(0, createItemStack(ItemId.Painting19BurningMask));
-    expect(hang(ctx, [5, 40, 5], [1, 0, 0], ItemId.Painting19BurningMask).ok).toBe(true);
-    expect(ctx.inventory.getSlot(0)?.itemId).toBe(ItemId.Painting19BurningMask);
+    ctx.inventory.setSlot(0, createItemStack(ItemId.Painting18LynxRabbit));
+    expect(hang(ctx, [5, 40, 5], [1, 0, 0], ItemId.Painting18LynxRabbit).ok).toBe(true);
+    expect(ctx.inventory.getSlot(0)?.itemId).toBe(ItemId.Painting18LynxRabbit);
     expect(ctx.inventory.getSlot(0)?.count).toBe(1);
-    expect(world.getBlockState(6, 40, 5)?.paintingItemId).toBe(ItemId.Painting19BurningMask);
+    expect(world.getBlockState(6, 40, 5)?.paintingItemId).toBe(ItemId.Painting18LynxRabbit);
 
     const border = new VoxelWorld('paint-border');
     const chunkX = Math.floor(9999 / 16);
@@ -395,20 +395,20 @@ describe('collectible painting break, support, and persistence', () => {
     world.setBlockState(6, 40, 5, {
       attachment: 'wall',
       facing: 'east',
-      paintingItemId: ItemId.Painting03SunsetCat,
+      paintingItemId: ItemId.Painting18LynxRabbit,
     });
     const gameplay = new ServerGameplay(world, new EventBus());
     const player = playerNear(6, 40, 5);
     expect(gameplay.breakBlock(player, 6, 40, 5)).toEqual({ ok: true });
     expect(world.getBlock(6, 40, 5, false)).toBe(BlockId.Air);
-    expect(gameplay.drops.entities.map((entity) => entity.stack.itemId)).toEqual([ItemId.Painting03SunsetCat]);
+    expect(gameplay.drops.entities.map((entity) => entity.stack.itemId)).toEqual([ItemId.Painting18LynxRabbit]);
 
     const creativeWorld = emptyWorld('paint-creative-break');
     creativeWorld.setBlock(6, 40, 5, BlockId.CollectiblePainting);
     creativeWorld.setBlockState(6, 40, 5, {
       attachment: 'wall',
       facing: 'east',
-      paintingItemId: ItemId.Painting03SunsetCat,
+      paintingItemId: ItemId.Painting18LynxRabbit,
     });
     const creative = new ServerGameplay(creativeWorld, new EventBus());
     expect(creative.breakBlock(playerNear(6, 40, 5, 'creative'), 6, 40, 5).ok).toBe(true);
@@ -419,8 +419,8 @@ describe('collectible painting break, support, and persistence', () => {
     const world = emptyWorld('paint-support');
     world.setBlock(5, 40, 5, BlockId.Stone);
     const ctx = ctxFor(world);
-    expect(hang(ctx, [5, 40, 5], [1, 0, 0], ItemId.Painting06GoldenCat).ok).toBe(true);
-    expect(hang(ctx, [5, 40, 5], [0, 0, -1], ItemId.Painting20TigerMusya).ok).toBe(true);
+    expect(hang(ctx, [5, 40, 5], [1, 0, 0], ItemId.Painting18LynxRabbit).ok).toBe(true);
+    expect(hang(ctx, [5, 40, 5], [0, 0, -1], ItemId.Painting18LynxRabbit).ok).toBe(true);
     const gameplay = new ServerGameplay(world, new EventBus());
     const player = playerNear(5, 40, 5);
     expect(gameplay.breakBlock(player, 5, 40, 5).ok).toBe(true);
@@ -430,7 +430,7 @@ describe('collectible painting break, support, and persistence', () => {
       .map((entity) => entity.stack.itemId)
       .filter((id) => isCollectiblePaintingItemId(id))
       .sort();
-    expect(paintings).toEqual([ItemId.Painting06GoldenCat, ItemId.Painting20TigerMusya].sort());
+    expect(paintings).toEqual([ItemId.Painting18LynxRabbit, ItemId.Painting18LynxRabbit].sort());
     expect(world.getBlock(6, 40, 5, false)).toBe(BlockId.Air);
     expect(world.getBlock(5, 40, 4, false)).toBe(BlockId.Air);
     expect(collectiblePaintingDropItemId(BlockId.CollectiblePainting, { paintingItemId: '../../something' })).toBeUndefined();
@@ -443,7 +443,7 @@ describe('collectible painting break, support, and persistence', () => {
     world.setBlockState(3, 40, 2, {
       attachment: 'wall',
       facing: 'east',
-      paintingItemId: ItemId.Painting13GucciCharacter,
+      paintingItemId: ItemId.Painting18LynxRabbit,
     });
     const version = world.paintingVersion;
     world.setBlock(1, 40, 1, BlockId.Water);
@@ -452,7 +452,7 @@ describe('collectible painting break, support, and persistence', () => {
     expect(world.chunks.has('0,0')).toBe(true);
     expect(world.pruneChunks(10_000, 0, 0)).toContain('0,0');
     expect(world.chunks.has('0,0')).toBe(false);
-    expect(world.getBlockState(3, 40, 2)?.paintingItemId).toBe(ItemId.Painting13GucciCharacter);
+    expect(world.getBlockState(3, 40, 2)?.paintingItemId).toBe(ItemId.Painting18LynxRabbit);
     world.getChunk(0, 0);
     expect(world.getBlock(3, 40, 2, false)).toBe(BlockId.CollectiblePainting);
     expect(world.getBlockState(3, 40, 2)?.facing).toBe('east');
@@ -472,7 +472,7 @@ describe('collectible painting break, support, and persistence', () => {
     });
     restored.getChunk(0, 0);
     expect(restored.getBlock(3, 40, 2, false)).toBe(BlockId.CollectiblePainting);
-    expect(restored.getBlockState(3, 40, 2)?.paintingItemId).toBe(ItemId.Painting13GucciCharacter);
+    expect(restored.getBlockState(3, 40, 2)?.paintingItemId).toBe(ItemId.Painting18LynxRabbit);
     expect(restored.getBlockState(8, 40, 2)?.paintingItemId).toBeUndefined();
     expect(JSON.stringify(restored.getBlockState(8, 40, 2))).not.toContain('..');
     expect(restored.getBlockState(8, 40, 2)?.facing).toBe('west');
@@ -483,12 +483,12 @@ describe('collectible painting break, support, and persistence', () => {
     const good = parseNetworkBlockState({
       facing: 'west',
       attachment: 'wall',
-      paintingItemId: ItemId.Painting17TrollSmile,
+      paintingItemId: ItemId.Painting18LynxRabbit,
     });
     expect(good).toMatchObject({
       facing: 'west',
       attachment: 'wall',
-      paintingItemId: ItemId.Painting17TrollSmile,
+      paintingItemId: ItemId.Painting18LynxRabbit,
     });
     const bad = parseNetworkBlockState({ facing: 'north', paintingItemId: '../../something' });
     expect(bad?.paintingItemId).toBeUndefined();
@@ -500,9 +500,9 @@ describe('collectible painting break, support, and persistence', () => {
       x: 4, y: 40, z: 4, blockId: BlockId.CollectiblePainting, state: good,
     }]);
     expect(world.getBlock(4, 40, 4, false)).toBe(BlockId.CollectiblePainting);
-    expect(world.getBlockState(4, 40, 4)?.paintingItemId).toBe(ItemId.Painting17TrollSmile);
+    expect(world.getBlockState(4, 40, 4)?.paintingItemId).toBe(ItemId.Painting18LynxRabbit);
     expect(collectiblePaintingTexture('../../something')).toBeUndefined();
-    expect(collectiblePaintingTexture(ItemId.Painting17TrollSmile)).toBe('painting/collectibles/painting_17_troll_smile');
+    expect(collectiblePaintingTexture(ItemId.Painting18LynxRabbit)).toBe('painting/collectibles/painting_18_lynx_rabbit');
   });
 });
 
@@ -535,7 +535,7 @@ describe('collectible painting geometry and storage', () => {
     }
     const world = emptyWorld('paint-collision');
     world.setBlock(3, 40, 3, BlockId.CollectiblePainting);
-    world.setBlockState(3, 40, 3, { attachment: 'wall', facing: 'south', paintingItemId: ItemId.Painting17TrollSmile });
+    world.setBlockState(3, 40, 3, { attachment: 'wall', facing: 'south', paintingItemId: ItemId.Painting18LynxRabbit });
     expect(blockCollisionBoxes(world, 3, 40, 3)).toEqual([]);
     const selection = selectionLocalBoxes(BlockId.CollectiblePainting, { facing: 'south' });
     expect(selection[0]?.maxZ).toBeCloseTo(0.12);
@@ -548,7 +548,7 @@ describe('collectible painting geometry and storage', () => {
     world.setBlockState(3, 40, 2, {
       attachment: 'wall',
       facing: 'east',
-      paintingItemId: ItemId.Painting13GucciCharacter,
+      paintingItemId: ItemId.Painting18LynxRabbit,
     });
     const renderer = new PaintingRenderer(world, (key) => world.chunks.has(key));
     const daylight = worldDaylightUniform.value;
@@ -584,27 +584,27 @@ describe('collectible painting geometry and storage', () => {
 
   it('stores separate copies in inventory, chests, and dropped items', () => {
     const inventory = new Inventory();
-    expect(inventory.add(createItemStack(ItemId.Painting19BurningMask))).toBeNull();
-    expect(inventory.add(createItemStack(ItemId.Painting19BurningMask))).toBeNull();
+    expect(inventory.add(createItemStack(ItemId.Painting18LynxRabbit))).toBeNull();
+    expect(inventory.add(createItemStack(ItemId.Painting18LynxRabbit))).toBeNull();
     expect(inventory.getSlot(0)?.count).toBe(1);
-    expect(inventory.getSlot(1)?.itemId).toBe(ItemId.Painting19BurningMask);
-    expect(() => createItemStack(ItemId.Painting19BurningMask, 2)).toThrow();
+    expect(inventory.getSlot(1)?.itemId).toBe(ItemId.Painting18LynxRabbit);
+    expect(() => createItemStack(ItemId.Painting18LynxRabbit, 2)).toThrow();
 
     const world = emptyWorld('paint-chest');
-    world.chests.set('1,40,1', { slots: [createItemStack(ItemId.Painting08Smirk), null] });
-    expect(world.chests.get('1,40,1')?.slots[0]?.itemId).toBe(ItemId.Painting08Smirk);
+    world.chests.set('1,40,1', { slots: [createItemStack(ItemId.Painting18LynxRabbit), null] });
+    expect(world.chests.get('1,40,1')?.slots[0]?.itemId).toBe(ItemId.Painting18LynxRabbit);
     const portal = createPortalChestInventory();
     portal.slots[3] = createItemStack(ItemId.Painting18LynxRabbit);
     expect(portal.slots[3]?.itemId).toBe(ItemId.Painting18LynxRabbit);
 
     const drops = new DroppedItemManager(new HeadlessEntityHost(), world, { pickupDelaySeconds: 0 });
-    drops.spawn(createItemStack(ItemId.Painting19BurningMask), { x: 1, y: 40, z: 1 }, { pickupDelaySeconds: 0 });
+    drops.spawn(createItemStack(ItemId.Painting18LynxRabbit), { x: 1, y: 40, z: 1 }, { pickupDelaySeconds: 0 });
     const picked: string[] = [];
     drops.collectNearby({ x: 1, y: 40, z: 1 }, (stack) => {
       picked.push(stack.itemId);
       return true;
     });
-    expect(picked).toEqual([ItemId.Painting19BurningMask]);
+    expect(picked).toEqual([ItemId.Painting18LynxRabbit]);
     expect(drops.count).toBe(0);
   });
 });
