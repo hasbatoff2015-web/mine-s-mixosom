@@ -328,7 +328,7 @@ describe('donation commands on the anarchy world', () => {
     const world = await boot();
     const ada = join(world, 'Ada');
     const bob = join(world, 'Bob');
-    expect(chat(world, ada, '/ec').some((line) => line.includes('прав'))).toBe(true);
+    expect(chat(world, ada, '/portalchest').some((line) => line.includes('прав'))).toBe(true);
     expect(chat(world, ada, '/an hello').some((line) => line.includes('прав'))).toBe(true);
     expect(chat(world, ada, '/invsee Bob').some((line) => line.includes('прав'))).toBe(true);
     expect(chat(world, ada, '/invseeop Bob').some((line) => line.includes('прав'))).toBe(true);
@@ -418,7 +418,7 @@ describe('donation commands on the anarchy world', () => {
     const bob = join(world, 'Bob');
     chat(world, op, '/donate grant Ada premium');
     ada.player.portalChest.slots[0] = createItemStack('diamond', 4);
-    expect(chat(world, ada, '/ec').some((line) => line.includes('открыт'))).toBe(true);
+    expect(chat(world, ada, '/portalchest').some((line) => line.includes('открыт'))).toBe(true);
     expect(ada.player.window.kind).toBe('portal-chest');
     expect(ada.player.portalChest.slots[0]?.itemId).toBe('diamond');
     world.applyInventoryAction(ada.player, { type: 'inventory_action', action: 'close' });

@@ -258,7 +258,7 @@ describe('collectible painting items', () => {
 
   it('names every painting by number and shares one description', () => {
     expect(COLLECTIBLE_PAINTING_IDS).toHaveLength(1);
-    COLLECTIBLE_PAINTING_IDS.forEach((id, offset) => {
+    COLLECTIBLE_PAINTING_IDS.forEach((id) => {
       const number = 6;
       expect(displayNameFor(id, 'ru')).toBe(ruPaintingName(number));
       expect(displayNameFor(id, 'en')).toBe(enPaintingName(number));
@@ -266,7 +266,6 @@ describe('collectible painting items', () => {
       expect(getItemDefinition(id).name).toBe(ruPaintingName(number));
       expect(getItemDefinition(id).description).toBe(SHARED_DESCRIPTION);
     });
-    expect(displayNameFor(ItemId.Painting18LynxRabbit, 'ru')).toBe('Коллекционная картина #6');
     expect(displayNameFor(ItemId.Painting18LynxRabbit, 'ru')).toBe('Коллекционная картина #6');
     expect(displayNameFor(ItemId.Painting18LynxRabbit, 'en')).toBe('Collectible Painting #6');
     const catalogIds = creativeCatalogItems().map((entry) => entry.id).filter(isCollectiblePaintingItemId);

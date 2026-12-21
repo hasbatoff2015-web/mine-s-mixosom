@@ -22,13 +22,13 @@ function alpha(image) {
 
 describe('chicken face and grass tone', () => {
   it('puts both chicken eyes on the front face and checks cutout alpha', () => {
-    const current = decodePng(readFileSync('public/textures/entity/chicken.png'));
+    const current = decodePng(readFileSync('public/textures/entity/hen.png'));
     expect(current.width).toBe(128);
     expect(current.height).toBe(64);
     expect(new Set(alpha(current))).toEqual(new Set([0, 255]));
-    expect(darkEyes(current, 6, 6, 8, 12)).toBeGreaterThanOrEqual(4);
-    expect(darkEyes(current, 0, 6, 6, 12)).toBe(0);
-    expect(darkEyes(current, 14, 6, 6, 12)).toBe(0);
+    expect(darkEyes(current, 10, 10, 12, 10)).toBeGreaterThanOrEqual(4);
+    expect(darkEyes(current, 0, 10, 10, 10)).toBe(0);
+    expect(darkEyes(current, 22, 10, 10, 10)).toBe(0);
   });
 
   it('keeps grass size and alpha while applying the final natural-green tone', () => {

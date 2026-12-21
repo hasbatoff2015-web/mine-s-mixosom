@@ -28,6 +28,21 @@ describe('collectible paintings on the auction house', () => {
     return { store, economy, auction };
   }
 
+  it('skips a retired listing without remapping it or removing its neighbour', async () => {
+    const { auction, store, economy } = await setup();
+    const seller = new Inventory();
+    seller.setSlot(0, createItemStack(ItemId.Painting18LynxRabbit));
+    const { listing } = syncAuction(auction.createListing('seller', 'Ada', seller, 0, 1, AUCTION_MIN_PRICE));
+    expect(listing).toBeDefined();
+    store.save('auction/listings', { nextId: 3, listings: [
+      { ...listing, listingId: 'old', item: { itemId: 'painting_06_golden_cat', count: 1 } },
+      listing,
+    ] });
+    const restarted = new AuctionService(store, economy);
+    expect(restarted.getListing('old')).toBeUndefined();
+    expect(restarted.getListing(listing!.listingId)?.item).toEqual(listing!.item);
+  });
+
   it('lists, buys, cancels, relists, expires, claims, and restarts the exact item', async () => {
     let now = 1_000;
     const { auction, economy, store } = await setup(() => now);
