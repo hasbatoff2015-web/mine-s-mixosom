@@ -599,6 +599,10 @@ describe('collectible painting geometry and storage', () => {
     const drops = new DroppedItemManager(new HeadlessEntityHost(), world, { pickupDelaySeconds: 0 });
     drops.spawn(createItemStack(ItemId.Painting18LynxRabbit), { x: 1, y: 40, z: 1 }, { pickupDelaySeconds: 0 });
     const picked: string[] = [];
+    const [saved] = drops.serialize();
+    const retired = { ...saved!, id: 'legacy', stack: { itemId: 'painting_06_golden_cat', count: 1 } };
+    expect(drops.restore([retired, saved!])).toBe(1);
+    expect(drops.serialize()).toEqual([saved]);
     drops.collectNearby({ x: 1, y: 40, z: 1 }, (stack) => {
       picked.push(stack.itemId);
       return true;
