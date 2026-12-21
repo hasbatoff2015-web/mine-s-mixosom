@@ -75,13 +75,18 @@ export function breakingStagePixels(stage: number): Uint8ClampedArray {
     for (const [index, front] of fronts.entries()) {
       const rng = mulberry32(9817 + step * 31 + index);
       front.angle += (rng() - 0.5) * 0.92;
-      if (step > 0 && (index + step) % 2 === 0) {
+      if (step > 1 && (index + step) % 2 === 0) {
         walk(rng, front.x, front.y, front.angle + (rng() < 0.5 ? -1 : 1), 4 + step, 0.74, 1);
       }
+      if (step >= 7) {
+        // Turn back into the tile as the main fronts reach its edges.
+        const lateral = front.angle + (step % 2 ? 1.94 : -1.94);
+        walk(rng, front.x, front.y, lateral, 6 + step, 0.82, 1);
+      }
       for (let i = 0; i < 4; i++) {
-        stamp(front.x, front.y, 0.94, 0.98);
-        front.x += 0.54 * Math.cos(front.angle);
-        front.y += 0.54 * Math.sin(front.angle);
+        stamp(front.x, front.y, 0.83, 0.95);
+        front.x += 0.47 * Math.cos(front.angle);
+        front.y += 0.47 * Math.sin(front.angle);
       }
     }
   }

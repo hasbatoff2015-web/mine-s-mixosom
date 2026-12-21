@@ -107,7 +107,7 @@ describe('first-person potion particles', () => {
     const first = potionSwirlUv(0);
     const last = potionSwirlUv(POTION_SWIRL_FRAMES - 1);
     expect(first.repeat).toBeCloseTo(16 / 128, 8);
-    expect(first.offsetY).toBeCloseTo(0.875, 8);
+    expect(first.offsetY).toBeCloseTo(0, 8);
     expect(first.offsetX).toBe(0);
     expect(last.offsetX).toBeCloseTo(7 / 8, 8);
     expect(last.offsetY).toBe(first.offsetY);

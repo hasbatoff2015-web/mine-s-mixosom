@@ -1,11 +1,6 @@
 import * as THREE from 'three';
 import { TextureAtlas } from './TextureAtlas';
 
-/** Eight 16px runes on the first row. */
-export const POTION_SWIRL_ATLAS = 128;
-export const POTION_SWIRL_TILE = 16;
-export const POTION_SWIRL_COLUMNS = 8;
-export const POTION_SWIRL_ROW = 0;
 export const POTION_SWIRL_FRAMES = 8;
 export const POTION_PARTICLE_COUNT = 7;
 /** Far below fire overlay opacity (0.76); particles stay a hint, not a veil. */
@@ -26,19 +21,20 @@ export interface PotionSwirlUv {
   readonly repeat: number;
 }
 
+const runeFrames = Array.from({ length: POTION_SWIRL_FRAMES }, (_, frame) => ({
+  offsetX: frame / POTION_SWIRL_FRAMES,
+  offsetY: 0,
+  repeat: 1 / POTION_SWIRL_FRAMES,
+}));
+
 export function potionSwirlUv(frame: number): PotionSwirlUv {
   const column = ((Math.floor(frame) % POTION_SWIRL_FRAMES) + POTION_SWIRL_FRAMES) % POTION_SWIRL_FRAMES;
-  const tileBottom = (POTION_SWIRL_ROW + 1) * POTION_SWIRL_TILE;
-  return {
-    offsetX: column / POTION_SWIRL_COLUMNS,
-    offsetY: (POTION_SWIRL_ATLAS - tileBottom) / POTION_SWIRL_ATLAS,
-    repeat: POTION_SWIRL_TILE / POTION_SWIRL_ATLAS,
-  };
+  return runeFrames[column]!;
 }
 
 export function applyPotionSwirlUv(texture: THREE.Texture, frame: number): void {
   const uv = potionSwirlUv(frame);
-  texture.repeat.set(uv.repeat, uv.repeat);
+  texture.repeat.set(uv.repeat, 1);
   texture.offset.set(uv.offsetX, uv.offsetY);
   texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
