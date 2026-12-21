@@ -42,8 +42,8 @@ import {
 } from '../src/rendering/heldItemLandmarks';
 import { IRON_PICKAXE_SILHOUETTE, maskFromSilhouette } from './ironPickaxeSilhouette';
 
-/** djb2 of `GeneratedItemGeometry.ts`. Positions stay locked; side UVs moved to texel centers. */
-const GENERATED_ITEM_GEOMETRY_SOURCE_DJB2 = '38946cb3';
+/** djb2 of `GeneratedItemGeometry.ts`. Tool grid is opt-in. The default mesh is locked below. */
+const GENERATED_ITEM_GEOMETRY_SOURCE_DJB2 = 'ef73acbf';
 
 const PLUS8_TOPOLOGY = Object.freeze({
   vertexCount: 56,
