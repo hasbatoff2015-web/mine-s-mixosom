@@ -18,6 +18,8 @@ import {
   classifyItemForRendering,
   classifyThirdPersonItemPose,
   getItemDefinition,
+  generatedHeldTexturePath,
+  itemIconDescriptor,
   isSwordItem,
   obtainableItems,
 } from '../src/items';
@@ -29,14 +31,6 @@ const GOLD_TOOLS = [
   ItemId.GoldenShovel,
   ItemId.GoldenHoe,
   ItemId.GoldenSword,
-] as const;
-
-const TEXTURE_PAIRS = [
-  ['assets/minecraft/textures/items/gold_pickaxe.png', 'public/textures/item/golden_pickaxe.png'],
-  ['assets/minecraft/textures/items/gold_axe.png', 'public/textures/item/golden_axe.png'],
-  ['assets/minecraft/textures/items/gold_shovel.png', 'public/textures/item/golden_shovel.png'],
-  ['assets/minecraft/textures/items/gold_sword.png', 'public/textures/item/golden_sword.png'],
-  ['assets/minecraft/textures/items/gold_hoe.png', 'public/textures/item/golden_hoe.png'],
 ] as const;
 
 function patternGrid(pattern: readonly string[], material: string): Array<string | null> {
@@ -259,9 +253,10 @@ describe('golden tool combat and rendering', () => {
 });
 
 describe('golden tool textures', () => {
-  it('publishes runtime PNGs that are byte-identical to the gold source sprites', () => {
-    for (const [source, runtime] of TEXTURE_PAIRS) {
-      expect(readFileSync(runtime).equals(readFileSync(source)), runtime).toBe(true);
-    }
+  it.each(GOLD_TOOLS)('%s uses the same authored 32px sprite in inventory and in hand', id => {
+    const path = generatedHeldTexturePath(id);
+    expect(itemIconDescriptor(id)).toEqual({ kind: 'texture', texturePath: path });
+    const sprite = readFileSync(`public/textures/${path}.png`);
+    expect([sprite.readUInt32BE(16), sprite.readUInt32BE(20)]).toEqual([32, 32]);
   });
 });

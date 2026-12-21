@@ -37,7 +37,7 @@ function handleColors(stick) {
 }
 
 describe('God Sword texture', () => {
-  it('keeps the iron sword silhouette, a darker readable blade, and a dark grip', async () => {
+  it('keeps the blade and grip, with a unique swept guard', async () => {
     const god = decodeRgbaPng(await readFile(GOD));
     const iron = decodeRgbaPng(await readFile(IRON));
     const titanium = decodeRgbaPng(await readFile(TITANIUM));
@@ -53,12 +53,19 @@ describe('God Sword texture', () => {
     const godMetal = [];
     const titaniumMetal = [];
     const at = (x, y) => (y * 32 + x) * 4;
+    const mask = image => image.data.filter((_, i) => i % 4 === 3);
+    expect(mask(god)).not.toEqual(mask(titanium));
+    expect(mask(god)).not.toEqual(mask(iron));
+    for (const [x, y] of [[7, 11], [20, 24]]) {
+      expect(god.data[at(x, y) + 3]).toBe(255);
+      expect(iron.data[at(x, y) + 3]).toBe(0);
+    }
     for (let index = 0; index < iron.data.length; index += 4) {
-      expect(god.data[index + 3]).toBe(iron.data[index + 3]);
-      if (iron.data[index + 3] === 0) {
-        expect(god.data[index + 3]).toBe(0);
-        continue;
-      }
+      const x = (index / 4) % 32;
+      const y = Math.floor(index / 128);
+      const guard = (x <= 8 && y >= 11 && y <= 15) || (x >= 16 && x <= 20 && y >= 23);
+      if (!guard) expect(god.data[index + 3]).toBe(iron.data[index + 3]);
+      if (!god.data[index + 3]) continue;
       opaque += 1;
       const sourceKey = keyAt(iron.data, index);
       const godKey = keyAt(god.data, index);
@@ -96,8 +103,8 @@ describe('God Sword texture', () => {
     const before = await readFile(GOD);
     const titaniumBefore = await readFile(TITANIUM);
     const rubyBefore = await readFile('public/textures/item/ruby_sword.png');
-    execFileSync('python3', ['scripts/generate-tier-assets.py', '--check', '--no-preview'], { stdio: 'pipe' });
-    execFileSync('python3', ['scripts/generate-tier-assets.py', '--no-preview'], { stdio: 'pipe' });
+    execFileSync('python3', ['scripts/generate-tier-assets.py', '--check', '--god-sword-only'], { stdio: 'pipe' });
+    execFileSync('python3', ['scripts/generate-tier-assets.py', '--god-sword-only'], { stdio: 'pipe' });
     expect(await readFile(GOD)).toEqual(before);
     expect(await readFile(TITANIUM)).toEqual(titaniumBefore);
     expect(await readFile('public/textures/item/ruby_sword.png')).toEqual(rubyBefore);

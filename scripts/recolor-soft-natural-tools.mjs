@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
+import { shapeTool } from './tool-contours.mjs';
 import { encodeRgbaPng } from './png-rgba.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
@@ -360,23 +361,11 @@ export function recolorSoftNaturalTools() {
     for (const material of TOOL_MATERIALS) {
       const file = material === 'wooden' ? `wooden_${kind}` : `${material}_${kind}`;
       const original = readOriginal(file);
-      const after = recolorTool(original, approved[kind], material, references);
-      if (!alphaEquals(original.data, after.data)) {
-        throw new Error(`${file}: alpha changed`);
-      }
-      let rgbChanged = 0;
-      for (let i = 0; i < original.data.length; i += 4) {
-        if (!original.data[i + 3]) {
-          if (original.data[i] !== after.data[i]
-            || original.data[i + 1] !== after.data[i + 1]
-            || original.data[i + 2] !== after.data[i + 2]) {
-            throw new Error(`${file}: transparent pixel RGB changed`);
-          }
-          continue;
-        }
-        if (original.data[i] !== after.data[i]
-          || original.data[i + 1] !== after.data[i + 1]
-          || original.data[i + 2] !== after.data[i + 2]) rgbChanged += 1;
+      const before = recolorTool(original, approved[kind], material, references);
+      const after = shapeTool(before, kind, material);
+      let changed = 0;
+      for (let i = 0; i < before.data.length; i += 4) {
+        if (before.data.readUInt32LE(i) !== after.data.readUInt32LE(i)) changed++;
       }
       records.push({
         id: file,
@@ -384,8 +373,8 @@ export function recolorSoftNaturalTools() {
         kind,
         width: 32,
         height: 32,
-        rgbChanged,
-        before: original,
+        changed,
+        before,
         after,
       });
     }
@@ -413,8 +402,8 @@ function main() {
     writeFileSync(preview, encoded);
     if (apply) writeFileSync(join(ROOT, 'public/textures/item', `${record.id}.png`), encoded);
   }
-  console.log(`${apply ? 'Integrated' : 'Prepared'} ${records.length} tools. Alpha masks match the originals.`);
-  for (const record of records) console.log(`${record.id} rgb-changed ${record.rgbChanged}`);
+  console.log(`${apply ? 'Integrated' : 'Prepared'} ${records.length} tools.`);
+  for (const record of records) console.log(`${record.id} pixels changed ${record.changed}`);
 }
 
 const invokedDirectly = process.argv[1]
