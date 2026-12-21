@@ -9059,14 +9059,14 @@ export class WorldInstance {
     if (!minted) {
       leftover = player.inventory.addItem(itemId, count, stackOptions);
       given = count - leftover;
-      if (leftover > 0) this.gp(player).dropFromPlayer(player, createItemStack(itemId, leftover, stackOptions));
+      if (leftover > 0) this.gp(player).dropFromPlayer(player, createItemStack(itemId, leftover, stackOptions), { questCredit: false });
     } else {
       for (const stack of minted) {
         const next = options?.durability !== undefined ? { ...stack, durability: options.durability } : stack;
         const rest = player.inventory.add(next);
         if (!rest) continue;
         leftover += rest.count;
-        this.gp(player).dropFromPlayer(player, rest);
+        this.gp(player).dropFromPlayer(player, rest, { questCredit: false });
       }
       given = count - leftover;
     }
@@ -9822,6 +9822,7 @@ export class WorldInstance {
         dimension: player.dimension,
         distance,
         teleported,
+        segmentKey: `${player.movementEpoch}:${previous?.x ?? 'start'}:${previous?.z ?? 'start'}:${event.x}:${event.z}`,
       });
     });
     this.events.on('playerJoin', (event) => {
@@ -9852,6 +9853,10 @@ export class WorldInstance {
 
   private clanPlayRemainderKey(playerId: string, attr: { clanId?: string; dayKey: string; weekKey: string }): string {
     return `${playerId}:${attr.clanId ?? ''}:${attr.dayKey}:${attr.weekKey}`;
+  }
+
+  clanPlayRemainderMsFor(playerId: string, clanId: string, dayKey: string, weekKey: string): number {
+    return this.clanPlayRemainderMs.get(this.clanPlayRemainderKey(playerId, { clanId, dayKey, weekKey })) ?? 0;
   }
 
   private stashClanPlayRemainder(playerId: string, connectionId: string | undefined, attr: { clanId?: string; dayKey: string; weekKey: string }): void {

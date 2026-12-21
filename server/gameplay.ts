@@ -657,19 +657,21 @@ export class ServerGameplay {
         player.inventoryDirty = true;
         this.emitWorldSound('item.pickup', entity.position.x, entity.position.y, entity.position.z);
         const left = remainder?.count ?? 0;
-        this.onInventoryItemAccepted?.(player.id, stamped.itemId, accepted, `pickup:${entity.id}:${player.id}:${left}:${accepted}`);
+        if (entity.questCredit !== false) {
+          this.onInventoryItemAccepted?.(player.id, stamped.itemId, accepted, `pickup:${entity.id}:${player.id}:${left}:${accepted}`);
+        }
       }
       return accepted;
     });
   }
 
-  dropFromPlayer(player: GameplayPlayer, stack: ItemStack): void {
+  dropFromPlayer(player: GameplayPlayer, stack: ItemStack, options?: { readonly questCredit?: boolean }): void {
     const stamped = ensureItemInstanceId(stack, () => globalThis.crypto.randomUUID());
     const origin = player.controller.eyePosition();
     const event = this.events.createItemDrop(stamped.itemId, stamped.count, origin.x, origin.y, origin.z, player.id);
     this.events.emit('itemDrop', event);
     if (event.cancelled) return;
-    this.drops.drop(stamped, origin, player.controller.viewDirection());
+    this.drops.drop(stamped, origin, player.controller.viewDirection(), undefined, undefined, options?.questCredit !== false);
   }
 
   spawnDroppedStack(

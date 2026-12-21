@@ -189,6 +189,12 @@ export class ActivePlaytimeTracker {
     return current.clock.takeRemainderMs();
   }
 
+  pendingMs(playerId: string, connectionId: string): number {
+    const current = this.sessions.get(playerId);
+    if (!current || current.connectionId !== connectionId) return 0;
+    return current.clock.pendingMs;
+  }
+
   addPendingMs(playerId: string, connectionId: string, ms: number): void {
     const current = this.sessions.get(playerId);
     if (!current || current.connectionId !== connectionId) return;

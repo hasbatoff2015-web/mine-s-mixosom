@@ -150,7 +150,7 @@ interface ProgressFile {
     status: 'prepared' | 'withdrawn' | 'committed';
   }>;
   conversionCredit: Record<string, number>;
-  exploreDay: Record<string, { chunks: string[]; biomes: string[]; dimensions: string[]; distance: number }>;
+  exploreDay: Record<string, { chunks: string[]; biomes: string[]; dimensions: string[]; distance: number; distanceSeq?: number; distanceKeys?: string[] }>;
   exploreWeek: Record<string, { chunks: string[]; biomes: string[] }>;
   lastDayKey: string;
 }
@@ -266,7 +266,7 @@ export function parseClanProgress(value: unknown, icon: ClanIconId, weekKey: str
       slot: Number.isInteger(Number(task.slot)) ? Number(task.slot) : 0,
       baseTarget: Math.max(1, Math.floor(Number(task.baseTarget) || 1)),
       target: Math.max(1, Math.floor(Number(task.target) || 1)),
-      progress: Math.max(0, Math.floor(Number(task.progress) || 0)),
+      progress: Math.max(0, Number.isFinite(Number(task.progress)) ? Number(task.progress) : 0),
       completed: task.completed === true,
       rewardXp: Math.max(0, Math.floor(Number(task.rewardXp) || 0)),
       creditedXp: Math.max(0, Math.floor(Number(task.creditedXp) || 0)),
@@ -488,12 +488,13 @@ export class ClanProgressionEngine {
     dimension: string;
     distance: number;
     teleported: boolean;
+    segmentKey?: string;
   }): void {
     const dayKey = this.currentDayKey();
     const weekKey = this.currentWeekKey();
     const dayId = `${playerId}:${dayKey}`;
     const weekId = `${clanId}:${weekKey}`;
-    const day = this.file.exploreDay[dayId] ?? { chunks: [], biomes: [], dimensions: [], distance: 0 };
+    const day = this.file.exploreDay[dayId] ?? { chunks: [], biomes: [], dimensions: [], distance: 0, distanceSeq: 0, distanceKeys: [] };
     const week = this.file.exploreWeek[weekId] ?? { chunks: [], biomes: [] };
     let dayChunkAdded = false;
     let weekChunkAdded = false;
@@ -520,7 +521,19 @@ export class ClanProgressionEngine {
       day.dimensions.push(input.dimension);
       dimensionAdded = true;
     }
-    if (!input.teleported && input.distance > 0 && input.distance < 12) day.distance += input.distance;
+    const distanceAccepted = !input.teleported && input.distance > 0 && input.distance < 12;
+    let distanceEventId: string | undefined;
+    if (distanceAccepted) {
+      const seq = (day.distanceSeq ?? 0) + 1;
+      const segment = input.segmentKey && input.segmentKey.length > 0 ? input.segmentKey : `seq:${seq}`;
+      const keys = day.distanceKeys ?? [];
+      if (!keys.includes(segment)) {
+        day.distanceSeq = seq;
+        day.distance += input.distance;
+        day.distanceKeys = [...keys, segment].slice(-256);
+        distanceEventId = `dist:${dayId}:${segment}`;
+      }
+    }
     this.file.exploreDay[dayId] = day;
     this.file.exploreWeek[weekId] = week;
     if (dayChunkAdded) {
@@ -533,14 +546,46 @@ export class ClanProgressionEngine {
     if (biomeAddedDay) this.applyEvent({ eventId: `biome:${dayId}:${input.biome}`, playerId, metric: 'unique_biomes_visited', amount: 1, biome: input.biome }, clanId);
     if (biomeAddedWeek) this.applyEvent({ eventId: `biomew:${weekId}:${input.biome}`, playerId, metric: 'unique_biomes_visited', amount: 1, biome: `week:${input.biome}` }, clanId);
     if (dimensionAdded) this.applyEvent({ eventId: `dim:${dayId}:${input.dimension}`, playerId, metric: 'dimension_visits', amount: 1, dimension: input.dimension }, clanId);
-    if (!input.teleported && input.distance > 0 && input.distance < 12) {
+    if (distanceEventId) {
       this.applyEvent({
-        eventId: `dist:${dayId}:${Math.floor(day.distance)}`,
+        eventId: distanceEventId,
         playerId,
         metric: 'horizontal_distance_m',
         amount: input.distance,
       }, clanId);
     }
+  }
+
+  dayExploreDistance(playerId: string): number {
+    const day = this.file.exploreDay[`${playerId}:${this.currentDayKey()}`];
+    return day?.distance ?? 0;
+  }
+
+  pinDailyQuests(playerId: string, clanId: string, ids: readonly string[]): void {
+    const dayKey = this.currentDayKey();
+    this.file.daily[`${playerId}:${clanId}:${dayKey}`] = {
+      playerId,
+      clanId,
+      dayKey,
+      quests: ids.map((id) => ({ id, progress: 0, completed: false, creditedXp: 0 })),
+    };
+    this.persist();
+  }
+
+  pinWeeklyQuests(clanId: string, icon: ClanIconId, ids: readonly string[]): void {
+    const progress = this.progressOf(clanId, icon);
+    progress.weekKey = this.currentWeekKey();
+    progress.weeklyTasks = ids.map((id, index) => ({
+      id,
+      slot: index,
+      baseTarget: clanWeeklyQuestById(id)?.baseTarget20 ?? 1,
+      target: clanWeeklyQuestById(id)?.baseTarget20 ?? 1,
+      progress: 0,
+      completed: false,
+      rewardXp: 300,
+      creditedXp: 0,
+    }));
+    this.persist();
   }
 
   dailyView(playerId: string, clanId: string, icon: ClanIconId) {
@@ -592,10 +637,14 @@ export class ClanProgressionEngine {
     return this.file.pendingDeposits.find((row) => row.requestId === requestId);
   }
 
-  prepareDeposit(requestId: string, playerId: string, clanId: string, amount: number): void {
-    if (this.file.pendingDeposits.some((row) => row.requestId === requestId)) return;
+  prepareDeposit(requestId: string, playerId: string, clanId: string, amount: number): boolean {
+    const existing = this.file.pendingDeposits.find((row) => row.requestId === requestId);
+    if (existing) {
+      return existing.playerId === playerId && existing.clanId === clanId && existing.amount === amount;
+    }
     this.file.pendingDeposits.push({ requestId, playerId, clanId, amount, status: 'prepared' });
     this.persist();
+    return true;
   }
 
   markDepositWithdrawn(requestId: string): void {
@@ -626,13 +675,25 @@ export class ClanProgressionEngine {
     return { ok: true, balance: progress.treasuryBalance };
   }
 
-  debitTreasury(clanId: string, icon: ClanIconId, amount: number, type: ClanLedgerEntry['type'], transactionId: string, actorPlayerId?: string): boolean {
+  debitTreasury(
+    clanId: string,
+    icon: ClanIconId,
+    amount: number,
+    type: ClanLedgerEntry['type'],
+    transactionId: string,
+    actorPlayerId?: string,
+    metadata?: Record<string, string | number | boolean>,
+  ): boolean {
     const existing = this.file.ledger.find((row) => row.transactionId === transactionId);
     if (existing) {
+      const designMatches = metadata?.designId === undefined
+        || existing.metadata?.designId === undefined
+        || existing.metadata.designId === metadata.designId;
       return existing.clanId === clanId
         && existing.type === type
         && existing.amount === -amount
-        && (existing.actorPlayerId ?? undefined) === (actorPlayerId ?? undefined);
+        && (existing.actorPlayerId ?? undefined) === (actorPlayerId ?? undefined)
+        && designMatches;
     }
     if (!Number.isInteger(amount) || amount <= 0) return false;
     const progress = this.progressOf(clanId, icon);
@@ -646,6 +707,7 @@ export class ClanProgressionEngine {
       type,
       timestamp: this.now(),
       resultingBalance: progress.treasuryBalance,
+      ...(metadata ? { metadata } : {}),
     });
     this.persist();
     return true;
@@ -708,9 +770,20 @@ export class ClanProgressionEngine {
     if (progress.bannerDesignId === designId) return { ok: true, charged: 0 };
     const existing = this.ledgerEntry(requestId);
     if (existing) {
-      if (existing.clanId === clanId && existing.type === 'banner_change' && existing.amount === -CLAN_BANNER_CHANGE_COST && existing.actorPlayerId === actorPlayerId) {
-        progress.bannerDesignId = designId;
-        if (progress.banner) progress.banner = { ...progress.banner, designId };
+      const recordedDesign = typeof existing.metadata?.designId === 'string' ? existing.metadata.designId : undefined;
+      if (
+        existing.clanId === clanId
+        && existing.type === 'banner_change'
+        && existing.amount === -CLAN_BANNER_CHANGE_COST
+        && existing.actorPlayerId === actorPlayerId
+        && (recordedDesign === undefined || recordedDesign === designId)
+      ) {
+        if (recordedDesign === undefined && progress.bannerDesignId !== designId) {
+          return { ok: false, error: 'Этот идентификатор запроса уже использован другой операцией.' };
+        }
+        const live = this.progressOf(clanId, icon);
+        live.bannerDesignId = designId;
+        if (live.banner) live.banner = { ...live.banner, designId };
         this.persist();
         return { ok: true, charged: 0 };
       }
@@ -718,12 +791,13 @@ export class ClanProgressionEngine {
     }
     const first = !progress.bannerDesignId;
     if (!first) {
-      if (!this.debitTreasury(clanId, icon, CLAN_BANNER_CHANGE_COST, 'banner_change', requestId, actorPlayerId)) {
+      if (!this.debitTreasury(clanId, icon, CLAN_BANNER_CHANGE_COST, 'banner_change', requestId, actorPlayerId, { designId })) {
         return { ok: false, error: 'В казне недостаточно монет для смены знамени.' };
       }
     }
-    progress.bannerDesignId = designId;
-    if (progress.banner) progress.banner = { ...progress.banner, designId };
+    const live = this.progressOf(clanId, icon);
+    live.bannerDesignId = designId;
+    if (live.banner) live.banner = { ...live.banner, designId };
     this.persist();
     return { ok: true, charged: first ? 0 : CLAN_BANNER_CHANGE_COST };
   }

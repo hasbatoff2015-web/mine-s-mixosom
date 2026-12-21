@@ -14,7 +14,7 @@ import {
 } from '../../shared/clanProgression';
 import { CLAN_DAILY_QUESTS, CLAN_WEEKLY_QUESTS, clanDailyQuestById, clanWeeklyQuestById } from '../../shared/clanQuests';
 import { BlockId } from '../../src/blocks';
-import { CLAN_ACTIVE_SECONDS } from '../../shared/clanProgression';
+import { CLAN_ACTIVE_SECONDS, CLAN_BANNER_CHANGE_COST } from '../../shared/clanProgression';
 import { parseClientMessage } from '../../shared/protocol';
 import { ClanService } from '../../server/services/clan';
 import { EconomyService } from '../../server/services/economy';
@@ -181,6 +181,274 @@ describe('clan progression persistence and quests', () => {
     expect(parseClientMessage({ type: 'clan_action', action: 'withdraw_treasury' })).toMatchObject({
       error: 'clan_action.action invalid',
     });
+  });
+
+  it('stores the JSON treasury debit pairId and recovers a crash without a second withdraw', async () => {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    const clan = new ClanService(store, economy);
+    clan.createClan('owner', 'КазнаПара', 'crown');
+    const clanId = clan.playerClan('owner')!.clanId;
+    const before = economy.getBalance('owner');
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 250,
+      clientRequestId: 'dep-pair',
+    });
+    expect(economy.findTransactionByPairId('dep-pair')?.pairId).toBe('dep-pair');
+    expect(economy.findTransactionByPairId('dep-pair')?.amount).toBe(250);
+    expect(economy.getBalance('owner')).toBe(before - 250);
+
+    const crashId = 'dep-crash';
+    clan.progression.prepareDeposit(crashId, 'owner', clanId, 400);
+    expect(economy.withdraw('owner', 400, 'CLAN_TREASURY', clanId, crashId).ok).toBe(true);
+    const afterCrashDebit = economy.getBalance('owner');
+    expect(clan.progression.pendingDeposit(crashId)?.status).toBe('prepared');
+
+    const recovered = new ClanService(store, economy);
+    await recovered.recoverPendingTreasuryDeposits();
+    expect(economy.getBalance('owner')).toBe(afterCrashDebit);
+    expect(recovered.progression.progressOf(clanId, 'crown').treasuryBalance).toBe(650);
+    expect(recovered.progression.pendingDeposits()).toEqual([]);
+    expect(recovered.progression.ledgerEntry(crashId)?.amount).toBe(400);
+
+    await recovered.handleAction('owner', {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 400,
+      clientRequestId: crashId,
+    });
+    expect(economy.getBalance('owner')).toBe(afterCrashDebit);
+    expect(recovered.progression.progressOf(clanId, 'crown').treasuryBalance).toBe(650);
+  });
+
+  it('rejects reused treasury request ids with a different amount, player, or clan', async () => {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    economy.deposit('other', 20_000, 'test');
+    const clan = new ClanService(store, economy);
+    clan.createClan('owner', 'КазнаА', 'crown');
+    clan.createClan('other', 'КазнаБ', 'shield');
+    const clanA = clan.playerClan('owner')!.clanId;
+    const clanB = clan.playerClan('other')!.clanId;
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 250,
+      clientRequestId: 'dep-shared',
+    });
+    const ownerBalance = economy.getBalance('owner');
+    const otherBalance = economy.getBalance('other');
+    const treasuryA = clan.progression.progressOf(clanA, 'crown').treasuryBalance;
+    const treasuryB = clan.progression.progressOf(clanB, 'shield').treasuryBalance;
+
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 300,
+      clientRequestId: 'dep-shared',
+    });
+    await clan.handleAction('other', {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 250,
+      clientRequestId: 'dep-shared',
+    });
+    expect(economy.getBalance('owner')).toBe(ownerBalance);
+    expect(economy.getBalance('other')).toBe(otherBalance);
+    expect(clan.progression.progressOf(clanA, 'crown').treasuryBalance).toBe(treasuryA);
+    expect(clan.progression.progressOf(clanB, 'shield').treasuryBalance).toBe(treasuryB);
+    expect(clan.progression.ledgerEntry('dep-shared')?.clanId).toBe(clanA);
+    expect(clan.progression.pendingDeposits()).toEqual([]);
+  });
+
+  it('does not double-debit concurrent treasury deposits with the same request id', async () => {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    const clan = new ClanService(store, economy);
+    clan.createClan('owner', 'КазнаГонка', 'crown');
+    const clanId = clan.playerClan('owner')!.clanId;
+    const before = economy.getBalance('owner');
+    await Promise.all([
+      clan.handleAction('owner', { type: 'clan_action', action: 'deposit_treasury', amount: 250, clientRequestId: 'dep-race' }),
+      clan.handleAction('owner', { type: 'clan_action', action: 'deposit_treasury', amount: 250, clientRequestId: 'dep-race' }),
+    ]);
+    await clan.handleAction('owner', { type: 'clan_action', action: 'deposit_treasury', amount: 250, clientRequestId: 'dep-race' });
+    expect(economy.getBalance('owner')).toBe(before - 250);
+    expect(clan.progression.progressOf(clanId, 'crown').treasuryBalance).toBe(250);
+    expect(clan.progression.ledgerFor(clanId).filter((row) => row.transactionId === 'dep-race')).toHaveLength(1);
+    expect(clan.progression.pendingDeposits()).toEqual([]);
+  });
+
+  it('keeps postgres treasury request payload bound to the same request id', async () => {
+    const store = tempStore();
+    const inner = new EconomyService(store);
+    inner.deposit('owner', 20_000, 'test');
+    const seen = new Map<string, string>();
+    const sources = new Set<string>();
+    const economy = new Proxy(inner, {
+      get(target, prop, receiver) {
+        if (prop === 'backend') return 'postgres';
+        if (prop === 'hasEconomicSource') {
+          return async (_type: string, sourceId: string) => sources.has(sourceId);
+        }
+        if (prop === 'withdraw') {
+          return (playerId: string, amount: number, reason: string, relatedPlayerId?: string, pairOrRequest?: string | { requestId: string; operation: string; actorId: string; payload: unknown }) => {
+            if (pairOrRequest && typeof pairOrRequest === 'object') {
+              const fingerprint = JSON.stringify(pairOrRequest);
+              const previous = seen.get(pairOrRequest.requestId);
+              if (previous && previous !== fingerprint) {
+                return { ok: false, error: 'conflict', balance: target.getBalance(playerId) };
+              }
+              if (previous) return { ok: true, amount, balance: target.getBalance(playerId), replayed: true };
+              seen.set(pairOrRequest.requestId, fingerprint);
+              sources.add(pairOrRequest.requestId);
+              return target.withdraw(playerId, amount, reason, relatedPlayerId, pairOrRequest.requestId);
+            }
+            return target.withdraw(playerId, amount, reason, relatedPlayerId, pairOrRequest);
+          };
+        }
+        const value = Reflect.get(target, prop, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const clan = new ClanService(store, economy);
+    const createId = '11111111-1111-4111-8111-111111111111';
+    expect(clan.createClan('owner', 'КазнаПг', 'crown', {
+      requestId: createId,
+      operation: 'economy.clan_create',
+      actorId: 'owner',
+      payload: { name: 'КазнаПг' },
+    }).ok).toBe(true);
+    const clanId = clan.playerClan('owner')!.clanId;
+    const requestId = '22222222-2222-4222-8222-222222222222';
+    const before = inner.getBalance('owner');
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 250,
+      clientRequestId: requestId,
+    });
+    expect(inner.getBalance('owner')).toBe(before - 250);
+    expect(clan.progression.progressOf(clanId, 'crown').treasuryBalance).toBe(250);
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 400,
+      clientRequestId: requestId,
+    });
+    expect(inner.getBalance('owner')).toBe(before - 250);
+    expect(clan.progression.progressOf(clanId, 'crown').treasuryBalance).toBe(250);
+    expect(clan.progression.pendingDeposits()).toEqual([]);
+  });
+
+  it('binds paid banner changes to the original design id', async () => {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    const clan = new ClanService(store, economy);
+    clan.createClan('owner', 'Знамя', 'crown');
+    const clanId = clan.playerClan('owner')!.clanId;
+    const progress = clan.progression.progressOf(clanId, 'crown');
+    progress.totalXp = 1000;
+    progress.level = 2;
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 1500,
+      clientRequestId: 'banner-fund',
+    });
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'select_banner',
+      bannerDesignId: 'BANNER-01',
+      clientRequestId: 'banner-free',
+    });
+    expect(clan.progression.progressOf(clanId, 'crown').bannerDesignId).toBe('BANNER-01');
+    expect(clan.progression.progressOf(clanId, 'crown').treasuryBalance).toBe(1500);
+
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'select_banner',
+      bannerDesignId: 'BANNER-02',
+      clientRequestId: 'banner-paid',
+    });
+    expect(clan.progression.progressOf(clanId, 'crown').bannerDesignId).toBe('BANNER-02');
+    expect(clan.progression.progressOf(clanId, 'crown').treasuryBalance).toBe(1500 - CLAN_BANNER_CHANGE_COST);
+    expect(clan.progression.ledgerEntry('banner-paid')?.metadata?.designId).toBe('BANNER-02');
+
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'select_banner',
+      bannerDesignId: 'BANNER-02',
+      clientRequestId: 'banner-paid',
+    });
+    expect(clan.progression.progressOf(clanId, 'crown').treasuryBalance).toBe(1000);
+
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'select_banner',
+      bannerDesignId: 'BANNER-03',
+      clientRequestId: 'banner-paid',
+    });
+    expect(clan.progression.progressOf(clanId, 'crown').bannerDesignId).toBe('BANNER-02');
+    expect(clan.progression.progressOf(clanId, 'crown').treasuryBalance).toBe(1000);
+
+    await clan.handleAction('owner', {
+      type: 'clan_action',
+      action: 'select_banner',
+      bannerDesignId: 'BANNER-03',
+      clientRequestId: 'banner-next',
+    });
+    expect(clan.progression.progressOf(clanId, 'crown').bannerDesignId).toBe('BANNER-03');
+    expect(clan.progression.progressOf(clanId, 'crown').treasuryBalance).toBe(500);
+  });
+
+  it('counts sub-meter explore segments once through noteExplore', () => {
+    const store = tempStore();
+    const economy = new EconomyService(store);
+    economy.deposit('owner', 20_000, 'test');
+    const clan = new ClanService(store, economy);
+    clan.createClan('owner', 'Путь', 'crown');
+    const clanId = clan.playerClan('owner')!.clanId;
+    clan.progression.pinDailyQuests('owner', clanId, ['D-EXP-02', 'D-EXP-05', 'D-EXP-09']);
+    clan.progression.pinWeeklyQuests(clanId, 'crown', ['W-EXP-02', 'W-EXP-01', 'W-EXP-03']);
+    const step = (distance: number, segmentKey: string, teleported = false) => {
+      clan.noteExplore('owner', {
+        chunkKey: 'overworld:0:0',
+        biome: 'plains',
+        dimension: 'overworld',
+        distance,
+        teleported,
+        segmentKey,
+      });
+    };
+    step(0.25, 'a');
+    step(0.25, 'b');
+    step(0.25, 'c');
+    step(0.25, 'd');
+    expect(clan.progression.dayExploreDistance('owner')).toBe(1);
+    expect(clan.progression.dailyView('owner', clanId, 'crown').find((quest) => quest.id === 'D-EXP-02')?.progress).toBe(1);
+    expect(clan.progression.weeklyView(clanId, 'crown').find((quest) => quest.id === 'W-EXP-02')?.progress).toBe(1);
+
+    step(0.25, 'd');
+    expect(clan.progression.dayExploreDistance('owner')).toBe(1);
+    expect(clan.progression.dailyView('owner', clanId, 'crown').find((quest) => quest.id === 'D-EXP-02')?.progress).toBe(1);
+
+    step(0.4, 'e');
+    step(0.4, 'f');
+    expect(clan.progression.dayExploreDistance('owner')).toBeCloseTo(1.8);
+    expect(clan.progression.dailyView('owner', clanId, 'crown').find((quest) => quest.id === 'D-EXP-02')?.progress).toBeCloseTo(1.8);
+
+    step(3, 'teleport', true);
+    step(12, 'jump');
+    step(20, 'huge');
+    expect(clan.progression.dayExploreDistance('owner')).toBeCloseTo(1.8);
+    expect(clan.progression.weeklyView(clanId, 'crown').find((quest) => quest.id === 'W-EXP-02')?.progress).toBeCloseTo(1.8);
   });
 });
 

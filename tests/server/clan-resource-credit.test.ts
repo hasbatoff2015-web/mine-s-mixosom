@@ -181,9 +181,47 @@ describe('clan resource credit', () => {
     expect(resourceProgress(world, ada.id, clanId, 'iron_ore')).toBe(0);
     stopCancel();
 
-    world.handleChat(ada, '/give cobblestone 3');
-    expect(ada.inventory.count('cobblestone')).toBe(3);
+    world.handleChat(ada, '/give iron_ore 3');
+    expect(ada.inventory.count('iron_ore')).toBe(3);
+    expect(matchingQuests(world, ada.id, clanId, 'iron_ore').length).toBeGreaterThan(0);
     expect(resourceProgress(world, ada.id, clanId, 'iron_ore')).toBe(0);
+  });
+
+  it('does not credit leftover /give iron ore after pickup, including another player', async () => {
+    const world = await boot();
+    const ada = join(world, 'Ada');
+    const bob = join(world, 'Bob');
+    const clanId = createClan(world, ada, 'Выдача');
+    world.clan.invitePlayer(ada.id, bob.id);
+    world.clan.acceptInvitation(bob.id, world.clan.invitationsFor(bob.id)[0]!.invitationId);
+
+    world.handleChat(ada, '/give iron_ore 3');
+    expect(ada.inventory.count('iron_ore')).toBe(3);
+    expect(resourceProgress(world, ada.id, clanId, 'iron_ore')).toBe(0);
+
+    fillInventory(ada, 2);
+    world.handleChat(ada, '/give iron_ore 5');
+    expect(world.gameplay.drops.entities.some((drop) => drop.stack.itemId === 'iron_ore' && drop.questCredit === false)).toBe(true);
+    ada.inventory.setSlot(35, null);
+    tickPickup(world, ada);
+    expect(ada.inventory.count('iron_ore')).toBeGreaterThan(0);
+    expect(resourceProgress(world, ada.id, clanId, 'iron_ore')).toBe(0);
+
+    fillInventory(ada, 0);
+    world.handleChat(ada, '/give iron_ore 4');
+    const leftover = world.gameplay.drops.entities.find((drop) => drop.stack.itemId === 'iron_ore');
+    expect(leftover?.questCredit).toBe(false);
+    bob.inventory.clear();
+    tickPickup(world, bob);
+    expect(bob.inventory.count('iron_ore')).toBeGreaterThan(0);
+    expect(resourceProgress(world, ada.id, clanId, 'iron_ore')).toBe(0);
+    expect(resourceProgress(world, bob.id, clanId, 'iron_ore')).toBe(0);
+
+    ada.inventory.clear();
+    world.gameplay.drops.spawn(createItemStack('iron_ore', 2), ada.controller.position, { pickupDelaySeconds: 0 });
+    tickPickup(world, ada);
+    expect(ada.inventory.count('iron_ore')).toBe(2);
+    expect(resourceProgress(world, ada.id, clanId, 'iron_ore')).toBeGreaterThan(0);
   });
 
   it('credits partial pickups, ignores a repeated event id, and awards the actual picker', async () => {
@@ -365,6 +403,7 @@ describe('clan resource credit', () => {
       now = Date.UTC(2026, 11, 21, 0, 0, 0, 200);
       world.tick();
       move(now, 5);
+      move(now + 200, 7);
       ada.survival.dead = true;
       now += 15_000;
       world.tick();
@@ -377,6 +416,27 @@ describe('clan resource credit', () => {
       expect(world.clan.progression.playSecondsDay(ada.id, monday, clanId)).toBe(0);
       expect(world.clan.progression.playSecondsWeek(ada.id, oldWeek, clanId)).toBe(0);
       expect(world.clan.progression.playSecondsWeek(ada.id, newWeek, clanId)).toBe(0);
+      expect(world.clanPlayRemainderMsFor(ada.id, clanId, sunday, oldWeek)).toBe(900);
+      const mondayRemainder = world.clanPlaytime.pendingMs(ada.id, ada.connectionId)
+        + world.clanPlayRemainderMsFor(ada.id, clanId, monday, newWeek);
+      expect(mondayRemainder).toBeGreaterThan(0);
+      expect(mondayRemainder).toBeLessThan(1000);
+
+      ada.survival.dead = false;
+      now = Date.UTC(2026, 11, 20, 23, 59, 59, 900);
+      world.tick();
+      move(now, 6);
+      move(now + 100, 7);
+      ada.survival.dead = true;
+      now += 15_000;
+      world.tick();
+      expect(world.clan.progression.playSecondsDay(ada.id, sunday, clanId)).toBe(1);
+      expect(world.clan.progression.playSecondsWeek(ada.id, oldWeek, clanId)).toBe(1);
+      expect(world.clan.progression.playSecondsDay(ada.id, monday, clanId)).toBe(0);
+      expect(world.clan.progression.playSecondsWeek(ada.id, newWeek, clanId)).toBe(0);
+      const mondayAfterReturn = world.clanPlaytime.pendingMs(ada.id, ada.connectionId)
+        + world.clanPlayRemainderMsFor(ada.id, clanId, monday, newWeek);
+      expect(mondayAfterReturn).toBe(mondayRemainder);
     } finally {
       Date.now = realNow;
       if (previousZone === undefined) delete process.env.FC_CLAN_TIME_ZONE;

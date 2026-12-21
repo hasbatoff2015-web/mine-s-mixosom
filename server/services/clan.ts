@@ -531,6 +531,10 @@ export class ClanService {
     void this.recoverTreasuryDeposits();
   }
 
+  async recoverPendingTreasuryDeposits(): Promise<void> {
+    await this.recoverTreasuryDeposits();
+  }
+
   persist(): void {
     this.store.save('clans/clans', {
       nextClanId: this.nextClanId,
@@ -2750,6 +2754,7 @@ export class ClanService {
     dimension: string;
     distance: number;
     teleported: boolean;
+    segmentKey?: string;
   }): void {
     const clan = this.playerClan(playerId);
     if (!clan) return;
@@ -2871,9 +2876,28 @@ export class ClanService {
     };
   }
 
-  private jsonDebitExists(requestId: string): boolean {
-    const finder = this.economy as CurrencyPort & { findTransactionByPairId?: (pairId: string) => unknown };
-    return typeof finder.findTransactionByPairId === 'function' && !!finder.findTransactionByPairId(requestId);
+  private jsonDebit(requestId: string): { playerId: string; amount: number; reason: string } | undefined {
+    const finder = this.economy as CurrencyPort & {
+      findTransactionByPairId?: (pairId: string) => { playerId: string; amount: number; reason: string; type?: string } | undefined;
+    };
+    if (typeof finder.findTransactionByPairId !== 'function') return undefined;
+    const entry = finder.findTransactionByPairId(requestId);
+    if (!entry || entry.type === 'deposit') return undefined;
+    return entry;
+  }
+
+  private jsonDebitMatches(requestId: string, playerId: string, amount: number): boolean {
+    const entry = this.jsonDebit(requestId);
+    return !!entry && entry.playerId === playerId && entry.amount === amount && entry.reason === 'CLAN_TREASURY';
+  }
+
+  private pendingMatches(
+    pending: { playerId: string; clanId: string; amount: number },
+    playerId: string,
+    clanId: string,
+    amount: number,
+  ): boolean {
+    return pending.playerId === playerId && pending.clanId === clanId && pending.amount === amount;
   }
 
   private async recoverTreasuryDeposits(): Promise<void> {
@@ -2883,7 +2907,7 @@ export class ClanService {
       if (pending.status === 'prepared') {
         const already = this.economy.backend === 'postgres'
           ? await this.economy.hasEconomicSource?.('CLAN_TREASURY', pending.requestId) === true
-          : this.jsonDebitExists(pending.requestId);
+          : this.jsonDebitMatches(pending.requestId, pending.playerId, pending.amount);
         if (!already) continue;
         this.progression.markDepositWithdrawn(pending.requestId);
       }
@@ -2904,7 +2928,22 @@ export class ClanService {
       session.message = 'Введите целое число монет больше нуля.';
       return;
     }
-    const request = clientMoneyRequest(clientRequestId, 'economy.clan_treasury_deposit', playerId, { amount, clanId: clan.clanId });
+    const locked: ClanResult = await Promise.resolve(this.withLocks([`player:${playerId}`, `clan:${clan.clanId}`, clientRequestId ? `deposit:${clientRequestId}` : ''], async (): Promise<ClanResult> => {
+      await this.settleTreasuryDeposit(playerId, amount!, clientRequestId, clan.clanId, clan.icon);
+      return { ok: true };
+    }));
+    if (!locked.ok) session.message = locked.error ?? CLAN_BUSY_ERROR;
+  }
+
+  private async settleTreasuryDeposit(
+    playerId: string,
+    amount: number,
+    clientRequestId: string | undefined,
+    clanId: string,
+    icon: ClanIconId,
+  ): Promise<void> {
+    const session = this.session(playerId);
+    const request = clientMoneyRequest(clientRequestId, 'economy.clan_treasury_deposit', playerId, { amount, clanId });
     if (this.economy.backend === 'postgres' && !request) {
       session.message = MONEY_REQUEST_REQUIRED;
       return;
@@ -2913,10 +2952,14 @@ export class ClanService {
     const existing = this.progression.pendingDeposit(requestId);
     const ledgerHit = this.progression.ledgerEntry(requestId);
     if (ledgerHit) {
-      if (ledgerHit.clanId === clan.clanId && ledgerHit.type === 'member_deposit' && ledgerHit.amount === amount && ledgerHit.actorPlayerId === playerId) {
+      if (ledgerHit.clanId === clanId && ledgerHit.type === 'member_deposit' && ledgerHit.amount === amount && ledgerHit.actorPlayerId === playerId) {
         session.message = 'Пополнение уже зачислено.';
         return;
       }
+      session.message = 'Этот идентификатор запроса уже использован другой операцией.';
+      return;
+    }
+    if (existing && !this.pendingMatches(existing, playerId, clanId, amount)) {
       session.message = 'Этот идентификатор запроса уже использован другой операцией.';
       return;
     }
@@ -2924,24 +2967,46 @@ export class ClanService {
       session.message = 'Пополнение уже зачислено.';
       return;
     }
-    if (existing?.status === 'withdrawn' || this.jsonDebitExists(requestId)) {
+    const jsonDebit = this.economy.backend === 'postgres' ? undefined : this.jsonDebit(requestId);
+    if (jsonDebit && (jsonDebit.playerId !== playerId || jsonDebit.amount !== amount || jsonDebit.reason !== 'CLAN_TREASURY')) {
+      session.message = 'Этот идентификатор запроса уже использован другой операцией.';
+      return;
+    }
+    if (existing?.status === 'withdrawn' || this.jsonDebitMatches(requestId, playerId, amount)) {
+      if (!existing) this.progression.prepareDeposit(requestId, playerId, clanId, amount);
       this.progression.markDepositWithdrawn(requestId);
-      this.progression.commitDeposit(requestId, clan.icon);
+      this.progression.commitDeposit(requestId, icon);
       session.message = `В казну внесено ${amount} монет.`;
       return;
     }
-    if (!this.economy.hasBalance(playerId, amount!)) {
+    if (this.economy.backend === 'postgres' && await this.economy.hasEconomicSource?.('CLAN_TREASURY', requestId) === true) {
+      if (!existing) this.progression.prepareDeposit(requestId, playerId, clanId, amount);
+      const pending = this.progression.pendingDeposit(requestId);
+      if (!pending || !this.pendingMatches(pending, playerId, clanId, amount)) {
+        session.message = 'Этот идентификатор запроса уже использован другой операцией.';
+        return;
+      }
+      this.progression.markDepositWithdrawn(requestId);
+      this.progression.commitDeposit(requestId, icon);
+      session.message = `В казну внесено ${amount} монет.`;
+      return;
+    }
+    if (!this.economy.hasBalance(playerId, amount)) {
       session.message = 'Недостаточно монет.';
       return;
     }
-    this.progression.prepareDeposit(requestId, playerId, clan.clanId, amount!);
-    const withdrawn = await Promise.resolve(this.economy.withdraw(playerId, amount!, 'CLAN_TREASURY', clan.clanId, request ?? requestId));
+    if (!this.progression.prepareDeposit(requestId, playerId, clanId, amount)) {
+      session.message = 'Этот идентификатор запроса уже использован другой операцией.';
+      return;
+    }
+    const withdrawArg = this.economy.backend === 'postgres' ? request : requestId;
+    const withdrawn = await Promise.resolve(this.economy.withdraw(playerId, amount, 'CLAN_TREASURY', clanId, withdrawArg));
     if (!withdrawn.ok) {
       session.message = withdrawn.error ?? 'Не удалось списать монеты.';
       return;
     }
     this.progression.markDepositWithdrawn(requestId);
-    this.progression.commitDeposit(requestId, clan.icon);
+    this.progression.commitDeposit(requestId, icon);
     session.screen = 'card';
     session.tab = 'treasury';
     session.message = `В казну внесено ${amount} монет.`;
