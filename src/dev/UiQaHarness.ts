@@ -11,6 +11,8 @@ import {
   type ClanTabId,
 } from '../../shared/clanProgression';
 import { clanDailyQuestById, clanWeeklyQuestById } from '../../shared/clanQuests';
+import { readControlCapabilities, resolveTouchLayout } from '../input/touchLayout';
+import { readControlMode } from '../ui/clientSettings';
 
 export type UiQaScene =
   | 'loading'
@@ -83,6 +85,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     : `linear-gradient(rgba(4, 11, 10, 0.28), rgba(4, 11, 10, 0.48)), url('${import.meta.env.BASE_URL}ui/menu-background.png') center / cover`;
   const ui = new GameUI(uiRoot);
   const unbindInterfaceResize = ui.bindInterfaceResize();
+  const qaEvents = new AbortController();
   const inventory = fixtureInventory();
 
   const showHud = (health: number, hunger: number, absorption = 0): void => {
@@ -295,6 +298,9 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
   } else if (scene === 'settings') {
     ui.showSettings(() => undefined, () => undefined, () => undefined);
   } else if (scene === 'menu-root') {
+    uiRoot.addEventListener('qa-controls', event => {
+      ui.setTouchControls(resolveTouchLayout(readControlMode((event as CustomEvent).detail), readControlCapabilities()));
+    }, { signal: qaEvents.signal });
     openMenu({
       type: 'menu',
       screen: 'root',
@@ -720,6 +726,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
   }
 
   return () => {
+    qaEvents.abort();
     unbindInterfaceResize();
     ui.closeInventory(false);
     uiRoot.replaceChildren();

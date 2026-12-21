@@ -2533,7 +2533,13 @@ export class GameUI {
       this.cancelInventoryGesture();
       this.finishInventoryChrome();
     }
-    applyInterfaceScale(this.hud, readLiveInterfaceField(), touch);
+    const field = readLiveInterfaceField();
+    applyInterfaceScale(this.hud, field, touch);
+    const root = this.menuState?.screen === 'root' && this.modal?.querySelector<HTMLElement>('.mc-menu-stage');
+    if (root) {
+      const presented = this.presentMenu('root', menuLogicalHeight('root'), field);
+      this.applyStageScale(root, presented.scale, presented.logicalWidth);
+    }
     this.placePlayInfo();
   }
 
@@ -3347,7 +3353,9 @@ export class GameUI {
 
   private presentMenu(screen: string, authoredHeight: number, field = readLiveInterfaceField()): { scale: number; logicalWidth: number } {
     const authoredWidth = menuLogicalWidth(screen, field.fieldWidth);
-    const fitted = field.touchWindows
+    // Only the root tile grid follows the effective controls, not the physical pointer.
+    const compact = screen === 'root' ? this.touchControls && field.fieldWidth > field.fieldHeight : field.touchWindows;
+    const fitted = compact
       ? touchMenuUiScale(field.fieldWidth, field.fieldHeight, authoredWidth, authoredHeight)
       : menuUiScale(field.fieldWidth, field.fieldHeight, authoredWidth, authoredHeight);
     return { scale: fitted * field.cssComp, logicalWidth: authoredWidth };

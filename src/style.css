@@ -9223,67 +9223,74 @@ textarea,
     overflow: auto;
   }
 
-  .mc-panel.mc-menu-panel {
+  .mc-panel.mc-menu-panel:where(:not(:has(.mc-menu-root))) {
     width: min(680px, var(--window-width));
     max-width: var(--window-width);
   }
+}
 
-  .mc-menu-panel:has(.mc-menu-root) {
-    width: min(860px, var(--window-width));
-    padding: 8px 10px 10px;
-    overflow: hidden;
+/* Only the root menu uses the chosen controls; a hybrid may still need touch window sizing. */
+:where(html[data-touch-controls]) {
+  @media (orientation: landscape) {
+    .mc-menu-panel:has(.mc-menu-root) {
+      width: min(860px, var(--window-width, calc(var(--app-width, 100vw) - 20px)));
+      padding: 8px 10px 10px;
+      overflow: hidden;
+    }
+
+    .mc-menu-root {
+      gap: 6px;
+      padding-top: 2px;
+      overflow: visible;
+    }
+
+    .mc-menu-root .mc-menu-heading {
+      padding-right: 48px;
+      font-size: 18px;
+    }
+
+    .mc-menu-root .mc-menu-balance {
+      min-height: 0;
+      gap: 6px;
+      font-size: 14px;
+    }
+
+    .mc-menu-root .mc-menu-coin-wrap {
+      width: 16px;
+      height: 16px;
+      min-width: 16px;
+      min-height: 16px;
+    }
+
+    .mc-menu-root .mc-menu-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .mc-menu-root .mc-menu-grid-row {
+      display: contents;
+    }
+
+    .mc-menu-root .mc-menu-tile {
+      height: 72px;
+      min-height: 64px;
+      gap: 4px;
+      padding: 4px 2px;
+    }
+
+    .mc-menu-root .mc-menu-tile-icon {
+      width: 28px;
+      height: 28px;
+    }
+
+    .mc-menu-root .mc-menu-tile-label {
+      font-size: 13px;
+    }
   }
+}
 
-  .mc-menu-root {
-    gap: 6px;
-    padding-top: 2px;
-    overflow: visible;
-  }
-
-  .mc-menu-root .mc-menu-heading {
-    padding-right: 48px;
-    font-size: 18px;
-  }
-
-  .mc-menu-root .mc-menu-balance {
-    min-height: 0;
-    gap: 6px;
-    font-size: 14px;
-  }
-
-  .mc-menu-root .mc-menu-coin-wrap {
-    width: 16px;
-    height: 16px;
-    min-width: 16px;
-    min-height: 16px;
-  }
-
-  .mc-menu-root .mc-menu-grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .mc-menu-root .mc-menu-grid-row {
-    display: contents;
-  }
-
-  .mc-menu-root .mc-menu-tile {
-    height: 72px;
-    min-height: 64px;
-    gap: 4px;
-    padding: 4px 2px;
-  }
-
-  .mc-menu-root .mc-menu-tile-icon {
-    width: 28px;
-    height: 28px;
-  }
-
-  .mc-menu-root .mc-menu-tile-label {
-    font-size: 13px;
-  }
-
+:where(html[data-touch-windows]) {
   .mc-panel.mc-ah-wide {
     position: relative;
     padding: 8px 10px;

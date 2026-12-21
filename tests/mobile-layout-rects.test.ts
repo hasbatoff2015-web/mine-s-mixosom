@@ -456,6 +456,46 @@ describe('coarse mobile layout rects', () => {
     }
   }, 60_000);
 
+  it('switches root menu composition without switching physical window sizing on a hybrid laptop', async () => {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({ server: { host: '127.0.0.1', port: 0, hmr: false } });
+    try {
+      await vite.listen();
+      const launched = await launchChrome(1366, 768, 'about:blank');
+      chromeJobs.push(launched);
+      const { cdp } = launched;
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        const nativeMedia = window.matchMedia.bind(window);
+        window.matchMedia = q => ['(pointer: coarse)', '(any-pointer: fine)'].includes(q)
+          ? nativeMedia('all') : nativeMedia(q);
+      ` });
+      await cdp.send('Page.navigate', { url: vite.resolvedUrls!.local[0]! + '?qaUi=menu-root' });
+      const result = await cdp.send('Runtime.evaluate', {
+        awaitPromise: true, returnByValue: true,
+        expression: `(async () => {
+          for (let i = 0; i < 200 && !document.querySelector('.mc-menu-root'); i++) {
+            await new Promise(r => setTimeout(r, 50));
+          }
+          const tiles = [...document.querySelectorAll('.mc-menu-tile')];
+          return ['auto', 'touch', 'desktop', 'auto'].map(detail => {
+            document.querySelector('#ui-root').dispatchEvent(new CustomEvent('qa-controls', { detail }));
+            const rows = new Map();
+            for (const tile of tiles) {
+              const y = tile.getBoundingClientRect().top;
+              rows.set(y, (rows.get(y) || 0) + 1);
+            }
+            return [document.documentElement.hasAttribute('data-touch-windows'), ...rows.values()];
+          });
+        })()`,
+      });
+      expect(result.exceptionDetails).toBeUndefined();
+      const desktop = [true, 3, 3, 3, 1];
+      expect((result.result as { value: unknown }).value).toEqual([desktop, [true, 5, 5], desktop, desktop]);
+    } finally {
+      await vite.close();
+    }
+  }, 60_000);
+
   it('keeps clan navigation, quest tips and the live deposit across layout changes', async () => {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({ server: { host: '127.0.0.1', port: 0, hmr: false } });
