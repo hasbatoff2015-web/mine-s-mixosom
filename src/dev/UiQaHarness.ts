@@ -515,6 +515,32 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     const clanActions = {
       send: (action: ClientClanActionMessage) => {
         if (action.action === 'open_tab' && action.tab) ui.openClan(cardState(action.tab), clanActions);
+        if (action.action === 'select_member' && action.playerId) {
+          const member = cardState('overview').members?.find((row) => row.playerId === action.playerId);
+          if (!member) return;
+          ui.openClan({
+            ...cardState('overview'),
+            screen: 'member-card',
+            playerCard: {
+              playerId: member.playerId,
+              name: member.name,
+              online: member.online,
+              role: member.role,
+              roleLabel: member.roleLabel,
+              balance: member.balance,
+              balanceLabel: member.balanceLabel,
+              kills: member.kills,
+              killsLabel: member.killsLabel,
+              isSelf: member.playerId === 'a',
+              friendState: member.playerId === 'a' ? 'self' : 'none',
+              canKick: member.playerId !== 'a',
+              canPromote: member.role === 'member',
+              canDemote: false,
+              canTransfer: member.playerId !== 'a',
+              statusLabel: member.online ? 'В сети' : `Игрок ${member.name} не в сети`,
+            },
+          }, clanActions);
+        }
       },
       close: () => ui.closeClan(),
     };

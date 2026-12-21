@@ -7,7 +7,10 @@ import {
   clanJoinCaption,
   clanJoinDisabled,
   clanKillsHtml,
+  clanLedgerTimeLabel,
   clanRankHtml,
+  clanTipAttr,
+  clanTipButtonHtml,
   clanRowLabel,
   clanSortButtonsHtml,
   keepClanSearchDraft,
@@ -102,6 +105,12 @@ describe('clan GUI helpers', () => {
     expect(clanSortButtonsHtml('kills', 'data-clan-ranking-sort')).toContain('data-clan-ranking-sort="kills"');
     expect(clanKillsHtml('🗡️ 2 340 Уб.')).toContain('mc-clan-kills');
     expect(clanKillsHtml('🗡️ 2 340 Уб.')).toContain('2 340');
+  });
+
+  it('escapes clan tooltip text and keeps a tap target for details', () => {
+    expect(clanTipAttr('Баланс "клана" <1>')).toContain('data-clan-tip="Баланс &quot;клана&quot; &lt;1&gt;"');
+    expect(clanTipButtonHtml('Содержание')).toContain('mc-clan-tip');
+    expect(clanLedgerTimeLabel(0)).toBe('');
   });
 
   it('formats compact balances for clan rows', () => {

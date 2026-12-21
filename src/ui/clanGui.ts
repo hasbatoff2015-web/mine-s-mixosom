@@ -135,7 +135,50 @@ export function clanAppearanceLabel(id: string): string {
 export function clanProgressBarHtml(label: string, current: number, max: number): string {
   const safeMax = Math.max(1, max);
   const pct = Math.max(0, Math.min(100, Math.round((current / safeMax) * 100)));
-  return `<div class="mc-clan-progress"><div class="mc-clan-progress-label">${label}</div><div class="mc-clan-progress-track"><div class="mc-clan-progress-fill" style="width:${pct}%"></div></div></div>`;
+  const caption = label ? `<div class="mc-clan-progress-label">${label}</div>` : '';
+  return `<div class="mc-clan-progress">${caption}<div class="mc-clan-progress-track"><div class="mc-clan-progress-fill" style="width:${pct}%"></div></div></div>`;
+}
+
+export function clanTipAttr(text: string): string {
+  return `data-clan-tip="${text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}"`;
+}
+
+export function clanTipButtonHtml(text: string): string {
+  return `<button type="button" class="mc-clan-tip" ${clanTipAttr(text)} aria-label="Подробнее">i</button>`;
+}
+
+export function clanCategoryGlyph(category: string): string {
+  if (category === 'RESOURCES') return '▣';
+  if (category === 'MOB_HUNT') return '✦';
+  if (category === 'PVP') return '⚔';
+  if (category === 'ACTIVE_TIME') return '◷';
+  if (category === 'EXPLORATION') return '⌖';
+  if (category === 'BUILDING') return '⌂';
+  if (category === 'TRADE_ECONOMY') return '◆';
+  return '•';
+}
+
+export function clanLedgerGlyph(type: string): string {
+  if (type === 'member_deposit') return '●';
+  if (type === 'weekly_maintenance') return '▤';
+  if (type === 'inactive_restoration') return '✚';
+  if (type === 'banner_change') return '⚑';
+  return '•';
+}
+
+export function clanLedgerTimeLabel(timestamp: number): string {
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return '';
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function clanTabGlyph(tab: 'overview' | 'tasks' | 'treasury' | 'appearance'): string {
+  if (tab === 'overview') return '⛨';
+  if (tab === 'tasks') return '▤';
+  if (tab === 'treasury') return '▣';
+  return '⚑';
 }
 
 export function clanRowLabel(row: Pick<NetworkClanRow, 'icon' | 'name'>): string {
