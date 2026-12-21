@@ -1,5 +1,3 @@
-/** Original Frontier crack masks. Not Mojang `destroy_stage_*` art. */
-
 export const BREAKING_STAGE_SIZE = 32;
 export const BREAKING_STAGE_COUNT = 10;
 
@@ -70,24 +68,22 @@ export function breakingStagePixels(stage: number): Uint8ClampedArray {
     }
   };
 
-  const crackCount = 4 + s;
-  for (let crack = 0; crack < crackCount; crack += 1) {
-    const rng = mulberry32(0xc0ffee ^ Math.imul(crack + 1, 0x9e3779b9));
-    const thickness = 0.5 + Math.min(s, crack) * 0.03;
-    walk(
-      rng,
-      7 + rng() * 18,
-      7 + rng() * 18,
-      rng() * Math.PI * 2,
-      8 + Math.min(s, crack) * 1.4 + rng() * 4,
-      thickness,
-      crack >= 4 ? 2 : 1,
-    );
-  }
-  const chips = s * 3;
-  for (let chip = 0; chip < chips; chip += 1) {
-    const rng = mulberry32(0x51ed ^ Math.imul(chip + 3, 0x85ebca6b));
-    stamp(3 + rng() * 26, 3 + rng() * 26, 0.5 + rng() * 0.3, 0.35 + rng() * 0.4);
+  // Replay short, seeded segments from fixed junctions. No previous
+  // segment depends on the final stage or the order of frame requests.
+  const fronts = [0.26, 1.51, 2.63, 3.95, 5.34].map(angle => ({ x: 14, y: 17, angle }));
+  for (let step = 0; step <= s; step++) {
+    for (const [index, front] of fronts.entries()) {
+      const rng = mulberry32(9817 + step * 31 + index);
+      front.angle += (rng() - 0.5) * 0.92;
+      if (step > 0 && (index + step) % 2 === 0) {
+        walk(rng, front.x, front.y, front.angle + (rng() < 0.5 ? -1 : 1), 4 + step, 0.74, 1);
+      }
+      for (let i = 0; i < 4; i++) {
+        stamp(front.x, front.y, 0.94, 0.98);
+        front.x += 0.54 * Math.cos(front.angle);
+        front.y += 0.54 * Math.sin(front.angle);
+      }
+    }
   }
 
   for (let i = 0; i < size * size; i += 1) {

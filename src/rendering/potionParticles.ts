@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { TextureAtlas } from './TextureAtlas';
 
-/** 256×256 particle atlas, 16px tiles. Swirls occupy row 8, columns 0–7. */
-export const POTION_SWIRL_ATLAS = 256;
+/** Eight 16px runes on the first row. */
+export const POTION_SWIRL_ATLAS = 128;
 export const POTION_SWIRL_TILE = 16;
-export const POTION_SWIRL_COLUMNS = 16;
-export const POTION_SWIRL_ROW = 8;
+export const POTION_SWIRL_COLUMNS = 8;
+export const POTION_SWIRL_ROW = 0;
 export const POTION_SWIRL_FRAMES = 8;
 export const POTION_PARTICLE_COUNT = 7;
 /** Far below fire overlay opacity (0.76); particles stay a hint, not a veil. */
@@ -26,10 +26,6 @@ export interface PotionSwirlUv {
   readonly repeat: number;
 }
 
-/**
- * Three.js default `flipY`: image row 8 is y=128–144 from the top,
- * so the tile’s bottom sits at `(256 - 144) / 256`.
- */
 export function potionSwirlUv(frame: number): PotionSwirlUv {
   const column = ((Math.floor(frame) % POTION_SWIRL_FRAMES) + POTION_SWIRL_FRAMES) % POTION_SWIRL_FRAMES;
   const tileBottom = (POTION_SWIRL_ROW + 1) * POTION_SWIRL_TILE;
@@ -234,7 +230,7 @@ export class SharedPotionParticles {
         map.needsUpdate = true;
       }
     };
-    image.src = TextureAtlas.url('particle/particles');
+    image.src = TextureAtlas.url('particle/runes');
   }
 }
 

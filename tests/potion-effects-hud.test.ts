@@ -103,13 +103,13 @@ describe('potion durations and effect HUD', () => {
 });
 
 describe('first-person potion particles', () => {
-  it('samples the swirl row of particles.png and stays below the crosshair', () => {
+  it('samples the rune strip and stays below the crosshair', () => {
     const first = potionSwirlUv(0);
     const last = potionSwirlUv(POTION_SWIRL_FRAMES - 1);
-    expect(first.repeat).toBeCloseTo(16 / 256, 8);
-    expect(first.offsetY).toBeCloseTo(0.4375, 8);
+    expect(first.repeat).toBeCloseTo(16 / 128, 8);
+    expect(first.offsetY).toBeCloseTo(0.875, 8);
     expect(first.offsetX).toBe(0);
-    expect(last.offsetX).toBeCloseTo(7 / 16, 8);
+    expect(last.offsetX).toBeCloseTo(7 / 8, 8);
     expect(last.offsetY).toBe(first.offsetY);
 
     const layout = firstPersonPotionParticleLayout();
