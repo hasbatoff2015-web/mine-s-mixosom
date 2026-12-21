@@ -609,8 +609,8 @@ textarea,
 }
 
 /* Wide desktop: the coordinate plaque sits in the corner, clear of the hotbar and offhand. */
-@media (pointer: fine) and (min-width: 1500px) {
-  #play-info {
+@media (min-width: 1500px) {
+  :where(html:not([data-touch-controls])) #play-info {
     left: max(8px, env(safe-area-inset-left));
     bottom: max(8px, env(safe-area-inset-bottom));
     max-width: min(
@@ -1262,10 +1262,8 @@ textarea,
   gap: calc(4px * var(--hud-scale));
 }
 
-@media (pointer: fine) {
-  #chat-log {
-    pointer-events: auto;
-  }
+:where(html:not([data-touch-controls])) #chat-log {
+  pointer-events: auto;
 }
 
 #chat.open {
@@ -5681,8 +5679,9 @@ textarea,
   text-shadow: 0 5px #4c1515;
 }
 
-@media (pointer: coarse) {
-  html,
+/* Gameplay and HUD use the same resolved mode as InputManager. */
+:where(html[data-touch-controls]) {
+  &,
   body,
   #app,
   button {
@@ -5937,8 +5936,8 @@ textarea,
   .loading-detail { min-height: 16px; font-size: 11px; }
 }
 
-@media (orientation: portrait) and (pointer: coarse) {
-  #rotate-overlay { display: grid; }
+@media (orientation: portrait) {
+  :where(html[data-touch-controls]) #rotate-overlay { display: grid; }
 }
 
 @media (max-height: 430px) and (orientation: landscape) {
@@ -5980,27 +5979,27 @@ textarea,
   }
 }
 
-@media (max-height: 430px) and (orientation: landscape) and (pointer: coarse) {
-  #app,
-  #hud {
+@media (max-height: 430px) and (orientation: landscape) {
+  :where(html[data-touch-controls]) #app,
+  :where(html[data-touch-controls]) #hud {
     --touch-action-size: calc(68px * var(--ui-css-comp, 1));
     --touch-action-gap: 8px;
     --touch-stick: calc(116px * var(--ui-css-comp, 1));
     --touch-action-right-offset: 40px;
   }
-  #hud-corner { width: calc(44px * 3 + 6px * 2); }
-  #hud-corner button,
-  #hud-emote { width: 44px; height: 44px; }
-  #play-info {
+  :where(html[data-touch-controls]) #hud-corner { width: calc(44px * 3 + 6px * 2); }
+  :where(html[data-touch-controls]) #hud-corner button,
+  :where(html[data-touch-controls]) #hud-emote { width: 44px; height: 44px; }
+  :where(html[data-touch-controls]) #play-info {
     bottom: max(4px, env(safe-area-inset-bottom));
     font-size: 12px;
     padding: 2px 5px;
   }
 }
 
-@media (max-height: 360px) and (orientation: landscape) and (pointer: coarse) {
-  #app,
-  #hud {
+@media (max-height: 360px) and (orientation: landscape) {
+  :where(html[data-touch-controls]) #app,
+  :where(html[data-touch-controls]) #hud {
     --touch-action-size: calc(64px * var(--ui-css-comp, 1));
     --touch-action-gap: 8px;
     --touch-stick: calc(108px * var(--ui-css-comp, 1));
@@ -8906,6 +8905,19 @@ textarea,
 .setting-row > span { gap: calc(12 * var(--menu-fluid)); }
 .setting-row > span strong { font-size: calc(11 * var(--menu-fluid)); }
 .setting-row output { font-size: calc(14 * var(--menu-fluid)); }
+.setting-row select {
+  min-width: 0;
+  width: 100%;
+  min-height: max(32px, calc(38 * var(--menu-fluid)));
+  padding: 0 8px;
+  border: 1px solid #808982;
+  border-radius: 2px;
+  background: #080a09;
+  color: #f3f4ef;
+  font: max(13px, calc(14 * var(--menu-fluid))) var(--font-ui);
+  cursor: pointer;
+  touch-action: manipulation;
+}
 .setting-row input[type='checkbox'] {
   width: calc(22 * var(--menu-fluid));
   height: calc(22 * var(--menu-fluid));

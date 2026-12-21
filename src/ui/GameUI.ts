@@ -17,7 +17,7 @@ import { parseSlotKey, slotCapability, isDroppableSlot, isMutableSwapSlot, isPla
 import { cloneStack } from '../inventory/stack';
 import { initialStackAmount, splitAmountAllowed } from '../inventory/stackAmount';
 import type { GameMode, WorldSummary } from '../save/types';
-import type { ClientSettings } from './clientSettings';
+import { defaultClientSettings, readControlMode, type ClientSettings } from './clientSettings';
 import type { ChestState, FurnaceState } from '../world/World';
 import { EMPTY_SIGN_LINES, sanitizeSignLines, type SignLines } from '../world/sign';
 import { TextureAtlas } from '../rendering/TextureAtlas';
@@ -66,8 +66,7 @@ import {
   touchMenuUiScale,
   touchPanelLogicalWidth,
 } from './containerTheme';
-import { TOUCH_LAYOUT_QUERY } from '../input/touchLayout';
-import { isCoarsePointerMedia } from '../input/pointerLock';
+import { readControlCapabilities, resolveTouchLayout, TOUCH_LAYOUT_QUERY } from '../input/touchLayout';
 import { inventoryKeyDecision } from './inventoryKeys';
 import {
   INVENTORY_DOUBLE_CLICK_MS,
@@ -463,7 +462,6 @@ export class GameUI {
   private dragPreview: ItemStack | null = null;
   private longPressTimer?: number;
   private hoveredSlotKey: string | null = null;
-  private coarsePointer = false;
   private amountDialog: {
     key: string;
     count: number;
@@ -561,7 +559,8 @@ export class GameUI {
   private effectsHtml = '';
   private playInfoText = '';
   private playInfo: HTMLElement;
-  private settings = { volume: 0.7, sensitivity: 0.0022, renderDistance: 4, fov: 85, clouds: true };
+  private touchControls = resolveTouchLayout('auto', readControlCapabilities());
+  private settings = defaultClientSettings();
   private itemIconResolver?: (itemId: string) => string;
   private onScreenEscape?: () => void;
   private onlineActions?: OnlineServersActions;
@@ -717,7 +716,7 @@ export class GameUI {
       if (!shouldFollowCarriedPointer({
         inventoryOpen: this.isInventoryOpen(),
         carried: this.cursorStack !== null || this.dragPreview !== null,
-        pointerClass: this.coarsePointer ? 'coarse' : 'fine',
+        pointerClass: this.touchControls ? 'coarse' : 'fine',
         dragging: false,
         amountOpen: this.amountDialog !== null,
       })) return;
@@ -1439,13 +1438,7 @@ export class GameUI {
 
   /** UI copy of the canonical client settings. Game owns load, clamp, and persist. */
   adoptClientSettings(settings: ClientSettings): void {
-    this.settings = {
-      volume: settings.volume,
-      sensitivity: settings.sensitivity,
-      renderDistance: settings.renderDistance,
-      fov: settings.fov,
-      clouds: settings.clouds,
-    };
+    this.settings = { ...settings };
   }
 
   showSettings(onApply: (settings: typeof this.settings) => void, onControls: () => void, onBack: () => void, overlayWorld = false): void {
@@ -1459,6 +1452,13 @@ export class GameUI {
           ${this.settingRange('Дальность чанков', 'renderDistance', 2, 6, 1, this.settings.renderDistance)}
           ${this.settingRange('Поле зрения', 'fov', 60, 100, 1, this.settings.fov)}
           <label class="setting-row setting-check"><span><strong>Облака</strong><small>Далёкий слой на небе</small></span><input type="checkbox" name="clouds"${this.settings.clouds ? ' checked' : ''} /></label>
+          <label class="setting-row"><span><strong>Режим управления</strong></span>
+            <select name="controlMode">
+              <option value="auto"${this.settings.controlMode === 'auto' ? ' selected' : ''}>Авто</option>
+              <option value="desktop"${this.settings.controlMode === 'desktop' ? ' selected' : ''}>Мышь и клавиатура</option>
+              <option value="touch"${this.settings.controlMode === 'touch' ? ' selected' : ''}>Сенсорное</option>
+            </select>
+          </label>
         </div>
         <button class="game-button settings-controls-button" type="button" data-action="controls"><span>Управление</span><small>Посмотреть клавиши и действия</small></button>
         <footer class="menu-footer"><button class="game-button" type="submit">Применить</button><button type="button" class="game-button" data-action="back">Назад</button></footer>
@@ -1480,6 +1480,7 @@ export class GameUI {
         renderDistance: Number(data.get('renderDistance')),
         fov: Number(data.get('fov')),
         clouds: readCloudSetting(data.get('clouds')),
+        controlMode: readControlMode(data.get('controlMode')),
       };
       onApply({ ...this.settings });
       onBack();
@@ -2172,7 +2173,6 @@ export class GameUI {
     this.closeTrade();
     this.closeInventory(false);
     this.inventoryContext = context;
-    this.syncCoarsePointer();
     this.cursorStack = null;
     this.cursorAnchor = null;
     this.cancelInventoryGesture();
@@ -2522,23 +2522,36 @@ export class GameUI {
     this.announcementImageListener?.(boardId, imageUrl);
   }
 
+  setTouchControls(touch: boolean): void {
+    if (touch === this.touchControls) return;
+    this.touchControls = touch;
+    if (touch) this.hidePointerLockFallback();
+    if (this.isInventoryOpen()) {
+      this.cancelInventoryGesture();
+      this.finishInventoryChrome();
+    }
+    applyInterfaceScale(this.hud, readLiveInterfaceField(), touch);
+    this.placePlayInfo();
+  }
+
+  /** Keep the bottom corner whenever the actual text fits beside the slots. */
+  private placePlayInfo(): void {
+    const firstSlot = this.offhandHud.childElementCount ? this.offhandHud : this.hotbar;
+    const crowded = this.touchControls && this.playInfo.getBoundingClientRect().right + 4 > firstSlot.getBoundingClientRect().left;
+    this.playInfo.toggleAttribute('data-above-stick', crowded);
+  }
+
   /** The game and UI previews use the same resize path, including a change of primary pointer. */
   bindInterfaceResize(): () => void {
     const pointer = window.matchMedia(TOUCH_LAYOUT_QUERY);
-    // Keep the original bottom corner whenever the actual text fits beside the slots.
-    const placeInfo = (): void => {
-      const firstSlot = this.offhandHud.childElementCount ? this.offhandHud : this.hotbar;
-      const crowded = pointer.matches && this.playInfo.getBoundingClientRect().right + 4 > firstSlot.getBoundingClientRect().left;
-      this.playInfo.toggleAttribute('data-above-stick', crowded);
-    };
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(placeInfo);
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => this.placePlayInfo());
     for (const element of [this.playInfo, this.hotbar, this.offhandHud]) observer?.observe(element);
     let frame = 0;
     const resize = (): void => {
       this.relayoutOpenOverlays();
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        placeInfo();
+        this.placePlayInfo();
         const active = document.activeElement;
         if (pointer.matches && active instanceof HTMLElement && this.modal?.contains(active) && active.matches('input, textarea')) {
           active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -2734,7 +2747,7 @@ export class GameUI {
     if (key === this.overlayViewportKey) return;
     const resized = this.overlayViewportKey !== '';
     this.overlayViewportKey = key;
-    applyInterfaceScale(this.hud, field);
+    applyInterfaceScale(this.hud, field, this.touchControls);
     if (resized) this.cancelInventoryGesture();
     const stage = this.modal?.querySelector<HTMLElement>('.mc-stage');
     if (!stage) return;
@@ -3363,7 +3376,7 @@ export class GameUI {
         pointerType: this.pointerGesture.pointerClass === 'coarse' ? 'touch' : 'mouse',
       };
     }
-    if (this.coarsePointer) return this.cursorAnchor;
+    if (this.touchControls) return this.cursorAnchor;
     return this.cursorPointer ?? this.cursorAnchor;
   }
 
@@ -3474,11 +3487,6 @@ export class GameUI {
     </div>`;
   }
 
-  private syncCoarsePointer(): void {
-    this.coarsePointer = isCoarsePointerMedia();
-    this.modal?.classList.toggle('is-coarse', this.coarsePointer);
-  }
-
   private inventorySideRailHtml(): string {
     return `<div class="mc-container-side-rail">${this.closeButtonHtml()}`
       + `<div class="mc-mobile-drop-target" data-mobile-drop role="img" aria-label="Выбросить">`
@@ -3489,7 +3497,7 @@ export class GameUI {
   }
 
   private finishInventoryChrome(): void {
-    this.syncCoarsePointer();
+    this.modal?.classList.toggle('is-coarse', this.touchControls);
     if (this.amountDialog) {
       const live = this.stackAt(this.amountDialog.key);
       if (!live || itemStackSignature(live) !== this.amountDialog.signature) {
@@ -3537,7 +3545,7 @@ export class GameUI {
   }
 
   private pointInMobileDrop(x: number, y: number): boolean {
-    if (!this.coarsePointer) return false;
+    if (!this.touchControls) return false;
     const visual = this.modal?.querySelector<HTMLElement>('.mc-mobile-drop-target');
     if (!visual || visual.getClientRects().length === 0) return false;
     const rect = visual.getBoundingClientRect();
@@ -3568,7 +3576,7 @@ export class GameUI {
     const { zone, slotKey } = this.pointerZone(event, coordinateHitTest);
     return {
       pointerId: event.pointerId,
-      pointerClass: this.coarsePointer ? 'coarse' : 'fine',
+      pointerClass: this.touchControls ? 'coarse' : 'fine',
       x: event.clientX,
       y: event.clientY,
       button: event.button === 2 ? 'right' : 'left',
@@ -3631,7 +3639,7 @@ export class GameUI {
     if (target?.closest('[data-craft-menu], [data-craft-screen]')) return;
     const sample = this.pointerSample(event, false);
     const catalogHost = target?.closest<HTMLElement>('[data-creative-catalog]') ?? null;
-    const catalogScroll = this.coarsePointer && catalogHost !== null;
+    const catalogScroll = this.touchControls && catalogHost !== null;
     if (catalogScroll && catalogHost) this.catalogScrollBase = catalogHost.scrollTop;
     if (!catalogScroll && (sample.zone === 'slot' || sample.zone === 'drop')) event.preventDefault();
     const sourceKey = sample.slotKey;
@@ -3644,7 +3652,7 @@ export class GameUI {
         cursorOccupied: this.cursorStack !== null,
         sourceOccupied: sourceClass === 'real' && stack !== null,
         sourceClass,
-        allowLongPress: this.coarsePointer && sourceKey !== null && isPlayerAmountSlot(sourceKey) && stack !== null,
+        allowLongPress: this.touchControls && sourceKey !== null && isPlayerAmountSlot(sourceKey) && stack !== null,
         catalogScroll,
       },
     });
@@ -3784,9 +3792,9 @@ export class GameUI {
       const point = {
         x: sample.x,
         y: sample.y,
-        pointerType: this.coarsePointer ? 'touch' : 'mouse',
+        pointerType: this.touchControls ? 'touch' : 'mouse',
       };
-      if (this.coarsePointer) this.cursorAnchor = point;
+      if (this.touchControls) this.cursorAnchor = point;
       else this.cursorPointer = point;
       this.resolveSlotClick(effect.key, effect.button, effect.shift);
       return;
@@ -7170,7 +7178,7 @@ export class GameUI {
       return true;
     };
     modal.addEventListener('contextmenu', event => {
-      if (!isCoarsePointerMedia()) clickCell(event, 'right');
+      if (!this.touchControls) clickCell(event, 'right');
     });
     modal.addEventListener('click', (event) => {
       const actions = this.tradeActions;

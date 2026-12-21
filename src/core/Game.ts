@@ -962,6 +962,7 @@ export class Game {
     this.chunkGrid.setVisible(this.chunkGridVisible);
 
     this.input = new InputManager(this.canvas, {
+      onTouchLayoutChange: (touch) => this.ui.setTouchControls(touch),
       onReleaseActions: () => {
         this.meleeClicks.clear();
         this.offlineVisualSwingsConsumed = 0;
@@ -1101,7 +1102,7 @@ export class Game {
   dispose(): void {
     cancelAnimationFrame(this.frameHandle);
     this.unbindInterfaceResize();
-    this.input.disposeDebug();
+    this.input.dispose();
     this.disposeAudioDebug();
     this.disposeSession();
     this.firstPerson?.dispose();
@@ -5048,7 +5049,7 @@ export class Game {
     if (!shouldShowPointerLockFallback({
       playing: this.lifecycle.state === 'PLAYING',
       inventoryOpen: this.ui.isBlockingOverlay(),
-      coarsePointer: isCoarsePointer(),
+      coarsePointer: this.input.isTouchLayout(),
       lockedToCanvas: this.input.isPointerLocked(),
       lastRequestFailed: true,
     })) return;
@@ -5249,6 +5250,7 @@ export class Game {
   private applyRuntimeSettings(settings: RuntimeSettings): void {
     this.settings = settings;
     this.audio.setVolume(settings.volume);
+    this.input.setControlMode(settings.controlMode);
     this.input.setSensitivity(settings.sensitivity);
     this.camera.fov = settings.fov;
     this.camera.updateProjectionMatrix();

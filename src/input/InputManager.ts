@@ -2,7 +2,6 @@ import { clamp } from '../core/constants';
 import {
   applyPointerLockRequest,
   classifyPointerUnlock,
-  isCoarsePointerMedia,
   shouldExitPointerLock,
   shouldReleasePointerLockAfterAcquire,
   shouldTogglePauseOnEscapeKeydown,
@@ -44,7 +43,7 @@ import {
   type MobileTouchDecision,
   type MobileTouchIntent,
 } from './mobileTouch';
-import { TOUCH_LAYOUT_QUERY } from './touchLayout';
+import { readControlCapabilities, resolveTouchLayout, watchControlCapabilities, type ControlMode } from './touchLayout';
 import { CROUCH_ICON, INVENTORY_ICON, JUMP_ICON } from './touchIcons';
 
 /**
@@ -77,7 +76,7 @@ export type { MoveInput } from './MoveInput';
 function isTypingElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
-  return tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
 export const DESKTOP_SNEAK_CODES = ['ShiftLeft', 'ShiftRight'] as const;
@@ -86,6 +85,7 @@ export const DESKTOP_FLY_SPRINT_CODES = ['ControlLeft', 'ControlRight'] as const
 
 export interface InputCallbacks {
   canCapture(): boolean;
+  onTouchLayoutChange?(touch: boolean): void;
   onAttackPress?(source: 'mouse' | 'touch', look: { yaw: number; pitch: number }): void;
   onReleaseActions?(): void;
   toggleInventory(): void;
@@ -144,7 +144,9 @@ export class InputManager {
   private jumpPointer: number | undefined;
   /** Ground latch and the physical crouch finger are separate. Descend reads only the finger. */
   private sneak: MobileSneakState = MOBILE_SNEAK_IDLE;
-  private touchLayout = false;
+  private touchLayout = resolveTouchLayout('auto', readControlCapabilities());
+  private controlMode: ControlMode = 'auto';
+  private readonly unwatchCapabilities: () => void;
   private autoJumpArmed = false;
   private worldTouch?: TouchTrack;
   private worldPointer?: number;
@@ -156,7 +158,6 @@ export class InputManager {
   private releaseAimPending = false;
   private sneakButton?: HTMLButtonElement;
   private jumpButton?: HTMLButtonElement;
-  private coarseMedia?: MediaQueryList;
   private sensitivity = 0.0022;
   private lockedToCanvas = false;
   private programmaticReleasePending = false;
@@ -182,6 +183,7 @@ export class InputManager {
     this.bindDesktop();
     this.bindTouch();
     this.bindPointerLock();
+    this.unwatchCapabilities = watchControlCapabilities(() => this.refreshControlLayout());
     if (import.meta.env.DEV && new URLSearchParams(location.search).get('inputDebug') === '1') {
       this.inputDebug = document.createElement('pre');
       this.inputDebug.id = 'input-debug';
@@ -224,6 +226,12 @@ export class InputManager {
 
   isTouchLayout(): boolean {
     return this.touchLayout;
+  }
+
+  setControlMode(mode: ControlMode): void {
+    if (this.controlMode === mode) return;
+    this.controlMode = mode;
+    this.refreshControlLayout();
   }
 
   /** Next movement sample only. Desktop never arms this. */
@@ -316,7 +324,8 @@ export class InputManager {
     else this.attackPresses = 0;
   }
 
-  disposeDebug(): void {
+  dispose(): void {
+    this.unwatchCapabilities();
     if (this.inputDebugTimer !== undefined) window.clearInterval(this.inputDebugTimer);
     this.inputDebug?.remove();
     this.inputDebug = undefined;
@@ -385,6 +394,22 @@ export class InputManager {
     this.syncSneakButton();
   }
 
+  private refreshControlLayout(desktopInput = false): void {
+    const touch = resolveTouchLayout(this.controlMode, readControlCapabilities(), desktopInput);
+    if (touch === this.touchLayout) return;
+    this.touchLayout = touch;
+    this.clearHeldKeys();
+    if (touch) this.releasePointerLock();
+    this.callbacks.onTouchLayoutChange?.(touch);
+  }
+
+  /** A gameplay key or mouse wins until a device or preference changes, never on resize. */
+  private noteDesktopInput(): void {
+    if (this.touchLayout && this.controlMode === 'auto' && this.callbacks.canCapture()) {
+      this.refreshControlLayout(true);
+    }
+  }
+
   isPointerLocked(): boolean {
     return typeof document !== 'undefined' && document.pointerLockElement === this.canvas;
   }
@@ -414,7 +439,7 @@ export class InputManager {
     if (this.requestPending) return false;
     return applyPointerLockRequest({
       canCapture: this.callbacks.canCapture(),
-      coarsePointer: isCoarsePointerMedia(),
+      coarsePointer: this.touchLayout,
       lockedToCanvas: this.isPointerLocked(),
     }, () => {
       if (typeof this.canvas.requestPointerLock !== 'function') {
@@ -434,6 +459,8 @@ export class InputManager {
   private bindDesktop(): void {
     window.addEventListener('keydown', (event) => {
       const typing = isTypingElement(event.target);
+      if (!typing && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey
+        && /^(Key[WASD]|Space)$/.test(event.code)) this.noteDesktopInput();
       if (shouldCyclePerspectiveOnKey({
         code: event.code,
         repeat: event.repeat,
@@ -538,7 +565,7 @@ export class InputManager {
       this.rotate(dx, dy);
     });
     this.canvas.addEventListener('mousedown', (event) => {
-      if (!this.callbacks.canCapture()) return;
+      if (this.touchLayout || !this.callbacks.canCapture()) return;
       if (event.button === 0) {
         this.mining = true;
         this.attackPressed = true;
@@ -595,11 +622,6 @@ export class InputManager {
     app?.addEventListener('dragstart', blockGameplayCallout);
     this.sneakButton = actions.querySelector<HTMLButtonElement>('button[data-action="sneak"]') ?? undefined;
     this.jumpButton = actions.querySelector<HTMLButtonElement>('button[data-action="jump"]') ?? undefined;
-    this.coarseMedia = typeof matchMedia === 'function' ? matchMedia(TOUCH_LAYOUT_QUERY) : undefined;
-    this.touchLayout = this.coarseMedia?.matches === true;
-    this.coarseMedia?.addEventListener?.('change', () => {
-      this.touchLayout = this.coarseMedia?.matches === true;
-    });
 
     const knob = joystick.querySelector<HTMLElement>('.joystick-knob')!;
     this.joystickKnob = knob;
@@ -617,7 +639,7 @@ export class InputManager {
       this.touchSprint = sprintFromStick(this.touchRight, this.touchForward);
     };
     joystick.addEventListener('pointerdown', (event) => {
-      if (this.joystickPointer !== undefined) return;
+      if (!this.touchLayout || !this.callbacks.canCapture() || this.joystickPointer !== undefined) return;
       this.joystickPointer = event.pointerId;
       try { joystick.setPointerCapture(event.pointerId); } catch { /* The move listener still sees the owner. */ }
       updateJoystick(event);
@@ -634,6 +656,11 @@ export class InputManager {
     joystick.addEventListener('lostpointercapture', releaseJoystick);
 
     look.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && this.controlMode === 'auto') {
+        this.noteDesktopInput();
+        this.tryRequestPointerLock();
+        return;
+      }
       if (!this.callbacks.canCapture() || !this.touchLayout) return;
       if (this.worldPointer !== undefined) return;
       event.preventDefault();
@@ -643,6 +670,7 @@ export class InputManager {
       this.armHoldTimer();
     });
     look.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'mouse' && (event.movementX || event.movementY)) this.noteDesktopInput();
       if (event.pointerId !== this.worldPointer || !this.worldTouch) return;
       event.preventDefault();
       this.advanceWorldTouch(event.clientX, event.clientY, performance.now());
@@ -666,6 +694,7 @@ export class InputManager {
     for (const button of actions.querySelectorAll<HTMLButtonElement>('button')) {
       const action = button.dataset.action;
       const down = (event: PointerEvent) => {
+        if (!this.touchLayout || !this.callbacks.canCapture()) return;
         event.preventDefault();
         if (action === 'jump' && this.jumpPointer !== undefined && this.jumpPointer !== event.pointerId) return;
         try { button.setPointerCapture(event.pointerId); } catch { /* lost pointer still counts as a press */ }
@@ -931,6 +960,10 @@ export class InputManager {
       this.escapePressed = false;
       this.requestPending = false;
       this.programmaticReleasePending = false;
+      if (this.touchLayout) {
+        this.releasePointerLock();
+        return;
+      }
       this.callbacks.onPointerLockAcquired();
       if (shouldReleasePointerLockAfterAcquire(this.callbacks.canCapture())) {
         this.releasePointerLock();

@@ -30,7 +30,7 @@ describe('client settings persistence', () => {
     expect(loadClientSettings(storage, true).renderDistance).toBe(2);
   });
 
-  it('persists fov, sensitivity, volume, render distance, and clouds across a new load', () => {
+  it('persists control mode and the other preferences across a new load', () => {
     const storage = new MemoryStorage();
     const saved = saveClientSettings({
       volume: 0.25,
@@ -38,6 +38,7 @@ describe('client settings persistence', () => {
       renderDistance: 6,
       fov: 90,
       clouds: false,
+      controlMode: 'touch',
     }, storage);
     expect(saved.fov).toBe(90);
     expect(JSON.parse(storage.values.get(CLIENT_SETTINGS_STORAGE_KEY) ?? '{}')).toMatchObject({
@@ -47,8 +48,21 @@ describe('client settings persistence', () => {
       volume: 0.25,
       renderDistance: 6,
       clouds: false,
+      controlMode: 'touch',
     });
     expect(loadClientSettings(storage, false)).toEqual(saved);
+  });
+
+  it('defaults legacy and invalid modes to auto without mixing controls and render distance', () => {
+    const storage = new MemoryStorage();
+    for (const controlMode of [undefined, 'mouse', true, null, ['desktop']]) {
+      storage.values.set(CLIENT_SETTINGS_STORAGE_KEY, JSON.stringify({ v: 1, controlMode, fov: 79 }));
+      expect(loadClientSettings(storage)).toMatchObject({ controlMode: 'auto', fov: 79 });
+    }
+    storage.values.set(CLIENT_SETTINGS_STORAGE_KEY, '{"controlMode":"desktop"}');
+    expect(loadClientSettings(storage, true)).toMatchObject({ controlMode: 'desktop', renderDistance: 2 });
+    storage.values.set(CLIENT_SETTINGS_STORAGE_KEY, '{"controlMode":"touch"}');
+    expect(loadClientSettings(storage, false)).toMatchObject({ controlMode: 'touch', renderDistance: 4 });
   });
 
   it('falls back to defaults on malformed JSON and keeps a broken store from crashing', () => {

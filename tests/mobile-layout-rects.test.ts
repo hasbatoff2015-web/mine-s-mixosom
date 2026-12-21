@@ -49,7 +49,7 @@ function chromeBinary(): string {
 
 function pageHtml(): string {
   const slots = Array.from({ length: 9 }, () => '<div class="slot"></div>').join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${style}</style></head><body>
+  return `<!doctype html><html data-touch-controls><head><meta charset="utf-8"><style>${style}</style></head><body>
 <div id="app">
   <div id="hud">
     <div id="hotbar">${slots}</div>
@@ -1260,7 +1260,7 @@ describe('coarse mobile layout rects', () => {
     server?.close();
     server = createServer((_request, response) => {
       response.setHeader('content-type', 'text/html; charset=utf-8');
-      response.end(`<!doctype html><html><head><style>${style}</style></head><body><div id="app"><div id="hud">
+      response.end(`<!doctype html><html data-touch-controls><head><style>${style}</style></head><body><div id="app"><div id="hud">
         <div id="boss-bar"><span>Босс</span><div class="boss-bar-track"><span></span></div></div>
         <div id="hud-corner">
           <button type="button" id="hud-pause">Пауза</button>
