@@ -7,6 +7,7 @@ import { sanitizeSignLines, type SignLines } from '../../src/world/sign';
 import { isInsidePlayableBlock, isVolumeInsidePlayableWorld, WORLD_BORDER_MAX } from '../../src/world/worldBorder';
 import { isDangerousBlock } from './rtp';
 import { volumeContains, type BlockPos, type SelectionVolume } from './selection';
+import type { EventChestBarSnapshot } from '../../shared/eventChestBar';
 import {
   dayKey,
   decideDailySpawn,
@@ -196,6 +197,8 @@ export interface ActiveWorldEvent {
   loot?: ItemStack[];
   snapshot?: WorldSnapshotCell[];
   chestLocked: boolean;
+  /** Wall clock when the chest was placed. Missing on older saves. */
+  placedAt?: number;
 }
 
 interface WorldEventsJournal {
@@ -208,6 +211,8 @@ interface WorldEventsStore {
   active?: ActiveWorldEvent;
   journal?: WorldEventsJournal;
   templates: EventTemplate[];
+  /** Admin point. The chest bar is visible within 100 blocks of it. */
+  barOrigin?: { x: number; y: number; z: number };
 }
 
 interface SearchJob {
@@ -761,6 +766,7 @@ export class WorldEventsManager {
         const next = nextDailyOccurrence(now, time, this.timeZone());
         lines.push(`Следующий ивент: ${new Date(next).toISOString()} (через ${minutesRemaining(next, now)} мин)`);
       }
+      this.pushBarOriginLine(lines);
       return lines;
     }
     lines.push(`Фаза: ${active.phase}`);
@@ -778,7 +784,15 @@ export class WorldEventsManager {
       lines.push(`Очистка через: ${minutesRemaining(active.cleanupAt, now)} мин`);
     }
     if (this.lastSearchError) lines.push(`Поиск: ${this.lastSearchError}`);
+    this.pushBarOriginLine(lines);
     return lines;
+  }
+
+  private pushBarOriginLine(lines: string[]): void {
+    const origin = this.store.barOrigin;
+    lines.push(origin
+      ? `Точка бара: ${origin.x.toFixed(1)} ${origin.y.toFixed(1)} ${origin.z.toFixed(1)}`
+      : 'Точка бара не задана. /events bar here');
   }
 
   private timeZone(): string {
@@ -1149,6 +1163,7 @@ export class WorldEventsManager {
       chestSlots,
       snapshot,
       chestLocked: locked,
+      placedAt: now,
     };
     this.store.journal = { phase: 'placing', event: cloneEvent(event) };
     this.persist();
@@ -1354,6 +1369,7 @@ export class WorldEventsManager {
       chestSlots: Array.isArray(raw.chestSlots) ? raw.chestSlots.map(parseStack) : undefined,
       snapshot,
       chestLocked: raw.chestLocked !== false && phase === 'spawned_locked',
+      ...(typeof raw.placedAt === 'number' && Number.isFinite(raw.placedAt) ? { placedAt: raw.placedAt } : {}),
     };
   }
 
@@ -1385,8 +1401,68 @@ export class WorldEventsManager {
         : undefined;
       if (phase && event) store.journal = { phase, event };
     }
+    const barOrigin = parseBarOrigin(value.barOrigin);
+    if (barOrigin) store.barOrigin = barOrigin;
     return store;
   }
+
+  barOrigin(): { x: number; y: number; z: number } | undefined {
+    return this.store.barOrigin ? { ...this.store.barOrigin } : undefined;
+  }
+
+  setBarOrigin(point: { x: number; y: number; z: number }): { ok: true } | { ok: false; error: string } {
+    if (![point.x, point.y, point.z].every((axis) => Number.isFinite(axis))) {
+      return { ok: false, error: 'Некорректные координаты.' };
+    }
+    this.store.barOrigin = { x: point.x, y: point.y, z: point.z };
+    this.persist();
+    return { ok: true };
+  }
+
+  clearBarOrigin(): void {
+    this.store.barOrigin = undefined;
+    this.persist();
+  }
+
+  /**
+   * Orange while the warning is live, green while the chest is locked.
+   * Hidden when the admin point is unset, the chest has opened, or the event ended.
+   */
+  barSnapshot(now = this.host.now()): EventChestBarSnapshot | null {
+    const origin = this.store.barOrigin;
+    const active = this.store.active;
+    if (!origin || !active) return null;
+    if (active.phase === 'warning_sent' && active.warningAt < active.spawnAt) {
+      return {
+        phase: 'warning',
+        origin: { ...origin },
+        startsAt: active.warningAt,
+        endsAt: active.spawnAt,
+        serverNow: now,
+        ...(active.chest ? { chest: { ...active.chest } } : {}),
+      };
+    }
+    if (active.phase === 'spawned_locked' && active.chest && now < active.unlockAt) {
+      const startsAt = active.placedAt ?? active.spawnAt;
+      if (!(active.unlockAt > startsAt)) return null;
+      return {
+        phase: 'locked',
+        origin: { ...origin },
+        chest: { ...active.chest },
+        startsAt,
+        endsAt: active.unlockAt,
+        serverNow: now,
+      };
+    }
+    return null;
+  }
+}
+
+function parseBarOrigin(value: unknown): { x: number; y: number; z: number } | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const point = value as Record<string, unknown>;
+  if (![point.x, point.y, point.z].every((axis) => typeof axis === 'number' && Number.isFinite(axis))) return undefined;
+  return { x: point.x as number, y: point.y as number, z: point.z as number };
 }
 
 export { secondsRemaining, timezonePolicy } from './eventScheduler';

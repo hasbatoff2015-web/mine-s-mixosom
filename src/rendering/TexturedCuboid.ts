@@ -153,3 +153,20 @@ export function createTexturedCuboidGeometry(definition: TexturedCuboidDefinitio
   geometry.computeBoundingSphere();
   return geometry;
 }
+
+/** Sample a covered point at MSAA edges, even when the pixel centre is outside the face. */
+export function useCentroidUVs(material: THREE.Material): void {
+  const compile = material.onBeforeCompile;
+  material.customProgramCacheKey = () => 'entity-centroid-uv-v1';
+  material.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer);
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <uv_pars_vertex>',
+      THREE.ShaderChunk.uv_pars_vertex.replace('varying vec2 vMapUv;', 'centroid varying vec2 vMapUv;'),
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <uv_pars_fragment>',
+      THREE.ShaderChunk.uv_pars_fragment.replace('varying vec2 vMapUv;', 'centroid varying vec2 vMapUv;'),
+    );
+  };
+}

@@ -45,10 +45,13 @@ import { AudioManager } from '../src/core/AudioManager';
 import { ItemId } from '../src/items';
 
 describe('sound catalog', () => {
-  it('stays within the bounded source-file budget including the Totem cue', () => {
+  it('stays within the bounded source-file budget including the four spatial Titan cues', () => {
     const files = catalogFiles();
     expect(files.length).toBe(PRODUCTION_SFX_FILE_BUDGET);
-    expect(files.length).toBe(36);
+    expect(files.length).toBe(40);
+    for (const id of ['titan.rage', 'titan.arc', 'titan.strike', 'titan.death'] as const) {
+      expect(getSoundProfile(id)).toMatchObject({ positional: true });
+    }
     expect(files.length).toBeGreaterThanOrEqual(20);
     expect(new Set(files).size).toBe(files.length);
     expect(files).not.toContain('combat_hit.mp3');

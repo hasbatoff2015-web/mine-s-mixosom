@@ -38,7 +38,10 @@ export type UiQaScene =
   | 'auction'
   | 'auction-sell'
   | 'auction-sell-confirm'
-  | 'menu-trade-full';
+  | 'menu-trade-full'
+  | 'event-chest-warning'
+  | 'event-chest-locked'
+  | 'event-chest-boss';
 
 const HUD_ITEMS = [
   ['tnt', 64],
@@ -758,6 +761,23 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       resume: () => undefined,
       settings: () => undefined,
       saveAndQuit: () => undefined,
+    });
+  } else if (scene === 'event-chest-warning' || scene === 'event-chest-locked' || scene === 'event-chest-boss') {
+    ui.enterGame();
+    ui.updateHud({
+      inventory,
+      selectedSlot: 2,
+      health: 20,
+      hunger: 20,
+      armor: 20,
+      miningProgress: 0,
+      playInfo: 'Игроков: 12\nX: 8  Y: 70  Z: 8',
+      boss: scene === 'event-chest-boss' ? { health: 900, maxHealth: 1500 } : null,
+      eventChest: scene === 'event-chest-boss'
+        ? { phase: 'locked', label: 'Сундук события - 40 68 -12', progress: 0.7 }
+        : scene === 'event-chest-warning'
+          ? { phase: 'warning', label: 'Сундук события', progress: 0.62 }
+          : { phase: 'locked', label: 'Сундук события - 40 68 -12', progress: 0.7 },
     });
   } else {
     let worlds = fixtureWorlds();

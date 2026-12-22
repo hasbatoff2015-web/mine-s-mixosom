@@ -1,37 +1,30 @@
 import * as THREE from 'three';
 import type { PlayerEquipmentState } from '../../../shared/protocol';
-import chainmailLayer1Url from '../../../assets/minecraft/textures/models/armor/chainmail_layer_1.png?url';
-import chainmailLayer2Url from '../../../assets/minecraft/textures/models/armor/chainmail_layer_2.png?url';
-import diamondLayer1Url from '../../../assets/minecraft/textures/models/armor/diamond_layer_1.png?url';
-import diamondLayer2Url from '../../../assets/minecraft/textures/models/armor/diamond_layer_2.png?url';
-import goldLayer1Url from '../../../assets/minecraft/textures/models/armor/gold_layer_1.png?url';
-import goldLayer2Url from '../../../assets/minecraft/textures/models/armor/gold_layer_2.png?url';
-import ironLayer1Url from '../../../assets/minecraft/textures/models/armor/iron_layer_1.png?url';
-import ironLayer2Url from '../../../assets/minecraft/textures/models/armor/iron_layer_2.png?url';
-import rubyLayer1Url from '../../../assets/minecraft/textures/models/armor/ruby_layer_1.png?url';
-import rubyLayer2Url from '../../../assets/minecraft/textures/models/armor/ruby_layer_2.png?url';
-import titaniumLayer1Url from '../../../assets/minecraft/textures/models/armor/titanium_layer_1.png?url';
-import titaniumLayer2Url from '../../../assets/minecraft/textures/models/armor/titanium_layer_2.png?url';
+import chainmailUrl from '../../../assets/megacraft/armor/chainmail.png?url';
+import goldUrl from '../../../assets/megacraft/armor/gold.png?url';
+import ironUrl from '../../../assets/megacraft/armor/iron.png?url';
+import diamondUrl from '../../../assets/megacraft/armor/diamond.png?url';
+import rubyUrl from '../../../assets/megacraft/armor/ruby.png?url';
+import titaniumUrl from '../../../assets/megacraft/armor/titanium.png?url';
 import { enchantGlintMaterial } from '../EnchantedGlint';
 import { tryGetItemDefinition, type ArmorSlot } from '../../items';
-import { createTexturedCuboidGeometry, type TexturedCuboidDefinition } from '../TexturedCuboid';
+import { useCentroidUVs } from '../TexturedCuboid';
+import { PlayerArmorGeometryCache } from './PlayerArmorGeometry';
 import {
   cloneOwnedEntityMaterial,
   createEntityMaterial,
 } from '../worldLighting';
 import type { PlayerModelVariant } from '../../player/appearance/PlayerAppearance';
-import { PLAYER_MODEL_PIXEL, type PlayerSkinPresentation } from './PlayerSkinGeometry';
+import { PLAYER_MODEL_PIXEL } from './PlayerSkinGeometry';
 
-export type ArmorTextureLayer = 1 | 2;
+export { PlayerArmorGeometryCache };
 export type ArmorVisualMaterial = 'chainmail' | 'gold' | 'iron' | 'diamond' | 'ruby' | 'titanium';
 export type ArmorVisualPart = 'head' | 'body' | 'rightArm' | 'leftArm' | 'rightLeg' | 'leftLeg';
-export type ArmorShell = 'inner' | 'outer';
 
 export interface ArmorVisualDescriptor {
   readonly itemId: string;
   readonly slot: ArmorSlot;
   readonly material: ArmorVisualMaterial;
-  readonly textureLayer: ArmorTextureLayer;
 }
 
 export interface PlayerArmorRig {
@@ -72,8 +65,6 @@ export const ARMOR_VISUAL_MATERIALS: readonly ArmorVisualMaterial[] = Object.fre
   'titanium',
 ]);
 
-export const PLAYER_ARMOR_INNER_INFLATE = 0.5 * PLAYER_MODEL_PIXEL;
-export const PLAYER_ARMOR_OUTER_INFLATE = 1 * PLAYER_MODEL_PIXEL;
 export const ARMOR_BASE_RENDER_ORDER = 20;
 export const ARMOR_PART_RENDER_PRIORITY: Readonly<Record<ArmorVisualPart, number>> = Object.freeze({
   head: 0,
@@ -84,33 +75,9 @@ export const ARMOR_PART_RENDER_PRIORITY: Readonly<Record<ArmorVisualPart, number
   leftLeg: 2,
 });
 
-export const ARMOR_TEXTURE_URLS: Readonly<
-  Record<ArmorVisualMaterial, Readonly<Record<ArmorTextureLayer, string>>>
-> = Object.freeze({
-  chainmail: Object.freeze({ 1: chainmailLayer1Url, 2: chainmailLayer2Url }),
-  gold: Object.freeze({ 1: goldLayer1Url, 2: goldLayer2Url }),
-  iron: Object.freeze({ 1: ironLayer1Url, 2: ironLayer2Url }),
-  diamond: Object.freeze({ 1: diamondLayer1Url, 2: diamondLayer2Url }),
-  ruby: Object.freeze({ 1: rubyLayer1Url, 2: rubyLayer2Url }),
-  titanium: Object.freeze({ 1: titaniumLayer1Url, 2: titaniumLayer2Url }),
-});
-
-const PART_SIZE: Readonly<Record<ArmorVisualPart, readonly [number, number, number]>> = Object.freeze({
-  head: [8, 8, 8],
-  body: [8, 12, 4],
-  rightArm: [4, 12, 4],
-  leftArm: [4, 12, 4],
-  rightLeg: [4, 12, 4],
-  leftLeg: [4, 12, 4],
-});
-
-const PART_TEXTURE_OFFSET: Readonly<Record<ArmorVisualPart, readonly [number, number]>> = Object.freeze({
-  head: [0, 0],
-  body: [16, 16],
-  rightArm: [40, 16],
-  leftArm: [40, 16],
-  rightLeg: [0, 16],
-  leftLeg: [0, 16],
+export const ARMOR_TEXTURE_URLS: Readonly<Record<ArmorVisualMaterial, string>> = Object.freeze({
+  chainmail: chainmailUrl, gold: goldUrl, iron: ironUrl,
+  diamond: diamondUrl, ruby: rubyUrl, titanium: titaniumUrl,
 });
 
 const SLOT_PARTS = Object.freeze({
@@ -133,7 +100,7 @@ function isArmorVisualMaterial(value: string): value is ArmorVisualMaterial {
 
 /**
  * Resolves registered armor metadata. The chainmail ids are presentation-only
- * compatibility for the supplied vanilla atlas; chainmail is not added to the
+ * compatibility for the preview; chainmail is not added to the
  * gameplay registry, Creative catalog, recipes, defense, or durability here.
  */
 export function resolveArmorVisual(itemId?: string | null): ArmorVisualDescriptor | undefined {
@@ -144,7 +111,6 @@ export function resolveArmorVisual(itemId?: string | null): ArmorVisualDescripto
       itemId,
       slot: definition.slot,
       material: definition.material,
-      textureLayer: definition.slot === 'legs' ? 2 : 1,
     };
   }
   const match = /^(chainmail)_(helmet|chestplate|leggings|boots)$/.exec(itemId);
@@ -152,56 +118,11 @@ export function resolveArmorVisual(itemId?: string | null): ArmorVisualDescripto
   const material = match[1]!;
   const slot = ARMOR_NAME_TO_SLOT[match[2]!];
   if (!slot || !isArmorVisualMaterial(material)) return undefined;
-  return { itemId, slot, material, textureLayer: slot === 'legs' ? 2 : 1 };
+  return { itemId, slot, material };
 }
 
 export function armorVisualItemId(material: ArmorVisualMaterial, slot: ArmorSlot): string {
   return `${material}_${ARMOR_SLOT_NAMES[slot]}`;
-}
-
-export function playerArmorPartDefinition(
-  part: ArmorVisualPart,
-  shell: ArmorShell,
-  presentation: PlayerSkinPresentation = 'world',
-): TexturedCuboidDefinition {
-  const size = PART_SIZE[part];
-  const pixel = presentation === 'firstPerson' ? 0.04 : PLAYER_MODEL_PIXEL;
-  return {
-    size,
-    textureOffset: PART_TEXTURE_OFFSET[part],
-    logicalTextureSize: [64, 32],
-    physicalSize: [size[0] * pixel, size[1] * pixel, size[2] * pixel],
-    mirror: part === 'leftArm' || part === 'leftLeg',
-    inflate: (shell === 'inner' ? 0.5 : 1) * pixel,
-  };
-}
-
-export class PlayerArmorGeometryCache {
-  private readonly geometries = new Map<string, THREE.BufferGeometry>();
-
-  get(
-    part: ArmorVisualPart,
-    shell: ArmorShell,
-    presentation: PlayerSkinPresentation = 'world',
-  ): THREE.BufferGeometry {
-    const key = `${presentation}:${shell}:${part}`;
-    let geometry = this.geometries.get(key);
-    if (!geometry) {
-      geometry = createTexturedCuboidGeometry(playerArmorPartDefinition(part, shell, presentation));
-      geometry.name = `player-armor:${key}`;
-      this.geometries.set(key, geometry);
-    }
-    return geometry;
-  }
-
-  get size(): number {
-    return this.geometries.size;
-  }
-
-  dispose(): void {
-    for (const geometry of this.geometries.values()) geometry.dispose();
-    this.geometries.clear();
-  }
 }
 
 /** Shared decoded textures and material templates; entity-owned clones keep voxel light isolated. */
@@ -210,13 +131,10 @@ export class PlayerArmorMaterialCache {
   private readonly templates = new Map<string, THREE.MeshBasicMaterial>();
   private disposed = false;
 
-  template(
-    material: ArmorVisualMaterial,
-    layer: ArmorTextureLayer,
-  ): THREE.MeshBasicMaterial {
+  template(material: ArmorVisualMaterial): THREE.MeshBasicMaterial {
     if (this.disposed) throw new Error('PlayerArmorMaterialCache is disposed.');
-    const url = ARMOR_TEXTURE_URLS[material][layer];
-    const key = `${material}:${layer}:base`;
+    const url = ARMOR_TEXTURE_URLS[material];
+    const key = material;
     let template = this.templates.get(key);
     if (!template) {
       let texture = this.textures.get(url);
@@ -250,11 +168,10 @@ export class PlayerArmorMaterialCache {
     return template;
   }
 
-  owned(
-    material: ArmorVisualMaterial,
-    layer: ArmorTextureLayer,
-  ): THREE.MeshBasicMaterial {
-    return cloneOwnedEntityMaterial(this.template(material, layer));
+  owned(material: ArmorVisualMaterial): THREE.MeshBasicMaterial {
+    const owned = cloneOwnedEntityMaterial(this.template(material));
+    useCentroidUVs(owned);
+    return owned;
   }
 
   get textureCount(): number {
@@ -302,12 +219,10 @@ export class PlayerArmorVisual {
     private model: PlayerModelVariant,
   ) {
     for (const slot of Object.keys(SLOT_PARTS) as ArmorSlot[]) {
-      const shell: ArmorShell = slot === 'legs' ? 'inner' : 'outer';
-      const pieces = SLOT_PARTS[slot].map((part) => this.createPiece(slot, part, shell));
+      const pieces = SLOT_PARTS[slot].map((part) => this.createPiece(slot, part));
       this.pieces.set(slot, Object.freeze(pieces));
     }
     this.setModel(model);
-    this.syncVisibilityAndMaterials();
   }
 
   get equipment(): PlayerEquipmentState {
@@ -316,13 +231,14 @@ export class PlayerArmorVisual {
 
   setEquipment(
     equipment: PlayerEquipmentState = EMPTY_EQUIPMENT,
-  ): void {
-    if (this.disposed) return;
+  ): boolean {
+    if (this.disposed) return false;
     const signature = equipmentSignature(equipment);
-    if (signature === this.signature) return;
+    if (signature === this.signature) return false;
     this.signature = signature;
     this.equipmentValue = { ...equipment };
     this.syncVisibilityAndMaterials();
+    return true;
   }
 
   setHidden(hidden: boolean): void {
@@ -336,6 +252,7 @@ export class PlayerArmorVisual {
     for (const pieces of this.pieces.values()) {
       for (const piece of pieces) this.positionPiece(piece);
     }
+    this.syncVisibilityAndMaterials();
   }
 
   meshes(slot: ArmorSlot): readonly ArmorMeshPart[] {
@@ -365,6 +282,7 @@ export class PlayerArmorVisual {
       piece.glint = glint;
     }
     const material = enchantGlintMaterial(piece.base.material);
+    glint.geometry = piece.base.geometry;
     if (glint.material !== material) glint.material = material;
     const coveredBy = piece.base.renderOrder;
     glint.renderOrder = coveredBy + 1;
@@ -375,8 +293,8 @@ export class PlayerArmorVisual {
     return glint;
   }
 
-  private createPiece(slot: ArmorSlot, part: ArmorVisualPart, shell: ArmorShell): ArmorMeshPart {
-    const geometry = this.resources.geometries.get(part, shell);
+  private createPiece(slot: ArmorSlot, part: ArmorVisualPart): ArmorMeshPart {
+    const geometry = this.resources.geometries.get(slot, part, false, this.model);
     const base = new THREE.Mesh(geometry, this.placeholder);
     base.name = `player-armor:${slot}:${part}:shell-base`;
     const priority = ARMOR_PART_RENDER_PRIORITY[part];
@@ -401,21 +319,18 @@ export class PlayerArmorVisual {
   }
 
   private ownedMaterial(
-    slot: ArmorSlot,
     descriptor: ArmorVisualDescriptor,
     part: ArmorVisualPart,
   ): THREE.MeshBasicMaterial {
     const priority = ARMOR_PART_RENDER_PRIORITY[part];
-    const key = `${slot}:${descriptor.material}:${descriptor.textureLayer}:base:priority-${priority}`;
+    const key = `${descriptor.material}:base:priority-${priority}`;
     let material = this.ownedMaterials.get(key);
     if (!material) {
-      material = this.resources.materials.owned(descriptor.material, descriptor.textureLayer);
+      material = this.resources.materials.owned(descriptor.material);
       material.name = `player-armor-owned:${key}`;
-      // Opaque render ordering removes camera-dependent transparent sorting. A
-      // one-step slope/unit bias per overlapping sibling is the smallest second-line
-      // tie-breaker for coplanar shoulders and leg seams observed in dynamic QA.
+      // Resolve ties at neighbouring limbs without pulling grazing faces
+      // (especially the tops of the legs) through the plates above them.
       material.polygonOffset = priority > 0;
-      material.polygonOffsetFactor = -priority;
       material.polygonOffsetUnits = -priority;
       this.ownedMaterials.set(key, material);
     }
@@ -429,7 +344,8 @@ export class PlayerArmorVisual {
       for (const piece of this.pieces.get(slot) ?? []) {
         piece.base.visible = visible;
         if (visible && descriptor) {
-          piece.base.material = this.ownedMaterial(slot, descriptor, piece.part);
+          piece.base.geometry = this.resources.geometries.get(slot, piece.part, descriptor.material === 'titanium', this.model);
+          piece.base.material = this.ownedMaterial(descriptor, piece.part);
         }
         const enchanted = visible && this.equipmentValue.enchanted?.[slot] === true;
         if (enchanted) this.ensureArmorGlint(piece).visible = true;

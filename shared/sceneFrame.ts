@@ -30,6 +30,8 @@ const optional = [
   'anchorX',
   'anchorY',
   'anchorZ',
+  'bossStrike',
+  'bossStrikeAge',
 ] as const;
 const known = new Set(['id', 'kind', 'x', 'y', 'z', ...optional]);
 export function sceneEncoder(tick: number) {

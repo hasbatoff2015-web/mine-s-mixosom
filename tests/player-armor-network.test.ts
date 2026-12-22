@@ -82,7 +82,7 @@ describe('authoritative player armor equipment snapshots', () => {
     const info: RemotePlayerInfo = playerA.remoteInfo();
     const view = new RemotePlayerView(info, { visual, world }, 0);
     expect(visual.armor.equipment).toEqual(RUBY_SET);
-    expect((visual.armor.meshes('chest')[0]!.base.material as { name: string }).name).toContain(':ruby:1:base');
+    expect((visual.armor.meshes('chest')[0]!.base.material as { name: string }).name).toContain(':ruby:base');
 
     playerA.inventory.setSlot({ section: 'armor', slot: 'chest' }, null);
     view.applySnapshot(playerA.snapshot(), 50, 1);
@@ -93,8 +93,8 @@ describe('authoritative player armor equipment snapshots', () => {
     equip(playerA, MIXED);
     view.applySnapshot(playerA.snapshot(), 75, 2);
     expect(visual.armor.equipment).toEqual(MIXED);
-    expect((visual.armor.meshes('head')[0]!.base.material as { name: string }).name).toContain(':ruby:1:base');
-    expect((visual.armor.meshes('chest')[0]!.base.material as { name: string }).name).toContain(':titanium:1:base');
+    expect((visual.armor.meshes('head')[0]!.base.material as { name: string }).name).toContain(':ruby:base');
+    expect((visual.armor.meshes('chest')[0]!.base.material as { name: string }).name).toContain(':titanium:base');
 
     view.applySnapshot({ ...playerA.snapshot(), dead: true } satisfies PlayerSnapshot, 100, 3);
     expect(visual.armor.equipment).toEqual({ head: null, chest: null, legs: null, feet: null });
@@ -110,7 +110,7 @@ describe('authoritative player armor equipment snapshots', () => {
     expect(visual.armor.equipment).toEqual(TITANIUM_SET);
     expect(visual.armor.meshes('head')[0]!.base.visible).toBe(true);
     expect(visual.armor.meshes('chest').every((pair) => pair.base.visible)).toBe(true);
-    expect((visual.armor.meshes('head')[0]!.base.material as { name: string }).name).toContain(':titanium:1:base');
+    expect((visual.armor.meshes('head')[0]!.base.material as { name: string }).name).toContain(':titanium:base');
     view.dispose();
     geometries.dispose();
     items.dispose();

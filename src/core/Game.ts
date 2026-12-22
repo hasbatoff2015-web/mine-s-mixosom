@@ -182,6 +182,12 @@ import { FarmingSystem, farmingDropsForBlock } from '../farming';
 import { enchantmentFlowerDrops } from '../world/enchantmentFlower';
 import { ItemId, getItemDefinition, losesDurabilityWhenBreakingBlocks, shouldOpenBookOnUse, tryGetItemDefinition, writeBookInSlot } from '../items';
 import { megaZombieHealthBarVisible } from '../entities/megaZombie';
+import {
+  eventChestBarLabel,
+  eventChestBarProgress,
+  eventChestBarVisible,
+  type EventChestBarSnapshot,
+} from '../../shared/eventChestBar';
 import { restoreBucketInventory } from '../items/bucketInteraction';
 import { PlayerController, syncCreativeFlightAllowed } from '../player';
 import {
@@ -850,6 +856,7 @@ export class Game {
   private holograms?: HologramRenderer;
   private clanBanners: readonly import('../../shared/protocol').NetworkClanBanner[] = [];
   private serverTimeOffsetMs = 0;
+  private eventChestBar: EventChestBarSnapshot | null = null;
   /** Last online chat line, restored if the server rejects it for the rate limit. */
   private pendingChatDraft = '';
   private announcementAbort?: AbortController;
@@ -1678,6 +1685,11 @@ export class Game {
     motionProbe.noteRecv(message.type);
     switch (message.type) {
       case 'welcome':
+        this.eventChestBar = null;
+        return;
+      case 'event_chest_bar':
+        this.eventChestBar = message.bar;
+        if (message.bar) this.serverTimeOffsetMs = message.bar.serverNow - Date.now();
         return;
       case 'dimension':
         this.applyDimensionSwitch(session, message);
@@ -4057,6 +4069,7 @@ export class Game {
       });
     }
     const entityHost = new ThreeEntityHost(this.scene, {
+      onBossSound: (event, x, y, z) => this.playWorld(event, x, y, z),
       itemVisuals,
       arrowVisuals,
       ownsItemVisuals: false,
@@ -8213,6 +8226,7 @@ export class Game {
       effects: potionHudEntries((id) => session.survival.effectTicks(id)),
       ...(debug ? { debug } : {}),
       boss: this.megaZombieHud(session),
+      eventChest: this.eventChestHud(session),
       playInfo: formatPlayInfo(
         session.online?.population ?? 1,
         session.player.position.x,
@@ -8362,6 +8376,24 @@ export class Game {
     const player = session.player.position;
     if (!megaZombieHealthBarVisible(player, boss.spawn)) return null;
     return { health: boss.health, maxHealth: boss.maxHealth };
+  }
+
+  /** Boss bar wins while the player can see it. Otherwise the chest bar uses the admin point. */
+  private eventChestHud(session: GameSession): {
+    phase: 'warning' | 'locked';
+    label: string;
+    progress: number;
+  } | null {
+    if (this.megaZombieHud(session)) return null;
+    const bar = this.eventChestBar;
+    if (!bar || session.dimension !== 'overworld') return null;
+    if (!eventChestBarVisible(session.player.position, bar.origin)) return null;
+    const now = Date.now() + this.serverTimeOffsetMs;
+    return {
+      phase: bar.phase,
+      label: eventChestBarLabel(bar.chest),
+      progress: eventChestBarProgress(bar.startsAt, bar.endsAt, now),
+    };
   }
 
   private chunkDebugLine(session: GameSession): string {

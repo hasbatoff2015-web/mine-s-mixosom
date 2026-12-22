@@ -44,6 +44,22 @@ const MATERIAL_ACTIONS: Readonly<Record<BlockSoundAction, {
 };
 
 const NAMED: readonly SoundEventProfile[] = [
+  named('titan.rage', ['titan_rage.mp3'], {
+    volume: 0.71, pitchMin: 0.98, pitchMax: 1.02, positional: true,
+    maxDistance: 32, refDistance: 5, bus: 'world', maxConcurrent: 4, priority: 8,
+  }),
+  named('titan.death', ['titan_death.mp3'], {
+    volume: 0.93, pitchMin: 1, pitchMax: 1, positional: true,
+    maxDistance: 52, refDistance: 7, bus: 'world', maxConcurrent: 6, priority: 10,
+  }),
+  named('titan.strike', ['titan_strike.mp3'], {
+    volume: 0.48, pitchMin: 0.95, pitchMax: 1.05, positional: true,
+    maxDistance: 22, refDistance: 4, bus: 'combat', maxConcurrent: 4, priority: 6,
+  }),
+  named('titan.arc', ['titan_arc.mp3'], {
+    volume: 0.31, pitchMin: 0.92, pitchMax: 1.08, positional: true,
+    maxDistance: 17, refDistance: 4, bus: 'world', maxConcurrent: 3, priority: 4,
+  }),
   named('explosion', ['explosion.mp3'], {
     volume: 1, pitchMin: 0.94, pitchMax: 1.06, positional: true,
     maxDistance: 48, refDistance: 4, bus: 'explosion', maxConcurrent: 2, priority: 10,
@@ -219,4 +235,4 @@ export function resolveCatalogEvent(event: SoundEventId): SoundEventProfile | un
 }
 
 /** Production source-file budget: material variants, five combat hits, the menu click, and named one-shots. */
-export const PRODUCTION_SFX_FILE_BUDGET = 36;
+export const PRODUCTION_SFX_FILE_BUDGET = 40;

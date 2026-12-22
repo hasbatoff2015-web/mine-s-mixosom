@@ -33,4 +33,18 @@ describe('soft natural hostile mob textures', () => {
     expect(eyes.readUInt32BE(16)).toBe(128);
     expect(eyes.readUInt32BE(20)).toBe(64);
   });
+
+  it('lights exactly the red pixels on the Night Spider face', () => {
+    const face = decodePng(readFileSync('public/textures/entity/spider.png'));
+    const glow = decodePng(readFileSync('public/textures/entity/spider_eyes.png'));
+    const expected = Buffer.alloc(face.data.length);
+    for (let y = 24; y < 40; y++) {
+      for (let x = 80; x < 96; x++) {
+        const i = (y * face.width + x) * 4;
+        if (face.data[i] - face.data[i + 1] > 60) face.data.copy(expected, i, i, i + 4);
+      }
+    }
+    expect(expected.some(value => value > 0)).toBe(true);
+    expect(glow.data.equals(expected)).toBe(true);
+  });
 });

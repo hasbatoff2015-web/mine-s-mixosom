@@ -35,6 +35,8 @@ export function validateMinecraftSkinDimensions(width: number, height: number): 
 }
 
 export interface SkinTextureHandle {
+  /** Pixel layout of the acquired PNG, including registry fallbacks. */
+  readonly textureModel: MinecraftSkinDescriptor['defaultModel'];
   readonly skinId: string;
   readonly texture: THREE.Texture;
   readonly outerLayerAlpha: PlayerSkinOuterAlpha;
@@ -143,6 +145,7 @@ export class MinecraftSkinRegistry {
     return {
       skinId: descriptor.id,
       texture: entry.texture,
+      textureModel: descriptor.defaultModel,
       outerLayerAlpha: descriptor.outerLayerAlpha ?? 'binary',
       release: () => {
         if (released) return;

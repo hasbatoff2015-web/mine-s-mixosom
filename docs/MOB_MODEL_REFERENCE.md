@@ -25,32 +25,41 @@
 | Part | Pivot | Boxes (`origin; size; UV`) | Статус |
 |---|---|---|---|
 | Head | `(0,4,-8)` | `(-4,-4,-6); 8×8×6; 0,0` | Legacy match |
-| Horns | head | `(-5,-5,-4)` и `(4,-5,-4); 1×3×1; 22,0` | Legacy match |
+| Horns | head | `2×4.8×2`, наклон наружу и вверх, UV-пятно рога | Alpha approximation |
+| Ears | head | `3.8×2.3×3.6`, слегка опущены | Alpha approximation |
+| Muzzle | head | один куб `(-2.7,0.15,-8.7); 5.4×3.5×2.9`, ноздри только на передней грани | Alpha approximation |
 | Body | `(0,5,2)`, `rx=π/2` | `(-6,-10,-7); 12×18×10; 18,4` | Legacy match |
 | Udder | body | `(-2,2,-8); 4×6×1; 52,0` | Legacy match |
 | Legs 1–4 | `(-4,12,7)`, `(4,12,7)`, `(-4,12,-6)`, `(4,12,-6)` | `(-2,0,-2); 4×12×4; 0,16` | Legacy match |
+
+Walk: меньшая амплитуда ног, лёгкий кивок и рыскание корпуса. Хитбокс `0.9×1.4` не менялся.
 
 ## Pig
 
 | Part | Pivot | Boxes | Статус |
 |---|---|---|---|
 | Head | `(0,12,-6)` | `(-4,-4,-8); 8×8×8; 0,0` | Legacy match |
-| Snout | head | `(-2,0,-9); 4×3×1; 16,16` | Legacy match |
-| Body | `(0,11,2)`, `rx=π/2` | `(-5,-10,-7); 10×16×8; 28,8` | Legacy match |
+| Snout | head | `(-2.2,-0.15,-12.1); 4.4×3.3×4.2`, исходный пятачок | Alpha approximation |
+| Ears | head | стоячие `2.3×2.7×1.5` | Alpha approximation |
+| Body | `(0,11,2)`, `rx=π/2` | `10×16×8` плюс более широкий перед `11.4×6.4×8.8` | Alpha approximation |
 | Legs 1–4 | `(-3,18,7)`, `(3,18,7)`, `(-3,18,-5)`, `(3,18,-5)` | `(-2,0,-2); 4×6×4; 0,16` | Legacy match |
+
+Клыки остаются на текстуре. Walk: чуть более частый кивок головы. Хитбокс `0.9×1.15` не менялся.
 
 ## Sheep
 
-Base skin и fleece — две отдельные definitions, которые делят имена/pivots articulated parts.
+Base skin и fleece — две отдельные definitions, которые делят имена/pivots articulated parts. Уши стоят на базовой голове, кубики шерсти — только на слое `sheep_fur`.
 
 | Layer/part | Pivot | Boxes | Статус |
 |---|---|---|---|
-| Base head | `(0,6,-8)` | `(-3,-4,-6); 6×6×8; 0,0` | Cross-version approximation |
+| Base head | `(0,6,-8)` | `(-3,-4,-6); 6×6×8; 0,0` плюс длинные боковые уши | Cross-version approximation |
 | Base body | `(0,5,2)`, `rx=π/2` | `(-4,-10,-7); 8×16×6; 28,8` | Legacy match |
 | Base legs | `±3,12,7/-5` | `(-2,0,-2); 4×12×4; 0,16` | Alpha visual correction: skin legs reach ground below fleece |
-| Wool head | same head pivot | `(-3,-4,-4); 6×6×6`, inflate `0.6` | Cross-version approximation |
-| Wool body | same body pivot | `8×16×6`, inflate `1.75` | Legacy match |
+| Wool head | same head pivot | `(-3,-4,-4); 6×6×6`, inflate `0.6`, два кубика сверху | Cross-version approximation |
+| Wool body | same body pivot | `8×16×6`, inflate `1.75`, пять выступающих кубиков | Legacy match |
 | Wool legs | same leg pivots | `4×6×4`, inflate `0.5` | Cross-version approximation |
+
+На листе `sheep.png` изменена только передняя грань головы. Walk: меньший шаг ног и лёгкий крен головы. Хитбокс `0.9×1.35` не менялся.
 
 ## Chicken
 
@@ -67,45 +76,42 @@ This pack's physical `128×64` (`64×32` logical) `entity/chicken` sheet leaves 
 
 | Part | Pivot | Boxes | Статус |
 |---|---|---|---|
-| Head + outer layer | `(0,0,0)` | `8×8×8 @ 0,0`; same inflate `0.5 @ 32,0` | Cross-version approximation |
-| Torso | `(0,0,0)` | `(-4,0,-2); 8×12×4; 16,16` | Legacy match |
-| Arms | `(-5,2,0)`, `(5,2,0)` | `4×12×4`; left mirrored classic UV `[40,16]` | Legacy match |
-| Legs | `(-1.9,12,0)`, `(1.9,12,0)` | `4×12×4`; left mirrored classic UV `[0,16]` | Legacy match |
-| Forward arm pose | idle `+1.2`, attack `+1.55` plus small walk offset in Three.js Euler | Alpha approximation |
+| Head + outer layer | `(0,-12,0)` relative to torso | `8×8×8 @ 0,0` and inflate `0.5 @ 32,0` | Original face UV |
+| Torso | `(0,12,0)` | `(-4,-12,-2)`, `8×12×4 @ 16,16` | Waist pivot |
+| Arms | `(-5,-10,0)`, `(5,-10,0)` relative to torso | `4×12×4`, left mirrored classic UV `[40,16]` | Right forward, left lowered |
+| Legs | `(-1.9,12,0)`, `(1.9,12,0)` | `4×12×4`, left mirrored classic UV `[0,16]` | Legacy match |
 
-Zombie cuboid dimensions and pivots were retained. The missing-leg/backward-arm regression came from 64×64 player overlay UVs and applying Minecraft `-1.2` directly to Three.js; both were corrected without guessed mesh offsets. Headwear still uses local `alphaTest=0.45`.
+The torso rocks with the stride, carrying the head and arms. The right arm stays forward (Three.js pitch `+1.2`, attack `+1.55`) while the lowered left arm swings opposite the left leg. Small moss patches on the head and left shoulder sample the original crown pixels and share the corresponding meshes. Headwear keeps `alphaTest=0.45`.
 
-## Skeleton
+## Костяной лучник и Страж Пекла
 
-| Part | Pivot | Boxes | Статус |
-|---|---|---|---|
-| Head/torso | biped pivots | `8×8×8`; `8×12×4` | Legacy match |
-| Arms | `(-5,2,0)`, `(5,2,0)` | `(-1,-2,-1); 2×12×2; 40,16` | Legacy match |
-| Legs | `(-2,12,0)`, `(2,12,0)` | `(-1,0,-1); 2×12×2` | Legacy match |
-| Ranged arm pose | bow arm `(1.35,-0.10,-0.08)`, draw arm `(1.10,0.55,0.15)` | Bounded alpha ranged pose |
+В `skeletonModels.ts` координаты центров заданы в шестнадцатых долях блока с осью Y вверх. `joint` и `piece` переводят их в формат `LegacyModel` с `groundY = 0`. У обеих моделей передняя грань головы использует исходный прямоугольник UV (8, 8) размером 8 × 8 логических пикселей. Отдельный лист `entity/skeleton_gear` содержит восемь участков для ткани, металла и кожи.
 
-Skeleton torso alone renders `DoubleSide`, so thin ribs/spine remain readable from front and rear. One shared-factory bow item visual is created with the mob, attached below the right-arm pivot through a hand anchor, and reused for its lifetime; the anchor cancels arm-X rotation so the bow stays readable while the two arms form distinct bow/draw poses. Zombie and other ordinary cuboids remain `FrontSide`; this is a targeted rendering approximation, not a global material change.
+| Модель | Высота тазобедренного сустава | Экипировка |
+|---|---|---|
+| Лучник, C | 12,8 | Шарф с отдельным подвижным концом, левый наплечник, игровой лук в правой руке |
+| Страж, D | 10,1 | Шлем с гребнем, два наплечника, пояс с пряжкой и подвижное полотнище |
+
+Размеры тела для симуляции остаются 0,6 × 1,8 блока. Глаза на высоте 1,62 блока. Экипировка не расширяет область попадания.
 
 ## Creeper
 
-| Part | Pivot | Boxes | Статус |
-|---|---|---|---|
-| Head | `(0,6,0)` | `(-4,-8,-4); 8×8×8; 0,0` | Legacy match |
-| Body | `(0,6,0)` | `(-4,0,-2); 8×12×4; 16,16` | Legacy match |
-| Legs | `(-2,18,4)`, `(2,18,4)`, `(-2,18,-4)`, `(2,18,-4)` | `4×6×4; 0,16` | Legacy match |
-| Fuse pulse/scale | project state animation | Alpha approximation |
+Хрустальный детонатор использует собственную модель с `groundY = 0`. Размеры ниже даны в блоках. Развёртка головы сохраняет исходные логические размеры 8×8×8 и начало (0, 0). На листе Soft Natural 128×64 лицо занимает пиксели [16, 32) по обеим осям.
+
+| Часть | Центр | Физический размер |
+|---|---|---|
+| Корпус | (0, 0.54, 0) | 0.72 × 0.72 × 0.72 |
+| Ноги | (±0.24, 0.09, −0.27) | 0.18 × 0.18 × 0.27 |
 
 ## Spider
 
-| Part | Pivot | Boxes/angles | Статус |
-|---|---|---|---|
-| Head | `(0,15,-3)` | `(-4,-4,-8); 8×8×8; 32,4` | Legacy match |
-| Neck | `(0,15,0)` | `6×6×6; 0,0` | Legacy match |
-| Abdomen | `(0,15,9)` | `(-5,-4,-6); 10×8×12; 0,12` | Legacy match |
-| Leg pivots | alternating `x=-4/+4`, `y=15`, `z=2,1,0,-1` | eight `16×2×2` boxes | Legacy match |
-| Outer base Y angles | `±π/4`; inner pairs `±π/8` | alternating signs | Legacy match |
-| Base Z angles | outer `±π/4`; inner `±0.74·π/4` | alternating signs | Legacy match |
-| Eye glow overlay | same head box, inflate `0.1` | Alpha rendering approximation |
+[Ночной паук · вариант A](reports/2026-12-19_night-spider.md). Ground Y is zero. The head and glowing eyes share the original front UV rectangle `(40,12,8,8)` on their respective logical 64×32 sheets.
+
+| Part | Pivot | Physical dimensions in model units |
+|---|---|---|
+| Head | `(0,-8.5,-5.6)` | 11.5³, eye overlay inflated by 0.1 |
+| Abdomen | `(0,-7,5.7)` | 9 × 7 × 11.5 |
+| Eight legs | `y=-5.3`, four pairs along Z | Three fixed segments per pivot, alternating lift and swing |
 
 ## Wolf
 
@@ -146,13 +152,13 @@ Sitting offsets from the standing baseline (legacy): body `Y-4, Z+5`, `rx=π/4`;
 
 ## Mini creeper
 
-Same `CREEPER_MODEL` and `entity/creeper` sheet as the hostile creeper. `PET_CREEPER_MODEL_SCALE` is 0.49, so the rendered height is about 0.80 blocks and the feet stay on the entity origin. The scale is reapplied in `syncMob`. The hostile creeper scale path is unchanged.
+Хрустальный подрывничек использует тот же `CREEPER_MODEL` и `entity/creeper` в масштабе 0.5. Высота 0.45 блока. Анимация ног общая, взрыв и свечение отключены.
 
 ## Animation contract
 
 - Every animated part stores `baseRotationX/Y/Z` once and each frame computes `base + offset`; angles never accumulate.
 - Quadrupeds use diagonal signs `[+,-,-,+]`; chicken and bipeds use opposing left/right signs.
-- Chicken wing flap, spider eight-leg phase offsets, zombie forward arms (`+1.2` Three.js Euler, not Minecraft `-1.2`) and skeleton ranged pose are bounded alpha approximations. Zombie left limbs use mirrored classic `64×32` UV slots, not empty 64×64 player overlay slots.
+- Chicken wing flap, spider eight-leg phase offsets, zombie asymmetric arm pose and skeleton ranged pose are bounded alpha approximations. Zombie left limbs use mirrored classic `64×32` UV slots, not empty 64×64 player overlay slots.
 - Soft entity separation is horizontal steering, not a rigid-body solver. Pair checks are capped at `1024` per update and population caps keep the pass bounded.
 
 ## Sources and limitations

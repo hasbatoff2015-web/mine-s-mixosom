@@ -768,6 +768,15 @@ describe('spawn weights and persistence', () => {
     expect(manager.get('cow-1')?.ownerId).toBeUndefined();
   });
 
+  it('keeps the same texture and appearance key when a dog becomes angry', () => {
+    for (const variant of ['snowy', 'ginger']) {
+      const calm = { kind: 'wolf', variant } as const;
+      const angry = { ...calm, angry: true };
+      expect(petBodyTexturePath(angry)).toBe(petBodyTexturePath(calm));
+      expect(petAppearanceKey(angry)).toBe(petAppearanceKey(calm));
+    }
+  });
+
   it('keeps a wolf coat through tame, anger, save, and old saves', () => {
     const { manager } = arena();
     const wolf = manager.spawn('wolf', new THREE.Vector3(0.5, 71, 0.5), {
@@ -776,7 +785,7 @@ describe('spawn weights and persistence', () => {
     expect(wolf.wolfCoat).toBe('ginger');
     expect(petBodyTexturePath({ kind: 'wolf', variant: wolf.wolfCoat })).toBe('entity/wolf/ginger');
     wolf.angry = true;
-    expect(petBodyTexturePath({ kind: 'wolf', variant: wolf.wolfCoat, angry: true })).toBe('entity/wolf/ginger_angry');
+    expect(petBodyTexturePath({ kind: 'wolf', variant: wolf.wolfCoat, angry: true })).toBe('entity/wolf/ginger');
     wolf.ownerId = 'owner-a';
     wolf.angry = false;
     expect(petBodyTexturePath({

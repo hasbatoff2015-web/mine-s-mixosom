@@ -9,6 +9,7 @@ import {
 import { SIMULATION_REVISION, joinIsCompatible } from './compatibility';
 import { MAX_CHAT_LENGTH, PROTOCOL_VERSION } from './config';
 import { isChatChannel, type ChatChannel, type ChatMessageStyle } from './chat';
+import { parseEventChestBarPoint, type EventChestBarSnapshot } from './eventChestBar';
 import type { PlayerNameStyle } from './donationRanks';
 import type { ReferralMenuState } from './referral';
 import { DIRECT_MESSAGE_PAGE } from './directMessages';
@@ -281,6 +282,8 @@ export interface EntitySnapshot {
   readonly mobKind?: string;
   readonly health?: number;
   readonly maxHealth?: number;
+  readonly bossStrike?: number;
+  readonly bossStrikeAge?: number;
   readonly onFire?: boolean;
   readonly hurt?: boolean;
   readonly invisible?: boolean;
@@ -1417,6 +1420,11 @@ export interface ServerClanBannersMessage {
   readonly banners: readonly NetworkClanBanner[];
 }
 
+export interface ServerEventChestBarMessage {
+  readonly type: 'event_chest_bar';
+  readonly bar: EventChestBarSnapshot | null;
+}
+
 export interface ServerHologramEditorMessage {
   readonly type: 'hologram_editor';
   readonly hologram: NetworkHologram;
@@ -2129,6 +2137,7 @@ export type ServerMessage =
   | ServerTimeMessage
   | ServerHologramsMessage
   | ServerClanBannersMessage
+  | ServerEventChestBarMessage
   | ServerHologramEditorMessage
   | ServerClaimBoundaryMessage
   | ServerAuctionMessage
@@ -2213,6 +2222,7 @@ export const SERVER_MESSAGE_TYPES = [
   'time',
   'holograms',
   'clan_banners',
+  'event_chest_bar',
   'hologram_editor',
   'claim_boundary',
   'auction',
@@ -3591,6 +3601,35 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
         });
       }
       return { type: 'clan_banners', banners };
+    }
+    case 'event_chest_bar': {
+      if (raw.bar === null) return { type: 'event_chest_bar', bar: null };
+      if (!raw.bar || typeof raw.bar !== 'object') return { error: 'event_chest_bar invalid' };
+      const bar = raw.bar as Record<string, unknown>;
+      const phase = bar.phase === 'warning' || bar.phase === 'locked' ? bar.phase : undefined;
+      const origin = parseEventChestBarPoint(bar.origin);
+      const chest = bar.chest === undefined ? undefined : parseEventChestBarPoint(bar.chest);
+      if (
+        !phase
+        || !origin
+        || (bar.chest !== undefined && !chest)
+        || typeof bar.startsAt !== 'number' || !Number.isFinite(bar.startsAt)
+        || typeof bar.endsAt !== 'number' || !Number.isFinite(bar.endsAt)
+        || typeof bar.serverNow !== 'number' || !Number.isFinite(bar.serverNow)
+      ) {
+        return { error: 'event_chest_bar invalid' };
+      }
+      return {
+        type: 'event_chest_bar',
+        bar: {
+          phase,
+          origin,
+          startsAt: bar.startsAt,
+          endsAt: bar.endsAt,
+          serverNow: bar.serverNow,
+          ...(chest ? { chest } : {}),
+        },
+      };
     }
     case 'holograms': {
       if (!Array.isArray(raw.holograms)) return { error: 'holograms invalid' };

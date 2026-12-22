@@ -136,7 +136,7 @@ In-game: `/permissions help`, `/op`, `/deop`, `/plugins help`. Server terminal: 
 | claims | `/claim` | `plugin-data/claims/claims.json` (optional `anchor` + `blockClaimSeq`) |
 | holograms | `/holograms` (`/hologram reset`) | `plugin-data/holograms/holograms.json` (lines + font/size/style + background + billboard/yaw + timer) |
 | wand | `/wand`, `/wand clear` | memory (selection + wand mode) |
-| world-events | `/events` | `plugin-data/world-events/state.json` + `plugin-data/config/world-events.json` |
+| world-events | `/events`, `/events bar here` | `plugin-data/world-events/state.json` + `plugin-data/config/world-events.json` |
 | automine | `/automine` | `plugin-data/automine/automines.json` (+ `originals/<name>.json`) |
 | economy | `/balance`, `/bal`, `/pay`, `/baltop`, `/transactions`, `/eco` | `plugin-data/economy/balances.json`, `transactions.json`, `placed-blocks.json` |
 | daily-rewards | `/dailyreward` | `plugin-data/config/daily-rewards.json` (amounts only; payouts are not stored here) |
