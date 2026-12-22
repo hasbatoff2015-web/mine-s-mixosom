@@ -8,8 +8,8 @@
 
 | Путь | Рендер, загрузка и резервный вариант | Генерация и решение |
 |---|---|---|
-| block/chest | Атлас через неявный ключ. У модели собственный лист, для плоского представления нужен материал | Дубликат старых досок удалён. Теперь oak_planks |
-| block/white_bed | Атлас и запасной материал. Объёмная кровать использует entity/bed/white | Дубликат удалён. Теперь white_wool |
+| block/chest | Атлас через неявный ключ. У модели собственный лист, для плоского представления нужен материал | Дубликат старых досок удалён. Теперь chest_front из лицевой стороны, крышки и замка entity/chest/normal |
+| block/white_bed | Атлас и запасной материал. Объёмная кровать использует entity/bed/white | Дубликат удалён. Теперь bed_pillow из верхней части матраса |
 | block/furnace | Нет. Используются furnace_front, furnace_front_on, furnace_top и furnace_side | Удалён лишний фасад |
 | block/oak_pressure_plate, block/oak_slab, block/oak_stairs | Нет. В реестре уже oak_planks | Удалены три копии |
 | block/cobblestone_slab, block/cobblestone_stairs | Нет. Обе формы используют cobblestone | Удалены две копии |
