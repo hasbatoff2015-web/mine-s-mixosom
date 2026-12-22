@@ -59,7 +59,7 @@ import {
 import { fluidCellGeometry } from '../world/fluidSurface';
 import { fireBlockPlanes, FIRE_PLANE_COUNT } from './fireGeometry';
 import { sampleSurfaceVertexLight, type SurfaceLight } from '../world/lightSampling';
-import { attachedStemDirection, cropAge, cropTextureStage, isStemBlock } from '../farming';
+import { attachedStemDirection, cropAge, cropTextureStage, isCropBlock, isStemBlock } from '../farming';
 import { vegetationTextureTint, WHITE_TINT } from './vegetationTint';
 
 export { biomeGrassTint } from './vegetationTint';
@@ -148,6 +148,16 @@ const resetBuffers = (buffers: GeometryBuffers): void => {
 };
 /** Lighting normal written into vegetation quads so they sample/share the grass-top profile. */
 export const VEGETATION_LIGHTING_NORMAL = [0, 1, 0] as const;
+
+const FARMLAND_HEIGHT = 15 / 16;
+// Cell-local units of 1/32. Stalk axes never depend on age, height or chunk.
+const CANE_STALKS = [
+  { x: 9, z: 12, dx: 8, dz: -6, tip: 27 },
+  { x: 22, z: 10, dx: 6, dz: 8, tip: 32 },
+  { x: 16, z: 22, dx: -10, dz: 2, tip: 29 },
+] as const;
+const CANE_RING = [[-2, 2], [2, 2], [2, -2], [-2, -2]] as const;
+const CANE_CAP_UV: TextureUvRect = [14 / 32, 17 / 32, 18 / 32, 20 / 32];
 
 interface DoorMeshFace {
   readonly role: DoorFaceRole;
@@ -613,7 +623,14 @@ export class ChunkMesher {
       ? definition.textures.attached ?? definition.textures.all ?? `block/${definition.key}`
       : stagedTexture ?? definition.textures.all ?? `block/${definition.key}`;
     const lighting = this.lightingFor(world, definition, texture, x, y, z, VEGETATION_LIGHTING_NORMAL, 1);
-    if (attached) return this.addAttachedStem(buffers, texture, lighting, x, y, z, attached);
+    if (definition.id === BlockId.SugarCane) {
+      const top = world.getBlock(x, y + 1, z, false) !== BlockId.SugarCane;
+      return this.addSugarCane(buffers, texture, lighting, x, y, z, top);
+    }
+    const onFarmland = isCropBlock(definition.id) && world.getBlock(x, y - 1, z, false) === BlockId.Farmland;
+    const plantBase = onFarmland ? y - (1 - FARMLAND_HEIGHT)
+      : definition.id === BlockId.EnchantmentFlower ? y - 0.16 : y;
+    if (attached) return this.addAttachedStem(buffers, texture, lighting, x, plantBase, z, attached);
     // Cobweb fills the cell. Plants stay inset so they do not z-fight neighboring faces.
     const cobweb = definition.id === BlockId.Cobweb;
     const inset = cobweb ? 0 : 0.08;
@@ -624,9 +641,6 @@ export class ChunkMesher {
       : definition.id === BlockId.EnchantmentFlower && flowerMature === false
         ? 0.55
         : 0.9;
-    const plantBase = cobweb
-      ? y
-      : definition.id === BlockId.EnchantmentFlower ? y - 0.16 : y;
     const planes: readonly (readonly (readonly [number, number, number])[])[] = [
       [
         [x + inset, plantBase, z + inset], [x + 1 - inset, plantBase, z + 1 - inset],
@@ -652,6 +666,48 @@ export class ChunkMesher {
     return 4;
   }
 
+  private addSugarCane(
+    buffers: GeometryBuffers, texture: string, lighting: VertexLighting,
+    x: number, y: number, z: number, top: boolean,
+  ): number {
+    const tile = this.atlas.tile(texture);
+    const u0 = THREE.MathUtils.lerp(tile.u0, tile.u1, 14 / 32);
+    const u1 = THREE.MathUtils.lerp(tile.u0, tile.u1, 18 / 32);
+    const normal = VEGETATION_LIGHTING_NORMAL;
+    for (const stalk of CANE_STALKS) {
+      const cx = x + stalk.x / 32, cz = z + stalk.z / 32;
+      const end = top ? y + stalk.tip / 32 : y + 1;
+      // Mirror the opaque strip on adjacent sides to share all eight vertices.
+      const base = buffers.positions.length / 3;
+      for (let i = 0; i < 4; i += 1) {
+        const [ox, oz] = CANE_RING[i]!;
+        const px = cx + ox / 32, pz = cz + oz / 32;
+        for (let ring = 0; ring < 2; ring += 1) {
+          const height = ring === 0 ? y : end;
+          buffers.positions.push(px, height, pz);
+          buffers.normals.push(normal[0], normal[1], normal[2]);
+          buffers.uvs.push(i % 2 ? u1 : u0, ring === 0 ? tile.v0 : tile.v1);
+          this.pushSurfaceLighting(buffers, lighting, [px, height, pz], normal);
+        }
+        const a = base + 2 * i, b = base + 2 * ((i + 1) % 4);
+        buffers.indices.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+      if (top) {
+        const cap = CANE_RING.map(([ox, oz]) => [cx + ox / 32, end, cz + oz / 32] as const);
+        this.addQuad(buffers, texture, cap, normal, lighting, CANE_CAP_UV);
+      }
+      // The central strip of this leaf card is buried inside the stalk.
+      const dx = stalk.dx / 32, dz = stalk.dz / 32;
+      const leaf = buffers.positions.length / 3;
+      this.addQuad(buffers, texture, [
+        [cx - dx, y, cz - dz], [cx + dx, y, cz + dz],
+        [cx + dx, end, cz + dz], [cx - dx, end, cz - dz],
+      ], normal, lighting);
+      buffers.indices.push(leaf, leaf + 2, leaf + 1, leaf, leaf + 3, leaf + 2);
+    }
+    return CANE_STALKS.length * (top ? 7 : 6);
+  }
+
   private addAttachedStem(
     buffers: GeometryBuffers,
     texture: string,
@@ -662,7 +718,7 @@ export class ChunkMesher {
     facing: HorizontalFacing,
   ): number {
     const northSouth = facing === 'north' || facing === 'south';
-    const toward = facing === 'north' || facing === 'west' ? -0.48 : 0.48;
+    const toward = facing === 'north' || facing === 'west' ? -0.5 : 0.5;
     const cx = x + 0.5, cz = z + 0.5;
     const endX = northSouth ? cx : cx + toward;
     const endZ = northSouth ? cz + toward : cz;
@@ -670,7 +726,7 @@ export class ChunkMesher {
     const corners: Array<[number, number, number]> = northSouth
       ? [[cx - width, y, cz], [endX - width, y, endZ], [endX + width, y + 0.5, endZ], [cx + width, y + 0.5, cz]]
       : [[cx, y, cz + width], [endX, y, endZ + width], [endX, y + 0.5, endZ - width], [cx, y + 0.5, cz - width]];
-    const normal = this.quadNormal(corners);
+    const normal = VEGETATION_LIGHTING_NORMAL;
     this.addQuad(buffers, texture, corners, normal, lighting);
     this.addQuad(buffers, texture, [corners[0]!, corners[3]!, corners[2]!, corners[1]!], normal, lighting, [0, 0, 1, 1], true);
     return 2;
@@ -754,7 +810,7 @@ export class ChunkMesher {
     y: number,
     z: number,
   ): number {
-    const box: LocalBox = { minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 15 / 16, maxZ: 1 };
+    const box: LocalBox = { minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: FARMLAND_HEIGHT, maxZ: 1 };
     let faces = 0;
     for (const face of FACES) {
       const draw = this.faceBoxBesideEnchantingTable(box, face, world, x, y, z);
@@ -1531,7 +1587,13 @@ export class ChunkMesher {
   ): void {
     const origin = lighting.origin;
     if (!origin) { this.pushLighting(buffers, lighting); return; }
-    const light = sampleSurfaceVertexLight(this.readLightCell, ...vertex, ...normal, ...origin, this.surfaceLight);
+    // The lowered roots touch the soil, but must still sample the lit air above it.
+    const sampleY = normal === VEGETATION_LIGHTING_NORMAL && vertex[1] === origin[1] - (1 - FARMLAND_HEIGHT)
+      ? origin[1] : vertex[1];
+    const light = sampleSurfaceVertexLight(
+      this.readLightCell, vertex[0], sampleY, vertex[2], normal[0], normal[1], normal[2],
+      origin[0], origin[1], origin[2], this.surfaceLight,
+    );
     buffers.colors.push(...lighting.tint);
     buffers.skyLights.push(light.sky / 15);
     buffers.blockLights.push(light.block / 15);

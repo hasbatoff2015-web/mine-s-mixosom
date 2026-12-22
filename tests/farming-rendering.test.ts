@@ -10,6 +10,98 @@ const atlas = {
 } as unknown as TextureAtlas;
 
 describe('farming chunk rendering', () => {
+  it.each([1, 2, 3, 6])('keeps %i cane cells continuous in the vegetation batch at a chunk corner', (height) => {
+    const world = new VoxelWorld('cane-joints');
+    const chunk = new Chunk(-1, 0);
+    world.chunks.set('-1,0', chunk);
+    const mesher = new ChunkMesher(atlas);
+    for (let y = 63; y < 63 + height; y++) {
+      chunk.set(15, y, 0, BlockId.SugarCane);
+      chunk.skyLight[Chunk.index(15, y, 0)] = y - 60;
+      chunk.blockLight[Chunk.index(15, y, 0)] = 75 - y;
+    }
+    const result = mesher.build(chunk, world);
+    const mesh = result.vegetation;
+    expect(mesh.groups).toHaveLength(0);
+    expect(result.opaque.getAttribute('position').count).toBe(0);
+    expect(result.faces).toBe(height * 18 + 3); // three exposed tips; no interior caps
+    expect(mesh.index?.count).toBe(result.faces * 6);
+    const pos = mesh.getAttribute('position');
+    const uv = mesh.getAttribute('uv');
+    expect(pos.count).toBe(height * 36 + 12);
+    mesh.computeBoundingBox();
+    expect(mesh.boundingBox!.min.y).toBe(63);
+    expect(mesh.boundingBox!.max.y).toBe(63 + height);
+    expect(mesh.boundingBox!.min.x).toBeGreaterThan(-1);
+    expect(mesh.boundingBox!.max.x).toBeLessThan(0);
+    expect(mesh.boundingBox!.min.z).toBeGreaterThan(0);
+    expect(mesh.boundingBox!.max.z).toBeLessThan(1);
+    // Each cell owns the two ends of its three square stalks. Distinct
+    // vertices on the same seam must have identical axes, U and light.
+    for (let y = 64; y < 63 + height; y++) {
+      const sides: string[][] = [[], []];
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) !== y || uv.getX(i) === 0 || uv.getX(i) === 1) continue;
+        const v = uv.getY(i);
+        const point = [pos.getX(i), pos.getZ(i), uv.getX(i),
+          mesh.getAttribute('skyLight').getX(i), mesh.getAttribute('blockLight').getX(i)];
+        sides[v]!.push(point.join(','));
+      }
+      expect(new Set(sides[0]).size).toBe(12);
+      expect(sides[0]!.sort()).toEqual(sides[1]!.sort());
+    }
+    expect(world.chunks.size).toBe(1);
+    disposeMeshedChunk(result);
+  });
+
+  it('rebuilds the tip below a section boundary on extension and removal', () => {
+    const world = new VoxelWorld('cane-remesh');
+    const chunk = new Chunk(0, 0);
+    world.chunks.set('0,0', chunk);
+    const mesher = new ChunkMesher(atlas);
+    chunk.set(0, 63, 15, BlockId.SugarCane);
+    for (const next of [BlockId.SugarCane, BlockId.Air]) {
+      chunk.dirty = false;
+      world.acknowledgeMeshed(chunk);
+      expect(world.setBlock(0, 64, 15, next)).toBe(true);
+      expect(chunk.dirty).toBe(true);
+      expect(chunk.meshSectionRange()).toMatchObject({ minSection: 3, maxSection: 4 });
+      const lower = mesher.build(chunk, world, { minY: 48, maxY: 63 });
+      const upper = mesher.build(chunk, world, { minY: 64, maxY: 79 });
+      expect([lower.faces, upper.faces]).toEqual(next === BlockId.Air ? [21, 0] : [18, 21]);
+      disposeMeshedChunk(lower);
+      disposeMeshedChunk(upper);
+    }
+  });
+
+  it.each([BlockId.MelonStem, BlockId.PumpkinStem])('roots stem %i at soil and reaches its fruit across chunks', (stem) => {
+    const world = new VoxelWorld('stem-attachment');
+    const chunk = new Chunk(0, 0);
+    const neighbor = new Chunk(1, 0);
+    world.chunks.set('0,0', chunk);
+    world.chunks.set('1,0', neighbor);
+    chunk.set(15, 40, 0, BlockId.Farmland);
+    chunk.set(15, 41, 0, stem);
+    const mesher = new ChunkMesher(atlas, (x, y, z) => world.getBlockState(x, y, z));
+    let previous = 0;
+    for (let age = 0; age <= 7; age++) {
+      world.replaceBlockState(15, 41, 0, { age });
+      const result = mesher.build(chunk, world);
+      result.vegetation.computeBoundingBox();
+      const bounds = result.vegetation.boundingBox!;
+      expect(bounds.min.y).toBe(40 + 15 / 16);
+      expect(bounds.max.y).toBeGreaterThan(previous);
+      previous = bounds.max.y;
+      disposeMeshedChunk(result);
+    }
+    neighbor.set(0, 41, 0, stem === BlockId.MelonStem ? BlockId.Melon : BlockId.Pumpkin);
+    const attached = mesher.build(chunk, world);
+    attached.vegetation.computeBoundingBox();
+    expect(attached.vegetation.boundingBox!.min.y).toBe(40 + 15 / 16);
+    expect(attached.vegetation.boundingBox!.max.x).toBe(16);
+    disposeMeshedChunk(attached);
+  });
+
   it('batches hundreds of crop cells into one vegetation BufferGeometry', () => {
     const world = new VoxelWorld('farming-render-batch');
     const chunk = new Chunk(0, 0);
