@@ -3,7 +3,6 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const blocked = new Set(readFileSync(new URL('./retired-images.sha256', import.meta.url), 'utf8').trim().split(/\s+/));
-const deferredCane = '653a08184be0c0dc6868217dd82db2a6956840d466fe1f13dc2a8f41086fad87';
 
 export function checkPublicAssets(root, { checkAudio = true } = {}) {
   for (const dir of ['minecraft', 'realms', 'forge', 'fml']) {
@@ -26,7 +25,6 @@ export function checkPublicAssets(root, { checkAudio = true } = {}) {
       continue;
     }
     const hash = createHash('sha256').update(bytes).digest('hex');
-    if (key === 'textures/item/sugar_cane.png' && hash === deferredCane) continue;
     if (blocked.has(hash)) throw new Error('Retired image: ' + key);
   }
 }

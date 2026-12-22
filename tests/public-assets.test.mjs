@@ -9,6 +9,63 @@ import { breakingStagePixels } from '../src/rendering/breakingOverlayPixels.ts';
 
 it('rejects retired sources, matching PNGs and ID3 metadata', () => checkPublicAssets('public'));
 
+function plant(key) {
+  const { width, height, data } = PNG.sync.read(readFileSync(`public/textures/${key}.png`));
+  expect([width, height], key).toEqual([32, 32]);
+  const alpha = data.filter((_, i) => i % 4 === 3);
+  expect(new Set(alpha), key).toEqual(new Set([0, 255]));
+  return { data, alpha };
+}
+
+it('keeps the three tintable canopies dense and free of large holes, including wrapped edges', () => {
+  const masks = new Set();
+  for (const name of ['oak', 'birch', 'spruce']) {
+    const { data, alpha } = plant(`block/${name}_leaves`);
+    masks.add(alpha.toString('hex'));
+    expect(data.every((v, i) => i % 4 === 3 || v === data[i - i % 4])).toBe(true);
+    const coverage = alpha.filter(Boolean).length / alpha.length;
+    expect(coverage).toBeGreaterThan(0.65);
+    expect(coverage).toBeLessThan(0.87);
+    let smallestPatch = 16;
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      let pixels = 0;
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        if (alpha[((y + j) % 32) * 32 + (x + i) % 32]) pixels++;
+      }
+      smallestPatch = Math.min(smallestPatch, pixels);
+    }
+    expect(smallestPatch).toBeGreaterThan(0);
+  }
+  expect(masks.size).toBe(3);
+});
+
+it.each([['wheat', 8], ['carrots', 4], ['potatoes', 4]])('grows %s without moving its roots', (name, stages) => {
+  let roots;
+  let previousArea = 0;
+  let previousTop = 32;
+  for (let i = 0; i < stages; i++) {
+    const { alpha } = plant(`block/${name}_stage${i}`);
+    const top = Math.floor(alpha.indexOf(255) / 32);
+    const area = alpha.filter(Boolean).length;
+    roots ??= alpha.subarray(-32);
+    expect(roots.includes(255)).toBe(true);
+    expect(alpha.subarray(-32)).toEqual(roots);
+    expect(top).toBeLessThan(previousTop);
+    expect(area).toBeGreaterThan(previousArea);
+    previousTop = top;
+    previousArea = area;
+  }
+});
+
+it('wraps the cane tile vertically, protects the stem UVs and uses an independent item icon', () => {
+  const { data, alpha } = plant('block/sugar_cane');
+  expect(data.subarray(0, 128)).toEqual(data.subarray(-128));
+  for (let y = 0; y < 32; y++) {
+    expect(alpha.subarray(y * 32 + 13, y * 32 + 19).every(a => a === 255)).toBe(true);
+  }
+  expect(plant('item/sugar_cane').alpha).not.toEqual(alpha);
+});
+
 it('keeps retired images out of generator inputs and documentation', () => {
   for (const root of ['scripts', 'assets', 'docs', 'tests']) checkPublicAssets(root, { checkAudio: false });
 });
