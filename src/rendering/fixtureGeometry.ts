@@ -32,7 +32,7 @@ export function plateVisualBoxes(powered: boolean): readonly FixtureBox[] {
   ];
 }
 
-/** Capped posts and two tenoned rails. Only item models expose the outer ends. */
+/** Capped posts and three spaced rails. Only item models expose the outer ends. */
 export function fenceVisualBoxes(
   connections: Readonly<Record<HorizontalFacing, boolean>>,
   standalone = false,
@@ -43,7 +43,8 @@ export function fenceVisualBoxes(
   ];
   const endsX = standalone ? undefined : ['west', 'east'] as const;
   const endsZ = standalone ? undefined : ['north', 'south'] as const;
-  for (const [lo, hi] of [[5, 7], [10, 13]] as const) {
+  for (const lo of [3, 7, 11]) {
+    const hi = lo + 2;
     if (connections.north) boxes.push(box(7, lo, 0, 9, hi, 6, endsZ ?? ['south']));
     if (connections.south) boxes.push(box(7, lo, 10, 9, hi, 16, endsZ ?? ['north']));
     if (connections.west) boxes.push(box(0, lo, 7, 6, hi, 9, endsX ?? ['east']));

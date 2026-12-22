@@ -52,12 +52,12 @@ function buildBedHalf(head: boolean): readonly BedVisualPart[] {
   };
   const start = head ? 28 : 56;
   const quilt: BedVisualPart = {
-    texture: BED_SHEET_KEY, center: [0, 7 / 16, (head ? 4 : -0.25) / 16],
-    size: [15 / 16, 4 / 16, (head ? 8 : 15.5) / 16],
+    texture: BED_SHEET_KEY, center: [0, 6.5 / 16, (head ? 4 : -0.25) / 16],
+    size: [15 / 16, 3 / 16, (head ? 8 : 15.5) / 16],
     faces: {
       up: bedFace(12, start, 44, v + 32),
-      west: bedFace(4, start, 12, v + 32, 270), east: bedFace(44, start, 52, v + 32, 90),
-      ...(head ? { north: bedFace(12, 28, 44, 32, 180) } : { south: bedFace(44, 48, 76, 56, 180) }),
+      west: bedFace(6, start, 12, v + 32, 270), east: bedFace(44, start, 50, v + 32, 90),
+      ...(!head && { south: bedFace(44, 50, 76, 56, 180) }),
     },
   };
   if (!head) return [frame, quilt, bedLeg(-6, 6, 36, 2), bedLeg(6, 6, 24, 3)];
@@ -65,17 +65,17 @@ function buildBedHalf(head: boolean): readonly BedVisualPart[] {
   // The pillow's painted outline is wholly inside the raised cushion footprint.
   // Its sides and the exposed sheet use only fabric, never the wood stripe.
   const sheet: BedVisualPart = {
-    texture: BED_SHEET_KEY, center: [0, 6.25 / 16, -3.75 / 16], size: [15 / 16, 2.5 / 16, 7.5 / 16],
+    texture: BED_SHEET_KEY, center: [0, 7 / 16, -3.75 / 16], size: [15 / 16, 4 / 16, 7.5 / 16],
     faces: {
-      up: bedFace(12, 12, 44, 28), north: bedFace(12, 4, 44, 12, 180),
+      up: bedFace(12, 12, 44, 28), north: bedFace(12, 4, 44, 12, 180), south: bedFace(12, 4, 44, 12),
       west: bedFace(4, 12, 12, 28, 270), east: bedFace(44, 12, 52, 28, 90),
     },
   };
   const pillow: BedVisualPart = {
-    texture: BED_SHEET_KEY, center: [0, 8.25 / 16, -3.75 / 16], size: [11.5 / 16, 1.5 / 16, 6.5 / 16],
+    texture: BED_SHEET_KEY, center: [0, 10 / 16, -3.75 / 16], size: [11.5 / 16, 2 / 16, 6.5 / 16],
     faces: {
-      up: bedFace(16, 13, 40, 27), north: bedFace(16, 13, 40, 16), south: bedFace(16, 24, 40, 27),
-      west: bedFace(16, 13, 19, 27, 270), east: bedFace(37, 13, 40, 27, 90),
+      up: bedFace(16, 13, 40, 27), north: bedFace(16, 13, 40, 17), south: bedFace(16, 23, 40, 27),
+      west: bedFace(16, 13, 20, 27, 270), east: bedFace(36, 13, 40, 27, 90),
     },
   };
   return [frame, quilt, bedLeg(-6, -6, 0, 1), bedLeg(6, -6, 12, 0), sheet, pillow];

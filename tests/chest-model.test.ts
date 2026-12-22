@@ -10,7 +10,6 @@ import {
   CHEST_TEXTURE_KEY,
   EVENT_CHEST_TEXTURE_KEY,
   PORTAL_CHEST_TEXTURE_KEY,
-  chestGeometryHasCoplanarBodyLidOverlap,
   chestLatchWorldNormal,
   chestLidAngle,
   chestLidFrontTopY,
@@ -86,7 +85,6 @@ describe('chest world model', () => {
     expect(chestLidAngle(0)).toBe(0);
     expect(chestLidAngle(1)).toBeCloseTo(Math.PI / 2, 8);
     expect(chestLidFrontTopY(1)).toBeGreaterThan(chestLidFrontTopY(0));
-    expect(chestGeometryHasCoplanarBodyLidOverlap()).toBe(false);
     const lid = createChestLidGeometry();
     expect(chestLidIncludesInteriorFace(lid)).toBe(true);
     expect(lid.getIndex()!.count).toBeGreaterThan(36);
@@ -137,17 +135,29 @@ describe('chest world model', () => {
       new THREE.Vector3(x / 16, 2, z / 16), new THREE.Vector3(0, -1, 0),
     ).intersectObject(root)[0]!.point.y * 16;
     const profile = [lidY(1.5, 1.5), lidY(2.5, 2.5), lidY(8, 8)];
-    if (id === 'chest') expect(profile).toEqual([12.5, 12.5, 14]);
+    if (id === 'chest') expect(profile).toEqual([14, 14, 14]);
     if (id === 'portal_chest') expect(profile).toEqual([14, 14, 13]);
     if (id === 'event_chest') expect(profile).toEqual([12, 13, 14]);
+
+    const lid = parts[1]!;
+    const seam = id === 'chest' ? 13 : 9;
+    const body = new THREE.Box3().setFromObject(parts[0]!);
+    expect(body.max.y).toBe(seam / 16);
+    expect(body.min.x).toBe((id === 'portal_chest' ? 0.5 : 1) / 16);
+    expect(lid.position.y).toBe(body.max.y);
+    const underside = new THREE.Raycaster(
+      new THREE.Vector3(0.5, 0.4, 0.5), new THREE.Vector3(0, 1, 0),
+    ).intersectObject(lid)[0]!.point.y;
+    expect(underside).toBeGreaterThan(body.max.y);
+    expect(underside - body.max.y).toBeLessThan(1 / 512);
+    if (id === 'chest') expect(new THREE.Box3().setFromObject(lid).min.y).toBe(10 / 16);
 
     renderer.setOpenTarget('0,0,0');
     renderer.sync(cells, 5);
     renderer.group.updateMatrixWorld(true);
     expect(lidY(8, 8)).toBeCloseTo(1.5);
-    const lid = parts[1]!;
     const top = new THREE.Box3().setFromObject(lid).max.y;
-    expect(top).toBeCloseTo((9 + 15) / 16);
+    expect(top).toBeCloseTo((seam + 15) / 16);
     renderer.dispose();
     factory.dispose();
   });

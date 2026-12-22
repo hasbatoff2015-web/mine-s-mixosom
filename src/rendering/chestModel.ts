@@ -8,8 +8,6 @@ export const EVENT_CHEST_TEXTURE_KEY = 'entity/chest/event';
 
 export const CHEST_ATLAS_LOGICAL = 64;
 export const CHEST_INSET = 1 / 16;
-export const CHEST_BODY_HEIGHT = 9 / 16;
-export const CHEST_LID_HEIGHT = 5 / 16;
 export const CHEST_OPEN_ANGLE = Math.PI / 2;
 /** Exponential lid follow per 20 TPS tick, matching vanilla ~0.1 lerp. */
 export const CHEST_LID_TICK_LERP = 0.1;
@@ -28,27 +26,16 @@ export interface ChestCuboid {
   readonly maxZ: number;
 }
 
-/** The corner feet stand half a pixel proud of the walls. */
-export const CHEST_BODY_BOX: ChestCuboid = Object.freeze({
-  minX: 0.5 / 16, minY: 0, minZ: 0.5 / 16,
-  maxX: 15.5 / 16, maxY: CHEST_BODY_HEIGHT, maxZ: 15.5 / 16,
-});
-
-export const CHEST_LID_BOX: ChestCuboid = Object.freeze({
-  minX: CHEST_INSET, minY: CHEST_BODY_HEIGHT + CHEST_LID_SEAM, minZ: CHEST_INSET,
-  maxX: 1 - CHEST_INSET, maxY: CHEST_BODY_HEIGHT + CHEST_LID_HEIGHT, maxZ: 1 - CHEST_INSET,
-});
-
+/** Base clasp for the two deep lids. */
 export const CHEST_LATCH_BOX: ChestCuboid = Object.freeze({
   minX: 7 / 16, minY: 7 / 16, minZ: 0,
   maxX: 9 / 16, maxY: 11 / 16, maxZ: 1 / 16,
 });
 
-export const CHEST_LID_PIVOT = Object.freeze({
-  x: 0.5,
-  y: CHEST_BODY_HEIGHT,
-  z: 1 - CHEST_INSET,
-});
+/** The wooden chest opens at the top board; the other lids include a skirt. */
+export function chestLidPivot(textureKey: string) {
+  return { x: 0.5, y: textureKey.endsWith('/chest/normal') ? 13 / 16 : 9 / 16, z: 1 - CHEST_INSET };
+}
 
 export function defaultChestFacing(facing?: HorizontalFacing): HorizontalFacing {
   return facing ?? 'north';
@@ -96,15 +83,16 @@ export function isChestEntityTextureKey(key: string): boolean {
 function lidShoulder(textureKey: string): number {
   if (textureKey.endsWith('/chest/portal')) return 13;
   if (textureKey.endsWith('/chest/event')) return 12;
-  return 12.5;
+  return 14;
 }
 
 /** Y of the front edge above the latch after hinge rotation (block-local). */
 export function chestLidFrontTopY(openProgress: number, textureKey = CHEST_TEXTURE_KEY): number {
   const angle = chestLidAngle(openProgress);
-  const py = lidShoulder(textureKey) / 16 - CHEST_LID_PIVOT.y;
-  const pz = CHEST_LID_BOX.minZ - CHEST_LID_PIVOT.z;
-  return CHEST_LID_PIVOT.y + py * Math.cos(angle) - pz * Math.sin(angle);
+  const pivot = chestLidPivot(textureKey);
+  const py = lidShoulder(textureKey) / 16 - pivot.y;
+  const pz = CHEST_INSET - pivot.z;
+  return pivot.y + py * Math.cos(angle) - pz * Math.sin(angle);
 }
 
 /** Frame-rate independent approach of `current` toward `target` (0/1). */
@@ -128,7 +116,9 @@ function chestGeometry(textureKey: string, part: 'body' | 'lid' | 'closed'): THR
   const indices: number[] = [];
   const portal = textureKey.endsWith('/chest/portal');
   const event = textureKey.endsWith('/chest/event');
-  const origin = part === 'lid' ? CHEST_LID_PIVOT : part === 'closed'
+  const wooden = textureKey.endsWith('/chest/normal');
+  const pivot = chestLidPivot(textureKey);
+  const origin = part === 'lid' ? pivot : part === 'closed'
     ? { x: 0.5, y: 0.5, z: 0.5 } : { x: 0, y: 0, z: 0 };
 
   function face(rect: Rect, corners: readonly Point[]): void {
@@ -151,17 +141,18 @@ function chestGeometry(textureKey: string, part: 'body' | 'lid' | 'closed'): THR
     if (p.north) face(p.north, [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]]);
   }
 
-  const seam = CHEST_BODY_HEIGHT * 16;
-  const gold: Rect = [0, 1, 1, 4];
+  const seam = pivot.y * 16;
   const edge: Rect = [0, 14, 14, 1];
   if (part !== 'lid') {
-    box([1, 0.5, 1], [15, seam, 15], {
+    box([1, portal ? 0.5 : 0, 1], [15, seam, 15], wooden ? {
+      ...sides([14, 19, 14, 13]), down: [28, 0, 14, 14],
+    } : {
       north: [42, 33, 14, 10], south: [14, 33, 14, 10],
       east: [28, 33, 14, 10], west: [0, 33, 14, 10], down: [14, 19, 14, 14],
     });
     // An open well with a continuous lip, not a solid plate under the lid.
-    const inside: Rect = [28, 19, 14, 14];
-    const lining: Rect = [29, 20, 12, 7];
+    const inside: Rect = wooden ? [15, 1, 12, 11.5] : [28, 19, 14, 14];
+    const lining: Rect = wooden ? inside : [29, 20, 12, 7];
     const lo = portal ? 3 : 2.5;
     const hi = 16 - lo;
     box([lo, 0, lo], [hi, 1.5, hi], { up: inside });
@@ -174,22 +165,21 @@ function chestGeometry(textureKey: string, part: 'body' | 'lid' | 'closed'): THR
       box([a, 0, lo], [b, seam, hi], { up: [0, 33, 1, 10] });
     }
 
-    const post: Rect = portal ? [1, 34, 2, 8] : event ? gold : [0, 33, 2, 10];
-    const foot = portal ? 2.5 : event ? 2 : 1.5;
-    for (const x of [CHEST_BODY_BOX.minX * 16, CHEST_BODY_BOX.maxX * 16 - foot]) {
-      for (const z of [CHEST_BODY_BOX.minZ * 16, CHEST_BODY_BOX.maxZ * 16 - foot]) {
-        box([x, 0, z], [x + foot, portal ? 3 : seam - 0.5, z + foot], {
-          ...sides(post), up: post, down: post,
-        });
+    if (portal) {
+      const post: Rect = [1, 34, 2, 8];
+      for (const x of [0.5, 13]) for (const z of [0.5, 13]) {
+        box([x, 0, z], [x + 2.5, 3, z + 2.5], { ...sides(post), up: post, down: post });
       }
     }
   }
 
   if (part !== 'body') {
-    const y = CHEST_LID_BOX.minY * 16;
+    const y = seam + CHEST_LID_SEAM * 16;
     const top: Rect = [28, 0, 14, 14];
     const crown = lidShoulder(textureKey);
-    box([1, y, 1], [15, crown, 15], {
+    box([1, y, 1], [15, crown, 15], wooden ? {
+      ...sides([0, 14, 14, 1]), down: [14, 0, 14, 14], up: top,
+    } : {
       north: [42, 14, 14, 5], south: [14, 14, 14, 5],
       east: [28, 14, 14, 5], west: [0, 14, 14, 5],
       down: [14, 0, 14, 14], up: top,
@@ -202,19 +192,25 @@ function chestGeometry(textureKey: string, part: 'body' | 'lid' | 'closed'): THR
         });
       }
     } else if (event) {
-      // The gold-framed crest uses the central diamond, without repeating it.
-      box([2, crown, 2], [14, 13, 14], { ...sides(gold), up: [29, 1, 12, 12] });
-      box([3, 13, 3], [13, 14, 13], { ...sides(edge), up: [30, 2, 10, 10] });
-    } else {
-      box([1, crown, 3], [15, 14, 13], { ...sides([0, 15, 14, 2]), up: [28, 2, 14, 10] });
+      // Keep the stepped crest in crimson, with the gem only on its top.
+      box([2, crown, 2], [14, 13, 14], { ...sides([1, 15, 12, 1]), up: [29, 1, 12, 12] });
+      box([3, 13, 3], [13, 14, 13], { ...sides([2, 14, 10, 1]), up: [30, 2, 10, 10] });
     }
     // The clasp travels with the lid. Its back becomes visible when raised.
-    const lock = CHEST_LATCH_BOX;
-    const extra = portal ? 0.5 : event ? 1 : 0;
-    box([lock.minX * 16 - extra, lock.minY * 16, lock.minZ * 16], [lock.maxX * 16 + extra, lock.maxY * 16, lock.maxZ * 16], {
-      north: event ? [1, 1, 4, 4] : [4, 1, 2, 4], south: [1, 1, 2, 4],
-      east: [3, 1, 1, 4], west: [0, 1, 1, 4], up: [3, 0, 2, 1], down: [1, 0, 2, 1],
-    });
+    if (wooden) {
+      const rim: Rect = [42, 14, 4, 1];
+      box([6, 10, 0], [10, 14, 1], {
+        north: [42, 14, 4, 4], south: [46, 14, 4, 4],
+        east: [42, 14, 1, 4], west: [45, 14, 1, 4], up: rim, down: [42, 17, 4, 1],
+      });
+    } else {
+      const lock = CHEST_LATCH_BOX;
+      const extra = portal ? 0.5 : 0;
+      box([lock.minX * 16 - extra, lock.minY * 16, lock.minZ * 16], [lock.maxX * 16 + extra, lock.maxY * 16, lock.maxZ * 16], {
+        north: event ? [2, 1, 2, 4] : [4, 1, 2, 4], south: [1, 1, 2, 4],
+        east: [3, 1, 1, 4], west: [0, 1, 1, 4], up: [3, 0, 2, 1], down: [1, 0, 2, 1],
+      });
+    }
   }
 
   const geometry = new THREE.BufferGeometry();
@@ -252,10 +248,6 @@ export function chestCollisionBox(x: number, y: number, z: number): {
     maxY: y + 14 / 16,
     maxZ: z + 1 - CHEST_INSET,
   };
-}
-
-export function chestGeometryHasCoplanarBodyLidOverlap(): boolean {
-  return CHEST_LID_BOX.minY <= CHEST_BODY_BOX.maxY;
 }
 
 /** Lid underside is a real `down` face (FrontSide), not a missing/culled interior. */

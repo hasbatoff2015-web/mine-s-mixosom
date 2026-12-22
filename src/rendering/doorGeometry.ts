@@ -32,33 +32,43 @@ export function doorRenderQuads(state?: BlockRenderState): DoorQuad[] {
     const corners = mirror ? [b, a, d, c] : [a, b, c, d];
     quads.push({ corners, uv: [(mirror ? u + w : u) / 32, v / 32, (mirror ? u : u + w) / 32, (v + h) / 32] });
   }
-  // Edges sample the adjacent opaque timber, never the transparent window.
-  function vertical(x: number, y: number, h: number, from: number, to: number, u: number, width = Math.abs(to - from)) {
-    quad(point(x, y, from), point(x, y, to), point(x, y + h, to), point(x, y + h, from), u, y, width, h);
+  function vertical(x: number, y: number, h: number, from: number, to: number, u: number) {
+    quad(point(x, y, from), point(x, y, to), point(x, y + h, to), point(x, y + h, from), u, y, Math.abs(to - from), h);
   }
   function horizontal(x: number, w: number, y: number, from: number, to: number, v: number) {
     quad(point(x, y, from), point(x + w, y, from), point(x + w, y, to), point(x, y, to), x, v, w, Math.abs(to - from));
   }
-  for (const [x, end, inset] of [[0, 5, 0], [5, 27, 1], [27, 32, 0]] as const) {
+  function panel(x: number, end: number, y: number, top: number, inset = 0) {
     const back = depth - inset;
-    quad(point(x, 0, inset), point(end, 0, inset), point(end, 32, inset), point(x, 32, inset), x, 0, end - x, 32);
-    quad(point(end, 0, back), point(x, 0, back), point(x, 32, back), point(end, 32, back), end, 0, x - end, 32);
-    if (upper) horizontal(x, end - x, 32, inset, back, 32 - (back - inset));
-    else horizontal(x, end - x, 0, back, inset, 0);
+    quad(point(x, y, inset), point(end, y, inset), point(end, top, inset), point(x, top, inset), x, y, end - x, top - y);
+    quad(point(end, y, back), point(x, y, back), point(x, top, back), point(end, top, back), end, y, x - end, top - y);
   }
   vertical(0, 0, 32, depth, 0, 0);
-  vertical(32, 0, 32, 0, depth, 2, 4);
-  for (const [front, back] of [[0, 1], [depth - 1, depth]] as const) {
-    vertical(5, 0, 32, front, back, 4);
-    vertical(27, 0, 32, back, front, 27);
-  }
-  if (upper) {
-    // The four openings are exactly the transparent rectangles in oak_door_upper.
-    for (const x of [6, 18]) for (const y of [10, 20]) {
-      vertical(x, y, 6, 1, depth - 1, x - 4);
-      vertical(x + 8, y, 6, depth - 1, 1, x + 8);
-      horizontal(x, 8, y, 1, depth - 1, y - 4);
-      horizontal(x, 8, y + 6, depth - 1, 1, y + 6);
+  // Cut the free edge from uninterrupted grain, away from the handle.
+  vertical(32, 0, 32, 0, depth, 17);
+  if (upper) horizontal(0, 32, 32, 0, depth, 32 - depth);
+  else horizontal(0, 32, 0, depth, 0, 0);
+
+  // Solid oak boarding inside a stepped arch. Both faces follow the same
+  // outline; only the sill and the shoulders need horizontal returns.
+  const inset = 1.5;
+  const rows = upper ? [[0, 21, 4], [21, 25, 7], [25, 28, 10]] as const : [[5, 32, 4]] as const;
+  panel(0, 32, upper ? 28 : 0, upper ? 32 : 5);
+  for (const [i, [y, top, x]] of rows.entries()) {
+    panel(0, x, y, top);
+    panel(32 - x, 32, y, top);
+    panel(x, 32 - x, y, top, inset);
+    for (const [front, back] of [[0, inset], [depth - inset, depth]] as const) {
+      vertical(x, y, top - y, front, back, x - inset);
+      vertical(32 - x, y, top - y, back, front, 32 - x);
+      const next = rows[i + 1]?.[2];
+      if (!next) {
+        if (upper) horizontal(x, 32 - 2 * x, top, back, front, top);
+        else horizontal(x, 32 - 2 * x, y, front, back, y - inset);
+      } else {
+        horizontal(x, next - x, top, back, front, top);
+        horizontal(32 - next, next - x, top, back, front, top);
+      }
     }
   }
   return quads;

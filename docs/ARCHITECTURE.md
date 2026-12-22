@@ -2,7 +2,7 @@
 
 ## Специальные модели · 2026-12-23
 
-`ChunkMesher` и `ItemVisualFactory` используют общие визуальные профили `fixtureGeometry` (кнопка, плиты, заборы), `trackGeometry` (пути и настенная лестница) и `specialBlockGeometry` (кровать, свет, таблички). `doorGeometry` строит полотно по `occupiedDoorFacing`. Сундук в `chestModel` состоит из корпуса и крышки с замком, для предмета они собраны в один буфер. `minecartGeometry` группирует колёса и стойки с бортами. Коллизии и выбор блока остаются в `world/blockGeometry`; отдельные спрайты по-прежнему выбирает `itemRenderProfiles`.
+`ChunkMesher` и `ItemVisualFactory` используют общие визуальные профили `fixtureGeometry` (кнопка, плиты, заборы), `trackGeometry` (пути и настенная лестница) и `specialBlockGeometry` (кровать, свет, таблички). `doorGeometry` строит глухое дубовое полотно по `occupiedDoorFacing`. Сундук в `chestModel` состоит из корпуса и крышки с замком; у обычного сундука ось крышки `chestLidPivot` на 13/16. Для предмета обе части собраны в один буфер. `minecartGeometry` группирует колёса и стойки с бортами. Коллизии и выбор блока остаются в `world/blockGeometry`; отдельные спрайты по-прежнему выбирает `itemRenderProfiles`.
 
 ## Растительность · 2026-12-22
 

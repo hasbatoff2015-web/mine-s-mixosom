@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
@@ -153,12 +155,13 @@ describe('placed controls and fences', () => {
     }
   });
 
-  it('adds two rails per connected fence edge, without internal end caps', () => {
+  it('adds three spaced rails per connected fence edge, without internal end caps', () => {
     for (let mask = 0; mask < 16; mask++) {
       const connections = { north: !!(mask & 1), south: !!(mask & 2), east: !!(mask & 4), west: !!(mask & 8) };
       const [post, cap, ...rails] = fenceVisualBoxes(connections);
       expect(post!.maxY).toBe(cap!.minY);
-      expect(rails).toHaveLength(2 * Object.values(connections).filter(Boolean).length);
+      expect(rails).toHaveLength(3 * Object.values(connections).filter(Boolean).length);
+      if (mask) expect(new Set(rails.map(rail => rail.minY)).size).toBe(3);
       for (const rail of rails) {
         expect(rail.omit).toHaveLength(2);
         expect(rail.maxY).toBeLessThan(cap!.minY);
@@ -168,14 +171,16 @@ describe('placed controls and fences', () => {
 });
 
 describe('two-cell bed mesh', () => {
-  it('lifts the pillow clear of the sheet without raising the resting surface', () => {
+  it('steps up from the quilt to the sheet and then the pillow', () => {
     const head = bedVisualParts('head');
     const sheet = head[4]!, pillow = head[5]!;
     expect(pillow.faces.up).toEqual({
       uv: [16 / 128, 1 - 27 / 128, 40 / 128, 1 - 13 / 128], rotation: 0,
     });
     expect(pillow.center[1] - pillow.size[1] / 2).toBe(sheet.center[1] + sheet.size[1] / 2);
-    expect(pillow.center[1] + pillow.size[1] / 2).toBe(9 / 16);
+    const quilt = head[1]!;
+    expect(sheet.center[1] + sheet.size[1] / 2).toBeGreaterThan(quilt.center[1] + quilt.size[1] / 2);
+    expect(pillow.center[1] + pillow.size[1] / 2).toBe(11 / 16);
     expect(pillow.center[2] + pillow.size[2] / 2).toBeLessThan(0);
   });
 
@@ -190,7 +195,7 @@ describe('two-cell bed mesh', () => {
     const meshed = new ChunkMesher(atlasStub, (x, y, z) => world.getBlockState(x, y, z)).build(chunk!, world);
     const box = geometryBounds(meshed.opaque);
     expect(meshed.opaque.getAttribute('position').count).toBe(47 * 4);
-    expect(box.max.y).toBeCloseTo(40 + 9 / 16, 5);
+    expect(box.max.y).toBeCloseTo(40 + 11 / 16, 5);
     const length = facing === 'east' || facing === 'west'
       ? box.max.x - box.min.x : box.max.z - box.min.z;
     expect(length).toBeCloseTo(2, 5);
@@ -224,7 +229,7 @@ describe('two-cell bed mesh', () => {
       const axis = facing === 'north' || facing === 'south' ? positions.getZ(vertex) : positions.getX(vertex);
       const inset = facing === 'north' || facing === 'west' ? 1 / 16 : -1 / 16;
       expect(axis, facing).toBeCloseTo(outerEdge + inset, 6);
-      expect(positions.getY(vertex)).toBeCloseTo(40 + 9 / 16, 6);
+      expect(positions.getY(vertex)).toBeCloseTo(40 + 11 / 16, 6);
     }
     disposeMeshed(meshed);
   });
@@ -273,13 +278,21 @@ describe('ladder world geometry and placement', () => {
 });
 
 describe('oak door world model', () => {
-  it('keeps the recessed panels, window reveals and hinge UV flip on both halves', () => {
+  it('keeps the stepped oak panel solid and mirrors the hinge UVs', () => {
     expect(doorHalfTexture('lower', { all: 'block/oak_door', bottom: 'block/oak_door', top: 'block/oak_door_upper' }))
       .toBe('block/oak_door');
     expect(doorHalfTexture('upper', { all: 'block/oak_door', bottom: 'block/oak_door', top: 'block/oak_door_upper' }))
       .toBe('block/oak_door_upper');
-    expect(doorRenderQuads({ hinge: 'left' })[0]!.uv).toEqual([0, 0, 5 / 32, 1]);
-    expect(doorRenderQuads({ hinge: 'right' })[0]!.uv).toEqual([5 / 32, 0, 0, 1]);
+    for (const half of ['lower', 'upper'] as const) {
+      const key = doorHalfTexture(half, {});
+      const { data } = PNG.sync.read(readFileSync(`public/textures/${key}.png`));
+      expect(data.every((value, i) => i % 4 !== 3 || value === 255)).toBe(true);
+      const left = doorRenderQuads({ half, hinge: 'left' });
+      const right = doorRenderQuads({ half, hinge: 'right' });
+      for (const [i, { uv: [u0, v0, u1, v1] }] of left.entries()) {
+        expect(right[i]!.uv).toEqual([u1, v0, u0, v1]);
+      }
+    }
 
     expect(occupiedDoorFacing('south', false, 'left')).toBe('south');
     expect(occupiedDoorFacing('south', true, 'left')).toBe('west');
@@ -302,9 +315,9 @@ describe('oak door world model', () => {
     const meshed = new ChunkMesher(atlas, (x, y, z) => world.getBlockState(x, y, z)).build(chunk!, world);
     expect(keys).toContain('block/oak_door');
     expect(keys).toContain('block/oak_door_upper');
-    expect(meshed.cutout.getAttribute('position').count).toBe((15 * 2 + 4 * 4) * 4);
+    expect(meshed.cutout.getAttribute('position').count).toBe((17 + 45) * 4);
     const spans = quadUSpans(meshed.cutout);
-    expect(Math.max(...spans)).toBe(22 / 32);
+    for (const width of [24, 18, 12]) expect(spans).toContain(width / 32);
     expect(spans.some((span) => Math.abs(span - 3 / 16) < 1e-6)).toBe(true);
     expect(spans.every((span) => span > 0.99)).toBe(false);
 

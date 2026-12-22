@@ -11,9 +11,9 @@ import {
   worldDaylightUniform,
 } from './worldLighting';
 import {
-  CHEST_LID_PIVOT,
   CHEST_TEXTURE_KEY,
   chestLidAngle,
+  chestLidPivot,
   chestYaw,
   createChestBodyGeometry,
   createChestLidGeometry,
@@ -163,7 +163,8 @@ export class ChestRenderer {
     body.position.set(-0.5, 0, -0.5);
     bindEntityLightReceiver(body);
     const lidPivot = new THREE.Mesh(model.lid, model.material);
-    lidPivot.position.set(CHEST_LID_PIVOT.x - 0.5, CHEST_LID_PIVOT.y, CHEST_LID_PIVOT.z - 0.5);
+    const pivot = chestLidPivot(textureKey);
+    lidPivot.position.set(pivot.x - 0.5, pivot.y, pivot.z - 0.5);
     bindEntityLightReceiver(lidPivot);
     group.add(body, lidPivot);
     return { key, textureKey, group, lidPivot, targetOpen: 0, progress: 0 };
