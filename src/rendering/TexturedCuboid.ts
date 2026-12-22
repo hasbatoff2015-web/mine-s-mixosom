@@ -23,6 +23,8 @@ export interface TexturedCuboidDefinition {
   readonly faceUvFlipV?: Partial<Readonly<Record<CuboidFace, boolean>>>;
   /** Optional authored face islands for sheets whose visible pixels do not fill the legacy cross. */
   readonly faceUvRects?: Partial<Readonly<Record<CuboidFace, LogicalUvRect>>>;
+  /** Faces buried in adjoining parts of a composite model. */
+  readonly omitFaces?: readonly CuboidFace[];
   /** Expands each side in world units, used by fur/eyes overlay layers. */
   readonly inflate?: number;
 }
@@ -128,6 +130,7 @@ export function createTexturedCuboidGeometry(definition: TexturedCuboidDefinitio
   const indices: number[] = [];
 
   for (const face of FACES) {
+    if (definition.omitFaces?.includes(face.face)) continue;
     const base = positions.length / 3;
     const flipU = (definition.mirror === true) !== (definition.faceUvFlipU?.[face.face] === true);
     const flipV = definition.faceUvFlipV?.[face.face] === true;

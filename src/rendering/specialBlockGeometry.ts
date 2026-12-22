@@ -7,7 +7,7 @@
  */
 
 import * as THREE from 'three';
-import { BED_SHEET_KEY, SIGN_SHEET_KEY } from './TextureAtlas';
+import { BED_SHEET_KEY, BED_SHEET_SIZE, SIGN_SHEET_KEY } from './TextureAtlas';
 
 export type BedFaceDirection = 'east' | 'west' | 'up' | 'down' | 'south' | 'north';
 export interface BedFaceTexture {
@@ -21,55 +21,71 @@ export interface BedVisualPart {
   readonly faces: Partial<Record<BedFaceDirection, BedFaceTexture>>;
 }
 
-// Original entity sheet is 64x64 logical texels (128x128 in this pack).
-// These rectangles are the bed head/foot and leg nets, in 0..16 sheet units.
+// Source pixels, top left origin. On both halves the four outer columns of
+// each side strip are timber, and the eight inner columns are fabric.
 function bedFace(u0: number, v0: number, u1: number, v1: number, rotation: BedFaceTexture['rotation'] = 0): BedFaceTexture {
-  return { uv: [u0 / 16, 1 - v1 / 16, u1 / 16, 1 - v0 / 16], rotation };
+  const size = BED_SHEET_SIZE;
+  return { uv: [u0 / size, 1 - v1 / size, u1 / size, 1 - v0 / size], rotation };
 }
 
-const FOOT_BODY: BedVisualPart['faces'] = {
-  east: bedFace(5.5, 7, 7, 11, 90),
-  west: bedFace(0, 7, 1.5, 11, 270),
-  up: bedFace(1.5, 7, 5.5, 11, 180),
-  down: bedFace(7, 7, 11, 11),
-  south: bedFace(5.5, 5.5, 9.5, 7, 180),
-};
-const HEAD_BODY: BedVisualPart['faces'] = {
-  east: bedFace(5.5, 1.5, 7, 5.5, 90),
-  west: bedFace(0, 1.5, 1.5, 5.5, 270),
-  // The source's pillow occupies the low-V half. Our north-facing top quad
-  // already maps low V to the north (head) edge; 180° put it by the seam.
-  up: bedFace(1.5, 1.5, 5.5, 5.5),
-  down: bedFace(7, 1.5, 11, 5.5),
-  north: bedFace(1.5, 0, 5.5, 1.5, 180),
-};
-const FOOT_LEGS: readonly BedVisualPart['faces'][] = [
-  { north: bedFace(14, 5.25, 14.75, 6), east: bedFace(13.25, 5.25, 14, 6),
-    south: bedFace(12.5, 5.25, 13.25, 6), west: bedFace(14.75, 5.25, 15.5, 6),
-    down: bedFace(14, 4.5, 14.75, 5.25) },
-  { north: bedFace(14.75, 3.75, 15.5, 4.5), east: bedFace(14, 3.75, 14.75, 4.5),
-    south: bedFace(14, 3.75, 13.25, 4.5), west: bedFace(12.5, 3.75, 13.25, 4.5),
-    down: bedFace(14, 3, 14.75, 3.75) },
-];
-const HEAD_LEGS: readonly BedVisualPart['faces'][] = [
-  { north: bedFace(13.25, 0.75, 14, 1.5), east: bedFace(12.5, 0.75, 13.25, 1.5),
-    south: bedFace(14.75, 0.75, 15.5, 1.5), west: bedFace(14, 0.75, 14.75, 1.5),
-    down: bedFace(14, 0, 14.75, 0.75) },
-  { north: bedFace(12.5, 2.25, 13.25, 3), east: bedFace(14.75, 2.25, 15.5, 3),
-    south: bedFace(14, 2.25, 14.75, 3), west: bedFace(13.25, 2.25, 14, 3),
-    down: bedFace(14, 1.5, 14.75, 2.25) },
-];
+function bedLeg(x: number, z: number, row: number, north: number): BedVisualPart {
+  const side = (offset: number) => {
+    const u = 100 + ((north + offset) % 4) * 6;
+    return bedFace(u, row + 6, u + 6, row + 12);
+  };
+  return {
+    texture: BED_SHEET_KEY, center: [x / 16, 1.5 / 16, z / 16], size: [3 / 16, 3 / 16, 3 / 16],
+    faces: { north: side(0), west: side(1), south: side(2), east: side(3), down: bedFace(112, row, 118, row + 6) },
+  };
+}
 
-/** North-facing connected halves. The colored top, wooden frame/end caps, and legs all come from the sheet. */
+/** Both the timber rim and the inset quilt run through the seam without end faces. */
+function buildBedHalf(head: boolean): readonly BedVisualPart[] {
+  const v = head ? 12 : 56;
+  const frame: BedVisualPart = {
+    texture: BED_SHEET_KEY, center: [0, 4 / 16, 0], size: [1, 2 / 16, 1],
+    faces: {
+      up: bedFace(56, v, 88, v + 32), down: bedFace(56, v, 88, v + 32),
+      west: bedFace(0, v, 4, v + 32, 270), east: bedFace(52, v, 56, v + 32, 90),
+      ...(head ? { north: bedFace(12, 0, 44, 4, 180) } : { south: bedFace(44, 44, 76, 48, 180) }),
+    },
+  };
+  const start = head ? 28 : 56;
+  const quilt: BedVisualPart = {
+    texture: BED_SHEET_KEY, center: [0, 6.5 / 16, (head ? 4 : -0.25) / 16],
+    size: [15 / 16, 3 / 16, (head ? 8 : 15.5) / 16],
+    faces: {
+      up: bedFace(12, start, 44, v + 32),
+      west: bedFace(6, start, 12, v + 32, 270), east: bedFace(44, start, 50, v + 32, 90),
+      ...(!head && { south: bedFace(44, 50, 76, 56, 180) }),
+    },
+  };
+  if (!head) return [frame, quilt, bedLeg(-6, 6, 36, 2), bedLeg(6, 6, 24, 3)];
+
+  // The pillow's painted outline is wholly inside the raised cushion footprint.
+  // Its sides and the exposed sheet use only fabric, never the wood stripe.
+  const sheet: BedVisualPart = {
+    texture: BED_SHEET_KEY, center: [0, 7 / 16, -3.75 / 16], size: [15 / 16, 4 / 16, 7.5 / 16],
+    faces: {
+      up: bedFace(12, 12, 44, 28), north: bedFace(12, 4, 44, 12, 180), south: bedFace(12, 4, 44, 12),
+      west: bedFace(4, 12, 12, 28, 270), east: bedFace(44, 12, 52, 28, 90),
+    },
+  };
+  const pillow: BedVisualPart = {
+    texture: BED_SHEET_KEY, center: [0, 10 / 16, -3.75 / 16], size: [11.5 / 16, 2 / 16, 6.5 / 16],
+    faces: {
+      up: bedFace(16, 13, 40, 27), north: bedFace(16, 13, 40, 17), south: bedFace(16, 23, 40, 27),
+      west: bedFace(16, 13, 20, 27, 270), east: bedFace(36, 13, 40, 27, 90),
+    },
+  };
+  return [frame, quilt, bedLeg(-6, -6, 0, 1), bedLeg(6, -6, 12, 0), sheet, pillow];
+}
+
+const BED_HEAD = buildBedHalf(true);
+const BED_FOOT = buildBedHalf(false);
+
 export function bedVisualParts(part: 'head' | 'foot'): readonly BedVisualPart[] {
-  const legs = part === 'head' ? HEAD_LEGS : FOOT_LEGS;
-  const legZ = part === 'head' ? -13 / 32 : 13 / 32;
-  return [
-    { texture: BED_SHEET_KEY, center: [0, 6 / 16, 0], size: [1, 6 / 16, 1],
-      faces: part === 'head' ? HEAD_BODY : FOOT_BODY },
-    { texture: BED_SHEET_KEY, center: [-13 / 32, 3 / 32, legZ], size: [3 / 16, 3 / 16, 3 / 16], faces: legs[0]! },
-    { texture: BED_SHEET_KEY, center: [13 / 32, 3 / 32, legZ], size: [3 / 16, 3 / 16, 3 / 16], faces: legs[1]! },
-  ];
+  return part === 'head' ? BED_HEAD : BED_FOOT;
 }
 
 /** Full two-cell bed for inventory/held preview, centered on the origin. */
@@ -93,10 +109,9 @@ export interface SignVisualPart {
   readonly faces: Partial<Record<BedFaceDirection, BedFaceTexture>>;
 }
 
-// sign.png is 128x64, a 2x pack of the 64x32 ModelSign texture. Vanilla's
-// board is a 24x12x2 box at (0,0); the 2x14x2 post starts at (0,14).
-function signFace(u0: number, v0: number, u1: number, v1: number): BedFaceTexture {
-  return { uv: [u0 / 64, 1 - v1 / 32, u1 / 64, 1 - v0 / 32], rotation: 0 };
+// sign.png: 128×64, in 2× logical texels. The darker post grain runs vertically.
+function signFace(u0: number, v0: number, u1: number, v1: number, rotation: BedFaceTexture['rotation'] = 0): BedFaceTexture {
+  return { uv: [u0 / 64, 1 - v1 / 32, u1 / 64, 1 - v0 / 32], rotation };
 }
 
 const SIGN_BOARD: SignVisualPart['faces'] = {
@@ -114,36 +129,56 @@ const SIGN_POST: SignVisualPart['faces'] = {
   east: signFace(4, 16, 6, 30),
 };
 
-const SIGN_BOARD_SIZE = [1, 8 / 16, 2 / 16] as const;
-const SIGN_POST_SIZE = [2 / 16, 8 / 16, 2 / 16] as const;
+const SIGN_TRIM: SignVisualPart['faces'] = {
+  south: signFace(2, 16, 3.5, 30, 90),
+  up: signFace(2, 0, 26, 1), down: signFace(26, 1, 50, 2),
+  west: signFace(2, 14, 3, 16), east: signFace(4, 14, 5, 16),
+};
+const SIGN_CLEAT: SignVisualPart['faces'] = {
+  west: signFace(0, 16, 1, 24), east: signFace(4, 16, 5, 24),
+  up: signFace(2, 14, 4, 15), down: signFace(4, 15, 6, 16),
+};
 
-/**
- * Board stays inside the cell (14×8×2 px). Wall signs sit on the attached
- * face: local −Z is north, and `addSign` rotates so that is the wall.
- */
-export function signVisualParts(attachment: 'floor' | 'wall'): readonly SignVisualPart[] {
-  const board: SignVisualPart = {
-    texture: SIGN_SHEET_KEY,
-    center: attachment === 'wall'
-      ? [0, 8 / 16, -0.5 + SIGN_BOARD_SIZE[2] / 2]
-      : [0, 12 / 16, 0],
-    size: SIGN_BOARD_SIZE,
-    faces: SIGN_BOARD,
-  };
-  return attachment === 'wall' ? [board] : [board, {
-    texture: SIGN_SHEET_KEY,
-    center: [0, 4 / 16, 0],
-    size: SIGN_POST_SIZE,
-    faces: SIGN_POST,
+function buildSign(wall: boolean): readonly SignVisualPart[] {
+  const y = wall ? 8 : 12;
+  const z = wall ? -7 : 0;
+  // SignRenderer anchors all four lines to part zero's +Z face (90% × 72%).
+  // Raised rails begin outside that area. Rear cleats alone touch the wall.
+  const parts: SignVisualPart[] = [{
+    texture: SIGN_SHEET_KEY, center: [0, y / 16, z / 16], size: [1, 8 / 16, 1 / 16], faces: SIGN_BOARD,
   }];
+  for (const dy of [-3.5, 3.5]) parts.push({
+    texture: SIGN_SHEET_KEY, center: [0, (y + dy) / 16, (z + 0.75) / 16],
+    size: [15 / 16, 0.75 / 16, 0.5 / 16], faces: SIGN_TRIM,
+  });
+  if (wall) {
+    for (const x of [-6, 6]) parts.push({
+      texture: SIGN_SHEET_KEY, center: [x / 16, y / 16, -7.75 / 16],
+      size: [2 / 16, 6 / 16, 0.5 / 16], faces: SIGN_CLEAT,
+    });
+  } else {
+    parts.push({
+      texture: SIGN_SHEET_KEY, center: [0, 4.75 / 16, 0], size: [1.5 / 16, 6.5 / 16, 1 / 16], faces: SIGN_POST,
+    }, {
+      texture: SIGN_SHEET_KEY, center: [0, 0.75 / 16, 0], size: [2 / 16, 1.5 / 16, 2 / 16],
+      faces: { up: signFace(2, 14, 4, 16), south: signFace(2, 27, 4, 30), north: signFace(6, 27, 8, 30),
+        west: signFace(0, 27, 2, 30), east: signFace(4, 27, 6, 30) },
+    });
+  }
+  return parts;
+}
+
+const FLOOR_SIGN = buildSign(false);
+const WALL_SIGN = buildSign(true);
+
+export function signVisualParts(attachment: 'floor' | 'wall'): readonly SignVisualPart[] {
+  return attachment === 'wall' ? WALL_SIGN : FLOOR_SIGN;
 }
 import type {
   BlockAttachment,
   BlockDefinition,
   BlockRenderState,
-  DoorHinge,
   HorizontalFacing,
-  RailShape,
   StairShape,
 } from '../blocks';
 import { occupiedDoorFacing } from '../blocks';
@@ -229,20 +264,7 @@ export {
   stairLocalBoxes,
 } from '../world/blockGeometry';
 
-export type DoorFaceRole = 'outer' | 'inner' | 'edge';
 export type TextureUvRect = readonly [u0: number, v0: number, u1: number, v1: number];
-
-/**
- * Door face UVs in atlas-tile space (v=0 at image bottom, matching ChunkMesher).
- * Large faces use the full half-texture; hinge left/right mirrors U like vanilla
- * `door_*_left` / `door_*_right`. Edges use the 3-pixel thickness strip, not a
- * repeated full-cube UV.
- */
-export function doorFaceTextureUv(role: DoorFaceRole, hinge: DoorHinge = 'left'): TextureUvRect {
-  if (role === 'outer') return hinge === 'left' ? [0, 0, 1, 1] : [1, 0, 0, 1];
-  if (role === 'inner') return hinge === 'left' ? [1, 0, 0, 1] : [0, 0, 1, 1];
-  return [0, 0, 3 / 16, 1];
-}
 
 export function doorHalfTexture(
   half: BlockRenderState['half'],
@@ -270,7 +292,7 @@ const _scale = new THREE.Matrix4();
 /** Flame tilts away from the supporting wall. Positive used to pitch the flame into the wall. */
 export const TORCH_WALL_TILT = -0.40;
 /** Authored 2× torch texture regions, in atlas-tile space with v=0 at the image bottom. */
-export const TORCH_SIDE_UV = [14 / 32, 0, 18 / 32, 20 / 32] as const;
+export const TORCH_SIDE_UV = [14 / 32, 0, 18 / 32, 16 / 32] as const;
 export const TORCH_TOP_UV = [14 / 32, 16 / 32, 18 / 32, 20 / 32] as const;
 export const TORCH_BOTTOM_UV = [14 / 32, 0, 18 / 32, 4 / 32] as const;
 
@@ -390,16 +412,16 @@ function selectionBoxesFromLocal(x: number, y: number, z: number, boxes: readonl
   ));
 }
 
-/** Vanilla lantern.png UV in tile space (v=0 at image bottom). v is from the top. */
+/** Pixel rectangles within one animation frame, v measured from the top. */
 function lanternMcUv(u0: number, vTop: number, u1: number, vBottom: number): TextureUvRect {
   return [u0 / 16, 1 - vBottom / 16, u1 / 16, 1 - vTop / 16];
 }
 
-export const LANTERN_BODY_SIDE_UV = lanternMcUv(0, 2, 6, 9);
+export const LANTERN_BODY_SIDE_UV = lanternMcUv(0.5, 3, 5.5, 8);
 export const LANTERN_BODY_END_UV = lanternMcUv(0, 9, 6, 15);
 /** Backwards-compatible name for consumers that only need the body's U extent. */
 export const LANTERN_BODY_UV = LANTERN_BODY_END_UV;
-export const LANTERN_CAP_SIDE_UV = lanternMcUv(1, 1, 5, 3);
+export const LANTERN_CAP_SIDE_UV = lanternMcUv(1, 0, 5, 2);
 export const LANTERN_CAP_END_UV = lanternMcUv(1, 10, 5, 14);
 export const LANTERN_STANDING_HANGER_UV = lanternMcUv(11, 1, 14, 3);
 export const LANTERN_HANGING_HANGER_UV = lanternMcUv(11, 1, 14, 5);
@@ -409,8 +431,8 @@ export const CHAIN_PLANE_B_UV: TextureUvRect = [3 / 16, 0, 6 / 16, 1];
 
 export interface LanternMeshCuboid {
   readonly box: LocalBox;
-  readonly uvDown: TextureUvRect;
-  readonly uvUp: TextureUvRect;
+  readonly uvDown?: TextureUvRect;
+  readonly uvUp?: TextureUvRect;
   readonly uvSide: TextureUvRect;
 }
 
@@ -419,32 +441,61 @@ export interface LanternMeshPlane {
   readonly uv: TextureUvRect;
 }
 
-/**
- * lantern body and cap. These are deliberately independent
- * from the smaller collision/selection box in world/blockGeometry.
- */
+/** A recessed glass chamber between projecting iron rims. The cap carries the bail. */
 export function lanternMeshCuboids(state: BlockRenderState | undefined): readonly LanternMeshCuboid[] {
-  const hang = state?.attachment === 'ceiling';
-  const bodyY = hang ? 1 / 16 : 0;
-  const bodyTop = bodyY + 7 / 16;
-  const capTop = bodyTop + 2 / 16;
+  const y = state?.attachment === 'ceiling' ? 1 : 0;
+  const layer = (width: number, lo: number, hi: number): LocalBox => {
+    const edge = (16 - width) / 32;
+    return { minX: edge, minY: (y + lo) / 16, minZ: edge, maxX: 1 - edge, maxY: (y + hi) / 16, maxZ: 1 - edge };
+  };
   return [
     {
-      box: { minX: 5 / 16, minY: bodyY, minZ: 5 / 16, maxX: 11 / 16, maxY: bodyTop, maxZ: 11 / 16 },
+      box: layer(6, 0, 1),
       uvDown: LANTERN_BODY_END_UV,
       uvUp: LANTERN_BODY_END_UV,
-      uvSide: LANTERN_BODY_SIDE_UV,
+      uvSide: lanternMcUv(0, 8, 6, 9),
+    },
+    { box: layer(5, 1, 6), uvSide: LANTERN_BODY_SIDE_UV },
+    {
+      box: layer(6, 6, 7),
+      uvDown: LANTERN_BODY_END_UV,
+      uvUp: LANTERN_BODY_END_UV,
+      uvSide: lanternMcUv(0, 2, 6, 3),
     },
     {
-      box: { minX: 6 / 16, minY: bodyTop, minZ: 6 / 16, maxX: 10 / 16, maxY: capTop, maxZ: 10 / 16 },
-      uvDown: LANTERN_CAP_END_UV,
+      box: layer(4, 7, 9),
       uvUp: LANTERN_CAP_END_UV,
       uvSide: LANTERN_CAP_SIDE_UV,
     },
   ];
 }
 
-/** Crossed hanger / hanging-chain quads in cell-local space. */
+// Fold each link slightly around its middle. A flat link viewed edge-on
+// disappears entirely, leaving the two neighbouring links suspended in air.
+function linkPlanes(
+  uv: TextureUvRect, bottom: number, top: number, across: boolean,
+): LanternMeshPlane[] {
+  const point = (u: number, y: number): readonly [number, number, number] => {
+    const v = u * 0.42 + (u === 0 ? 0.5 : 0);
+    return across ? [(8 + u) / 16, y / 16, (8 + v) / 16] : [(8 - v) / 16, y / 16, (8 + u) / 16];
+  };
+  const mid = (uv[0] + uv[2]) / 2;
+  return [-1.5, 0].map((u) => ({
+    corners: [point(u, bottom), point(u + 1.5, bottom), point(u + 1.5, top), point(u, top)],
+    uv: [u < 0 ? uv[0] : mid, uv[1], u < 0 ? mid : uv[2], uv[3]],
+  }));
+}
+
+const HANGING_LINKS = [
+  ...linkPlanes(LANTERN_HANGING_HANGER_UV, 11, 15, true),
+  ...linkPlanes(LANTERN_HANGING_CHAIN_UV, 10, 16, false),
+];
+const CHAIN_LINKS = [
+  ...linkPlanes(CHAIN_PLANE_A_UV, 0, 16, true),
+  ...linkPlanes(CHAIN_PLANE_B_UV, 0, 16, false),
+];
+
+/** The hanging bail meets the chain above at exactly the same cross-section. */
 export function lanternHangerPlanes(state: BlockRenderState | undefined): readonly LanternMeshPlane[] {
   const hang = state?.attachment === 'ceiling';
   const mid = 8 / 16;
@@ -463,98 +514,18 @@ export function lanternHangerPlanes(state: BlockRenderState | undefined): readon
       },
     ];
   }
-  return [
-    {
-      corners: [[mid - half, 11 / 16, mid], [mid + half, 11 / 16, mid], [mid + half, 15 / 16, mid], [mid - half, 15 / 16, mid]],
-      uv: LANTERN_HANGING_HANGER_UV,
-    },
-    {
-      corners: [[mid, 10 / 16, mid - half], [mid, 10 / 16, mid + half], [mid, 1, mid + half], [mid, 1, mid - half]],
-      uv: LANTERN_HANGING_CHAIN_UV,
-    },
-  ];
+  return HANGING_LINKS;
 }
 
-export const RAIL_SURFACE_EPSILON = 1 / 16;
-
-export interface RailRenderQuad {
-  readonly corners: readonly (readonly [number, number, number])[];
-  readonly uv: TextureUvRect;
-  readonly texture: 'straight' | 'corner';
-}
-
-/**
- * Render-only rail surface. Collision and selection intentionally continue to
- * use railLocalBoxes; world meshes use one thin, double-sided plane per shape.
- */
-export function railRenderQuads(shape: RailShape): readonly RailRenderQuad[] {
-  const lo = RAIL_SURFACE_EPSILON;
-  const high = 1 + RAIL_SURFACE_EPSILON;
-  const ns = (southY: number, northY: number, texture: RailRenderQuad['texture'], uv: TextureUvRect): RailRenderQuad => ({
-    corners: [[0, southY, 1], [1, southY, 1], [1, northY, 0], [0, northY, 0]],
-    texture,
-    uv,
-  });
-  const ew = (westY: number, eastY: number): RailRenderQuad => ({
-    corners: [[0, westY, 0], [0, westY, 1], [1, eastY, 1], [1, eastY, 0]],
-    texture: 'straight',
-    uv: [0, 0, 1, 1],
-  });
-  switch (shape) {
-    case 'north_south': return [ns(lo, lo, 'straight', [0, 0, 1, 1])];
-    case 'east_west': return [ew(lo, lo)];
-    case 'ascending_north': return [ns(lo, high, 'straight', [0, 0, 1, 1])];
-    case 'ascending_south': return [ns(high, lo, 'straight', [0, 0, 1, 1])];
-    case 'ascending_east': return [ew(lo, high)];
-    case 'ascending_west': return [ew(high, lo)];
-    // rail_corner.png authors the L on image BOTTOM+RIGHT (PNG y increases down).
-    // addQuad identity: v0 = image bottom = world south, u1 = image right = world
-    // east, so identity UV is south_east. Geometry corners stay SW,SE,NE,NW.
-    case 'south_west': return [ns(lo, lo, 'corner', RAIL_CORNER_UV.south_west)];
-    case 'south_east': return [ns(lo, lo, 'corner', RAIL_CORNER_UV.south_east)];
-    case 'north_west': return [ns(lo, lo, 'corner', RAIL_CORNER_UV.north_west)];
-    case 'north_east': return [ns(lo, lo, 'corner', RAIL_CORNER_UV.north_east)];
-  }
-}
-
-/** Corner UVs in mesher space (v=0 at image bottom). Exported for tests. */
-export const RAIL_CORNER_UV = {
-  south_east: [0, 0, 1, 1],
-  south_west: [1, 0, 0, 1],
-  north_east: [0, 1, 1, 0],
-  north_west: [1, 1, 0, 0],
-} as const satisfies Record<'north_east' | 'north_west' | 'south_east' | 'south_west', TextureUvRect>;
+export { railRenderQuads, RAIL_SURFACE_EPSILON, RAIL_CORNER_UV, type RailRenderQuad } from './trackGeometry';
 
 export interface ChainMeshPlane {
   readonly corners: readonly (readonly [number, number, number])[];
   readonly uv: TextureUvRect;
 }
 
-/** Two vertical 3/16 planes, matching vanilla chain.json. */
 export function chainMeshPlanes(): readonly ChainMeshPlane[] {
-  const lo = 6.5 / 16;
-  const hi = 9.5 / 16;
-  const mid = 8 / 16;
-  return [
-    {
-      corners: [
-        [lo, 0, mid],
-        [hi, 0, mid],
-        [hi, 1, mid],
-        [lo, 1, mid],
-      ],
-      uv: CHAIN_PLANE_A_UV,
-    },
-    {
-      corners: [
-        [mid, 0, lo],
-        [mid, 0, hi],
-        [mid, 1, hi],
-        [mid, 1, lo],
-      ],
-      uv: CHAIN_PLANE_B_UV,
-    },
-  ];
+  return CHAIN_LINKS;
 }
 
 export function selectionBoxesForBlock(

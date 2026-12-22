@@ -178,26 +178,33 @@ describe('decorative blocks', () => {
   it('unwraps connected bed halves, end caps, underside, and four sheet-textured legs', () => {
     const foot = bedVisualParts('foot');
     const head = bedVisualParts('head');
-    expect(foot).toHaveLength(3);
-    expect(head).toHaveLength(3);
+    expect(foot).toHaveLength(4);
+    expect(head).toHaveLength(6);
     expect([...foot, ...head].every((piece) => piece.texture === 'entity/bed/white')).toBe(true);
-    expect(head[0]!.size).toEqual([1, 6 / 16, 1]);
-    expect(foot[0]!.size).toEqual([1, 6 / 16, 1]);
-    expect(head[0]!.faces.up?.uv).toEqual([1.5 / 16, 1 - 5.5 / 16, 5.5 / 16, 1 - 1.5 / 16]);
-    expect(foot[0]!.faces.up?.uv).toEqual([1.5 / 16, 1 - 11 / 16, 5.5 / 16, 1 - 7 / 16]);
-    expect(head[0]!.faces.north?.uv).toEqual([1.5 / 16, 1 - 1.5 / 16, 5.5 / 16, 1]);
-    expect(foot[0]!.faces.south?.uv).toEqual([5.5 / 16, 1 - 7 / 16, 9.5 / 16, 1 - 5.5 / 16]);
-    expect(head[0]!.faces.south).toBeUndefined();
-    expect(foot[0]!.faces.north).toBeUndefined();
-    expect(head[0]!.faces.down).toBeDefined();
-    expect(foot[0]!.faces.down).toBeDefined();
-    for (const leg of [...head.slice(1), ...foot.slice(1)]) {
+    expect(head[0]!.faces.north?.uv).toEqual([12 / 128, 1 - 4 / 128, 44 / 128, 1]);
+    expect(foot[0]!.faces.south?.uv).toEqual([44 / 128, 1 - 48 / 128, 76 / 128, 1 - 44 / 128]);
+    for (const i of [0, 1]) {
+      const north = head[i]!, south = foot[i]!;
+      expect(north.faces.south).toBeUndefined();
+      expect(south.faces.north).toBeUndefined();
+      expect(north.center[2] + north.size[2] / 2).toBe(0.5);
+      expect(south.center[2] - south.size[2] / 2).toBe(-0.5);
+      expect(north.size.slice(0, 2)).toEqual(south.size.slice(0, 2));
+      expect(north.center.slice(0, 2)).toEqual(south.center.slice(0, 2));
+    }
+    for (const half of [head, foot]) {
+      const frame = half[0]!, quilt = half[1]!;
+      expect(frame.faces.down).toBeDefined();
+      expect(frame.size[0]).toBeGreaterThan(quilt.size[0]);
+      expect(frame.center[1] + frame.size[1] / 2).toBe(quilt.center[1] - quilt.size[1] / 2);
+    }
+    const legs = [...head, ...foot].filter((part) => part.center[1] === part.size[1] / 2);
+    expect(legs.map(({ center }) => [center[0] * 16, center[2] * 16])).toEqual([[-6, -6], [6, -6], [-6, 6], [6, 6]]);
+    for (const leg of legs) {
       expect(leg.size).toEqual([3 / 16, 3 / 16, 3 / 16]);
       expect(leg.faces.down).toBeDefined();
       expect(leg.faces.up).toBeUndefined();
     }
-    expect(head[1]!.center[2]).toBe(-13 / 32);
-    expect(foot[1]!.center[2]).toBe(13 / 32);
   });
 
   it.each([0, Math.PI / 2, Math.PI, -Math.PI / 2])('places and removes both bed halves at yaw %f', (yaw) => {
