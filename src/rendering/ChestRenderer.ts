@@ -3,6 +3,7 @@ import { blockKey } from '../core/constants';
 import type { HorizontalFacing } from '../blocks';
 import type { VoxelWorld } from '../world/World';
 import { TextureAtlas } from './TextureAtlas';
+import { useCentroidUVs } from './TexturedCuboid';
 import {
   applySampledEntityLight,
   bindEntityLightReceiver,
@@ -15,7 +16,6 @@ import {
   chestLidAngle,
   chestYaw,
   createChestBodyGeometry,
-  createChestLatchGeometry,
   createChestLidGeometry,
   defaultChestFacing,
   stepChestOpenProgress,
@@ -36,26 +36,24 @@ interface ChestInstance {
   readonly key: string;
   readonly textureKey: string;
   readonly group: THREE.Group;
-  readonly lidPivot: THREE.Group;
+  readonly lidPivot: THREE.Mesh;
   targetOpen: number;
   progress: number;
 }
 
 export class ChestRenderer {
   readonly group = new THREE.Group();
-  private readonly bodyGeometry: THREE.BufferGeometry;
-  private readonly lidGeometry: THREE.BufferGeometry;
-  private readonly latchGeometry: THREE.BufferGeometry;
-  private readonly materials = new Map<string, THREE.MeshBasicMaterial>();
+  private readonly models = new Map<string, {
+    body: THREE.BufferGeometry;
+    lid: THREE.BufferGeometry;
+    material: THREE.MeshBasicMaterial;
+  }>();
   private readonly instances = new Map<string, ChestInstance>();
   private openKey?: string;
 
   constructor() {
     this.group.name = 'chests';
-    this.bodyGeometry = createChestBodyGeometry();
-    this.lidGeometry = createChestLidGeometry();
-    this.latchGeometry = createChestLatchGeometry();
-    this.materialFor(CHEST_TEXTURE_KEY);
+    this.modelFor(CHEST_TEXTURE_KEY);
   }
 
   setOpenTarget(key?: string): void {
@@ -122,18 +120,17 @@ export class ChestRenderer {
   dispose(): void {
     this.group.clear();
     this.instances.clear();
-    this.bodyGeometry.dispose();
-    this.lidGeometry.dispose();
-    this.latchGeometry.dispose();
-    for (const material of this.materials.values()) {
+    for (const { body, lid, material } of this.models.values()) {
+      body.dispose();
+      lid.dispose();
       material.map?.dispose();
       material.dispose();
     }
-    this.materials.clear();
+    this.models.clear();
   }
 
-  private materialFor(textureKey: string): THREE.MeshBasicMaterial {
-    const existing = this.materials.get(textureKey);
+  private modelFor(textureKey: string) {
+    const existing = this.models.get(textureKey);
     if (existing) return existing;
     const texture = typeof document === 'undefined'
       ? new THREE.Texture()
@@ -145,27 +142,29 @@ export class ChestRenderer {
     texture.wrapS = THREE.ClampToEdgeWrapping;
     texture.wrapT = THREE.ClampToEdgeWrapping;
     const material = createEntityMaterial({ map: texture });
+    useCentroidUVs(material);
     material.userData.chestEntityTexture = textureKey;
-    this.materials.set(textureKey, material);
-    return material;
+    const model = {
+      body: createChestBodyGeometry(textureKey),
+      lid: createChestLidGeometry(textureKey),
+      material,
+    };
+    this.models.set(textureKey, model);
+    return model;
   }
 
   private createInstance(key: string, textureKey: string): ChestInstance {
-    const material = this.materialFor(textureKey);
+    const model = this.modelFor(textureKey);
     const group = new THREE.Group();
     group.name = `chest:${key}`;
     group.userData.chestKey = key;
     group.userData.chestTextureKey = textureKey;
-    const body = new THREE.Mesh(this.bodyGeometry, material);
+    const body = new THREE.Mesh(model.body, model.material);
     body.position.set(-0.5, 0, -0.5);
     bindEntityLightReceiver(body);
-    const lidPivot = new THREE.Group();
+    const lidPivot = new THREE.Mesh(model.lid, model.material);
     lidPivot.position.set(CHEST_LID_PIVOT.x - 0.5, CHEST_LID_PIVOT.y, CHEST_LID_PIVOT.z - 0.5);
-    const lid = new THREE.Mesh(this.lidGeometry, material);
-    const latch = new THREE.Mesh(this.latchGeometry, material);
-    bindEntityLightReceiver(lid);
-    bindEntityLightReceiver(latch);
-    lidPivot.add(lid, latch);
+    bindEntityLightReceiver(lidPivot);
     group.add(body, lidPivot);
     return { key, textureKey, group, lidPivot, targetOpen: 0, progress: 0 };
   }

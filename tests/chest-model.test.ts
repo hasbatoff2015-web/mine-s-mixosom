@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BlockId, chestFacingFromYaw, doorFacingFromYaw, furnaceFacingFromYaw, getBlockDefinition } from '../src/blocks';
 import { CHUNK_SIZE, floorDiv, positiveMod } from '../src/core/constants';
@@ -5,6 +8,8 @@ import { itemHeldMeshKind, itemIconDescriptor } from '../src/items';
 import { ChunkMesher } from '../src/rendering/ChunkMesher';
 import {
   CHEST_TEXTURE_KEY,
+  EVENT_CHEST_TEXTURE_KEY,
+  PORTAL_CHEST_TEXTURE_KEY,
   chestGeometryHasCoplanarBodyLidOverlap,
   chestLatchWorldNormal,
   chestLidAngle,
@@ -84,8 +89,67 @@ describe('chest world model', () => {
     expect(chestGeometryHasCoplanarBodyLidOverlap()).toBe(false);
     const lid = createChestLidGeometry();
     expect(chestLidIncludesInteriorFace(lid)).toBe(true);
-    expect(lid.getIndex()?.count).toBe(36);
+    expect(lid.getIndex()!.count).toBeGreaterThan(36);
     lid.dispose();
+  });
+
+  it.each([
+    ['chest', CHEST_TEXTURE_KEY],
+    ['portal_chest', PORTAL_CHEST_TEXTURE_KEY],
+    ['event_chest', EVENT_CHEST_TEXTURE_KEY],
+  ])('shares the %s panels across held, preview and both world meshes', (id, textureKey) => {
+    const renderer = new ChestRenderer();
+    const cells = [{ x: 0, y: 0, z: 0, textureKey }, { x: 1, y: 0, z: 0, textureKey }];
+    renderer.sync(cells, 0);
+    const factory = new ItemVisualFactory();
+    const held = (factory.createItemModel(id).children[0] as THREE.Mesh).geometry;
+    expect(held.userData.textureKey).toBe(textureKey);
+    const root = renderer.group.children[0]!;
+    const parts = root.children as THREE.Mesh[];
+    expect(parts).toHaveLength(2);
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    for (const [index, mesh] of parts.entries()) {
+      expect(mesh.geometry).toBe((renderer.group.children[1]!.children[index] as THREE.Mesh).geometry);
+      const p = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i++) {
+        positions.push(p.getX(i) + mesh.position.x, p.getY(i) + mesh.position.y - 0.5, p.getZ(i) + mesh.position.z);
+      }
+      uvs.push(...mesh.geometry.getAttribute('uv').array);
+    }
+    expect(positions).toEqual(Array.from(held.getAttribute('position').array));
+    expect(uvs).toEqual(Array.from(held.getAttribute('uv').array));
+
+    // Every texel covered by each rectangular island must be painted, including trim.
+    const sheet = PNG.sync.read(readFileSync(`public/textures/${textureKey}.png`));
+    for (let i = 0; i < uvs.length; i += 8) {
+      const left = uvs[i]! * sheet.width, right = uvs[i + 4]! * sheet.width;
+      const top = (1 - uvs[i + 5]!) * sheet.height, bottom = (1 - uvs[i + 1]!) * sheet.height;
+      expect(right).toBeGreaterThan(left);
+      expect(bottom).toBeGreaterThan(top);
+      for (let x = left; x < right; x++) for (let y = top; y < bottom; y++) {
+        if (sheet.data[(y * sheet.width + x) * 4 + 3] !== 255) throw new Error(`${textureKey} empty at ${x},${y}`);
+      }
+    }
+
+    renderer.group.updateMatrixWorld(true);
+    const lidY = (x: number, z: number) => new THREE.Raycaster(
+      new THREE.Vector3(x / 16, 2, z / 16), new THREE.Vector3(0, -1, 0),
+    ).intersectObject(root)[0]!.point.y * 16;
+    const profile = [lidY(1.5, 1.5), lidY(2.5, 2.5), lidY(8, 8)];
+    if (id === 'chest') expect(profile).toEqual([12.5, 12.5, 14]);
+    if (id === 'portal_chest') expect(profile).toEqual([14, 14, 13]);
+    if (id === 'event_chest') expect(profile).toEqual([12, 13, 14]);
+
+    renderer.setOpenTarget('0,0,0');
+    renderer.sync(cells, 5);
+    renderer.group.updateMatrixWorld(true);
+    expect(lidY(8, 8)).toBeCloseTo(1.5);
+    const lid = parts[1]!;
+    const top = new THREE.Box3().setFromObject(lid).max.y;
+    expect(top).toBeCloseTo((9 + 15) / 16);
+    renderer.dispose();
+    factory.dispose();
   });
 
   it('interpolates lid progress without teleporting and keeps animation FPS-independent', () => {

@@ -128,7 +128,7 @@ function opaqueOnEdge(
 
 describe('torch authored face UVs', () => {
   it('keeps the long shaft strip on sides and square authored caps on top and bottom', () => {
-    expect(TORCH_SIDE_UV).toEqual([14 / 32, 0, 18 / 32, 20 / 32]);
+    expect(TORCH_SIDE_UV).toEqual([14 / 32, 0, 18 / 32, 16 / 32]);
     expect(TORCH_TOP_UV).toEqual([14 / 32, 16 / 32, 18 / 32, 20 / 32]);
     expect(TORCH_BOTTOM_UV).toEqual([14 / 32, 0, 18 / 32, 4 / 32]);
   });
@@ -147,14 +147,14 @@ describe('torch authored face UVs', () => {
         const atlas = { tile: () => ({ u0: 0, v0: 0, u1: 1, v1: 1 }) } as unknown as TextureAtlas;
         const meshed = new ChunkMesher(atlas, (x, y, z) => world.getBlockState(x, y, z)).build(chunk, world);
         const uv = meshed.cutout.getAttribute('uv');
-        expect(uv.count).toBe(24);
+        expect(uv.count).toBe(11 * 4);
         const vSpans: number[] = [];
         for (let vertex = 0; vertex < uv.count; vertex += 4) {
           const values = [uv.getY(vertex), uv.getY(vertex + 1), uv.getY(vertex + 2), uv.getY(vertex + 3)];
           vSpans.push(Math.max(...values) - Math.min(...values));
         }
-        expect(vSpans.filter((span) => Math.abs(span - 20 / 32) < 1e-6)).toHaveLength(4);
-        expect(vSpans.filter((span) => Math.abs(span - 4 / 32) < 1e-6)).toHaveLength(2);
+        expect(vSpans.filter((span) => Math.abs(span - 16 / 32) < 1e-6)).toHaveLength(4);
+        expect(vSpans.filter((span) => Math.abs(span - 4 / 32) < 1e-6)).toHaveLength(7);
         disposeMeshed(meshed);
       }
     }
@@ -165,34 +165,69 @@ describe('lantern authored model', () => {
   it('uses the authored body/cap cuboids and distinct standing/hanging hanger planes', () => {
     const standing = lanternMeshCuboids({ attachment: 'floor' });
     const hanging = lanternMeshCuboids({ attachment: 'ceiling' });
-    expect(standing).toHaveLength(2);
-    expect(standing[0]).toMatchObject({
-      box: { minY: 0, maxY: 7 / 16 },
-      uvDown: LANTERN_BODY_END_UV,
-      uvUp: LANTERN_BODY_END_UV,
-      uvSide: LANTERN_BODY_SIDE_UV,
-    });
-    expect(standing[1]?.box).toMatchObject({ minY: 7 / 16, maxY: 9 / 16 });
-    expect(hanging[0]?.box).toMatchObject({ minY: 1 / 16, maxY: 8 / 16 });
-    expect(hanging[1]?.box).toMatchObject({ minY: 8 / 16, maxY: 10 / 16 });
+    expect(standing[0]?.uvDown).toEqual(LANTERN_BODY_END_UV);
+    expect(standing[1]?.uvSide).toEqual(LANTERN_BODY_SIDE_UV);
+    for (const parts of [standing, hanging]) {
+      let y = parts === standing ? 0 : 1;
+      expect(parts.map(({ box }) => (box.maxX - box.minX) * 16)).toEqual([6, 5, 6, 4]);
+      for (const { box } of parts) {
+        expect(box.minY * 16).toBe(y);
+        y = box.maxY * 16;
+      }
+      expect(y).toBe(parts === standing ? 9 : 10);
+    }
     expect(Math.max(...lanternHangerPlanes({ attachment: 'floor' }).flatMap((plane) => plane.corners.map((corner) => corner[1])))).toBe(11 / 16);
     expect(Math.max(...lanternHangerPlanes({ attachment: 'ceiling' }).flatMap((plane) => plane.corners.map((corner) => corner[1])))).toBe(1);
   });
 });
 
 describe('render-only rail surfaces', () => {
-  it('covers all ten shapes with one thin plane and the curve texture on corners', () => {
+  it('keeps one sleeper sheet under raised rails with a bounded, cached mesh for all ten shapes', () => {
     for (const shape of RAIL_SHAPES) {
       const planes = railRenderQuads(shape);
-      expect(planes, shape).toHaveLength(1);
-      expect(planes[0]?.corners, shape).toHaveLength(4);
-      expect(planes[0]?.texture, shape).toBe(shape.includes('_') && !shape.startsWith('ascending_') && shape !== 'north_south' && shape !== 'east_west'
-        ? 'corner'
-        : 'straight');
+      const corner = shape in RAIL_CORNER_UV;
+      expect(railRenderQuads(shape), shape).toBe(planes);
+      expect(planes.length, shape).toBeLessThanOrEqual(corner ? 18 : 9);
+      expect(planes[0]!.texture, shape).toBe(corner ? 'corner' : 'straight');
       const ys = new Set(planes[0]!.corners.map((corner) => corner[1]));
       expect(ys.size, shape).toBe(shape.startsWith('ascending_') ? 2 : 1);
       expect(Math.min(...ys), shape).toBe(RAIL_SURFACE_EPSILON);
       if (shape.startsWith('ascending_')) expect(Math.max(...ys), shape).toBe(1 + RAIL_SURFACE_EPSILON);
+    }
+  });
+
+  it('matches both steel strips at every simulation endpoint, including the high end of each slope', async () => {
+    const { railEndDirections } = await import('../src/world/blockGeometry');
+    for (const shape of RAIL_SHAPES) {
+      const planes = railRenderQuads(shape);
+      const rails = planes.filter(quad => !quad.cap).slice(1);
+      for (const { dx, dy, dz } of railEndDirections(shape)) {
+        expect(planes.map(quad => quad.cap), shape).toContainEqual([dx, dy, dz]);
+        const edge = rails.flatMap(quad => quad.corners)
+          .filter(([x, , z]) => dx ? x === (1 + dx) / 2 : z === (1 + dz) / 2);
+        const profile = new Set(edge.map(([x, y, z]) => `${32 * (dx ? z : x)}:${32 * (y - dy)}`));
+        const expected = [4, 8, 24, 28].flatMap(px => [`${px}:1`, `${px}:4`]);
+        expect(profile, shape).toEqual(new Set(expected));
+      }
+    }
+  });
+
+  it('samples only opaque pixels of rail.png for the raised metal, with two strips on each end cap', () => {
+    const image = decodePngRgba(readFileSync(new URL('../public/textures/block/rail.png', import.meta.url)));
+    for (const shape of RAIL_SHAPES) {
+      const planes = railRenderQuads(shape);
+      for (let i = 1; i < planes.length; i++) {
+        const { texture, uv: [u0, v0, u1, v1] } = planes[i]!;
+        expect(texture, shape).toBe('straight');
+        const cap = planes[i]!.cap;
+        for (let y = Math.floor(v0 * 32); y < v1 * 32; y++) {
+          const row = [];
+          for (let x = Math.floor(u0 * 32); x < u1 * 32; x++) {
+            row.push(image.data[((31 - y) * 32 + x) * 4 + 3]! > 127 ? '#' : '.');
+          }
+          expect(row.join(''), shape).toBe(cap ? '####................####' : '#'.repeat(row.length));
+        }
+      }
     }
   });
 
@@ -220,7 +255,7 @@ describe('render-only rail surfaces', () => {
     expect(railRenderQuads('south_east')[0]?.uv).toEqual([0, 0, 1, 1]);
   });
 
-  it('meshes every stored shape as exactly one double-sided surface and selects the corner asset', () => {
+  it('meshes all stored shapes without duplicate vertices or reverse indices', () => {
     for (const shape of RAIL_SHAPES) {
       const world = new VoxelWorld(`rail-render-${shape}`);
       const chunk = world.getChunk(0, 0)!;
@@ -235,12 +270,40 @@ describe('render-only rail surfaces', () => {
         },
       } as unknown as TextureAtlas;
       const meshed = new ChunkMesher(atlas, (x, y, z) => world.getBlockState(x, y, z)).build(chunk, world);
-      expect(meshed.cutout.getAttribute('position').count, shape).toBe(8);
-      expect(textureKeys, shape).toContain(shape.includes('_') && !shape.startsWith('ascending_') && shape !== 'north_south' && shape !== 'east_west'
-        ? 'block/rail_corner'
-        : 'block/rail');
+      const quads = railRenderQuads(shape).length;
+      expect(meshed.cutout.getAttribute('position').count, shape).toBe(quads * 4);
+      expect(meshed.cutout.index?.count, shape).toBe(quads * 6);
+      expect(textureKeys, shape).toContain('block/rail');
+      expect(textureKeys.includes('block/rail_corner'), shape).toBe(shape in RAIL_CORNER_UV);
       disposeMeshed(meshed);
     }
+  });
+
+  it('culls only reciprocal caps at equal height, including the upper joint of a slope', () => {
+    const world = new VoxelWorld('rail-caps');
+    const chunk = world.getChunk(0, 0)!;
+    chunk.blocks.fill(BlockId.Air);
+    const atlas = { tile: () => ({ u0: 0, v0: 0, u1: 1, v1: 1 }) } as unknown as TextureAtlas;
+    const mesher = new ChunkMesher(atlas, (x, y, z) => world.getBlockState(x, y, z));
+    function count(): number {
+      const mesh = mesher.build(chunk, world);
+      const quads = mesh.cutout.getAttribute('position').count / 4;
+      disposeMeshed(mesh);
+      return quads;
+    }
+    writeBlock(world, 4, 40, 4, BlockId.Rail);
+    writeBlock(world, 5, 41, 4, BlockId.Rail);
+    writeBlock(world, 5, 41, 5, BlockId.Rail);
+    expect(count()).toBe(9 + 18 + 9 - 4); // slope → corner → straight
+
+    writeBlock(world, 4, 40, 4, BlockId.Air);
+    writeBlock(world, 4, 42, 4, BlockId.Rail);
+    expect(count()).toBe(9 + 18 + 9 - 2); // corner cannot rise to its west neighbour
+
+    writeBlock(world, 4, 42, 4, BlockId.Air);
+    writeBlock(world, 4, 41, 4, BlockId.Rail);
+    writeBlock(world, 5, 41, 3, BlockId.Rail);
+    expect(count()).toBe(4 * 9 - 4); // west branch ends at the side of north–south track
   });
 
   it('uses live neighbors for minecart topology after a branch is broken', () => {
