@@ -319,16 +319,25 @@ def cane():
     c = palette("41612e 598034 79a344 9fc850 c3da68 e5ee95")
     im = tile()
     d = ImageDraw.Draw(im)
-    for y, dx, h, tone in [(27, 15, 12, 1), (26, -13, 6, 2), (15, -15, 13, 2), (14, 10, 11, 1)]:
-        blade(d, 16, y, dx, h, c, tone, 4)
-    # Opaque guard texels on either side of the mesher's x=14..17 strip.
-    for x, tone in enumerate([1, 2, 4, 3, 2, 1], 13):
-        d.line([(x, 0), (x, 31)], c[tone])
-        for y in (13, 26):
-            for j, delta in enumerate([-1, 1, 0, -1]):
-                d.point((x, y + j - 1), c[tone + delta])
-    for x, y, h in [(16, 3, 6), (14, 18, 4), (17, 9, 2), (15, 22, 2)]:
-        d.line([(x, y), (x, y + h)], c[3 if x != 16 else 4])
+    # Each tile carries two individually shaded stalks. Leave both edge
+    # rows free of leaves and joints, including the two guard rows for mips.
+    for x, y, dx, h, tone in [
+        (9, 28, -9, 11, 1),
+        (9, 14, -9, 11, 2),
+        (9, 14, 7, 9, 1),
+        (22, 24, 9, 13, 2),
+        (22, 24, -9, 8, 1),
+        (22, 10, 8, 7, 2),
+    ]:
+        blade(d, x, y, dx, h, c, tone, 3)
+    for start, nodes in [(7, (13, 27)), (20, (9, 23))]:
+        for x, tone in enumerate([1, 3, 4, 3, 2], start):
+            d.line([(x, 0), (x, 31)], c[tone])
+            for y in nodes:
+                for j, delta in enumerate([-1, 1, 0, -1]):
+                    d.point((x, y + j - 1), c[tone + delta])
+    for x, y, h in [(10, 4, 5), (8, 18, 4), (23, 14, 3), (21, 3, 2)]:
+        d.line([(x, y), (x, y + h)], c[4 if x in (10, 23) else 2])
     save(im, "sugar_cane")
     im = tile()
     d = ImageDraw.Draw(im)

@@ -24,11 +24,20 @@ describe('farming chunk rendering', () => {
     const mesh = result.vegetation;
     expect(mesh.groups).toHaveLength(0);
     expect(result.opaque.getAttribute('position').count).toBe(0);
-    expect(result.faces).toBe(height * 18 + 3); // three exposed tips; no interior caps
+    expect(result.faces).toBe(height * 4); // original cross-plant triangle budget
     expect(mesh.index?.count).toBe(result.faces * 6);
     const pos = mesh.getAttribute('position');
     const uv = mesh.getAttribute('uv');
-    expect(pos.count).toBe(height * 36 + 12);
+    expect(pos.count).toBe(height * 8);
+    for (let i = 0; i < pos.count; i += 4) {
+      const indices = Array.from(mesh.index!.array.slice(i * 3, i * 3 + 12), index => index - i);
+      expect(indices).toEqual([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]);
+    }
+    // Distinct centres and a wide angle keep the second pair visible edge-on.
+    const dx = (i: number) => pos.getX(i + 1) - pos.getX(i);
+    const dz = (i: number) => pos.getZ(i + 1) - pos.getZ(i);
+    expect(Math.abs(dx(0) * dz(4) - dz(0) * dx(4))).toBeGreaterThan(0.8);
+    expect(pos.getZ(0) + pos.getZ(1)).not.toBe(pos.getZ(4) + pos.getZ(5));
     mesh.computeBoundingBox();
     expect(mesh.boundingBox!.min.y).toBe(63);
     expect(mesh.boundingBox!.max.y).toBe(63 + height);
@@ -36,18 +45,17 @@ describe('farming chunk rendering', () => {
     expect(mesh.boundingBox!.max.x).toBeLessThan(0);
     expect(mesh.boundingBox!.min.z).toBeGreaterThan(0);
     expect(mesh.boundingBox!.max.z).toBeLessThan(1);
-    // Each cell owns the two ends of its three square stalks. Distinct
-    // vertices on the same seam must have identical axes, U and light.
+    // Both planes must meet at the same positions, U and light on every seam.
     for (let y = 64; y < 63 + height; y++) {
       const sides: string[][] = [[], []];
       for (let i = 0; i < pos.count; i++) {
-        if (pos.getY(i) !== y || uv.getX(i) === 0 || uv.getX(i) === 1) continue;
+        if (pos.getY(i) !== y) continue;
         const v = uv.getY(i);
         const point = [pos.getX(i), pos.getZ(i), uv.getX(i),
           mesh.getAttribute('skyLight').getX(i), mesh.getAttribute('blockLight').getX(i)];
         sides[v]!.push(point.join(','));
       }
-      expect(new Set(sides[0]).size).toBe(12);
+      expect(new Set(sides[0]).size).toBe(4);
       expect(sides[0]!.sort()).toEqual(sides[1]!.sort());
     }
     expect(world.chunks.size).toBe(1);
@@ -68,7 +76,10 @@ describe('farming chunk rendering', () => {
       expect(chunk.meshSectionRange()).toMatchObject({ minSection: 3, maxSection: 4 });
       const lower = mesher.build(chunk, world, { minY: 48, maxY: 63 });
       const upper = mesher.build(chunk, world, { minY: 64, maxY: 79 });
-      expect([lower.faces, upper.faces]).toEqual(next === BlockId.Air ? [21, 0] : [18, 21]);
+      expect([lower.faces, upper.faces]).toEqual(next === BlockId.Air ? [4, 0] : [4, 4]);
+      const pos = lower.vegetation.getAttribute('position');
+      const heights = Array.from({ length: pos.count }, (_, i) => pos.getY(i)).filter(y => y > 63);
+      expect(heights.sort()).toEqual(next === BlockId.Air ? [63.875, 63.875, 64, 64] : [64, 64, 64, 64]);
       disposeMeshedChunk(lower);
       disposeMeshedChunk(upper);
     }

@@ -150,14 +150,12 @@ const resetBuffers = (buffers: GeometryBuffers): void => {
 export const VEGETATION_LIGHTING_NORMAL = [0, 1, 0] as const;
 
 const FARMLAND_HEIGHT = 15 / 16;
-// Cell-local units of 1/32. Stalk axes never depend on age, height or chunk.
-const CANE_STALKS = [
-  { x: 9, z: 12, dx: 8, dz: -6, tip: 27 },
-  { x: 22, z: 10, dx: 6, dz: 8, tip: 32 },
-  { x: 16, z: 22, dx: -10, dz: 2, tip: 29 },
+// Two pairs of stalks at different depths. Use exact binary fractions so
+// independently rebuilt sections agree at both ends of a vertical seam.
+const CANE_PLANES = [
+  { x0: 1 / 32, z0: 5 / 32, x1: 30 / 32, z1: 21 / 32, tip: 1 },
+  { x0: 7 / 32, z0: 30 / 32, x1: 29 / 32, z1: 6 / 32, tip: 28 / 32 },
 ] as const;
-const CANE_RING = [[-2, 2], [2, 2], [2, -2], [-2, -2]] as const;
-const CANE_CAP_UV: TextureUvRect = [14 / 32, 17 / 32, 18 / 32, 20 / 32];
 
 interface DoorMeshFace {
   readonly role: DoorFaceRole;
@@ -670,42 +668,17 @@ export class ChunkMesher {
     buffers: GeometryBuffers, texture: string, lighting: VertexLighting,
     x: number, y: number, z: number, top: boolean,
   ): number {
-    const tile = this.atlas.tile(texture);
-    const u0 = THREE.MathUtils.lerp(tile.u0, tile.u1, 14 / 32);
-    const u1 = THREE.MathUtils.lerp(tile.u0, tile.u1, 18 / 32);
-    const normal = VEGETATION_LIGHTING_NORMAL;
-    for (const stalk of CANE_STALKS) {
-      const cx = x + stalk.x / 32, cz = z + stalk.z / 32;
-      const end = top ? y + stalk.tip / 32 : y + 1;
-      // Mirror the opaque strip on adjacent sides to share all eight vertices.
+    for (const { x0, z0, x1, z1, tip } of CANE_PLANES) {
+      const end = y + (top ? tip : 1);
       const base = buffers.positions.length / 3;
-      for (let i = 0; i < 4; i += 1) {
-        const [ox, oz] = CANE_RING[i]!;
-        const px = cx + ox / 32, pz = cz + oz / 32;
-        for (let ring = 0; ring < 2; ring += 1) {
-          const height = ring === 0 ? y : end;
-          buffers.positions.push(px, height, pz);
-          buffers.normals.push(normal[0], normal[1], normal[2]);
-          buffers.uvs.push(i % 2 ? u1 : u0, ring === 0 ? tile.v0 : tile.v1);
-          this.pushSurfaceLighting(buffers, lighting, [px, height, pz], normal);
-        }
-        const a = base + 2 * i, b = base + 2 * ((i + 1) % 4);
-        buffers.indices.push(a, b, b + 1, a, b + 1, a + 1);
-      }
-      if (top) {
-        const cap = CANE_RING.map(([ox, oz]) => [cx + ox / 32, end, cz + oz / 32] as const);
-        this.addQuad(buffers, texture, cap, normal, lighting, CANE_CAP_UV);
-      }
-      // The central strip of this leaf card is buried inside the stalk.
-      const dx = stalk.dx / 32, dz = stalk.dz / 32;
-      const leaf = buffers.positions.length / 3;
       this.addQuad(buffers, texture, [
-        [cx - dx, y, cz - dz], [cx + dx, y, cz + dz],
-        [cx + dx, end, cz + dz], [cx - dx, end, cz - dz],
-      ], normal, lighting);
-      buffers.indices.push(leaf, leaf + 2, leaf + 1, leaf, leaf + 3, leaf + 2);
+        [x + x0, y, z + z0], [x + x1, y, z + z1],
+        [x + x1, end, z + z1], [x + x0, end, z + z0],
+      ], VEGETATION_LIGHTING_NORMAL, lighting);
+      // FrontSide material; reuse positions, UVs and the four light samples.
+      buffers.indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
-    return CANE_STALKS.length * (top ? 7 : 6);
+    return CANE_PLANES.length * 2;
   }
 
   private addAttachedStem(

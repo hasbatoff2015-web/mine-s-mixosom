@@ -57,12 +57,12 @@ it.each([['wheat', 8], ['carrots', 4], ['potatoes', 4]])('grows %s without movin
   }
 });
 
-it('wraps the cane tile vertically, protects the stem UVs and uses an independent item icon', () => {
+it('wraps two continuous stalks vertically and uses an independent cane item icon', () => {
   const { data, alpha } = plant('block/sugar_cane');
-  expect(data.subarray(0, 128)).toEqual(data.subarray(-128));
-  for (let y = 0; y < 32; y++) {
-    expect(alpha.subarray(y * 32 + 13, y * 32 + 19).every(a => a === 255)).toBe(true);
-  }
+  expect(data.subarray(0, 2 * 128)).toEqual(data.subarray(-2 * 128));
+  const stalks = Array.from({ length: 32 }, (_, x) => (x >= 7 && x < 12) || (x >= 20 && x < 25));
+  expect(Array.from(alpha.subarray(0, 32), Boolean)).toEqual(stalks);
+  expect(alpha.every((a, i) => !stalks[i % 32] || a === 255)).toBe(true);
   expect(plant('item/sugar_cane').alpha).not.toEqual(alpha);
 });
 
