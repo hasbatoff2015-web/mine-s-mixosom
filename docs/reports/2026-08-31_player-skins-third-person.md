@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add Minecraft-compatible modern Java 64×64 player appearance, a reusable articulated character renderer, skin-aware first-person arm, F5 first/back/front presentation camera with real world collision, animation/held item/light feedback, and a DEV QA path. Preserve 20 TPS gameplay authority and prepare clean future UI/server seams without merging the parallel UI/server branches.
+Add 64×64 modern Java 64×64 player appearance, a reusable articulated character renderer, skin-aware first-person arm, F5 first/back/front presentation camera with real world collision, animation/held item/light feedback, and a DEV QA path. Preserve 20 TPS gameplay authority and prepare clean future UI/server seams without merging the parallel UI/server branches.
 
 ## Result
 
@@ -30,7 +30,7 @@ The supplied archive contained 46 RGBA PNG files. All were 64×64; two filenames
 ## Changed files
 
 - Runtime: `src/core/Game.ts`, `src/input/InputManager.ts`, `src/main.ts`, `src/rendering/FirstPersonRenderer.ts`.
-- Appearance: `src/player/appearance/PlayerAppearance.ts`, `MinecraftSkin.ts`.
+- Appearance: `src/player/appearance/PlayerAppearance.ts`, `PlayerSkin.ts`.
 - Player rendering: `src/rendering/player/PlayerSkinGeometry.ts`, `PlayerVisual.ts`, `PlayerVisualAnimator.ts`, `ThirdPersonCamera.ts`.
 - DEV: `src/dev/PlayerQaHarness.ts`.
 - Assets: `public/textures/player/skins/*.png` (45), `public/textures/entity/player_uv_test.png`.
@@ -93,7 +93,7 @@ In-app browser at `http://localhost:4174/?qaPlayer=1`:
 - No production character selector UI by design; UI PR #22 conflict avoided.
 - No remote-player wire integration by design; current main lacks the inspected server branch stack.
 - Third-person camera/device comfort still needs real gameplay acceptance in tight caves, stairs/fences and landscape mobile.
-- Bow/item third-person transforms are Minecraft-like approximations, not pixel-exact Java renderer matrices.
+- Bow/item third-person transforms are approximations, not pixel-exact Java renderer matrices.
 - Full-suite baseline is not clean on this Windows runner; see Tests. Feature and adjacent classic combat gates are clean.
 
 ## Deferred

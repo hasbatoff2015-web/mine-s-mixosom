@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { decodePng } from '../scripts/import-soft-natural-textures-part9.mjs';
+import { PNG } from 'pngjs';
+const decodePng = PNG.sync.read;
 import { biomeGrassTint } from '../src/rendering/vegetationTint.ts';
 
 function darkEyes(image, x, y, width, height) {
@@ -20,24 +21,27 @@ function alpha(image) {
 }
 
 describe('chicken face and grass tone', () => {
-  it('puts both chicken eyes on the front face and keeps the old alpha', () => {
-    const current = decodePng(readFileSync('public/textures/entity/chicken.png'));
-    const before = decodePng(readFileSync('docs/artifacts/soft-natural-textures/part9-before/entity/chicken.png'));
+  it('puts both chicken eyes on the front face and checks cutout alpha', () => {
+    const current = decodePng(readFileSync('public/textures/entity/hen.png'));
     expect(current.width).toBe(128);
     expect(current.height).toBe(64);
-    expect(alpha(current).equals(alpha(before))).toBe(true);
-    expect(darkEyes(current, 6, 6, 8, 12)).toBeGreaterThanOrEqual(4);
-    expect(darkEyes(current, 0, 6, 6, 12)).toBe(0);
-    expect(darkEyes(current, 14, 6, 6, 12)).toBe(0);
+    expect(new Set(alpha(current))).toEqual(new Set([0, 255]));
+    expect(darkEyes(current, 10, 10, 12, 10)).toBeGreaterThanOrEqual(4);
+    expect(darkEyes(current, 0, 10, 10, 10)).toBe(0);
+    expect(darkEyes(current, 22, 10, 10, 10)).toBe(0);
   });
 
-  it('keeps grass size and alpha while applying the final natural-green tone', () => {
+  it('keeps grass-block alpha and applies the natural-green tone to a new tall-grass silhouette', () => {
     for (const name of ['grass_block_top.png', 'tall_grass.png', 'grass_block_side.png']) {
       const current = decodePng(readFileSync(`public/textures/block/${name}`));
       const before = decodePng(readFileSync(`docs/artifacts/soft-natural-textures/grass-tone-before/block/${name}`));
       expect(current.width, name).toBe(before.width);
       expect(current.height, name).toBe(before.height);
-      expect(alpha(current).equals(alpha(before)), name).toBe(true);
+      expect(alpha(current).equals(alpha(before)), name).toBe(name !== 'tall_grass.png');
+      if (name === 'tall_grass.png') {
+        expect(new Set(alpha(current))).toEqual(new Set([0, 255]));
+        expect(alpha(current).subarray(-32).includes(255)).toBe(true);
+      }
     }
     const top = decodePng(readFileSync('public/textures/block/grass_block_top.png'));
     const tall = decodePng(readFileSync('public/textures/block/tall_grass.png'));

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * Minecraft-like GUI face weights: keep albedo readable, only a light 3D cue.
+ * GUI face weights: keep albedo readable, only a light 3D cue.
  * Never goes near black (terrain-style 0.5 bottom would crush oak/birch icons).
  */
 export function specialIconFaceShade(nx: number, ny: number, nz: number): number {

@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { breakingStagePixels, BREAKING_STAGE_COUNT, BREAKING_STAGE_SIZE } from '../src/rendering/breakingOverlayPixels';
+import { breakingStagePixels, BREAKING_STAGE_COUNT, BREAKING_STAGE_SIZE } from '../src/rendering/breakingOverlayPixels.ts';
 
 function crc32(bytes) {
   let crc = ~0;

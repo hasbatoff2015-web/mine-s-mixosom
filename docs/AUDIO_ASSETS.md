@@ -55,24 +55,9 @@ npm run audio:import-pack
 
 Silent: Air, Water, Lava.
 
-## Minecraft Java 1.8 — local reference only
+## Rights and export
 
-Original Minecraft sounds are **not** production assets. Do not commit, push, or ship them.
-
-On a Windows machine with Minecraft Java installed, extract a comparison set with one command:
-
-```bash
-npm run audio:extract-reference
-```
-
-The script (`scripts/extract-minecraft-reference-sounds.mjs`):
-
-1. Finds `%APPDATA%\.minecraft\assets` (also Linux/macOS defaults, or `--assets`).
-2. Selects a 1.8 asset index (`1.8.json`, else the newest `1.8.x.json`).
-3. Resolves logical keys through that index’s SHA-1 object map (hashes are not stored in the repo).
-4. Copies friendly `.ogg` names into `.local/minecraft-reference-audio/` (gitignored).
-
-Cloud/Linux agents without a Minecraft install cannot run this step; that is expected. The AudioManager architecture does not depend on those files.
+See [the rights register](AUDIO_RIGHTS.md). Keep source attribution separate. Production exports suppress metadata and preserve gapless timing information.
 
 ## Not in this pass
 

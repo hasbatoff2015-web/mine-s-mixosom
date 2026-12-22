@@ -15,14 +15,6 @@ ENTITY = ROOT / "public" / "textures" / "entity"
 ITEM = ROOT / "public" / "textures" / "item"
 # Original supplied art. Names are stable; the script never looks up machine UUIDs.
 NETHER_SRC = ROOT / "assets" / "nether-src"
-# Older one-off sources used when those files are present. Not required for the five biome textures.
-LEGACY = Path("/home/ubuntu/.cursor/projects/workspace/assets")
-ORE = LEGACY / "60d87732-f20b-4ce6-8179-708ac12f47e4.png"
-CAP = LEGACY / "c1391751-dd25-43ad-bb72-b95a44e99aad.png"
-STEM = LEGACY / "a5433190-9b02-4db8-8e18-7b3fec1bab61.png"
-FLOWER = LEGACY / "d054c8ef-c008-41fb-bdc4-7b78e0eb6251.png"
-SHARD = LEGACY / "e718f4ce-2436-42c0-aab6-1285409bf958.png"
-
 # Supplied art is only resized onto the 32px atlas tile. Colors are not edited.
 SUPPLIED_TILES = (
     ("soul_sand.png", "soul_sand.png"),
@@ -224,36 +216,6 @@ def crop_bottom(w, h, pixels, fraction):
     return w, nh, out
 
 
-def box_down_rect(w: int, h: int, pixels: bytearray, dw: int, dh: int) -> bytearray:
-    out = bytearray(dw * dh * 4)
-    for y in range(dh):
-        y0 = y * h // dh
-        y1 = max(y0 + 1, (y + 1) * h // dh)
-        for x in range(dw):
-            x0 = x * w // dw
-            x1 = max(x0 + 1, (x + 1) * w // dw)
-            sr = sg = sb = sa = n = 0
-            for yy in range(y0, y1):
-                row = yy * w * 4
-                for xx in range(x0, x1):
-                    i = row + xx * 4
-                    a = pixels[i + 3]
-                    sr += pixels[i] * a
-                    sg += pixels[i + 1] * a
-                    sb += pixels[i + 2] * a
-                    sa += a
-                    n += 1
-            o = (y * dw + x) * 4
-            if sa == 0:
-                out[o:o + 4] = b"\x00\x00\x00\x00"
-            else:
-                out[o] = sr // sa
-                out[o + 1] = sg // sa
-                out[o + 2] = sb // sa
-                out[o + 3] = sa // n
-    return out
-
-
 def write_supplied_tile(src_name: str, dest_name: str) -> None:
     src = NETHER_SRC / src_name
     if not src.is_file():
@@ -266,36 +228,11 @@ def main() -> None:
     fire = read_png(BLOCK / "fire.png")
     write_png(BLOCK / "soul_fire.png", *recolor(*fire, (0, 40, 48), (0, 180, 190), (180, 255, 255)))
     write_png(BLOCK / "corrupted_fire.png", *recolor(*fire, (0, 32, 42), (0, 150, 162), (150, 255, 236)))
-    wither = NETHER_SRC / "wither_skeleton.png"
-    if not wither.is_file():
-        raise SystemExit(f"missing supplied texture {wither}")
-    ww, wh, wpixels = read_png(wither)
-    sheet = wpixels if (ww, wh) == (64, 32) else box_down_rect(ww, wh, wpixels, 64, 32)
-    write_png(ENTITY / "nether_skeleton.png", 64, 32, sheet)
+    # The current 64×32 sheet already has the in-game UV layout.
+    sheet = ROOT / "assets/texture-packs/soft-natural/part8/nether_skeleton.png"
+    (ENTITY / "nether_skeleton.png").write_bytes(sheet.read_bytes())
     for src_name, dest_name in SUPPLIED_TILES:
         write_supplied_tile(src_name, dest_name)
-
-    supplied = (
-        (ORE, BLOCK / "mythril_ore.png"),
-        (CAP, BLOCK / "nether_mushroom_cap.png"),
-        (STEM, BLOCK / "nether_mushroom_stem.png"),
-    )
-    for src, dest in supplied:
-        if not src.is_file():
-            continue
-        w, h, pixels = read_png(src)
-        write_png(dest, 32, 32, box_down(w, h, pixels, 32))
-
-    if FLOWER.is_file():
-        fw, fh, flower = read_png(FLOWER)
-        write_png(ITEM / "enchantment_flower.png", 32, 32, box_down(fw, fh, flower, 32))
-        write_png(BLOCK / "enchantment_flower.png", 32, 32, box_down(fw, fh, flower, 32))
-        rw, rh, root = crop_bottom(fw, fh, flower, 0.42)
-        write_png(BLOCK / "enchantment_flower_root.png", 32, 32, box_down(rw, rh, root, 32))
-
-    if SHARD.is_file():
-        sw, sh, shard = read_png(SHARD)
-        write_png(ITEM / "enchantment_shard.png", 32, 32, box_down(sw, sh, shard, 32))
 
     print("nether textures written")
 

@@ -223,14 +223,7 @@ export const ItemId = Object.freeze({
   TitaniumLeggings: 'titanium_leggings',
   TitaniumBoots: 'titanium_boots',
 
-  Painting03SunsetCat: 'painting_03_sunset_cat',
-  Painting06GoldenCat: 'painting_06_golden_cat',
-  Painting08Smirk: 'painting_08_smirk',
-  Painting13GucciCharacter: 'painting_13_gucci_character',
-  Painting17TrollSmile: 'painting_17_troll_smile',
   Painting18LynxRabbit: 'painting_18_lynx_rabbit',
-  Painting19BurningMask: 'painting_19_burning_mask',
-  Painting20TigerMusya: 'painting_20_tiger_musya',
   /** Operator-only wall. Not crafted, traded, or shown in the creative catalog. */
   AnnouncementBoard: 'announcement_board',
 } as const);

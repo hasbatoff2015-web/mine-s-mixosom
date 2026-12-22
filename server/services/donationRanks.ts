@@ -558,7 +558,7 @@ export class DonationRankService {
       row('invseeop', '/invseeop <игрок>', operator),
       row('nickcolor', '/nickcolor <цвет>', operator || nodes.has('nick.color')),
       row('pet-bee', '/spawnpet bee', operator || nodes.has('pet.bee')),
-      row('pet-creeper', '/spawnpet creeper', operator || nodes.has('pet.creeper')),
+      row('pet-creeper', '/spawnpet crystal', operator || nodes.has('pet.creeper')),
     ];
   }
 

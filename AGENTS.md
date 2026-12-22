@@ -8,7 +8,7 @@
 
 **Frontier Cubes** — браузерная voxel survival alpha на TypeScript и Three.js. Цель публикации — Яндекс Игры.
 
-Minecraft Java Edition 1.9 — **reference** для чисел и особенно PvP. Не цель полной копии, не копировать код/название/branded assets Minecraft.
+Сохраняй численные параметры PvP. Не копируй чужой код, брендинг и игровые ресурсы.
 
 ## Scope
 

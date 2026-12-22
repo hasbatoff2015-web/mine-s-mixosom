@@ -1,4 +1,4 @@
-# Minecraft Java 1.9 mob model reference
+# Mob model reference
 
 Этот файл фиксирует числа, использованные в alpha, и отделяет проверенные legacy-константы от осознанных приближений. Все координаты ниже заданы в model units (`16 units = 1 block`), углы — в радианах. Реализация находится в `src/entities/mobModels.ts`, преобразование координат — в `src/entities/LegacyModel.ts`.
 

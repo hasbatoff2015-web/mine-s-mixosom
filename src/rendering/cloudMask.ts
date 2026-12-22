@@ -27,7 +27,7 @@ const MACRO_WEIGHT = 0.7;
 const DETAIL_WEIGHT = 0.3;
 const FIELD_THRESHOLD = 0.598;
 const MIN_COMPONENT_AREA = 18;
-/** Above this, a painted blob is a bank, not one Minecraft-like cloud. */
+/** Above this, a painted blob is a bank, not one cloud. */
 const MAX_COMPONENT_WIDTH = 52;
 const MAX_COMPONENT_HEIGHT = 28;
 const SPLIT_DETAIL = 0.66;

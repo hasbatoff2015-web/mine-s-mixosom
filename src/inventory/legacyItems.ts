@@ -1,4 +1,11 @@
 const retiredPaintings = new Set([
+  'painting_03_sunset_cat',
+  'painting_06_golden_cat',
+  'painting_08_smirk',
+  'painting_13_gucci_character',
+  'painting_17_troll_smile',
+  'painting_19_burning_mask',
+  'painting_20_tiger_musya',
   'painting_01_villager_hmm',
   'painting_02_night_guardian',
   'painting_04_grass_cat',

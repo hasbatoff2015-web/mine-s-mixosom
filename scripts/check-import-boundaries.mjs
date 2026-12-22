@@ -30,12 +30,16 @@ function isThree(spec) {
   return spec === 'three' || spec.startsWith('three/');
 }
 
+// Keep client-only roots aligned with the compiler, and reject imports
+// of those same modules from both simulation and server code.
+const visualFiles = new Set(JSON.parse(readFileSync(join(ROOT, 'tsconfig.sim.json'), 'utf8')).exclude);
+function isEntityVisual(spec) {
+  const name = spec.split('/').pop().replace(/\.ts$/, '');
+  return visualFiles.has('src/entities/' + name + '.ts');
+}
+
 const simExclude = new Set([
-  'src/entities/ThreeEntityHost.ts',
-  'src/entities/mobModels.ts',
-  'src/entities/voxelVisuals.ts',
-  'src/entities/LegacyModel.ts',
-  'src/entities/megaZombieModel.ts',
+  ...visualFiles,
   'src/save/IdbWorldStore.ts',
   'src/save/SaveService.ts',
   'src/core/Game.ts',
@@ -98,7 +102,7 @@ for (const file of walk(join(ROOT, 'src')).concat(walk(join(ROOT, 'shared'))).co
       if (spec.includes('IdbWorldStore') || spec.includes('SaveService')) {
         errors.push(`${rel} (shared sim) imports browser persistence (${spec})`);
       }
-      if (spec.includes('ThreeEntityHost') || spec.includes('mobModels') || spec.includes('voxelVisuals') || spec.includes('LegacyModel')) {
+      if (isEntityVisual(spec)) {
         errors.push(`${rel} (shared sim) imports client entity visuals (${spec})`);
       }
       if (spec === 'ws' || spec.includes('node:fs') || spec.includes('fs/promises')) {
@@ -128,7 +132,7 @@ for (const file of walk(join(ROOT, 'src')).concat(walk(join(ROOT, 'shared'))).co
     for (const spec of specs) {
       if (isThree(spec)) errors.push(`${rel} (server) imports ${spec}`);
       if (spec.includes('/rendering/') || spec.includes('/src/ui/GameUI') || spec.includes('/src/core/Game')
-        || spec.includes('InputManager') || spec.includes('/Lifecycle') || spec.includes('ThreeEntityHost')
+        || spec.includes('InputManager') || spec.includes('/Lifecycle') || isEntityVisual(spec)
         || spec.includes('IdbWorldStore') || spec.includes('SaveService')) {
         errors.push(`${rel} (server) imports client module ${spec}`);
       }

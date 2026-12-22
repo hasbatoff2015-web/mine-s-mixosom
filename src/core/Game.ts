@@ -207,7 +207,7 @@ import {
 } from '../player/appearance/PlayerAppearance';
 import { PlayerSkinSelectorSession } from '../player/appearance/PlayerSkinSelector';
 import { STAGE1_MONETIZATION, commitSelectedSkinAppearance } from '../player/appearance/skinActionState';
-import { MinecraftSkinRegistry } from '../rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../rendering/player/PlayerSkin';
 import { PlayerAppearancePreview, PREVIEW_DRAG_RADIANS_PER_PIXEL } from '../rendering/player/PlayerAppearancePreview';
 import { RedstoneSystem, type SerializedRedstoneState } from '../redstone';
 import { FirstPersonRenderer, type FirstPersonFrameState } from '../rendering/FirstPersonRenderer';
@@ -807,7 +807,7 @@ export class Game {
   private itemIcons?: ItemIconRenderer;
   private arrowVisuals?: ArrowVisualFactory;
   private firstPerson?: FirstPersonRenderer;
-  private readonly playerSkins = new MinecraftSkinRegistry();
+  private readonly playerSkins = new PlayerSkinRegistry();
   private readonly playerSkinGeometries = new PlayerSkinGeometryCache();
   private readonly playerArmorMaterials = new PlayerArmorMaterialCache();
   private readonly playerArmorGeometries = new PlayerArmorGeometryCache();

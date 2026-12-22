@@ -10,10 +10,10 @@ import {
   type PlayerModelVariant,
 } from '../src/player/appearance/PlayerAppearance';
 import {
-  BUILTIN_MINECRAFT_SKINS,
-  MinecraftSkinRegistry,
-  validateMinecraftSkinDimensions,
-} from '../src/rendering/player/MinecraftSkin';
+  BUILTIN_PLAYER_SKINS,
+  PlayerSkinRegistry,
+  validatePlayerSkinDimensions,
+} from '../src/rendering/player/PlayerSkin';
 import { PRODUCTION_PLAYER_SKINS } from '../src/player/appearance/builtinSkins';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
 import {
@@ -52,7 +52,7 @@ function skinMesh(visual: PlayerVisual, part: PlayerSkinPart, layer: 'base' | 'o
 }
 
 function createVisual(appearance = DEFAULT_PLAYER_APPEARANCE) {
-  const registry = new MinecraftSkinRegistry();
+  const registry = new PlayerSkinRegistry();
   const geometries = new PlayerSkinGeometryCache();
   const items = new ItemVisualFactory();
   const visual = new PlayerVisual(registry, geometries, items, appearance);
@@ -70,19 +70,19 @@ function createVisual(appearance = DEFAULT_PLAYER_APPEARANCE) {
   };
 }
 
-describe('Minecraft-compatible player skins', () => {
+describe('64px player skins', () => {
   it('accepts modern 64x64 and rejects legacy or arbitrary dimensions', () => {
-    expect(validateMinecraftSkinDimensions(64, 64)).toEqual({ ok: true });
-    expect(validateMinecraftSkinDimensions(64, 32)).toMatchObject({ ok: false });
-    expect(validateMinecraftSkinDimensions(128, 128)).toMatchObject({ ok: false });
+    expect(validatePlayerSkinDimensions(64, 64)).toEqual({ ok: true });
+    expect(validatePlayerSkinDimensions(64, 32)).toMatchObject({ ok: false });
+    expect(validatePlayerSkinDimensions(128, 128)).toMatchObject({ ok: false });
   });
 
   it('ships every unique archive skin and the authored QA sheet under its registry path', () => {
     const folderCount = readdirSync('public/textures/player/skins').filter((name) => name.endsWith('.png')).length;
-    expect(BUILTIN_MINECRAFT_SKINS).toHaveLength(folderCount + 1);
+    expect(BUILTIN_PLAYER_SKINS).toHaveLength(folderCount + 1);
     expect(PRODUCTION_PLAYER_SKINS).toHaveLength(folderCount - 1);
-    expect(new Set(BUILTIN_MINECRAFT_SKINS.map((skin) => skin.id)).size).toBe(folderCount + 1);
-    for (const skin of BUILTIN_MINECRAFT_SKINS) {
+    expect(new Set(BUILTIN_PLAYER_SKINS.map((skin) => skin.id)).size).toBe(folderCount + 1);
+    for (const skin of BUILTIN_PLAYER_SKINS) {
       expect(
         Object.keys(PLAYER_SKIN_ASSETS).some((path) => path.endsWith(`/textures/${skin.texturePath}.png`)),
         skin.id,
@@ -104,7 +104,7 @@ describe('Minecraft-compatible player skins', () => {
   });
 
   it('configures nearest filtering and reuses one texture until its final reference is released', () => {
-    const registry = new MinecraftSkinRegistry();
+    const registry = new PlayerSkinRegistry();
     const first = registry.acquire(DEFAULT_PLAYER_APPEARANCE.skinId);
     const second = registry.acquire(DEFAULT_PLAYER_APPEARANCE.skinId);
     expect(first.texture).toBe(second.texture);
@@ -121,7 +121,7 @@ describe('Minecraft-compatible player skins', () => {
   });
 
   it('swaps appearance without recreating the world rig and releases old skin references', () => {
-    const registry = new MinecraftSkinRegistry();
+    const registry = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(registry, geometries, items, DEFAULT_PLAYER_APPEARANCE);
@@ -206,7 +206,7 @@ describe('Minecraft-compatible player skins', () => {
   });
 
   it('derives translucent outer policy from the acquired custom registry descriptor', () => {
-    const registry = new MinecraftSkinRegistry([]);
+    const registry = new PlayerSkinRegistry([]);
     registry.registerValidated({
       id: 'custom_translucent',
       texturePath: 'player/skins/astra_06',
@@ -304,7 +304,7 @@ describe('Minecraft-compatible player skins', () => {
   });
 
   it('leaves the separate first-person arm material path stable across appearance changes', () => {
-    const registry = new MinecraftSkinRegistry();
+    const registry = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const renderer = new FirstPersonRenderer(items, {
@@ -403,7 +403,7 @@ describe('Minecraft-compatible player skins', () => {
   });
 
   it('places feet at the root and keeps the canonical base model 1.8 blocks tall', () => {
-    const registry = new MinecraftSkinRegistry();
+    const registry = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(registry, geometries, items, DEFAULT_PLAYER_APPEARANCE);

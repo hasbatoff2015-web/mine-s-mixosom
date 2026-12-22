@@ -23,8 +23,8 @@ import {
   composeVanillaIdleFirstPersonRightHand,
   frontFacingMetrics,
   jomlRotationXYZQuaternion,
-  minecraftItemTransformToMatrix4,
-  minecraftRotationDegToQuaternion,
+  itemTransformToMatrix4,
+  itemRotationDegToQuaternion,
   projectGeneratedReferencePoints,
   transformUnitAxes,
   vanillaIdleRightHandStages,
@@ -133,7 +133,7 @@ describe('vanilla first-person matrix adapter', () => {
     expect(translationX).toBeCloseTo(0.070625, 10);
     expect(translationY).toBeCloseTo(0.2, 10);
 
-    const display = minecraftItemTransformToMatrix4(VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND);
+    const display = itemTransformToMatrix4(VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND);
     const origin = new THREE.Vector3().applyMatrix4(display);
     expect(origin.x).toBeCloseTo(translationX, 8);
     expect(origin.y).toBeCloseTo(translationY, 8);
@@ -149,7 +149,7 @@ describe('vanilla first-person matrix adapter', () => {
   });
 
   it('uses explicit Rx*Ry*Rz rather than relying on Three.js Euler order', () => {
-    const vanilla = minecraftRotationDegToQuaternion([0, -90, 25]);
+    const vanilla = itemRotationDegToQuaternion([0, -90, 25]);
     const threeXyz = new THREE.Quaternion().setFromEuler(new THREE.Euler(
       0,
       -90 * Math.PI / 180,
@@ -161,17 +161,17 @@ describe('vanilla first-person matrix adapter', () => {
     // ItemTransform uses qz*qy*qx = Rz*Ry*Rx, which maps +X differently.
     expect(vanilla.angleTo(threeXyz)).toBeLessThan(1e-6);
 
-    const laterMinecraft = new THREE.Matrix4()
+    const laterTransform = new THREE.Matrix4()
       .makeRotationZ(25 * Math.PI / 180)
       .multiply(new THREE.Matrix4().makeRotationY(-90 * Math.PI / 180));
     const vanillaX = new THREE.Vector3(1, 0, 0).applyQuaternion(vanilla);
-    const laterX = new THREE.Vector3(1, 0, 0).transformDirection(laterMinecraft);
+    const laterX = new THREE.Vector3(1, 0, 0).transformDirection(laterTransform);
     expect(vanillaX.y).toBeCloseTo(Math.sin(25 * Math.PI / 180), 8);
     expect(vanillaX.z).toBeCloseTo(Math.cos(25 * Math.PI / 180), 8);
     expect(laterX.distanceTo(vanillaX)).toBeGreaterThan(0.3);
 
     const displayOrigin = new THREE.Vector3().applyMatrix4(
-      minecraftItemTransformToMatrix4(VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND),
+      itemTransformToMatrix4(VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND),
     );
     expect(displayOrigin.length()).toBeGreaterThan(0.2);
   });
@@ -286,7 +286,7 @@ describe('FirstPersonRenderer idle matrix debug', () => {
 
 describe('1.9 vs 1.21.8 idle right-hand matrix', () => {
   it('matches JOML rotationXYZ to GlStateManager Rx*Ry*Rz for firstperson_righthand', () => {
-    const gl = minecraftRotationDegToQuaternion([0, -90, 25]);
+    const gl = itemRotationDegToQuaternion([0, -90, 25]);
     const joml = jomlRotationXYZQuaternion([0, -90, 25]);
     expect(gl.angleTo(joml)).toBeLessThan(1e-6);
   });
@@ -353,7 +353,7 @@ describe('iron_pickaxe silhouette landmarks vs F2 screenshot', () => {
   it('uses named 32×32 texels from the opaque silhouette, not AABB corners', () => {
     expect(REFERENCE_F2_IRON_PICKAXE.framebufferWidth).toBe(2048);
     expect(REFERENCE_F2_IRON_PICKAXE.framebufferHeight).toBe(1152);
-    expect(REFERENCE_F2_IRON_PICKAXE.minecraftVersion).toBe('1.21.8');
+    expect(REFERENCE_F2_IRON_PICKAXE.referenceVersion).toBe('1.21.8');
     expect(REFERENCE_F2_IRON_PICKAXE.playerFovSetting).toBe(70);
     expect(REFERENCE_F2_IRON_PICKAXE.handFovDegrees).toBe(70);
     expect(screenshotScreen01(1618, 688)).toEqual([

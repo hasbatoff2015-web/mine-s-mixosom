@@ -5,7 +5,7 @@ import { FIRST_PERSON_SPRITE_POSE, ITEMS, isSwordItem } from '../src/items';
 import { DEFAULT_PLAYER_APPEARANCE } from '../src/player/appearance/PlayerAppearance';
 import { FirstPersonRenderer, type FirstPersonFrameState } from '../src/rendering/FirstPersonRenderer';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual, type PlayerVisualFrameState } from '../src/rendering/player/PlayerVisual';
 import { PlayerVisualAnimator } from '../src/rendering/player/PlayerVisualAnimator';
@@ -54,7 +54,7 @@ const visualIdle: PlayerVisualFrameState = {
 };
 
 function createVisual() {
-  const skins = new MinecraftSkinRegistry();
+  const skins = new PlayerSkinRegistry();
   const geometries = new PlayerSkinGeometryCache();
   const items = new ItemVisualFactory();
   const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);

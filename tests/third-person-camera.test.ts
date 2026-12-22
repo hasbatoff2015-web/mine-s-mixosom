@@ -121,7 +121,7 @@ describe('third-person camera', () => {
     expect(captureReads).toBe(0);
   });
 
-  it('uses the Minecraft-like four block default when unobstructed', () => {
+  it('uses the four block default when unobstructed', () => {
     const distance = availableThirdPersonDistance(
       new THREE.Vector3(0, 1.6, 0),
       new THREE.Vector3(0, 0, 1),

@@ -74,7 +74,7 @@ describe('collectible painting explosion drops', () => {
   it('drops the exact held variant when the blast destroys the painting', () => {
     const voxels = world();
     voxels.setBlock(5, 40, 5, BlockId.Stone);
-    hang(voxels, 6, 40, 5, ItemId.Painting03SunsetCat);
+    hang(voxels, 6, 40, 5, ItemId.Painting18LynxRabbit);
     const gameplay = gameplayFor(voxels);
     const dropped: string[] = [];
     gameplay.events.on('itemDrop', (event) => {
@@ -84,26 +84,26 @@ describe('collectible painting explosion drops', () => {
     tick(gameplay, [creativePlayer()]);
     tick(gameplay, [creativePlayer()]);
     expect(voxels.getBlock(6, 40, 5, false)).toBe(BlockId.Air);
-    expect(paintingDrops(gameplay)).toEqual([{ itemId: ItemId.Painting03SunsetCat, count: 1 }]);
-    expect(dropped).toEqual([ItemId.Painting03SunsetCat]);
+    expect(paintingDrops(gameplay)).toEqual([{ itemId: ItemId.Painting18LynxRabbit, count: 1 }]);
+    expect(dropped).toEqual([ItemId.Painting18LynxRabbit]);
     expect(paintingDrops(gameplay).some((drop) => drop.itemId === 'collectible_painting')).toBe(false);
   });
 
   it('keeps a second variant instead of a generic painting', () => {
     const voxels = world();
     voxels.setBlock(5, 40, 5, BlockId.Stone);
-    hang(voxels, 6, 40, 5, ItemId.Painting20TigerMusya);
+    hang(voxels, 6, 40, 5, ItemId.Painting18LynxRabbit);
     const gameplay = gameplayFor(voxels);
     gameplay.explosions.enqueue({ x: 6.5, y: 40.5, z: 5.5, radius: 3, power: 8 });
     tick(gameplay);
     tick(gameplay);
-    expect(paintingDrops(gameplay)).toEqual([{ itemId: ItemId.Painting20TigerMusya, count: 1 }]);
+    expect(paintingDrops(gameplay)).toEqual([{ itemId: ItemId.Painting18LynxRabbit, count: 1 }]);
   });
 
   it('drops the painting once when only the support is destroyed', () => {
     const voxels = world();
     voxels.setBlock(5, 40, 5, BlockId.Stone);
-    hang(voxels, 6, 40, 5, ItemId.Painting13GucciCharacter);
+    hang(voxels, 6, 40, 5, ItemId.Painting18LynxRabbit);
     const gameplay = gameplayFor(voxels);
     gameplay.explosions.enqueue({ x: 5.5, y: 40.5, z: 5.5, radius: 0.8, power: 4 });
     tick(gameplay);
@@ -112,7 +112,7 @@ describe('collectible painting explosion drops', () => {
     expect(paintingDrops(gameplay)).toEqual([]);
     tick(gameplay);
     expect(voxels.getBlock(6, 40, 5, false)).toBe(BlockId.Air);
-    expect(paintingDrops(gameplay)).toEqual([{ itemId: ItemId.Painting13GucciCharacter, count: 1 }]);
+    expect(paintingDrops(gameplay)).toEqual([{ itemId: ItemId.Painting18LynxRabbit, count: 1 }]);
   });
 
   it('drops one item when the same blast destroys the support and the painting', () => {
@@ -133,7 +133,7 @@ describe('collectible painting explosion drops', () => {
   it('does not drop a painting the blast is not allowed to destroy', () => {
     const voxels = world();
     voxels.setBlock(5, 40, 5, BlockId.Stone);
-    hang(voxels, 6, 40, 5, ItemId.Painting06GoldenCat);
+    hang(voxels, 6, 40, 5, ItemId.Painting18LynxRabbit);
     const gameplay = gameplayFor(voxels);
     gameplay.explosions.enqueue({
       x: 6.5, y: 40.5, z: 5.5, radius: 3, power: 8,
@@ -142,7 +142,7 @@ describe('collectible painting explosion drops', () => {
     tick(gameplay);
     tick(gameplay);
     expect(voxels.getBlock(6, 40, 5, false)).toBe(BlockId.CollectiblePainting);
-    expect(voxels.getBlockState(6, 40, 5)?.paintingItemId).toBe(ItemId.Painting06GoldenCat);
+    expect(voxels.getBlockState(6, 40, 5)?.paintingItemId).toBe(ItemId.Painting18LynxRabbit);
     expect(paintingDrops(gameplay)).toEqual([]);
   });
 
@@ -164,10 +164,10 @@ describe('collectible painting explosion drops', () => {
 
   it('drops each destroyed painting once and never stacks past maxStack 1', () => {
     const voxels = world();
-    hang(voxels, 5, 40, 5, ItemId.Painting08Smirk, 'south');
-    hang(voxels, 7, 40, 5, ItemId.Painting13GucciCharacter, 'south');
-    hang(voxels, 5, 42, 5, ItemId.Painting19BurningMask, 'south');
-    hang(voxels, 8, 40, 5, ItemId.Painting19BurningMask, 'south');
+    hang(voxels, 5, 40, 5, ItemId.Painting18LynxRabbit, 'south');
+    hang(voxels, 7, 40, 5, ItemId.Painting18LynxRabbit, 'south');
+    hang(voxels, 5, 42, 5, ItemId.Painting18LynxRabbit, 'south');
+    hang(voxels, 8, 40, 5, ItemId.Painting18LynxRabbit, 'south');
     const gameplay = gameplayFor(voxels);
     gameplay.explosions.enqueue({ x: 6.5, y: 41, z: 5.5, radius: 4, power: 8 });
     gameplay.explosions.enqueue({ x: 6.5, y: 41, z: 5.5, radius: 4, power: 8 });
@@ -177,24 +177,24 @@ describe('collectible painting explosion drops', () => {
     expect(drops).toHaveLength(4);
     expect(drops.every((drop) => drop.count === 1)).toBe(true);
     expect(drops.map((drop) => drop.itemId).sort()).toEqual([
-      ItemId.Painting08Smirk,
-      ItemId.Painting13GucciCharacter,
-      ItemId.Painting19BurningMask,
-      ItemId.Painting19BurningMask,
+      ItemId.Painting18LynxRabbit,
+      ItemId.Painting18LynxRabbit,
+      ItemId.Painting18LynxRabbit,
+      ItemId.Painting18LynxRabbit,
     ].sort());
   });
 
   it('keeps the pre-mutation painting id after the world cell is cleared', () => {
     const voxels = world();
     voxels.setBlock(4, 40, 4, BlockId.Stone);
-    hang(voxels, 5, 40, 4, ItemId.Painting17TrollSmile);
+    hang(voxels, 5, 40, 4, ItemId.Painting18LynxRabbit);
     const result = resolveExplosion(voxels, { x: 5.5, y: 40.5, z: 4.5, radius: 2, power: 8 }, { random: () => 1 });
     const painting = result.destroyed.find((entry) => entry.previous === BlockId.CollectiblePainting);
-    expect(painting?.previousState?.paintingItemId).toBe(ItemId.Painting17TrollSmile);
+    expect(painting?.previousState?.paintingItemId).toBe(ItemId.Painting18LynxRabbit);
     voxels.applyBlockBatch(destroyedToMutations(result.destroyed));
     expect(voxels.getBlock(5, 40, 4, false)).toBe(BlockId.Air);
     expect(voxels.getBlockState(5, 40, 4)).toBeUndefined();
-    expect(painting?.previousState?.paintingItemId).toBe(ItemId.Painting17TrollSmile);
+    expect(painting?.previousState?.paintingItemId).toBe(ItemId.Painting18LynxRabbit);
   });
 
   it('uses the same previousState snapshot in the local explosion path', () => {

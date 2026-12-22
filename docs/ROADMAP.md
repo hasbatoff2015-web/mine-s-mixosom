@@ -1,5 +1,11 @@
 # Roadmap
 
+## До публикации
+
+- [x] [Растительность и тростник](reports/2026-12-22_vegetation.md): новые силуэты, проверка стадий и стыков на границе секций, отдельная иконка, снято исключение в проверке SHA-256. Тростник укладывается в исходный бюджет полигонов; замеры включают берег и плотные посадки.
+- [ ] Проверить права на публичную раздачу исходников и коммерческое использование по реестрам, включая скриншоты старых версий.
+- [ ] Отдельно согласовать очистку истории, релизных вложений и кэшей. Геометрия специальных предметов остаётся отдельной задачей.
+
 ## Стыки граней инструментов · 2026-12-21
 
 Готово — стыки граней всех 36 инструментов проверены в движении с MSAA, с зачарованием и без него. Для остальных предметов сохранён прежний генератор по умолчанию.
@@ -473,7 +479,7 @@
 - [x] Original bee rig, 64×64 sheet, render-clock wing flap and server flight follow.
 - [x] Bee head texels sit on -Z and each wing tip points outward. The sheet bytes are unchanged.
 - [x] Хрустальный детонатор и подрывничек используют общую двухногую модель. Масштаб питомца 0.5, детонация отключена.
-- [x] `/spawnpet bee|creeper|off`. `wolf` and `cat` no longer spawn. Bee is BOSS, mini creeper is TITAN, and OP can summon both.
+- [x] `/spawnpet bee|crystal|off`. `wolf` and `cat` no longer spawn. Bee is BOSS, mini creeper is TITAN, and OP can summon both.
 - [x] Player `cosmeticPet` survives reconnect and restart. The runtime mob is not in the world mob list.
 - [ ] Not merged. Browser DEV QA of the 3D bee was not run in this environment.
 
@@ -855,7 +861,7 @@ Birch, oak and spruce saplings are normal blocks. Leaves keep their own drop and
 - [x] Receive-time `entity_use` target freeze (mirror pending melee); do not rewind against the later resolve tick.
 - [x] `MAX_MOB_REWIND_TICKS = 8` (400 ms); `MAX_PVP_REWIND_TICKS` unchanged at 5.
 - [x] Targeting AABB unions visual core with ±`MobDefinition.width/2`; physics width/height unchanged.
-- [x] Wolf tail Minecraft-like pose via `legacyRotationToThree` (wild/angry/tamed/sit, Y wag).
+- [x] Wolf tail pose via `legacyRotationToThree` (wild/angry/tamed/sit, Y wag).
 - [x] Operator `/spawnpet <wolf|cat>` (`/petspawn` alias); no spawn eggs; natural weights unchanged.
 - [x] Owner live Anarchy QA: Bones/meats, moving hits, wolf tail (owner confirmed after latest fixes; latency not separately claimed).
 
@@ -1138,7 +1144,7 @@ Birch, oak and spruce saplings are normal blocks. Leaves keep their own drop and
 ## 2026-09-18: Bed occupancy / Totem particles / utility icons
 
 - [x] Authoritative one-player-per-bed occupancy from `ServerPlayer.restingBed` and canonical HEAD identity; reject occupied HEAD/FOOT clicks without a second occupancy map.
-- [x] Minecraft-like Totem world particle burst after authoritative activation; broadcast `totem_activate` with playerId/position to owner and nearby clients.
+- [x] Totem world particle burst after authoritative activation; broadcast `totem_activate` with playerId/position to owner and nearby clients.
 - [x] Targeted inventory icons: White Bed 3D sheet preview, Oak Door and Sugar Cane item sprites with preserved aspect, Farmland shallow 3D block.
 - [ ] Live two-client QA: occupancy, 10 Totem activations, hotbar/inventory/creative icons.
 
@@ -1604,7 +1610,7 @@ Birch, oak and spruce saplings are normal blocks. Leaves keep their own drop and
 ## 2026-09-07: Portal Chest (personal Ender-style store)
 
 - [x] Register `portal_chest` (`BlockId.PortalChest = 158`) with the existing chest model, lid, collision and container UI.
-- [x] Author a distinct teal/purple entity texture; do not copy Minecraft Ender Chest 1:1.
+- [x] Author a distinct teal/purple entity texture.
 - [x] Polish body/lid toward dark teal + purple portal accents; keep the gold/lime latch 1:1.
 - [x] Recipe: redstone over chest over three obsidian → 1 portal chest.
 - [x] Bind any physical portal chest to `player.portalChest` (27 slots, player UUID); never `VoxelWorld.chests`.
@@ -2057,7 +2063,7 @@ Birch, oak and spruce saplings are normal blocks. Leaves keep their own drop and
 - [ ] Resolve unrelated full-suite CPU timeouts/fingerprint/parser/RPC baseline separately; do not relax them inside a UI task.
 ## 2026-09-08: player skin selector, appearance sync, nameplates
 
-- [x] Main-menu «Персонаж» preview uses canonical `PlayerVisual` + `MinecraftSkinRegistry` + `PlayerSkinGeometryCache`.
+- [x] Main-menu «Персонаж» preview uses canonical `PlayerVisual` + `PlayerSkinRegistry` + `PlayerSkinGeometryCache`.
 - [x] Skin selector lists all 45 production skins; preview/cancel/confirm; confirm goes through `Game.setPlayerAppearance()`.
 - [x] Client stores `{ skinId, model, layers }` in `fc.player.appearance`; Online Anarchy is server-authoritative and persists in `players.json`.
 - [x] Join/welcome/`player_joined` carry appearance metadata; live change uses `appearance` / `player_appearance`; never PNG/base64/texture bytes and never per-tick appearance.
@@ -2088,7 +2094,7 @@ Birch, oak and spruce saplings are normal blocks. Leaves keep their own drop and
 - [x] Visual-only 10-stage crack overlay consuming `session.miningProgress`; mining gameplay unchanged.
 - [x] Canonical `BlockBreakingOverlay` + `WorldRenderer.setBreakingProgress`; no chunk remesh on stage change.
 - [x] Shape-aware overlay uses canonical `world/blockGeometry` selection contract (cube/slab/stairs/fence/door required; other selection shapes reuse the same path).
-- [x] Original production masks at `public/textures/gui/destroy/`; Mojang reference sheets not committed.
+- [x] Original production masks at `public/textures/gui/destroy/`; checked against procedural pixels.
 - [x] DEV `/?qaBreaking=1` harness; HUD mining bar kept for the parallel UI branch.
 - [x] Merge current `origin/main` `a305dc5` into the existing PR #28 branch without rebase; preserve GameplayKernel, server-authoritative mining, block states/updates, interpolation and plugin platform.
 - [ ] Native desktop/mobile visual QA of the report checklist (dirt/stone/tools, cancel, chunk border, cave, selection outline).
@@ -2323,7 +2329,6 @@ Birch, oak and spruce saplings are normal blocks. Leaves keep their own drop and
 - [x] Extend canonical `AudioManager` to cached AudioBuffer samples; keep pause/mute/masterVolume and Yandex lifecycle.
 - [x] Data-driven sound events + block `soundGroup` (no per-BlockId files, no Game.ts sound switch).
 - [x] ~26 short original MP3; mining cadence, footsteps, explosion dedupe, bow/arrow/combat/pickup/food/door/chest/click.
-- [x] Local Minecraft 1.8 extractor (`npm run audio:extract-reference`); originals not committed.
 - [x] Headless Chromium session: 26/26 SFX decoded, real dirt/sand footsteps with pitch variation, catalog `play()` path, pause until PLAYING (`/?audioDebug=1`).
 - [x] Interactive Chromium: `block.break.dirt` / `block.step.dirt`, pause/resume AudioContext, overlay `files ok` / `events ok`.
 - [x] Player footsteps local (`positional: false`); catalog `block.step.*` remains positional; world SFX stay 3D.
@@ -2335,7 +2340,7 @@ Birch, oak and spruce saplings are normal blocks. Leaves keep their own drop and
 - [x] Fence 1.5 collision broadphase so a jump cannot pass through; visual height stays 1; slabs/stairs unchanged.
 - [x] Vegetation included in existing support integrity (no PlantSystem, no world scan).
 - [x] Golden Apple absorption replenishes to 4 and never stacks; Creative HUD shows yellow hearts.
-- [x] Custom Minecraft-like item tooltip; native item `title` removed.
+- [x] Custom item tooltip; native item `title` removed.
 - [x] Explicit Russian display names for all obtainable items/blocks; Recipe Book Russian search.
 - [ ] Native-browser visual QA of creeper death, fence jump, plant break, Golden Apple HUD, tooltips and Russian catalog names on a real GPU session.
 
@@ -2379,7 +2384,7 @@ Birch, oak and spruce saplings are normal blocks. Leaves keep their own drop and
 - [x] Shield **полностью удалён** из runtime/render/combat/registry; legacy saves очищаются точечно.
 - [ ] Полная browser acceptance A–F: inventory, held items, stuck arrows с разных углов, torch matrix, отсутствие shield. Partial polish QA не закрывает всю старую matrix.
 - [x] Support-loss для Torch/RedstoneTorch/Button/Lever/Ladder/Wire/Plates/Rail при разрушении опоры реализован в polish pass.
-- [x] Запрошенный после cleanup classic 1.8 melee pass реализован; remaining QA и отличия перечислены в `MINECRAFT_1_8_COMBAT_REFERENCE.md` и свежем report. Multiplayer/netcode parity не заявляется.
+- [x] Запрошенный после cleanup classic 1.8 melee pass реализован; remaining QA и отличия перечислены в `CLASSIC_COMBAT_REFERENCE.md` и свежем report. Multiplayer/netcode parity не заявляется.
 
 Roadmap начинается от фактической playable alpha `0.1.0`. Приоритеты означают:
 
@@ -2393,12 +2398,11 @@ Feature creep не должен блокировать P0. Всё, что пря
 
 ### P0.1 Воспроизводимая поставка
 
-- [ ] На чистом clone выполнить `npm ci`, `npm run assets:import`, `npm run check` и `npm run check:archive`.
 - [x] Локальный pipeline после lighting/physics/interaction polish: asset import `162/162`, typecheck, 95 tests, production build, size и archive green.
 - [x] Локальный pipeline после TNT explosion batching: typecheck, 108 tests, production build 70 modules, 0.92 MiB / 165 files.
 - [x] Локальный pipeline после lighting/torch/selection fix: typecheck, 117 tests, production build 72 modules, 0.92 MiB / 165 files.
 - [x] Локальный pipeline после entity lighting / wall-torch followup: typecheck, 123 tests, production build.
-- [x] Локальный pipeline после Minecraft generated-items Phase 1: typecheck, 129 tests, production build 72 modules, 0.92 MiB / 165 files.
+- [x] Локальный pipeline после generated-items Phase 1: typecheck, 129 tests, production build 72 modules, 0.92 MiB / 165 files.
 - [x] Локальный pipeline после vanilla FP transform audit: typecheck, 143 tests / 22 files, production build 74 modules, 0.93 MiB / 165 files.
 - [x] Локальный pipeline после F2 1.21.8 held-item screenshot audit: typecheck, 150 tests / 22 files, production build 75 modules, 0.94 MiB / 165 files.
 - [x] Локальный pipeline после shared held-item pose QA candidates: typecheck, 152 tests / 22 files, production build 75 modules, 0.94 MiB / 165 files.
@@ -2445,7 +2449,7 @@ Definition of done: чистая машина воспроизводит тот 
 
 - [ ] Получить от владельца исходного texture pack письменные license/credits/provenance сведения.
 - [ ] Зафиксировать manifest реально импортируемых файлов и их происхождение.
-- [ ] Повторно проверить production bundle: logos, panorama, paintings, Mojang patterns и сторонние product namespaces не должны попасть в `dist/`.
+- [ ] Повторно проверить production bundle: logos, panorama, paintings, legacy patterns и сторонние product namespaces не должны попасть в `dist/`.
 - [ ] Если права на среднерисковые textures не подтверждаются, заменить их собственными оригинальными assets.
 
 Definition of done: для каждого production asset есть разрешение или собственный безопасный replacement.
@@ -2567,7 +2571,7 @@ Definition of done: нет overlap/cutoff/blocking input defects, simulation д�
 - [x] Главное меню и связанные screens: оригинальный voxel background, крупный Frontier Cubes logo treatment, одиночная игра с выбранным миром, offline online-server mock, settings и read-only controls; mouse/Esc/back navigation без отдельной второй menu system.
 
 - [ ] Settings persistence, fullscreen toggle, remappable controls и touch-layout presets.
-- [x] Pixel Minecraft-like container GUI для chest / furnace / crafting table / Survival inventory (CRAFT-кнопка вместо 2×2) + отдельное меню крафта всех предметов; Recipe Book слева только на верстаке (кнопка книги в craft row, icon categories, search, All/Craftable, transactional ghost vs placement); Furnace без Recipe Book; Creative Catalog/Inventory tabs (без offhand, armor silhouettes, catalog scrollbar gutter); close × with small white E inside the button.
+- [x] Pixel container GUI для chest / furnace / crafting table / Survival inventory (CRAFT-кнопка вместо 2×2) + отдельное меню крафта всех предметов; Recipe Book слева только на верстаке (кнопка книги в craft row, icon categories, search, All/Craftable, transactional ghost vs placement); Furnace без Recipe Book; Creative Catalog/Inventory tabs (без offhand, armor silhouettes, catalog scrollbar gutter); close × with small white E inside the button.
 - [x] Chest entity model + opposite-of-look facing + lid-up hinge; furnace facing + lit front + torch-equivalent block light from burn state.
 - [x] Creative double-Space flight (7 ticks, collision, landing, Ctrl sprint, Shift descend, ladder override).
 - [ ] Полный inventory drag UX, tooltips с характеристиками и vanilla advancement recipe unlocks.

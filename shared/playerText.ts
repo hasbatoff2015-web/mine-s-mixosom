@@ -22,7 +22,7 @@ export const playerText = {
   petCreeperDismiss: 'Отозвать хрустального подрывничка',
   petActive: 'Сейчас рядом.',
   petWorldCap: 'На сервере уже максимум декоративных питомцев.',
-  spawnpetUsage: 'Usage: /spawnpet <bee|creeper|off>',
+  spawnpetUsage: 'Usage: /spawnpet <bee|crystal|off>',
   gamemodeSet: (label: string) => `Режим игры: ${label}.`,
 } as const;
 

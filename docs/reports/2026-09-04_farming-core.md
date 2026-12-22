@@ -59,7 +59,7 @@ Hydration is binary. Existing Water cells at farmland Y or Y+1 hydrate Chebyshev
 
 ## Hoes, food, and recipes
 
-Hoe durability: Wood 59, Stone 131, Iron 250, Gold 32, Diamond 1561. Minecraft-like two-material/two-stick shaped recipes support the project's mirrored semantics.
+Hoe durability: Wood 59, Stone 131, Iron 250, Gold 32, Diamond 1561. two-material/two-stick shaped recipes support the project's mirrored semantics.
 
 Food values: Carrot 3/3.6, Potato 1/0.6, Baked Potato 5/6.0, Melon Slice 2/1.2, Bread 5/6.0, Pumpkin Pie 8/4.8 (hunger/saturation). All use the existing food-use and animation path.
 

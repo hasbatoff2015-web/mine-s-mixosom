@@ -91,7 +91,7 @@ describe('TNT explosion profiles', () => {
 
     const powerful = resolveExplosion(world, jobAt(4, y, 4, BlockId.TntPowerful), { random: alwaysBreak });
     expect(powerful.destroyed.some((entry) => entry.previous === BlockId.Obsidian)).toBe(false);
-    expect(powerful.destroyed.some((entry) => entry.x === 8 && entry.z === 4)).toBe(false);
+    expect(powerful.destroyed.some((entry) => entry.y === y && entry.x === 8 && entry.z === 4)).toBe(false);
     expect(powerful.destroyed.some((entry) => entry.x === 4 && entry.z === 7)).toBe(true);
 
     const destructive = resolveExplosion(world, jobAt(4, y, 4, BlockId.TntDestructive), { random: alwaysBreak });

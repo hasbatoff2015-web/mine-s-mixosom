@@ -11,7 +11,7 @@ export interface ArmorHudState {
   readonly icons: readonly ArmorHudIcon[];
 }
 
-/** 10 Minecraft-like armor icons from a clamped 0–20 point total. */
+/** 10 armor icons from a clamped 0–20 point total. */
 export function armorHudIcons(points: number): ArmorHudState {
   const armor = clamp(Number.isFinite(points) ? points : 0, 0, MAX_ARMOR_POINTS);
   const icons: ArmorHudIcon[] = [];

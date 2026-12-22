@@ -24,7 +24,7 @@ import {
   invisibilityWorldParticleOpacity,
 } from '../src/rendering/InvisibilityWorldParticles';
 import { POTION_PARTICLE_MAX_OPACITY, POTION_SWIRL_FRAMES, potionSwirlUv } from '../src/rendering/potionParticles';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual, type PlayerVisualFrameState } from '../src/rendering/player/PlayerVisual';
 
@@ -47,7 +47,7 @@ function createVisual(): {
   visual: PlayerVisual;
   dispose: () => void;
 } {
-  const skins = new MinecraftSkinRegistry();
+  const skins = new PlayerSkinRegistry();
   const geometries = new PlayerSkinGeometryCache();
   const items = new ItemVisualFactory();
   const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);

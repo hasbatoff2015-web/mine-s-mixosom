@@ -11,7 +11,7 @@ import { Inventory, createItemStack } from '../src/inventory';
 import { PlayerController } from '../src/player';
 import { FirstPersonRenderer, type FirstPersonFrameState } from '../src/rendering/FirstPersonRenderer';
 import { DEFAULT_PLAYER_APPEARANCE } from '../src/player/appearance/PlayerAppearance';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual } from '../src/rendering/player/PlayerVisual';
 import { SWORD_BLOCKING_TRANSITION_SECONDS, THIRD_PERSON_SWORD_BLOCKING_ARM } from '../src/rendering/player/swordBlockingVisual';
@@ -91,7 +91,7 @@ function gameFixture(itemId = 'diamond_sword') {
     summary: { mode: 'survival' }, miningProgress: 0,
     minecarts: { raycast: () => undefined }, farming: { tick: () => undefined },
     worldRenderer: { setTarget: vi.fn() } };
-  Object.assign(game, { session, input: controls, audio: { playTone: vi.fn(), play: vi.fn(), playAt: vi.fn(), playBlock: vi.fn() }, firstPerson: { swing, setHeldItems: vi.fn() } });
+  Object.assign(game, { session, input: controls, audio: { setInWater: vi.fn(), playTone: vi.fn(), play: vi.fn(), playAt: vi.fn(), playBlock: vi.fn() }, firstPerson: { swing, setHeldItems: vi.fn() } });
   return { game, session, controls, swing, mob };
 }
 
@@ -253,7 +253,7 @@ describe('movement and presentation', () => {
 
   it('Anarchy tickOnline sets combat.swordBlocking so first- and third-person transforms leave idle', () => {
     const { game, session, controls } = gameFixture();
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);

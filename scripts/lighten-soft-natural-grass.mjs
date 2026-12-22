@@ -3,7 +3,8 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { decodePng } from './import-soft-natural-textures-part9.mjs';
+import { PNG } from 'pngjs';
+const decodePng = PNG.sync.read;
 import { encodeRgbaPng } from './png-rgba.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');

@@ -12,7 +12,6 @@ import {
   selectionBoxesForBlock,
   type OrientedSelectionBox,
 } from './specialBlockGeometry';
-import { TextureAtlas } from './TextureAtlas';
 import { breakingStagePixels, BREAKING_STAGE_COUNT, BREAKING_STAGE_SIZE } from './breakingOverlayPixels';
 import { composeWorldLight, worldDaylightUniform } from './worldLighting';
 
@@ -36,7 +35,7 @@ export interface BreakingOverlaySnapshot {
 }
 
 /**
- * Minecraft Java mapping:
+ * mapping:
  * progress in (0, 1) → floor(progress * 10) clamped to 0..9.
  * progress <= 0 or >= 1 → overlay hidden (not yet mining / already broken).
  */
@@ -151,38 +150,10 @@ function createStageTexture(stage: number): THREE.DataTexture {
   texture.wrapT = THREE.ClampToEdgeWrapping;
   texture.flipY = true;
   texture.needsUpdate = true;
-  if (typeof document !== 'undefined') {
-    const image = new Image();
-    image.decoding = 'async';
-    image.onload = () => {
-      const loaded = new THREE.Texture(image);
-      loaded.colorSpace = THREE.SRGBColorSpace;
-      loaded.magFilter = THREE.NearestFilter;
-      loaded.minFilter = THREE.NearestFilter;
-      loaded.generateMipmaps = false;
-      loaded.wrapS = THREE.ClampToEdgeWrapping;
-      loaded.wrapT = THREE.ClampToEdgeWrapping;
-      loaded.flipY = true;
-      loaded.needsUpdate = true;
-      replaceStageTexture(stage, loaded);
-    };
-    image.onerror = () => {
-      // Keep the original procedural mask. Production must not require a missing file.
-    };
-    image.src = TextureAtlas.url(breakingTextureKey(stage));
-  }
   return texture;
 }
 
 let stageTextures: THREE.Texture[] | undefined;
-const textureListeners = new Set<(stage: number, texture: THREE.Texture) => void>();
-
-function replaceStageTexture(stage: number, texture: THREE.Texture): void {
-  const pack = breakingStageTextures();
-  pack[stage] = texture;
-  for (const listener of textureListeners) listener(stage, texture);
-}
-
 export function breakingStageTextures(): THREE.Texture[] {
   if (!stageTextures) {
     stageTextures = Array.from({ length: BREAKING_STAGE_COUNT }, (_, stage) => createStageTexture(stage));
@@ -227,12 +198,6 @@ export class BlockBreakingOverlay {
   private targetZ = Number.NaN;
   private targetBlock = BlockId.Air;
   private disposed = false;
-  private readonly onTexture = (stage: number, texture: THREE.Texture): void => {
-    if (this.disposed || this.stage !== stage) return;
-    this.material.map = texture;
-    this.material.needsUpdate = true;
-  };
-
   constructor(
     private readonly world: VoxelWorld,
     private readonly resolveState: BlockRenderStateResolver = () => undefined,
@@ -246,7 +211,6 @@ export class BlockBreakingOverlay {
     this.mesh.matrixAutoUpdate = false;
     this.mesh.frustumCulled = true;
     this.group.add(this.mesh);
-    textureListeners.add(this.onTexture);
   }
 
   setProgress(hit?: VoxelHit, progress = 0): void {
@@ -326,7 +290,6 @@ export class BlockBreakingOverlay {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    textureListeners.delete(this.onTexture);
     this.hide();
     this.group.remove(this.mesh);
     this.material.dispose();

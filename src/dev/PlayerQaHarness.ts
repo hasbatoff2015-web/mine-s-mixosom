@@ -7,9 +7,9 @@ import {
   type PlayerSkinLayers,
 } from '../player/appearance/PlayerAppearance';
 import {
-  BUILTIN_MINECRAFT_SKINS,
-  MinecraftSkinRegistry,
-} from '../rendering/player/MinecraftSkin';
+  BUILTIN_PLAYER_SKINS,
+  PlayerSkinRegistry,
+} from '../rendering/player/PlayerSkin';
 import { FirstPersonRenderer, type FirstPersonFrameState } from '../rendering/FirstPersonRenderer';
 import { ItemVisualFactory } from '../rendering/ItemVisualFactory';
 import { TextureAtlas } from '../rendering/TextureAtlas';
@@ -92,7 +92,7 @@ export async function startPlayerQaHarness(canvas: HTMLCanvasElement, uiRoot: HT
   const atlas = await TextureAtlas.create(Math.min(renderer.capabilities.getMaxAnisotropy(), 8));
   const items = new ItemVisualFactory({ atlas });
   await items.preload();
-  const skins = new MinecraftSkinRegistry();
+  const skins = new PlayerSkinRegistry();
   const geometries = new PlayerSkinGeometryCache();
   const armorMaterials = new PlayerArmorMaterialCache();
   const armorGeometries = new PlayerArmorGeometryCache();
@@ -140,7 +140,7 @@ export async function startPlayerQaHarness(canvas: HTMLCanvasElement, uiRoot: HT
   uiRoot.innerHTML = `<div id="player-qa" style="position:fixed;left:12px;top:12px;z-index:20;width:min(470px,calc(100vw - 24px));padding:12px;background:#10151de8;color:#fff;font:12px/1.35 monospace;pointer-events:auto;border:1px solid #ffffff35">
     <strong>PLAYER QA · 64×64 / Classic + Slim / shared held items</strong>
     <div style="display:grid;grid-template-columns:90px 1fr;gap:6px;margin-top:10px;align-items:center">
-      <label for="qa-skin">skin</label><select id="qa-skin">${BUILTIN_MINECRAFT_SKINS.map((skin) => `<option value="${skin.id}"${skin.id === appearance.skinId ? ' selected' : ''}>${skin.id} · ${skin.defaultModel}</option>`).join('')}</select>
+      <label for="qa-skin">skin</label><select id="qa-skin">${BUILTIN_PLAYER_SKINS.map((skin) => `<option value="${skin.id}"${skin.id === appearance.skinId ? ' selected' : ''}>${skin.id} · ${skin.defaultModel}</option>`).join('')}</select>
       <label for="qa-model">model</label><select id="qa-model"><option>classic</option><option>slim</option></select>
       <label for="qa-pose">pose</label><select id="qa-pose">${(['idle', 'walk', 'sprint', 'sneak', 'jump', 'attack', 'mining', 'bow', 'block', 'eat'] as QaPose[]).map((name) => `<option>${name}</option>`).join('')}</select>
       <label for="qa-held">held</label><select id="qa-held">${Object.entries(QA_ITEMS).map(([name, id]) => `<option value="${id}">${name}</option>`).join('')}</select>
@@ -185,7 +185,7 @@ export async function startPlayerQaHarness(canvas: HTMLCanvasElement, uiRoot: HT
     firstPerson.setAppearance(appearance);
   };
   skinSelect.addEventListener('change', () => {
-    const descriptor = BUILTIN_MINECRAFT_SKINS.find((skin) => skin.id === skinSelect.value);
+    const descriptor = BUILTIN_PLAYER_SKINS.find((skin) => skin.id === skinSelect.value);
     modelSelect.value = descriptor?.defaultModel ?? 'classic';
     applyAppearance();
   });

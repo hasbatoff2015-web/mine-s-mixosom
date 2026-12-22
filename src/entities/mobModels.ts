@@ -32,11 +32,10 @@ export const MOB_MODEL_DESCRIPTORS: Readonly<Record<MobKind, MobModelDescriptor>
   sheep: Object.freeze({ kind: 'sheep', texturePath: 'entity/sheep', logicalTextureSize: [64, 32] as const, overlayTexturePaths: Object.freeze(['entity/sheep_fur']) }),
   wolf: Object.freeze({
     kind: 'wolf',
-    texturePath: 'entity/wolf/wolf',
+    texturePath: 'entity/wolf/snowy',
     logicalTextureSize: [64, 32] as const,
     overlayTexturePaths: Object.freeze([
       'entity/wolf/wolf_collar',
-      'entity/wolf/snowy',
       'entity/wolf/snowy_tame',
       'entity/wolf/ginger',
       'entity/wolf/ginger_tame',
@@ -46,7 +45,7 @@ export const MOB_MODEL_DESCRIPTORS: Readonly<Record<MobKind, MobModelDescriptor>
     kind: 'cat',
     texturePath: 'entity/cat/black',
     logicalTextureSize: [64, 32] as const,
-    overlayTexturePaths: Object.freeze(['entity/cat/red', 'entity/cat/siamese', 'entity/cat/ocelot']),
+    overlayTexturePaths: Object.freeze(['entity/cat/red', 'entity/cat/siamese']),
   }),
   zombie: Object.freeze({ kind: 'zombie', texturePath: 'entity/zombie', logicalTextureSize: [64, 64] as const }),
   skeleton: Object.freeze({ kind: 'skeleton', texturePath: 'entity/skeleton', logicalTextureSize: [64, 32] as const, overlayTexturePaths: [SKELETON_GEAR] }),
@@ -284,7 +283,7 @@ function petLeg(name: string, x: number, z: number, cat = false): LegacyModelPar
 }
 
 export const WOLF_MODEL: LegacyModelDefinition = {
-  texturePath: 'entity/wolf/wolf', logicalTextureSize: [64, 32],
+  texturePath: 'entity/wolf/snowy', logicalTextureSize: [64, 32],
   parts: [
     modelPart('head', [0, 12, -6.7], [
       box([-3.7, -3.2, -2.8], [7.4, 6.4, 5.6], [0, 0], {

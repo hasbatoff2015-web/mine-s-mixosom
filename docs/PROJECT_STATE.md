@@ -1,5 +1,13 @@
 # Состояние проекта
 
+## Растительность Soft Natural · 2026-12-22
+
+Перерисованы 36 текстур 32×32, включая кактус и отдельную иконку тростника. Культуры касаются грядки, соединённые стебли доходят до плода. Тростник в общей сетке растительности: две пары стеблей на смещённых плоскостях, без зазоров, с исходными 12 квадами на три блока. Исключений для старых PNG больше нет. [Отчёт и замеры](reports/2026-12-22_vegetation.md) · [Аудит](ASSET_AUDIT.md).
+
+## Ресурсы перед публикацией · 2026-12-21
+
+В активном каталоге осталась картина №6. Старые стеки проходят миграцию. Команды портального сундука — `/portalchest` и `/ec`, питомца — `/spawnpet crystal`. Исходники старого набора удалены. [Аудит](ASSET_AUDIT.md) · [Права на звуки](AUDIO_RIGHTS.md) · [Проверки](reports/2026-12-21_original-assets.md).
+
 ## Стыки граней инструментов · 2026-12-21
 
 Все 36 инструментов и мечей используют замкнутую сетку по исходному PNG. Устранены просветы на стыках при MSAA. [Замеры и скриншоты](reports/2026-12-21_tool-seams.md).
@@ -66,7 +74,7 @@
 
 ## Каталог и картины · 2026-12-18
 
-Система зачарования из main объединена с каталогом PR #159. Стол чар сохранил ID 189. Доступны восемь картин, крафт глины и кирпичных блоков. Перед загрузкой старых миров сохраните резервную копию.
+Система зачарования из main объединена с каталогом PR #159. Стол чар сохранил ID 189. Теперь доступна картина №6, крафт глины и кирпичных блоков. Перед загрузкой старых миров сохраните резервную копию.
 
 [Отчёт и совместимость](reports/2026-12-18_content-refresh.md)
 
@@ -298,7 +306,6 @@
 - У крышки сундука восстановлена тёмная окантовка двух слабых сторон UV. Alpha и освещение те же.
 - Все четыре боковые грани верстака читают `block/crafting_table` (пила и клещи). Верх и низ прежние.
 - Конкретного замечания по текстуре инвентаря в документации нет. Интерфейс не менялся.
-- Импорт: `node scripts/import-soft-natural-textures-part6.mjs`. Он повторно применяет финальный grass-tone, поэтому повтор частей 1, 3, 5 и 6 не возвращает старые траву, паутину, колбы и огненную стрелу.
 - Soft Natural принят и объединён через PR #155; финальная коррекция травы входит в PR #154. Не развёрнуто. Подробности: `docs/reports/2026-12-12_soft-natural-textures-part6.md`.
 
 ## Soft-natural часть 5: ресурсы, лук и вагонетка — 2026-12-12
@@ -306,7 +313,6 @@
 - Заменены ровно 42 игровых PNG: 41 предмет в `public/textures/item/` и UV `public/textures/entity/minecart.png` (128×64).
 - Предметы вписаны ближайшим соседом в штатный размер: 32×32, кроме `fire_arrow` и `flint_and_steel` (16×16). Альфа иконок бинарная. Семена остаются отдельными зёрнами. Четыре ведра делят один масштаб и один отпечаток. Четыре стадии лука держат рукоять в одном пикселе, тетива уходит вправо. Тотем — только четвёртый верхний концепт, без внешнего свечения.
 - UV вагонетки не масштабировалась. Её alpha-маска совпадает с прежней побайтно, поэтому обычная вагонетка и вагонетка с TNT сохраняют геометрию. Летящие стрелы по-прежнему читают `entity/arrow`, не иконку.
-- Код рендеринга не менялся. Импорт: `node scripts/import-soft-natural-textures-part5.mjs`.
 - Ветка не слита и не развёрнута. Подробности: `docs/reports/2026-12-12_soft-natural-textures-part5.md`.
 
 ## Soft-natural часть 4: еда — 2026-12-12
@@ -314,7 +320,6 @@
 - Заменены 14 предметов в `public/textures/item/`: яблоко, хлеб, сырая и жареная говядина, сырая и жареная свинина, сырая и жареная курица, морковь, картофель, печёный картофель, долька арбуза, тыквенный пирог, золотое яблоко.
 - Каждый спрайт вырезан из своей ячейки листа, вписан в 32×32 ближайшим соседом без растягивания (длинная сторона 28), с жёсткой альфой. Свечение, тень и оторванные пиксели сняты. Исходные alpha-маски еды менять разрешено.
 - `GeneratedItemGeometry` строит руку, третье лицо и дроп из этой альфы. Позы, масштаб, толщина и анимация еды не менялись. Отдельных моделей нет.
-- Импорт: `node scripts/import-soft-natural-textures-part4.mjs`. Исходники в `assets/texture-packs/soft-natural/part4/`.
 - Ветка не слита и не развёрнута. Подробности: `docs/reports/2026-12-12_soft-natural-textures-part4.md`.
 
 ## Свет сундуков и soft-natural часть 3.2 — 2026-12-11
@@ -333,7 +338,6 @@
 - Повторный запуск первой части больше не перезаписывает 15 исправленных путей: они помечены как `superseded` и принадлежат импортеру второй части. Все 39 файлов второй части сохраняют исходные размеры и попиксельно совпадающие alpha-маски; масштабирование выполняется только nearest-neighbor.
 - `grass_block_top` и `oak_leaves` нормализованы в grayscale под существующий runtime biome tint. `grass_block_side` сохраняет цвет исходного листа. Пшеница, морковь и картофель используют альфу из исходника, которая точно совпала с runtime-масками.
 - Берёзовая/еловая листва, высокая трава, папоротник и редстоуновая пыль сохраняют нейтральную основу для runtime tint. Шесть руд используют утверждённый `stone.png` blob `8d5b027579aff350e756964d03ae5c73ed75435d`; UV таблички и факелов не менялись.
-- Импорт воспроизводится последовательным запуском `scripts/import-soft-natural-textures.mjs`, `scripts/import-soft-natural-textures-part2.mjs` и `scripts/import-soft-natural-textures-part3.mjs`; исходные листы сохранены в `assets/texture-packs/soft-natural/`. Полные отчёты и before/after находятся в `docs/artifacts/soft-natural-textures/`.
 - Подробности: `docs/reports/2026-12-11_soft-natural-textures.md`, `docs/reports/2026-12-11_soft-natural-textures-part2.md`, `docs/reports/2026-12-11_soft-natural-textures-part3.md`.
 
 ## Единый стиль игровых меню — 2026-12-05
@@ -642,7 +646,7 @@
 
 ## Последний проход: Stage 3B — где лежит уникальный предмет — 2026-10-12
 
-- Сканер читает текущие физические места 20 коллекционных картин и God Sword: живой игрок, офлайн-запись, сундук, печь, портальный сундук, курсор, крафт, броня, выброшенный предмет, поставленная картина, лот аукциона, слот обмена и окно скупщика.
+- Сканер читает текущие физические места коллекционной картины и God Sword: живой игрок, офлайн-запись, сундук, печь, портальный сундук, курсор, крафт, броня, выброшенный предмет, поставленная картина, лот аукциона, слот обмена и окно скупщика.
 - Далёкий сундук, печь и поставленная картина видны по сохранённой правке блока, даже если чанк не загружен. Скан чанк не генерирует. Если типа блока нет ни в чанке, ни в правке, запись не считается владельцем.
 - Если запись инцидента не сохранилась, следующий разрешённый просмотр повторяет ту же запись. Успешный повтор без нового конфликта файл не переписывает.
 - Живой игрок заменяет свою сохранённую копию. Проданные, полученные и перевыставленные лоты и записи журнала расчёта не считаются вторым предметом.
@@ -651,7 +655,7 @@
 
 ## Последний проход: Stage 3A — уникальный id предмета — 2026-10-12
 
-- У 20 коллекционных картин и у God Sword есть серверный `metadata.itemInstanceId`. Обычные ресурсы, броня и мечи его не получают.
+- У коллекционной картины и у God Sword есть серверный `metadata.itemInstanceId`. Обычные ресурсы, броня и мечи его не получают.
 - Новый экземпляр получает UUID при выдаче из Creative, `/give` и при установке картины в Creative. Перенос, обмен, аукцион, выброс и установка в Survival сохраняют тот же UUID.
 - `/give` и plugin give помечают мир грязным. Периодическое сохранение записывает выдачу, пока игрок онлайн. Сама выдача `save()` не вызывает.
 - Поставленная картина хранит `paintingInstanceId` в уже существующем block state. Старый сейв без id по-прежнему открывается. Id дописывается один раз при входе или когда картину ломают.
@@ -744,7 +748,7 @@
 - `/ranktest` только на DEV при `FC_RANK_TEST=1`. `/nickcolor` с PREMIUM, цвет OP без ранга красится отдельно от `[ADMIN]`.
 - `/tp` — координаты TITAN, 1 успех за 24 часа. `/tpa` сразу телепортирует только OP. `/give`, `/time`, `/predsim` и `/gamemode` только OP. Spectator летает сквозь блоки и не показывает частицы невидимости.
 - `/back` только у BOSS, TITAN и OP. VIP открывает `/ec`. Кланы для VIP–TITAN стоят 5000 МК. Меню «Донат» без нижнего списка описаний рангов.
-- `/spawnpet bee` с BOSS, `/spawnpet creeper` с TITAN. OP призывает оба вида. Кнопки «Питомцы» переключают «Призвать» и «Отозвать» по живой сущности на сервере. Истечение ранга снимает питомца в тот же тик.
+- `/spawnpet bee` с BOSS, `/spawnpet crystal` с TITAN. OP призывает оба вида. Кнопки «Питомцы» переключают «Призвать» и «Отозвать» по живой сущности на сервере. Истечение ранга снимает питомца в тот же тик.
 - Подробности: `docs/reports/2026-10-18_donate-menu.md`. Draft PR **#131**. Не смержен.
 
 ## Последний проход: каталог редкости скинов — 2026-10-20
@@ -779,7 +783,7 @@
 
 ## Последний проход: декоративные пчела и мини-крипер — 2026-10-18
 
-- Команда `/spawnpet` больше не создаёт дикого волка или кота. Синтаксис: `/spawnpet bee`, `/spawnpet creeper`, `/spawnpet off`. Алиас `petspawn`. Пчёлка требует `pet.bee` (BOSS и выше или OP), мини-крипер — `pet.creeper` (TITAN или OP). `/spawnpet off` доступен игроку.
+- Команда `/spawnpet` больше не создаёт дикого волка или кота. Синтаксис: `/spawnpet bee`, `/spawnpet crystal`, `/spawnpet off`. Алиас `petspawn`. Пчёлка требует `pet.bee` (BOSS и выше или OP), мини-крипер — `pet.creeper` (TITAN или OP). `/spawnpet off` доступен игроку.
 - Выбор хранится в `SerializedPersistedPlayer.cosmeticPet` этого мира. Старое сохранение без поля и любое другое значение означают «питомца нет». Runtime-сущность `pet_bee` или `pet_creeper` живёт только пока владелец подключён и не пишется в список мобов мира.
 - Пчела повторяет публичную геометрию Bedrock `geometry.bee`. Лист `public/textures/entity/bee.png` — загруженный оригинал для DEV QA и не переписывается. Жёлтая морда и глаза лежат на -Z, тёмное брюшко на +Z: у боковых граней перевёрнут U, у верха — V. Кончик мембраны крыла смотрит наружу и чуть назад; взмах 6.5 Гц и прежний наклон над телом сохранены. В покое скорость к цели спадает непрерывно, без стоп-старта. `/spawnpet off` снимает питомца и не возвращает его после входа. Масштаб 0.5, центр тела около 1.22 блока над ногами. Перед публичным выпуском нужны права на лист Mojang.
 - Хрустальный подрывничек повторяет двухногую модель детонатора в масштабе 0.5. Рост питомца 0.45 блока, детонации нет.
@@ -831,23 +835,9 @@
 - Модель — порт Mutant Zombie (Chumbanotz, AGPL-3.0), текстура 128×128, масштаб 1.3. Огонь покрывает тело. Полоска HP на HUD берёт серверные `health` / `maxHealth`. Активный босс после рестарта не читается из сохранения.
 - Подробности: `docs/reports/2026-10-08_mega-zombie-boss.md`. Коммиты `d26ded0` и `6eee2af`.
 
-## Последний проход: имена коллекционных картин — 2026-10-08
+## Картина №6 и дроп от взрыва
 
-- Ветка `cursor/collectible-paintings` влила `origin/main` `3bb1a84` обычным merge. Горение печи без GUI, `furnace_lit` и яблоко с листвы сохранены вместе с картинами.
-- Показ всех двадцати картин: `Коллекционная картина #1` … `#20` и `Collectible Painting #1` … `#20`. Общее описание: `коллекционный предмет`. Item id, текстуры и механика не менялись. Учёта уникальных экземпляров нет.
-- Подробности: `docs/reports/2026-10-08_collectible-painting-names.md`. Draft PR **#126**. Не смержен.
-
-## Последний проход: картины 64×64 и дроп от взрыва — 2026-10-08
-
-- Все 20 PNG приведены nearest-neighbor с 1254×1254 к 64×64. Пиксели не перерисовывались. Рамка в мире та же.
-- Взрыв, который реально уничтожил `CollectiblePainting`, роняет тот же `paintingItemId` ×1 и в одиночной игре, и на сервере. Обычные блоки от TNT по-прежнему не выпадают. Защищённая клетка не уничтожается и не роняет предмет.
-- Подробности: `docs/reports/2026-10-08_collectible-paintings-64-explosion.md`. Draft PR **#126**. Не смержен.
-
-## Последний проход: коллекционные картины — 2026-10-08
-
-- Двадцать предметов `painting_01`…`painting_20` и один мир-блок `BlockId.CollectiblePainting = 170`. Картина вешается только руками: Creative или существующий `/give`, затем ПКМ по вертикальной грани. Авторасстановки, worldgen, точки спавна и учёта «единственной копии» нет. Creative-копия и картина на стене — один и тот же предмет.
-- После установки это обычный persistent block state: restart, другие игроки, снятие, точный дроп, подбор, Auction. В Survival новый экземпляр не крафтится, не падает с мобов и не генерируется. `WORLD_SCHEMA_VERSION` остаётся 1.
-- Подробности: `docs/reports/2026-10-08_collectible-paintings.md`. Коммит `0ae9ec9`. Draft PR **#126**. Не смержен.
+В каталоге остаётся единственная картина с ID `painting_18_lynx_rabbit`. Размер 64×64, мир-блок 170. При разрушении взрывом он роняет один экземпляр с прежним идентификатором в одиночной игре и на сервере. При миграции удалённых картин дропа нет.
 
 ## Последний проход: world-space горение печи — 2026-10-08
 
@@ -980,7 +970,6 @@
 - `god_sword` — отдельный одноразовый меч, не следующий material tier после Titanium. `hiddenFromGameplay: true`: нет крафта, плавки, лута и каталога Creative. `/give god_sword 1` работает, потому что команда ищет known item id.
 - Урон по игроку — `DamageOptions.forceLethal` внутри `SurvivalSystem.damage`. Сервер ставит флаг только если authoritative слот атаки содержит `ItemId.GodSword`. Клиент не присылает lethal-флаг. `attackDamage` остаётся 10 и используется против мобов. Броня, блок мечом, absorption и HurtResistance этот удар не снижают и броню не изнашивают. Источник остаётся `melee`. `dealt` равен здоровью до удара.
 - Смерть идёт в существующий `setDeathProtection` → `consumeOffhandTotem`. Тотем в offhand спасает (1 HP и обычные эффекты); тотем в обычном слоте не спасает. После принятого удара `damageItem` снимает единственную прочность и удаляет меч, в том числе если тотем спас цель. Промах, отказ PvP, отменённый `playerDamage`, Creative, стена, дистанция и сломанный блок меч не тратят.
-- Спрайт `public/textures/item/god_sword.png` — 32×32, та же alpha-маска, что `assets/minecraft/textures/items/iron_sword.png`. Геометрия, scale и pose `sword` общие с остальными мечами. Отличие только текстура: тёмный металл и 30 красных акцентов внутри силуэта.
 - Подробности: `docs/reports/2026-10-05_god-sword.md`.
 
 ## Последний проход: масштаб меню — 2026-10-05
@@ -1139,7 +1128,6 @@
 - Gold вошёл в общий `TierStats` между iron и diamond: prefix `golden`, tier `gold`, durability 32, miningSpeed 12, damageBonus 0. Отдельный special-case `golden_hoe` удалён; id `golden_hoe` не менялся.
 - Реестр теперь создаёт `golden_pickaxe`, `golden_axe`, `golden_shovel`, `golden_hoe`, `golden_sword`. Крафт идёт через тот же `toolMaterials` (Gold Ingot + Stick). Titanium upgrade recipes не трогались.
 - `TOOL_TIER_RANK.gold` остаётся 1, как у wood. Armor IDs остаются `gold_helmet` / `gold_chestplate` / `gold_leggings` / `gold_boots`.
-- Runtime PNG скопированы байт-в-байт из `assets/minecraft/textures/items/gold_*.png`.
 - Подробности: `docs/reports/2026-09-24_golden-tools.md`.
 
 ## Последний проход: production client endpoint — 2026-09-23
@@ -1704,7 +1692,7 @@
 ## Последний проход: Buyer merchant skin cache-bust — 2026-09-12
 
 - Ручной тест показывал старого зелёно-чёрного скупщика после замены `public/textures/player/skins/buyer_merchant.png`. Файл в `public` уже был новым (64×64 indexed PNG, sha256 `69f4018a…`). Второго asset path не было.
-- Причина: `TextureAtlas.url` отдавал стабильный `./textures/player/skins/buyer_merchant.png` без content hash. Браузер/CDN могли держать старые байты; `MinecraftSkinRegistry` кэширует decoded texture по skin id на жизнь страницы.
+- Причина: `TextureAtlas.url` отдавал стабильный `./textures/player/skins/buyer_merchant.png` без content hash. Браузер/CDN могли держать старые байты; `PlayerSkinRegistry` кэширует decoded texture по skin id на жизнь страницы.
 - Исправление: Vite plugin virtual module `virtual:player-skin-content-hashes` (не `define` global — в DEV он не попадал в `TextureAtlas.ts`). `TextureAtlas.url` добавляет `?v=<16 hex>` для `player/skins/*`. Registry перезагружает texture, если URL сменился. DEV console логирует skinId/URL/cache/sha256. Сам PNG не перезаписывался.
 - Handoff: `docs/reports/2026-09-12_buyer-merchant-skin-cache.md`.
 - Гейты: см. `docs/reports/2026-09-12_buyer-merchant-skin-cache.md`. Production JS содержит `"player/skins/buyer_merchant":"69f4018a158b79b5"`; `dist` PNG = public PNG.
@@ -1847,7 +1835,7 @@
 - Residual review risk закрыт: все шесть skin parts теперь имеют unique render rank `body=0`, `head=1`, `rightLeg=2`, `leftLeg=3`, `rightArm=4`, `leftArm=5`. Base namespace `0..5`, outer `10..15`; transparent sorting больше не использует camera-space Z между head/body, arm/leg или left/right pairs.
 - `SKIN_PART_DEPTH_BIAS` отделён от render rank и остаётся малым: body/head `0`, right side `1`, left side `2`, то есть polygon offset только `0`, `-1/-1`, `-2/-2`.
 - Cross-queue model уточнена: opaque skin/armor рисуются в opaque queue, translucent outer — затем в transparent queue независимо от чисел. Armor перекрывает outer через уже записанный depth + outer `depthTest=true`; диапазоны renderOrder — namespace invariant, не глобальный queue order.
-- Runtime alpha metadata приходит из фактически acquired `SkinTextureHandle.outerLayerAlpha`. Custom descriptor через `MinecraftSkinRegistry.registerValidated` покрыт regression и реально включает translucent outer без built-in lookup.
+- Runtime alpha metadata приходит из фактически acquired `SkinTextureHandle.outerLayerAlpha`. Custom descriptor через `PlayerSkinRegistry.registerValidated` покрыт regression и реально включает translucent outer без built-in lookup.
 - Production armor renderer, skin PNG/UV/geometry/inflate/pivots/animation, network/save, invisibility и first-person armor semantics не менялись. DEV harness получил воспроизводимые camera orbit/distance controls только для QA.
 - Focused skin/armor/appearance/preview/network gate: **50/50 PASS**. Alpha scan, все четыре typecheck, boundaries, production build и diff check PASS. WebGL QA: `5bc…` все requested poses, 360°, close/far, look up/down и семь armor configurations; остальные три translucent skins вращались во время движения. Flicker не наблюдался, warn/error console пуст.
 - Handoff: `docs/reports/2026-09-09_fully-ordered-translucent-skin-parts.md`.
@@ -2020,11 +2008,9 @@
 ## Последний проход: Ruby / Titanium code-generated pixel assets — 2026-09-08
 
 - Созданы 25 финальных PNG: по два armor UV layer, по ingot, пять tools и четыре armor inventory icons для Ruby/Titanium, плюс `titanium_ore`.
-- `scripts/generate-tier-assets.py` делает controlled luminance palette-remap через Pillow. Alpha/silhouette остаются от шаблонов; item/block canvas не ресайзится и не сглаживается.
 - Ruby armor использует `diamond_layer_*`. Titanium armor использует предоставленные `netherite_layer_*`: это точные 5× pixel replications, которые приводятся к ожидаемым `128×64` только nearest-neighbor.
 - Tools используют iron silhouettes; четыре RGB-уровня дерева берутся из `stick.png` и сохраняются пиксель-в-пиксель. `titanium_ore` меняет только цветные emerald inclusions, оставляя grayscale stone matrix точной копией.
 - `--check` подтвердил все 25 outputs: размеры, alpha masks, palette membership, handles, stone background и отсутствие stale pixels. Contact sheet прошёл visual QA.
-- Item/block assets лежат в runtime `public/textures/{item,block}`; armor layers — в каноническом Vite-import path `assets/minecraft/textures/models/armor`.
 - Этот первоначальный asset-only pass не менял gameplay; последующая интеграция описана секцией выше. Asset handoff: `docs/reports/2026-09-08_ruby-titanium-tier-assets.md`.
 
 ## Последний проход: Claim-anchor cubic volume + visible bounds — 2026-09-08
@@ -2521,10 +2507,10 @@
 - Focused player gate **41/41**, expanded player/server/network/overlay gate **236/236**, shared sim **42/42**, server **73/73**; all typechecks, boundaries, Node smokes, build, size and archive pass. Full comparable run has no new failure class versus exact main; details below.
 - Подробности исходной реализации: `docs/reports/2026-08-31_player-skins-third-person.md`; post-server results добавлены в его секцию `POST-SERVER INTEGRATION`. Отдельный integration handoff: `docs/reports/2026-09-02_pr31-player-visual-server-integration.md`.
 
-## Minecraft-compatible player skins и third-person camera
+## 64×64 player skins и third-person camera
 
 - В production подключены **45 уникальных пользовательских 64×64 RGBA skins** из переданного `skins.zip` (один byte-identical duplicate отброшен): 20 Classic и 25 Slim по каноническим прозрачным arm-зонам. Default — `frontier_explorer` (Classic). Дополнительно есть authored DEV `player_uv_test` с разными цветами граней. Старый `entity/steve.png` не используется новым player pipeline.
-- Канонический контракт — `PlayerAppearance { skinId, model, layers }`. `MinecraftSkinRegistry` держит одну nearest/no-mipmap texture на `skinId`, ref-count освобождает старую texture; `PlayerSkinGeometryCache` делит immutable geometry между экземплярами.
+- Канонический контракт — `PlayerAppearance { skinId, model, layers }`. `PlayerSkinRegistry` держит одну nearest/no-mipmap texture на `skinId`, ref-count освобождает старую texture; `PlayerSkinGeometryCache` делит immutable geometry между экземплярами.
 - `PlayerVisual` — артикулированная модель высотой 1.8 блока: раздельные head/body/arms/legs, правильные modern 64×64 left/right UV, Classic 4 px arms, Slim 3 px arms и пониженный Slim shoulder pivot, отдельные hat/jacket/sleeves/pants overlays. Feet origin совпадает с `PlayerController.position`.
 - First-person empty arm использует тот же appearance/texture и right-arm UV, включая right sleeve toggle. Runtime `Game.setPlayerAppearance()` меняет world + viewmodel без reload мира. Главное меню показывает блок «Персонаж» с тем же `PlayerVisual`; «Выбрать скин» открывает сетку всех 45 production skins. Confirm вызывает `setPlayerAppearance`; Cancel не сохраняет preview.
 - Клиентский appearance state — `fc.player.appearance` (тот же localStorage подход, что никнейм). Online Anarchy хранит metadata за `playerId` в существующем `players.json`.
@@ -2541,7 +2527,6 @@
 - `BlockBreakingOverlay` остаётся presentation-only consumer существующего `session.miningProgress`. Singleplayer mining simulation не менялась; Online client только показывает local visual feedback и отправляет input/request, а фактическое разрушение выполняет server `ServerGameplay` и подтверждает authoritative `block_update` / `block_batch`.
 - Canonical renderer path: `miningProgress → WorldRenderer.setBreakingProgress(...) → BlockBreakingOverlay`. Mapping: `progress <= 0` и `progress >= 1` скрыты; промежуточный stage = `min(9, floor(progress * 10))`.
 - Геометрия использует canonical simulation contract `src/world/blockGeometry.ts` и rendering wrapper `selectionBoxesForBlock`: cube, slab, stairs, fence connections, door и остальные selection shapes. Stage меняет cached texture/material/geometry; chunk dirty/remesh не вызывается.
-- Production textures: original Frontier 32×32 masks at `public/textures/gui/destroy/destroy_stage_0.png` … `_9.png`. Local Mojang `assets/minecraft/textures/blocks/destroy_stage_*.png` were documented in the asset audit but are **not** in this workspace and were **not** committed.
 - DEV harness: `/?qaBreaking=1`. Исходный визуальный отчёт: `docs/reports/2026-08-31_block-breaking-overlay.md`; integration report: `docs/reports/2026-09-02_pr28-block-breaking-overlay-integration.md`.
 
 ## Последний проход: Phase 8 plugin platform
@@ -2768,7 +2753,6 @@
 - Lantern standing (`attachment: floor`) or hanging (`ceiling`); hanging attaches to a sturdy down-face or a Chain. Chain is vertical only and stores the same attachment so a hanging column is not self-supporting.
 - Selection/collision use thin AABBs (not a full 1×1×1 voxel). Canonical `World.raycast` DDA unchanged.
 - Custom recipes: shapeless Torch+Gold Ingot → Glowstone; shapeless Torch+Iron Ingot → Lantern; shaped `ISI/ISI/ISI` → **16** Chain.
-- Runtime textures: Faithful 32x `block/glowstone.png` (byte-family match with `stone.png`), Faithful lantern/chain block sheets, and authored `item/lantern.png` / `item/chain.png` for inventory/hotbar. Held lantern/chain keep `special_model` with world atlas UVs.
 - Report: `docs/reports/2026-08-28_glowstone-lantern-chain.md`.
 
 ## Последний проход: core sample-based SFX
@@ -2777,7 +2761,6 @@
 - `AudioManager` plays cached `AudioBuffer` samples from `public/audio/sfx/` (~26 short mono MP3). `playTone` is DEV fallback only.
 - Data-driven `SoundEventId` + `BlockDefinition.soundGroup`. Mining hits every 4 ticks; break/place/step reuse the same material family. Footsteps follow grounded travel; sprint is a shorter stride.
 - World SFX are positional with max-distance skip. Player footsteps are local (`positional: false`); catalog `block.step.*` stays positional for future mobs. Explosion/TNT/creeper share one event with per-tick/nearby dedupe. Pickup/eat/drink/door/chest/click/ignite/splash replace the old beeps.
-- Minecraft Java 1.8 oggs are local reference only via `npm run audio:extract-reference` → `.local/minecraft-reference-audio/` (gitignored, never shipped).
 - DEV `/?audioDebug=1` overlay + F3 SFX line. Headless Chromium: 26/26 decoded, real dirt→sand footsteps. Interactive Chromium: dirt break + step events, pause/resume context.
 - Report: `docs/reports/2026-08-28_core-audio-sfx-pass.md`. Catalog: `docs/AUDIO_ASSETS.md`.
 
@@ -2823,12 +2806,11 @@
 - Canonical melee KB: половина текущей velocity + base 8 b/s horizontal; vertical uses `FRONTIER_MELEE_VERTICAL_SCALE=0.67` (apex ~½ Java 1.8). Extra sprint +10 horizontal / +1.34 vertical. Target travel сохраняет импульс и применяет drag; successful extra hit замедляет attacker XZ ×0.6 и **не** сбрасывает sprint, если input всё ещё требует бег.
 - Sword hold-use: transient blocking, `(raw + 1)/2` до fixed armor reduction, движение ×0.2 без sprint, cached first-person pose. Shield не возвращён. Прочность меча/инструмента −1 за accepted hit по явному требованию задания (Java tool wear −2); exhaustion +0.3.
 - Arrow flight/geometry, fluids, placement, assets, world/chunk save format и ordinary movement не перенастраивались. Боевой transient state не сохраняется.
-- Unit/integration validation выполнена; полный suite имеет baseline failures. Во время classic pass browser access был заблокирован; текущий polish выполнил частичный browser QA, но полная native-input/combat acceptance ещё pending. История: `reports/2026-08-27_classic-1-8-combat-pass.md`; спецификация: `MINECRAFT_1_8_COMBAT_REFERENCE.md`.
+- Unit/integration validation выполнена; полный suite имеет baseline failures. Во время classic pass browser access был заблокирован; текущий polish выполнил частичный browser QA, но полная native-input/combat acceptance ещё pending. История: `reports/2026-08-27_classic-1-8-combat-pass.md`; спецификация: `CLASSIC_COMBAT_REFERENCE.md`.
 
 ## Сохранённые item / arrow / placement fixes
 
 - Fluid routing/timing, bucket pickup и item-lava fixes входят в baseline5820d7d и сохранены без изменений.
-- Bucket/WaterBucket/LavaBucket/Minecart/GlassBottle используют найденные authored PNG. Зелья — build-time композиция authored drinkable bottle + tinted overlay, 32×32. Importer перезаписывает старые заглушки, preflight обязателен, fallback даже с `--force` эти assets больше не рисует. `npm run assets:import -- --items-cleanup` обновляет только восемь целевых PNG и удаляет obsolete runtime shield PNG.
 - `ArrowVisualFactory`: 18 triangles, shaft 0.028 толщиной, малый pyramid tip, feathers только у хвоста, правильный crop 64×64 entity sheet и общий +Z axis player/skeleton. Projectile physics/damage не менялись. Вагонетка использует authored 128×64 entity sheet с panel UV и shared geometry cache.
 - `world/placement.ts`: placement anchor и full sturdy support face — разные predicates. Torch/RedstoneTorch и прочие thin/non-solid blocks не являются anchors/supports. Torch floor/wall разрешены на пригодной опоре, ceiling запрещён. Ladder/button/lever/rail/plate/wire/door используют placement support check; slab/stair full boundary определяется collision rectangles. Support-loss decorations теперь реализован в том же модуле и canonical world mutation path (см. последний проход).
 - **Shield удалён полностью**, не скрыт: registry/type/profile/pose/blocking/slowdown/durability/axe-disable/runtime icon отсутствуют. Generic offhand storage сохранён; legacy stack migration для player/armor/offhand/chest/furnace/drops не сбрасывает другие предметы. Старое combat state игнорируется.
@@ -2900,7 +2882,7 @@
 - Пещеры и помещения получают боковой sky через проёмы с конечным градиентом; закрытая комната остаётся sky=0. Cubes and special geometry share a bilinear exposed-cell vertex sampler, exclude opaque samples from intensity and cap AO separately at 20%. Existing ambient and face-shade constants are unchanged; torch tint remains warm without PointLight.
 - Render classification независима от face occlusion/light semantics: opaque, alpha-tested cutout, vegetation cutout, fire cutout, glass translucent и water translucent имеют отдельные geometry/material paths. Leaves используют `alphaTest=0.42`, `transparent=false`, `depthWrite=true`, `DoubleSide` и сохраняют biome RGB tint. Cross-plants (`lightingMode: vegetation`) пишутся отдельным batched mesh с `FrontSide` и lighting normals `(0,1,0)`. Fire использует glow cutout с UV-анимацией кадра (без remesh).
 - Water и glass разделены по opacity/render order, однако отдельные translucent faces внутри pass всё ещё не сортируются по глубине.
-- Lever, torch/redstone torch, wire, button, pressure plate, oak door, ladder, stairs, slabs и chest больше не рисуются full cubes. Torch ставится на пол и стену; button — на пол, стену и потолок; ladder — только на боковую сторону solid support; pressure plate — только на верхнюю грань solid support. Chest — отдельная entity-модель (body/lid/latch) с Faithful `entity/chest/normal` texture. Placement facing = opposite of look (latch/front к игроку), отдельно от door look-facing. Крышка открывается назад-вверх вокруг заднего hinge (`chestLidAngle` > 0); lid/body разделены `CHEST_LID_SEAM = 1/64`, latch-south omitted, **lid underside (`down`) присутствует** чтобы внутренняя сторона крышки не была прозрачной. Furnace — cube с `blockStates.facing` (тоже opposite-of-look) и lit front `furnace_front_on` при `burnTime > 0`; emission = `torchBlockEmission()`. Bed всё ещё не имеет specialized mesh.
+- Lever, torch/redstone torch, wire, button, pressure plate, oak door, ladder, stairs, slabs и chest больше не рисуются full cubes. Torch ставится на пол и стену; button — на пол, стену и потолок; ladder — только на боковую сторону solid support; pressure plate — только на верхнюю грань solid support. Chest — отдельная entity-модель (body/lid/latch) с `entity/chest/normal` texture. Placement facing = opposite of look (latch/front к игроку), отдельно от door look-facing. Крышка открывается назад-вверх вокруг заднего hinge (`chestLidAngle` > 0); lid/body разделены `CHEST_LID_SEAM = 1/64`, latch-south omitted, **lid underside (`down`) присутствует** чтобы внутренняя сторона крышки не была прозрачной. Furnace — cube с `blockStates.facing` (тоже opposite-of-look) и lit front `furnace_front_on` при `burnTime > 0`; emission = `torchBlockEmission()`. Bed всё ещё не имеет specialized mesh.
 - Bed — один блок с установкой spawn point и простым пропуском ночи.
 - Basic redstone намеренно ограничен шестисоседней передачей сигнала и не моделирует directional connection shapes, quasi-connectivity или advanced components.
 - Fluid simulation: source + flowing (`fluidLevel` 8 / 1–7, `fluidFalling`), strict down-first then sideways, water ~7 cells / 5 ticks, lava ~3 cells / 30 ticks, budgeted queue (48 updates, 1.5 ms, cap 2048). Horizontal routing uses a bounded Java-1.9-style minimum flow-cost field (water radius 4, lava 2): paths may turn, only equal-minimum initial directions split, unloaded chunks are barriers. Filled falling columns remain downward-only until support, then a new horizontal range starts; there is no global source-distance/volume cap. Water + lava source → obsidian; water + flowing lava → cobblestone. Render uses world-space **corner heights** and same-fluid face culling (not per-cell cuboids). Level-only changes remesh without relight. Distant fluids (chebyshev > min(meshRadius, 2)) pause in-queue. Worldgen lava — небольшие **enclosed** basin ponds (не scatter и не giant Y=12 sheets). `activateGeneratedFluidBoundaries` ставит в очередь только клетки с Air/replaceable/другой жидкостью рядом или снизу, включая x=15/16 когда соседний chunk появляется. Ordinary enclosed pond остаётся idle (queue 0).
@@ -2935,7 +2917,7 @@
 ### Готово
 
 - Feet-anchored AABB `0.6 × 1.8`, sneak height `1.5`, step height `0.6`.
-- Скорости walk/sprint/sneak, jump velocity и основные формулы ориентированы на reference; точные отличия перечислены в `MINECRAFT_1_9_REFERENCE.md`.
+- Скорости walk/sprint/sneak, jump velocity и основные формулы ориентированы на reference; точные отличия перечислены в `MECHANICS_REFERENCE.md`.
 - Creative flight: только `gameMode === creative`, double Space в окне 7 ticks (edge keydown), `CREATIVE_FLY_SPEED = 10.9` / sprint `21.6` / vertical `7.5`. Shift descend, Ctrl fly-sprint, hover без gravity, landing (`landed`) выключает полёт, collision остаётся, flying перекрывает ladder. `isFlying` не пишется в save.
 - Collision resolver двигает по осям, поддерживает wall sliding, step-up, ladder climb/descent и защиту от схода с края в sneak. Solid collision — массив boxes на клетку (`blockCollisionBoxes`): stairs/slabs/cactus/door/chest используют фактическую форму. Ladder collision для ходьбы нет (non-solid); climb volume отдельно в `ladderMotion.ts`.
 - Render camera получает текущие yaw/pitch непосредственно из input каждый animation frame; физика и gameplay остаются на fixed `20 TPS`, поэтому mouse-look не квантуется simulation ticks. Hurt camera roll — только `camera.rotation.z` (render offset); yaw/pitch и aim не меняются.
@@ -2974,7 +2956,7 @@
 - Player и skeleton используют общий arrow visual/physics basis: blocks-per-tick velocity, continuous segment collision, air drag `0.99`, water drag `0.6`, gravity `0.05 block/tick²`, speed-based damage и in-ground state. **Fire arrow** — shapeless `arrow + lava_bucket` (остаётся empty bucket), projectile с оранжевым tint. Попадание: обычный урон стрелы + `igniteTicks` 100 (5 с) по живой цели; TNT block праймится; TNT в вагонетке вылетает primed TNT своего типа (только fire arrow; flint/обычная стрела не поджигают cargo); обычные блоки **не** поджигаются. Горение: `FIRE_CONTACT` / `FIRE_ARROW` / `SUNLIGHT` / lava — раздельные причины, общий overlay. **Все hostile** (`isHostileMob`) горят под прямым дневным солнцем (`daylight ≥ 0.82` и skylight ≥ 14), не vanilla undead whitelist. Player и passive не горят от солнца. Creeper имеет fuse/radial explosion, hostile hits передаются напрямую в armor/SurvivalSystem, смерть моба создаёт loot drops.
 - `MinecartManager`: 3D open-top entity (`minecartGeometry.ts`, texture `entity/minecart`), не item billboard. Opaque full-width inner floor (`MINECART_FLOOR_TOP = 0.16` above the 2/16 rail strip). **ON_RAIL** (`cart.rail`) uses rail-constrained W/S; cap `MINECART_MAX_SPEED = WALK_SPEED * 1.5` (~6.4755 blocks/s), accel time 0.5 s. End of a loaded track converts `alongSpeed × tangent` to world velocity and enters **OFF_RAIL** (gravity, voxel collision, ground friction `0.78`/tick, no W/A/S/D). Crossing a real rail cell re-snaps after a 4-tick grace. Ride Use; **Shift** (sprint edge) dismounts to a clear neighbor, on- or off-rail. Local seated player visual uses the render-sampled ride pose, not current `cart.position`. LMB (attack edge) breaks a cart that is nearer than the block hit; Survival drops Minecart via `DroppedItemManager` (unprimed TNT cart also drops TNT); Creative removes without a world drop (`dropsForBrokenMinecart`); ridden and primed TNT carts are ignored. Player AABB push: on-rail tangent × `MINECART_PUSH_GAIN` (0.28); off-rail world `vx/vz` × 50% of that gain, cap `MINECART_MAX_SPEED`. TNT Use (`tnt` / `tnt_powerful` / `tnt_destructive`) stores `tntBlockId` + variant `tnt` (не rideable); cargo mesh `block/tnt*`. Flint не праймит cargo; Fire Arrow ejects primed TNT of that type (`vy=4`, fall `startY - currentY` 20/30 after leaving the rail support, explode on a closer floor or at the cap). Snapshot `blockId` syncs cargo to clients. Save `minecarts?` (position/velocity/variant/`tntBlockId`/fuse/`onRail`). Isolated rail follows player look axis; EW visual yaw `π/2`. Practical, не vanilla bit-exact.
 - Base player/mob melee knockback и full hurt flash запускаются только для `fullHurt`, в том числе при полном поглощении absorption. Rejected и differential hit не повторяют base KB/flash. Accepted extra sprint KB обрабатывается отдельно.
-- Все восемь видов используют articulated pivot rigs и собственные local legacy entity sheets. У sheep исправлена длина base legs при сохранённом коротком wool overlay; skeleton torso двусторонний только для читаемости рёбер; zombie left limbs берут mirrored classic `64×32` UV (`[40,16]`/`[0,16]`), а forward-arms pose задаётся положительным Three.js Euler (`+1.2` / `+1.55`), не Minecraft-значением `-1.2`. Spider сохраняет emissive-style `spider_eyes` overlay; gameplay hitboxes независимы от visuals.
+- Все восемь видов используют articulated pivot rigs и собственные local legacy entity sheets. У sheep исправлена длина base legs при сохранённом коротком wool overlay; skeleton torso двусторонний только для читаемости рёбер; zombie left limbs берут mirrored classic `64×32` UV (`[40,16]`/`[0,16]`), а forward-arms pose задаётся положительным Three.js Euler (`+1.2` / `+1.55`), не старым значением `-1.2`. Spider сохраняет emissive-style `spider_eyes` overlay; gameplay hitboxes независимы от visuals.
 - `LegacyModel` отделяет `rotationPoint` от локального `addBox origin`, переводит Y-down model-space в Three.js и хранит неизменяемую base pose. Константы и уровни точности перечислены в `MOB_MODEL_REFERENCE.md`.
 - World entities (mobs, drops, arrows, falling blocks, primed TNT) берут яркость и тёплый torch tint из тех же `skyLight`/`blockLight`, что и terrain: три sample (feet/torso/head), `createEntityMaterial` без Lambert N·L, мягкий wrap-shade не ниже `0.76`. Успешный mob damage (не fire DOT) ставит per-entity `hurtFlashSeconds` (~220 ms) и multiply-tint в `userData.entityLight`. Geometry и textures остаются shared; each living mob renderer clones entity materials once at spawn (`cloneOwnedEntityMaterial`) so `uEntityLight` cannot leak across the same species. Clones dispose on despawn.
 - Generic `TexturedCuboidGeometry` строит шесть независимых UV faces из logical texture offset/size; 2× sheets нормализуются так же, как 1×. Entity sheets используют sRGB/nearest; block atlas использует mipmaps, четырёхпиксельную extrusion-зону и ограниченную anisotropy.

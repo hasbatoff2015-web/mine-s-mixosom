@@ -2,7 +2,7 @@
 
 ## Goal
 
-Implement Minecraft-like visible armor for local and remote players without adding a second player rig, changing armor gameplay, or rebuilding render resources per network snapshot.
+Implement visible armor for local and remote players without adding a second player rig, changing armor gameplay, or rebuilding render resources per network snapshot.
 
 ## Base
 

@@ -11,7 +11,7 @@ Base: `main` @ `420d31885d8383dfb11765f897d6aac2c548935c`
 
 After worldgen (mountains/caves) landed on `main`, add:
 
-1. Minecraft-like water/lava flow (source + flowing, down then sideways, mix, connected cave lava lakes) without rolling back streaming/lighting/meshing budgets.
+1. water/lava flow (source + flowing, down then sideways, mix, connected cave lava lakes) without rolling back streaming/lighting/meshing budgets.
 2. New gameplay content: flint and steel, cobweb, oak/birch/spruce fences, golden apple, glass bottle, invisibility and regeneration potions, rails, minecart, fire arrow.
 
 ## Result
@@ -64,7 +64,7 @@ Date: **2026-08-24**. Parent HEAD before this fix: `7b01c3d`. Draft PR #6 kept. 
 
 ### Goal
 
-Replace the blocky cuboid fluid mesh with a Minecraft-like continuous surface (corner heights, slopes, same-fluid culling) and stop fluid placement from starving chunk streaming. `WORLD_LIGHT_BUDGET_MS = 2` unchanged.
+Replace the blocky cuboid fluid mesh with a continuous surface (corner heights, slopes, same-fluid culling) and stop fluid placement from starving chunk streaming. `WORLD_LIGHT_BUDGET_MS = 2` unchanged.
 
 ### Exact visual root cause
 

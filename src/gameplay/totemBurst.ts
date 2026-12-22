@@ -12,8 +12,8 @@ export const TOTEM_BURST_SPAWN_RADIUS_THIRD_PERSON = 0.26;
 export const TOTEM_BURST_SPEED_FIRST_PERSON = 2.3;
 export const TOTEM_BURST_SPEED_THIRD_PERSON = 3.1;
 
-/** Lime, darker green, gold, pale yellow — Minecraft Totem palette, not fireworks. */
-export const TOTEM_BURST_COLORS = [0xb5ff4a, 0x3dcc22, 0xf0c92a, 0xfff3a0] as const;
+/** Fire, ember, amber and pale sparks. */
+export const TOTEM_BURST_COLORS = [0xff7518, 0xf33213, 0xffae24, 0xffef99] as const;
 
 export interface TotemBurstParticle {
   x: number;

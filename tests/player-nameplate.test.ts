@@ -8,7 +8,7 @@ import {
   DEFAULT_PLAYER_APPEARANCE,
   createPlayerAppearance,
 } from '../src/player/appearance/PlayerAppearance';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual } from '../src/rendering/player/PlayerVisual';
@@ -62,7 +62,7 @@ function makeView(info: RemotePlayerInfo = remoteInfo): {
   visual: PlayerVisual;
   dispose(): void;
 } {
-  const skins = new MinecraftSkinRegistry();
+  const skins = new PlayerSkinRegistry();
   const geometries = new PlayerSkinGeometryCache();
   const items = new ItemVisualFactory();
   const visual = new PlayerVisual(skins, geometries, items, info.appearance ?? DEFAULT_PLAYER_APPEARANCE);

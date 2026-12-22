@@ -33,7 +33,7 @@ Span/merge/depth/front-back уже были правильными. «Зубья
 - `docs/ARCHITECTURE.md`
 - `docs/ROADMAP.md`
 - `docs/TESTING.md`
-- `docs/MINECRAFT_1_9_REFERENCE.md`
+- `docs/MECHANICS_REFERENCE.md`
 - `docs/reports/2026-08-20_generated-item-geometry-audit.md`
 
 Не менялись: `specialBlockGeometry` (placed torch), `ArrowVisualFactory`, lighting/torch world path, first-person pose numbers, block item cubes.

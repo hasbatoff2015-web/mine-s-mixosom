@@ -2,15 +2,15 @@
 
 ## Goal
 
-Add a main-menu character/skin selector on top of the existing 45 production 64×64 skins, make Online Anarchy appearance server-authoritative (metadata only), persist the last skin per `playerId`, and draw Minecraft-like nameplate + health above remote players.
+Add a main-menu character/skin selector on top of the existing 45 production 64×64 skins, make Online Anarchy appearance server-authoritative (metadata only), persist the last skin per `playerId`, and draw nameplate + health above remote players.
 
 ## Result
 
-Selector, metadata sync and nameplates reuse `PlayerAppearance` / `MinecraftSkinRegistry` / `PlayerSkinGeometryCache` / `PlayerVisual` / `Game.setPlayerAppearance()`. No second player model pipeline, no PNG/base64 on the wire, no Three.js on the server, hologram gameplay entities unchanged.
+Selector, metadata sync and nameplates reuse `PlayerAppearance` / `PlayerSkinRegistry` / `PlayerSkinGeometryCache` / `PlayerVisual` / `Game.setPlayerAppearance()`. No second player model pipeline, no PNG/base64 on the wire, no Three.js on the server, hologram gameplay entities unchanged.
 
 ## Implemented
 
-1. **Catalog.** Data-only `src/player/appearance/builtinSkins.ts` is the whitelist (45 production + DEV UV sheet). `MinecraftSkinRegistry` still owns Three textures.
+1. **Catalog.** Data-only `src/player/appearance/builtinSkins.ts` is the whitelist (45 production + DEV UV sheet). `PlayerSkinRegistry` still owns Three textures.
 2. **Main menu.** Existing buttons stay; a right-hand «Персонаж» panel renders the current player with `PlayerAppearancePreview` (canonical `PlayerVisual`).
 3. **Selector.** Grid of all 45 skins with 2D portraits from the real PNG; left side is the same 3D `PlayerVisual`. Click = temporary preview. Cancel restores. Confirm calls `Game.setPlayerAppearance()`.
 4. **Persistence.** Client: `fc.player.appearance` localStorage. Server: `appearance` on the existing `players.json` row.
@@ -26,7 +26,7 @@ Selector, metadata sync and nameplates reuse `PlayerAppearance` / `MinecraftSkin
 - `src/net/playerAppearance.ts` (new)
 - `src/net/AnarchyClient.ts`
 - `src/net/RemotePlayerView.ts`
-- `src/rendering/player/MinecraftSkin.ts`
+- `src/rendering/player/PlayerSkin.ts`
 - `src/rendering/player/PlayerAppearancePreview.ts` (new)
 - `src/rendering/player/PlayerNameplate.ts` (new)
 - `src/rendering/player/SkinPortrait.ts` (new)

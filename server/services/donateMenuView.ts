@@ -137,7 +137,7 @@ export function buildDonateMenu(input: {
       id: 'ec',
       label: 'Портальный сундук',
       available: ec?.available === true,
-      detail: ec?.available ? 'Открыть эндер-сундук' : 'Доступно с привилегии PREMIUM',
+      detail: ec?.available ? 'Открыть портальный сундук' : 'Доступно с привилегии PREMIUM',
     },
     {
       id: 'kits',

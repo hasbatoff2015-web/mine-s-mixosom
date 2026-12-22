@@ -39,7 +39,7 @@ Add the missing golden pickaxe, axe, shovel and sword beside the existing golden
 - `docs/ROADMAP.md`
 - `docs/ARCHITECTURE.md`
 - `docs/TESTING.md`
-- `docs/MINECRAFT_1_9_REFERENCE.md`
+- `docs/MECHANICS_REFERENCE.md`
 - `docs/ASSET_AUDIT.md`
 
 ## Architecture decisions

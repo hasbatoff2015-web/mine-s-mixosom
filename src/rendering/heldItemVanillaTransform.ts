@@ -8,13 +8,13 @@ import {
 } from './heldItemLandmarks';
 
 /**
- * Canonical Minecraft Java 1.9 item/generated and item/handheld
+ * Canonical item/generated and item/handheld
  * `display.firstperson_righthand` JSON. Translation is in model pixels;
  * the vanilla deserializer multiplies it by 1/16 to get blocks.
  *
  * `item/handheld` inherits the same first-person right-hand display as
  * `item/generated`. Do not copy these Euler degrees into Three.js
- * `rotation.set` — compose them through {@link minecraftItemTransformToMatrix4}.
+ * `rotation.set` — compose them through {@link itemTransformToMatrix4}.
  */
 export const VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND = Object.freeze({
   rotationDeg: [0, -90, 25] as RenderVector,
@@ -55,7 +55,7 @@ export const VIEWMODEL_FOV_DEGREES = 70;
 export const VIEWMODEL_NEAR = 0.01;
 export const VIEWMODEL_FAR = 12;
 
-export interface MinecraftItemDisplayTransform {
+export interface ItemDisplayTransform {
   readonly rotationDeg: RenderVector;
   readonly translationPx: RenderVector;
   readonly scale: RenderVector;
@@ -85,7 +85,7 @@ function degToRad(degrees: number): number {
 }
 
 /**
- * Minecraft 1.9 `ItemTransform.apply` / `ItemCameraTransforms.applyTransformSide`
+ * `ItemTransform.apply` / `ItemCameraTransforms.applyTransformSide`
  * for the right hand: `T * Rx * Ry * Rz * S` with JSON Euler in degrees and
  * translation already converted to blocks.
  *
@@ -93,8 +93,8 @@ function degToRad(degrees: number): number {
  * (each call right-multiplies the current GL matrix). It is *not* a Three.js
  * Euler copied into `Object3D.rotation`.
  */
-export function minecraftItemTransformToMatrix4(
-  transform: MinecraftItemDisplayTransform,
+export function itemTransformToMatrix4(
+  transform: ItemDisplayTransform,
   target = new THREE.Matrix4(),
 ): THREE.Matrix4 {
   const tx = transform.translationPx[0] * VANILLA_ITEM_TRANSLATION_PIXEL;
@@ -113,8 +113,8 @@ export function minecraftItemTransformToMatrix4(
 }
 
 /**
- * Rotation-only quaternion of a Minecraft item-display Euler triple, using the
- * 1.9 GL multiply order `Rx * Ry * Rz`. Identity basis: Minecraft item space
+ * Rotation-only quaternion of a item-display Euler triple, using the
+ * 1.9 GL multiply order `Rx * Ry * Rz`. Identity basis: item space
  * and Three.js are both Y-up, right-handed, camera looks −Z. No axis swap.
  *
  * Three.js `Euler(..., 'XYZ')` happens to match this order, but that is not
@@ -122,7 +122,7 @@ export function minecraftItemTransformToMatrix4(
  * the idle first-person path still needs hand offset, 1/16 translation, and
  * JSON scale — not a pasted Euler on the item root.
  */
-export function minecraftRotationDegToQuaternion(
+export function itemRotationDegToQuaternion(
   rotationDeg: RenderVector,
   target = new THREE.Quaternion(),
 ): THREE.Quaternion {
@@ -134,7 +134,7 @@ export function minecraftRotationDegToQuaternion(
 }
 
 /**
- * JOML `Quaternionf.rotationXYZ` used by Minecraft 1.21 `ItemTransform.apply`.
+ * JOML `Quaternionf.rotationXYZ` used by `ItemTransform.apply`.
  * Formula copied from JOML 1.10. The sequential PoseStack path is still
  * translate → rotate → scale with right-multiply, matching 1.9 GL.
  */
@@ -163,8 +163,8 @@ export function jomlRotationXYZQuaternion(
   );
 }
 
-export function minecraftItemTransformToMatrix4JomlXyz(
-  transform: MinecraftItemDisplayTransform,
+export function itemTransformToMatrix4JomlXyz(
+  transform: ItemDisplayTransform,
   target = new THREE.Matrix4(),
 ): THREE.Matrix4 {
   const translation = new THREE.Vector3(
@@ -202,7 +202,7 @@ export function composeVanillaIdleFirstPersonRightHand(
   options: VanillaIdleFirstPersonOptions = {},
   target = new THREE.Matrix4(),
 ): THREE.Matrix4 {
-  const display = minecraftItemTransformToMatrix4(VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND);
+  const display = itemTransformToMatrix4(VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND);
   target
     .makeTranslation(
       VANILLA_FIRSTPERSON_RIGHT_HAND_OFFSET.x,
@@ -232,7 +232,7 @@ export function composeVanilla1218IdleFirstPersonRightHand(
   options: VanillaIdleFirstPersonOptions = {},
   target = new THREE.Matrix4(),
 ): THREE.Matrix4 {
-  const display = minecraftItemTransformToMatrix4JomlXyz(VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND);
+  const display = itemTransformToMatrix4JomlXyz(VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND);
   target
     .makeTranslation(
       VANILLA_FIRSTPERSON_RIGHT_HAND_OFFSET.x,
@@ -301,7 +301,7 @@ export function vanillaIdleRightHandStages(
   options: VanillaIdleFirstPersonOptions = {},
 ): VanillaIdleStage[] {
   const identity = new THREE.Matrix4().identity();
-  const display = minecraftItemTransformToMatrix4(VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND);
+  const display = itemTransformToMatrix4(VANILLA_GENERATED_FIRSTPERSON_RIGHTHAND);
   const hand = composeVanillaIdleFirstPersonRightHand(options);
   const originOf = (matrix: THREE.Matrix4): RenderVector => {
     const point = new THREE.Vector3().applyMatrix4(matrix);

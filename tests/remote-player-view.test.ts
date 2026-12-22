@@ -5,7 +5,7 @@ import { IDLE_PLAYER_PRESENTATION } from '../shared/playerPresentation';
 import { RemotePlayerView } from '../src/net/RemotePlayerView';
 import { REMOTE_TICK_MS } from '../src/net/remotePlayerInterpolation';
 import { DEFAULT_PLAYER_APPEARANCE } from '../src/player/appearance/PlayerAppearance';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual } from '../src/rendering/player/PlayerVisual';
@@ -33,7 +33,7 @@ function snapshot(overrides: Partial<PlayerSnapshot> = {}): PlayerSnapshot {
 
 describe('remote player view presentation', () => {
   it('shows authoritative Totems in either hand without hiding the selected item', () => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
@@ -82,7 +82,7 @@ describe('remote player view presentation', () => {
   });
 
   it('holds the spawn pose until a serverTick timeline exists', () => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
@@ -98,7 +98,7 @@ describe('remote player view presentation', () => {
   });
 
   it('keeps interpolation ownership while rendering the remote through canonical PlayerVisual', () => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
@@ -173,7 +173,7 @@ describe('remote player view presentation', () => {
   });
 
   it('drives locomotion from interpolated velocity, not packet rate', () => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
@@ -198,7 +198,7 @@ describe('remote player view presentation', () => {
   });
 
   it('keeps remote swirls on the rendered path instead of the moving body', () => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
