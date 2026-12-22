@@ -82,7 +82,7 @@ class SharedInvisibilitySwirlFrames {
         frame.needsUpdate = true;
       }
     };
-    image.src = TextureAtlas.url('particle/particles');
+    image.src = TextureAtlas.url('particle/runes');
   }
 }
 

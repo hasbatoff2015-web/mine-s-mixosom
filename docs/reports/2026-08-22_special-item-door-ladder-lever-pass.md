@@ -21,7 +21,7 @@ Fix held/world visuals for special-shaped block items that were still using a fu
 
 Vanilla 1.21.8 Faithful in this repo is **textures only** (no model JSON). Item JSON parents below are from vanilla 1.21.8, mapped onto existing pack files.
 
-| Item ID | Before held | Before world | Full cube? | Expected Minecraft-like held | After | Fix now? | Deferred? |
+| Item ID | Before held | Before world | Full cube? | Expected held | After | Fix now? | Deferred? |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | torch / redstone_torch | generated sprite | `addTorch` cuboid | no | generated (`item/torch`) | unchanged | A already OK | |
 | lever | **atlas cube** (generated *pose*) | `addLever` base+handle | no | generated `item/generated` + `block/lever` | generated sprite | **yes held** | placed gameplay kept |

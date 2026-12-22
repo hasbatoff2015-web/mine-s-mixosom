@@ -49,7 +49,7 @@ The `max skin outer < ARMOR_BASE_RENDER_ORDER` regression is documented as a nam
 
 ## Runtime alpha metadata
 
-`MinecraftSkinRegistry.acquire()` now copies normalized `outerLayerAlpha` from its resolved descriptor into `SkinTextureHandle`. `PlayerVisual` reads the handle for construction and appearance switches. The global built-in helper remains useful for production asset validation but no longer controls runtime rendering.
+`PlayerSkinRegistry.acquire()` now copies normalized `outerLayerAlpha` from its resolved descriptor into `SkinTextureHandle`. `PlayerVisual` reads the handle for construction and appearance switches. The global built-in helper remains useful for production asset validation but no longer controls runtime rendering.
 
 A regression registers `custom_translucent` through `registerValidated(..., 64, 64)`, verifies the acquired handle metadata, and confirms opaque base plus transparent outer materials.
 
@@ -65,7 +65,7 @@ A regression registers `custom_translucent` through `registerValidated(..., 64, 
 
 ## Changed files
 
-- `src/rendering/player/MinecraftSkin.ts`
+- `src/rendering/player/PlayerSkin.ts`
 - `src/rendering/player/PlayerVisual.ts`
 - `src/dev/PlayerQaHarness.ts`
 - `tests/player-skins.test.ts`

@@ -16,7 +16,7 @@
 
 # Java 1.8.9 sources
 
-Version-specific source audit и ссылки на EntityPlayer, EntityLivingBase, ItemSword/Tool/Axe/Pickaxe/Spade/ToolMaterial, DamageSource, EntityPlayerSP, ItemBow/EntityArrow, InventoryPlayer находятся в [MINECRAFT_1_8_COMBAT_REFERENCE.md](../MINECRAFT_1_8_COMBAT_REFERENCE.md). Просмотрены реализации, а не только таблицы современной wiki. Это third-party MCP mirror reference, не официальный API. Minecraft code/assets не импортировались.
+Version-specific source audit и ссылки на EntityPlayer, EntityLivingBase, ItemSword/Tool/Axe/Pickaxe/Spade/ToolMaterial, DamageSource, EntityPlayerSP, ItemBow/EntityArrow, InventoryPlayer находятся в [CLASSIC_COMBAT_REFERENCE.md](../CLASSIC_COMBAT_REFERENCE.md). Просмотрены реализации, а не только таблицы современной wiki. Это third-party MCP mirror reference, не официальный API. Minecraft code/assets не импортировались.
 
 # Previous 1.9 combat
 
@@ -138,7 +138,7 @@ Final CPU soak: tick p95 **2.1287ms**, max29.1351ms в Node/Vitest, 300samples, 
 - `src/items/registry.ts`, `src/items/types.ts`: damage totals, removed attackSpeed.
 - `src/rendering/FirstPersonRenderer.ts`, `src/ui/GameUI.ts`, `src/style.css`: block pose, removed indicator.
 - `tests/combat.test.ts`, new `tests/classic-combat-integration.test.ts`, `tests/mob-hurt-flash.test.ts`, `tests/shield-removal.test.ts`.
-- `docs/PROJECT_STATE.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `TESTING.md`, `MINECRAFT_1_9_REFERENCE.md`, new `MINECRAFT_1_8_COMBAT_REFERENCE.md`, this report.
+- `docs/PROJECT_STATE.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `TESTING.md`, `MECHANICS_REFERENCE.md`, new `CLASSIC_COMBAT_REFERENCE.md`, this report.
 
 # Architecture decisions
 

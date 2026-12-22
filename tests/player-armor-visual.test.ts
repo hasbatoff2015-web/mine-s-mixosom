@@ -5,7 +5,7 @@ import { GLINT_TOOL_ROTATION } from '../src/rendering/EnchantedGlint';
 import { FirstPersonRenderer } from '../src/rendering/FirstPersonRenderer';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
 import { DEFAULT_PLAYER_APPEARANCE, createPlayerAppearance } from '../src/player/appearance/PlayerAppearance';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import {
   ARMOR_BASE_RENDER_ORDER,
   ARMOR_PART_RENDER_PRIORITY,
@@ -28,7 +28,7 @@ const ARMOR_ASSETS = import.meta.glob('../assets/megacraft/armor/*.png');
 const EMPTY: PlayerEquipmentState = { head: null, chest: null, legs: null, feet: null };
 
 function createVisual() {
-  const skins = new MinecraftSkinRegistry();
+  const skins = new PlayerSkinRegistry();
   const skinGeometries = new PlayerSkinGeometryCache();
   const items = new ItemVisualFactory();
   const materials = new PlayerArmorMaterialCache();

@@ -232,7 +232,7 @@ No worker/greedy/lighting/streaming redesign. Full-suite CPU time is environment
 - core/Game.ts: event drain/redstone/drop orchestration, input lifecycle fallback, opt-in dev fixture lifecycle.
 - dev/GameplayPolishQa.ts: explicit browser QA UI limited to seed/DEV flag.
 - tests/interaction-support-polish.test.ts, embedded-arrow-support.test.ts, pointer-motion-polish.test.ts, mob-polish.test.ts: new regression coverage; arrow-visual-cleanup.test.ts and pointer-lock.test.ts: corrected fixtures/contracts.
-- docs/PROJECT_STATE.md, ARCHITECTURE.md, TESTING.md, ROADMAP.md, MINECRAFT_1_8_COMBAT_REFERENCE.md and this report: current handoff/contracts/measurements. Historical reports unchanged.
+- docs/PROJECT_STATE.md, ARCHITECTURE.md, TESTING.md, ROADMAP.md, CLASSIC_COMBAT_REFERENCE.md and this report: current handoff/contracts/measurements. Historical reports unchanged.
 
 # Architecture decisions
 

@@ -646,7 +646,7 @@ Report: `reports/2026-09-09_fully-ordered-translucent-skin-parts.md`.
 
 Focused gate is the same eight player/skin/armor/appearance/preview/network files below, now **50/50 PASS**. Added invariants: Classic, Slim and production-translucent outer each have six unique orders; exact ranks are body `0`, head `1`, right leg `2`, left leg `3`, right arm `4`, left arm `5`; base `0..5`, outer `10..15`; no head/body, right arm/leg or left arm/leg tie. The `max outer < armor base` assertion is explicitly only a numeric namespace invariant because opaque and transparent objects use separate Three.js queues. Depth bias is independently capped at `0/1/2`.
 
-A custom descriptor registered through `MinecraftSkinRegistry.registerValidated(..., 64, 64)` returns `SkinTextureHandle.outerLayerAlpha='translucent'` and makes every world outer material transparent while base stays opaque. This proves runtime registry metadata, not the global built-in map, owns the renderer policy.
+A custom descriptor registered through `PlayerSkinRegistry.registerValidated(..., 64, 64)` returns `SkinTextureHandle.outerLayerAlpha='translucent'` and makes every world outer material transparent while base stays opaque. This proves runtime registry metadata, not the global built-in map, owns the renderer policy.
 
 Manual Chromium `/?qaPlayer=1`: `5bc8ad7edfb7ee86` covered walk/sprint/jump/sneak/attack/bow, camera orbit `-180..180` in 60° steps, distance `2.0/4.2/8.0`, head yaw ±120°, pitch ±80°, and none/Iron/Diamond/Ruby/Titanium/Leather/mixed armor. `00f6338deb336a6e`, `0f15ad5e5c148f40`, `55264c2ebdb9ed9d` were rotated during walk/attack/bow. Neck, shoulders, hip, pants and boots seams stayed stable; warn/error console empty.
 
@@ -1565,7 +1565,7 @@ Remaining browser matrix: native right-click/edge/oblique control use; all decor
 
 ## 2026-08-27 classic combat
 
-Текущая спецификация: `MINECRAFT_1_8_COMBAT_REFERENCE.md`; полный baseline/post-change результат: `reports/2026-08-27_classic-1-8-combat-pass.md`. Combat tests выполняются на реальных системах с deterministic collision field, без worldgen/GPU. Browser acceptance pending, не выдавать CPU geometry/pose checks за screenshots.
+Текущая спецификация: `CLASSIC_COMBAT_REFERENCE.md`; полный baseline/post-change результат: `reports/2026-08-27_classic-1-8-combat-pass.md`. Combat tests выполняются на реальных системах с deterministic collision field, без worldgen/GPU. Browser acceptance pending, не выдавать CPU geometry/pose checks за screenshots.
 
 Финальный targeted набор: **194/194, 14 files**, 22.91s (`--maxWorkers=2`). Full suite:690/713 с23 failures/1RPCerror; canonical `npm run check`:675/713 с38 failures/2RPCerrors при default concurrency, остановился на tests. После этого отдельно build/typecheck/size/archive PASS:127modules,3.45MiB/186files. Full runs были до добавления последнего CPU soak test (теперь total714); soak включён в final194. Unrelated tests/thresholds не изменялись.
 

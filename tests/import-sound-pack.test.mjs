@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PRODUCTION_SFX_FILE_BUDGET, catalogFiles } from '../src/audio/soundCatalog.ts';
 import {
   SOUND_PACK_MAP,
+  STANDALONE_SFX,
   SOUND_PACK_OUTPUTS,
   parseSilenceLog,
   trimWindow,
@@ -51,7 +52,7 @@ describe('sound pack trim', () => {
     expect(SOUND_PACK_OUTPUTS).toHaveLength(36);
     expect(SOUND_PACK_OUTPUTS).toContain('totem-sound.mp3');
     expect(SOUND_PACK_OUTPUTS).not.toContain('combat_hit.mp3');
-    expect([...SOUND_PACK_OUTPUTS].sort()).toEqual([...catalogFiles()]);
+    expect([...SOUND_PACK_OUTPUTS, ...STANDALONE_SFX].sort()).toEqual([...catalogFiles()]);
     expect(catalogFiles().length).toBe(PRODUCTION_SFX_FILE_BUDGET);
   });
 });

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { RemotePlayerView } from '../../src/net/RemotePlayerView';
 import { PlayerVisual } from '../../src/rendering/player/PlayerVisual';
-import { MinecraftSkinRegistry } from '../../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../../src/rendering/player/PlayerSkin';
 import { PlayerSkinGeometryCache } from '../../src/rendering/player/PlayerSkinGeometry';
 import { ItemVisualFactory } from '../../src/rendering/ItemVisualFactory';
 import { DEFAULT_PLAYER_APPEARANCE } from '../../src/player/appearance/PlayerAppearance';
@@ -17,7 +17,7 @@ export async function scene(n: number, width: number, height: number, frames = 4
   const camera = new THREE.PerspectiveCamera(70, width / height, 0.05, 160);
   camera.position.set(0, 73, 4);
   camera.lookAt(0, 70, -12);
-  const skins = new MinecraftSkinRegistry(),
+  const skins = new PlayerSkinRegistry(),
     geometry = new PlayerSkinGeometryCache();
   const items = new ItemVisualFactory(),
     world = new VoxelWorld('scale');

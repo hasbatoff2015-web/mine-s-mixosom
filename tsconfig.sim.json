@@ -47,6 +47,11 @@
     "shared/**/*.ts"
   ],
   "exclude": [
+    "src/entities/beeModel.ts",
+    "src/entities/creeperVisual.ts",
+    "src/entities/megaZombieVisual.ts",
+    "src/entities/skeletonModels.ts",
+    "src/entities/skeletonPose.ts",
     "src/entities/ThreeEntityHost.ts",
     "src/entities/mobModels.ts",
     "src/entities/megaZombieModel.ts",

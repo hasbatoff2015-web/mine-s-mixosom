@@ -5,7 +5,7 @@ import { LocalPlayerRenderState } from '../src/core/localPlayerRenderState';
 import { DEFAULT_PLAYER_APPEARANCE } from '../src/player/appearance/PlayerAppearance';
 import { applyMobHurtTint } from '../src/entities/MobManager';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual, UPPER_BODY_PIVOT_Y } from '../src/rendering/player/PlayerVisual';
 import { defaultThirdPersonHeldItemTransformForItem } from '../src/rendering/player/thirdPersonHeldItem';
@@ -225,7 +225,7 @@ describe('third-person held item grip profiles', () => {
   });
 
   it('applies every category profile to the actual model parented at the right wrist', () => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
@@ -257,7 +257,7 @@ describe('player visual rig hierarchy', () => {
   it.each([
     ['north', 0, -1], ['south', 0, 1], ['east', 1, 0], ['west', -1, 0],
   ] as const)('lies face-up toward bed %s with torso on the mattress and fully stands after exit', (facing, dx, dz) => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
@@ -298,7 +298,7 @@ describe('player visual rig hierarchy', () => {
     skins.dispose();
   });
   it.each(['classic', 'slim'] as const)('keeps %s armor and both held items attached through rest and exit', (model) => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, { ...DEFAULT_PLAYER_APPEARANCE, model });
@@ -324,7 +324,7 @@ describe('player visual rig hierarchy', () => {
     skins.dispose();
   });
   it('parents head, arms and held item to upper body and crouches over the legs', () => {
-    const skins = new MinecraftSkinRegistry();
+    const skins = new PlayerSkinRegistry();
     const geometries = new PlayerSkinGeometryCache();
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);

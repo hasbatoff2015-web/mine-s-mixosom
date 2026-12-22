@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "assets:event-chest": "node scripts/paint-event-chest.mjs",
-    "assets:import": "node scripts/import-assets.mjs",
     "assets:validate-player-skins": "node scripts/validate-player-skin-alpha.mjs",
     "skins:generate": "node scripts/generate-player-skins.mjs",
     "skins:check": "node scripts/generate-player-skins.mjs --check",
@@ -20,7 +19,6 @@
     "pretest:server": "node scripts/generate-player-skins.mjs",
     "pretest:sim": "node scripts/generate-player-skins.mjs",
     "preassets:validate-player-skins": "node scripts/generate-player-skins.mjs",
-    "audio:extract-reference": "node scripts/extract-minecraft-reference-sounds.mjs",
     "audio:import-pack": "node scripts/import-sound-pack.mjs",
     "audio:generate-sfx": "node scripts/generate-core-sfx.mjs",
     "dev": "vite --host 0.0.0.0",

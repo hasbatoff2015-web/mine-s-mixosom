@@ -4,8 +4,6 @@ import { decodeRgbaPng } from '../scripts/png-rgba.mjs';
 import { cuboidUvRects } from '../src/rendering/TexturedCuboid';
 
 const WOLF = [
-  'public/textures/entity/wolf/wolf.png',
-  'public/textures/entity/wolf/wolf_tame.png',
   'public/textures/entity/wolf/wolf_collar.png',
   'public/textures/entity/wolf/snowy.png',
   'public/textures/entity/wolf/snowy_tame.png',
@@ -16,7 +14,6 @@ const CAT = [
   'public/textures/entity/cat/black.png',
   'public/textures/entity/cat/red.png',
   'public/textures/entity/cat/siamese.png',
-  'public/textures/entity/cat/ocelot.png',
 ];
 
 function opaqueRatio(decoded, rect, logical = [64, 32]) {

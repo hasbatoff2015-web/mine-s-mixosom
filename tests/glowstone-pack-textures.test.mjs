@@ -10,7 +10,7 @@ function pngSize(bytes) {
 }
 
 describe('glowstone / lantern / chain pack textures', () => {
-  it('ships Faithful 32px glowstone, not a generated 16px stub', async () => {
+  it('ships 32px glowstone, not a generated 16px stub', async () => {
     const glowstone = pngSize(await readFile('public/textures/block/glowstone.png'));
     expect(glowstone.width).toBe(32);
     expect(glowstone.height).toBe(32);

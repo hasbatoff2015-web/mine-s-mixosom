@@ -24,7 +24,7 @@ const HELP = {
     { usage: '/donate grant <player> <vip|premium|boss|titan> [days]', description: 'Выдать ранг на срок', permission: 'donate.admin' },
     { usage: '/donate extend <player> [days]', description: 'Продлить действующий ранг', permission: 'donate.admin' },
     { usage: '/donate revoke <player>', description: 'Снять ранг', permission: 'donate.admin' },
-    { usage: '/ec', description: 'Открыть портальный сундук', permission: 'enderchest.use' },
+    { usage: '/ec | /portalchest', description: 'Открыть портальный сундук', permission: 'enderchest.use' },
     { usage: '/an <текст>', description: 'Объявление в общий чат', permission: 'announce.use' },
     { usage: '/invsee <player>', description: 'Посмотреть инвентарь', permission: 'invsee.use' },
     { usage: '/invseeop <player>', description: 'Изменить инвентарь', permission: 'operator' },
@@ -172,8 +172,8 @@ export function createDonatePlugin(ctx: BuiltinPluginContext): Plugin {
 
       api.registerCommand({
         name: 'ec',
-        aliases: ['enderchest'],
-        usage: '/ec',
+        aliases: ['portalchest'],
+        usage: '/ec | /portalchest',
         description: 'Открыть свой портальный сундук',
         permission: 'enderchest.use',
         execute: (args, sender) => {

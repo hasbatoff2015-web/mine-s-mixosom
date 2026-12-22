@@ -8,7 +8,7 @@ Base: `main`
 
 ## Goal
 
-Keep the accepted fluid visual + streaming/chunk-loading fixes. Fix fire-arrow combat so it is a trigger projectile, not a world igniter. Make placed fire look Minecraft-like (6 planes, animated). Replace unreadable fire-arrow and flint-and-steel icons and held look.
+Keep the accepted fluid visual + streaming/chunk-loading fixes. Fix fire-arrow combat so it is a trigger projectile, not a world igniter. Make placed fire look (6 planes, animated). Replace unreadable fire-arrow and flint-and-steel icons and held look.
 
 ## Result
 

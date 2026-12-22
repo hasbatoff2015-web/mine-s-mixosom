@@ -271,14 +271,7 @@ export const RU_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   titanium_boots: 'Титановые ботинки',
   announcement_board: 'Картина объявлений',
   collectible_painting: 'Картина',
-  painting_03_sunset_cat: 'Коллекционная картина #1',
-  painting_06_golden_cat: 'Коллекционная картина #2',
-  painting_08_smirk: 'Коллекционная картина #3',
-  painting_13_gucci_character: 'Коллекционная картина #4',
-  painting_17_troll_smile: 'Коллекционная картина #5',
   painting_18_lynx_rabbit: 'Коллекционная картина #6',
-  painting_19_burning_mask: 'Коллекционная картина #7',
-  painting_20_tiger_musya: 'Коллекционная картина #8',
 });
 
 /** Optional tooltip bodies keyed by the same item IDs as `RU_DISPLAY_NAMES`. */
@@ -286,12 +279,5 @@ export const RU_ITEM_DESCRIPTIONS: Readonly<Record<string, string>> = Object.fre
   potion_repair: 'Восстанавливает 50% максимальной прочности всех повреждённых предметов',
   god_sword: 'Смертельный удар. Спасает только тотем Пекла. Одноразовый.',
   announcement_board: 'Только для оператора сервера',
-  painting_03_sunset_cat: 'коллекционный предмет',
-  painting_06_golden_cat: 'коллекционный предмет',
-  painting_08_smirk: 'коллекционный предмет',
-  painting_13_gucci_character: 'коллекционный предмет',
-  painting_17_troll_smile: 'коллекционный предмет',
   painting_18_lynx_rabbit: 'коллекционный предмет',
-  painting_19_burning_mask: 'коллекционный предмет',
-  painting_20_tiger_musya: 'коллекционный предмет',
 });

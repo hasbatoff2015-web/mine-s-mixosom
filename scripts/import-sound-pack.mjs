@@ -78,6 +78,8 @@ const edits = {
   },
 };
 
+// These shipped cues have no source in selected-pack. Never purge them on reimport.
+export const STANDALONE_SFX = ['titan_arc.mp3', 'titan_death.mp3', 'titan_rage.mp3', 'titan_strike.mp3'];
 export const SOUND_PACK_OUTPUTS = SOUND_PACK_MAP.map(([file]) => file);
 
 const PEAK_TARGET_DB = -3;
@@ -217,6 +219,7 @@ export async function importSoundPack({
         '-nostdin', '-y', '-hide_banner', '-loglevel', 'error',
         ...input, `${filters},volume=${gain.toFixed(3)}dB`,
         '-ac', '1', '-ar', String(SAMPLE_RATE),
+        '-map_metadata', '-1', '-map_metadata:s:a', '-1', '-id3v2_version', '0', '-write_id3v1', '0',
         '-codec:a', 'libmp3lame', '-b:a', '96k',
         encoded,
       ]);
@@ -243,7 +246,7 @@ export async function importSoundPack({
       await copyFile(join(scratch, row.output), join(outDir, row.output));
     }
     if (!only?.length) {
-      const keep = new Set(SOUND_PACK_OUTPUTS);
+      const keep = new Set([...SOUND_PACK_OUTPUTS, ...STANDALONE_SFX]);
       for (const name of await readdir(outDir)) {
         if (keep.has(name)) continue;
         if (!/\.(mp3|ogg|wav|m4a)$/i.test(name)) continue;

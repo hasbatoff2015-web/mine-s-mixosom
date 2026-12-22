@@ -47,7 +47,7 @@ export interface WolfTailPoseState {
 }
 
 /**
- * Minecraft-like tail rotation in legacy Y-down space.
+ * tail rotation in legacy Y-down space.
  * Convert with `legacyRotationToThree` before writing Three.js euler.
  */
 export function wolfTailLegacyRotation(state: WolfTailPoseState): LegacyVector {
@@ -62,7 +62,7 @@ export function wolfTailLegacyRotation(state: WolfTailPoseState): LegacyVector {
       : WOLF_TAIL_WILD_PITCH;
   // The wolf tail cuboid grows along local Y. In this flattened Three.js model,
   // writing the vanilla wag into Euler Y mostly twists that long axis instead
-  // of moving the tip sideways. Keep the Minecraft-like pitch on X, but map the
+  // of moving the tip sideways. Keep the pitch on X, but map the
   // *visual* lateral wag onto legacy Z (Three Z after the adapter) and keep it
   // deliberately subtle for world-space locomotionSpeed.
   const wagAmplitude = Math.min(0.18, Math.max(0, state.locomotionSpeed) * 0.07);

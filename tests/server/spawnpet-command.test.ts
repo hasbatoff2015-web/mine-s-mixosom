@@ -90,7 +90,7 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
     sink.payloads.length = 0;
     world.handleChat(player, '/spawnpet wolf');
     world.handleChat(player, '/spawnpet cat');
-    expect(resultLines(sink).some((line) => line.includes('Usage: /spawnpet <bee|creeper|off>'))).toBe(true);
+    expect(resultLines(sink).some((line) => line.includes('Usage: /spawnpet <bee|crystal|off>'))).toBe(true);
     expect(world.gameplay.mobs.entities.filter((mob) => mob.kind === 'wolf' || mob.kind === 'cat')).toHaveLength(0);
     const consoleResult = world.dispatchConsole('spawnpet bee');
     expect(consoleResult.ok).toBe(false);
@@ -110,7 +110,7 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
     for (const rank of ['vip', 'premium'] as const) {
       expect(world.donation.grant(player.id, rank).ok).toBe(true);
       expect(say('/spawnpet bee').some((line) => line.includes('BOSS'))).toBe(true);
-      expect(say('/spawnpet creeper').some((line) => line.includes('TITAN'))).toBe(true);
+      expect(say('/spawnpet crystal').some((line) => line.includes('TITAN'))).toBe(true);
       expect(cosmetic()).toHaveLength(0);
       expect(say('/give dirt 1').some((line) => line.includes('Недостаточно прав'))).toBe(true);
     }
@@ -118,7 +118,7 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
     expect(world.donation.grant(player.id, 'boss').ok).toBe(true);
     expect(say('/spawnpet bee').some((line) => line.includes('Рядом появилась летучка.'))).toBe(true);
     expect(cosmetic().map((mob) => mob.kind)).toEqual(['pet_bee']);
-    expect(say('/spawnpet creeper').some((line) => line.includes('TITAN'))).toBe(true);
+    expect(say('/spawnpet crystal').some((line) => line.includes('TITAN'))).toBe(true);
     expect(cosmetic().some((mob) => mob.kind === 'pet_creeper')).toBe(false);
     expect(player.cosmeticPet).toBe('bee');
 
@@ -138,15 +138,15 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
     world.permissions.op(player.id);
     expect(world.donation.effectiveRank(player.id)).toBe('default');
     expect(say('/spawnpet bee').some((line) => line.includes('летучка'))).toBe(true);
-    expect(say('/spawnpet creeper').some((line) => line.includes('хрустальный подрывничек'))).toBe(true);
+    expect(say('/spawnpet crystal').some((line) => line.includes('хрустальный подрывничек'))).toBe(true);
     expect(world.donation.grant(player.id, 'vip').ok).toBe(true);
-    const vipOp = say('/spawnpet creeper');
+    const vipOp = say('/spawnpet crystal');
     expect(vipOp.some((line) => line.includes('TITAN'))).toBe(false);
     expect(cosmetic().some((mob) => mob.kind === 'pet_creeper')).toBe(true);
     expect(world.permissions.deop(player.id).ok).toBe(true);
     world.tick();
     expect(cosmetic()).toHaveLength(0);
-    expect(say('/spawnpet creeper').some((line) => line.includes('TITAN'))).toBe(true);
+    expect(say('/spawnpet crystal').some((line) => line.includes('TITAN'))).toBe(true);
     expect(say('/spawnpet off').some((line) => line.includes('отключён'))).toBe(true);
     expect(player.cosmeticPet).toBeNull();
   });
@@ -239,7 +239,7 @@ describe('/spawnpet operator command', { timeout: 30_000 }, () => {
     expect(world.donation.grant(player.id, 'titan').ok).toBe(true);
     world.handleMenuAction(player, { type: 'menu_action', action: 'donate_pet', name: 'dragon' });
     expect(menu().screen).toBe('donate-pets');
-    expect(menu().message).toContain('bee|creeper|off');
+    expect(menu().message).toContain('bee|crystal|off');
     expect(world.gameplay.mobs.entities.filter((mob) => mob.kind === 'pet_bee' || mob.kind === 'pet_creeper')).toHaveLength(0);
   });
 });

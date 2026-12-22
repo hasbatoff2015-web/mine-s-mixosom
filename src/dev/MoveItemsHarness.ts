@@ -9,7 +9,7 @@ import { DEFAULT_PLAYER_APPEARANCE } from '../player/appearance/PlayerAppearance
 import { ItemVisualFactory } from '../rendering/ItemVisualFactory';
 import { TextureAtlas } from '../rendering/TextureAtlas';
 import { WorldRenderer } from '../rendering/WorldRenderer';
-import { MinecraftSkinRegistry } from '../rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../rendering/player/PlayerSkin';
 import { PlayerSkinGeometryCache } from '../rendering/player/PlayerSkinGeometry';
 import { PlayerVisual, type PlayerVisualFrameState } from '../rendering/player/PlayerVisual';
 import {
@@ -109,7 +109,7 @@ export async function startMoveItemsHarness(
   worldRenderer.setDaylight(1);
   scene.add(worldRenderer.group);
 
-  const skins = new MinecraftSkinRegistry();
+  const skins = new PlayerSkinRegistry();
   const geometries = new PlayerSkinGeometryCache();
   const player = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
   const playerX = originX + 0.5;

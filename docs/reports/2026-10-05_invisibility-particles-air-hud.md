@@ -2,7 +2,7 @@
 
 ## Goal
 
-Give an invisible player a sparse world-space swirl so other players can roughly place them, and show a Minecraft-like air bubble row while the head is underwater. Drowning math and the potion protocol stay as they are.
+Give an invisible player a sparse world-space swirl so other players can roughly place them, and show a air bubble row while the head is underwater. Drowning math and the potion protocol stay as they are.
 
 ## Result
 

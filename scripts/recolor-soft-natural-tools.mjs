@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
@@ -10,7 +10,6 @@ import { encodeRgbaPng } from './png-rgba.mjs';
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
 const ATLAS = join(ROOT, 'assets/texture-packs/soft-natural/tools/megacraft_diamond_tools_atlas.png');
 const PREVIEW = join(ROOT, 'docs/artifacts/soft-natural-textures/tool-preview');
-const BEFORE = join(ROOT, 'docs/artifacts/soft-natural-textures/tools-before');
 
 /** Columns of the review grid, in the order requested for approval. */
 export const TOOL_MATERIALS = Object.freeze([
@@ -128,11 +127,6 @@ function readTexture(relativePath) {
   return decodePng(readFileSync(join(ROOT, 'public/textures', relativePath)));
 }
 
-function readOriginal(file) {
-  const baseline = join(BEFORE, `${file}.png`);
-  return decodePng(readFileSync(existsSync(baseline) ? baseline : join(ROOT, 'public/textures/item', `${file}.png`)));
-}
-
 function luminance(r, g, b) {
   return 0.299 * r + 0.587 * g + 0.114 * b;
 }
@@ -238,20 +232,8 @@ function grainRgb(image, x, y, t, options) {
   });
 }
 
-function alphaEquals(a, b) {
-  if (a.length !== b.length) return false;
-  for (let i = 3; i < a.length; i += 4) if (a[i] !== b[i]) return false;
-  return true;
-}
-
-function recolorTool(original, approved, material, references) {
-  if (original.width !== 32 || original.height !== 32) {
-    throw new Error(`${material} tool is ${original.width}x${original.height}, expected 32x32`);
-  }
-  if (!alphaEquals(original.data, approved.data)) {
-    throw new Error(`${material} alpha does not match the approved diamond silhouette`);
-  }
-  const data = Buffer.from(original.data);
+function recolorTool(approved, material, references) {
+  const data = Buffer.from(approved.data);
   if (material === 'diamond') {
     for (let y = 0; y < 32; y += 1) {
       for (let x = 0; x < 32; x += 1) {
@@ -360,8 +342,7 @@ export function recolorSoftNaturalTools() {
   for (const kind of TOOL_KINDS) {
     for (const material of TOOL_MATERIALS) {
       const file = material === 'wooden' ? `wooden_${kind}` : `${material}_${kind}`;
-      const original = readOriginal(file);
-      const before = recolorTool(original, approved[kind], material, references);
+      const before = recolorTool(approved[kind], material, references);
       const after = shapeTool(before, kind, material);
       let changed = 0;
       for (let i = 0; i < before.data.length; i += 4) {

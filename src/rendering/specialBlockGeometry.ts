@@ -390,7 +390,7 @@ function selectionBoxesFromLocal(x: number, y: number, z: number, boxes: readonl
   ));
 }
 
-/** Vanilla lantern.png UV in tile space (v=0 at image bottom). Minecraft v is from the top. */
+/** Vanilla lantern.png UV in tile space (v=0 at image bottom). v is from the top. */
 function lanternMcUv(u0: number, vTop: number, u1: number, vBottom: number): TextureUvRect {
   return [u0 / 16, 1 - vBottom / 16, u1 / 16, 1 - vTop / 16];
 }
@@ -420,7 +420,7 @@ export interface LanternMeshPlane {
 }
 
 /**
- * Minecraft-style lantern body and cap. These are deliberately independent
+ * lantern body and cap. These are deliberately independent
  * from the smaller collision/selection box in world/blockGeometry.
  */
 export function lanternMeshCuboids(state: BlockRenderState | undefined): readonly LanternMeshCuboid[] {

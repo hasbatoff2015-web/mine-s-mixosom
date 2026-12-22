@@ -3,7 +3,7 @@ import type { HorizontalFacing } from '../blocks';
 
 import { BlockId } from '../blocks';
 
-/** Faithful/vanilla entity atlas. UV math is in 64×64 logical pixels. */
+/** Chest entity atlas. UV math is in 64×64 logical pixels. */
 export const CHEST_TEXTURE_KEY = 'entity/chest/normal';
 export const PORTAL_CHEST_TEXTURE_KEY = 'entity/chest/portal';
 export const EVENT_CHEST_TEXTURE_KEY = 'entity/chest/event';

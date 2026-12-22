@@ -5,14 +5,7 @@ import { BlockId, type BlockRenderState } from '../blocks/types';
  * admin needs. Nothing in this module places, respawns, or counts world copies.
  */
 export const COLLECTIBLE_PAINTING_IDS = [
-  'painting_03_sunset_cat',
-  'painting_06_golden_cat',
-  'painting_08_smirk',
-  'painting_13_gucci_character',
-  'painting_17_troll_smile',
   'painting_18_lynx_rabbit',
-  'painting_19_burning_mask',
-  'painting_20_tiger_musya',
 ] as const;
 
 export type CollectiblePaintingItemId = (typeof COLLECTIBLE_PAINTING_IDS)[number];

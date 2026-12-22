@@ -19,7 +19,7 @@ import {
   scanPlayerSkinAlphaBuffer,
 } from '../scripts/player-skin-png.mjs';
 import {
-  BUILTIN_MINECRAFT_SKINS,
+  BUILTIN_PLAYER_SKINS,
   NPC_PLAYER_SKIN_ID as BUILTIN_NPC_ID,
   PRODUCTION_PLAYER_SKINS,
   QA_PLAYER_SKIN_ID as BUILTIN_QA_ID,
@@ -231,7 +231,7 @@ describe('player skin catalog generator', () => {
     expect(second.descriptors.map((skin) => skin.id)).toEqual(['added_skin', 'kept_classic', 'kept_slim']);
     expect(second.descriptors.find((skin) => skin.id === 'kept_slim')?.defaultModel).toBe('slim');
     const builtin = readFileSync('src/player/appearance/builtinSkins.ts', 'utf8');
-    expect(builtin).toContain('GENERATED_MINECRAFT_SKINS');
+    expect(builtin).toContain('GENERATED_PLAYER_SKINS');
     expect(builtin).not.toContain('kept_classic');
     expect(builtin).not.toContain('added_skin');
   });
@@ -462,9 +462,9 @@ describe('shipped player skin catalog', () => {
     const playerFiles = files.filter((id) => id !== 'buyer_merchant');
     expect(new Set(files).size).toBe(files.length);
     expect(PRODUCTION_PLAYER_SKINS.map((skin) => skin.id)).toEqual(playerFiles);
-    expect(BUILTIN_MINECRAFT_SKINS.map((skin) => skin.id).filter((id) => id !== QA_PLAYER_SKIN_ID).sort())
+    expect(BUILTIN_PLAYER_SKINS.map((skin) => skin.id).filter((id) => id !== QA_PLAYER_SKIN_ID).sort())
       .toEqual([...files].sort());
-    expect(BUILTIN_MINECRAFT_SKINS).toHaveLength(files.length + 1);
+    expect(BUILTIN_PLAYER_SKINS).toHaveLength(files.length + 1);
     expect(PRODUCTION_PLAYER_SKINS).toHaveLength(playerFiles.length);
     expect(playerFiles).toHaveLength(Object.keys(HISTORICAL_MODELS).length + Object.keys(DISCOVERED_MODELS).length);
     for (const skin of PRODUCTION_PLAYER_SKINS) {
@@ -485,7 +485,7 @@ describe('shipped player skin catalog', () => {
     expect(PRODUCTION_PLAYER_SKINS.some((skin) => skin.id === 'buyer_merchant' || skin.id === 'player_uv_test')).toBe(false);
     expect(files).not.toContain(REMOVED_PLAYER_SKIN_ID);
     expect(PRODUCTION_PLAYER_SKINS.some((skin) => skin.id === REMOVED_PLAYER_SKIN_ID)).toBe(false);
-    expect(BUILTIN_MINECRAFT_SKINS.some((skin) => skin.id === REMOVED_PLAYER_SKIN_ID)).toBe(false);
+    expect(BUILTIN_PLAYER_SKINS.some((skin) => skin.id === REMOVED_PLAYER_SKIN_ID)).toBe(false);
     expect(skinDescriptor(REMOVED_PLAYER_SKIN_ID)).toBeUndefined();
     expect(DEFAULT_PLAYER_APPEARANCE.skinId).toBe('astra_06');
     expect(DEFAULT_PLAYER_APPEARANCE.model).toBe('classic');

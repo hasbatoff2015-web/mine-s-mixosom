@@ -71,7 +71,7 @@ export function stepCritHitBurst(burst: CritHitBurstState, deltaSeconds: number)
 }
 
 /**
- * Restrained Minecraft-style critical hit spark pool.
+ * Restrained critical hit spark pool.
  * Bounded fixed GPU buffers, cosmetic only, spawned strictly on authoritative crits.
  */
 export class CombatHitParticles {

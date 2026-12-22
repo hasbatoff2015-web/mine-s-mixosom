@@ -44,8 +44,8 @@ import { JsonFileStore } from '../../server/services/jsonStore';
 import { TradeService } from '../../server/services/trade';
 import { parseClientMessage, parseNetworkBlockState } from '../../shared/protocol';
 
-const PAINT = ItemId.Painting06GoldenCat;
-const OTHER = ItemId.Painting08Smirk;
+const PAINT = ItemId.Painting18LynxRabbit;
+const OTHER = ItemId.Painting18LynxRabbit;
 const ID_A = '11111111-1111-4111-8111-111111111111';
 const ID_B = '22222222-2222-4222-8222-222222222222';
 const FORGED = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -315,7 +315,7 @@ describe('stage 3A item identity', () => {
     expect(minted).toBeUndefined();
     expect(requiresUniqueItemIdentity('diamond')).toBe(false);
     expect(requiresUniqueItemIdentity(ItemId.GodSword)).toBe(true);
-    expect(COLLECTIBLE_PAINTING_IDS.filter((id) => requiresUniqueItemIdentity(id))).toHaveLength(8);
+    expect(COLLECTIBLE_PAINTING_IDS.filter((id) => requiresUniqueItemIdentity(id))).toHaveLength(1);
   });
 
   it('preserves an id through clone, save, slot, cursor, hotbar, container, and drop pickup', () => {

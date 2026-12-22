@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate original Frontier Cubes core SFX (procedural, not Minecraft).
+ * Generate original Frontier Cubes core SFX (procedural).
  *
  * Deterministic seeded synthesis. This does not write the production pack.
  * Production files come from scripts/import-sound-pack.mjs.
@@ -265,6 +265,7 @@ function encodeMp3(wavPath, mp3Path) {
       '-y', '-hide_banner', '-loglevel', 'error',
       '-i', wavPath,
       '-ac', '1', '-ar', String(SAMPLE_RATE),
+      '-map_metadata', '-1', '-id3v2_version', '0', '-write_id3v1', '0',
       '-codec:a', 'libmp3lame', '-b:a', '48k',
       mp3Path,
     ], { stdio: ['ignore', 'ignore', 'pipe'] });

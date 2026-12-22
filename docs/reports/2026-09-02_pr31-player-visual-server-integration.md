@@ -13,12 +13,12 @@ Ordinary no-ff merge completed against `57724f6ed6d16fdec77664e74bae4061eeb84031
 - Semantically combined server `Game` lifecycle/input/network/render paths with local `PlayerVisual`, F5 camera and PR #28 overlay.
 - Replaced `RemotePlayerView` `BoxGeometry` with interpolated canonical `PlayerVisual`.
 - Fed only authoritative snapshot fields into remote animation; did not infer held item from `selectedSlot`.
-- Kept `PlayerAppearance` Node-safe and moved Three-dependent skin loading to `src/rendering/player/MinecraftSkin.ts`.
+- Kept `PlayerAppearance` Node-safe and moved Three-dependent skin loading to `src/rendering/player/PlayerSkin.ts`.
 - Added F5 active/repeat/typing/non-F5 edge tests plus architectural guards for Online ownership, targeting and overlay coexistence.
 
 ## Changed files
 
-Integration-owned edits are centered in `src/core/Game.ts`, `src/input/InputManager.ts`, `src/net/RemotePlayerView.ts`, `src/rendering/player/MinecraftSkin.ts`, player rendering imports, `tests/player-main-integration.test.ts`, `tests/remote-player-view.test.ts`, `tests/third-person-camera.test.ts`, and project docs. The merge also carries all files already present on either PR #31 or main.
+Integration-owned edits are centered in `src/core/Game.ts`, `src/input/InputManager.ts`, `src/net/RemotePlayerView.ts`, `src/rendering/player/PlayerSkin.ts`, player rendering imports, `tests/player-main-integration.test.ts`, `tests/remote-player-view.test.ts`, `tests/third-person-camera.test.ts`, and project docs. The merge also carries all files already present on either PR #31 or main.
 
 ## Architecture decisions
 

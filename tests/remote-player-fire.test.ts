@@ -7,7 +7,7 @@ import {
   remoteSampleFromSnapshot,
 } from '../src/net/remotePlayerInterpolation';
 import { DEFAULT_PLAYER_APPEARANCE } from '../src/player/appearance/PlayerAppearance';
-import { MinecraftSkinRegistry } from '../src/rendering/player/MinecraftSkin';
+import { PlayerSkinRegistry } from '../src/rendering/player/PlayerSkin';
 import { ItemVisualFactory } from '../src/rendering/ItemVisualFactory';
 import { PlayerSkinGeometryCache } from '../src/rendering/player/PlayerSkinGeometry';
 import { PlayerVisual, PLAYER_FIRE_OVERLAY_SCALE_Y } from '../src/rendering/player/PlayerVisual';
@@ -24,7 +24,7 @@ function snapshot(overrides: Partial<PlayerSnapshot> = {}): PlayerSnapshot {
 }
 
 function makeView() {
-  const skins = new MinecraftSkinRegistry();
+  const skins = new PlayerSkinRegistry();
   const geometries = new PlayerSkinGeometryCache();
   const items = new ItemVisualFactory();
   const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);

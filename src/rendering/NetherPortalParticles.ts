@@ -26,9 +26,9 @@ export interface PortalSpeck {
 }
 
 const COLORS = [
-  [0.28, 0.05, 0.45],
+  [0.12, 0.09, 0.16],
   [0.52, 0.12, 0.86],
-  [0.74, 0.52, 0.96],
+  [1.0, 0.26, 0.025],
 ] as const;
 
 /** One center per lit frame, not one point per portal block. */

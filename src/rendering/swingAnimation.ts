@@ -3,7 +3,7 @@
  * Shared by first-person viewmodel and third-person humanoid animator.
  * Node-safe: no Three.js / DOM dependencies.
  *
- * Inspired by Minecraft Java Edition 1.8.9 (`armSwingAnimationEnd = 6` ticks = 0.30s):
+ * Inspired by (`armSwingAnimationEnd = 6` ticks = 0.30s):
  * - Re-triggering past the halfway point (`progress >= 0.5`) smoothly chains a new
  *   stroke with a short continuity blend so there is no jarring jump back to zero.
  * - Clicks during the active downstroke (`progress < 0.5`) never freeze or reset the

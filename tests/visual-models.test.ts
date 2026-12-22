@@ -476,7 +476,7 @@ describe('legacy textured mob models', () => {
     expect(tailBox.min.z).toBeGreaterThan(bodyCenterZ);
     visuals.dispose();
 
-    const decoded = decodeRgbaPng(await readFile('public/textures/entity/wolf/wolf.png'));
+    const decoded = decodeRgbaPng(await readFile('public/textures/entity/wolf/snowy.png'));
     const bodyBoxDef = WOLF_MODEL.parts.find((part) => part.name === 'body')!.boxes[0]!;
     const legacyTop = cuboidUvRects({
       size: bodyBoxDef.size, textureOffset: bodyBoxDef.textureOffset, logicalTextureSize: [64, 32],

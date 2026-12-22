@@ -2,7 +2,7 @@
 
 ## Goal
 
-Finish the post–PR #2 user/UI/gameplay block in one implementation pass: chest entity model + lid animation, Minecraft-like chest/furnace/crafting GUIs, Creative catalog no longer inside block containers, Recipe Book, slot interactions, Creative double-Space flight, existing pointer-lock flow reused. Follow-up: container GUI must not pause world simulation. No general performance/mob-smoothing pass.
+Finish the post–PR #2 user/UI/gameplay block in one implementation pass: chest entity model + lid animation, chest/furnace/crafting GUIs, Creative catalog no longer inside block containers, Recipe Book, slot interactions, Creative double-Space flight, existing pointer-lock flow reused. Follow-up: container GUI must not pause world simulation. No general performance/mob-smoothing pass.
 
 ## Result
 

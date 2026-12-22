@@ -6,7 +6,7 @@ Add Glowstone, Lantern and Chain as first-class blocks/items on current `origin/
 
 ## Result
 
-Implemented on branch `cursor/glowstone-lantern-chain` from `73a78f4`. Glowstone is a solid emitting cube. Lantern is a Minecraft-style 3D cutout with standing and hanging states. Chain is a thin vertical hanger that lanterns can attach under. Lighting, streaming, fluids, minecart, HUD, chat and menu paths were not rewritten.
+Implemented on branch `cursor/glowstone-lantern-chain` from `73a78f4`. Glowstone is a solid emitting cube. Lantern is a 3D cutout with standing and hanging states. Chain is a thin vertical hanger that lanterns can attach under. Lighting, streaming, fluids, minecart, HUD, chat and menu paths were not rewritten.
 
 ## Implemented
 
