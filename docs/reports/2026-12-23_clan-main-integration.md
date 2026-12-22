@@ -32,4 +32,4 @@
 
 ## Git
 
-Merge-коммиты: `9f57016c` (`e54ee675`) и последующий merge `87810d2c`. Без rebase, force push, merge PR и deploy.
+Merge-коммиты: `9f57016c` влил `e54ee675`, `1e647463` влил `87810d2c`. Без rebase, force push, merge PR и deploy.
