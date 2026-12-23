@@ -308,7 +308,7 @@ describe('local authoritative Anarchy server', { timeout: 20_000 }, () => {
     actor.send({ type: 'action', kind: 'block_break_abort', actionSeq: 4, commandSeq: 1 });
     await observer.waitForMatch('player_state', message => message.players.some(p => p.id === player.id && p.presentation?.mining === null));
     actor.close();
-    await observer.waitForMatch('player_left', message => message.playerId === player.id);
+    await observer.waitForMatch('player_presence', message => message.playerId === player.id && message.connectionLost === true);
     observer.close();
   });
 

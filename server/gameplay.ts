@@ -169,6 +169,7 @@ export interface GameplayPlayer {
   readonly dimension?: DimensionId;
   readonly name?: string;
   connected: boolean;
+  connectionLost?: boolean;
   readonly controller: PlayerController;
   readonly inventory: Inventory;
   readonly portalChest: PortalChestInventory;
@@ -578,7 +579,8 @@ export class ServerGameplay {
         }
         for (const event of this.mobs.consumePlayerDamage()) {
           const victim = connected.find((player) => player.id === event.targetPlayerId);
-          if (!victim || victim.gamemode !== 'survival' || victim.survival.dead) continue;
+          if (!victim || victim.gamemode !== 'survival' || victim.survival.dead || victim.connectionLost) continue;
+          if (this.suppressIncomingDamage?.(victim.id)) continue;
           const damageEvent = this.events.createPlayerDamage(
             victim.id,
             event.amount,
@@ -590,7 +592,15 @@ export class ServerGameplay {
           const result = victim.survival.damage(event.amount, event.source === 'arrow' ? 'projectile' : 'melee', {
             armor: victim.inventory,
           });
-          this.events.emit('playerDamaged', { playerId: victim.id, amount: event.amount, cause: event.source });
+          this.events.emit('playerDamaged', {
+            playerId: victim.id,
+            amount: event.amount,
+            cause: event.source,
+            ...(event.attackerPlayerId ? { attackerId: event.attackerPlayerId } : {}),
+          });
+          if (result.accepted && event.attackerPlayerId && event.attackerPlayerId !== victim.id) {
+            this.notePlayerStrike?.(event.attackerPlayerId, victim.id);
+          }
           if (victim.survival.dead) {
             this.events.emit('entityDeath', {
               entityId: victim.id,
@@ -2202,7 +2212,7 @@ export class ServerGameplay {
     originX: number, originY: number, originZ: number, radius: number, power: number,
   ): void {
     for (const player of players) {
-      if (player.gamemode !== 'survival') continue;
+      if (player.gamemode !== 'survival' || player.connectionLost) continue;
       if (this.suppressIncomingDamage?.(player.id)) continue;
       const dx = player.controller.position.x - originX;
       const dy = player.controller.position.y + player.controller.height * 0.5 - originY;
@@ -2426,7 +2436,7 @@ export class ServerGameplay {
     readonly fullHurt: boolean;
     readonly killed: boolean;
   } {
-    if (victim.gamemode !== 'survival' || victim.survival.dead) {
+    if (victim.gamemode !== 'survival' || victim.survival.dead || victim.connectionLost) {
       return { outcome: 'immune', damageDealt: 0, fullHurt: false, killed: false };
     }
     const playerStrike = Boolean(

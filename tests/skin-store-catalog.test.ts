@@ -293,7 +293,7 @@ describe('skin action and server entitlement', () => {
       selectedSkinId: COMMON_ID,
       equippedSkinId: 'astra_06',
       accessSnapshot: { ownedSkinIds: [COMMON_ID] },
-    }).kind).toBe('rewarded_unavailable');
+    }).kind).toBe('watch_rewarded');
 
     const uiGrant = { ownedSkinIds: [RARE_ID], ownedPackIds: [], adminLegendarySkinIds: [] };
     expect(commitSelectedSkinAppearance(

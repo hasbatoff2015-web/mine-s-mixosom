@@ -23,6 +23,14 @@ import { CombatSystem } from '../src/combat';
 import { TIME_PRESETS, resolveItemId } from '../src/chat/commands';
 import { TICK_RATE, PLAYER_NET_REACH, WORLDGEN_VERSION, CHUNK_SIZE, blockKey, chunkKey, floorDiv, isValidWorldY } from '../src/core/constants';
 import { ActivePlaytimeTracker } from './services/activePlaytime';
+import { inputShowsActivity } from './services/playerActivity';
+import {
+  AFK_KICK_MESSAGE,
+  DISCONNECT_GRACE_MS,
+  isAfk,
+  shouldAfkKick,
+  type DisconnectReason,
+} from '../shared/playerLifecycle';
 import { pvpAllowed } from './config';
 import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld, relocateStandingPoseInsidePlayableWorld } from '../src/world/worldBorder';
 import { inputSeqAfterReconnect } from '../src/core/onlineSession';
@@ -422,7 +430,14 @@ function skippedCommandFields(queue: PlayerCommandQueue): {
 export class ServerPlayer implements GameplayPlayer {
   connected = true;
   disconnectedAt = 0;
+  connectionLost = false;
+  afk = false;
+  lastActivityAt = Date.now();
+  lastLookYaw = 0;
+  lastLookPitch = 0;
   readonly settlementReceipts = new Set<string>();
+  readonly rewardedPickaxeReceipts = new Set<string>();
+  pendingRewardedPickaxe?: { requestId: string; preparedAt: number };
   /** One referral starter-kit receipt per accepted invite. Saved with the inventory. */
   readonly referralKitReceipts = new Set<string>();
   /** Monitored items saved with the referral kit receipt. One record per referral. */
@@ -642,6 +657,8 @@ export class ServerPlayer implements GameplayPlayer {
       meleeKnockback: this.controller.inMeleeKnockback,
       meleeKnockbackSeq: this.controller.meleeKnockbackSeq,
       movementEpoch: this.movementEpoch,
+      ...(this.afk ? { afk: true } : {}),
+      ...(this.connectionLost ? { connectionLost: true } : {}),
       appliedTicks: this.appliedInputTrace.slice(),
       appliedSteps: this.appliedStepsThisLoop.slice(),
       ...skippedCommandFields(this.commandQueue),
@@ -720,6 +737,8 @@ export class ServerPlayer implements GameplayPlayer {
       ...(snap.nameStyle ? { nameStyle: snap.nameStyle } : {}),
       onFire: snap.onFire === true,
       ...(snap.dead ? { dead: true } : {}),
+      ...(this.afk ? { afk: true } : {}),
+      ...(this.connectionLost ? { connectionLost: true } : {}),
     };
   }
 
@@ -781,6 +800,7 @@ export interface WorldInstanceOptions {
   readonly database?: Database;
   /** Tests inject the referral store. Production uses PostgreSQL when it is enabled. */
   readonly referralRepository?: ReferralRepository;
+  readonly nowMs?: () => number;
 }
 
 export class WorldInstance {
@@ -897,6 +917,8 @@ export class WorldInstance {
   private storedPlayers: Record<string, SerializedPersistedPlayer> = {};
   private cosmeticEnsureTicks = 0;
   private createdAt = Date.now();
+  nowMs: () => number = () => Date.now();
+  closePlayerConnection?: (playerId: string, connectionId: string) => void;
   private loadedWorldgenVersion?: number;
   private readonly generatedChunks = new Set<string>();
   private readonly netherGeneratedChunks = new Set<string>();
@@ -952,6 +974,7 @@ export class WorldInstance {
 
   constructor(readonly config: ServerConfig, options?: WorldInstanceOptions) {
     this.database = options?.database ?? createDatabase(config);
+    if (options?.nowMs) this.nowMs = options.nowMs;
     this.adminIdentity = new AdminIdentityPolicy(config.adminIdentity);
     this.adminInspection = new AdminInspectionService(this.adminIdentity, {
       worldId: config.worldId,
@@ -1421,30 +1444,14 @@ export class WorldInstance {
       runtime: this.createDuelRuntime(),
     });
     this.gameplay.blocksManualItemDrop = (playerId) => this.duels.blocksManualDrop(playerId);
-    this.gameplay.suppressIncomingDamage = (playerId) => this.duels.suppressesIncomingDamage(playerId);
-    this.gameplay.blocksPlayerStrike = (attackerId, victimId) => (
-      this.playerRules.blocksPvp(attackerId, victimId, Date.now())
-    );
-    this.gameplay.notePlayerStrike = (attackerId, victimId) => {
-      if (!this.players.has(attackerId) || !this.players.has(victimId)) return;
-      const until = this.playerRules.acceptPvp(attackerId, victimId, Date.now());
-      this.syncPvpTimer(attackerId, until);
-      this.syncPvpTimer(victimId, until);
-    };
-    this.gameplay.onDeathLoot = (player, ids) => {
-      this.duels.finalizeDeath(player.id, ids);
-      this.teleportHistory.recordDeath(player.id, {
-        worldId: this.worldId,
-        x: player.controller.position.x,
-        y: player.controller.position.y,
-        z: player.controller.position.z,
-      });
-    };
+    this.netherGameplay.blocksManualItemDrop = (playerId) => this.duels.blocksManualDrop(playerId);
+    this.bindCombatHooks(this.gameplay);
+    this.bindCombatHooks(this.netherGameplay);
     this.teleports.setExternalDeny((playerId, reason) => (
       reason === 'duel' ? undefined : this.duels.externalTeleportError(playerId)
     ));
     this.rtpSessions.setExternalDeny((playerId) => (
-      this.duels.externalTeleportError(playerId) ?? this.playerRules.teleportBlockReason(playerId, Date.now())
+      this.duels.externalTeleportError(playerId) ?? this.playerRules.teleportBlockReason(playerId, this.nowMs())
     ));
     this.events.on('playerDamage', (event) => {
       if (this.duels.shouldCancelPlayerDamage(event.playerId, event.attackerId, event.cause)) event.cancel();
@@ -2231,6 +2238,11 @@ export class WorldInstance {
 
   connectedPlayers(): ServerPlayer[] {
     return [...this.players.values()].filter((player) => player.connected);
+  }
+
+  /** Connected players plus connection-lost ghosts that stay visible in the world. */
+  visiblePlayers(): ServerPlayer[] {
+    return [...this.players.values()].filter((player) => player.connected || player.connectionLost);
   }
 
   private listTradeNearby(player: ServerPlayer): Array<{ playerId: string; name: string; distance: number }> {
@@ -3036,8 +3048,12 @@ export class WorldInstance {
               }
             }
             const connectionId = crypto.randomUUID();
+            const wasGhost = existing.connectionLost;
             existing.connected = true;
             existing.disconnectedAt = 0;
+            existing.connectionLost = false;
+            existing.afk = false;
+            existing.lastActivityAt = this.nowMs();
             existing.sink = options.sink;
             existing.connectionId = connectionId;
             existing.joinCount += 1;
@@ -3056,7 +3072,8 @@ export class WorldInstance {
             );
             this.events.emit('playerJoin', { playerId: existing.id, name: existing.name, firstJoin: false });
             this.buyer.restoreOverflow(existing.id, existing.inventory);
-            if (!wasConnected) this.notifyFriendsOfPresence(existing, 'joined');
+            if (!wasConnected && !wasGhost) this.notifyFriendsOfPresence(existing, 'joined');
+            if (wasGhost) this.broadcastPresence(existing);
             this.ensureCosmeticPet(existing);
             return { player: existing, resumed: true, previousConnectionId, connectionId };
           },
@@ -4550,21 +4567,33 @@ export class WorldInstance {
     if (player?.connected && this.menuSessions.has(playerId)) this.flushMenu(player);
   }
 
-  disconnect(playerId: string, persist = true, connectionId?: string): void {
+  disconnect(
+    playerId: string,
+    persist = true,
+    connectionId?: string,
+    reason: DisconnectReason = 'connection_lost',
+  ): void {
     const player = this.players.get(playerId);
     if (!player || !player.connected) return;
     if (connectionId && player.connectionId !== connectionId) {
       netDebug('disconnect ignored', `stale conn ${connectionId.slice(0, 8)} live=${player.connectionId.slice(0, 8)}`);
       return;
     }
+    const combatTagged = this.playerRules.pvpUntil(player.id, this.nowMs()) > 0;
+    const combatLogout = reason !== 'shutdown' && reason !== 'replaced' && combatTagged && pvpAllowed(this.config.serverMode);
+    if (combatLogout && this.config.serverMode === 'anarchy') {
+      this.applyCombatLogoutDeath(player);
+    }
+    const ghost = reason === 'connection_lost' && !combatLogout;
     player.connected = false;
+    player.connectionLost = ghost;
     this.noteReconnectReservation(player.id);
     this.removeCosmeticPetRuntime(player.id);
     this.clearPlayerEmote(player);
     this.gp(player).forceReleaseVehicle(player, false);
     player.restingBed = undefined;
     this.gp(player).whMarks.clearPlayer(player.id);
-    player.disconnectedAt = Date.now();
+    player.disconnectedAt = this.nowMs();
     player.sink = null;
     player.activeSocketCount = 0;
     this.auction.closeSession(player.id);
@@ -4588,9 +4617,13 @@ export class WorldInstance {
     this.duels.onPlayerQuit(player.id);
     this.closeInvseeInvolving(player.id);
     this.events.emit('playerQuit', { playerId: player.id, name: player.name });
-    this.broadcast({ type: 'player_left', playerId: player.id }, playerId);
+    if (ghost) {
+      this.broadcastPresence(player);
+    } else {
+      this.broadcast({ type: 'player_left', playerId: player.id }, playerId);
+      this.notifyFriendsOfPresence(player, 'left');
+    }
     this.broadcast({ type: 'status', online: this.onlineCount(), maxPlayers: this.config.maxPlayers });
-    this.notifyFriendsOfPresence(player, 'left');
     this.settleEnchantingInput(player);
     if (persist) {
       this.storedPlayers[player.id] = this.durablePlayerRecord(player);
@@ -4603,6 +4636,7 @@ export class WorldInstance {
     input: ClientInputMessage,
     source?: { readonly connectionId: string },
   ): boolean {
+    if (!player.connected) return false;
     if (source && source.connectionId !== player.connectionId) {
       netDebug(
         'player input',
@@ -4675,6 +4709,25 @@ export class WorldInstance {
       }
     }
     player.lastInput = input;
+    if (inputShowsActivity({
+      forward: 0,
+      right: 0,
+      jump: false,
+      sneak: false,
+      sprint: false,
+      descend: false,
+      flySprint: false,
+      mining: false,
+      use: false,
+      selectedSlot: player.selectedSlot,
+      vehicleForward: 0,
+      yaw: player.lastLookYaw,
+      pitch: player.lastLookPitch,
+    }, input)) {
+      this.notePlayerActivity(player);
+    }
+    player.lastLookYaw = input.yaw;
+    player.lastLookPitch = input.pitch;
     return true;
   }
 
@@ -4775,6 +4828,7 @@ export class WorldInstance {
     intent?: BlockTargetIntent,
     commandSeq?: number,
   ): { ok: true } | { ok: false; reason: string } {
+    this.notePlayerActivity(player);
     const result = this.gp(player).placeBlock(player, x, y, z, requestedBlock, intent, commandSeq);
     if (result.ok) {
       this.dirty = true;
@@ -6344,6 +6398,7 @@ export class WorldInstance {
     channel: ChatChannel = 'global',
     clientRequestId?: string,
   ): void {
+    this.notePlayerActivity(player);
     if (text.startsWith('/')) {
       const commandEvent = this.events.createPlayerCommand(player.id, text);
       this.events.emit('playerCommand', commandEvent);
@@ -6848,7 +6903,7 @@ export class WorldInstance {
           inputPackets: this.maxInputPacketsThisLoop(),
         };
     for (const dimension of ['overworld', 'nether'] as const) {
-      const group = this.connectedPlayers().filter((player) => player.dimension === dimension);
+      const group = this.visiblePlayers().filter((player) => player.dimension === dimension);
       if (group.length === 0) continue;
       replicatePlayers(group, {
         type: 'player_state',
@@ -6960,6 +7015,7 @@ export class WorldInstance {
         + `snapSent=${this.lastMeasuredSnapSent.toFixed(1)}${kernel}`,
       );
     }
+    this.sweepAfk();
     this.sweepDisconnected();
   }
 
@@ -7178,7 +7234,8 @@ export class WorldInstance {
           flySprint: movement.flySprint,
         }),
       }, dt, (amount, cause) => {
-        if (player.gamemode !== 'survival') return;
+        if (player.gamemode !== 'survival' || player.connectionLost) return;
+        if (this.duels.suppressesIncomingDamage(player.id)) return;
         const event = this.events.createPlayerDamage(player.id, amount, cause);
         this.events.emit('playerDamage', event);
         if (event.cancelled) return;
@@ -7205,7 +7262,7 @@ export class WorldInstance {
           inFire: player.controller.inFire,
           sprinting: player.controller.sprinting,
           swimming: player.controller.inWater,
-          preventDamage: this.duels.suppressesIncomingDamage(player.id),
+          preventDamage: this.duels.suppressesIncomingDamage(player.id) || player.connectionLost,
         });
         this.flushHealthIfDeadThenRespawn(player);
       }
@@ -7484,10 +7541,15 @@ export class WorldInstance {
   }
 
   private sweepDisconnected(): void {
-    const now = Date.now();
+    const now = this.nowMs();
     for (const player of [...this.players.values()]) {
       if (player.connected) continue;
-      if (now - player.disconnectedAt < 5 * 60_000) continue;
+      if (now - player.disconnectedAt < DISCONNECT_GRACE_MS) continue;
+      if (player.connectionLost) {
+        player.connectionLost = false;
+        this.broadcast({ type: 'player_left', playerId: player.id }, player.id);
+        this.notifyFriendsOfPresence(player, 'left');
+      }
       this.tokens.delete(player.sessionToken);
       this.settleEnchantingInput(player);
       this.storedPlayers[player.id] = this.durablePlayerRecord(player);
@@ -8295,7 +8357,7 @@ export class WorldInstance {
       armor: getArmorPoints(player.inventory),
       fire: player.survival.isOnFire,
       dead: player.survival.dead,
-      pvpUntil: this.playerRules.pvpUntil(player.id, Date.now()),
+      pvpUntil: this.playerRules.pvpUntil(player.id, this.nowMs()),
       hurtSeq: player.survival.hurtSeq,
     };
     const signature = JSON.stringify(health);
@@ -8673,6 +8735,11 @@ export class WorldInstance {
         player.settlementReceipts.add(receipt);
       }
     }
+    for (const receipt of stored.rewardedPickaxeReceipts ?? []) {
+      if (typeof receipt === 'string' && receipt.length > 0 && receipt.length <= 80) {
+        player.rewardedPickaxeReceipts.add(receipt);
+      }
+    }
     for (const receipt of stored.referralKitReceipts ?? []) {
       const parsed = typeof receipt === 'string' ? parseUuid(receipt) : undefined;
       if (parsed) player.referralKitReceipts.add(parsed);
@@ -8732,6 +8799,7 @@ export class WorldInstance {
       ...(player.cosmeticPet ? { cosmeticPet: player.cosmeticPet } : {}),
       ...(player.dimension === 'nether' ? { dimension: 'nether' as const } : {}),
       ...(player.settlementReceipts.size > 0 ? { settlementReceipts: [...player.settlementReceipts] } : {}),
+      ...(player.rewardedPickaxeReceipts.size > 0 ? { rewardedPickaxeReceipts: [...player.rewardedPickaxeReceipts] } : {}),
       ...(player.referralKitReceipts.size > 0 ? { referralKitReceipts: [...player.referralKitReceipts] } : {}),
       ...(player.referralKitGrants.length > 0 ? { referralKitGrants: player.referralKitGrants.map((grant) => ({
         referralId: grant.referralId,
@@ -9916,7 +9984,7 @@ export class WorldInstance {
   private sampleClanPlaytime(): void {
     const now = Date.now();
     for (const player of this.players.values()) {
-      if (!player.connected) continue;
+      if (!player.connected || player.afk) continue;
       this.clanPlaytime.own(player.id, player.connectionId, now);
       this.syncClanPlayAttribution(player);
       const input = player.lastInput;
@@ -10364,11 +10432,144 @@ export class WorldInstance {
       execute: (_args, sender) => {
         const player = this.players.get(sender.playerId);
         if (!player) return fail('Player not found.');
+        if (player.connectionLost) return fail('Player is disconnected.');
         player.survival.damage(1000, 'generic', { ignoreInvulnerability: true, bypassArmor: true });
         this.flushHealthIfDeadThenRespawn(player);
         return { ok: true, lines: [] };
       },
     });
+  }
+
+  private bindCombatHooks(gameplay: WorldInstance['gameplay']): void {
+    gameplay.suppressIncomingDamage = (playerId) => (
+      this.duels.suppressesIncomingDamage(playerId) || this.players.get(playerId)?.connectionLost === true
+    );
+    gameplay.blocksPlayerStrike = (attackerId, victimId) => (
+      this.playerRules.blocksPvp(attackerId, victimId, this.nowMs())
+    );
+    gameplay.notePlayerStrike = (attackerId, victimId) => {
+      if (!this.players.has(attackerId) || !this.players.has(victimId)) return;
+      const until = this.playerRules.acceptPvp(attackerId, victimId, this.nowMs());
+      this.syncPvpTimer(attackerId, until);
+      this.syncPvpTimer(victimId, until);
+    };
+    gameplay.onDeathLoot = (player, ids) => {
+      this.duels.finalizeDeath(player.id, ids);
+      this.teleportHistory.recordDeath(player.id, {
+        worldId: this.worldId,
+        x: player.controller.position.x,
+        y: player.controller.position.y,
+        z: player.controller.position.z,
+      });
+    };
+  }
+
+  notePlayerActivity(player: ServerPlayer): void {
+    if (!player.connected) return;
+    player.lastActivityAt = this.nowMs();
+    if (!player.afk) return;
+    player.afk = false;
+    this.broadcastPresence(player);
+  }
+
+  broadcastPresence(player: ServerPlayer): void {
+    const message = {
+      type: 'player_presence' as const,
+      playerId: player.id,
+      afk: player.afk,
+      connectionLost: player.connectionLost,
+    };
+    for (const viewer of this.connectedPlayers()) {
+      if (viewer.dimension !== player.dimension) continue;
+      this.sendTo(viewer, message);
+    }
+  }
+
+  private sweepAfk(): void {
+    const now = this.nowMs();
+    for (const player of [...this.players.values()]) {
+      if (!player.connected) continue;
+      if (shouldAfkKick(player.lastActivityAt, now)) {
+        this.sendTo(player, {
+          type: 'chat',
+          from: 'server',
+          playerId: 'server',
+          text: AFK_KICK_MESSAGE,
+          kind: 'system',
+        });
+        this.sendTo(player, { type: 'error', code: 'afk_kick', message: AFK_KICK_MESSAGE });
+        const connectionId = player.connectionId;
+        this.disconnect(player.id, true, connectionId, 'afk');
+        this.closePlayerConnection?.(player.id, connectionId);
+        continue;
+      }
+      const afk = isAfk(player.lastActivityAt, now);
+      if (afk === player.afk) continue;
+      player.afk = afk;
+      this.broadcastPresence(player);
+    }
+  }
+
+  private applyCombatLogoutDeath(player: ServerPlayer): void {
+    if (player.survival.dead || player.gamemode !== 'survival') return;
+    player.survival.damage(Math.max(1, player.survival.health + player.survival.absorption), 'generic', {
+      ignoreInvulnerability: true,
+      bypassArmor: true,
+    });
+    if (!player.survival.dead) return;
+    this.events.emit('entityDeath', {
+      entityId: player.id,
+      cause: 'generic',
+      playerId: player.id,
+      deathEventId: player.survival.deathEventId,
+    });
+    this.gp(player).respawnIfDead(player);
+  }
+
+  handleRewardedPickaxe(
+    player: ServerPlayer,
+    action: 'prepare' | 'claim',
+    requestId: string,
+  ): void {
+    const reply = (ok: boolean, reason?: string): void => {
+      this.sendTo(player, { type: 'rewarded_pickaxe', requestId, ok, ...(reason ? { reason } : {}) });
+    };
+    if (!player.connected) {
+      reply(false, 'disconnected');
+      return;
+    }
+    if (this.playerRules.pvpUntil(player.id, this.nowMs()) > 0) {
+      reply(false, 'combat');
+      return;
+    }
+    if (player.survival.dead) {
+      reply(false, 'dead');
+      return;
+    }
+    if (action === 'prepare') {
+      player.pendingRewardedPickaxe = { requestId, preparedAt: this.nowMs() };
+      reply(true);
+      return;
+    }
+    if (player.rewardedPickaxeReceipts.has(requestId)) {
+      reply(true);
+      return;
+    }
+    if (player.pendingRewardedPickaxe?.requestId !== requestId) {
+      reply(false, 'missing_prepare');
+      return;
+    }
+    player.pendingRewardedPickaxe = undefined;
+    player.rewardedPickaxeReceipts.add(requestId);
+    const leftover = player.inventory.addItem(ItemId.GoldenPickaxe, 1);
+    if (leftover > 0) {
+      player.heldReturns.push(createItemStack(ItemId.GoldenPickaxe, leftover));
+    }
+    player.inventoryDirty = true;
+    this.flushPlayerInventory(player);
+    this.storedPlayers[player.id] = this.durablePlayerRecord(player);
+    this.dirty = true;
+    reply(true);
   }
 }
 

@@ -133,6 +133,7 @@ export class AnarchyServer {
 
   private async startWorld(): Promise<void> {
     await this.world.initialize();
+    this.world.closePlayerConnection = (playerId, connectionId) => this.closeAdminKick(playerId, connectionId);
     await this.world.loadPlugins();
     await this.world.plugins.enableAll();
     const enabled = this.world.plugins.recordsView().filter((record) => record.phase === 'enabled');
@@ -196,7 +197,7 @@ export class AnarchyServer {
     for (const [socket, binding] of this.sockets) {
       if (!seen.has(binding.playerId)) {
         seen.add(binding.playerId);
-        this.world.disconnect(binding.playerId, true, binding.connectionId);
+        this.world.disconnect(binding.playerId, true, binding.connectionId, 'shutdown');
       }
       socket.close();
     }
@@ -565,7 +566,7 @@ export class AnarchyServer {
     onJoin(player.id, connectionId);
     this.supersedeOtherSockets(player.id, socket);
     this.refreshActiveSocketCount(player.id);
-    const others = this.world.connectedPlayers()
+    const others = this.world.visiblePlayers()
       .filter((other) => other.id !== player.id && canObserve(player, other))
       .map((other) => other.remoteInfo());
     const welcomeStarted = performance.now();
@@ -640,6 +641,9 @@ export class AnarchyServer {
     connectionId: string,
     message: ClientMessage,
   ): void {
+    if (message.type !== 'input' && message.type !== 'ping' && message.type !== 'view' && message.type !== 'pose_resync') {
+      this.world.notePlayerActivity(player);
+    }
     switch (message.type) {
       case 'pose_resync':
         if (player.sink?.poseCodec) requestPoseRefresh(player.sink);
@@ -868,6 +872,9 @@ export class AnarchyServer {
         return;
       case 'trade_action':
         this.world.handleTradeAction(player, message);
+        return;
+      case 'rewarded_pickaxe':
+        this.world.handleRewardedPickaxe(player, message.action, message.requestId);
         return;
     }
   }

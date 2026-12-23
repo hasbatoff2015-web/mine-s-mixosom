@@ -1,4 +1,5 @@
 import { proofCacheUsable } from '../net/yandexConnectIntent';
+import type { YandexAdvApi } from './ads';
 
 interface YandexGameplayApi {
   start(): void;
@@ -16,6 +17,7 @@ interface YandexSdk {
     payload?: string;
     app?: { id?: string };
   };
+  adv?: YandexAdvApi;
   features?: {
     LoadingAPI?: { ready(): Promise<void> | void };
     GameplayAPI?: YandexGameplayApi;
@@ -118,6 +120,10 @@ export class YandexGamesService {
 
   sdkAvailable(): boolean {
     return Boolean(this.sdk?.getPlayer);
+  }
+
+  adv(): YandexAdvApi | undefined {
+    return this.sdk?.adv;
   }
 
   initializationState(): YandexInitState {

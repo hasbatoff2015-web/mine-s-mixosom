@@ -1,5 +1,13 @@
 # Roadmap
 
+## Жизненный цикл игрока · 2026-12-23
+
+- [x] Ввести общие таймеры AFK, disconnect grace, Combat Tag 15 с и interstitial 10 мин.
+- [x] Показывать AFK и «Потеряна связь» через существующий nameplate, не смешивая `connectedPlayers()` с видимыми призраками.
+- [x] Развести обычный disconnect, Anarchy combat logout, Survival combat logout, AFK kick и shutdown.
+- [x] Подключить interstitial и rewarded через существующий Yandex SDK, без sticky banner.
+- [ ] Провести ручной QA на двух клиентах, desktop/mobile и черновике Яндекса.
+
 ## Клановая прогрессия · 2026-12-20
 
 - [x] Добавить уровни, задания, казну, содержание, оформление и знамёна в существующий `ClanService`.

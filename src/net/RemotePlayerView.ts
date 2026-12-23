@@ -26,6 +26,7 @@ import {
 } from './remotePlayerInterpolation';
 import { PlayerChatBubble } from '../rendering/player/PlayerChatBubble';
 import { PlayerNameplate } from '../rendering/player/PlayerNameplate';
+import { AFK_LABEL, CONNECTION_LOST_LABEL } from '../../shared/playerLifecycle';
 import { DONATION_COLORS, sanitizePlayerNameStyle } from '../../shared/donationRanks';
 import {
   DEFAULT_PLAYER_APPEARANCE,
@@ -161,6 +162,7 @@ export class RemotePlayerView {
     this.group.add(this.visual.root);
     this.visual.root.position.set(0, 0, 0);
     this.nameplate = new PlayerNameplate(info.name, info.health ?? 20);
+    this.applyPresence(info.afk === true, info.connectionLost === true);
     this.group.add(this.nameplate.sprite);
     this.chatBubble = new PlayerChatBubble();
     this.group.add(this.chatBubble.sprite);
@@ -205,9 +207,14 @@ export class RemotePlayerView {
     this.visual.setArmor(remoteArmorEquipment(info));
     this.seated = Boolean('ridingEntityId' in info && info.ridingEntityId);
     this.nameplate.setIdentity(info.name, info.health ?? this.nameplate.health, nameplateStyleFrom(info.nameStyle));
+    this.applyPresence(info.afk === true, info.connectionLost === true);
     this.chatBubble.clear();
     if (info.appearance) this.setAppearance(info.appearance);
     this.options.onMining?.(this.id, this.presentation.mining, _now);
+  }
+
+  applyPresence(afk: boolean, connectionLost: boolean): void {
+    this.nameplate.setStatus(connectionLost ? CONNECTION_LOST_LABEL : afk ? AFK_LABEL : '');
   }
 
   setAppearance(appearance: PlayerAppearance): void {
@@ -405,6 +412,9 @@ export class RemotePlayerView {
       this.nameplate.setIdentity(snapshot.name, snapshot.health, plateStyle);
     } else if (snapshot.name !== this.nameplate.name || plateStyle) {
       this.nameplate.setIdentity(snapshot.name, this.nameplate.health, plateStyle);
+    }
+    if ('afk' in snapshot || 'connectionLost' in snapshot) {
+      this.applyPresence(snapshot.afk === true, snapshot.connectionLost === true);
     }
     this.options.onMining?.(this.id, this.presentation.mining, now);
   }

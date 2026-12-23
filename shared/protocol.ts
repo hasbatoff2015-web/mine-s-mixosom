@@ -159,6 +159,8 @@ export interface PlayerSnapshot {
    * do not reconcile or interpolate across it.
    */
   readonly movementEpoch?: number;
+  readonly afk?: boolean;
+  readonly connectionLost?: boolean;
   /**
    * One contiguous skipped span. Set only when `queueSkippedRanges` has a
    * single entry, so an older client is not told to drop commands the server kept.
@@ -242,6 +244,8 @@ export interface RemotePlayerInfo {
   readonly health?: number;
   readonly dead?: boolean;
   readonly onFire?: boolean;
+  readonly afk?: boolean;
+  readonly connectionLost?: boolean;
   readonly id: string;
   readonly name: string;
   readonly gamemode?: GameMode;
@@ -389,6 +393,12 @@ export interface ClientAuthLinkMessage {
   readonly proof: string;
   /** Correlates this request with auth_result. Not a credential. */
   readonly requestId?: string;
+}
+
+export interface ClientRewardedPickaxeMessage {
+  readonly type: 'rewarded_pickaxe';
+  readonly action: 'prepare' | 'claim';
+  readonly requestId: string;
 }
 
 export interface ClientAppearanceMessage {
@@ -972,7 +982,8 @@ export type ClientMessage =
   | ClientTradeActionMessage
   | ClientDirectMessageActionMessage
   | ClientEmoteMessage
-  | ClientAuthLinkMessage;
+  | ClientAuthLinkMessage
+  | ClientRewardedPickaxeMessage;
 
 export const YANDEX_SYNC_STATES = ['linked', 'restored', 'unavailable', 'guest'] as const;
 export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
@@ -1059,6 +1070,20 @@ export interface ServerPlayerAppearanceMessage {
 export interface ServerPlayerLeftMessage {
   readonly type: 'player_left';
   readonly playerId: string;
+}
+
+export interface ServerPlayerPresenceMessage {
+  readonly type: 'player_presence';
+  readonly playerId: string;
+  readonly afk: boolean;
+  readonly connectionLost: boolean;
+}
+
+export interface ServerRewardedPickaxeMessage {
+  readonly type: 'rewarded_pickaxe';
+  readonly requestId: string;
+  readonly ok: boolean;
+  readonly reason?: string;
 }
 
 export interface ServerTickClock {
@@ -2149,7 +2174,9 @@ export type ServerMessage =
   | ServerDirectMessage
   | ServerDuelEffectMessage
   | ServerPlayerLookMessage
-  | ServerAuthResultMessage;
+  | ServerAuthResultMessage
+  | ServerPlayerPresenceMessage
+  | ServerRewardedPickaxeMessage;
 
 export const CLIENT_MESSAGE_TYPES = [
   'join',
@@ -2183,6 +2210,7 @@ export const CLIENT_MESSAGE_TYPES = [
   'direct_message_action',
   'emote',
   'auth_link',
+  'rewarded_pickaxe',
 ] as const satisfies readonly ClientMessage['type'][];
 
 export const SERVER_MESSAGE_TYPES = [
@@ -2235,6 +2263,8 @@ export const SERVER_MESSAGE_TYPES = [
   'duel_effect',
   'player_look',
   'auth_result',
+  'player_presence',
+  'rewarded_pickaxe',
 ] as const satisfies readonly ServerMessage['type'][];
 
 const INVENTORY_ACTIONS: readonly InventoryActionKind[] = [
@@ -3388,6 +3418,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (!isEmoteId(raw.id)) return { error: 'emote.id invalid' };
       return { type: 'emote', action: 'start', id: raw.id };
     }
+    case 'rewarded_pickaxe': {
+      if (raw.action !== 'prepare' && raw.action !== 'claim') return { error: 'rewarded_pickaxe.action invalid' };
+      if (typeof raw.requestId !== 'string' || raw.requestId.length < 8 || raw.requestId.length > 80) {
+        return { error: 'rewarded_pickaxe.requestId invalid' };
+      }
+      return { type: 'rewarded_pickaxe', action: raw.action, requestId: raw.requestId };
+    }
     default:
       return { error: `unknown message type ${raw.type}` };
   }
@@ -3526,6 +3563,28 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
         });
       }
       return { type: 'world_sound', sounds };
+    }
+    case 'player_presence': {
+      if (typeof raw.playerId !== 'string' || raw.playerId.length === 0 || raw.playerId.length > 128) {
+        return { error: 'player_presence invalid' };
+      }
+      return {
+        type: 'player_presence',
+        playerId: raw.playerId,
+        afk: raw.afk === true,
+        connectionLost: raw.connectionLost === true,
+      };
+    }
+    case 'rewarded_pickaxe': {
+      if (typeof raw.requestId !== 'string' || typeof raw.ok !== 'boolean') {
+        return { error: 'rewarded_pickaxe invalid' };
+      }
+      return {
+        type: 'rewarded_pickaxe',
+        requestId: raw.requestId,
+        ok: raw.ok,
+        ...(typeof raw.reason === 'string' ? { reason: raw.reason.slice(0, 80) } : {}),
+      };
     }
     case 'pvp_timer': {
       if (typeof raw.until !== 'number' || !Number.isFinite(raw.until)) return { error: 'pvp_timer.until invalid' };

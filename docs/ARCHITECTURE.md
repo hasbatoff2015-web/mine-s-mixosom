@@ -1,5 +1,17 @@
 # Архитектура
 
+## Жизненный цикл игрока · 2026-12-23
+
+Состояния не свалены в один enum. `connected`, `afk`, `connectionLost` и `PlayerRules.pvpDeadline` живут рядом. `connectedPlayers()` по-прежнему отдаёт только живые сокеты: online count, capacity, tick и входящие пакеты. `visiblePlayers()` добавляет connection-lost ghosts для welcome и `replicatePlayers`. Статус AFK/connectionLost едет в `remoteInfo`, `publicPose` и отдельном `player_presence`, потому что `poseColumns` уже занимает 31 бит маски.
+
+AFK считает серверное `lastActivityAt`. Повторный idle input, heartbeat и входящий урон таймер не сбрасывают. Реальный поворот камеры, движение, mining/use, чат, команды и инвентарные действия сбрасывают. `ACTIVE_PLAY_AFK_MS` равен `AFK_AFTER_MS`. Реферальный `REFERRAL_AFK_MS` остаётся 5 минут: это отдельное правило квалификации приглашения, а не статус присутствия.
+
+Обычный disconnect без Combat Tag ставит `connectionLost`, не шлёт `player_left` и замораживает уже существующий пропуск симуляции. Урон режется `connectionLost` и `suppressIncomingDamage`. Anarchy + Combat Tag вызывает `survival.damage` с ignoreInvulnerability и `respawnIfDead`. Survival + Combat Tag сразу скрывает игрока без смерти и без 5-минутной защиты. Shutdown не штрафует. AFK kick закрывает сокет и не оставляет ghost.
+
+Combat Tag остаётся в `PlayerRules.acceptPvp`, длительность `COMBAT_TAG_MS`. Хуки боя повешены и на overworld, и на Nether. Принятый удар приручённого волка тоже ставит тег.
+
+Реклама использует уже созданный SDK. Interstitial считает только `PLAYING`. Rewarded скин применяется после `onRewarded`. `golden_pickaxe` выдаёт сервер по `requestId` и `rewardedPickaxeReceipts`. Это идемпотентность и серверное создание предмета, не криптографическая проверка просмотра.
+
 ## Главное меню и видимость клана · 2026-12-22
 
 Только для `screen === 'root'` в `presentMenu()` выбор компактной сетки и подгонки зависит от эффективного Touch и альбомной ориентации. CSS проверяет `data-touch-controls` и `orientation: landscape`. `setTouchControls()` пересчитывает открытую сцену меню на месте. `data-touch-windows` остаётся физическим признаком для остальных окон.
@@ -862,7 +874,7 @@ In-game social menu stays on `ServerMenuMessage` / `menu_action` / `gameMenuGui`
 
 `TeleportService` asks `TeleportRuleGate` immediately before a governed move (`spawn`, `home`, `rtp`, `portal`, `tpa`, `friends`). The shared 5-second cooldown and the 20-second safety window are committed only after `teleport()` returns true. Spawn commits the cooldown and does not read or write the safety deadline. A second call that re-enters `now()` for the same player is rejected before the first commit. PvP is checked first and returns `Нельзя телепортироваться во время PvP.`
 
-`ServerGameplay.hurtPlayerResult` asks `blocksPlayerStrike(attacker, victim)` before damage. Only a melee or projectile hit that `survival.damage` accepts calls `notePlayerStrike`, which sets both players' deadlines to `now + 10s` and sends `pvp_timer` to each of them. Welcome also carries `pvpUntil` for that player. The client converts it with `serverNow` and only replaces the text of `#pvp-badge`.
+`ServerGameplay.hurtPlayerResult` asks `blocksPlayerStrike(attacker, victim)` before damage. Only a melee or projectile hit that `survival.damage` accepts calls `notePlayerStrike`, which sets both players' deadlines to `now + 15s` and sends `pvp_timer` to each of them. Welcome also carries `pvpUntil` for that player. The client converts it with `serverNow` and only replaces the text of `#pvp-badge`.
 
 ## Chat channels — 2026-09-12
 

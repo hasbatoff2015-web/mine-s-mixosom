@@ -91,6 +91,28 @@ class TestClient {
     this.socket?.send(JSON.stringify(payload));
   }
 
+  async waitForMatch<T extends ServerMessage['type']>(
+    type: T,
+    match: (message: Extract<ServerMessage, { type: T }>) => boolean,
+    timeoutMs = 5000,
+  ): Promise<Extract<ServerMessage, { type: T }>> {
+    const found = (): Extract<ServerMessage, { type: T }> | undefined => this.messages.find((message) => (
+      message.type === type && match(message as Extract<ServerMessage, { type: T }>)
+    )) as Extract<ServerMessage, { type: T }> | undefined;
+    const existing = found();
+    if (existing) return existing;
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error(`timed out waiting for ${type}`)), timeoutMs);
+      const timer = setInterval(() => {
+        const message = found();
+        if (!message) return;
+        clearInterval(timer);
+        clearTimeout(timeout);
+        resolve(message);
+      }, 10);
+    });
+  }
+
   async waitFor<T extends ServerMessage['type']>(type: T, timeoutMs = 5000): Promise<Extract<ServerMessage, { type: T }>> {
     const existing = this.messages.find((message) => message.type === type);
     if (existing) return existing as Extract<ServerMessage, { type: T }>;
@@ -255,7 +277,7 @@ describe('authoritative player appearance', () => {
     const welcomeB = await bob.connect(url, { name: 'Bob', appearance: slim });
     await alice.waitFor('player_joined');
     bob.close();
-    await alice.waitFor('player_left');
+    await alice.waitForMatch('player_presence', (message) => message.connectionLost === true);
     const before = alice.messages.length;
     const bob2 = new TestClient();
     clients.push(bob2);
@@ -332,7 +354,7 @@ describe('authoritative player appearance', () => {
     expect(joinedRemote.player.appearance).toEqual(discovered);
     expect(JSON.stringify(joinedRemote)).not.toMatch(/png|base64|data:image/i);
     bob.close();
-    await alice.waitFor('player_left');
+    await alice.waitForMatch('player_presence', (message) => message.connectionLost === true);
     const before = alice.messages.length;
     const bob2 = new TestClient();
     clients.push(bob2);

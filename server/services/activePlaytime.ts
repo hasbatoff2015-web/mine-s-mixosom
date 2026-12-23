@@ -1,4 +1,6 @@
-export const ACTIVE_PLAY_AFK_MS = 5 * 60 * 1000;
+import { AFK_AFTER_MS } from '../../shared/playerLifecycle';
+
+export const ACTIVE_PLAY_AFK_MS = AFK_AFTER_MS;
 export const ACTIVE_PLAY_MOVE_WINDOW_MS = 1_000;
 export const ACTIVE_PLAY_MOVE_HORIZONTAL = 0.6;
 export const ACTIVE_PLAY_TELEPORT_HORIZONTAL = 12;

@@ -124,6 +124,7 @@ export class PlayerNameplate {
   private prefixValue = '';
   private prefixColor = '';
   private nameColor = '';
+  private statusValue = '';
   private paintedKey = '';
   private invisible = false;
   private layoutWidth = NAMEPLATE_TEXT_LOGICAL_WIDTH;
@@ -205,6 +206,12 @@ export class PlayerNameplate {
     this.invisible = invisible;
   }
 
+  setStatus(status: string): void {
+    if (status === this.statusValue) return;
+    this.statusValue = status;
+    this.paint();
+  }
+
   update(camera: THREE.Camera): void {
     this.sprite.getWorldPosition(this.tmp);
     const dx = this.tmp.x - camera.position.x;
@@ -229,18 +236,24 @@ export class PlayerNameplate {
     const canvas = this.canvas;
     const context = canvas?.getContext?.('2d') ?? null;
     const [name, health] = this.lines;
+    const status = this.statusValue;
     const nameFont = hologramCanvasFont(NAMEPLATE_FONT, 'bold', NAMEPLATE_NAME_FONT_PX);
     const healthFont = hologramCanvasFont(NAMEPLATE_FONT, 'bold', NAMEPLATE_HEALTH_FONT_PX);
     let nameWidth = nameplateGlyphWidth(name, NAMEPLATE_NAME_FONT_PX);
     let healthWidth = nameplateGlyphWidth(health, NAMEPLATE_HEALTH_FONT_PX);
+    let statusWidth = status ? nameplateGlyphWidth(status, NAMEPLATE_HEALTH_FONT_PX) : 0;
     if (context) {
       context.font = nameFont;
       nameWidth = measuredLineWidth(context, name, NAMEPLATE_NAME_FONT_PX);
       context.font = healthFont;
       healthWidth = measuredLineWidth(context, health, NAMEPLATE_HEALTH_FONT_PX);
+      if (status) statusWidth = measuredLineWidth(context, status, NAMEPLATE_HEALTH_FONT_PX);
     }
-    const layout = nameplateTextLayout(this.nameValue, this.healthValue, { nameWidth, healthWidth });
-    const key = `${name}|${health}|${this.prefixColor}|${this.nameColor}|${scale}|${layout.logicalWidth}`;
+    const layout = nameplateTextLayout(this.nameValue, this.healthValue, {
+      nameWidth,
+      healthWidth: Math.max(healthWidth, statusWidth),
+    });
+    const key = `${name}|${health}|${status}|${this.prefixColor}|${this.nameColor}|${scale}|${layout.logicalWidth}`;
     if (this.paintedKey === key) return;
     this.paintedKey = key;
     this.layoutWidth = layout.logicalWidth;
@@ -279,6 +292,16 @@ export class PlayerNameplate {
       healthFont,
       NAMEPLATE_HEALTH_COLOR,
     );
+    if (status) {
+      this.strokeFill(
+        context,
+        status,
+        layout.logicalWidth / 2,
+        Math.min(layout.logicalHeight - 18, step * 2 + 36),
+        healthFont,
+        '#d7ecff',
+      );
+    }
     this.texture.needsUpdate = true;
   }
 

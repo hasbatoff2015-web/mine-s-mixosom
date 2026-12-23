@@ -206,7 +206,7 @@ import {
   type PlayerAppearance,
 } from '../player/appearance/PlayerAppearance';
 import { PlayerSkinSelectorSession } from '../player/appearance/PlayerSkinSelector';
-import { STAGE1_MONETIZATION, commitSelectedSkinAppearance } from '../player/appearance/skinActionState';
+import { STAGE1_MONETIZATION, commitSelectedSkinAppearance, resolveSkinActionState } from '../player/appearance/skinActionState';
 import { PlayerSkinRegistry } from '../rendering/player/PlayerSkin';
 import { PlayerAppearancePreview, PREVIEW_DRAG_RADIANS_PER_PIXEL } from '../rendering/player/PlayerAppearancePreview';
 import { RedstoneSystem, type SerializedRedstoneState } from '../redstone';
@@ -506,6 +506,10 @@ import {
 import { ExplosionQueue } from '../world/ExplosionQueue';
 import { getTntProfile } from '../world/tnt';
 import { YandexGamesService } from '../yandex/YandexGamesService';
+import { showFullscreenAdv, showRewardedVideo } from '../yandex/ads';
+import { InterstitialScheduler } from '../yandex/interstitialScheduler';
+import { RewardedSession } from '../yandex/rewardedSession';
+import { AFK_AFTER_MS } from '../../shared/playerLifecycle';
 import { captureReferralLaunch } from '../yandex/referralIntent';
 
 export interface GameSession {
@@ -752,6 +756,14 @@ export class Game {
   private readonly audio = new AudioManager();
   private readonly worldStore = new IdbWorldStore();
   private readonly yandex = new YandexGamesService();
+  private readonly interstitial = new InterstitialScheduler();
+  private adOpen = false;
+  private rewardedSession?: RewardedSession;
+  private lastAdClockAt = 0;
+  private localLastActivityAt = Date.now();
+  private pendingPickaxeRequestId = '';
+  private pendingPickaxePhase: 'prepare' | 'claim' | '' = '';
+  private localPvpDeadlineMs: number | null = null;
   private yandexBusy = false;
   private yandexOp = 0;
   private linkWaitOp = 0;
@@ -1168,9 +1180,20 @@ export class Game {
       },
       confirm: () => {
         const session = this.skinSelector;
-        const next = session?.confirm();
+        if (!session) return;
+        const selected = session.preview;
+        const action = resolveSkinActionState({
+          selectedSkinId: selected.skinId,
+          equippedSkinId: session.committed.skinId,
+          monetizationAvailability: STAGE1_MONETIZATION,
+        });
+        if (action.kind === 'watch_rewarded') {
+          void this.watchRewardedSkin(selected.skinId);
+          return;
+        }
+        const next = session.confirm();
         this.skinSelector = undefined;
-        if (next && session) {
+        if (next) {
           const committed = commitSelectedSkinAppearance(
             next,
             session.committed.skinId,
@@ -1601,7 +1624,8 @@ export class Game {
     if (typeof welcome.serverNow === 'number' && Number.isFinite(welcome.serverNow)) {
       this.serverTimeOffsetMs = welcome.serverNow - Date.now();
     }
-    this.ui.setPvpDeadline(clientPvpDeadline(welcome.pvpUntil, this.serverTimeOffsetMs));
+    this.localPvpDeadlineMs = clientPvpDeadline(welcome.pvpUntil, this.serverTimeOffsetMs);
+    this.ui.setPvpDeadline(this.localPvpDeadlineMs);
     this.holograms?.dispose();
     this.holograms = new HologramRenderer(this.scene, this.camera, () => Date.now() + this.serverTimeOffsetMs);
     this.holograms.sync(welcome.holograms ?? []);
@@ -1712,6 +1736,14 @@ export class Game {
       case 'player_appearance':
         this.applyOnlineAppearance(session, message.playerId, message.appearance);
         return;
+      case 'player_presence': {
+        const remote = session.online?.remotes.get(message.playerId);
+        remote?.applyPresence(message.afk, message.connectionLost);
+        return;
+      }
+      case 'rewarded_pickaxe':
+        this.handleRewardedPickaxeReply(message.requestId, message.ok, message.reason);
+        return;
       case 'player_state':
         this.applyOnlinePlayerState(session, message);
         return;
@@ -1811,7 +1843,8 @@ export class Game {
           session.online.victimHurtSeq = message.hurtSeq;
         }
         if (typeof message.pvpUntil === 'number') {
-          this.ui.setPvpDeadline(clientPvpDeadline(message.pvpUntil, this.serverTimeOffsetMs));
+          this.localPvpDeadlineMs = clientPvpDeadline(message.pvpUntil, this.serverTimeOffsetMs);
+          this.ui.setPvpDeadline(this.localPvpDeadlineMs);
         }
         this.refreshHud();
         return;
@@ -1929,7 +1962,8 @@ export class Game {
         if (typeof message.serverNow === 'number' && Number.isFinite(message.serverNow)) {
           this.serverTimeOffsetMs = message.serverNow - Date.now();
         }
-        this.ui.setPvpDeadline(clientPvpDeadline(message.until, this.serverTimeOffsetMs));
+        this.localPvpDeadlineMs = clientPvpDeadline(message.until, this.serverTimeOffsetMs);
+        this.ui.setPvpDeadline(this.localPvpDeadlineMs);
         return;
       case 'inventory':
         try {
@@ -5039,6 +5073,10 @@ export class Game {
         this.showSettings();
       },
       saveAndQuit: () => void this.saveAndQuit(),
+      ...(session?.online ? {
+        goldenPickaxe: () => void this.requestGoldenPickaxeAd(),
+        goldenPickaxeEnabled: this.canOfferGoldenPickaxe(),
+      } : {}),
       ...(!session?.online ? {
         spawn: () => {
           if (!this.session) return;
@@ -5772,6 +5810,7 @@ export class Game {
       if (snapshot) this.profiler.paint(this.ui.overlayRoot(), snapshot);
     }
     this.ui.syncPvpBadge(Date.now());
+    this.tickAds();
     this.frameHandle = requestAnimationFrame((time) => this.frame(time));
   }
 
@@ -5823,6 +5862,10 @@ export class Game {
     const using = handsAllowed && this.input.using;
     const selected = this.selectedStack();
     const movement = movementDuringItemUse(movementBeforeUse, selected?.itemId, using);
+    if (gameplayAllowed && (
+      Math.abs(movement.forward) > 0.01 || Math.abs(movement.right) > 0.01
+      || movement.jump || this.input.mining || this.input.using
+    )) this.noteLocalActivity();
     if (this.bowDiag && using !== this.lastOnlineUsing) {
       console.info(
         `[bowDiag] client_${using ? 'press' : 'release'} t=${performance.now().toFixed(1)} seq=${online.inputSeq + 1}`,
@@ -8584,13 +8627,135 @@ export class Game {
   private pauseForPlatform(): void {
     if (this.lifecycle.state === 'PLAYING') {
       this.lifecycle.setState('AD');
-      this.input.releaseActions();
+      this.releaseAdInput();
       void this.saveSession();
     }
   }
 
   private resumeFromPlatform(): void {
+    if (this.adOpen) return;
     if (this.lifecycle.state === 'AD' && this.session) this.enterPlaying();
+  }
+
+  private releaseAdInput(): void {
+    this.input.releaseActions();
+    this.input.mining = false;
+    this.input.using = false;
+    const session = this.session;
+    if (session?.online) this.sendOnlineIdle(session);
+  }
+
+  private noteLocalActivity(): void {
+    this.localLastActivityAt = Date.now();
+  }
+
+  private localAfk(): boolean {
+    return Date.now() - this.localLastActivityAt >= AFK_AFTER_MS;
+  }
+
+  private combatTagged(): boolean {
+    return this.localPvpDeadlineMs !== null && this.localPvpDeadlineMs > Date.now();
+  }
+
+  private canOfferGoldenPickaxe(): boolean {
+    if (this.combatTagged()) return false;
+    return Boolean(this.session?.online) && !this.adOpen && this.lifecycle.state !== 'DEAD';
+  }
+
+  private tickAds(): void {
+    const now = Date.now();
+    const delta = this.lastAdClockAt === 0 ? 0 : now - this.lastAdClockAt;
+    this.lastAdClockAt = now;
+    const playing = this.lifecycle.state === 'PLAYING' && Boolean(this.session);
+    this.interstitial.noteActive(delta, playing);
+    if (!this.interstitial.canShow(now, {
+      playing,
+      combatTagged: this.combatTagged(),
+      dead: this.lifecycle.state === 'DEAD',
+      respawning: false,
+      loading: this.lifecycle.state === 'LOADING' || this.lifecycle.state === 'LOADING_WORLD',
+      adOpen: this.adOpen,
+      critical: this.ui.isBlockingOverlay(),
+      afk: this.localAfk(),
+    })) return;
+    void this.showInterstitial();
+  }
+
+  private async showInterstitial(): Promise<void> {
+    if (this.adOpen) return;
+    this.adOpen = true;
+    this.pauseForPlatform();
+    const result = await showFullscreenAdv(this.yandex.adv());
+    this.adOpen = false;
+    if (result.status === 'shown') this.interstitial.markShown(Date.now());
+    else this.interstitial.markFailed(Date.now());
+    this.resumeFromPlatform();
+  }
+
+  private async watchRewardedSkin(skinId: string): Promise<void> {
+    if (this.adOpen) return;
+    const requestId = crypto.randomUUID();
+    const rewarded = new RewardedSession(requestId, 'skin', skinId);
+    this.rewardedSession = rewarded;
+    this.adOpen = true;
+    const result = await showRewardedVideo(this.yandex.adv());
+    this.adOpen = false;
+    if (result.status === 'rewarded') rewarded.noteRewarded();
+    rewarded.noteClosed();
+    if (rewarded.takeGrant() && this.skinSelector && rewarded.skinId === skinId) {
+      const next = this.skinSelector.confirm();
+      this.skinSelector = undefined;
+      if (next) this.setPlayerAppearance(next);
+      this.interstitial.markRewardedClosed(Date.now());
+      this.showMainMenu();
+      return;
+    }
+    this.ui.toast('Скин не изменён');
+  }
+
+  private async requestGoldenPickaxeAd(): Promise<void> {
+    const online = this.session?.online;
+    if (!online || !this.canOfferGoldenPickaxe() || this.adOpen) return;
+    const requestId = crypto.randomUUID();
+    this.pendingPickaxeRequestId = requestId;
+    this.pendingPickaxePhase = 'prepare';
+    online.client.send({ type: 'rewarded_pickaxe', action: 'prepare', requestId });
+  }
+
+  private handleRewardedPickaxeReply(requestId: string, ok: boolean, reason?: string): void {
+    if (requestId !== this.pendingPickaxeRequestId) return;
+    if (!ok) {
+      this.ui.toast(reason === 'combat' ? 'Нельзя смотреть рекламу во время боя' : 'Награда недоступна');
+      this.pendingPickaxeRequestId = '';
+      this.pendingPickaxePhase = '';
+      return;
+    }
+    if (this.pendingPickaxePhase === 'prepare') {
+      this.pendingPickaxePhase = 'claim';
+      void this.playGoldenPickaxeAd(requestId);
+      return;
+    }
+    this.ui.toast('Золотая кирка получена');
+    this.pendingPickaxeRequestId = '';
+    this.pendingPickaxePhase = '';
+  }
+
+  private async playGoldenPickaxeAd(requestId: string): Promise<void> {
+    const online = this.session?.online;
+    if (!online) return;
+    this.adOpen = true;
+    this.pauseForPlatform();
+    const rewarded = new RewardedSession(requestId, 'golden_pickaxe');
+    this.rewardedSession = rewarded;
+    const result = await showRewardedVideo(this.yandex.adv());
+    this.adOpen = false;
+    if (result.status === 'rewarded' && rewarded.noteRewarded() && rewarded.takeGrant()) {
+      online.client.send({ type: 'rewarded_pickaxe', action: 'claim', requestId });
+      this.interstitial.markRewardedClosed(Date.now());
+    }
+    rewarded.noteClosed();
+    this.pendingPickaxeRequestId = '';
+    this.resumeFromPlatform();
   }
 
   private mountAudioDebug(): void {
