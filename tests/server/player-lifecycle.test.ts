@@ -1,11 +1,19 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join as pathJoin } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ANARCHY_WORLD_SEED } from '../../src/world/import/anarchy';
 import { loadServerConfig } from '../../server/config';
 import { WorldInstance, type ConnectedSink, type ServerPlayer } from '../../server/WorldInstance';
-import { AFK_AFTER_MS, AFK_KICK_AFTER_MS, DISCONNECT_GRACE_MS, REWARDED_GOLDEN_PICKAXE_ENABLED, REWARDED_PICKAXE_PREPARE_TTL_MS } from '../../shared/playerLifecycle';
+import {
+  AFK_AFTER_MS,
+  AFK_KICK_AFTER_MS,
+  DISCONNECT_GRACE_MS,
+  GOLDEN_TOOL_ITEM_IDS,
+  REWARDED_TOOL_CLAIM_TTL_MS,
+  REWARDED_TOOL_OFFER_ACCEPT_MS,
+  REWARDED_TOOL_OFFER_INTERVAL_MS,
+} from '../../shared/playerLifecycle';
 import { parseClientMessage } from '../../shared/protocol';
 import { PVP_DURATION_MS, TELEPORT_PVP_MESSAGE } from '../../shared/playerRules';
 import { ItemId } from '../../src/items';
@@ -16,7 +24,7 @@ import type { ClientInputMessage } from '../../shared/protocol';
 import type { PlayerView } from '../../server/PluginManager';
 
 async function tempDir(): Promise<string> {
-  return mkdtemp(join(tmpdir(), 'fc-lifecycle-'));
+  return mkdtemp(pathJoin(tmpdir(), 'fc-lifecycle-'));
 }
 
 function testConfig(dataDir: string, mode: 'anarchy' | 'survival' | 'peaceful' = 'anarchy') {
@@ -36,7 +44,7 @@ function testConfig(dataDir: string, mode: 'anarchy' | 'survival' | 'peaceful' =
     port: 0,
     chunkViewRadius: 1,
     persistIntervalMs: 60_000,
-    pluginDir: join(dataDir, 'no-plugins'),
+    pluginDir: pathJoin(dataDir, 'no-plugins'),
     loadExamplePlugin: false,
     loadBuiltinPlugins: false,
     operators: [],
@@ -86,6 +94,7 @@ describe('player lifecycle server behavior', () => {
     worlds.push(world);
     await world.initialize();
     return {
+      dir,
       world,
       now: () => now,
       advance(ms: number) { now += ms; },
@@ -256,27 +265,24 @@ describe('player lifecycle server behavior', () => {
     expect(b.player.connectionLost).toBe(false);
   });
 
-  it('rejects rewarded pickaxe prepare and claim without creating an item', async () => {
+  it('rejects a forged rewarded tool claim without creating an item', async () => {
     const ctx = await boot();
     const ada = join(ctx.world, 'Ada');
     ada.player.inventory.clear();
-    expect(REWARDED_GOLDEN_PICKAXE_ENABLED).toBe(false);
-    expect(parseClientMessage({ type: 'rewarded_pickaxe', action: 'cancel', requestId: 'req-gold-1' })).toEqual({
-      type: 'rewarded_pickaxe',
-      action: 'cancel',
+    expect(parseClientMessage({
+      type: 'rewarded_tool',
+      action: 'claim',
+      requestId: 'req-gold-1',
+      itemId: 'diamond_sword',
+    })).toEqual({
+      type: 'rewarded_tool',
+      action: 'claim',
       requestId: 'req-gold-1',
     });
-    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-gold-1');
-    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-gold-1');
-    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-gold-1');
-    const held = ada.player.heldReturns.some((stack) => stack.itemId === ItemId.GoldenPickaxe);
-    const stored = ada.player.inventory.slots.some((stack) => stack?.itemId === ItemId.GoldenPickaxe);
-    expect(held || stored).toBe(false);
-    expect(ada.player.rewardedPickaxeReceipts.has('req-gold-1')).toBe(false);
-    expect(ada.sink.payloads.filter((payload) => (
-      (payload as { type?: string; reason?: string }).type === 'rewarded_pickaxe'
-      && (payload as { reason?: string }).reason === 'disabled'
-    )).length).toBeGreaterThanOrEqual(3);
+    ctx.world.handleRewardedTool(ada.player, 'claim', 'req-gold-1');
+    ctx.world.handleRewardedTool(ada.player, 'accept', 'req-gold-1');
+    expect(countGoldenTools(ada.player)).toBe(0);
+    expect(ada.player.rewardedToolReceipts.has('req-gold-1')).toBe(false);
   });
 
   it('keeps combat-logout bodies and ghosts out of simulation and damage', async () => {
@@ -390,41 +396,222 @@ describe('player lifecycle server behavior', () => {
     expect(ada.player.afk).toBe(false);
   });
 
-  it('clears leftover rewarded pickaxe pending on cancel, expiry, and disconnect', async () => {
+  it('issues one server-random gold tool after 10 minutes of active play', async () => {
     const ctx = await boot();
     const ada = join(ctx.world, 'Ada');
     ada.player.inventory.clear();
+    await advanceActive(ctx, ada.player, REWARDED_TOOL_OFFER_INTERVAL_MS - 1);
+    expect(offerMessage(ada.sink)).toBeUndefined();
+    await advanceActive(ctx, ada.player, 1);
+    const offer = offerMessage(ada.sink);
+    expect(offer).toBeDefined();
+    expect(GOLDEN_TOOL_ITEM_IDS).toContain(offer!.itemId);
+    expect(offer!.expiresAt - offer!.serverNow).toBe(REWARDED_TOOL_OFFER_ACCEPT_MS);
+    expect(ada.player.pendingRewardedToolOffer?.itemId).toBe(offer!.itemId);
+    ada.sink.payloads.length = 0;
+    await advanceActive(ctx, ada.player, REWARDED_TOOL_OFFER_INTERVAL_MS - 1);
+    expect(offerMessage(ada.sink)).toBeUndefined();
+  });
 
-    ada.player.pendingRewardedPickaxe = { requestId: 'req-old-1', preparedAt: ctx.now() };
-    ctx.world.handleRewardedPickaxe(ada.player, 'cancel', 'req-old-1');
-    expect(ada.player.pendingRewardedPickaxe).toBeUndefined();
-    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-old-1');
-    expect(ada.player.inventory.slots.some((stack) => stack?.itemId === ItemId.GoldenPickaxe)).toBe(false);
+  it('does not accumulate offer time while AFK, dead, creative, spectator or disconnected', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    ada.player.lastActivityAt = ctx.now() - AFK_AFTER_MS;
+    ctx.world.tick();
+    expect(ada.player.afk).toBe(true);
+    ctx.advance(REWARDED_TOOL_OFFER_INTERVAL_MS);
+    ctx.world.tick();
+    expect(ada.player.pendingRewardedToolOffer).toBeUndefined();
 
-    ada.player.pendingRewardedPickaxe = { requestId: 'req-new-2', preparedAt: ctx.now() };
-    ctx.world.handleRewardedPickaxe(ada.player, 'cancel', 'req-old-1');
-    ctx.world.handleRewardedPickaxe(ada.player, 'cancel', 'req-old-1');
-    expect(ada.player.pendingRewardedPickaxe?.requestId).toBe('req-new-2');
+    const bob = join(ctx.world, 'Bob');
+    bob.player.survival.health = 0;
+    bob.player.survival.dead = true;
+    await advanceActive(ctx, bob.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    expect(bob.player.pendingRewardedToolOffer).toBeUndefined();
 
-    ada.player.pendingRewardedPickaxe = { requestId: 'req-ttl-3', preparedAt: ctx.now() };
-    ctx.advance(REWARDED_PICKAXE_PREPARE_TTL_MS);
-    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-ttl-3');
-    expect(ada.player.pendingRewardedPickaxe).toBeUndefined();
-    expect(ada.player.inventory.slots.some((stack) => stack?.itemId === ItemId.GoldenPickaxe)).toBe(false);
+    const cara = join(ctx.world, 'Cara');
+    cara.player.gamemode = 'creative';
+    await advanceActive(ctx, cara.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    expect(cara.player.pendingRewardedToolOffer).toBeUndefined();
 
-    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-retry-4');
-    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-retry-5');
-    expect(ada.player.pendingRewardedPickaxe).toBeUndefined();
-    expect(ada.sink.payloads.some((payload) => (payload as { reason?: string }).reason === 'disabled')).toBe(true);
+    const dan = join(ctx.world, 'Dan');
+    dan.player.gamemode = 'spectator';
+    await advanceActive(ctx, dan.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    expect(dan.player.pendingRewardedToolOffer).toBeUndefined();
 
-    ada.player.pendingRewardedPickaxe = { requestId: 'req-drop-6', preparedAt: ctx.now() };
+    const eve = join(ctx.world, 'Eve');
+    ctx.world.disconnect(eve.player.id, true, eve.player.connectionId, 'connection_lost');
+    ctx.advance(REWARDED_TOOL_OFFER_INTERVAL_MS);
+    ctx.world.tick();
+    expect(eve.player.pendingRewardedToolOffer).toBeUndefined();
+    expect(eve.player.rewardedToolOfferActiveMs).toBe(0);
+  });
+
+  it('accepts before expiry, rejects late or repeated accept, and grants once from server itemId', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    ada.player.inventory.clear();
+    await advanceActive(ctx, ada.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    const offer = ada.player.pendingRewardedToolOffer!;
+    ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
+    expect(countGoldenTools(ada.player)).toBe(0);
+
+    ctx.world.handleRewardedTool(ada.player, 'accept', offer.requestId);
+    expect(ada.player.pendingRewardedToolOffer?.state).toBe('accepted');
+    ctx.world.handleRewardedTool(ada.player, 'accept', offer.requestId);
+    expect(ada.sink.payloads.some((payload) => (payload as { reason?: string }).reason === 'already_accepted')).toBe(true);
+
+    ctx.advance(REWARDED_TOOL_OFFER_ACCEPT_MS + 1);
+    ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
+    expect(countGoldenTools(ada.player)).toBe(1);
+    expect(ada.player.rewardedToolReceipts.has(offer.requestId)).toBe(true);
+    ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
+    expect(countGoldenTools(ada.player)).toBe(1);
+
+    const late = join(ctx.world, 'Late');
+    late.player.inventory.clear();
+    await advanceActive(ctx, late.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    const lateOffer = late.player.pendingRewardedToolOffer!;
+    ctx.advance(REWARDED_TOOL_OFFER_ACCEPT_MS);
+    ctx.world.tick();
+    ctx.world.handleRewardedTool(late.player, 'accept', lateOffer.requestId);
+    expect(late.player.pendingRewardedToolOffer).toBeUndefined();
+    expect(countGoldenTools(late.player)).toBe(0);
+  });
+
+  it('keeps a full inventory reward in heldReturns and persists receipts plus cooldown', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    fillInventory(ada.player);
+    await advanceActive(ctx, ada.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    const offer = ada.player.pendingRewardedToolOffer!;
+    ctx.world.handleRewardedTool(ada.player, 'accept', offer.requestId);
+    ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
+    expect(ada.player.heldReturns.some((stack) => stack.itemId === offer.itemId)).toBe(true);
+    expect(ada.player.rewardedToolReceipts.has(offer.requestId)).toBe(true);
+
     const token = ada.player.sessionToken;
     ctx.world.disconnect(ada.player.id, true, ada.player.connectionId, 'connection_lost');
-    expect(ada.player.pendingRewardedPickaxe).toBeUndefined();
     const resumed = ctx.world.join({ sink: new MemorySink(), sessionToken: token, name: 'Ada' });
     if ('error' in resumed) throw new Error(resumed.error);
-    expect(resumed.player.pendingRewardedPickaxe).toBeUndefined();
-    ctx.world.handleRewardedPickaxe(resumed.player, 'claim', 'req-drop-6');
-    expect(resumed.player.inventory.slots.some((stack) => stack?.itemId === ItemId.GoldenPickaxe)).toBe(false);
+    expect(resumed.player.rewardedToolReceipts.has(offer.requestId)).toBe(true);
+    ctx.world.handleRewardedTool(resumed.player, 'claim', offer.requestId);
+    expect(countGoldenTools(resumed.player)).toBe(1);
+    await advanceActive(ctx, resumed.player, REWARDED_TOOL_OFFER_INTERVAL_MS - 1);
+    expect(resumed.player.pendingRewardedToolOffer).toBeUndefined();
+  });
+
+  it('does not let a late cancel clear a newer offer, and keeps an accepted request across a short reconnect', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    ada.player.inventory.clear();
+    await advanceActive(ctx, ada.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    const firstId = ada.player.pendingRewardedToolOffer!.requestId;
+    ctx.world.handleRewardedTool(ada.player, 'cancel', firstId);
+    ada.player.rewardedToolOfferActiveMs = REWARDED_TOOL_OFFER_INTERVAL_MS;
+    ctx.world.tick();
+    const secondId = ada.player.pendingRewardedToolOffer?.requestId;
+    expect(secondId).toBeDefined();
+    expect(secondId).not.toBe(firstId);
+    ctx.world.handleRewardedTool(ada.player, 'cancel', firstId);
+    expect(ada.player.pendingRewardedToolOffer?.requestId).toBe(secondId);
+
+    ctx.world.handleRewardedTool(ada.player, 'accept', secondId!);
+    const token = ada.player.sessionToken;
+    ctx.world.disconnect(ada.player.id, true, ada.player.connectionId, 'connection_lost');
+    expect(ada.player.pendingRewardedToolOffer?.state).toBe('accepted');
+    const resumed = ctx.world.join({ sink: new MemorySink(), sessionToken: token, name: 'Ada' });
+    if ('error' in resumed) throw new Error(resumed.error);
+    ctx.advance(REWARDED_TOOL_CLAIM_TTL_MS - 1);
+    ctx.world.handleRewardedTool(resumed.player, 'claim', secondId!);
+    expect(countGoldenTools(resumed.player)).toBe(1);
+  });
+
+  it('loads legacy rewardedPickaxeReceipts and does not accept an expired offer after reconnect', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    ada.player.rewardedToolReceipts.add('legacy-receipt-1');
+    ada.player.inventory.clear();
+    await advanceActive(ctx, ada.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    const offer = ada.player.pendingRewardedToolOffer!;
+    ctx.advance(REWARDED_TOOL_OFFER_ACCEPT_MS);
+    const token = ada.player.sessionToken;
+    ctx.world.disconnect(ada.player.id, true, ada.player.connectionId, 'connection_lost');
+    const resumed = ctx.world.join({ sink: new MemorySink(), sessionToken: token, name: 'Ada' });
+    if ('error' in resumed) throw new Error(resumed.error);
+    ctx.world.handleRewardedTool(resumed.player, 'accept', offer.requestId);
+    expect(resumed.player.pendingRewardedToolOffer).toBeUndefined();
+    resumed.player.rewardedToolOfferActiveMs = 90_000;
+
+    await ctx.world.save();
+    await ctx.world.stop();
+    const restarted = new WorldInstance(testConfig(ctx.dir), { nowMs: () => ctx.now() });
+    worlds.push(restarted);
+    await restarted.initialize();
+    const stored = (restarted as unknown as { storedPlayers: Record<string, { rewardedToolReceipts?: string[]; rewardedPickaxeReceipts?: string[]; rewardedToolOfferActiveMs?: number }> }).storedPlayers[ada.player.id];
+    expect(stored?.rewardedToolReceipts ?? stored?.rewardedPickaxeReceipts).toContain('legacy-receipt-1');
+    const cold = restarted.join({ sink: new MemorySink(), sessionToken: token, name: 'Ada' });
+    if ('error' in cold) throw new Error(cold.error);
+    expect(cold.player.rewardedToolReceipts.has('legacy-receipt-1')).toBe(true);
+    expect(cold.player.rewardedToolOfferActiveMs).toBeGreaterThan(0);
+    expect(cold.player.pendingRewardedToolOffer).toBeUndefined();
+  });
+
+  it('loads a save that still has only rewardedPickaxeReceipts', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    const token = ada.player.sessionToken;
+    const playerId = ada.player.id;
+    ctx.world.disconnect(ada.player.id, true, ada.player.connectionId, 'connection_lost');
+    await ctx.world.save();
+    await ctx.world.stop();
+    const playersPath = pathJoin(ctx.dir, 'anarchy', 'players.json');
+    const file = JSON.parse(await readFile(playersPath, 'utf8')) as { players: Record<string, Record<string, unknown>> };
+    file.players[playerId] = {
+      ...file.players[playerId],
+      rewardedPickaxeReceipts: ['legacy-pickaxe-1'],
+    };
+    delete file.players[playerId]!.rewardedToolReceipts;
+    await writeFile(playersPath, JSON.stringify(file));
+    const restarted = new WorldInstance(testConfig(ctx.dir), { nowMs: () => ctx.now() });
+    worlds.push(restarted);
+    await restarted.initialize();
+    const cold = restarted.join({ sink: new MemorySink(), sessionToken: token, name: 'Ada' });
+    if ('error' in cold) throw new Error(cold.error);
+    expect(cold.player.rewardedToolReceipts.has('legacy-pickaxe-1')).toBe(true);
   });
 });
+
+function countGoldenTools(player: ServerPlayer): number {
+  const bag = player.inventory.slots.filter((stack) => stack && (GOLDEN_TOOL_ITEM_IDS as readonly string[]).includes(stack.itemId)).length;
+  const held = player.heldReturns.filter((stack) => (GOLDEN_TOOL_ITEM_IDS as readonly string[]).includes(stack.itemId)).length;
+  return bag + held;
+}
+
+function offerMessage(sink: MemorySink): { itemId: string; expiresAt: number; serverNow: number; requestId: string } | undefined {
+  return sink.payloads.find((payload) => (payload as { type?: string }).type === 'rewarded_tool_offer') as
+    | { itemId: string; expiresAt: number; serverNow: number; requestId: string }
+    | undefined;
+}
+
+async function advanceActive(
+  ctx: { world: WorldInstance; now: () => number; advance(ms: number): void },
+  player: ServerPlayer,
+  ms: number,
+): Promise<void> {
+  let left = ms;
+  while (left > 0) {
+    const step = Math.min(left, 30_000);
+    player.lastActivityAt = ctx.now();
+    player.afk = false;
+    ctx.advance(step);
+    player.lastActivityAt = ctx.now();
+    ctx.world.tick();
+    left -= step;
+  }
+}
+
+function fillInventory(player: ServerPlayer): void {
+  player.inventory.clear();
+  for (let i = 0; i < 80; i += 1) player.inventory.addItem('cobblestone', 64);
+}

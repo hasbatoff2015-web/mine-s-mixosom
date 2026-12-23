@@ -672,6 +672,7 @@ export class GameUI {
           </button>
         </div>
         ${emoteWheelHtml()}
+        <div id="rewarded-tool-offer" class="hidden" hidden></div>
         <div id="debug-panel" class="hidden"></div>
       </div>
       <button type="button" id="pointer-lock-fallback" class="hidden">
@@ -1692,6 +1693,49 @@ export class GameUI {
     if (Math.abs(next - this.hurtFlashAlpha) < 0.004) return;
     this.hurtFlashAlpha = next;
     this.hurtFlash.style.opacity = next <= 0.01 ? '0' : next.toFixed(3);
+  }
+
+  showRewardedToolOffer(
+    html: string,
+    handlers: { onAccept: () => void; onDismiss: () => void },
+  ): void {
+    const card = this.root.querySelector<HTMLElement>('#rewarded-tool-offer');
+    if (!card) return;
+    card.innerHTML = html;
+    card.hidden = false;
+    card.classList.remove('hidden');
+    card.querySelector('[data-rewarded-tool-accept]')?.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      handlers.onAccept();
+    });
+    card.querySelector('[data-rewarded-tool-dismiss]')?.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      handlers.onDismiss();
+    });
+  }
+
+  updateRewardedToolOfferCountdown(countdown: string): void {
+    const timer = this.root.querySelector('[data-rewarded-tool-timer]');
+    if (timer) timer.textContent = countdown;
+  }
+
+  hideRewardedToolOffer(): void {
+    const card = this.root.querySelector<HTMLElement>('#rewarded-tool-offer');
+    if (!card) return;
+    card.hidden = true;
+    card.classList.add('hidden');
+    card.innerHTML = '';
+  }
+
+  isRewardedToolOfferVisible(): boolean {
+    const card = this.root.querySelector<HTMLElement>('#rewarded-tool-offer');
+    return Boolean(card && !card.hidden && !card.classList.contains('hidden'));
+  }
+
+  rewardedToolIcon(itemId: string): string {
+    return this.itemIcon(itemId);
   }
 
   toast(message: string, timeout = 1900): void {

@@ -4,13 +4,13 @@
  */
 export class RewardedSession {
   readonly requestId: string;
-  readonly kind: 'skin';
+  readonly kind: 'skin' | 'tool';
   readonly skinId?: string;
   rewarded = false;
   closed = false;
   consumed = false;
 
-  constructor(requestId: string, kind: 'skin', skinId?: string) {
+  constructor(requestId: string, kind: 'skin' | 'tool', skinId?: string) {
     this.requestId = requestId;
     this.kind = kind;
     this.skinId = skinId;

@@ -25,10 +25,19 @@ import { TICK_RATE, PLAYER_NET_REACH, WORLDGEN_VERSION, CHUNK_SIZE, blockKey, ch
 import { ActivePlaytimeTracker } from './services/activePlaytime';
 import { inputShowsActivity } from './services/playerActivity';
 import {
+  acceptRewardedToolOffer,
+  accrueRewardedToolOfferTime,
+  cancelRewardedToolOffer,
+  claimRewardedToolOffer,
+  createRewardedToolOffer,
+  expirePendingOffer,
+  loadRewardedToolReceipts,
+  rememberRewardedToolReceipt,
+  type PendingRewardedToolOffer,
+} from './services/rewardedToolOffer';
+import {
   AFK_KICK_MESSAGE,
   DISCONNECT_GRACE_MS,
-  REWARDED_GOLDEN_PICKAXE_ENABLED,
-  REWARDED_PICKAXE_PREPARE_TTL_MS,
   isAfk,
   shouldAfkKick,
   type DisconnectReason,
@@ -435,12 +444,14 @@ export class ServerPlayer implements GameplayPlayer {
   disconnectedAt = 0;
   connectionLost = false;
   afk = false;
-  lastActivityAt = Date.now();
+  lastActivityAt = 0;
   lastLookYaw = 0;
   lastLookPitch = 0;
   readonly settlementReceipts = new Set<string>();
-  readonly rewardedPickaxeReceipts = new Set<string>();
-  pendingRewardedPickaxe?: { requestId: string; preparedAt: number };
+  readonly rewardedToolReceipts = new Set<string>();
+  rewardedToolOfferActiveMs = 0;
+  rewardedToolOfferClockAt = 0;
+  pendingRewardedToolOffer?: PendingRewardedToolOffer;
   /** One referral starter-kit receipt per accepted invite. Saved with the inventory. */
   readonly referralKitReceipts = new Set<string>();
   /** Monitored items saved with the referral kit receipt. One record per referral. */
@@ -804,6 +815,8 @@ export interface WorldInstanceOptions {
   /** Tests inject the referral store. Production uses PostgreSQL when it is enabled. */
   readonly referralRepository?: ReferralRepository;
   readonly nowMs?: () => number;
+  /** Tests inject a deterministic RNG for golden-tool offers. */
+  readonly random?: () => number;
 }
 
 export class WorldInstance {
@@ -921,6 +934,7 @@ export class WorldInstance {
   private cosmeticEnsureTicks = 0;
   private createdAt = Date.now();
   nowMs: () => number = () => Date.now();
+  private random: () => number = () => Math.random();
   closePlayerConnection?: (playerId: string, connectionId: string) => void;
   private loadedWorldgenVersion?: number;
   private readonly generatedChunks = new Set<string>();
@@ -978,6 +992,7 @@ export class WorldInstance {
   constructor(readonly config: ServerConfig, options?: WorldInstanceOptions) {
     this.database = options?.database ?? createDatabase(config);
     if (options?.nowMs) this.nowMs = options.nowMs;
+    if (options?.random) this.random = options.random;
     this.adminIdentity = new AdminIdentityPolicy(config.adminIdentity);
     this.adminInspection = new AdminInspectionService(this.adminIdentity, {
       worldId: config.worldId,
@@ -1037,6 +1052,7 @@ export class WorldInstance {
       maxTamedPets: resolveMaxTamedPets(config.maxPlayers),
     });
     this.gameplay.serverMode = config.serverMode;
+    if (!options?.random) this.random = () => this.gameplay.random();
     this.gameplay.onPersistentStateChanged = () => { this.dirty = true; };
     this.gameplay.onAcceptedBlockDrop = (itemId, count, sourceId) => {
       this.resources.noteMine(itemId, count, sourceId);
@@ -3059,9 +3075,9 @@ export class WorldInstance {
             existing.connected = true;
             existing.disconnectedAt = 0;
             existing.connectionLost = false;
-            existing.pendingRewardedPickaxe = undefined;
             existing.afk = false;
             existing.lastActivityAt = this.nowMs();
+            existing.rewardedToolOfferClockAt = this.nowMs();
             existing.sink = options.sink;
             existing.connectionId = connectionId;
             existing.joinCount += 1;
@@ -3083,6 +3099,7 @@ export class WorldInstance {
             if (!wasConnected && !wasGhost) this.notifyFriendsOfPresence(existing, 'joined');
             if (wasGhost) this.broadcastPresence(existing);
             this.ensureCosmeticPet(existing);
+            this.syncRewardedToolOffer(existing);
             return { player: existing, resumed: true, previousConnectionId, connectionId };
           },
         };
@@ -3117,6 +3134,7 @@ export class WorldInstance {
             this.buyer.restoreOverflow(restored.id, restored.inventory);
             this.notifyFriendsOfPresence(restored, 'joined');
             this.ensureCosmeticPet(restored);
+            this.syncRewardedToolOffer(restored);
             return { player: restored, resumed: true, connectionId };
           },
         };
@@ -3174,6 +3192,8 @@ export class WorldInstance {
         this.dirty = true;
         this.notifyFriendsOfPresence(player, 'joined');
         this.ensureCosmeticPet(player);
+        player.lastActivityAt = this.nowMs();
+        player.rewardedToolOfferClockAt = this.nowMs();
         return { player, resumed: false, connectionId };
       },
     };
@@ -3276,6 +3296,7 @@ export class WorldInstance {
       });
       return;
     }
+    this.notePlayerActivity(player);
     this.auction.expireDue();
     this.auction.noteViewSeq(player.id, message.viewSeq);
     const catalogAction = message.action === 'search'
@@ -3697,6 +3718,7 @@ export class WorldInstance {
       });
       return;
     }
+    this.notePlayerActivity(player);
     this.money.rememberName(player.id, player.name);
     const beforeIds = new Set(this.clan.playerClan(player.id)?.memberIds ?? []);
     const isClose = message.action === 'close';
@@ -3782,6 +3804,7 @@ export class WorldInstance {
     if (!buyer) return;
     const eye = player.controller.eyePosition();
     if (!playerCanReachBuyer(eye, buyer, PLAYER_NET_REACH)) return;
+    this.notePlayerActivity(player);
     const canEdit = this.hasBuyerPermission(player, 'buyer.edit');
     const canUse = this.hasBuyerPermission(player, 'buyer.use');
     if (canEdit) {
@@ -3833,6 +3856,7 @@ export class WorldInstance {
       this.flushBuyer(player);
       return;
     }
+    this.notePlayerActivity(player);
     const sold = message.action === 'sell' ? this.buyer.unsavedTradeSlot(player.id) : null;
     const result = this.buyer.handleAction(player.id, player.inventory, message, can);
     const finishBuyer = (done: Awaited<typeof result>): void => {
@@ -3897,6 +3921,7 @@ export class WorldInstance {
   }
 
   handleMenuAction(player: ServerPlayer, message: ClientMenuActionMessage): void {
+    this.notePlayerActivity(player);
     this.money.rememberName(player.id, player.name);
     if (message.action === 'close') {
       this.menuSessions.delete(player.id);
@@ -3918,12 +3943,14 @@ export class WorldInstance {
     if (message.tradeId !== undefined && message.tradeId !== this.trade.sessionFor(player.id)?.tradeId) return;
     if (message.action === 'click_slot') {
       if (!message.tradeId || !message.button) return;
+      this.notePlayerActivity(player);
       const result = this.trade.clickSlot(player.id, message.tradeId, message.slot, message.tradeSlot, message.button);
       if (result.ok) this.flushTradeResult(result);
       else this.flushTrade(player, { message: result.error });
       return;
     }
     if (message.action === 'close' || message.action === 'cancel') {
+      this.notePlayerActivity(player);
       const result = this.trade.cancel(player.id);
       this.flushTradeResult(result);
       return;
@@ -3936,6 +3963,7 @@ export class WorldInstance {
       );
       return;
     }
+    this.notePlayerActivity(player);
     const result = message.action === 'put_item'
       ? this.trade.putItem(player.id, message.slot ?? -1, message.tradeSlot)
       : message.action === 'return_item'
@@ -4470,6 +4498,7 @@ export class WorldInstance {
   ): void {
     if (!player.connected) return;
     if (source && source.connectionId !== player.connectionId) return;
+    this.notePlayerActivity(player);
     if (message.action === 'history') {
       this.sendFriendHistory(player, message.friendId, message.beforeSeq);
       return;
@@ -4602,7 +4631,7 @@ export class WorldInstance {
     player.restingBed = undefined;
     this.gp(player).whMarks.clearPlayer(player.id);
     player.disconnectedAt = this.nowMs();
-    player.pendingRewardedPickaxe = undefined;
+    player.rewardedToolOfferClockAt = this.nowMs();
     player.sink = null;
     player.activeSocketCount = 0;
     this.auction.closeSession(player.id);
@@ -4787,6 +4816,7 @@ export class WorldInstance {
       mutated: result.ok,
     });
     if (result.ok) {
+      this.notePlayerActivity(player);
       this.dirty = true;
       this.flushBlockChanges();
       for (const viewer of this.connectedPlayers()) {
@@ -4837,9 +4867,9 @@ export class WorldInstance {
     intent?: BlockTargetIntent,
     commandSeq?: number,
   ): { ok: true } | { ok: false; reason: string } {
-    this.notePlayerActivity(player);
     const result = this.gp(player).placeBlock(player, x, y, z, requestedBlock, intent, commandSeq);
     if (result.ok) {
+      this.notePlayerActivity(player);
       this.dirty = true;
       this.flushBlockChanges();
       this.flushPlayerInventory(player);
@@ -4863,6 +4893,7 @@ export class WorldInstance {
       return { ok: false, reason: 'duplicate' };
     }
     const result = this.gp(player).beginMining(player, intent, commandSeq);
+    if (result.ok) this.notePlayerActivity(player);
     this.noteBreakAttempt(
       player, intent.targetX, intent.targetY, intent.targetZ, commandSeq,
       'beginMining', result, before, { mutated: false },
@@ -4923,6 +4954,7 @@ export class WorldInstance {
       || (action.renderTick !== undefined && !Number.isFinite(action.renderTick))) {
       return { status: 'resolved', result: this.bowFailure(base, 'invalid', 'invalid') };
     }
+    this.notePlayerActivity(player);
     let pending = base;
     if (action.renderTick !== undefined) {
       const rewind = receivedServerTick - action.renderTick;
@@ -5140,6 +5172,7 @@ export class WorldInstance {
       return;
     }
     if (player.window.kind === 'invsee' || player.window.kind === 'invsee-op') {
+      this.notePlayerActivity(player);
       this.applyInvseeAction(player, action);
       return;
     }
@@ -5148,6 +5181,7 @@ export class WorldInstance {
     const furnace = this.openFurnace(player);
     const chestBefore = chest ? this.slotSignature(chest.slots) : '';
     const furnaceBefore = furnace ? this.slotSignature(furnace.slots) : '';
+    this.notePlayerActivity(player);
     this.gp(player).applyInventory(player, action);
     if (this.slotSignature(player.portalChest.slots) !== portalBefore) player.portalChestRevision += 1;
     const window = player.window;
@@ -5467,6 +5501,7 @@ export class WorldInstance {
       || action.targetId === player.id) {
       return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'invalid' } };
     }
+    this.notePlayerActivity(player);
     // Network ingress requires the complete frame. Unframed internal callers retain exact boundary semantics.
     if (action.beforeInput !== undefined || action.eyeAlpha !== undefined || action.movementEpoch !== undefined || action.cartId !== undefined) {
       const alpha = action.eyeAlpha;
@@ -6141,6 +6176,7 @@ export class WorldInstance {
       slot.value,
       slot.boundaryCommandConfirmsUse,
     );
+    if (result.ok) this.notePlayerActivity(player);
     if (!result.ok && result.reason === 'nether-bed') {
       this.sendPlayerNotice(player, NETHER_BED_MESSAGE, 'error');
     }
@@ -6185,6 +6221,7 @@ export class WorldInstance {
     player.inventoryDirty = true;
     this.dirty = true;
     this.flushPlayerInventory(player);
+    this.notePlayerActivity(player);
   }
 
   updateSign(player: ServerPlayer, message: ClientSignUpdateMessage): void {
@@ -6201,6 +6238,7 @@ export class WorldInstance {
     const use = this.events.createPlayerInteract(player.id, x, y, z, BlockId.OakSign);
     this.events.emit('playerInteract', use);
     if (use.cancelled || !this.worldFor(player).setSignText(x, y, z, lines)) return;
+    this.notePlayerActivity(player);
     this.dirty = true;
     const key = chunkKey(floorDiv(x, 16), floorDiv(z, 16));
     for (const viewer of this.connectedPlayers()) if (viewer.knownChunks.has(key)) {
@@ -6210,14 +6248,23 @@ export class WorldInstance {
   }
 
   pickup(player: ServerPlayer): void {
+    if (!player.connected || player.survival.dead) return;
+    this.notePlayerActivity(player);
     this.gp(player).collectFor(player);
     this.flushPlayerInventory(player);
   }
 
   vehicleInput(player: ServerPlayer, message: ClientVehicleInputMessage): void {
-    if (message.action === 'exit') this.gp(player).exitVehicle(player);
-    else if (message.action === 'enter' && message.entityId) {
-      if (this.gp(player).enterVehicle(player, message.entityId)) return;
+    if (message.action === 'exit') {
+      this.notePlayerActivity(player);
+      this.gp(player).exitVehicle(player);
+      return;
+    }
+    if (message.action === 'enter' && message.entityId) {
+      if (this.gp(player).enterVehicle(player, message.entityId)) {
+        this.notePlayerActivity(player);
+        return;
+      }
       const reason = this.gp(player).consumeVehicleEnterReject();
       const text = reason === 'already_riding'
         ? 'Сначала выйдите из текущей вагонетки.'
@@ -6233,7 +6280,9 @@ export class WorldInstance {
           kind: 'system',
         });
       }
+      return;
     } else if (message.action === 'steer' && message.forward !== undefined) {
+      this.notePlayerActivity(player);
       player.vehicleForward = Math.max(-1, Math.min(1, message.forward));
     }
   }
@@ -6248,6 +6297,7 @@ export class WorldInstance {
     }
     const eye = player.controller.eyePosition();
     if (!playerCanReachHologram(eye, hologram, PLAYER_NET_REACH)) return;
+    this.notePlayerActivity(player);
     if (!this.canEditHolograms(player)) {
       this.sendHologramPermissionDenied(player);
       return;
@@ -6284,6 +6334,7 @@ export class WorldInstance {
       this.sendHologramPermissionDenied(player);
       return;
     }
+    this.notePlayerActivity(player);
     this.holograms.updateAppearance(message.name, message, {
       playerYaw: player.controller.yaw,
       nowMs: Date.now(),
@@ -6310,6 +6361,7 @@ export class WorldInstance {
     }
     const eye = player.controller.eyePosition();
     if (!playerCanReachBuyer(eye, owner, PLAYER_NET_REACH)) return;
+    this.notePlayerActivity(player);
     this.holograms.updateAppearance(owner.hologramName, message, {
       playerYaw: player.controller.yaw,
       nowMs: Date.now(),
@@ -7025,6 +7077,7 @@ export class WorldInstance {
       );
     }
     this.sweepAfk();
+    this.sweepRewardedToolOffers();
     this.sweepDisconnected();
   }
 
@@ -7885,6 +7938,7 @@ export class WorldInstance {
 
   respawn(player: ServerPlayer): boolean {
     if (!player.survival.dead) return false;
+    this.notePlayerActivity(player);
     this.gp(player).respawnIfDead(player);
     player.restingBed = undefined;
     this.clearPlayerEmote(player);
@@ -7902,10 +7956,12 @@ export class WorldInstance {
   setPlayerEmote(player: ServerPlayer, message: ClientEmoteMessage): void {
     if (!player.connected) return;
     if (message.action === 'stop') {
+      this.notePlayerActivity(player);
       this.clearPlayerEmote(player);
       return;
     }
     if (player.survival.dead || player.emoteId || !message.id) return;
+    this.notePlayerActivity(player);
     player.emoteId = message.id;
     player.emoteSeq += 1;
     player.emoteTicksRemaining = emoteDurationTicks(message.id);
@@ -8761,10 +8817,11 @@ export class WorldInstance {
         player.settlementReceipts.add(receipt);
       }
     }
-    for (const receipt of stored.rewardedPickaxeReceipts ?? []) {
-      if (typeof receipt === 'string' && receipt.length > 0 && receipt.length <= 80) {
-        player.rewardedPickaxeReceipts.add(receipt);
-      }
+    for (const receipt of loadRewardedToolReceipts(stored.rewardedToolReceipts, stored.rewardedPickaxeReceipts)) {
+      player.rewardedToolReceipts.add(receipt);
+    }
+    if (typeof stored.rewardedToolOfferActiveMs === 'number' && Number.isFinite(stored.rewardedToolOfferActiveMs)) {
+      player.rewardedToolOfferActiveMs = Math.max(0, Math.floor(stored.rewardedToolOfferActiveMs));
     }
     for (const receipt of stored.referralKitReceipts ?? []) {
       const parsed = typeof receipt === 'string' ? parseUuid(receipt) : undefined;
@@ -8785,6 +8842,8 @@ export class WorldInstance {
     player.viewCx = floorDiv(Math.floor(player.controller.position.x), 16);
     player.viewCz = floorDiv(Math.floor(player.controller.position.z), 16);
     player.viewRadius = this.config.chunkViewRadius;
+    player.lastActivityAt = this.nowMs();
+    player.rewardedToolOfferClockAt = this.nowMs();
     if (commitOnline) {
       this.players.set(player.id, player);
       this.tokens.set(token, player.id);
@@ -8825,7 +8884,8 @@ export class WorldInstance {
       ...(player.cosmeticPet ? { cosmeticPet: player.cosmeticPet } : {}),
       ...(player.dimension === 'nether' ? { dimension: 'nether' as const } : {}),
       ...(player.settlementReceipts.size > 0 ? { settlementReceipts: [...player.settlementReceipts] } : {}),
-      ...(player.rewardedPickaxeReceipts.size > 0 ? { rewardedPickaxeReceipts: [...player.rewardedPickaxeReceipts] } : {}),
+      ...(player.rewardedToolReceipts.size > 0 ? { rewardedToolReceipts: [...player.rewardedToolReceipts] } : {}),
+      ...(player.rewardedToolOfferActiveMs > 0 ? { rewardedToolOfferActiveMs: player.rewardedToolOfferActiveMs } : {}),
       ...(player.referralKitReceipts.size > 0 ? { referralKitReceipts: [...player.referralKitReceipts] } : {}),
       ...(player.referralKitGrants.length > 0 ? { referralKitGrants: player.referralKitGrants.map((grant) => ({
         referralId: grant.referralId,
@@ -9450,6 +9510,7 @@ export class WorldInstance {
       });
       return { ok: false, reason: 'invalid' };
     }
+    this.notePlayerActivity(player);
     if (!appearancesEqual(player.appearance, allowed)) {
       player.appearance = allowed;
       this.storedPlayers[player.id] = this.toStored(player);
@@ -10552,22 +10613,75 @@ export class WorldInstance {
     this.gp(player).respawnIfDead(player);
   }
 
-  handleRewardedPickaxe(
+  private sweepRewardedToolOffers(): void {
+    const now = this.nowMs();
+    for (const player of this.connectedPlayers()) {
+      const expired = expirePendingOffer(player, now);
+      if (expired) {
+        this.sendTo(player, {
+          type: 'rewarded_tool',
+          requestId: expired.requestId,
+          action: 'expire',
+          ok: true,
+          reason: 'expired',
+        });
+      }
+      accrueRewardedToolOfferTime(player, now);
+      const created = createRewardedToolOffer(player, now, this.random, crypto.randomUUID());
+      if (created) this.sendRewardedToolOffer(player, created, now);
+    }
+  }
+
+  private sendRewardedToolOffer(player: ServerPlayer, offer: PendingRewardedToolOffer, now: number): void {
+    this.sendTo(player, {
+      type: 'rewarded_tool_offer',
+      requestId: offer.requestId,
+      itemId: offer.itemId,
+      expiresAt: offer.expiresAt,
+      serverNow: now,
+    });
+  }
+
+  private syncRewardedToolOffer(player: ServerPlayer): void {
+    const now = this.nowMs();
+    const expired = expirePendingOffer(player, now);
+    if (expired) {
+      this.sendTo(player, {
+        type: 'rewarded_tool',
+        requestId: expired.requestId,
+        action: 'expire',
+        ok: true,
+        reason: 'expired',
+      });
+      return;
+    }
+    const pending = player.pendingRewardedToolOffer;
+    if (pending?.state === 'offered') this.sendRewardedToolOffer(player, pending, now);
+  }
+
+  handleRewardedTool(
     player: ServerPlayer,
-    action: 'prepare' | 'claim' | 'cancel',
+    action: 'accept' | 'claim' | 'cancel',
     requestId: string,
   ): void {
-    const reply = (ok: boolean, reason?: string): void => {
-      this.sendTo(player, { type: 'rewarded_pickaxe', requestId, ok, ...(reason ? { reason } : {}) });
+    const now = this.nowMs();
+    const reply = (ok: boolean, reason?: string, itemId?: string): void => {
+      this.sendTo(player, {
+        type: 'rewarded_tool',
+        requestId,
+        action,
+        ok,
+        ...(reason ? { reason } : {}),
+        ...(itemId ? { itemId } : {}),
+      });
     };
-    const pending = player.pendingRewardedPickaxe;
-    if (pending && this.nowMs() - pending.preparedAt >= REWARDED_PICKAXE_PREPARE_TTL_MS) {
-      player.pendingRewardedPickaxe = undefined;
+    const expired = expirePendingOffer(player, now);
+    if (expired && expired.requestId === requestId && action !== 'cancel') {
+      reply(false, 'expired');
+      return;
     }
     if (action === 'cancel') {
-      if (player.pendingRewardedPickaxe?.requestId === requestId) {
-        player.pendingRewardedPickaxe = undefined;
-      }
+      cancelRewardedToolOffer(player, requestId, now);
       reply(true);
       return;
     }
@@ -10575,12 +10689,30 @@ export class WorldInstance {
       reply(false, 'disconnected');
       return;
     }
-    // Yandex rewarded video has no signed server receipt. A client callback
-    // cannot mint a transferable golden_pickaxe.
-    if (player.pendingRewardedPickaxe?.requestId === requestId) {
-      player.pendingRewardedPickaxe = undefined;
+    if (action === 'accept') {
+      const accepted = acceptRewardedToolOffer(player, requestId, now);
+      reply(accepted.ok, accepted.ok ? undefined : accepted.reason);
+      return;
     }
-    reply(false, REWARDED_GOLDEN_PICKAXE_ENABLED ? 'missing_prepare' : 'disabled');
+    const claimed = claimRewardedToolOffer(player, requestId, now);
+    if (!claimed.ok) {
+      reply(false, claimed.reason);
+      return;
+    }
+    this.grantRewardedTool(player, claimed.itemId);
+    rememberRewardedToolReceipt(player.rewardedToolReceipts, requestId);
+    player.pendingRewardedToolOffer = undefined;
+    this.dirty = true;
+    this.storedPlayers[player.id] = this.durablePlayerRecord(player);
+    this.flushPlayerInventory(player);
+    reply(true, undefined, claimed.itemId);
+  }
+
+  private grantRewardedTool(player: ServerPlayer, itemId: string): void {
+    const stack = createItemStack(itemId, 1);
+    const leftover = player.inventory.add(stack);
+    player.inventoryDirty = true;
+    if (leftover) player.heldReturns.push(leftover);
   }
 }
 

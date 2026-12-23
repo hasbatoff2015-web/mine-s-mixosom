@@ -1,4 +1,4 @@
-import type { ClientInputMessage } from '../../shared/protocol';
+import type { ClientInputMessage, ClientMessage } from '../../shared/protocol';
 
 const LOOK_EPSILON = 0.002;
 const MOVE_EPSILON = 0.01;
@@ -27,4 +27,22 @@ export function inputShowsActivity(
   if (Math.abs(next.yaw - previous.yaw) > LOOK_EPSILON) return true;
   if (Math.abs(next.pitch - previous.pitch) > LOOK_EPSILON) return true;
   return false;
+}
+
+const TECHNICAL_CLIENT_MESSAGES = new Set<ClientMessage['type']>([
+  'join',
+  'auth_link',
+  'ping',
+  'view',
+  'pose_resync',
+  'input',
+  'rewarded_tool',
+]);
+
+/**
+ * Technical packets never count as AFK activity by themselves.
+ * `input` is decided later by `inputShowsActivity()`.
+ */
+export function isTechnicalClientMessage(type: ClientMessage['type']): boolean {
+  return TECHNICAL_CLIENT_MESSAGES.has(type);
 }

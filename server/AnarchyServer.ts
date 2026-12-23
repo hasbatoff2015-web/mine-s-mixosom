@@ -600,9 +600,9 @@ export class AnarchyServer {
       serverName: this.config.serverName,
       holograms: [...this.world.hologramsForDimension(player.dimension)],
       buyers: player.dimension === 'nether' ? [] : this.world.buyer.networkBuyers(),
-      serverNow: Date.now(),
+      serverNow: this.world.nowMs(),
       inClan: Boolean(this.world.clan.playerClan(player.id)),
-      pvpUntil: this.world.playerRules.pvpUntil(player.id, Date.now()),
+      pvpUntil: this.world.playerRules.pvpUntil(player.id, this.world.nowMs()),
       ...(yandexSync ? { yandexSync } : {}),
     };
     const encoded = encodeMessage(welcome);
@@ -641,9 +641,6 @@ export class AnarchyServer {
     connectionId: string,
     message: ClientMessage,
   ): void {
-    if (message.type !== 'input' && message.type !== 'ping' && message.type !== 'view' && message.type !== 'pose_resync') {
-      this.world.notePlayerActivity(player);
-    }
     switch (message.type) {
       case 'pose_resync':
         if (player.sink?.poseCodec) requestPoseRefresh(player.sink);
@@ -761,7 +758,7 @@ export class AnarchyServer {
         this.world.setView(player, message.cx, message.cz, message.radius);
         return;
       case 'ping':
-        this.world.sendTo(player, { type: 'pong', t: message.t, serverNow: Date.now() });
+        this.world.sendTo(player, { type: 'pong', t: message.t, serverNow: this.world.nowMs() });
         return;
       case 'inventory_action':
         this.world.applyInventoryAction(player, message, 'client');
@@ -873,8 +870,8 @@ export class AnarchyServer {
       case 'trade_action':
         this.world.handleTradeAction(player, message);
         return;
-      case 'rewarded_pickaxe':
-        this.world.handleRewardedPickaxe(player, message.action, message.requestId);
+      case 'rewarded_tool':
+        this.world.handleRewardedTool(player, message.action, message.requestId);
         return;
     }
   }

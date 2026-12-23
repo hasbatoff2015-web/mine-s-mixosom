@@ -35,6 +35,7 @@ export interface InterstitialEligibility {
   readonly adOpen: boolean;
   readonly critical: boolean;
   readonly afk: boolean;
+  readonly offerOpen?: boolean;
 }
 
 /**
@@ -60,6 +61,7 @@ export class InterstitialScheduler {
     if (!eligibility.playing) return false;
     if (eligibility.combatTagged || eligibility.dead || eligibility.respawning) return false;
     if (eligibility.loading || eligibility.adOpen || eligibility.critical || eligibility.afk) return false;
+    if (eligibility.offerOpen) return false;
     return true;
   }
 

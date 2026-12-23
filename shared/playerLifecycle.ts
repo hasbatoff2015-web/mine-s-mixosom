@@ -7,15 +7,36 @@ export const AFK_KICK_AFTER_MS = 600_000;
 export const DISCONNECT_GRACE_MS = 300_000;
 export const COMBAT_TAG_MS = 15_000;
 export const INTERSTITIAL_INTERVAL_MS = 600_000;
-/**
- * Leftover rewarded-pickaxe prepare window. The live reward is disabled because
- * Yandex `onRewarded` is a client callback, not a signed server receipt.
- */
-export const REWARDED_PICKAXE_PREPARE_TTL_MS = 120_000;
-/** Rewarded golden pickaxe stays off until a server-verifiable ad receipt exists. */
-export const REWARDED_GOLDEN_PICKAXE_ENABLED = false;
+/** Active-play interval between server-issued golden-tool offers. */
+export const REWARDED_TOOL_OFFER_INTERVAL_MS = 600_000;
+/** Time to accept a visible offer. Watching an already accepted ad uses the claim TTL. */
+export const REWARDED_TOOL_OFFER_ACCEPT_MS = 60_000;
 export const AD_CALLBACK_TIMEOUT_MS = 90_000;
+/** Accepted rewarded-ad request TTL. Matches the client SDK callback timeout. */
+export const REWARDED_TOOL_CLAIM_TTL_MS = AD_CALLBACK_TIMEOUT_MS;
+export const REWARDED_TOOL_RECEIPT_LIMIT = 32;
 export const PLAYING_FRAME_DELTA_CAP_MS = 250;
+
+/** Same five registered gold tools as `tests/golden-tools.test.ts` `GOLD_TOOLS`. */
+export const GOLDEN_TOOL_ITEM_IDS = [
+  'golden_pickaxe',
+  'golden_axe',
+  'golden_shovel',
+  'golden_hoe',
+  'golden_sword',
+] as const;
+
+export type GoldenToolItemId = (typeof GOLDEN_TOOL_ITEM_IDS)[number];
+
+export function isGoldenToolItemId(value: unknown): value is GoldenToolItemId {
+  return typeof value === 'string' && (GOLDEN_TOOL_ITEM_IDS as readonly string[]).includes(value);
+}
+
+export function pickGoldenToolItemId(random: () => number): GoldenToolItemId {
+  const roll = random();
+  const unit = Number.isFinite(roll) ? Math.min(0.999999999, Math.max(0, roll)) : 0;
+  return GOLDEN_TOOL_ITEM_IDS[Math.floor(unit * GOLDEN_TOOL_ITEM_IDS.length)]!;
+}
 
 export const AFK_KICK_MESSAGE = 'Вы были отключены за отсутствие активности.';
 export const CONNECTION_LOST_LABEL = 'Потеряна связь';

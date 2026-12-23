@@ -395,9 +395,9 @@ export interface ClientAuthLinkMessage {
   readonly requestId?: string;
 }
 
-export interface ClientRewardedPickaxeMessage {
-  readonly type: 'rewarded_pickaxe';
-  readonly action: 'prepare' | 'claim' | 'cancel';
+export interface ClientRewardedToolMessage {
+  readonly type: 'rewarded_tool';
+  readonly action: 'accept' | 'claim' | 'cancel';
   readonly requestId: string;
 }
 
@@ -983,7 +983,7 @@ export type ClientMessage =
   | ClientDirectMessageActionMessage
   | ClientEmoteMessage
   | ClientAuthLinkMessage
-  | ClientRewardedPickaxeMessage;
+  | ClientRewardedToolMessage;
 
 export const YANDEX_SYNC_STATES = ['linked', 'restored', 'unavailable', 'guest'] as const;
 export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
@@ -1079,11 +1079,21 @@ export interface ServerPlayerPresenceMessage {
   readonly connectionLost: boolean;
 }
 
-export interface ServerRewardedPickaxeMessage {
-  readonly type: 'rewarded_pickaxe';
+export interface ServerRewardedToolOfferMessage {
+  readonly type: 'rewarded_tool_offer';
   readonly requestId: string;
+  readonly itemId: string;
+  readonly expiresAt: number;
+  readonly serverNow: number;
+}
+
+export interface ServerRewardedToolMessage {
+  readonly type: 'rewarded_tool';
+  readonly requestId: string;
+  readonly action: 'accept' | 'claim' | 'cancel' | 'expire';
   readonly ok: boolean;
   readonly reason?: string;
+  readonly itemId?: string;
 }
 
 export interface ServerTickClock {
@@ -2176,7 +2186,8 @@ export type ServerMessage =
   | ServerPlayerLookMessage
   | ServerAuthResultMessage
   | ServerPlayerPresenceMessage
-  | ServerRewardedPickaxeMessage;
+  | ServerRewardedToolOfferMessage
+  | ServerRewardedToolMessage;
 
 export const CLIENT_MESSAGE_TYPES = [
   'join',
@@ -2210,7 +2221,7 @@ export const CLIENT_MESSAGE_TYPES = [
   'direct_message_action',
   'emote',
   'auth_link',
-  'rewarded_pickaxe',
+  'rewarded_tool',
 ] as const satisfies readonly ClientMessage['type'][];
 
 export const SERVER_MESSAGE_TYPES = [
@@ -2264,7 +2275,8 @@ export const SERVER_MESSAGE_TYPES = [
   'player_look',
   'auth_result',
   'player_presence',
-  'rewarded_pickaxe',
+  'rewarded_tool_offer',
+  'rewarded_tool',
 ] as const satisfies readonly ServerMessage['type'][];
 
 const INVENTORY_ACTIONS: readonly InventoryActionKind[] = [
@@ -3418,14 +3430,14 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (!isEmoteId(raw.id)) return { error: 'emote.id invalid' };
       return { type: 'emote', action: 'start', id: raw.id };
     }
-    case 'rewarded_pickaxe': {
-      if (raw.action !== 'prepare' && raw.action !== 'claim' && raw.action !== 'cancel') {
-        return { error: 'rewarded_pickaxe.action invalid' };
+    case 'rewarded_tool': {
+      if (raw.action !== 'accept' && raw.action !== 'claim' && raw.action !== 'cancel') {
+        return { error: 'rewarded_tool.action invalid' };
       }
       if (typeof raw.requestId !== 'string' || raw.requestId.length < 8 || raw.requestId.length > 80) {
-        return { error: 'rewarded_pickaxe.requestId invalid' };
+        return { error: 'rewarded_tool.requestId invalid' };
       }
-      return { type: 'rewarded_pickaxe', action: raw.action, requestId: raw.requestId };
+      return { type: 'rewarded_tool', action: raw.action, requestId: raw.requestId };
     }
     default:
       return { error: `unknown message type ${raw.type}` };
@@ -3577,15 +3589,41 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
         connectionLost: raw.connectionLost === true,
       };
     }
-    case 'rewarded_pickaxe': {
-      if (typeof raw.requestId !== 'string' || typeof raw.ok !== 'boolean') {
-        return { error: 'rewarded_pickaxe invalid' };
+    case 'rewarded_tool_offer': {
+      if (typeof raw.requestId !== 'string' || raw.requestId.length < 8 || raw.requestId.length > 80) {
+        return { error: 'rewarded_tool_offer.requestId invalid' };
+      }
+      if (typeof raw.itemId !== 'string' || raw.itemId.length === 0 || raw.itemId.length > 64) {
+        return { error: 'rewarded_tool_offer.itemId invalid' };
+      }
+      if (typeof raw.expiresAt !== 'number' || !Number.isFinite(raw.expiresAt)) {
+        return { error: 'rewarded_tool_offer.expiresAt invalid' };
+      }
+      if (typeof raw.serverNow !== 'number' || !Number.isFinite(raw.serverNow)) {
+        return { error: 'rewarded_tool_offer.serverNow invalid' };
       }
       return {
-        type: 'rewarded_pickaxe',
+        type: 'rewarded_tool_offer',
         requestId: raw.requestId,
+        itemId: raw.itemId,
+        expiresAt: raw.expiresAt,
+        serverNow: raw.serverNow,
+      };
+    }
+    case 'rewarded_tool': {
+      if (typeof raw.requestId !== 'string' || typeof raw.ok !== 'boolean') {
+        return { error: 'rewarded_tool invalid' };
+      }
+      if (raw.action !== 'accept' && raw.action !== 'claim' && raw.action !== 'cancel' && raw.action !== 'expire') {
+        return { error: 'rewarded_tool.action invalid' };
+      }
+      return {
+        type: 'rewarded_tool',
+        requestId: raw.requestId,
+        action: raw.action,
         ok: raw.ok,
         ...(typeof raw.reason === 'string' ? { reason: raw.reason.slice(0, 80) } : {}),
+        ...(typeof raw.itemId === 'string' ? { itemId: raw.itemId.slice(0, 64) } : {}),
       };
     }
     case 'pvp_timer': {

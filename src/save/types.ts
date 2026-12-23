@@ -80,8 +80,12 @@ export interface SerializedPersistedPlayer {
   readonly appearance?: unknown;
   /** Idempotency markers for item effects. Missing on old saves means none. */
   readonly settlementReceipts?: readonly string[];
-  /** One rewarded golden-pickaxe grant per requestId. Missing on old saves means none. */
+  /** One rewarded golden-tool grant per requestId. Missing on old saves means none. */
+  readonly rewardedToolReceipts?: readonly string[];
+  /** Legacy pickaxe-only receipts. Loaded into `rewardedToolReceipts` and rewritten on save. */
   readonly rewardedPickaxeReceipts?: readonly string[];
+  /** Active-play milliseconds toward the next golden-tool offer. Missing on old saves means 0. */
+  readonly rewardedToolOfferActiveMs?: number;
   /**
    * Referral starter kits already saved with this inventory.
    * Missing on old saves means none. One id per accepted invite.
