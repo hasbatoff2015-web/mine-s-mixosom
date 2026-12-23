@@ -105,7 +105,10 @@ describe('rewarded golden tool offer HUD and ad pause', () => {
     expect(acceptFn).toContain("action: 'accept'");
     expect(acceptFn).toContain('waitForRewardedToolAccept');
     expect(acceptFn).toContain('confirmAccept');
+    expect(acceptFn).toContain('beginAccept');
     expect(acceptFn).not.toContain('showRewardedVideo');
+    expect(GAME).toContain('acceptingRequestId');
+    expect(GAME).toContain('finishClaim');
     expect(watchFn).toContain('this.pauseForPlatform()');
     expect(watchFn).toContain('showRewardedVideo');
     expect(watchFn).toContain('this.resumeFromPlatform()');

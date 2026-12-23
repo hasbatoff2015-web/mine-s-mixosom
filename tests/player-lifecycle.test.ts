@@ -298,7 +298,8 @@ describe('rewarded golden tool offer client', () => {
       expiresAt: 80_000,
       serverNow: 20_000,
     });
-    client.confirmAccept('req-old-tool');
+    expect(client.beginAccept()).toBe('req-old-tool');
+    expect(client.confirmAccept('req-old-tool')).toBe(true);
     client.close('req-old-tool');
     client.receiveOffer({
       requestId: 'req-new-tool',
@@ -308,8 +309,94 @@ describe('rewarded golden tool offer client', () => {
     });
     expect(client.noteRewarded('req-old-tool')).toBe(false);
     expect(client.takeClaim('req-old-tool')).toBe(false);
-    client.confirmAccept('req-new-tool');
+    expect(client.beginAccept()).toBe('req-new-tool');
+    expect(client.confirmAccept('req-new-tool')).toBe(true);
     expect(client.takeClaim('req-new-tool')).toBe(true);
+  });
+
+  it('keeps accepting through local expiry and ignores a late reply for another request', () => {
+    const client = new RewardedToolOfferClient();
+    client.receiveOffer({
+      requestId: 'req-accept-race',
+      itemId: 'golden_pickaxe',
+      expiresAt: 61_000,
+      serverNow: 1_000,
+    });
+    expect(client.beginAccept()).toBe('req-accept-race');
+    expect(client.expired(61_000)).toBe(false);
+    expect(client.canPresent({
+      playing: true,
+      loading: false,
+      dead: false,
+      blocking: false,
+      adOpen: false,
+    }, 61_000)).toBe(false);
+    expect(client.confirmAccept('req-other')).toBe(false);
+    expect(client.confirmAccept('req-accept-race')).toBe(true);
+    expect(client.acceptedRequestId).toBe('req-accept-race');
+  });
+
+  it('releases a failed claim so a new offer and interstitial can proceed', () => {
+    const client = new RewardedToolOfferClient();
+    const scheduler = new InterstitialScheduler();
+    scheduler.noteActive(INTERSTITIAL_INTERVAL_MS, true);
+    client.receiveOffer({
+      requestId: 'req-claim-fail',
+      itemId: 'golden_axe',
+      expiresAt: 70_000,
+      serverNow: 10_000,
+    });
+    expect(client.beginAccept()).toBe('req-claim-fail');
+    expect(client.confirmAccept('req-claim-fail')).toBe(true);
+    expect(client.takeClaim('req-claim-fail')).toBe(true);
+    expect(client.finishClaim('req-claim-fail')).toBe(true);
+    expect(client.offer).toBeUndefined();
+    expect(client.acceptedRequestId).toBeUndefined();
+    expect(scheduler.canShow(20, {
+      playing: true,
+      combatTagged: false,
+      dead: false,
+      respawning: false,
+      loading: false,
+      adOpen: false,
+      critical: false,
+      afk: false,
+      offerOpen: client.offer !== undefined,
+    })).toBe(true);
+
+    expect(client.receiveOffer({
+      requestId: 'req-claim-next',
+      itemId: 'golden_sword',
+      expiresAt: 90_000,
+      serverNow: 30_000,
+    })).toBe(true);
+    expect(client.finishClaim('req-claim-fail')).toBe(false);
+    expect(client.close('req-claim-fail')).toBeUndefined();
+    expect(client.offer?.requestId).toBe('req-claim-next');
+    expect(client.beginAccept()).toBe('req-claim-next');
+    expect(client.confirmAccept('req-claim-next')).toBe(true);
+    expect(client.takeClaim('req-claim-fail')).toBe(false);
+    expect(client.takeClaim('req-claim-next')).toBe(true);
+  });
+
+  it('does not let a late onRewarded from a previous session claim the next offer', () => {
+    const first = new RewardedSession('req-late-1', 'tool');
+    first.noteRewarded();
+    first.noteClosed();
+    expect(first.takeGrant()).toBe(true);
+
+    const client = new RewardedToolOfferClient();
+    client.receiveOffer({
+      requestId: 'req-late-2',
+      itemId: 'golden_hoe',
+      expiresAt: 80_000,
+      serverNow: 20_000,
+    });
+    expect(client.beginAccept()).toBe('req-late-2');
+    expect(client.confirmAccept('req-late-2')).toBe(true);
+    expect(first.noteRewarded()).toBe(false);
+    expect(client.takeClaim('req-late-1')).toBe(false);
+    expect(client.takeClaim('req-late-2')).toBe(true);
   });
 
   it('picks only the five registered gold tools', () => {

@@ -12,8 +12,10 @@ export const REWARDED_TOOL_OFFER_INTERVAL_MS = 600_000;
 /** Time to accept a visible offer. Watching an already accepted ad uses the claim TTL. */
 export const REWARDED_TOOL_OFFER_ACCEPT_MS = 60_000;
 export const AD_CALLBACK_TIMEOUT_MS = 90_000;
-/** Accepted rewarded-ad request TTL. Matches the client SDK callback timeout. */
-export const REWARDED_TOOL_CLAIM_TTL_MS = AD_CALLBACK_TIMEOUT_MS;
+/** Client wait for the server accept reply. Local offer expiry cannot cancel during this wait. */
+export const REWARDED_TOOL_ACCEPT_WAIT_MS = 5_000;
+/** Accepted rewarded-ad request TTL. Longer than the 90 s SDK callback timeout. */
+export const REWARDED_TOOL_CLAIM_TTL_MS = 120_000;
 export const REWARDED_TOOL_RECEIPT_LIMIT = 32;
 export const PLAYING_FRAME_DELTA_CAP_MS = 250;
 

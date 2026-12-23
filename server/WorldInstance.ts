@@ -3296,7 +3296,7 @@ export class WorldInstance {
       });
       return;
     }
-    this.notePlayerActivity(player);
+    if (source?.connectionId && source.connectionId !== player.connectionId) return;
     this.auction.expireDue();
     this.auction.noteViewSeq(player.id, message.viewSeq);
     const catalogAction = message.action === 'search'
@@ -3312,31 +3312,37 @@ export class WorldInstance {
     if (action === 'close') {
       this.auction.closeSession(player.id);
       this.menuReturn.delete(player.id);
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'search') {
       this.auction.setSearch(player.id, message.search ?? '');
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'page') {
       this.auction.setPage(player.id, message.page ?? session.page);
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'category') {
       this.auction.setCategory(player.id, message.category ?? 'all');
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'sort') {
       this.auction.setSort(player.id, message.sort ?? 'newest');
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'history_filter') {
       this.auction.setHistoryFilter(player.id, message.historyFilter ?? 'all');
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3346,11 +3352,13 @@ export class WorldInstance {
       else if (view === 'history') this.auction.openHistory(player.id);
       else if (view === 'sell') this.auction.openSell(player.id);
       else this.auction.openBrowse(player.id, session.search);
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'refresh') {
       session.message = undefined;
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3364,8 +3372,12 @@ export class WorldInstance {
       }
       if (this.auction.session(player.id).screen === 'closed') {
         this.tryRestoreMenu(player);
-        if (this.menuSessions.has(player.id)) return;
+        if (this.menuSessions.has(player.id)) {
+          this.notePlayerActivity(player);
+          return;
+        }
       }
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3394,6 +3406,7 @@ export class WorldInstance {
         session.listingId = listing.listingId;
         session.screen = 'buy';
       }
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3438,6 +3451,7 @@ export class WorldInstance {
             kind: 'system',
           });
         }
+        this.notePlayerActivity(player);
         this.flushAuction(player);
         if (bought.listing) {
           const price = bought.listing.price;
@@ -3459,6 +3473,7 @@ export class WorldInstance {
     if (action === 'select_slot' && message.slot !== undefined) {
       const result = this.auction.selectSellSlot(player.id, player.inventory, message.slot);
       if (!result.ok) this.auction.session(player.id).message = result.error;
+      else this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3466,6 +3481,7 @@ export class WorldInstance {
       const current = session.slot !== undefined ? player.inventory.getSlot(session.slot) : undefined;
       const max = current?.count ?? session.expectedItem?.count ?? 1;
       session.amount = Math.max(1, Math.min(message.amount, max));
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3473,6 +3489,7 @@ export class WorldInstance {
       session.priceText = typeof message.price === 'string' || typeof message.price === 'number'
         ? String(message.price)
         : '';
+      this.notePlayerActivity(player);
       return;
     }
     if (action === 'create') {
@@ -3525,6 +3542,7 @@ export class WorldInstance {
       this.auction.session(player.id).message = result.ok
         ? 'Товар снят с продажи. Заберите его в списке лотов.'
         : result.error;
+      if (result.ok) this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3541,6 +3559,7 @@ export class WorldInstance {
         session.listingId = listingId;
         session.screen = 'relist';
         session.priceText = String(listing.price);
+        this.notePlayerActivity(player);
         this.flushAuction(player);
         return;
       }
@@ -3563,6 +3582,7 @@ export class WorldInstance {
       }
       this.auction.openMine(player.id);
       this.auction.session(player.id).message = 'Товар выставлен заново.';
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3629,6 +3649,7 @@ export class WorldInstance {
       this.noteAuction(player, failure);
       return;
     }
+    this.notePlayerActivity(player);
     present();
   }
 
@@ -3718,13 +3739,13 @@ export class WorldInstance {
       });
       return;
     }
-    this.notePlayerActivity(player);
     this.money.rememberName(player.id, player.name);
     const beforeIds = new Set(this.clan.playerClan(player.id)?.memberIds ?? []);
     const isClose = message.action === 'close';
     const bannersBefore = JSON.stringify(this.clan.bannerSnapshot());
     const clanOutcome = this.clan.handleAction(player.id, message);
     const finishClan = (): void => {
+    this.notePlayerActivity(player);
     if (isClose) this.menuReturn.delete(player.id);
     const afterIds = new Set(this.clan.playerClan(player.id)?.memberIds ?? []);
     const notify = new Set<string>([...beforeIds, ...afterIds, player.id]);
@@ -3804,11 +3825,11 @@ export class WorldInstance {
     if (!buyer) return;
     const eye = player.controller.eyePosition();
     if (!playerCanReachBuyer(eye, buyer, PLAYER_NET_REACH)) return;
-    this.notePlayerActivity(player);
     const canEdit = this.hasBuyerPermission(player, 'buyer.edit');
     const canUse = this.hasBuyerPermission(player, 'buyer.use');
     if (canEdit) {
       this.buyer.openAdmin(player.id, buyer.id, player.inventory);
+      this.notePlayerActivity(player);
       this.flushBuyer(player);
       return;
     }
@@ -3823,6 +3844,7 @@ export class WorldInstance {
       return;
     }
     this.buyer.openTrade(player.id, buyer.id, player.inventory);
+    this.notePlayerActivity(player);
     this.flushBuyer(player);
   }
 
@@ -3856,10 +3878,10 @@ export class WorldInstance {
       this.flushBuyer(player);
       return;
     }
-    this.notePlayerActivity(player);
     const sold = message.action === 'sell' ? this.buyer.unsavedTradeSlot(player.id) : null;
     const result = this.buyer.handleAction(player.id, player.inventory, message, can);
     const finishBuyer = (done: Awaited<typeof result>): void => {
+    if (done.ok) this.notePlayerActivity(player);
     if (sold && done.ok !== false && !this.buyer.unsavedTradeSlot(player.id)) {
       this.resources.noteSink(sold.itemId, sold.count, 'buyer-sale', done.consumedSettlementId);
     }
@@ -3921,11 +3943,11 @@ export class WorldInstance {
   }
 
   handleMenuAction(player: ServerPlayer, message: ClientMenuActionMessage): void {
-    this.notePlayerActivity(player);
     this.money.rememberName(player.id, player.name);
     if (message.action === 'close') {
       this.menuSessions.delete(player.id);
       this.menuReturn.delete(player.id);
+      this.notePlayerActivity(player);
       this.sendTo(player, closedMenuMessage());
       return;
     }
@@ -3936,22 +3958,25 @@ export class WorldInstance {
       void this.handleReferralMenu(player, session, message);
       return;
     }
-    this.applyMenuOutcome(player, session, applyGameMenuAction(this.menuHost(), this.menuPlayer(player), session, message));
+    if (this.applyMenuOutcome(player, session, applyGameMenuAction(this.menuHost(), this.menuPlayer(player), session, message))) {
+      this.notePlayerActivity(player);
+    }
   }
 
   handleTradeAction(player: ServerPlayer, message: ClientTradeActionMessage): void {
     if (message.tradeId !== undefined && message.tradeId !== this.trade.sessionFor(player.id)?.tradeId) return;
     if (message.action === 'click_slot') {
       if (!message.tradeId || !message.button) return;
-      this.notePlayerActivity(player);
       const result = this.trade.clickSlot(player.id, message.tradeId, message.slot, message.tradeSlot, message.button);
-      if (result.ok) this.flushTradeResult(result);
-      else this.flushTrade(player, { message: result.error });
+      if (result.ok) {
+        this.notePlayerActivity(player);
+        this.flushTradeResult(result);
+      } else this.flushTrade(player, { message: result.error });
       return;
     }
     if (message.action === 'close' || message.action === 'cancel') {
-      this.notePlayerActivity(player);
       const result = this.trade.cancel(player.id);
+      if (result.ok) this.notePlayerActivity(player);
       this.flushTradeResult(result);
       return;
     }
@@ -3963,7 +3988,6 @@ export class WorldInstance {
       );
       return;
     }
-    this.notePlayerActivity(player);
     const result = message.action === 'put_item'
       ? this.trade.putItem(player.id, message.slot ?? -1, message.tradeSlot)
       : message.action === 'return_item'
@@ -3974,6 +3998,7 @@ export class WorldInstance {
             ? this.trade.ready(player.id)
             : this.trade.accept(player.id, message.clientRequestId);
     const finishTrade = (done: Awaited<typeof result>): void => {
+      if (done.ok) this.notePlayerActivity(player);
       if (!done.ok && !done.affected?.length) this.flushTrade(player, { message: done.error });
       else this.flushTradeResult(done, done.ok ? undefined : done.error);
     };
@@ -4034,15 +4059,15 @@ export class WorldInstance {
     player: ServerPlayer,
     session: GameMenuSession,
     outcome: ReturnType<typeof applyGameMenuAction>,
-  ): void {
+  ): boolean {
     if (outcome.kind === 'flush') {
       this.flushMenu(player);
-      return;
+      return !session.message;
     }
     if (outcome.kind === 'close') {
       this.menuSessions.delete(player.id);
       this.sendTo(player, closedMenuMessage());
-      return;
+      return true;
     }
     if (outcome.kind === 'spawn') {
       const spawn = this.worldView.spawn();
@@ -4057,18 +4082,18 @@ export class WorldInstance {
       if (!result.ok) {
         session.message = result.error ?? 'Teleport failed.';
         this.flushMenu(player);
-        return;
+        return false;
       }
       this.menuSessions.delete(player.id);
       this.sendTo(player, closedMenuMessage());
-      return;
+      return true;
     }
     if (outcome.kind === 'home-teleport') {
       const dest = this.homes.get(player.id, outcome.name);
       if (!dest) {
         session.message = HOME_MISSING_ERROR;
         this.flushMenu(player);
-        return;
+        return false;
       }
       const result = this.teleports.schedule(player.id, {
         x: dest.x, y: dest.y, z: dest.z, yaw: dest.yaw, pitch: dest.pitch,
@@ -4082,18 +4107,18 @@ export class WorldInstance {
       if (!result.ok) {
         session.message = result.error ?? 'Teleport failed.';
         this.flushMenu(player);
-        return;
+        return false;
       }
       this.menuSessions.delete(player.id);
       this.sendTo(player, closedMenuMessage());
-      return;
+      return true;
     }
     if (outcome.kind === 'friend-teleport') {
       const target = this.players.get(outcome.playerId);
       if (!target?.connected) {
         session.message = 'Игрок не в сети.';
         this.flushMenu(player);
-        return;
+        return false;
       }
       const result = this.teleports.schedule(player.id, {
         x: target.controller.position.x,
@@ -4106,11 +4131,11 @@ export class WorldInstance {
       if (!result.ok) {
         session.message = result.error ?? 'Teleport failed.';
         this.flushMenu(player);
-        return;
+        return false;
       }
       this.menuSessions.delete(player.id);
       this.sendTo(player, closedMenuMessage());
-      return;
+      return true;
     }
     if (outcome.kind === 'open-friend-chat') {
       if (!this.friends.isFriend(player.id, outcome.friendId)) {
@@ -4118,14 +4143,14 @@ export class WorldInstance {
         session.activeFriendId = undefined;
         session.message = DIRECT_MESSAGE_NOT_FRIEND_ERROR;
         this.flushMenu(player);
-        return;
+        return false;
       }
       session.screen = 'friend-chat';
       session.activeFriendId = outcome.friendId;
       this.directMessages.markReadThroughLatest(player.id, outcome.friendId);
       this.flushMenu(player);
       this.sendFriendHistory(player, outcome.friendId);
-      return;
+      return true;
     }
     if (outcome.kind === 'open-clan') {
       this.clan.markOpenedFromMenu(player.id, outcome.view);
@@ -4136,27 +4161,27 @@ export class WorldInstance {
         clanSession.menuEntry = undefined;
         session.message = result && 'error' in result ? (result.error ?? 'Не удалось открыть клан.') : 'Не удалось открыть клан.';
         this.flushMenu(player);
-        return;
+        return false;
       }
       this.menuReturn.set(player.id, 'clans');
       this.menuSessions.delete(player.id);
-      return;
+      return true;
     }
     if (outcome.kind === 'open-auction') {
       this.menuReturn.set(player.id, 'auction');
       this.menuSessions.delete(player.id);
       this.auction.markOpenedFromMenu(player.id);
       this.openAuction(player.id, outcome.view);
-      return;
+      return true;
     }
     if (outcome.kind === 'trade-session') {
       this.menuSessions.delete(player.id);
       this.flushActiveTrades(outcome.affected);
-      return;
+      return true;
     }
     if (outcome.kind === 'refresh-players') {
       this.flushMenuPlayers([...new Set([player.id, ...outcome.affected])]);
-      return;
+      return true;
     }
     if (outcome.kind === 'donate-command') {
       session.screen = outcome.screen;
@@ -4165,13 +4190,14 @@ export class WorldInstance {
       if (result.ok && outcome.closeOnSuccess) {
         this.menuSessions.delete(player.id);
         this.sendTo(player, closedMenuMessage());
-        return;
+        return true;
       }
       this.flushMenu(player);
-      return;
+      return result.ok;
     }
     this.flushMenuPlayers(outcome.affected);
     this.flushActiveTrades(outcome.affected);
+    return true;
   }
 
   private tryRestoreMenu(player: ServerPlayer): void {
@@ -4498,9 +4524,8 @@ export class WorldInstance {
   ): void {
     if (!player.connected) return;
     if (source && source.connectionId !== player.connectionId) return;
-    this.notePlayerActivity(player);
     if (message.action === 'history') {
-      this.sendFriendHistory(player, message.friendId, message.beforeSeq);
+      if (this.sendFriendHistory(player, message.friendId, message.beforeSeq)) this.notePlayerActivity(player);
       return;
     }
     const text = message.text ?? '';
@@ -4543,6 +4568,7 @@ export class WorldInstance {
       });
       return;
     }
+    this.notePlayerActivity(player);
     this.sendTo(player, {
       type: 'direct_message',
       event: 'append',
@@ -4564,7 +4590,7 @@ export class WorldInstance {
     this.flushFriendMenuBadge(recipient);
   }
 
-  private sendFriendHistory(player: ServerPlayer, friendId: string, beforeSeq?: number): void {
+  private sendFriendHistory(player: ServerPlayer, friendId: string, beforeSeq?: number): boolean {
     const page = this.directMessages.history(player.id, friendId, beforeSeq);
     if (!page.ok) {
       this.sendTo(player, {
@@ -4573,7 +4599,7 @@ export class WorldInstance {
         friendId,
         error: page.error,
       });
-      return;
+      return false;
     }
     this.sendTo(player, {
       type: 'direct_message',
@@ -4582,6 +4608,7 @@ export class WorldInstance {
       messages: page.messages,
       hasMore: page.hasMore,
     });
+    return true;
   }
 
   private isViewingFriendChat(playerId: string, friendId: string): boolean {
@@ -4954,7 +4981,6 @@ export class WorldInstance {
       || (action.renderTick !== undefined && !Number.isFinite(action.renderTick))) {
       return { status: 'resolved', result: this.bowFailure(base, 'invalid', 'invalid') };
     }
-    this.notePlayerActivity(player);
     let pending = base;
     if (action.renderTick !== undefined) {
       const rewind = receivedServerTick - action.renderTick;
@@ -4965,7 +4991,11 @@ export class WorldInstance {
       pending = { ...base, validatedRenderTick: action.renderTick, receiveRewindTicks: rewind };
     }
     const pose = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
-    if (pose) return { status: 'resolved', result: this.resolveSequencedBowRelease(player, pending, pose) };
+    if (pose) {
+      const result = this.resolveSequencedBowRelease(player, pending, pose);
+      if (result.ok) this.notePlayerActivity(player);
+      return { status: 'resolved', result };
+    }
     const boundary = this.commandBoundaryState(player, action.commandSeq);
     if (boundary === 'overload') {
       return { status: 'resolved', result: this.bowFailure(pending, 'stale', 'command_overload') };
@@ -5172,8 +5202,7 @@ export class WorldInstance {
       return;
     }
     if (player.window.kind === 'invsee' || player.window.kind === 'invsee-op') {
-      this.notePlayerActivity(player);
-      this.applyInvseeAction(player, action);
+      if (this.applyInvseeAction(player, action)) this.notePlayerActivity(player);
       return;
     }
     const portalBefore = this.slotSignature(player.portalChest.slots);
@@ -5181,8 +5210,8 @@ export class WorldInstance {
     const furnace = this.openFurnace(player);
     const chestBefore = chest ? this.slotSignature(chest.slots) : '';
     const furnaceBefore = furnace ? this.slotSignature(furnace.slots) : '';
-    this.notePlayerActivity(player);
-    this.gp(player).applyInventory(player, action);
+    const applied = this.gp(player).applyInventory(player, action);
+    if (applied.ok) this.notePlayerActivity(player);
     if (this.slotSignature(player.portalChest.slots) !== portalBefore) player.portalChestRevision += 1;
     const window = player.window;
     if (chest && window.x !== undefined && window.y !== undefined && window.z !== undefined
@@ -5389,34 +5418,34 @@ export class WorldInstance {
     }
   }
 
-  private applyInvseeAction(player: ServerPlayer, action: ClientInventoryActionMessage): void {
+  private applyInvseeAction(player: ServerPlayer, action: ClientInventoryActionMessage): boolean {
     const targetId = player.window.viewPlayerId;
     const target = targetId ? this.players.get(targetId) : undefined;
     if (!target?.connected) {
       player.window = { kind: 'inventory' };
       this.flushPlayerInventory(player, true);
-      return;
+      return false;
     }
     const editing = player.window.kind === 'invsee-op';
     if (!editing || action.action === 'close' || action.action === 'select') {
       if (!editing && action.action !== 'close' && action.action !== 'select') {
         this.flushPlayerInventory(player, true);
-        return;
+        return false;
       }
-      this.gp(player).applyInventory(player, action);
+      const applied = this.gp(player).applyInventory(player, action);
       if (action.action === 'close') player.window = { kind: 'inventory' };
       this.flushPlayerInventory(player, true);
-      return;
+      return applied.ok;
     }
     if (!this.isOperator(player)) {
       player.window = { kind: 'inventory' };
       this.flushPlayerInventory(player, true);
-      return;
+      return false;
     }
     if (this.inventoryEditLocks.has(target.id) || this.inventoryEditLocks.has(player.id)) {
       this.flushPlayerInventory(player, true);
       this.flushPlayerInventory(target, true);
-      return;
+      return false;
     }
     this.inventoryEditLocks.add(target.id);
     this.inventoryEditLocks.add(player.id);
@@ -5425,6 +5454,7 @@ export class WorldInstance {
     const craftBackup = player.craftSlots.map((stack) => cloneStack(stack));
     const targetBackup = target.inventory.serialize();
     const chest = { slots: readInvseeSlots(target.inventory) };
+    let applied = false;
     try {
       const state = {
         inventory: player.inventory,
@@ -5445,6 +5475,7 @@ export class WorldInstance {
         writeInvseeSlots(target.inventory, chest.slots);
         for (const dropped of result.dropped) this.gp(player).dropFromPlayer(player, dropped);
         serverLog(`invseeop ${player.name} ${action.action} ${target.name}`);
+        applied = true;
       }
     } catch (error) {
       player.inventory.restore(viewerBackup);
@@ -5462,6 +5493,7 @@ export class WorldInstance {
     this.dirty = true;
     this.flushPlayerInventory(player, true);
     this.flushPlayerInventory(target, true);
+    return applied;
   }
 
   attack(player: ServerPlayer): void {
@@ -5501,7 +5533,6 @@ export class WorldInstance {
       || action.targetId === player.id) {
       return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'invalid' } };
     }
-    this.notePlayerActivity(player);
     // Network ingress requires the complete frame. Unframed internal callers retain exact boundary semantics.
     if (action.beforeInput !== undefined || action.eyeAlpha !== undefined || action.movementEpoch !== undefined || action.cartId !== undefined) {
       const alpha = action.eyeAlpha;
@@ -5529,7 +5560,11 @@ export class WorldInstance {
     const pending = this.capturePendingMeleeAttack(player, action);
     if ('ok' in pending) return { status: 'resolved', result: pending };
     const pose = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
-    if (pose) return { status: 'resolved', result: this.resolveSequencedAttack(player, pending, pose) };
+    if (pose) {
+      const result = this.resolveSequencedAttack(player, pending, pose);
+      if (result.ok) this.notePlayerActivity(player);
+      return { status: 'resolved', result };
+    }
     if (player.commandQueue.wasOverloadSkipped(action.commandSeq)) {
       return {
         status: 'resolved',
@@ -6249,15 +6284,16 @@ export class WorldInstance {
 
   pickup(player: ServerPlayer): void {
     if (!player.connected || player.survival.dead) return;
-    this.notePlayerActivity(player);
     this.gp(player).collectFor(player);
+    this.notePlayerActivity(player);
     this.flushPlayerInventory(player);
   }
 
   vehicleInput(player: ServerPlayer, message: ClientVehicleInputMessage): void {
     if (message.action === 'exit') {
-      this.notePlayerActivity(player);
+      if (!player.ridingCartId) return;
       this.gp(player).exitVehicle(player);
+      if (!player.ridingCartId) this.notePlayerActivity(player);
       return;
     }
     if (message.action === 'enter' && message.entityId) {
@@ -6282,8 +6318,9 @@ export class WorldInstance {
       }
       return;
     } else if (message.action === 'steer' && message.forward !== undefined) {
-      this.notePlayerActivity(player);
+      if (!player.ridingCartId) return;
       player.vehicleForward = Math.max(-1, Math.min(1, message.forward));
+      this.notePlayerActivity(player);
     }
   }
 
@@ -6297,11 +6334,11 @@ export class WorldInstance {
     }
     const eye = player.controller.eyePosition();
     if (!playerCanReachHologram(eye, hologram, PLAYER_NET_REACH)) return;
-    this.notePlayerActivity(player);
     if (!this.canEditHolograms(player)) {
       this.sendHologramPermissionDenied(player);
       return;
     }
+    this.notePlayerActivity(player);
     this.sendTo(player, { type: 'hologram_editor', hologram: toNetworkHologram(hologram) });
   }
 
@@ -6459,7 +6496,6 @@ export class WorldInstance {
     channel: ChatChannel = 'global',
     clientRequestId?: string,
   ): void {
-    this.notePlayerActivity(player);
     if (text.startsWith('/')) {
       const commandEvent = this.events.createPlayerCommand(player.id, text);
       this.events.emit('playerCommand', commandEvent);
@@ -6473,6 +6509,7 @@ export class WorldInstance {
         ...(clientRequestId ? { clientRequestId } : {}),
       });
       const publish = (result: { ok: boolean; lines: readonly string[] } | undefined): void => {
+        if (result?.ok) this.notePlayerActivity(player);
         this.events.emit('playerCommandExecuted', {
           playerId: player.id,
           command: text,
@@ -6520,6 +6557,7 @@ export class WorldInstance {
     const censored = censorChatText(trimmed);
     this.playerRules.acceptChat(player.id, now);
     this.deliverPlayerChat(player, censored, channel, recipients);
+    this.notePlayerActivity(player);
   }
 
   /** Yellow for rate-limit and PvP teleport notices. Other server lines keep their kind. */
@@ -7459,7 +7497,9 @@ export class WorldInstance {
         }
         const pose = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
         if (pose) {
-          this.sendBowActionResult(player, action, this.resolveSequencedBowRelease(player, pending, pose));
+          const result = this.resolveSequencedBowRelease(player, pending, pose);
+          if (result.ok) this.notePlayerActivity(player);
+          this.sendBowActionResult(player, action, result);
           continue;
         }
         const boundary = this.commandBoundaryState(player, action.commandSeq);
@@ -7567,7 +7607,9 @@ export class WorldInstance {
         }
         const pose = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
         if (pose) {
-          this.sendAttackActionResult(player, action, this.resolveSequencedAttack(player, pending, pose));
+          const result = this.resolveSequencedAttack(player, pending, pose);
+          if (result.ok) this.notePlayerActivity(player);
+          this.sendAttackActionResult(player, action, result);
           continue;
         }
         if (player.commandQueue.wasOverloadSkipped(action.commandSeq)) {
@@ -7956,8 +7998,9 @@ export class WorldInstance {
   setPlayerEmote(player: ServerPlayer, message: ClientEmoteMessage): void {
     if (!player.connected) return;
     if (message.action === 'stop') {
-      this.notePlayerActivity(player);
+      if (!player.emoteId) return;
       this.clearPlayerEmote(player);
+      this.notePlayerActivity(player);
       return;
     }
     if (player.survival.dead || player.emoteId || !message.id) return;
@@ -10142,17 +10185,21 @@ export class WorldInstance {
   ): Promise<void> {
     const connectionId = player.connectionId;
     session.screen = 'friends-invites';
+    let accepted = message.action === 'open' || message.action === 'referral_refresh';
     if (message.action === 'referral_refresh') {
       if (!this.referral.allowRefresh(player.id)) {
         session.message = 'Подождите немного перед обновлением.';
+        accepted = false;
       } else if (message.page) session.referralPage = message.page;
     }
     if (message.action === 'referral_accept') {
       session.message = await this.referral.accept(player.id, message.name);
+      accepted = session.message.startsWith('Приглашение от ');
       this.referral.bindConnection(player.id, connectionId);
     }
     if (message.action === 'referral_claim') {
       session.message = await this.referral.claim(player.id);
+      accepted = session.message === 'Стартовый набор получен.' || session.message === 'Стартовый набор уже получен.';
     }
     if (message.action === 'open') {
       session.referralPage = 1;
@@ -10166,7 +10213,11 @@ export class WorldInstance {
     );
     if (!player.connected || player.connectionId !== connectionId) return;
     session.referral = state;
-    if (!state.available && state.unavailableReason) session.message = state.unavailableReason;
+    if (!state.available && state.unavailableReason) {
+      session.message = state.unavailableReason;
+      accepted = false;
+    }
+    if (accepted) this.notePlayerActivity(player);
     this.flushMenu(player);
     if (message.action === 'referral_claim') this.flushPlayerInventory(player);
   }
@@ -10681,8 +10732,7 @@ export class WorldInstance {
       return;
     }
     if (action === 'cancel') {
-      cancelRewardedToolOffer(player, requestId, now);
-      reply(true);
+      reply(cancelRewardedToolOffer(player, requestId, now));
       return;
     }
     if (!player.connected) {

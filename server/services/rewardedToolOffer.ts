@@ -123,6 +123,7 @@ export function acceptRewardedToolOffer(
   now: number,
 ): { ok: true; offer: PendingRewardedToolOffer } | { ok: false; reason: string } {
   expirePendingOffer(player, now);
+  if (!player.connected) return { ok: false, reason: 'disconnected' };
   const pending = player.pendingRewardedToolOffer;
   if (!pending) return { ok: false, reason: 'missing_offer' };
   if (pending.requestId !== requestId) return { ok: false, reason: 'mismatch' };
@@ -141,6 +142,7 @@ export function claimRewardedToolOffer(
   now: number,
 ): { ok: true; itemId: GoldenToolItemId } | { ok: false; reason: string } {
   expirePendingOffer(player, now);
+  if (!player.connected) return { ok: false, reason: 'disconnected' };
   if (player.rewardedToolReceipts.has(requestId)) return { ok: false, reason: 'already_claimed' };
   const pending = player.pendingRewardedToolOffer;
   if (!pending) return { ok: false, reason: 'missing_offer' };

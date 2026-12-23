@@ -396,6 +396,110 @@ describe('player lifecycle server behavior', () => {
     expect(ada.player.afk).toBe(false);
   });
 
+  it('does not clear AFK for rejected chat, commands, auction, bow, menu or inventory actions', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    const mark = () => {
+      ada.player.lastActivityAt = ctx.now();
+      ctx.advance(AFK_AFTER_MS);
+      ctx.world.tick();
+      expect(ada.player.afk).toBe(true);
+      return ada.player.lastActivityAt;
+    };
+
+    let before = mark();
+    ctx.world.handleChat(ada.player, '   ');
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    before = mark();
+    ctx.world.handleChat(ada.player, '/definitely-missing-command');
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    ctx.world.handleChat(ada.player, 'первое');
+    expect(ada.player.afk).toBe(false);
+    const afterChat = ada.player.lastActivityAt;
+    ctx.advance(500);
+    ctx.world.handleChat(ada.player, 'повтор слишком рано');
+    expect(ada.player.lastActivityAt).toBe(afterChat);
+
+    before = mark();
+    ctx.world.openAuction(ada.player.id, 'browse');
+    ctx.world.handleAuctionAction(ada.player, { type: 'auction_action', action: 'search', search: 'a', viewSeq: 2 });
+    expect(ada.player.afk).toBe(false);
+    before = mark();
+    ctx.world.handleAuctionAction(ada.player, { type: 'auction_action', action: 'search', search: 'b', viewSeq: 1 });
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    before = mark();
+    ctx.world.handleSequencedBowRelease(ada.player, {
+      kind: 'bow_release',
+      actionSeq: 11,
+      commandSeq: 0,
+      selectedSlot: 0,
+      yaw: 0,
+      pitch: 0,
+      renderTick: ctx.world.tickNumber + 3,
+    });
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    before = mark();
+    ctx.world.handleMenuAction(ada.player, { type: 'menu_action', action: 'home_teleport', name: 'missing-home' });
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    before = mark();
+    ctx.world.handleMenuAction(ada.player, { type: 'menu_action', action: 'close' });
+    expect(ada.player.afk).toBe(false);
+
+    before = mark();
+    ctx.world.applyInventoryAction(ada.player, { type: 'inventory_action', action: 'select', slot: 99 }, 'client');
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    ctx.world.applyInventoryAction(ada.player, { type: 'inventory_action', action: 'select', slot: 1 }, 'client');
+    expect(ada.player.afk).toBe(false);
+
+    before = mark();
+    ada.player.inventory.addItem('cobblestone', 2);
+    const revision = ada.player.inventoryRevision;
+    ctx.world.applyInventoryAction(ada.player, {
+      type: 'inventory_action',
+      action: 'drop_selected',
+      slot: 0,
+      requestId: 'inv-dup-1',
+      expectedInventoryRevision: revision,
+    }, 'client');
+    expect(ada.player.afk).toBe(false);
+    before = mark();
+    ctx.world.applyInventoryAction(ada.player, {
+      type: 'inventory_action',
+      action: 'drop_selected',
+      slot: 0,
+      requestId: 'inv-dup-1',
+      expectedInventoryRevision: ada.player.inventoryRevision,
+    }, 'client');
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    before = mark();
+    ctx.world.handleDirectMessage(ada.player, {
+      type: 'direct_message_action',
+      action: 'send',
+      friendId: 'nobody',
+      text: '',
+    });
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    before = mark();
+    ctx.world.handleChat(ada.player, '/help');
+    expect(ada.player.afk).toBe(false);
+  });
+
   it('issues one server-random gold tool after 10 minutes of active play', async () => {
     const ctx = await boot();
     const ada = join(ctx.world, 'Ada');
@@ -524,6 +628,43 @@ describe('player lifecycle server behavior', () => {
     if ('error' in resumed) throw new Error(resumed.error);
     ctx.advance(REWARDED_TOOL_CLAIM_TTL_MS - 1);
     ctx.world.handleRewardedTool(resumed.player, 'claim', secondId!);
+    expect(countGoldenTools(resumed.player)).toBe(1);
+  });
+
+  it('accepts on the last second, rejects a late claim after 120s, and never grants twice', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    ada.player.inventory.clear();
+    await advanceActive(ctx, ada.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    const offer = ada.player.pendingRewardedToolOffer!;
+    ctx.advance(REWARDED_TOOL_OFFER_ACCEPT_MS - 1);
+    ctx.world.handleRewardedTool(ada.player, 'accept', offer.requestId);
+    expect(ada.player.pendingRewardedToolOffer?.state).toBe('accepted');
+    expect(ada.player.pendingRewardedToolOffer?.claimExpiresAt).toBe(ctx.now() + REWARDED_TOOL_CLAIM_TTL_MS);
+
+    ctx.world.disconnect(ada.player.id, true, ada.player.connectionId, 'connection_lost');
+    ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
+    expect(countGoldenTools(ada.player)).toBe(0);
+
+    const resumeSink = new MemorySink();
+    const resumed = ctx.world.join({ sink: resumeSink, sessionToken: ada.player.sessionToken, name: 'Ada' });
+    if ('error' in resumed) throw new Error(resumed.error);
+    ctx.advance(REWARDED_TOOL_CLAIM_TTL_MS);
+    ctx.world.handleRewardedTool(resumed.player, 'claim', offer.requestId);
+    expect(countGoldenTools(resumed.player)).toBe(0);
+    expect(resumeSink.payloads.some((payload) => (
+      (payload as { type?: string; action?: string; ok?: boolean; reason?: string }).type === 'rewarded_tool'
+      && (payload as { action?: string }).action === 'claim'
+      && (payload as { ok?: boolean }).ok === false
+    ))).toBe(true);
+
+    resumed.player.rewardedToolOfferActiveMs = REWARDED_TOOL_OFFER_INTERVAL_MS;
+    ctx.world.tick();
+    const next = resumed.player.pendingRewardedToolOffer!;
+    ctx.world.handleRewardedTool(resumed.player, 'accept', next.requestId);
+    ctx.world.handleRewardedTool(resumed.player, 'claim', next.requestId);
+    expect(countGoldenTools(resumed.player)).toBe(1);
+    ctx.world.handleRewardedTool(resumed.player, 'claim', next.requestId);
     expect(countGoldenTools(resumed.player)).toBe(1);
   });
 

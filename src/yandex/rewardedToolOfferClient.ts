@@ -18,20 +18,25 @@ export interface RewardedToolOfferEligibility {
 /**
  * Client view of one server-issued golden-tool offer.
  * The client never chooses itemId and never starts an ad before accept is confirmed.
+ * Each requestId has an independent lifecycle: a late reply cannot close a newer offer.
  */
 export class RewardedToolOfferClient {
   offer?: RewardedToolOfferView;
+  acceptingRequestId?: string;
   acceptedRequestId?: string;
   claimedRequestId?: string;
   hiddenUntilEligible = false;
 
   receiveOffer(offer: RewardedToolOfferView): boolean {
     if (!isGoldenToolItemId(offer.itemId)) return false;
-    if (this.offer && this.offer.requestId !== offer.requestId && this.acceptedRequestId === this.offer.requestId) {
+    if (this.offer && this.offer.requestId !== offer.requestId && this.isBusy(this.offer.requestId)) {
       return false;
     }
     this.offer = offer;
     this.hiddenUntilEligible = false;
+    if (this.acceptingRequestId && this.acceptingRequestId !== offer.requestId) {
+      this.acceptingRequestId = undefined;
+    }
     if (this.acceptedRequestId && this.acceptedRequestId !== offer.requestId) {
       this.acceptedRequestId = undefined;
     }
@@ -44,12 +49,14 @@ export class RewardedToolOfferClient {
   }
 
   expired(serverNow: number): boolean {
-    return Boolean(this.offer) && this.remainingMs(serverNow) <= 0 && this.acceptedRequestId !== this.offer?.requestId;
+    if (!this.offer) return false;
+    if (this.isBusy(this.offer.requestId)) return false;
+    return this.remainingMs(serverNow) <= 0;
   }
 
   canPresent(eligibility: RewardedToolOfferEligibility, serverNow: number): boolean {
     if (!this.offer) return false;
-    if (this.acceptedRequestId === this.offer.requestId) return false;
+    if (this.isBusy(this.offer.requestId)) return false;
     if (this.expired(serverNow)) return false;
     if (!eligibility.playing || eligibility.loading || eligibility.dead || eligibility.blocking || eligibility.adOpen) {
       this.hiddenUntilEligible = true;
@@ -60,13 +67,23 @@ export class RewardedToolOfferClient {
   }
 
   beginAccept(): string | undefined {
-    if (!this.offer || this.acceptedRequestId) return undefined;
+    if (!this.offer || this.isBusy(this.offer.requestId)) return undefined;
+    this.acceptingRequestId = this.offer.requestId;
     return this.offer.requestId;
   }
 
   confirmAccept(requestId: string): boolean {
     if (!this.offer || this.offer.requestId !== requestId) return false;
+    if (this.acceptingRequestId !== requestId) return false;
     this.acceptedRequestId = requestId;
+    this.acceptingRequestId = undefined;
+    return true;
+  }
+
+  rejectAccept(requestId: string, closeOffer = false): boolean {
+    if (this.acceptingRequestId !== requestId) return false;
+    this.acceptingRequestId = undefined;
+    if (closeOffer) this.close(requestId);
     return true;
   }
 
@@ -80,11 +97,25 @@ export class RewardedToolOfferClient {
     return true;
   }
 
+  finishClaim(requestId: string): boolean {
+    if (!this.owns(requestId)) return false;
+    this.close(requestId);
+    return true;
+  }
+
   close(requestId?: string): void {
+    if (requestId && !this.owns(requestId) && this.offer?.requestId !== requestId) return;
     if (requestId && this.offer && this.offer.requestId !== requestId) return;
-    this.offer = undefined;
+    if (!requestId || this.offer?.requestId === requestId) this.offer = undefined;
     this.hiddenUntilEligible = false;
+    if (!requestId || this.acceptingRequestId === requestId) this.acceptingRequestId = undefined;
     if (!requestId || this.acceptedRequestId === requestId) this.acceptedRequestId = undefined;
+  }
+
+  owns(requestId: string): boolean {
+    return this.offer?.requestId === requestId
+      || this.acceptingRequestId === requestId
+      || this.acceptedRequestId === requestId;
   }
 
   countdownLabel(serverNow: number): string {
@@ -93,5 +124,9 @@ export class RewardedToolOfferClient {
     const minutes = Math.floor(clamped / 60);
     const seconds = clamped % 60;
     return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+
+  private isBusy(requestId: string): boolean {
+    return this.acceptingRequestId === requestId || this.acceptedRequestId === requestId;
   }
 }

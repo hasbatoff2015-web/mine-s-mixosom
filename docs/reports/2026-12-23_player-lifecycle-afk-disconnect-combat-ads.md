@@ -6,6 +6,8 @@
 
 Этот follow-up исправляет слишком широкую фиксацию AFK-активности и возвращает rewarded-награду как серверное предложение случайного золотого инструмента.
 
+Следующий follow-up закрывает оставшиеся AFK-дыры после отказа, восстанавливает клиент после неудачного claim и убирает гонку принятия на последних секундах.
+
 ## Result
 
 Реализовано на ветке `cursor/player-lifecycle-afk-disconnect-combat-ads-e278` от `main` `ace9eaefb5fcf2c324654ddbd27a1fc0928987a9`. Ручной двухклиентный QA и настоящий ролик в черновике Яндекса не запускались.
@@ -49,6 +51,13 @@ Rewarded safety follow-up ранее отключил выдачу `golden_picka
 - Награду выдаёт сервер один раз на `requestId`.
 - Interstitial не пересекается с карточкой предложения и другими rewarded-сессиями.
 
+Второй follow-up:
+
+- `lastActivityAt` пишется только после успешной обработки. Отказ чата, команды, auction `viewSeq`, bow `renderTick`, меню, inventory и DM AFK не снимает.
+- Неудачный claim закрывает локальную сессию того же `requestId`. Старый ответ не закрывает новое предложение.
+- Клиент входит в `accepting` до ответа сервера и не шлёт `cancel` из-за локального таймера.
+- TTL принятого claim увеличен до 120 секунд. SDK timeout остаётся 90 секунд.
+
 ## Changed files
 
 Основные слои: `shared/playerLifecycle.ts`, `shared/protocol.ts`, `server/AnarchyServer.ts`, `server/WorldInstance.ts`, `server/services/playerActivity.ts`, `server/services/rewardedToolOffer.ts`, `src/core/Game.ts`, `src/ui/GameUI.ts`, `src/ui/rewardedToolOfferHud.ts`, `src/yandex/*`, persistence types/snapshot, tests, docs.
@@ -59,7 +68,8 @@ Rewarded safety follow-up ранее отключил выдачу `golden_picka
 - `CLIENT OWNS INTENT / SERVER OWNS RESULT`.
 - Cadence предложения: 10 минут активной игры, не времени TCP/WebSocket.
 - TTL принятия: 60 секунд серверного времени.
-- TTL уже принятого рекламного запроса: `AD_CALLBACK_TIMEOUT_MS` / `REWARDED_TOOL_CLAIM_TTL_MS`.
+- TTL уже принятого рекламного запроса: `REWARDED_TOOL_CLAIM_TTL_MS = 120_000`. SDK callback timeout остаётся `AD_CALLBACK_TIMEOUT_MS = 90_000`.
+- Клиентский `accepting` держит исходный `requestId` до ответа сервера или 5-секундного timeout.
 - Набор предметов совпадает с `GOLD_TOOLS` в `tests/golden-tools.test.ts`.
 - Случайный выбор делает только сервер.
 - Выдача одноразовая и идемпотентная.
@@ -72,13 +82,18 @@ Rewarded safety follow-up ранее отключил выдачу `golden_picka
 
 Локальные команды, не GitHub CI. В репозитории нет `.github/workflows`.
 
-Этот follow-up:
+Первый follow-up:
 
 - `npx vitest run tests/server/player-lifecycle.test.ts tests/server/player-lifecycle-protocol.test.ts tests/player-lifecycle.test.ts tests/pause-overlay.test.ts`: 4 files, 43 tests, passed
 - `npm run typecheck`, `npm run typecheck:client`, `npm run typecheck:server`: passed
 - `npm run build`: passed
 
-Полный `npm test` после последних правок AFK не перезапускался.
+Второй follow-up:
+
+- `npx vitest run tests/server/player-lifecycle.test.ts tests/server/player-lifecycle-protocol.test.ts tests/player-lifecycle.test.ts tests/pause-overlay.test.ts`: 4 files, 49 tests, passed
+- `npm run typecheck`, `npm run typecheck:client`, `npm run typecheck:server`, `npm run check:boundaries`: passed
+- `npm run build`, `npm run check:size`: passed, production build 21.49 MiB
+- `npm test`: 7 failed / 4756 passed / 81 skipped. Пять падений совпали с актуальным `main` `ace9eaef`: `arrow-visual-cleanup`, `game-menu-gui` (нет PIL), `player-drop-distance`, `player-main-integration`, `ui-main-integration`. `cosmetic-pets` в полном прогоне упёрся в 5 с timeout и прошёл при изолированном повторе на ветке и на `main`. `release-deploy` упал без `dist/server` и прошёл после `build:admin` + `build:server`.
 
 Ручной QA не запускался.
 
@@ -96,6 +111,8 @@ Rewarded safety follow-up ранее отключил выдачу `golden_picka
 - Изменённый клиент может отправить `claim` после поддельного `onRewarded`. Сервер всё равно выдаёт только сохранённый `itemId` и только один раз на принятое предложение.
 - Rewarded и платные скины ограничивает клиентский selector. Серверный `setAppearance` принимает любой зарегистрированный `skinId`.
 - Реферальный AFK 5 минут не совпадает с мировым AFK 4 минуты.
+- Клиент не ставит отдельный timeout на claim-ответ: сессия закрывается окончательным серверным ответом или disconnect.
+- Полный `npm test` на этой машине сохраняет пять падений, которые уже есть на актуальном `main`.
 
 ## Deferred
 

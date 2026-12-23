@@ -218,6 +218,43 @@ describe('anarchy AFK activity protocol', { timeout: 20_000 }, () => {
     expect(ctx.player.lastActivityAt).toBe(before);
   });
 
+  it('does not clear AFK for rejected chat, unknown commands, stale auction views or future bow ticks', async () => {
+    const ctx = await boot();
+    await markAfk(ctx);
+    const before = ctx.player.lastActivityAt;
+
+    ctx.client.send({ type: 'chat', text: '/definitely-missing-command' });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(ctx.player.afk).toBe(true);
+    expect(ctx.player.lastActivityAt).toBe(before);
+
+    ctx.server.world.openAuction(ctx.player.id, 'browse');
+    ctx.client.send({ type: 'auction_action', action: 'search', search: 'keep', viewSeq: 4 });
+    await waitFor(() => ctx.player.afk === false);
+    await markAfk(ctx);
+    const staleBefore = ctx.player.lastActivityAt;
+    ctx.client.send({ type: 'auction_action', action: 'search', search: 'old', viewSeq: 3 });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(ctx.player.afk).toBe(true);
+    expect(ctx.player.lastActivityAt).toBe(staleBefore);
+
+    ctx.client.send({
+      type: 'bow_release',
+      actionSeq: 21,
+      commandSeq: 0,
+      selectedSlot: 0,
+      yaw: 0,
+      pitch: 0,
+      renderTick: ctx.server.world.tickNumber + 4,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(ctx.player.afk).toBe(true);
+    expect(ctx.player.lastActivityAt).toBe(staleBefore);
+
+    ctx.client.send({ type: 'chat', text: 'снова тут' });
+    await waitFor(() => ctx.player.afk === false);
+  });
+
   it('does not AFK-kick an active chatter during ordinary play packets', async () => {
     const ctx = await boot();
     ctx.client.send({ type: 'chat', text: 'играем' });
