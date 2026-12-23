@@ -4,20 +4,20 @@
  */
 export class RewardedSession {
   readonly requestId: string;
-  readonly kind: 'skin' | 'golden_pickaxe';
+  readonly kind: 'skin';
   readonly skinId?: string;
   rewarded = false;
   closed = false;
   consumed = false;
 
-  constructor(requestId: string, kind: 'skin' | 'golden_pickaxe', skinId?: string) {
+  constructor(requestId: string, kind: 'skin', skinId?: string) {
     this.requestId = requestId;
     this.kind = kind;
     this.skinId = skinId;
   }
 
   noteRewarded(): boolean {
-    if (this.consumed || this.rewarded) return false;
+    if (this.closed || this.consumed || this.rewarded) return false;
     this.rewarded = true;
     return true;
   }

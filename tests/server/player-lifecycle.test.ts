@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ANARCHY_WORLD_SEED } from '../../src/world/import/anarchy';
 import { loadServerConfig } from '../../server/config';
 import { WorldInstance, type ConnectedSink, type ServerPlayer } from '../../server/WorldInstance';
-import { AFK_AFTER_MS, AFK_KICK_AFTER_MS, DISCONNECT_GRACE_MS, REWARDED_PICKAXE_PREPARE_TTL_MS } from '../../shared/playerLifecycle';
+import { AFK_AFTER_MS, AFK_KICK_AFTER_MS, DISCONNECT_GRACE_MS, REWARDED_GOLDEN_PICKAXE_ENABLED, REWARDED_PICKAXE_PREPARE_TTL_MS } from '../../shared/playerLifecycle';
+import { parseClientMessage } from '../../shared/protocol';
 import { PVP_DURATION_MS, TELEPORT_PVP_MESSAGE } from '../../shared/playerRules';
 import { ItemId } from '../../src/items';
 import { PLAYER_EYE_HEIGHT } from '../../src/core/constants';
@@ -255,27 +256,27 @@ describe('player lifecycle server behavior', () => {
     expect(b.player.connectionLost).toBe(false);
   });
 
-  it('grants one golden pickaxe per request and keeps it when the inventory is full', async () => {
+  it('rejects rewarded pickaxe prepare and claim without creating an item', async () => {
     const ctx = await boot();
     const ada = join(ctx.world, 'Ada');
     ada.player.inventory.clear();
-    for (let slot = 0; slot < ada.player.inventory.slots.length; slot += 1) {
-      ada.player.inventory.setSlot(slot, { itemId: 'cobblestone', count: 64 });
-    }
+    expect(REWARDED_GOLDEN_PICKAXE_ENABLED).toBe(false);
+    expect(parseClientMessage({ type: 'rewarded_pickaxe', action: 'cancel', requestId: 'req-gold-1' })).toEqual({
+      type: 'rewarded_pickaxe',
+      action: 'cancel',
+      requestId: 'req-gold-1',
+    });
     ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-gold-1');
     ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-gold-1');
     ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-gold-1');
     const held = ada.player.heldReturns.some((stack) => stack.itemId === ItemId.GoldenPickaxe);
     const stored = ada.player.inventory.slots.some((stack) => stack?.itemId === ItemId.GoldenPickaxe);
-    expect(held || stored).toBe(true);
-    expect(ada.player.rewardedPickaxeReceipts.has('req-gold-1')).toBe(true);
-
-    ctx.world.playerRules.acceptPvp(ada.player.id, 'bob', ctx.now());
-    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-gold-2');
-    expect(ada.sink.payloads.some((payload) => (
+    expect(held || stored).toBe(false);
+    expect(ada.player.rewardedPickaxeReceipts.has('req-gold-1')).toBe(false);
+    expect(ada.sink.payloads.filter((payload) => (
       (payload as { type?: string; reason?: string }).type === 'rewarded_pickaxe'
-      && (payload as { reason?: string }).reason === 'combat'
-    ))).toBe(true);
+      && (payload as { reason?: string }).reason === 'disabled'
+    )).length).toBeGreaterThanOrEqual(3);
   });
 
   it('keeps combat-logout bodies and ghosts out of simulation and damage', async () => {
@@ -389,25 +390,41 @@ describe('player lifecycle server behavior', () => {
     expect(ada.player.afk).toBe(false);
   });
 
-  it('rejects expired or conflicting rewarded prepares and grants one pickaxe', async () => {
+  it('clears leftover rewarded pickaxe pending on cancel, expiry, and disconnect', async () => {
     const ctx = await boot();
     const ada = join(ctx.world, 'Ada');
     ada.player.inventory.clear();
-    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-a');
-    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-b');
-    expect(ada.sink.payloads.some((payload) => (
-      (payload as { reason?: string }).reason === 'prepare_busy'
-    ))).toBe(true);
+
+    ada.player.pendingRewardedPickaxe = { requestId: 'req-old-1', preparedAt: ctx.now() };
+    ctx.world.handleRewardedPickaxe(ada.player, 'cancel', 'req-old-1');
+    expect(ada.player.pendingRewardedPickaxe).toBeUndefined();
+    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-old-1');
+    expect(ada.player.inventory.slots.some((stack) => stack?.itemId === ItemId.GoldenPickaxe)).toBe(false);
+
+    ada.player.pendingRewardedPickaxe = { requestId: 'req-new-2', preparedAt: ctx.now() };
+    ctx.world.handleRewardedPickaxe(ada.player, 'cancel', 'req-old-1');
+    ctx.world.handleRewardedPickaxe(ada.player, 'cancel', 'req-old-1');
+    expect(ada.player.pendingRewardedPickaxe?.requestId).toBe('req-new-2');
+
+    ada.player.pendingRewardedPickaxe = { requestId: 'req-ttl-3', preparedAt: ctx.now() };
     ctx.advance(REWARDED_PICKAXE_PREPARE_TTL_MS);
-    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-a');
-    expect(ada.sink.payloads.some((payload) => (
-      (payload as { reason?: string }).reason === 'prepare_expired'
-    ))).toBe(true);
-    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-c');
-    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-c');
-    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-c');
-    const count = ada.player.inventory.slots.filter((stack) => stack?.itemId === ItemId.GoldenPickaxe).length
-      + ada.player.heldReturns.filter((stack) => stack.itemId === ItemId.GoldenPickaxe).length;
-    expect(count).toBe(1);
+    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-ttl-3');
+    expect(ada.player.pendingRewardedPickaxe).toBeUndefined();
+    expect(ada.player.inventory.slots.some((stack) => stack?.itemId === ItemId.GoldenPickaxe)).toBe(false);
+
+    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-retry-4');
+    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-retry-5');
+    expect(ada.player.pendingRewardedPickaxe).toBeUndefined();
+    expect(ada.sink.payloads.some((payload) => (payload as { reason?: string }).reason === 'disabled')).toBe(true);
+
+    ada.player.pendingRewardedPickaxe = { requestId: 'req-drop-6', preparedAt: ctx.now() };
+    const token = ada.player.sessionToken;
+    ctx.world.disconnect(ada.player.id, true, ada.player.connectionId, 'connection_lost');
+    expect(ada.player.pendingRewardedPickaxe).toBeUndefined();
+    const resumed = ctx.world.join({ sink: new MemorySink(), sessionToken: token, name: 'Ada' });
+    if ('error' in resumed) throw new Error(resumed.error);
+    expect(resumed.player.pendingRewardedPickaxe).toBeUndefined();
+    ctx.world.handleRewardedPickaxe(resumed.player, 'claim', 'req-drop-6');
+    expect(resumed.player.inventory.slots.some((stack) => stack?.itemId === ItemId.GoldenPickaxe)).toBe(false);
   });
 });

@@ -7,8 +7,13 @@ export const AFK_KICK_AFTER_MS = 600_000;
 export const DISCONNECT_GRACE_MS = 300_000;
 export const COMBAT_TAG_MS = 15_000;
 export const INTERSTITIAL_INTERVAL_MS = 600_000;
-/** Short-lived rewarded-pickaxe prepare window. This is not proof that an ad was watched. */
+/**
+ * Leftover rewarded-pickaxe prepare window. The live reward is disabled because
+ * Yandex `onRewarded` is a client callback, not a signed server receipt.
+ */
 export const REWARDED_PICKAXE_PREPARE_TTL_MS = 120_000;
+/** Rewarded golden pickaxe stays off until a server-verifiable ad receipt exists. */
+export const REWARDED_GOLDEN_PICKAXE_ENABLED = false;
 export const AD_CALLBACK_TIMEOUT_MS = 90_000;
 export const PLAYING_FRAME_DELTA_CAP_MS = 250;
 

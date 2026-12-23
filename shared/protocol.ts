@@ -397,7 +397,7 @@ export interface ClientAuthLinkMessage {
 
 export interface ClientRewardedPickaxeMessage {
   readonly type: 'rewarded_pickaxe';
-  readonly action: 'prepare' | 'claim';
+  readonly action: 'prepare' | 'claim' | 'cancel';
   readonly requestId: string;
 }
 
@@ -3419,7 +3419,9 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       return { type: 'emote', action: 'start', id: raw.id };
     }
     case 'rewarded_pickaxe': {
-      if (raw.action !== 'prepare' && raw.action !== 'claim') return { error: 'rewarded_pickaxe.action invalid' };
+      if (raw.action !== 'prepare' && raw.action !== 'claim' && raw.action !== 'cancel') {
+        return { error: 'rewarded_pickaxe.action invalid' };
+      }
       if (typeof raw.requestId !== 'string' || raw.requestId.length < 8 || raw.requestId.length > 80) {
         return { error: 'rewarded_pickaxe.requestId invalid' };
       }

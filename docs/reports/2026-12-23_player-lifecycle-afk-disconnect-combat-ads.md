@@ -8,7 +8,11 @@
 
 Реализовано на ветке `cursor/player-lifecycle-afk-disconnect-combat-ads-e278` от `main` `ace9eaefb5fcf2c324654ddbd27a1fc0928987a9`. Ручной двухклиентный QA и настоящий ролик в черновике Яндекса не запускались.
 
+Первый коммит добавил lifecycle, ghost, Combat Tag 15 с и рекламу. Follow-up аудита закрыл обходы симуляции, портала, AFK и interstitial. Этот follow-up отключил выдачу `golden_pickaxe` за rewarded, потому что у Yandex нет серверной квитанции просмотра.
+
 ## Implemented
+
+Первый коммит:
 
 - Общие константы в `shared/playerLifecycle.ts`.
 - AFK 4 мин / kick 10 мин по реальной активности, не по idle input.
@@ -18,7 +22,24 @@
 - Survival combat logout скрывает игрока без смерти и сохраняет deadline.
 - Shutdown и Peaceful не применяют смертный штраф.
 - Interstitial раз в 10 активных минут `PLAYING`.
-- Rewarded common skin и одна `golden_pickaxe`. Предварительный выбор золотого инструмента зафиксирован как `golden_pickaxe`, не весь золотой набор.
+- Rewarded common skin. Выдача `golden_pickaxe` за рекламу была в первом коммите и снята этим follow-up.
+
+Follow-up аудита:
+
+- Симуляция получает только connected players. Ghost не тикается и не является целью.
+- Nether portal и `PlayerView.teleport` проходят Combat Tag gate.
+- Online interstitial AFK берётся с сервера.
+- Interstitial clock не считает BACKGROUND и длинный frame gap.
+- Skin callback привязан к исходной selector session.
+
+Этот follow-up:
+
+- `rewarded_pickaxe` принимает `cancel` и чистит только совпавший leftover pending.
+- Disconnect, AFK kick и reconnect сбрасывают leftover pending.
+- Pause menu больше не показывает кнопку золотой кирки.
+- Клиент больше не отправляет `prepare` / `claim`.
+- Сервер отклоняет `prepare` и `claim` с `disabled` и не меняет инвентарь.
+- Сам предмет `golden_pickaxe` остаётся в каталоге и крафте.
 
 ## Changed files
 
@@ -30,15 +51,23 @@
 - `connectedPlayers()` не расширялся ради отрисовки ghost.
 - Presence идёт отдельным сообщением: у `poseColumns` уже 31 колонка, новая колонка сломала бы 32-битную маску.
 - `REFERRAL_AFK_MS` оставлен 5 минут: это правило реферальной квалификации, не статус AFK в мире.
-- Награда `golden_pickaxe` может быть передана, продана и выброшена как обычный предмет. Модифицированный клиент может подделать `onRewarded`. Безопасный следующий шаг — soulbound-флаг или серверная квитанция платформы, которой сейчас нет.
+- Yandex `ysdk.adv.showRewardedVideo()` документирует только клиентские callback `onOpen` / `onRewarded` / `onClose` / `onError`. Подписанная квитанция есть у покупок и `getPlayer({ signed: true })`, не у rewarded video.
+- `golden_pickaxe` передаваема, продаваема и выбрасываема. Soulbound не закрыл бы создание предмета модифицированным клиентом. Поэтому rewarded-выдача отключена, пока не появится серверная проверка просмотра.
+- Вернуть награду можно только после реального серверного receipt/signature, который сервер проверяет сам. Клиентский `onRewarded` для этого недостаточен.
 
 ## Tests
 
 Локальные команды, не GitHub CI. В репозитории нет `.github/workflows`.
 
+Этот follow-up:
+
 - `npm run typecheck`, `typecheck:client`, `typecheck:server`, `check:boundaries`, `build`, `check:size` — успешно.
-- Целевые наборы lifecycle/PvP/skins/replication/appearance/nameplate/reconnect — успешно после правок ожиданий ghost/leave.
-- Полный `npm test`: 9 failed. `arrow-visual-cleanup`, `player-drop-distance`, `player-main-integration`, `ui-main-integration` уже отмечались на `main`. `game-menu-gui` упал из-за отсутствия PIL. `release-deploy` требует `dist/server/index.mjs`. Три `friend-join-chat` падения были из-за нового ghost leave и исправлены; повторный прогон файла — 8 passed.
+- Целевые тесты lifecycle, appearance, skin selector, pause overlay, golden tools, inventory, anarchy-server protocol — успешно.
+- Полный `npm test` с JSON reporter: 4821 tests, 4735 passed, 5 failed, 81 pending.
+- Упавшие тесты: `arrow-visual-cleanup` minecart UV, `player-drop-distance`, `game-menu-gui` без PIL, `player-main-integration` `setHeldItem`, `ui-main-integration` `stampInventorySubmission(... action: 'recipe')`. Те же 5 падений воспроизводятся на `main` `ace9eaef`.
+- Первый полный `npm test` в этом follow-up также уронил `release-deploy`, потому что не было `dist/server/index.mjs`. На `main` этот тест падает по той же причине. Повторный полный прогон после появления bundle этот файл уже не ронял.
+
+Ручной QA не запускался.
 
 ## Visual QA
 
@@ -51,27 +80,54 @@
 ## Known issues
 
 - Rewarded callback нельзя проверить на сервере.
-- Nether portal по-прежнему идёт через `enterDimension`, не через governed teleport.
-- `PlayerView.teleport()` остаётся административным обходом TeleportService.
+- Rewarded `golden_pickaxe` отключена: `prepare` / `claim` не создают предмет.
+- Rewarded и платные скины ограничивает клиентский selector. Серверный `setAppearance` принимает любой зарегистрированный `skinId`. `evaluateServerSkinEquip` на живом сервере не вызывается.
 - Реферальный AFK 5 минут не совпадает с мировым AFK 4 минуты.
+
+Nether portal и `PlayerView.teleport` больше не обходят Combat Tag.
 
 ## Deferred
 
 - Ручной QA.
 - Проверка настоящего Yandex ads в черновике.
-- Soulbound для рекламной кирки, если экономика потребует.
+- Серверная модель владения скинами. Включать её отдельно: старые сохранения уже могут носить rare/epic без покупки.
+- Возврат rewarded `golden_pickaxe` только после серверной квитанции платформы.
 
 ## Independent audit follow-up
 
 - Симуляция получает только connected players. Ghost не тикается и не является целью.
-- Nether portal и `PlayerView.teleport` проходят Combat Tag gate.
+- Nether portal channel проверяет `PlayerRules.teleportBlockReason` и завершается через `TeleportService.now(..., 'portal')`.
+- `PlayerView.teleport` спрашивает тот же Combat Tag gate.
 - Online interstitial AFK берётся с сервера.
 - Interstitial clock не считает BACKGROUND и длинный frame gap.
-- Rewarded prepare имеет TTL 120 с, повторный prepare с другим id отклоняется.
 - Skin callback привязан к исходной selector session.
 - SDK hang завершается timeout без награды, если не было `onRewarded`.
 
-Ограничения: `onRewarded` по-прежнему клиентский callback. `prepare` + `claim` можно отправить без SDK. `golden_pickaxe` передаваема, продаваема и выбрасываема, поэтому модифицированный клиент может массово создавать предметы. Idempotency не закрывает эту дыру.
+## Rewarded safety follow-up
+
+- `cancel` идемпотентен и не сбрасывает pending с другим `requestId`.
+- Поздний callback закрытой rewarded session не завершает новую session.
+- `prepare` и `claim` отклоняются, инвентарь не меняется.
+- Клиентский путь claim удалён вместе с кнопкой pause menu.
+
+## Manual QA checklist
+
+Не выполнялось. Нужно проверить владельцу:
+
+- два клиента;
+- AFK nameplate;
+- ghost «Потеряна связь»;
+- Anarchy combat logout;
+- Survival combat logout;
+- Nether portal во время Combat Tag;
+- `/spawn` и plugin teleport во время Combat Tag;
+- interstitial после возврата из скрытой вкладки;
+- rewarded skin: success / cancel / смена скина / закрытие selector;
+- rewarded pickaxe: кнопки нет, клиентский `prepare` / `claim` не создаёт кирку;
+- desktop;
+- mobile;
+- touch;
+- настоящий рекламный SDK в черновике Yandex Games.
 
 ## Next work
 

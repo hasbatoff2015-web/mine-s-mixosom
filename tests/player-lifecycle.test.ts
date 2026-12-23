@@ -119,6 +119,27 @@ describe('ads callbacks and interstitial cadence', () => {
     expect(session.takeGrant()).toBe(false);
   });
 
+  it('lets a cancelled rewarded session retry without completing the next one', async () => {
+    const cancelled = await showRewardedVideo({
+      showRewardedVideo: ({ callbacks }) => callbacks.onClose?.(true),
+    });
+    expect(cancelled.status).toBe('cancelled');
+    const first = new RewardedSession('req-skin-1', 'skin', 'skin-a');
+    first.noteClosed();
+    expect(first.takeGrant()).toBe(false);
+
+    const timedOut = await showRewardedVideo({
+      showRewardedVideo: () => undefined,
+    }, { timeoutMs: 20 });
+    expect(timedOut.status).toBe('timeout');
+
+    const second = new RewardedSession('req-skin-2', 'skin', 'skin-a');
+    expect(first.noteRewarded()).toBe(false);
+    expect(second.noteRewarded()).toBe(true);
+    expect(second.takeGrant()).toBe(true);
+    expect(first.takeGrant()).toBe(false);
+  });
+
   it('does not count hidden-tab gaps as active interstitial time', () => {
     const clock = new PlayingIntervalClock();
     const scheduler = new InterstitialScheduler();

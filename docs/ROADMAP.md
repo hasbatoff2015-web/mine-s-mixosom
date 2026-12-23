@@ -5,8 +5,10 @@
 - [x] Ввести общие таймеры AFK, disconnect grace, Combat Tag 15 с и interstitial 10 мин.
 - [x] Показывать AFK и «Потеряна связь» через существующий nameplate, не смешивая `connectedPlayers()` с видимыми призраками.
 - [x] Развести обычный disconnect, Anarchy combat logout, Survival combat logout, AFK kick и shutdown.
-- [x] Подключить interstitial и rewarded через существующий Yandex SDK, без sticky banner.
+- [x] Подключить interstitial и rewarded common skin через существующий Yandex SDK, без sticky banner.
+- [x] Отключить rewarded `golden_pickaxe`, пока нет серверной квитанции просмотра.
 - [ ] Провести ручной QA на двух клиентах, desktop/mobile и черновике Яндекса.
+- [ ] Включить серверную проверку владения скинами отдельным rollout, не ломая уже сохранённые образы.
 
 ## Клановая прогрессия · 2026-12-20
 

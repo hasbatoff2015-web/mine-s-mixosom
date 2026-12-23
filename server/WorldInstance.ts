@@ -27,6 +27,7 @@ import { inputShowsActivity } from './services/playerActivity';
 import {
   AFK_KICK_MESSAGE,
   DISCONNECT_GRACE_MS,
+  REWARDED_GOLDEN_PICKAXE_ENABLED,
   REWARDED_PICKAXE_PREPARE_TTL_MS,
   isAfk,
   shouldAfkKick,
@@ -3058,6 +3059,7 @@ export class WorldInstance {
             existing.connected = true;
             existing.disconnectedAt = 0;
             existing.connectionLost = false;
+            existing.pendingRewardedPickaxe = undefined;
             existing.afk = false;
             existing.lastActivityAt = this.nowMs();
             existing.sink = options.sink;
@@ -4600,6 +4602,7 @@ export class WorldInstance {
     player.restingBed = undefined;
     this.gp(player).whMarks.clearPlayer(player.id);
     player.disconnectedAt = this.nowMs();
+    player.pendingRewardedPickaxe = undefined;
     player.sink = null;
     player.activeSocketCount = 0;
     this.auction.closeSession(player.id);
@@ -10551,56 +10554,33 @@ export class WorldInstance {
 
   handleRewardedPickaxe(
     player: ServerPlayer,
-    action: 'prepare' | 'claim',
+    action: 'prepare' | 'claim' | 'cancel',
     requestId: string,
   ): void {
     const reply = (ok: boolean, reason?: string): void => {
       this.sendTo(player, { type: 'rewarded_pickaxe', requestId, ok, ...(reason ? { reason } : {}) });
     };
-    if (!player.connected) {
-      reply(false, 'disconnected');
-      return;
-    }
-    if (this.playerRules.pvpUntil(player.id, this.nowMs()) > 0) {
-      reply(false, 'combat');
-      return;
-    }
-    if (player.survival.dead) {
-      reply(false, 'dead');
-      return;
-    }
     const pending = player.pendingRewardedPickaxe;
     if (pending && this.nowMs() - pending.preparedAt >= REWARDED_PICKAXE_PREPARE_TTL_MS) {
       player.pendingRewardedPickaxe = undefined;
     }
-    if (action === 'prepare') {
-      if (player.pendingRewardedPickaxe && player.pendingRewardedPickaxe.requestId !== requestId) {
-        reply(false, 'prepare_busy');
-        return;
+    if (action === 'cancel') {
+      if (player.pendingRewardedPickaxe?.requestId === requestId) {
+        player.pendingRewardedPickaxe = undefined;
       }
-      player.pendingRewardedPickaxe = { requestId, preparedAt: this.nowMs() };
       reply(true);
       return;
     }
-    if (player.rewardedPickaxeReceipts.has(requestId)) {
-      reply(true);
+    if (!player.connected) {
+      reply(false, 'disconnected');
       return;
     }
-    if (!player.pendingRewardedPickaxe || player.pendingRewardedPickaxe.requestId !== requestId) {
-      reply(false, pending && pending.requestId === requestId ? 'prepare_expired' : 'missing_prepare');
-      return;
+    // Yandex rewarded video has no signed server receipt. A client callback
+    // cannot mint a transferable golden_pickaxe.
+    if (player.pendingRewardedPickaxe?.requestId === requestId) {
+      player.pendingRewardedPickaxe = undefined;
     }
-    player.pendingRewardedPickaxe = undefined;
-    player.rewardedPickaxeReceipts.add(requestId);
-    const leftover = player.inventory.addItem(ItemId.GoldenPickaxe, 1);
-    if (leftover > 0) {
-      player.heldReturns.push(createItemStack(ItemId.GoldenPickaxe, leftover));
-    }
-    player.inventoryDirty = true;
-    this.flushPlayerInventory(player);
-    this.storedPlayers[player.id] = this.durablePlayerRecord(player);
-    this.dirty = true;
-    reply(true);
+    reply(false, REWARDED_GOLDEN_PICKAXE_ENABLED ? 'missing_prepare' : 'disabled');
   }
 }
 

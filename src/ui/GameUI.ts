@@ -352,8 +352,6 @@ export interface PauseActions {
   settings(): void;
   saveAndQuit(): void;
   spawn?(): void;
-  goldenPickaxe?(): void;
-  goldenPickaxeEnabled?: boolean;
 }
 
 export type YandexPanelMode = 'pending' | 'unavailable' | 'anonymous' | 'authorized' | 'error';
@@ -1338,7 +1336,6 @@ export class GameUI {
             <button class="game-button primary" data-action="resume">Продолжить</button>
             <button class="game-button" data-action="settings">Настройки</button>
             ${actions.spawn ? '<button class="game-button" data-action="spawn">Телепорт на спавн</button>' : ''}
-            ${actions.goldenPickaxe ? `<button class="game-button" data-action="golden-pickaxe"${actions.goldenPickaxeEnabled === false ? ' disabled' : ''}>Золотая кирка за рекламу</button>` : ''}
             <button class="game-button danger" data-action="quit">Сохранить и выйти</button>
           </div>
         </div>
@@ -1346,7 +1343,6 @@ export class GameUI {
     this.bindAction('resume', actions.resume);
     this.bindAction('settings', actions.settings);
     if (actions.spawn) this.bindAction('spawn', actions.spawn);
-    if (actions.goldenPickaxe) this.bindAction('golden-pickaxe', actions.goldenPickaxe);
     this.bindAction('quit', actions.saveAndQuit);
   }
 

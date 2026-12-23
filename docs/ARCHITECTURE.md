@@ -12,7 +12,7 @@ Nether portal channel проверяет `PlayerRules.teleportBlockReason` и з
 
 Combat Tag остаётся в `PlayerRules.acceptPvp`, длительность `COMBAT_TAG_MS`. Хуки боя повешены и на overworld, и на Nether. Принятый удар приручённого волка тоже ставит тег.
 
-Реклама использует уже созданный SDK. Interstitial считает только непрерывные интервалы `PLAYING` и отбрасывает длинный frame gap после скрытой вкладки. Online AFK для interstitial берётся с серверного `player_presence`. Rewarded скин применяется после `onRewarded` только если жива та же selector session и тот же `skinId`. `golden_pickaxe` выдаёт сервер по `requestId` и `rewardedPickaxeReceipts`, prepare живёт 120 секунд. Это идемпотентность и серверное создание предмета, не криптографическая проверка просмотра.
+Реклама использует уже созданный SDK. Interstitial считает только непрерывные интервалы `PLAYING` и отбрасывает длинный frame gap после скрытой вкладки. Online AFK для interstitial берётся с серверного `player_presence`. Rewarded скин применяется после клиентского `onRewarded` только если жива та же selector session и тот же `skinId`. Сервер по-прежнему принимает любой зарегистрированный `skinId` через `setAppearance`: entitlement enforcement выключен, покупки и rewarded skins не имеют серверного владения. Rewarded `golden_pickaxe` отключена: Yandex не даёт серверной квитанции просмотра, а предмет передаваем. Клиент не шлёт `prepare` / `claim`, pause menu не показывает кнопку, сервер отвечает `disabled` и не меняет инвентарь. `cancel` чистит только leftover pending с тем же `requestId`.
 
 ## Главное меню и видимость клана · 2026-12-22
 

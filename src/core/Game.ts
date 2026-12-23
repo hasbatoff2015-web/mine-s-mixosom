@@ -763,8 +763,6 @@ export class Game {
   private rewardedSession?: RewardedSession;
   private localLastActivityAt = Date.now();
   private serverAfk = false;
-  private pendingPickaxeRequestId = '';
-  private pendingPickaxePhase: 'prepare' | 'claim' | '' = '';
   private localPvpDeadlineMs: number | null = null;
   private yandexBusy = false;
   private yandexOp = 0;
@@ -1749,7 +1747,6 @@ export class Game {
         return;
       }
       case 'rewarded_pickaxe':
-        this.handleRewardedPickaxeReply(message.requestId, message.ok, message.reason);
         return;
       case 'player_state':
         this.applyOnlinePlayerState(session, message);
@@ -5081,10 +5078,6 @@ export class Game {
         this.showSettings();
       },
       saveAndQuit: () => void this.saveAndQuit(),
-      ...(session?.online ? {
-        goldenPickaxe: () => void this.requestGoldenPickaxeAd(),
-        goldenPickaxeEnabled: this.canOfferGoldenPickaxe(),
-      } : {}),
       ...(!session?.online ? {
         spawn: () => {
           if (!this.session) return;
@@ -8668,11 +8661,6 @@ export class Game {
     return this.localPvpDeadlineMs !== null && this.localPvpDeadlineMs > Date.now();
   }
 
-  private canOfferGoldenPickaxe(): boolean {
-    if (this.combatTagged()) return false;
-    return Boolean(this.session?.online) && !this.adOpen && this.lifecycle.state !== 'DEAD';
-  }
-
   private tickAds(): void {
     const now = Date.now();
     const playing = this.lifecycle.state === 'PLAYING' && Boolean(this.session);
@@ -8711,6 +8699,7 @@ export class Game {
     this.adOpen = true;
     const result = await showRewardedVideo(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
     this.adOpen = false;
+    if (this.rewardedSession !== rewarded) return;
     if (result.status === 'rewarded') rewarded.noteRewarded();
     rewarded.noteClosed();
     if (rewarded.takeGrant() && rewardedSkinStillBound({
@@ -8728,51 +8717,6 @@ export class Game {
       return;
     }
     this.ui.toast('Скин не изменён');
-  }
-
-  private async requestGoldenPickaxeAd(): Promise<void> {
-    const online = this.session?.online;
-    if (!online || !this.canOfferGoldenPickaxe() || this.adOpen) return;
-    const requestId = crypto.randomUUID();
-    this.pendingPickaxeRequestId = requestId;
-    this.pendingPickaxePhase = 'prepare';
-    online.client.send({ type: 'rewarded_pickaxe', action: 'prepare', requestId });
-  }
-
-  private handleRewardedPickaxeReply(requestId: string, ok: boolean, reason?: string): void {
-    if (requestId !== this.pendingPickaxeRequestId) return;
-    if (!ok) {
-      this.ui.toast(reason === 'combat' ? 'Нельзя смотреть рекламу во время боя' : 'Награда недоступна');
-      this.pendingPickaxeRequestId = '';
-      this.pendingPickaxePhase = '';
-      return;
-    }
-    if (this.pendingPickaxePhase === 'prepare') {
-      this.pendingPickaxePhase = 'claim';
-      void this.playGoldenPickaxeAd(requestId);
-      return;
-    }
-    this.ui.toast('Золотая кирка получена');
-    this.pendingPickaxeRequestId = '';
-    this.pendingPickaxePhase = '';
-  }
-
-  private async playGoldenPickaxeAd(requestId: string): Promise<void> {
-    const online = this.session?.online;
-    if (!online) return;
-    this.adOpen = true;
-    this.pauseForPlatform();
-    const rewarded = new RewardedSession(requestId, 'golden_pickaxe');
-    this.rewardedSession = rewarded;
-    const result = await showRewardedVideo(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
-    this.adOpen = false;
-    if (result.status === 'rewarded' && rewarded.noteRewarded() && rewarded.takeGrant()) {
-      online.client.send({ type: 'rewarded_pickaxe', action: 'claim', requestId });
-      this.interstitial.markRewardedClosed(Date.now());
-    }
-    rewarded.noteClosed();
-    this.pendingPickaxeRequestId = '';
-    this.resumeFromPlatform();
   }
 
   private mountAudioDebug(): void {

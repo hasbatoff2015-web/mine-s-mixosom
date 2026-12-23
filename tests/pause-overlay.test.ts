@@ -69,7 +69,12 @@ describe('in-game pause overlay', () => {
     expect(pauseFn).not.toContain('<h1>Пауза</h1>');
     expect(pauseFn).not.toContain('Привязать Яндекс ID');
     expect(pauseFn).not.toContain('link-yandex');
+    expect(pauseFn).not.toContain('golden-pickaxe');
+    expect(pauseFn).not.toContain('Золотая кирка за рекламу');
     expect(GAME).not.toContain('linkYandex');
+    expect(GAME).not.toContain("action: 'prepare'");
+    expect(GAME).not.toContain("action: 'claim'");
+    expect(GAME).not.toContain('requestGoldenPickaxeAd');
     expect(pauseFn).not.toContain('eyebrow');
     expect(STYLE).not.toContain('.pause-window .menu-heading');
     expect(cssRule('.pause-actions')).toContain('padding: 22px;');

@@ -415,4 +415,26 @@ describe('authoritative player appearance', () => {
     expect(rejected.ok).toBe(false);
     expect(resumed.player.appearance.skinId).toBe('astra_06');
   });
+
+  it('accepts registered rewarded and paid skins without a server entitlement check', async () => {
+    const dir = await tempDir();
+    dirs.push(dir);
+    const world = new WorldInstance(testConfig(dir));
+    worlds.push(world);
+    await world.initialize();
+    const joined = world.join({
+      sink: new MemorySink(),
+      name: 'Misha',
+      appearance: slim,
+    });
+    if ('error' in joined) throw new Error(joined.error);
+
+    const rewarded = world.setAppearance(joined.player, appearanceFromSkinId('0f15ad5e5c148f40'));
+    expect(rewarded.ok).toBe(true);
+    expect(joined.player.appearance.skinId).toBe('0f15ad5e5c148f40');
+
+    const paid = world.setAppearance(joined.player, appearanceFromSkinId('00f6338deb336a6e'));
+    expect(paid.ok).toBe(true);
+    expect(joined.player.appearance.skinId).toBe('00f6338deb336a6e');
+  });
 });
