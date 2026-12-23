@@ -3747,32 +3747,29 @@ export class WorldInstance {
     const isClose = message.action === 'close';
     const bannersBefore = JSON.stringify(this.clan.bannerSnapshot());
     const clanOutcome = this.clan.handleAction(player.id, message);
-    const finishClan = (): void => {
-    if (this.clan.session(player.id).lastActionOk) this.notePlayerActivity(player);
-    if (isClose) this.menuReturn.delete(player.id);
-    const afterIds = new Set(this.clan.playerClan(player.id)?.memberIds ?? []);
-    const notify = new Set<string>([...beforeIds, ...afterIds, player.id]);
-    const restoring = !isClose && this.clan.session(player.id).screen === 'closed' && this.menuReturn.has(player.id);
-    for (const playerId of notify) {
-      if (restoring && playerId === player.id) continue;
-      const other = this.players.get(playerId);
-      if (other?.connected) {
-        this.syncClanPlayAttribution(other);
-        this.flushClan(other);
+    const finishClan = (ok: boolean): void => {
+      if (ok) this.notePlayerActivity(player);
+      if (isClose) this.menuReturn.delete(player.id);
+      const afterIds = new Set(this.clan.playerClan(player.id)?.memberIds ?? []);
+      const notify = new Set<string>([...beforeIds, ...afterIds, player.id]);
+      const restoring = !isClose && this.clan.session(player.id).screen === 'closed' && this.menuReturn.has(player.id);
+      for (const playerId of notify) {
+        if (restoring && playerId === player.id) continue;
+        const other = this.players.get(playerId);
+        if (other?.connected) {
+          this.syncClanPlayAttribution(other);
+          this.flushClan(other);
+        }
       }
-    }
-    if (restoring) this.tryRestoreMenu(player);
-    if (JSON.stringify(this.clan.bannerSnapshot()) !== bannersBefore) this.broadcastClanBanners();
+      if (restoring) this.tryRestoreMenu(player);
+      if (JSON.stringify(this.clan.bannerSnapshot()) !== bannersBefore) this.broadcastClanBanners();
     };
     if (isPromise(clanOutcome)) {
-      const work = clanOutcome.then(finishClan, () => {
-        this.clan.session(player.id).lastActionOk = false;
-        finishClan();
-      });
+      const work = clanOutcome.then((ok) => finishClan(ok === true), () => finishClan(false));
       this.money.track?.(work);
       return;
     }
-    finishClan();
+    finishClan(clanOutcome === true);
   }
 
   private hasClanPermission(player: ServerPlayer, action: ClientClanActionMessage['action']): boolean {

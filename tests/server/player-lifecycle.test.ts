@@ -599,6 +599,151 @@ describe('player lifecycle server behavior', () => {
     expect(ada.player.afk).toBe(false);
   });
 
+  it('keeps concurrent clan AFK results tied to each request', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    const mark = () => {
+      ada.player.lastActivityAt = ctx.now();
+      ctx.advance(AFK_AFTER_MS);
+      ctx.world.tick();
+      expect(ada.player.afk).toBe(true);
+    };
+    const flush = async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    const settle = async () => {
+      await flush();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await flush();
+    };
+    ctx.world.openClan(ada.player.id, 'ranking');
+
+    const original = ctx.world.clan.handleAction.bind(ctx.world.clan);
+    type PendingClan = { resolve: (ok: boolean) => void; reject: (error: Error) => void };
+    const pending: PendingClan[] = [];
+    ctx.world.clan.handleAction = (_playerId, message) => {
+      const session = ctx.world.clan.session(ada.player.id);
+      session.lastActionOk = false;
+      if (message.action === 'close') {
+        session.lastActionOk = true;
+        return true;
+      }
+      return new Promise<boolean>((resolve, reject) => {
+        pending.push({
+          resolve: (ok) => {
+            session.lastActionOk = ok;
+            resolve(ok);
+          },
+          reject,
+        });
+      });
+    };
+
+    mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'refresh' });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'confirm_create' });
+    pending[1]!.resolve(false);
+    await flush();
+    expect(ada.player.afk).toBe(true);
+    pending[0]!.resolve(true);
+    await flush();
+    expect(ada.player.afk).toBe(false);
+
+    pending.length = 0;
+    mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'confirm_create' });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'refresh' });
+    pending[0]!.resolve(false);
+    await flush();
+    expect(ada.player.afk).toBe(true);
+    pending[1]!.resolve(true);
+    await flush();
+    expect(ada.player.afk).toBe(false);
+
+    pending.length = 0;
+    mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'refresh' });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'confirm_create' });
+    pending[0]!.resolve(true);
+    await flush();
+    expect(ada.player.afk).toBe(false);
+    pending[1]!.resolve(false);
+    await flush();
+    expect(ada.player.afk).toBe(false);
+
+    pending.length = 0;
+    mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'confirm_create' });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'invite_by_name' });
+    pending[0]!.resolve(false);
+    pending[1]!.resolve(false);
+    await flush();
+    expect(ada.player.afk).toBe(true);
+
+    pending.length = 0;
+    mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'refresh' });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'confirm_create' });
+    pending[1]!.reject(new Error('clan backend down'));
+    await flush();
+    expect(ada.player.afk).toBe(true);
+    pending[0]!.resolve(true);
+    await flush();
+    expect(ada.player.afk).toBe(false);
+
+    pending.length = 0;
+    mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'confirm_create' });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'close' });
+    expect(ada.player.afk).toBe(false);
+    pending[0]!.resolve(false);
+    await flush();
+    expect(ada.player.afk).toBe(false);
+
+    ctx.world.clan.handleAction = original;
+
+    ctx.world.economy.deposit(ada.player.id, 20_000, 'ADMIN_GIVE');
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'set_name', name: 'RaceClan' });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'select_icon', icon: 'swords' });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'confirm_create' });
+    expect(ctx.world.clan.playerClan(ada.player.id)?.name).toBe('RaceClan');
+
+    mark();
+    ctx.world.handleClanAction(ada.player, {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 100,
+      clientRequestId: 'race-deposit-ok',
+    });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'confirm_create' });
+    await settle();
+    expect(ada.player.afk).toBe(false);
+
+    mark();
+    ctx.world.handleClanAction(ada.player, {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 0,
+      clientRequestId: 'race-deposit-bad',
+    });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'refresh' });
+    await settle();
+    expect(ada.player.afk).toBe(false);
+
+    mark();
+    ctx.world.handleClanAction(ada.player, {
+      type: 'clan_action',
+      action: 'deposit_treasury',
+      amount: 0,
+      clientRequestId: 'race-deposit-bad-2',
+    });
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'confirm_create' });
+    await settle();
+    expect(ada.player.afk).toBe(true);
+  });
+
   it('issues one server-random gold tool after 10 minutes of active play', async () => {
     const ctx = await boot();
     const ada = join(ctx.world, 'Ada');

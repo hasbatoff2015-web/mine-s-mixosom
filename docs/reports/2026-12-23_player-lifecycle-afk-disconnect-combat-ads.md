@@ -10,6 +10,8 @@
 
 Третий follow-up закрывает пустой pickup, отказ клана и рассинхрон accept/claim после потери ответа.
 
+Четвёртый follow-up проверяет конкурентные clan actions: AFK смотрит на результат конкретного запроса, а не на общее `session.lastActionOk`.
+
 ## Result
 
 Реализовано на ветке `cursor/player-lifecycle-afk-disconnect-combat-ads-e278` от `main` `ace9eaefb5fcf2c324654ddbd27a1fc0928987a9`. Ручной двухклиентный QA и настоящий ролик в черновике Яндекса не запускались.
@@ -64,6 +66,13 @@ Rewarded safety follow-up ранее отключил выдачу `golden_picka
 
 - `pickup` снимает AFK только если `collectFor` принял хотя бы один предмет. Пустой подбор, полный инвентарь и отмена `itemPickup` таймер не трогают. Частичный подбор считается успехом. Автосбор в tick не менялся.
 - `handleClanAction` снимает AFK только при `lastActionOk`. Отказ прав, бизнес-отказ и отклонённый Promise таймер не сбрасывают. Успешное закрытие клана остаётся активностью.
+
+Четвёртый follow-up:
+
+- До исправления `finishClan()` читал общее `session.lastActionOk`. Параллельный успешный запрос мог оставить AFK даже после успеха другого запроса, а отказ мог увидеть чужой успех.
+- `ClanService.handleAction()` теперь возвращает `boolean` или `Promise<boolean>` конкретного запроса. `WorldInstance.handleClanAction()` снимает AFK только по этому результату.
+- Проверены сценарии: успех затем отказ; отказ затем успех; отказ, пока второй запрос ещё не завершился, AFK остаётся; два async в разном порядке завершения; оба отказа; отклонённый Promise, пока успешный запрос ещё не завершился, AFK остаётся; успешный `close` параллельно с отказом; реальный `deposit_treasury` параллельно с отказом или `refresh`. Отказ одного запроса сам AFK не снимает.
+- Повторный аудит rewarded: повторный accept не продлевает TTL, cancel не снимает уже выданный предмет, потерянный claim повторяется тем же `requestId`, повторный claim не выдаёт второй стак, старый ответ не закрывает новую сессию, recovery останавливается после окончательного ответа или claim TTL, interstitial освобождается после ограниченных повторов.
 - Потерянный accept повторяется тем же `requestId`. Повторный accept уже принятого предложения не продлевает TTL. Если подтверждения нет, клиент отменяет тот же id.
 - Потерянный claim повторяется тем же `requestId`. Повтор после выдачи возвращает `already_claimed` и тот же `itemId` без второго стака. Cancel после выдачи предмет не откатывает.
 - После reconnect сервер повторно подтверждает accepted offer. Interstitial держится на `accepting`, claim и открытой карточке. Если claim-ответ так и не пришёл, после ограниченных повторов interstitial освобождается, а клиент продолжает claim того же `requestId` до окончательного ответа или claim TTL.
@@ -111,6 +120,13 @@ Rewarded safety follow-up ранее отключил выдачу `golden_picka
 - `npm run typecheck`, `npm run typecheck:client`, `npm run typecheck:server`, `npm run check:boundaries`: passed
 - `npm run build`, `npm run check:size`: passed, production build 21.49 MiB
 - `npm test`: 5 failed / 4766 passed / 81 skipped. Все пять падений совпали с актуальным `main` `ace9eaef` и повторились при изолированном запуске: `arrow-visual-cleanup`, `game-menu-gui` (нет PIL), `player-drop-distance`, `player-main-integration`, `ui-main-integration`. Первый полный прогон дополнительно уронил `urgent-block-mesh` и `release-deploy`; оба прошли при изолированном повторе на ветке, `urgent-block-mesh` также прошёл на `main`. `release-deploy` требует `dist/admin` и `dist/server`, которых нет после одного только `npm run build`.
+
+Четвёртый follow-up:
+
+- `npx vitest run tests/server/player-lifecycle.test.ts tests/server/player-lifecycle-protocol.test.ts tests/player-lifecycle.test.ts tests/pause-overlay.test.ts`: 4 files, 58 tests, passed
+- `npm run typecheck`, `npm run typecheck:client`, `npm run typecheck:server`, `npm run check:boundaries`: passed
+- `npm run build`, `npm run check:size`: passed, production build 21.49 MiB
+- `npm test`: 8 failed / 4764 passed / 81 skipped. Пять падений повторились при изолированном запуске и совпадают с прошлым follow-up на `main` `ace9eaef`: `arrow-visual-cleanup`, `game-menu-gui` (нет PIL), `player-drop-distance`, `player-main-integration`, `ui-main-integration`. В полном прогоне дополнительно упали `entities`, `anarchy-gameplay` и `release-deploy`; все три прошли при изолированном повторе. `release-deploy` в полном прогоне не нашёл `dist/admin`.
 
 Ручной QA не запускался.
 
