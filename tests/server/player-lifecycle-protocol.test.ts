@@ -255,6 +255,16 @@ describe('anarchy AFK activity protocol', { timeout: 20_000 }, () => {
     await waitFor(() => ctx.player.afk === false);
   });
 
+  it('does not clear AFK for an empty pickup packet', async () => {
+    const ctx = await boot();
+    await markAfk(ctx);
+    const before = ctx.player.lastActivityAt;
+    ctx.client.send({ type: 'pickup' });
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(ctx.player.afk).toBe(true);
+    expect(ctx.player.lastActivityAt).toBe(before);
+  });
+
   it('does not AFK-kick an active chatter during ordinary play packets', async () => {
     const ctx = await boot();
     ctx.client.send({ type: 'chat', text: 'играем' });

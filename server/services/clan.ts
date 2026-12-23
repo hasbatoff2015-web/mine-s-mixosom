@@ -283,6 +283,8 @@ export interface ClanSession {
   message?: string;
   tab?: ClanTabId;
   lastTaskPushAt?: number;
+  /** Last handleAction result. World AFK uses this; UI still reads `message`. */
+  lastActionOk?: boolean;
 }
 
 interface ClanFile {
@@ -1544,31 +1546,41 @@ export class ClanService {
     const session = this.session(playerId);
     const previousMessage = session.message;
     session.message = undefined;
+    session.lastActionOk = false;
     const action = message.action;
+    const succeed = (): void => {
+      session.lastActionOk = true;
+    };
     if (action === 'close') {
       this.closeSession(playerId);
+      succeed();
       return;
     }
     if (action === 'search') {
       session.search = message.search ?? '';
       session.page = 1;
+      succeed();
       return;
     }
     if (action === 'page') {
       session.page = message.page ?? session.page;
+      succeed();
       return;
     }
     if (action === 'refresh') {
+      succeed();
       return;
     }
     if (action === 'set_name') {
       session.nameText = typeof message.name === 'string' ? message.name.slice(0, CLAN_NAME_MAX) : '';
       if (session.screen !== 'create' && session.screen !== 'create-confirm') session.screen = 'create';
+      succeed();
       return;
     }
     if (action === 'set_invite_name') {
       session.inviteName = typeof message.name === 'string' ? message.name.slice(0, 24) : '';
       session.inviteMessage = undefined;
+      succeed();
       return;
     }
     if (action === 'invite_by_name') {
@@ -1578,27 +1590,31 @@ export class ClanService {
         return;
       }
       if (session.screen !== 'requests') session.screen = 'requests';
-      this.invitePlayerByName(playerId, message.name ?? session.inviteName);
+      session.lastActionOk = this.invitePlayerByName(playerId, message.name ?? session.inviteName).ok;
       return;
     }
     if (action === 'set_member_sort' && isClanMemberSort(message.sort)) {
       session.memberSort = message.sort;
       if (session.screen === 'closed') session.screen = 'card';
+      succeed();
       return;
     }
     if (action === 'set_ranking_sort' && isClanMemberSort(message.sort)) {
       session.rankingSort = message.sort;
       session.page = 1;
       if (session.screen === 'closed') session.screen = 'ranking';
+      succeed();
       return;
     }
     if (action === 'select_icon' && isClanIconId(message.icon)) {
       if (session.screen !== 'create' && session.screen !== 'create-confirm') return;
       session.selectedIcon = message.icon;
+      succeed();
       return;
     }
     if (action === 'back') {
       this.goBack(playerId);
+      succeed();
       return;
     }
     if (action === 'select_clan' && message.clanId) {
@@ -1610,14 +1626,17 @@ export class ClanService {
       session.selectedClanId = message.clanId;
       session.selectedMemberId = undefined;
       session.screen = 'card';
+      succeed();
       return;
     }
     if (action === 'create') {
       session.screen = 'create-confirm';
+      succeed();
       return;
     }
     if (action === 'cancel_create') {
       session.screen = 'create';
+      succeed();
       return;
     }
     if (action === 'confirm_create') {
@@ -1632,7 +1651,10 @@ export class ClanService {
         if (!created.ok) {
           session.screen = 'create';
           session.message = created.error;
+          session.lastActionOk = false;
+          return;
         }
+        session.lastActionOk = true;
       };
       if (isPromise(result)) return result.then(apply);
       apply(result);
@@ -1641,15 +1663,18 @@ export class ClanService {
     if (action === 'confirm_delete') {
       const result = this.deleteClan(playerId, session.selectedClanId);
       if (!result.ok) session.message = result.error;
+      else succeed();
       return;
     }
     if (action === 'cancel_delete') {
       this.closeSession(playerId);
+      succeed();
       return;
     }
     if (action === 'select_player' && message.playerId) {
       session.selectedPlayerId = message.playerId;
       session.screen = session.screen === 'requests' ? 'request-confirm' : 'invite-confirm';
+      succeed();
       return;
     }
     if (action === 'confirm_invite') {
@@ -1663,17 +1688,19 @@ export class ClanService {
       if (!result.ok) {
         session.screen = 'add';
         session.message = result.error;
-      }
+      } else succeed();
       return;
     }
     if (action === 'cancel_invite') {
       session.screen = 'add';
       session.selectedPlayerId = undefined;
+      succeed();
       return;
     }
     if (action === 'select_invitation' && message.invitationId) {
       session.selectedInvitationId = message.invitationId;
       session.screen = 'accept-confirm';
+      succeed();
       return;
     }
     if (action === 'confirm_accept') {
@@ -1687,7 +1714,7 @@ export class ClanService {
       if (!result.ok) {
         session.screen = session.acceptFromCard && session.selectedClanId ? 'card' : 'accept';
         session.message = result.error;
-      }
+      } else succeed();
       session.acceptFromCard = false;
       return;
     }
@@ -1695,6 +1722,7 @@ export class ClanService {
       session.screen = session.acceptFromCard && session.selectedClanId ? 'card' : 'accept';
       session.selectedInvitationId = undefined;
       session.acceptFromCard = false;
+      succeed();
       return;
     }
     if (action === 'reject_invitation') {
@@ -1706,6 +1734,7 @@ export class ClanService {
       }
       const result = this.rejectInvitation(playerId, invitationId);
       if (!result.ok) session.message = result.error;
+      else succeed();
       return;
     }
     if (action === 'open_announce') {
@@ -1713,7 +1742,7 @@ export class ClanService {
       if (!result.ok) {
         session.screen = this.playerClan(playerId) ? 'card' : 'ranking';
         session.message = result.error;
-      }
+      } else succeed();
       return;
     }
     if (action === 'set_announce_text') {
@@ -1725,11 +1754,13 @@ export class ClanService {
       }
       session.announceText = typeof message.text === 'string' ? message.text.slice(0, MAX_CHAT_LENGTH) : '';
       session.screen = 'announce';
+      succeed();
       return;
     }
     if (action === 'send_announcement') {
       const result = this.sendAnnouncement(playerId, message.text ?? session.announceText);
       if (!result.ok) session.message = result.error;
+      else succeed();
       return;
     }
     if (action === 'set_base') {
@@ -1748,29 +1779,33 @@ export class ClanService {
       session.screen = 'set-base-confirm';
       session.selectedClanId = clan.clanId;
       session.message = undefined;
+      succeed();
       return;
     }
     if (action === 'confirm_set_base') {
-      this.setClanBase(playerId);
+      session.lastActionOk = this.setClanBase(playerId).ok;
       return;
     }
     if (action === 'cancel_set_base') {
       const clan = this.playerClan(playerId);
       session.screen = clan ? 'card' : 'ranking';
       if (clan) session.selectedClanId = clan.clanId;
+      succeed();
       return;
     }
     if (action === 'teleport_to_base') {
-      this.teleportToClanBase(playerId);
+      session.lastActionOk = this.teleportToClanBase(playerId).ok;
       return;
     }
     if (action === 'confirm_leave') {
       const result = this.leaveClan(playerId);
       if (!result.ok) session.message = result.error;
+      else succeed();
       return;
     }
     if (action === 'cancel_leave') {
       this.closeSession(playerId);
+      succeed();
       return;
     }
     if (action === 'select_member' && message.playerId) {
@@ -1780,11 +1815,13 @@ export class ClanService {
         if (session.screen === 'makeleader') {
           if (clan.ownerId === playerId && this.roleOf(clan, message.playerId) === 'veteran') {
             session.screen = 'makeleader-confirm';
+            succeed();
           } else {
             session.message = CLAN_TRANSFER_VETERAN_ONLY_ERROR;
           }
         } else {
           session.screen = 'member-card';
+          succeed();
         }
       }
       return;
@@ -1794,6 +1831,7 @@ export class ClanService {
       if (clan && clan.memberIds.includes(message.playerId)) {
         session.selectedMemberId = message.playerId;
         session.screen = 'member-card';
+        succeed();
       }
       return;
     }
@@ -1802,6 +1840,7 @@ export class ClanService {
       if (!target) return;
       const result = this.promoteVeteran(playerId, target);
       if (!result.ok) session.message = result.error;
+      else succeed();
       return;
     }
     if (action === 'demote_veteran') {
@@ -1809,6 +1848,7 @@ export class ClanService {
       if (!target) return;
       const result = this.demoteVeteran(playerId, target);
       if (!result.ok) session.message = result.error;
+      else succeed();
       return;
     }
     if (action === 'transfer_leader') {
@@ -1823,6 +1863,7 @@ export class ClanService {
       session.selectedMemberId = target;
       session.transferFromCard = true;
       session.screen = 'transfer-confirm';
+      succeed();
       return;
     }
     if (action === 'confirm_transfer_leader' || action === 'confirm_makeleader') {
@@ -1836,12 +1877,13 @@ export class ClanService {
       if (!result.ok) {
         session.screen = session.transferFromCard ? 'member-card' : 'makeleader';
         session.message = result.error;
-      }
+      } else succeed();
       return;
     }
     if (action === 'cancel_transfer_leader') {
       session.screen = session.transferFromCard ? 'member-card' : 'makeleader';
       session.transferFromCard = undefined;
+      succeed();
       return;
     }
     if (action === 'friends_request') {
@@ -1850,6 +1892,7 @@ export class ClanService {
       const result = this.runtime.requestFriend?.(playerId, target);
       session.screen = 'member-card';
       session.message = result?.ok ? undefined : (result?.error ?? 'Не удалось отправить заявку.');
+      if (result?.ok) succeed();
       return;
     }
     if (action === 'friends_cancel') {
@@ -1858,11 +1901,13 @@ export class ClanService {
       const result = this.runtime.cancelFriendRequest?.(playerId, target);
       session.screen = 'member-card';
       session.message = result?.ok ? undefined : (result?.error ?? 'Заявка не найдена.');
+      if (result?.ok) succeed();
       return;
     }
     if (action === 'cancel_makeleader') {
       session.screen = 'makeleader';
       session.selectedMemberId = undefined;
+      succeed();
       return;
     }
     if (action === 'kick') {
@@ -1876,6 +1921,7 @@ export class ClanService {
       }
       session.selectedMemberId = target;
       session.screen = 'kick-confirm';
+      succeed();
       return;
     }
     if (action === 'confirm_kick') {
@@ -1888,11 +1934,12 @@ export class ClanService {
       if (!result.ok) {
         session.screen = 'member-card';
         session.message = result.error;
-      }
+      } else succeed();
       return;
     }
     if (action === 'cancel_kick') {
       session.screen = session.selectedMemberId ? 'member-card' : 'card';
+      succeed();
       return;
     }
     if (action === 'join' && (message.clanId || session.selectedClanId)) {
@@ -1905,6 +1952,7 @@ export class ClanService {
         session.selectedInvitationId = invitation.invitationId;
         session.acceptFromCard = true;
         session.screen = 'accept-confirm';
+        succeed();
         return;
       }
       if (purgedInvites.some((row) => row.toPlayerId === playerId && row.clanId === clanId)) {
@@ -1917,9 +1965,11 @@ export class ClanService {
       if (existing && clan && existing.clanId !== clanId) {
         session.screen = 'replace-request-confirm';
         session.selectedRequestId = existing.requestId;
+        succeed();
         return;
       }
       session.screen = 'join-confirm';
+      succeed();
       return;
     }
     if (action === 'confirm_join') {
@@ -1932,15 +1982,17 @@ export class ClanService {
       if (!result.ok && session.screen !== 'replace-request-confirm') {
         if (result.error?.includes('Хотите удалить')) {
           session.screen = 'replace-request-confirm';
+          succeed();
         } else {
           session.screen = 'card';
           session.message = result.error;
         }
-      }
+      } else succeed();
       return;
     }
     if (action === 'cancel_join') {
       session.screen = 'card';
+      succeed();
       return;
     }
     if (action === 'confirm_replace_request') {
@@ -1950,12 +2002,13 @@ export class ClanService {
       if (!result.ok) {
         session.screen = 'card';
         session.message = result.error;
-      }
+      } else succeed();
       return;
     }
     if (action === 'cancel_replace_request') {
       session.screen = 'card';
       session.message = previousMessage;
+      succeed();
       return;
     }
     if (action === 'open_requests') {
@@ -1971,6 +2024,7 @@ export class ClanService {
       session.inviteMessage = undefined;
       session.search = '';
       session.page = 1;
+      succeed();
       return;
     }
     if (action === 'select_request' && message.requestId) {
@@ -1981,6 +2035,7 @@ export class ClanService {
       }
       session.selectedRequestId = message.requestId;
       session.screen = 'request-confirm';
+      succeed();
       return;
     }
     if (action === 'confirm_accept_request') {
@@ -1993,12 +2048,13 @@ export class ClanService {
       if (!result.ok) {
         session.screen = 'requests';
         session.message = result.error;
-      }
+      } else succeed();
       return;
     }
     if (action === 'cancel_accept_request') {
       session.screen = 'requests';
       session.selectedRequestId = undefined;
+      succeed();
       return;
     }
     if (action === 'open_tab' && isClanTabId(message.tab)) {
@@ -2011,10 +2067,12 @@ export class ClanService {
       session.selectedClanId = clan.clanId;
       session.tab = message.tab;
       this.progression.ensureClan(clan.clanId, clan.icon, clan.memberIds);
+      succeed();
       return;
     }
     if (action === 'refresh_tasks') {
       session.lastTaskPushAt = this.now();
+      succeed();
       return;
     }
     if (action === 'deposit_treasury') {
@@ -2023,7 +2081,10 @@ export class ClanService {
     if (action === 'confirm_restore') {
       const result = this.restoreClan(playerId, message.clientRequestId);
       if (!result.ok) session.message = result.error;
-      else session.message = 'Клан восстановлен.';
+      else {
+        session.message = 'Клан восстановлен.';
+        succeed();
+      }
       return;
     }
     if (action === 'select_crest') {
@@ -2039,6 +2100,7 @@ export class ClanService {
         emblemIcon: message.emblemIcon ?? message.icon,
       });
       session.message = result.ok ? 'Оформление клана обновлено.' : result.error;
+      if (result.ok) succeed();
       return;
     }
     if (action === 'select_banner') {
@@ -2059,6 +2121,7 @@ export class ClanService {
       session.message = result.ok
         ? (result.charged > 0 ? 'Знамя клана изменено.' : 'Знамя клана выбрано.')
         : result.error;
+      if (result.ok) succeed();
     }
   }
 
@@ -2920,6 +2983,7 @@ export class ClanService {
   private async depositTreasury(playerId: string, amount: number | undefined, clientRequestId: string | undefined): Promise<void> {
     const session = this.session(playerId);
     const clan = this.playerClan(playerId);
+    session.lastActionOk = false;
     if (!clan) {
       session.message = CLAN_NOT_IN_CLAN_ERROR;
       return;
@@ -2930,9 +2994,10 @@ export class ClanService {
     }
     const locked: ClanResult = await Promise.resolve(this.withLocks([`player:${playerId}`, `clan:${clan.clanId}`, clientRequestId ? `deposit:${clientRequestId}` : ''], async (): Promise<ClanResult> => {
       await this.settleTreasuryDeposit(playerId, amount!, clientRequestId, clan.clanId, clan.icon);
-      return { ok: true };
+      return { ok: session.message?.startsWith('В казну внесено ') === true };
     }));
-    if (!locked.ok) session.message = locked.error ?? CLAN_BUSY_ERROR;
+    if (!locked.ok) session.message = session.message ?? locked.error ?? CLAN_BUSY_ERROR;
+    session.lastActionOk = locked.ok;
   }
 
   private async settleTreasuryDeposit(

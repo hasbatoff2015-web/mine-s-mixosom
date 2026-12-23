@@ -509,7 +509,14 @@ import { YandexGamesService } from '../yandex/YandexGamesService';
 import { showFullscreenAdv, showRewardedVideo } from '../yandex/ads';
 import { InterstitialScheduler } from '../yandex/interstitialScheduler';
 import { RewardedSession, rewardedSkinStillBound } from '../yandex/rewardedSession';
-import { AD_CALLBACK_TIMEOUT_MS, AFK_AFTER_MS, REWARDED_TOOL_ACCEPT_WAIT_MS } from '../../shared/playerLifecycle';
+import {
+  AD_CALLBACK_TIMEOUT_MS,
+  AFK_AFTER_MS,
+  REWARDED_TOOL_ACCEPT_WAIT_MS,
+  REWARDED_TOOL_CLAIM_TTL_MS,
+  REWARDED_TOOL_CLAIM_WAIT_MS,
+  REWARDED_TOOL_RECOVERY_ATTEMPTS,
+} from '../../shared/playerLifecycle';
 import { displayNameFor } from '../i18n/displayNames';
 import { RewardedToolOfferClient } from '../yandex/rewardedToolOfferClient';
 import { rewardedToolOfferHudHtml, rewardedToolOfferModel } from '../ui/rewardedToolOfferHud';
@@ -766,6 +773,9 @@ export class Game {
   private rewardedSession?: RewardedSession;
   private readonly rewardedToolOffer = new RewardedToolOfferClient();
   private rewardedToolAcceptWait?: { requestId: string; resolve: (ok: boolean) => void };
+  private rewardedToolClaimWait?: { requestId: string; resolve: (ok: boolean) => void };
+  private rewardedToolClaimDeadline = 0;
+  private rewardedToolClaimRetryAt = 0;
   private interstitialHoldUntil = 0;
   private localLastActivityAt = Date.now();
   private serverAfk = false;
@@ -8408,6 +8418,10 @@ export class Game {
     this.ui.closeTrade();
     this.rewardedToolOffer.close();
     this.rewardedToolAcceptWait = undefined;
+    this.rewardedToolClaimWait = undefined;
+    this.rewardedToolClaimRecovery = false;
+    this.rewardedToolClaimDeadline = 0;
+    this.rewardedToolClaimRetryAt = 0;
     this.ui.hideRewardedToolOffer();
     this.inspectFreeze = null;
     this.inspectorHud = '';
@@ -8690,7 +8704,7 @@ export class Game {
       adOpen: this.adOpen,
       critical: this.ui.isBlockingOverlay(),
       afk: this.localAfk(),
-      offerOpen: this.ui.isRewardedToolOfferVisible() || this.rewardedToolOffer.offer !== undefined,
+      offerOpen: this.ui.isRewardedToolOfferVisible() || this.rewardedToolOffer.holdsInterstitial(),
     })) return;
     if (now < this.interstitialHoldUntil) return;
     void this.showInterstitial();
@@ -8748,6 +8762,16 @@ export class Game {
   private tickRewardedToolOffer(): void {
     const offer = this.rewardedToolOffer.offer;
     if (!offer) return;
+    if (this.rewardedToolOffer.claimingRequestId === offer.requestId) {
+      if (this.rewardedToolClaimDeadline > 0 && this.serverNow() >= this.rewardedToolClaimDeadline) {
+        this.finishRewardedToolSession(offer.requestId);
+        return;
+      }
+      if (!this.rewardedToolClaimWait && !this.rewardedToolClaimRecovery && Date.now() >= this.rewardedToolClaimRetryAt) {
+        void this.claimRewardedToolWithRecovery(offer.requestId);
+      }
+      return;
+    }
     if (this.rewardedToolOffer.acceptingRequestId === offer.requestId) {
       this.syncRewardedToolOfferHud();
       return;
@@ -8774,6 +8798,8 @@ export class Game {
   private finishRewardedToolSession(requestId: string): void {
     if (!this.rewardedToolOffer.owns(requestId) && this.rewardedToolOffer.offer?.requestId !== requestId) return;
     this.rewardedToolOffer.close(requestId);
+    this.rewardedToolClaimDeadline = 0;
+    this.rewardedToolClaimRetryAt = 0;
     this.ui.hideRewardedToolOffer();
     this.interstitialHoldUntil = Date.now() + 1_500;
   }
@@ -8782,6 +8808,21 @@ export class Game {
     if (this.rewardedToolAcceptWait?.requestId === message.requestId && message.action === 'accept') {
       this.rewardedToolAcceptWait.resolve(message.ok);
       this.rewardedToolAcceptWait = undefined;
+    }
+    if (this.rewardedToolClaimWait?.requestId === message.requestId && message.action === 'claim') {
+      this.rewardedToolClaimWait.resolve(true);
+      this.rewardedToolClaimWait = undefined;
+    }
+    if (message.action === 'accept' && message.ok) {
+      if (this.rewardedToolOffer.acceptingRequestId === message.requestId) {
+        this.rewardedToolOffer.confirmAccept(message.requestId);
+      } else if (this.rewardedToolOffer.offer?.requestId === message.requestId
+        && !this.rewardedToolOffer.acceptedRequestId
+        && !this.rewardedToolOffer.claimingRequestId) {
+        this.rewardedToolOffer.resumeAccepted(message.requestId);
+        this.ui.hideRewardedToolOffer();
+        void this.watchRewardedTool(message.requestId);
+      }
     }
     if (message.action === 'accept' && !message.ok) {
       this.rewardedToolOffer.rejectAccept(message.requestId, message.reason === 'expired' || message.reason === 'missing_offer');
@@ -8796,6 +8837,8 @@ export class Game {
     if (message.action === 'claim') {
       const finished = this.rewardedToolOffer.finishClaim(message.requestId);
       if (finished) {
+        this.rewardedToolClaimDeadline = 0;
+        this.rewardedToolClaimRetryAt = 0;
         this.ui.hideRewardedToolOffer();
         this.interstitialHoldUntil = Date.now() + 1_500;
         if (message.ok && message.itemId) this.ui.toast(`Получено: ${displayNameFor(message.itemId)}`);
@@ -8804,15 +8847,46 @@ export class Game {
     }
   }
 
-  private waitForRewardedToolAccept(requestId: string): Promise<boolean> {
+  private waitForRewardedToolReply(
+    kind: 'accept' | 'claim',
+    requestId: string,
+    timeoutMs: number,
+  ): Promise<boolean> {
     return new Promise((resolve) => {
-      this.rewardedToolAcceptWait = { requestId, resolve };
+      const slot = kind === 'accept' ? 'rewardedToolAcceptWait' : 'rewardedToolClaimWait';
+      this[slot] = { requestId, resolve };
       window.setTimeout(() => {
-        if (this.rewardedToolAcceptWait?.requestId !== requestId) return;
-        this.rewardedToolAcceptWait = undefined;
+        if (this[slot]?.requestId !== requestId) return;
+        this[slot] = undefined;
         resolve(false);
-      }, REWARDED_TOOL_ACCEPT_WAIT_MS);
+      }, timeoutMs);
     });
+  }
+
+  private waitForRewardedToolAccept(requestId: string): Promise<boolean> {
+    return this.waitForRewardedToolReply('accept', requestId, REWARDED_TOOL_ACCEPT_WAIT_MS);
+  }
+
+  private async recoverRewardedToolAccept(requestId: string): Promise<boolean> {
+    const client = this.session?.online?.client;
+    if (!client || !this.rewardedToolOffer.owns(requestId)) return false;
+    if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    for (let attempt = 0; attempt < REWARDED_TOOL_RECOVERY_ATTEMPTS; attempt += 1) {
+      if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+      if (!this.rewardedToolOffer.owns(requestId)) return false;
+      client.send({ type: 'rewarded_tool', action: 'accept', requestId });
+      const accepted = await this.waitForRewardedToolAccept(requestId);
+      if (accepted || this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    }
+    if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    client.send({ type: 'rewarded_tool', action: 'cancel', requestId });
+    await new Promise((resolve) => window.setTimeout(resolve, REWARDED_TOOL_ACCEPT_WAIT_MS));
+    if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    if (this.rewardedToolOffer.owns(requestId)) {
+      client.send({ type: 'rewarded_tool', action: 'cancel', requestId });
+      this.finishRewardedToolSession(requestId);
+    }
+    return false;
   }
 
   private async acceptRewardedToolOffer(): Promise<void> {
@@ -8824,13 +8898,45 @@ export class Game {
     }
     client.send({ type: 'rewarded_tool', action: 'accept', requestId });
     const accepted = await this.waitForRewardedToolAccept(requestId);
-    if (!accepted) {
-      this.rewardedToolOffer.rejectAccept(requestId, this.rewardedToolOffer.remainingMs(this.serverNow()) <= 0);
+    const confirmed = accepted || this.rewardedToolOffer.acceptedRequestId === requestId
+      ? this.rewardedToolOffer.confirmAccept(requestId) || this.rewardedToolOffer.acceptedRequestId === requestId
+      : await this.recoverRewardedToolAccept(requestId);
+    if (!confirmed) {
+      if (this.rewardedToolOffer.acceptingRequestId === requestId) {
+        this.rewardedToolOffer.rejectAccept(requestId, this.rewardedToolOffer.remainingMs(this.serverNow()) <= 0);
+      }
       return;
     }
-    if (!this.rewardedToolOffer.confirmAccept(requestId)) return;
+    if (!this.rewardedToolOffer.confirmAccept(requestId) && this.rewardedToolOffer.acceptedRequestId !== requestId) return;
     this.ui.hideRewardedToolOffer();
     await this.watchRewardedTool(requestId);
+  }
+
+  private rewardedToolClaimRecovery = false;
+
+  private async claimRewardedToolWithRecovery(requestId: string): Promise<void> {
+    const client = this.session?.online?.client;
+    if (!client || this.rewardedToolClaimRecovery) return;
+    this.rewardedToolClaimRecovery = true;
+    this.rewardedToolOffer.beginClaimRecovery(requestId);
+    if (this.rewardedToolClaimDeadline <= 0) {
+      this.rewardedToolClaimDeadline = this.serverNow() + REWARDED_TOOL_CLAIM_TTL_MS;
+    }
+    for (let attempt = 0; attempt <= REWARDED_TOOL_RECOVERY_ATTEMPTS; attempt += 1) {
+      if (!this.rewardedToolOffer.owns(requestId) && this.rewardedToolOffer.claimedRequestId !== requestId) {
+        this.rewardedToolClaimRecovery = false;
+        return;
+      }
+      client.send({ type: 'rewarded_tool', action: 'claim', requestId });
+      const settled = await this.waitForRewardedToolReply('claim', requestId, REWARDED_TOOL_CLAIM_WAIT_MS);
+      if (settled || !this.rewardedToolOffer.owns(requestId)) {
+        this.rewardedToolClaimRecovery = false;
+        return;
+      }
+    }
+    this.rewardedToolOffer.releaseClaimHold(requestId);
+    this.rewardedToolClaimRetryAt = Date.now() + REWARDED_TOOL_CLAIM_WAIT_MS;
+    this.rewardedToolClaimRecovery = false;
   }
 
   private async watchRewardedTool(requestId: string): Promise<void> {
@@ -8849,8 +8955,9 @@ export class Game {
     if (result.status === 'rewarded') rewarded.noteRewarded();
     rewarded.noteClosed();
     if (rewarded.takeGrant() && this.rewardedToolOffer.takeClaim(requestId)) {
-      this.session?.online?.client.send({ type: 'rewarded_tool', action: 'claim', requestId });
       this.interstitial.markRewardedClosed(Date.now());
+      this.rewardedToolClaimDeadline = this.serverNow() + REWARDED_TOOL_CLAIM_TTL_MS;
+      await this.claimRewardedToolWithRecovery(requestId);
       return;
     }
     this.session?.online?.client.send({ type: 'rewarded_tool', action: 'cancel', requestId });

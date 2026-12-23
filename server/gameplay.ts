@@ -653,9 +653,9 @@ export class ServerGameplay {
     };
   }
 
-  collectFor(player: GameplayPlayer): void {
-    if (player.survival.dead || player.gamemode === 'spectator') return;
-    this.drops.collectNearby(player.controller.position, (stack, entity) => {
+  collectFor(player: GameplayPlayer): number {
+    if (player.survival.dead || player.gamemode === 'spectator') return 0;
+    return this.drops.collectNearby(player.controller.position, (stack, entity) => {
       const event = this.events.createItemPickup(player.id, entity.id, stack.itemId, stack.count);
       this.events.emit('itemPickup', event);
       if (event.cancelled) return 0;

@@ -399,6 +399,186 @@ describe('rewarded golden tool offer client', () => {
     expect(client.takeClaim('req-late-2')).toBe(true);
   });
 
+  it('keeps interstitial blocked while accepting or claiming and releases it after timeout recovery', () => {
+    const client = new RewardedToolOfferClient();
+    const scheduler = new InterstitialScheduler();
+    scheduler.noteActive(INTERSTITIAL_INTERVAL_MS, true);
+    const canShow = () => scheduler.canShow(20, {
+      playing: true,
+      combatTagged: false,
+      dead: false,
+      respawning: false,
+      loading: false,
+      adOpen: false,
+      critical: false,
+      afk: false,
+      offerOpen: client.holdsInterstitial(),
+    });
+
+    client.receiveOffer({
+      requestId: 'req-hold-1',
+      itemId: 'golden_axe',
+      expiresAt: 70_000,
+      serverNow: 10_000,
+    });
+    expect(canShow()).toBe(false);
+    expect(client.beginAccept()).toBe('req-hold-1');
+    expect(client.holdsInterstitial()).toBe(true);
+    expect(canShow()).toBe(false);
+    expect(client.confirmAccept('req-hold-1')).toBe(true);
+    expect(canShow()).toBe(false);
+    expect(client.takeClaim('req-hold-1')).toBe(true);
+    expect(client.claimingRequestId).toBe('req-hold-1');
+    expect(canShow()).toBe(false);
+    expect(client.finishClaim('req-hold-1')).toBe(true);
+    expect(client.holdsInterstitial()).toBe(false);
+    expect(canShow()).toBe(true);
+
+    client.receiveOffer({
+      requestId: 'req-hold-2',
+      itemId: 'golden_sword',
+      expiresAt: 90_000,
+      serverNow: 30_000,
+    });
+    expect(client.beginAccept()).toBe('req-hold-2');
+    client.close('req-hold-2');
+    expect(client.holdsInterstitial()).toBe(false);
+    expect(canShow()).toBe(true);
+    expect(client.confirmAccept('req-hold-1')).toBe(false);
+    expect(client.finishClaim('req-hold-1')).toBe(false);
+
+    client.receiveOffer({
+      requestId: 'req-hold-3',
+      itemId: 'golden_hoe',
+      expiresAt: 95_000,
+      serverNow: 40_000,
+    });
+    expect(client.resumeAccepted('req-hold-3')).toBe(true);
+    expect(client.acceptedRequestId).toBe('req-hold-3');
+    expect(client.holdsInterstitial()).toBe(true);
+    expect(client.takeClaim('req-hold-3')).toBe(true);
+    expect(client.finishClaim('req-hold-old')).toBe(false);
+    expect(client.offer?.requestId).toBe('req-hold-3');
+    expect(client.finishClaim('req-hold-3')).toBe(true);
+    expect(canShow()).toBe(true);
+  });
+
+  it('releases interstitial after a successful claim, cancel, timeout close and disconnect', () => {
+    const client = new RewardedToolOfferClient();
+    const scheduler = new InterstitialScheduler();
+    scheduler.noteActive(INTERSTITIAL_INTERVAL_MS, true);
+    const canShow = () => scheduler.canShow(20, {
+      playing: true,
+      combatTagged: false,
+      dead: false,
+      respawning: false,
+      loading: false,
+      adOpen: false,
+      critical: false,
+      afk: false,
+      offerOpen: client.holdsInterstitial(),
+    });
+
+    client.receiveOffer({
+      requestId: 'req-ok-claim',
+      itemId: 'golden_axe',
+      expiresAt: 70_000,
+      serverNow: 10_000,
+    });
+    expect(client.beginAccept()).toBe('req-ok-claim');
+    expect(client.confirmAccept('req-ok-claim')).toBe(true);
+    expect(client.takeClaim('req-ok-claim')).toBe(true);
+    expect(canShow()).toBe(false);
+    expect(client.finishClaim('req-ok-claim')).toBe(true);
+    expect(client.holdsInterstitial()).toBe(false);
+    expect(canShow()).toBe(true);
+
+    client.receiveOffer({
+      requestId: 'req-cancel',
+      itemId: 'golden_sword',
+      expiresAt: 80_000,
+      serverNow: 20_000,
+    });
+    expect(canShow()).toBe(false);
+    client.close('req-cancel');
+    expect(client.holdsInterstitial()).toBe(false);
+    expect(canShow()).toBe(true);
+    expect(client.confirmAccept('req-cancel')).toBe(false);
+
+    client.receiveOffer({
+      requestId: 'req-timeout',
+      itemId: 'golden_hoe',
+      expiresAt: 90_000,
+      serverNow: 30_000,
+    });
+    expect(client.beginAccept()).toBe('req-timeout');
+    expect(canShow()).toBe(false);
+    client.close('req-timeout');
+    expect(client.holdsInterstitial()).toBe(false);
+    expect(canShow()).toBe(true);
+    expect(client.confirmAccept('req-timeout')).toBe(false);
+    expect(client.resumeAccepted('req-timeout')).toBe(false);
+
+    client.receiveOffer({
+      requestId: 'req-disconnect',
+      itemId: 'golden_pickaxe',
+      expiresAt: 95_000,
+      serverNow: 40_000,
+    });
+    expect(client.beginAccept()).toBe('req-disconnect');
+    expect(client.confirmAccept('req-disconnect')).toBe(true);
+    expect(client.takeClaim('req-disconnect')).toBe(true);
+    client.close();
+    expect(client.holdsInterstitial()).toBe(false);
+    expect(canShow()).toBe(true);
+    expect(client.finishClaim('req-disconnect')).toBe(false);
+  });
+
+  it('keeps claim recovery without blocking interstitial forever and ignores a late old reply', () => {
+    const client = new RewardedToolOfferClient();
+    const scheduler = new InterstitialScheduler();
+    scheduler.noteActive(INTERSTITIAL_INTERVAL_MS, true);
+    const canShow = () => scheduler.canShow(20, {
+      playing: true,
+      combatTagged: false,
+      dead: false,
+      respawning: false,
+      loading: false,
+      adOpen: false,
+      critical: false,
+      afk: false,
+      offerOpen: client.holdsInterstitial(),
+    });
+
+    client.receiveOffer({
+      requestId: 'req-lost-claim',
+      itemId: 'golden_axe',
+      expiresAt: 70_000,
+      serverNow: 10_000,
+    });
+    expect(client.beginAccept()).toBe('req-lost-claim');
+    expect(client.confirmAccept('req-lost-claim')).toBe(true);
+    expect(client.takeClaim('req-lost-claim')).toBe(true);
+    expect(canShow()).toBe(false);
+    expect(client.releaseClaimHold('req-lost-claim')).toBe(true);
+    expect(client.claimingRequestId).toBe('req-lost-claim');
+    expect(client.holdsInterstitial()).toBe(false);
+    expect(canShow()).toBe(true);
+    expect(client.finishClaim('req-lost-claim')).toBe(true);
+    expect(canShow()).toBe(true);
+
+    client.receiveOffer({
+      requestId: 'req-lost-next',
+      itemId: 'golden_sword',
+      expiresAt: 90_000,
+      serverNow: 30_000,
+    });
+    expect(client.finishClaim('req-lost-claim')).toBe(false);
+    expect(client.confirmAccept('req-lost-claim')).toBe(false);
+    expect(client.offer?.requestId).toBe('req-lost-next');
+    expect(canShow()).toBe(false);
+  });
+
   it('picks only the five registered gold tools', () => {
     const seen = new Set<string>();
     for (let i = 0; i < 5; i += 1) seen.add(pickGoldenToolItemId(() => i / 5));

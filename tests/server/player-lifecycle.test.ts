@@ -17,6 +17,7 @@ import {
 import { parseClientMessage } from '../../shared/protocol';
 import { PVP_DURATION_MS, TELEPORT_PVP_MESSAGE } from '../../shared/playerRules';
 import { ItemId } from '../../src/items';
+import { createItemStack } from '../../src/inventory';
 import { PLAYER_EYE_HEIGHT } from '../../src/core/constants';
 import { BlockId } from '../../src/blocks';
 import { lightNetherPortal } from '../../src/world/netherPortal';
@@ -500,6 +501,104 @@ describe('player lifecycle server behavior', () => {
     expect(ada.player.afk).toBe(false);
   });
 
+  it('clears AFK only after a successful pickup', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    ada.player.inventory.clear();
+    const mark = () => {
+      ada.player.lastActivityAt = ctx.now();
+      ctx.advance(AFK_AFTER_MS);
+      ctx.world.tick();
+      expect(ada.player.afk).toBe(true);
+      return ada.player.lastActivityAt;
+    };
+
+    let before = mark();
+    ctx.world.pickup(ada.player);
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    fillInventory(ada.player);
+    const fullCount = ada.player.inventory.count('cobblestone');
+    before = mark();
+    ctx.world.gameplay.drops.spawn(createItemStack('cobblestone', 2), ada.player.controller.position, { pickupDelaySeconds: 0 });
+    ctx.world.pickup(ada.player);
+    expect(ada.player.inventory.count('cobblestone')).toBe(fullCount);
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    ada.player.inventory.clear();
+    const stopCancel = ctx.world.events.on('itemPickup', (event) => event.cancel());
+    before = mark();
+    ctx.world.gameplay.drops.spawn(createItemStack('dirt', 2), ada.player.controller.position, { pickupDelaySeconds: 0 });
+    ctx.world.pickup(ada.player);
+    expect(ada.player.inventory.count('dirt')).toBe(0);
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+    stopCancel();
+    for (const drop of [...ctx.world.gameplay.drops.entities]) ctx.world.gameplay.drops.remove(drop.id);
+
+    before = mark();
+    ctx.world.gameplay.drops.spawn(createItemStack('dirt', 2), ada.player.controller.position, { pickupDelaySeconds: 0 });
+    ctx.world.pickup(ada.player);
+    expect(ada.player.inventory.count('dirt')).toBe(2);
+    expect(ada.player.afk).toBe(false);
+
+    ada.player.inventory.clear();
+    for (let slot = 0; slot < ada.player.inventory.slots.length; slot += 1) {
+      ada.player.inventory.setSlot(slot, createItemStack('cobblestone', 64));
+    }
+    ada.player.inventory.setSlot(0, createItemStack('dirt', 63));
+    before = mark();
+    ctx.world.gameplay.drops.spawn(createItemStack('dirt', 4), ada.player.controller.position, { pickupDelaySeconds: 0 });
+    ctx.world.pickup(ada.player);
+    expect(ada.player.inventory.count('dirt')).toBe(64);
+    expect(ada.player.afk).toBe(false);
+  });
+
+  it('clears AFK only after a successful clan action', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    const mark = () => {
+      ada.player.lastActivityAt = ctx.now();
+      ctx.advance(AFK_AFTER_MS);
+      ctx.world.tick();
+      expect(ada.player.afk).toBe(true);
+      return ada.player.lastActivityAt;
+    };
+
+    ctx.world.openClan(ada.player.id, 'ranking');
+    let before = mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'refresh' });
+    expect(ada.player.afk).toBe(false);
+
+    before = mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'confirm_create' });
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+
+    ctx.world.permissions.removeRolePermission('default', 'clan.create');
+    before = mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'set_name', name: 'Nope' });
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+    ctx.world.permissions.addRolePermission('default', 'clan.create');
+
+    const original = ctx.world.clan.handleAction.bind(ctx.world.clan);
+    ctx.world.clan.handleAction = () => Promise.reject(new Error('clan backend down'));
+    before = mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'refresh' });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(ada.player.afk).toBe(true);
+    expect(ada.player.lastActivityAt).toBe(before);
+    ctx.world.clan.handleAction = original;
+
+    before = mark();
+    ctx.world.handleClanAction(ada.player, { type: 'clan_action', action: 'close' });
+    expect(ada.player.afk).toBe(false);
+  });
+
   it('issues one server-random gold tool after 10 minutes of active play', async () => {
     const ctx = await boot();
     const ada = join(ctx.world, 'Ada');
@@ -562,8 +661,16 @@ describe('player lifecycle server behavior', () => {
 
     ctx.world.handleRewardedTool(ada.player, 'accept', offer.requestId);
     expect(ada.player.pendingRewardedToolOffer?.state).toBe('accepted');
+    const claimExpiresAt = ada.player.pendingRewardedToolOffer?.claimExpiresAt;
+    ctx.advance(1_000);
     ctx.world.handleRewardedTool(ada.player, 'accept', offer.requestId);
-    expect(ada.sink.payloads.some((payload) => (payload as { reason?: string }).reason === 'already_accepted')).toBe(true);
+    expect(ada.player.pendingRewardedToolOffer?.state).toBe('accepted');
+    expect(ada.player.pendingRewardedToolOffer?.claimExpiresAt).toBe(claimExpiresAt);
+    expect(ada.sink.payloads.filter((payload) => (
+      (payload as { type?: string; action?: string; ok?: boolean }).type === 'rewarded_tool'
+      && (payload as { action?: string }).action === 'accept'
+      && (payload as { ok?: boolean }).ok === true
+    )).length).toBeGreaterThanOrEqual(2);
 
     ctx.advance(REWARDED_TOOL_OFFER_ACCEPT_MS + 1);
     ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
@@ -666,6 +773,97 @@ describe('player lifecycle server behavior', () => {
     expect(countGoldenTools(resumed.player)).toBe(1);
     ctx.world.handleRewardedTool(resumed.player, 'claim', next.requestId);
     expect(countGoldenTools(resumed.player)).toBe(1);
+  });
+
+  it('replays an accepted offer, recovers a lost claim reply, and never grants twice', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    ada.player.inventory.clear();
+    await advanceActive(ctx, ada.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    const offer = ada.player.pendingRewardedToolOffer!;
+    ctx.advance(REWARDED_TOOL_OFFER_ACCEPT_MS - 1_000);
+    ctx.world.handleRewardedTool(ada.player, 'accept', offer.requestId);
+    expect(ada.player.pendingRewardedToolOffer?.state).toBe('accepted');
+
+    ada.sink.payloads.length = 0;
+    ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
+    expect(countGoldenTools(ada.player)).toBe(1);
+    expect(ada.player.rewardedToolGrantItems.get(offer.requestId)).toBe(offer.itemId);
+
+    ada.sink.payloads.length = 0;
+    ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
+    expect(countGoldenTools(ada.player)).toBe(1);
+    expect(ada.sink.payloads.some((payload) => (
+      (payload as { type?: string; action?: string; ok?: boolean; itemId?: string; reason?: string }).type === 'rewarded_tool'
+      && (payload as { action?: string }).action === 'claim'
+      && (payload as { ok?: boolean }).ok === true
+      && (payload as { itemId?: string }).itemId === offer.itemId
+      && (payload as { reason?: string }).reason === 'already_claimed'
+    ))).toBe(true);
+
+    ctx.world.handleRewardedTool(ada.player, 'cancel', offer.requestId);
+    expect(countGoldenTools(ada.player)).toBe(1);
+
+    const token = ada.player.sessionToken;
+    ctx.world.disconnect(ada.player.id, true, ada.player.connectionId, 'connection_lost');
+    const resumeSink = new MemorySink();
+    const resumed = ctx.world.join({ sink: resumeSink, sessionToken: token, name: 'Ada' });
+    if ('error' in resumed) throw new Error(resumed.error);
+    ctx.world.handleRewardedTool(resumed.player, 'claim', offer.requestId);
+    expect(countGoldenTools(resumed.player)).toBe(1);
+
+    resumed.player.rewardedToolOfferActiveMs = REWARDED_TOOL_OFFER_INTERVAL_MS;
+    ctx.world.tick();
+    const next = resumed.player.pendingRewardedToolOffer!;
+    ctx.world.handleRewardedTool(resumed.player, 'accept', next.requestId);
+    ctx.world.disconnect(resumed.player.id, true, resumed.player.connectionId, 'connection_lost');
+    const againSink = new MemorySink();
+    const again = ctx.world.join({ sink: againSink, sessionToken: token, name: 'Ada' });
+    if ('error' in again) throw new Error(again.error);
+    expect(againSink.payloads.some((payload) => (
+      (payload as { type?: string; action?: string; ok?: boolean; requestId?: string }).type === 'rewarded_tool'
+      && (payload as { action?: string }).action === 'accept'
+      && (payload as { ok?: boolean }).ok === true
+      && (payload as { requestId?: string }).requestId === next.requestId
+    ))).toBe(true);
+    ctx.world.handleRewardedTool(again.player, 'cancel', offer.requestId);
+    expect(again.player.pendingRewardedToolOffer?.requestId).toBe(next.requestId);
+    ctx.world.handleRewardedTool(again.player, 'claim', next.requestId);
+    expect(countGoldenTools(again.player)).toBe(2);
+  });
+
+  it('rejects a claim before accept, cancels an accepted offer, and ignores a stale cancel after a newer offer', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    ada.player.inventory.clear();
+    await advanceActive(ctx, ada.player, REWARDED_TOOL_OFFER_INTERVAL_MS);
+    const offer = ada.player.pendingRewardedToolOffer!;
+
+    ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
+    expect(countGoldenTools(ada.player)).toBe(0);
+    ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
+    expect(countGoldenTools(ada.player)).toBe(0);
+    expect(ada.player.pendingRewardedToolOffer?.state).toBe('offered');
+
+    ctx.world.handleRewardedTool(ada.player, 'accept', offer.requestId);
+    expect(ada.player.pendingRewardedToolOffer?.state).toBe('accepted');
+    ctx.world.handleRewardedTool(ada.player, 'cancel', offer.requestId);
+    expect(ada.player.pendingRewardedToolOffer).toBeUndefined();
+    ctx.world.handleRewardedTool(ada.player, 'claim', offer.requestId);
+    expect(countGoldenTools(ada.player)).toBe(0);
+
+    ada.player.rewardedToolOfferActiveMs = REWARDED_TOOL_OFFER_INTERVAL_MS;
+    ctx.world.tick();
+    const next = ada.player.pendingRewardedToolOffer!;
+    expect(next.requestId).not.toBe(offer.requestId);
+    ctx.world.handleRewardedTool(ada.player, 'cancel', offer.requestId);
+    expect(ada.player.pendingRewardedToolOffer?.requestId).toBe(next.requestId);
+    ctx.world.handleRewardedTool(ada.player, 'accept', next.requestId);
+    ctx.world.disconnect(ada.player.id, true, ada.player.connectionId, 'connection_lost');
+    ctx.world.handleRewardedTool(ada.player, 'accept', next.requestId);
+    expect(countGoldenTools(ada.player)).toBe(0);
+    ctx.world.handleRewardedTool(ada.player, 'claim', next.requestId);
+    expect(countGoldenTools(ada.player)).toBe(0);
   });
 
   it('loads legacy rewardedPickaxeReceipts and does not accept an expired offer after reconnect', async () => {

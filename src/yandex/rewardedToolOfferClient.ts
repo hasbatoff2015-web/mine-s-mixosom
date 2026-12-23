@@ -25,6 +25,8 @@ export class RewardedToolOfferClient {
   acceptingRequestId?: string;
   acceptedRequestId?: string;
   claimedRequestId?: string;
+  claimingRequestId?: string;
+  claimHoldReleased = false;
   hiddenUntilEligible = false;
 
   receiveOffer(offer: RewardedToolOfferView): boolean {
@@ -39,6 +41,9 @@ export class RewardedToolOfferClient {
     }
     if (this.acceptedRequestId && this.acceptedRequestId !== offer.requestId) {
       this.acceptedRequestId = undefined;
+    }
+    if (this.claimingRequestId && this.claimingRequestId !== offer.requestId) {
+      this.claimingRequestId = undefined;
     }
     return true;
   }
@@ -74,7 +79,19 @@ export class RewardedToolOfferClient {
 
   confirmAccept(requestId: string): boolean {
     if (!this.offer || this.offer.requestId !== requestId) return false;
+    if (this.acceptedRequestId === requestId) {
+      this.acceptingRequestId = undefined;
+      return true;
+    }
     if (this.acceptingRequestId !== requestId) return false;
+    this.acceptedRequestId = requestId;
+    this.acceptingRequestId = undefined;
+    return true;
+  }
+
+  resumeAccepted(requestId: string): boolean {
+    if (!this.offer || this.offer.requestId !== requestId) return false;
+    if (this.claimingRequestId === requestId || this.claimedRequestId === requestId) return false;
     this.acceptedRequestId = requestId;
     this.acceptingRequestId = undefined;
     return true;
@@ -94,28 +111,59 @@ export class RewardedToolOfferClient {
   takeClaim(requestId: string): boolean {
     if (!this.noteRewarded(requestId)) return false;
     this.claimedRequestId = requestId;
+    this.claimingRequestId = requestId;
+    this.claimHoldReleased = false;
+    return true;
+  }
+
+  beginClaimRecovery(requestId: string): boolean {
+    if (!this.owns(requestId) && this.claimedRequestId !== requestId) return false;
+    this.claimingRequestId = requestId;
+    return true;
+  }
+
+  releaseClaimHold(requestId: string): boolean {
+    if (this.claimingRequestId !== requestId && this.claimedRequestId !== requestId) return false;
+    this.claimHoldReleased = true;
     return true;
   }
 
   finishClaim(requestId: string): boolean {
-    if (!this.owns(requestId)) return false;
+    if (!this.owns(requestId) && this.claimedRequestId !== requestId && this.claimingRequestId !== requestId) {
+      return false;
+    }
     this.close(requestId);
     return true;
   }
 
   close(requestId?: string): void {
-    if (requestId && !this.owns(requestId) && this.offer?.requestId !== requestId) return;
+    if (requestId && !this.owns(requestId) && this.offer?.requestId !== requestId
+      && this.claimedRequestId !== requestId && this.claimingRequestId !== requestId) {
+      return;
+    }
     if (requestId && this.offer && this.offer.requestId !== requestId) return;
     if (!requestId || this.offer?.requestId === requestId) this.offer = undefined;
     this.hiddenUntilEligible = false;
     if (!requestId || this.acceptingRequestId === requestId) this.acceptingRequestId = undefined;
     if (!requestId || this.acceptedRequestId === requestId) this.acceptedRequestId = undefined;
+    if (!requestId || this.claimingRequestId === requestId) this.claimingRequestId = undefined;
+    if (!requestId || this.claimedRequestId === requestId) this.claimedRequestId = undefined;
+    if (!requestId || this.claimingRequestId === undefined) this.claimHoldReleased = false;
   }
 
   owns(requestId: string): boolean {
     return this.offer?.requestId === requestId
       || this.acceptingRequestId === requestId
-      || this.acceptedRequestId === requestId;
+      || this.acceptedRequestId === requestId
+      || this.claimingRequestId === requestId;
+  }
+
+  holdsInterstitial(): boolean {
+    if (this.claimingRequestId && this.claimHoldReleased) return false;
+    return this.offer !== undefined
+      || this.acceptingRequestId !== undefined
+      || this.acceptedRequestId !== undefined
+      || this.claimingRequestId !== undefined;
   }
 
   countdownLabel(serverNow: number): string {
@@ -127,6 +175,8 @@ export class RewardedToolOfferClient {
   }
 
   private isBusy(requestId: string): boolean {
-    return this.acceptingRequestId === requestId || this.acceptedRequestId === requestId;
+    return this.acceptingRequestId === requestId
+      || this.acceptedRequestId === requestId
+      || this.claimingRequestId === requestId;
   }
 }

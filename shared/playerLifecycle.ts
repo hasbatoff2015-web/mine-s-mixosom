@@ -14,6 +14,10 @@ export const REWARDED_TOOL_OFFER_ACCEPT_MS = 60_000;
 export const AD_CALLBACK_TIMEOUT_MS = 90_000;
 /** Client wait for the server accept reply. Local offer expiry cannot cancel during this wait. */
 export const REWARDED_TOOL_ACCEPT_WAIT_MS = 5_000;
+/** Client wait for a claim reply before retrying the same requestId. */
+export const REWARDED_TOOL_CLAIM_WAIT_MS = 5_000;
+/** Bounded accept/claim recovery attempts. Does not extend the server TTL. */
+export const REWARDED_TOOL_RECOVERY_ATTEMPTS = 2;
 /** Accepted rewarded-ad request TTL. Longer than the 90 s SDK callback timeout. */
 export const REWARDED_TOOL_CLAIM_TTL_MS = 120_000;
 export const REWARDED_TOOL_RECEIPT_LIMIT = 32;

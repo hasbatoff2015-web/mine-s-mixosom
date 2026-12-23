@@ -82,6 +82,8 @@ export interface SerializedPersistedPlayer {
   readonly settlementReceipts?: readonly string[];
   /** One rewarded golden-tool grant per requestId. Missing on old saves means none. */
   readonly rewardedToolReceipts?: readonly string[];
+  /** Granted itemId per requestId. Missing on old saves; retry then reports already_claimed without a second grant. */
+  readonly rewardedToolGrantItems?: Readonly<Record<string, string>>;
   /** Legacy pickaxe-only receipts. Loaded into `rewardedToolReceipts` and rewritten on save. */
   readonly rewardedPickaxeReceipts?: readonly string[];
   /** Active-play milliseconds toward the next golden-tool offer. Missing on old saves means 0. */

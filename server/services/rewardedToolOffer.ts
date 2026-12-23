@@ -30,6 +30,7 @@ export interface RewardedToolOfferPlayer {
   rewardedToolOfferClockAt: number;
   pendingRewardedToolOffer?: PendingRewardedToolOffer;
   rewardedToolReceipts: Set<string>;
+  rewardedToolGrantItems: Map<string, GoldenToolItemId>;
 }
 
 export function expirePendingOffer(player: RewardedToolOfferPlayer, now: number): PendingRewardedToolOffer | undefined {
@@ -128,7 +129,13 @@ export function acceptRewardedToolOffer(
   if (!pending) return { ok: false, reason: 'missing_offer' };
   if (pending.requestId !== requestId) return { ok: false, reason: 'mismatch' };
   if (player.rewardedToolReceipts.has(requestId)) return { ok: false, reason: 'already_claimed' };
-  if (pending.state === 'accepted') return { ok: false, reason: 'already_accepted' };
+  if (pending.state === 'accepted') {
+    if (pending.claimExpiresAt !== undefined && now >= pending.claimExpiresAt) {
+      player.pendingRewardedToolOffer = undefined;
+      return { ok: false, reason: 'expired' };
+    }
+    return { ok: true, offer: pending };
+  }
   if (pending.state !== 'offered' || now >= pending.expiresAt) return { ok: false, reason: 'expired' };
   pending.state = 'accepted';
   pending.acceptedAt = now;
@@ -140,10 +147,16 @@ export function claimRewardedToolOffer(
   player: RewardedToolOfferPlayer,
   requestId: string,
   now: number,
-): { ok: true; itemId: GoldenToolItemId } | { ok: false; reason: string } {
+): { ok: true; itemId: GoldenToolItemId; alreadyGranted: boolean } | { ok: false; reason: string } {
   expirePendingOffer(player, now);
   if (!player.connected) return { ok: false, reason: 'disconnected' };
-  if (player.rewardedToolReceipts.has(requestId)) return { ok: false, reason: 'already_claimed' };
+  if (player.rewardedToolReceipts.has(requestId)) {
+    const granted = player.rewardedToolGrantItems.get(requestId);
+    if (granted && isGoldenToolItemId(granted)) {
+      return { ok: true, itemId: granted, alreadyGranted: true };
+    }
+    return { ok: false, reason: 'already_claimed' };
+  }
   const pending = player.pendingRewardedToolOffer;
   if (!pending) return { ok: false, reason: 'missing_offer' };
   if (pending.requestId !== requestId) return { ok: false, reason: 'mismatch' };
@@ -155,7 +168,21 @@ export function claimRewardedToolOffer(
   if (!isGoldenToolItemId(pending.itemId) || !(GOLDEN_TOOL_ITEM_IDS as readonly string[]).includes(pending.itemId)) {
     return { ok: false, reason: 'invalid_item' };
   }
-  return { ok: true, itemId: pending.itemId };
+  return { ok: true, itemId: pending.itemId, alreadyGranted: false };
+}
+
+export function rememberRewardedToolGrant(
+  player: RewardedToolOfferPlayer,
+  requestId: string,
+  itemId: GoldenToolItemId,
+): void {
+  rememberRewardedToolReceipt(player.rewardedToolReceipts, requestId);
+  player.rewardedToolGrantItems.set(requestId, itemId);
+  while (player.rewardedToolGrantItems.size > REWARDED_TOOL_RECEIPT_LIMIT) {
+    const oldest = player.rewardedToolGrantItems.keys().next().value;
+    if (oldest === undefined) break;
+    player.rewardedToolGrantItems.delete(oldest);
+  }
 }
 
 export function cancelRewardedToolOffer(
@@ -164,6 +191,7 @@ export function cancelRewardedToolOffer(
   now: number,
 ): boolean {
   expirePendingOffer(player, now);
+  if (player.rewardedToolReceipts.has(requestId)) return false;
   const pending = player.pendingRewardedToolOffer;
   if (!pending || pending.requestId !== requestId) return false;
   player.pendingRewardedToolOffer = undefined;

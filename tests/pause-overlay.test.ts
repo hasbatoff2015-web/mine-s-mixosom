@@ -112,9 +112,13 @@ describe('rewarded golden tool offer HUD and ad pause', () => {
     expect(watchFn).toContain('this.pauseForPlatform()');
     expect(watchFn).toContain('showRewardedVideo');
     expect(watchFn).toContain('this.resumeFromPlatform()');
-    expect(watchFn).toContain("action: 'claim'");
+    expect(watchFn).toContain('claimRewardedToolWithRecovery');
     expect(watchFn).toContain('markRewardedClosed');
-    expect(GAME).toContain('offerOpen: this.ui.isRewardedToolOfferVisible() || this.rewardedToolOffer.offer !== undefined');
+    expect(GAME).toContain('recoverRewardedToolAccept');
+    expect(GAME).toContain("action: 'claim'");
+    expect(GAME).toContain('releaseClaimHold');
+    expect(GAME).toContain('REWARDED_TOOL_CLAIM_TTL_MS');
+    expect(GAME).toContain('offerOpen: this.ui.isRewardedToolOfferVisible() || this.rewardedToolOffer.holdsInterstitial()');
     expect(GAME).toContain('this.serverTimeOffsetMs = message.serverNow - Date.now()');
     expect(GAME).toContain('this.rewardedToolOffer.countdownLabel(serverNow)');
   });

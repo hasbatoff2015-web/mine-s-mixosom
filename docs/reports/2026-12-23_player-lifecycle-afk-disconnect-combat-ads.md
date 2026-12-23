@@ -8,6 +8,8 @@
 
 Следующий follow-up закрывает оставшиеся AFK-дыры после отказа, восстанавливает клиент после неудачного claim и убирает гонку принятия на последних секундах.
 
+Третий follow-up закрывает пустой pickup, отказ клана и рассинхрон accept/claim после потери ответа.
+
 ## Result
 
 Реализовано на ветке `cursor/player-lifecycle-afk-disconnect-combat-ads-e278` от `main` `ace9eaefb5fcf2c324654ddbd27a1fc0928987a9`. Ручной двухклиентный QA и настоящий ролик в черновике Яндекса не запускались.
@@ -58,6 +60,14 @@ Rewarded safety follow-up ранее отключил выдачу `golden_picka
 - Клиент входит в `accepting` до ответа сервера и не шлёт `cancel` из-за локального таймера.
 - TTL принятого claim увеличен до 120 секунд. SDK timeout остаётся 90 секунд.
 
+Третий follow-up:
+
+- `pickup` снимает AFK только если `collectFor` принял хотя бы один предмет. Пустой подбор, полный инвентарь и отмена `itemPickup` таймер не трогают. Частичный подбор считается успехом. Автосбор в tick не менялся.
+- `handleClanAction` снимает AFK только при `lastActionOk`. Отказ прав, бизнес-отказ и отклонённый Promise таймер не сбрасывают. Успешное закрытие клана остаётся активностью.
+- Потерянный accept повторяется тем же `requestId`. Повторный accept уже принятого предложения не продлевает TTL. Если подтверждения нет, клиент отменяет тот же id.
+- Потерянный claim повторяется тем же `requestId`. Повтор после выдачи возвращает `already_claimed` и тот же `itemId` без второго стака. Cancel после выдачи предмет не откатывает.
+- После reconnect сервер повторно подтверждает accepted offer. Interstitial держится на `accepting`, claim и открытой карточке. Если claim-ответ так и не пришёл, после ограниченных повторов interstitial освобождается, а клиент продолжает claim того же `requestId` до окончательного ответа или claim TTL.
+
 ## Changed files
 
 Основные слои: `shared/playerLifecycle.ts`, `shared/protocol.ts`, `server/AnarchyServer.ts`, `server/WorldInstance.ts`, `server/services/playerActivity.ts`, `server/services/rewardedToolOffer.ts`, `src/core/Game.ts`, `src/ui/GameUI.ts`, `src/ui/rewardedToolOfferHud.ts`, `src/yandex/*`, persistence types/snapshot, tests, docs.
@@ -95,6 +105,13 @@ Rewarded safety follow-up ранее отключил выдачу `golden_picka
 - `npm run build`, `npm run check:size`: passed, production build 21.49 MiB
 - `npm test`: 7 failed / 4756 passed / 81 skipped. Пять падений совпали с актуальным `main` `ace9eaef`: `arrow-visual-cleanup`, `game-menu-gui` (нет PIL), `player-drop-distance`, `player-main-integration`, `ui-main-integration`. `cosmetic-pets` в полном прогоне упёрся в 5 с timeout и прошёл при изолированном повторе на ветке и на `main`. `release-deploy` упал без `dist/server` и прошёл после `build:admin` + `build:server`.
 
+Третий follow-up:
+
+- `npx vitest run tests/server/player-lifecycle.test.ts tests/server/player-lifecycle-protocol.test.ts tests/player-lifecycle.test.ts tests/pause-overlay.test.ts`: 4 files, 57 tests, passed
+- `npm run typecheck`, `npm run typecheck:client`, `npm run typecheck:server`, `npm run check:boundaries`: passed
+- `npm run build`, `npm run check:size`: passed, production build 21.49 MiB
+- `npm test`: 5 failed / 4766 passed / 81 skipped. Все пять падений совпали с актуальным `main` `ace9eaef` и повторились при изолированном запуске: `arrow-visual-cleanup`, `game-menu-gui` (нет PIL), `player-drop-distance`, `player-main-integration`, `ui-main-integration`. Первый полный прогон дополнительно уронил `urgent-block-mesh` и `release-deploy`; оба прошли при изолированном повторе на ветке, `urgent-block-mesh` также прошёл на `main`. `release-deploy` требует `dist/admin` и `dist/server`, которых нет после одного только `npm run build`.
+
 Ручной QA не запускался.
 
 ## Visual QA
@@ -111,7 +128,9 @@ Rewarded safety follow-up ранее отключил выдачу `golden_picka
 - Изменённый клиент может отправить `claim` после поддельного `onRewarded`. Сервер всё равно выдаёт только сохранённый `itemId` и только один раз на принятое предложение.
 - Rewarded и платные скины ограничивает клиентский selector. Серверный `setAppearance` принимает любой зарегистрированный `skinId`.
 - Реферальный AFK 5 минут не совпадает с мировым AFK 4 минуты.
-- Клиент не ставит отдельный timeout на claim-ответ: сессия закрывается окончательным серверным ответом или disconnect.
+- Если cancel после accept-timeout тоже потерян, сервер остаётся в `accepted` до claim TTL, а reconnect повторно подтверждает то же предложение.
+- Для старых receipt без `itemId` повторный claim отвечает `already_claimed` и не восстанавливает `itemId`.
+- Auction `set_amount` / `set_price` по-прежнему считают правку открытой сессии активностью.
 - Полный `npm test` на этой машине сохраняет пять падений, которые уже есть на актуальном `main`.
 
 ## Deferred

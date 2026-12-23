@@ -32,15 +32,17 @@ import {
   createRewardedToolOffer,
   expirePendingOffer,
   loadRewardedToolReceipts,
-  rememberRewardedToolReceipt,
+  rememberRewardedToolGrant,
   type PendingRewardedToolOffer,
 } from './services/rewardedToolOffer';
 import {
   AFK_KICK_MESSAGE,
   DISCONNECT_GRACE_MS,
   isAfk,
+  isGoldenToolItemId,
   shouldAfkKick,
   type DisconnectReason,
+  type GoldenToolItemId,
 } from '../shared/playerLifecycle';
 import { pvpAllowed } from './config';
 import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld, relocateStandingPoseInsidePlayableWorld } from '../src/world/worldBorder';
@@ -449,6 +451,7 @@ export class ServerPlayer implements GameplayPlayer {
   lastLookPitch = 0;
   readonly settlementReceipts = new Set<string>();
   readonly rewardedToolReceipts = new Set<string>();
+  readonly rewardedToolGrantItems = new Map<string, GoldenToolItemId>();
   rewardedToolOfferActiveMs = 0;
   rewardedToolOfferClockAt = 0;
   pendingRewardedToolOffer?: PendingRewardedToolOffer;
@@ -3745,7 +3748,7 @@ export class WorldInstance {
     const bannersBefore = JSON.stringify(this.clan.bannerSnapshot());
     const clanOutcome = this.clan.handleAction(player.id, message);
     const finishClan = (): void => {
-    this.notePlayerActivity(player);
+    if (this.clan.session(player.id).lastActionOk) this.notePlayerActivity(player);
     if (isClose) this.menuReturn.delete(player.id);
     const afterIds = new Set(this.clan.playerClan(player.id)?.memberIds ?? []);
     const notify = new Set<string>([...beforeIds, ...afterIds, player.id]);
@@ -3762,7 +3765,11 @@ export class WorldInstance {
     if (JSON.stringify(this.clan.bannerSnapshot()) !== bannersBefore) this.broadcastClanBanners();
     };
     if (isPromise(clanOutcome)) {
-      this.money.track?.(clanOutcome.then(finishClan, finishClan));
+      const work = clanOutcome.then(finishClan, () => {
+        this.clan.session(player.id).lastActionOk = false;
+        finishClan();
+      });
+      this.money.track?.(work);
       return;
     }
     finishClan();
@@ -6284,8 +6291,8 @@ export class WorldInstance {
 
   pickup(player: ServerPlayer): void {
     if (!player.connected || player.survival.dead) return;
-    this.gp(player).collectFor(player);
-    this.notePlayerActivity(player);
+    const accepted = this.gp(player).collectFor(player);
+    if (accepted > 0) this.notePlayerActivity(player);
     this.flushPlayerInventory(player);
   }
 
@@ -8863,6 +8870,14 @@ export class WorldInstance {
     for (const receipt of loadRewardedToolReceipts(stored.rewardedToolReceipts, stored.rewardedPickaxeReceipts)) {
       player.rewardedToolReceipts.add(receipt);
     }
+    if (stored.rewardedToolGrantItems && typeof stored.rewardedToolGrantItems === 'object') {
+      for (const [requestId, itemId] of Object.entries(stored.rewardedToolGrantItems)) {
+        if (typeof requestId !== 'string' || requestId.length < 8 || requestId.length > 80) continue;
+        if (!isGoldenToolItemId(itemId)) continue;
+        player.rewardedToolGrantItems.set(requestId, itemId);
+        player.rewardedToolReceipts.add(requestId);
+      }
+    }
     if (typeof stored.rewardedToolOfferActiveMs === 'number' && Number.isFinite(stored.rewardedToolOfferActiveMs)) {
       player.rewardedToolOfferActiveMs = Math.max(0, Math.floor(stored.rewardedToolOfferActiveMs));
     }
@@ -8928,6 +8943,9 @@ export class WorldInstance {
       ...(player.dimension === 'nether' ? { dimension: 'nether' as const } : {}),
       ...(player.settlementReceipts.size > 0 ? { settlementReceipts: [...player.settlementReceipts] } : {}),
       ...(player.rewardedToolReceipts.size > 0 ? { rewardedToolReceipts: [...player.rewardedToolReceipts] } : {}),
+      ...(player.rewardedToolGrantItems.size > 0
+        ? { rewardedToolGrantItems: Object.fromEntries(player.rewardedToolGrantItems) }
+        : {}),
       ...(player.rewardedToolOfferActiveMs > 0 ? { rewardedToolOfferActiveMs: player.rewardedToolOfferActiveMs } : {}),
       ...(player.referralKitReceipts.size > 0 ? { referralKitReceipts: [...player.referralKitReceipts] } : {}),
       ...(player.referralKitGrants.length > 0 ? { referralKitGrants: player.referralKitGrants.map((grant) => ({
@@ -10708,6 +10726,16 @@ export class WorldInstance {
     }
     const pending = player.pendingRewardedToolOffer;
     if (pending?.state === 'offered') this.sendRewardedToolOffer(player, pending, now);
+    if (pending?.state === 'accepted') {
+      this.sendRewardedToolOffer(player, pending, now);
+      this.sendTo(player, {
+        type: 'rewarded_tool',
+        requestId: pending.requestId,
+        action: 'accept',
+        ok: true,
+        itemId: pending.itemId,
+      });
+    }
   }
 
   handleRewardedTool(
@@ -10741,7 +10769,17 @@ export class WorldInstance {
     }
     if (action === 'accept') {
       const accepted = acceptRewardedToolOffer(player, requestId, now);
-      reply(accepted.ok, accepted.ok ? undefined : accepted.reason);
+      if (accepted.ok) {
+        this.sendTo(player, {
+          type: 'rewarded_tool',
+          requestId,
+          action,
+          ok: true,
+          itemId: accepted.offer.itemId,
+        });
+        return;
+      }
+      reply(false, accepted.reason);
       return;
     }
     const claimed = claimRewardedToolOffer(player, requestId, now);
@@ -10749,13 +10787,15 @@ export class WorldInstance {
       reply(false, claimed.reason);
       return;
     }
-    this.grantRewardedTool(player, claimed.itemId);
-    rememberRewardedToolReceipt(player.rewardedToolReceipts, requestId);
-    player.pendingRewardedToolOffer = undefined;
-    this.dirty = true;
-    this.storedPlayers[player.id] = this.durablePlayerRecord(player);
-    this.flushPlayerInventory(player);
-    reply(true, undefined, claimed.itemId);
+    if (!claimed.alreadyGranted) {
+      this.grantRewardedTool(player, claimed.itemId);
+      rememberRewardedToolGrant(player, requestId, claimed.itemId);
+      player.pendingRewardedToolOffer = undefined;
+      this.dirty = true;
+      this.storedPlayers[player.id] = this.durablePlayerRecord(player);
+      this.flushPlayerInventory(player);
+    }
+    reply(true, claimed.alreadyGranted ? 'already_claimed' : undefined, claimed.itemId);
   }
 
   private grantRewardedTool(player: ServerPlayer, itemId: string): void {
