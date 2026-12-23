@@ -25,23 +25,32 @@ export type InterstitialResult =
   | { readonly status: 'shown' }
   | { readonly status: 'not_shown' }
   | { readonly status: 'error' }
-  | { readonly status: 'unavailable' };
+  | { readonly status: 'unavailable' }
+  | { readonly status: 'timeout' };
 
 export type RewardedResult =
   | { readonly status: 'rewarded' }
   | { readonly status: 'cancelled' }
   | { readonly status: 'error' }
-  | { readonly status: 'unavailable' };
+  | { readonly status: 'unavailable' }
+  | { readonly status: 'timeout' };
 
-export function showFullscreenAdv(adv: YandexAdvApi | undefined): Promise<InterstitialResult> {
+export interface AdCallOptions {
+  readonly timeoutMs?: number;
+}
+
+export function showFullscreenAdv(adv: YandexAdvApi | undefined, options: AdCallOptions = {}): Promise<InterstitialResult> {
   if (!adv?.showFullscreenAdv) return Promise.resolve({ status: 'unavailable' });
   return new Promise((resolve) => {
     let settled = false;
     const finish = (result: InterstitialResult): void => {
       if (settled) return;
       settled = true;
+      if (timer !== undefined) clearTimeout(timer);
       resolve(result);
     };
+    const timeoutMs = options.timeoutMs ?? 0;
+    const timer = timeoutMs > 0 ? setTimeout(() => finish({ status: 'timeout' }), timeoutMs) : undefined;
     try {
       adv.showFullscreenAdv!({
         callbacks: {
@@ -55,7 +64,7 @@ export function showFullscreenAdv(adv: YandexAdvApi | undefined): Promise<Inters
   });
 }
 
-export function showRewardedVideo(adv: YandexAdvApi | undefined): Promise<RewardedResult> {
+export function showRewardedVideo(adv: YandexAdvApi | undefined, options: AdCallOptions = {}): Promise<RewardedResult> {
   if (!adv?.showRewardedVideo) return Promise.resolve({ status: 'unavailable' });
   return new Promise((resolve) => {
     let rewarded = false;
@@ -63,8 +72,13 @@ export function showRewardedVideo(adv: YandexAdvApi | undefined): Promise<Reward
     const finish = (result: RewardedResult): void => {
       if (settled) return;
       settled = true;
+      if (timer !== undefined) clearTimeout(timer);
       resolve(result);
     };
+    const timeoutMs = options.timeoutMs ?? 0;
+    const timer = timeoutMs > 0
+      ? setTimeout(() => finish(rewarded ? { status: 'rewarded' } : { status: 'timeout' }), timeoutMs)
+      : undefined;
     try {
       adv.showRewardedVideo!({
         callbacks: {

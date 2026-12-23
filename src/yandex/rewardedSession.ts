@@ -32,3 +32,16 @@ export class RewardedSession {
     return true;
   }
 }
+
+export function rewardedSkinStillBound(input: {
+  readonly rewarded: boolean;
+  readonly selectorOpen: boolean;
+  readonly sameSession: boolean;
+  readonly selectedSkinId: string;
+  readonly requestSkinId: string;
+}): boolean {
+  return input.rewarded
+    && input.selectorOpen
+    && input.sameSession
+    && input.selectedSkinId === input.requestSkinId;
+}

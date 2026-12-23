@@ -6,11 +6,13 @@
 
 AFK считает серверное `lastActivityAt`. Повторный idle input, heartbeat и входящий урон таймер не сбрасывают. Реальный поворот камеры, движение, mining/use, чат, команды и инвентарные действия сбрасывают. `ACTIVE_PLAY_AFK_MS` равен `AFK_AFTER_MS`. Реферальный `REFERRAL_AFK_MS` остаётся 5 минут: это отдельное правило квалификации приглашения, а не статус присутствия.
 
-Обычный disconnect без Combat Tag ставит `connectionLost`, не шлёт `player_left` и замораживает уже существующий пропуск симуляции. Урон режется `connectionLost` и `suppressIncomingDamage`. Anarchy + Combat Tag вызывает `survival.damage` с ignoreInvulnerability и `respawnIfDead`. Survival + Combat Tag сразу скрывает игрока без смерти и без 5-минутной защиты. Shutdown не штрафует. AFK kick закрывает сокет и не оставляет ghost.
+Обычный disconnect без Combat Tag ставит `connectionLost`, не шлёт `player_left` и замораживает уже существующий пропуск симуляции. В `simulateGameplayTick` и `listPlayers` входят только `connectedPlayers()`. Ghost остаётся только в `visiblePlayers()` для репликации. Урон режется `connectionLost` и `suppressIncomingDamage`. Anarchy + Combat Tag вызывает `survival.damage` с ignoreInvulnerability и `respawnIfDead`. Survival + Combat Tag сразу скрывает игрока без смерти и без 5-минутной защиты. Shutdown не штрафует. AFK kick закрывает сокет и не оставляет ghost.
+
+Nether portal channel проверяет `PlayerRules.teleportBlockReason` и завершается через `TeleportService.now(..., 'portal')`. `PlayerView.teleport` больше не обходит Combat Tag: builtin-команды используют `api.teleport`, а прямой `PlayerView.teleport` доступен плагинам и теперь тоже спрашивает тот же gate.
 
 Combat Tag остаётся в `PlayerRules.acceptPvp`, длительность `COMBAT_TAG_MS`. Хуки боя повешены и на overworld, и на Nether. Принятый удар приручённого волка тоже ставит тег.
 
-Реклама использует уже созданный SDK. Interstitial считает только `PLAYING`. Rewarded скин применяется после `onRewarded`. `golden_pickaxe` выдаёт сервер по `requestId` и `rewardedPickaxeReceipts`. Это идемпотентность и серверное создание предмета, не криптографическая проверка просмотра.
+Реклама использует уже созданный SDK. Interstitial считает только непрерывные интервалы `PLAYING` и отбрасывает длинный frame gap после скрытой вкладки. Online AFK для interstitial берётся с серверного `player_presence`. Rewarded скин применяется после `onRewarded` только если жива та же selector session и тот же `skinId`. `golden_pickaxe` выдаёт сервер по `requestId` и `rewardedPickaxeReceipts`, prepare живёт 120 секунд. Это идемпотентность и серверное создание предмета, не криптографическая проверка просмотра.
 
 ## Главное меню и видимость клана · 2026-12-22
 

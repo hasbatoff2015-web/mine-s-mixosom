@@ -61,6 +61,18 @@
 - Проверка настоящего Yandex ads в черновике.
 - Soulbound для рекламной кирки, если экономика потребует.
 
+## Independent audit follow-up
+
+- Симуляция получает только connected players. Ghost не тикается и не является целью.
+- Nether portal и `PlayerView.teleport` проходят Combat Tag gate.
+- Online interstitial AFK берётся с сервера.
+- Interstitial clock не считает BACKGROUND и длинный frame gap.
+- Rewarded prepare имеет TTL 120 с, повторный prepare с другим id отклоняется.
+- Skin callback привязан к исходной selector session.
+- SDK hang завершается timeout без награды, если не было `onRewarded`.
+
+Ограничения: `onRewarded` по-прежнему клиентский callback. `prepare` + `claim` можно отправить без SDK. `golden_pickaxe` передаваема, продаваема и выбрасываема, поэтому модифицированный клиент может массово создавать предметы. Idempotency не закрывает эту дыру.
+
 ## Next work
 
 Владелец проверяет Draft PR. Merge и production не входят в эту задачу.

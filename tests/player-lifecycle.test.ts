@@ -12,8 +12,8 @@ import { PVP_DURATION_MS } from '../shared/playerRules';
 import { ACTIVE_PLAY_AFK_MS } from '../server/services/activePlaytime';
 import { inputShowsActivity } from '../server/services/playerActivity';
 import { showFullscreenAdv, showRewardedVideo } from '../src/yandex/ads';
-import { InterstitialScheduler } from '../src/yandex/interstitialScheduler';
-import { RewardedSession } from '../src/yandex/rewardedSession';
+import { InterstitialScheduler, PlayingIntervalClock } from '../src/yandex/interstitialScheduler';
+import { RewardedSession, rewardedSkinStillBound } from '../src/yandex/rewardedSession';
 
 const idle = {
   forward: 0,
@@ -117,5 +117,57 @@ describe('ads callbacks and interstitial cadence', () => {
     expect(session.noteRewarded()).toBe(false);
     expect(session.takeGrant()).toBe(true);
     expect(session.takeGrant()).toBe(false);
+  });
+
+  it('does not count hidden-tab gaps as active interstitial time', () => {
+    const clock = new PlayingIntervalClock();
+    const scheduler = new InterstitialScheduler();
+    let now = 1_000;
+    scheduler.noteActive(clock.sample(now, true), true);
+    now += 16;
+    scheduler.noteActive(clock.sample(now, true), true);
+    expect(scheduler.activeMs).toBe(16);
+    scheduler.noteActive(clock.sample(now, false), false);
+    now += 60_000;
+    scheduler.noteActive(clock.sample(now, true), true);
+    expect(scheduler.activeMs).toBe(16);
+    now += 3_600_000;
+    scheduler.noteActive(clock.sample(now, true), true);
+    expect(scheduler.activeMs).toBe(16 + 250);
+  });
+
+  it('does not grant a rewarded skin after the selector session or skin changes', () => {
+    expect(rewardedSkinStillBound({
+      rewarded: true,
+      selectorOpen: true,
+      sameSession: true,
+      selectedSkinId: 'skin-a',
+      requestSkinId: 'skin-a',
+    })).toBe(true);
+    expect(rewardedSkinStillBound({
+      rewarded: true,
+      selectorOpen: true,
+      sameSession: true,
+      selectedSkinId: 'skin-b',
+      requestSkinId: 'skin-a',
+    })).toBe(false);
+    expect(rewardedSkinStillBound({
+      rewarded: true,
+      selectorOpen: false,
+      sameSession: false,
+      selectedSkinId: 'skin-a',
+      requestSkinId: 'skin-a',
+    })).toBe(false);
+  });
+
+  it('recovers from an SDK hang without granting a reward', async () => {
+    const hung = await showRewardedVideo({
+      showRewardedVideo: () => undefined,
+    }, { timeoutMs: 20 });
+    expect(hung.status).toBe('timeout');
+    const interstitial = await showFullscreenAdv({
+      showFullscreenAdv: () => undefined,
+    }, { timeoutMs: 20 });
+    expect(interstitial.status).toBe('timeout');
   });
 });

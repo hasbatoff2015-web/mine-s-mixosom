@@ -1,4 +1,30 @@
-import { INTERSTITIAL_INTERVAL_MS } from '../../shared/playerLifecycle';
+import { INTERSTITIAL_INTERVAL_MS, PLAYING_FRAME_DELTA_CAP_MS } from '../../shared/playerLifecycle';
+
+/**
+ * Counts only continuous PLAYING intervals. Leaving PLAYING closes the interval.
+ * A long frame gap after a hidden tab cannot become active play time.
+ */
+export class PlayingIntervalClock {
+  private open = false;
+  private lastAt = 0;
+
+  sample(now: number, playing: boolean, maxDeltaMs = PLAYING_FRAME_DELTA_CAP_MS): number {
+    if (!playing) {
+      this.open = false;
+      this.lastAt = now;
+      return 0;
+    }
+    if (!this.open) {
+      this.open = true;
+      this.lastAt = now;
+      return 0;
+    }
+    const raw = now - this.lastAt;
+    this.lastAt = now;
+    if (raw <= 0) return 0;
+    return Math.min(raw, maxDeltaMs);
+  }
+}
 
 export interface InterstitialEligibility {
   readonly playing: boolean;

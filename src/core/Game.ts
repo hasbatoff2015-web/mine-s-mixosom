@@ -508,8 +508,9 @@ import { getTntProfile } from '../world/tnt';
 import { YandexGamesService } from '../yandex/YandexGamesService';
 import { showFullscreenAdv, showRewardedVideo } from '../yandex/ads';
 import { InterstitialScheduler } from '../yandex/interstitialScheduler';
-import { RewardedSession } from '../yandex/rewardedSession';
-import { AFK_AFTER_MS } from '../../shared/playerLifecycle';
+import { RewardedSession, rewardedSkinStillBound } from '../yandex/rewardedSession';
+import { AD_CALLBACK_TIMEOUT_MS, AFK_AFTER_MS } from '../../shared/playerLifecycle';
+import { PlayingIntervalClock } from '../yandex/interstitialScheduler';
 import { captureReferralLaunch } from '../yandex/referralIntent';
 
 export interface GameSession {
@@ -757,10 +758,11 @@ export class Game {
   private readonly worldStore = new IdbWorldStore();
   private readonly yandex = new YandexGamesService();
   private readonly interstitial = new InterstitialScheduler();
+  private readonly playingClock = new PlayingIntervalClock();
   private adOpen = false;
   private rewardedSession?: RewardedSession;
-  private lastAdClockAt = 0;
   private localLastActivityAt = Date.now();
+  private serverAfk = false;
   private pendingPickaxeRequestId = '';
   private pendingPickaxePhase: 'prepare' | 'claim' | '' = '';
   private localPvpDeadlineMs: number | null = null;
@@ -1626,6 +1628,7 @@ export class Game {
     }
     this.localPvpDeadlineMs = clientPvpDeadline(welcome.pvpUntil, this.serverTimeOffsetMs);
     this.ui.setPvpDeadline(this.localPvpDeadlineMs);
+    this.serverAfk = welcome.you.afk === true;
     this.holograms?.dispose();
     this.holograms = new HologramRenderer(this.scene, this.camera, () => Date.now() + this.serverTimeOffsetMs);
     this.holograms.sync(welcome.holograms ?? []);
@@ -1737,6 +1740,10 @@ export class Game {
         this.applyOnlineAppearance(session, message.playerId, message.appearance);
         return;
       case 'player_presence': {
+        if (message.playerId === session.online?.playerId) {
+          this.serverAfk = message.afk;
+          return;
+        }
         const remote = session.online?.remotes.get(message.playerId);
         remote?.applyPresence(message.afk, message.connectionLost);
         return;
@@ -2223,6 +2230,7 @@ export class Game {
     this.ui.setPortalCountdown(local?.portalCountdown ?? null);
     const seen = new Set<string>();
     if (local) {
+      this.serverAfk = local.afk === true;
       motionProbe.notePlayerState(local.inputSeq);
       const recvAt = performance.now();
       this.noteLocalSnapshotTiming(local, recvAt);
@@ -8612,7 +8620,9 @@ export class Game {
       if (state === 'PLAYING') {
         this.audio.resume();
         this.yandex.gameplayStart();
+        this.playingClock.sample(Date.now(), true);
       } else {
+        this.playingClock.sample(Date.now(), false);
         this.session?.combat.updateUse(false, false, false);
         // The local death cue starts on entry to DEAD. Avoid a suspend/resume race on mobile.
         this.audio.pause(state === 'DEAD');
@@ -8650,6 +8660,7 @@ export class Game {
   }
 
   private localAfk(): boolean {
+    if (this.session?.online) return this.serverAfk;
     return Date.now() - this.localLastActivityAt >= AFK_AFTER_MS;
   }
 
@@ -8664,10 +8675,8 @@ export class Game {
 
   private tickAds(): void {
     const now = Date.now();
-    const delta = this.lastAdClockAt === 0 ? 0 : now - this.lastAdClockAt;
-    this.lastAdClockAt = now;
     const playing = this.lifecycle.state === 'PLAYING' && Boolean(this.session);
-    this.interstitial.noteActive(delta, playing);
+    this.interstitial.noteActive(this.playingClock.sample(now, playing), playing);
     if (!this.interstitial.canShow(now, {
       playing,
       combatTagged: this.combatTagged(),
@@ -8685,7 +8694,7 @@ export class Game {
     if (this.adOpen) return;
     this.adOpen = true;
     this.pauseForPlatform();
-    const result = await showFullscreenAdv(this.yandex.adv());
+    const result = await showFullscreenAdv(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
     this.adOpen = false;
     if (result.status === 'shown') this.interstitial.markShown(Date.now());
     else this.interstitial.markFailed(Date.now());
@@ -8694,16 +8703,24 @@ export class Game {
 
   private async watchRewardedSkin(skinId: string): Promise<void> {
     if (this.adOpen) return;
+    const selector = this.skinSelector;
+    if (!selector || selector.preview.skinId !== skinId) return;
     const requestId = crypto.randomUUID();
     const rewarded = new RewardedSession(requestId, 'skin', skinId);
     this.rewardedSession = rewarded;
     this.adOpen = true;
-    const result = await showRewardedVideo(this.yandex.adv());
+    const result = await showRewardedVideo(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
     this.adOpen = false;
     if (result.status === 'rewarded') rewarded.noteRewarded();
     rewarded.noteClosed();
-    if (rewarded.takeGrant() && this.skinSelector && rewarded.skinId === skinId) {
-      const next = this.skinSelector.confirm();
+    if (rewarded.takeGrant() && rewardedSkinStillBound({
+      rewarded: true,
+      selectorOpen: Boolean(this.skinSelector),
+      sameSession: this.skinSelector === selector,
+      selectedSkinId: selector.preview.skinId,
+      requestSkinId: skinId,
+    })) {
+      const next = selector.confirm();
       this.skinSelector = undefined;
       if (next) this.setPlayerAppearance(next);
       this.interstitial.markRewardedClosed(Date.now());
@@ -8747,7 +8764,7 @@ export class Game {
     this.pauseForPlatform();
     const rewarded = new RewardedSession(requestId, 'golden_pickaxe');
     this.rewardedSession = rewarded;
-    const result = await showRewardedVideo(this.yandex.adv());
+    const result = await showRewardedVideo(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
     this.adOpen = false;
     if (result.status === 'rewarded' && rewarded.noteRewarded() && rewarded.takeGrant()) {
       online.client.send({ type: 'rewarded_pickaxe', action: 'claim', requestId });

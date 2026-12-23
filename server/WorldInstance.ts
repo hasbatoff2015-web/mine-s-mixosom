@@ -27,6 +27,7 @@ import { inputShowsActivity } from './services/playerActivity';
 import {
   AFK_KICK_MESSAGE,
   DISCONNECT_GRACE_MS,
+  REWARDED_PICKAXE_PREPARE_TTL_MS,
   isAfk,
   shouldAfkKick,
   type DisconnectReason,
@@ -257,6 +258,7 @@ import { PlayerRules } from './services/playerRules';
 import { censorChatText } from './services/chatCensor';
 import {
   CHAT_COOLDOWN_MESSAGE,
+  TELEPORT_PVP_MESSAGE,
   isTeleportRestrictionMessage,
 } from '../shared/playerRules';
 import { HologramNetwork, createHologramRecord, toNetworkHologram } from './services/holograms';
@@ -1049,7 +1051,9 @@ export class WorldInstance {
     };
     this.gameplay.listPlayers = () => {
       const players: ServerPlayer[] = [];
-      for (const player of this.players.values()) if (player.dimension !== 'nether') players.push(player);
+      for (const player of this.players.values()) {
+        if (player.connected && player.dimension !== 'nether') players.push(player);
+      }
       return players;
     };
     this.netherWorld = new VoxelWorld(config.worldSeed, 'nether');
@@ -1082,7 +1086,9 @@ export class WorldInstance {
     this.netherGameplay.onCreativeResource = (previous, next) => this.resources.noteCreative(previous, next);
     this.netherGameplay.listPlayers = () => {
       const players: ServerPlayer[] = [];
-      for (const player of this.players.values()) if (player.dimension === 'nether') players.push(player);
+      for (const player of this.players.values()) {
+        if (player.connected && player.dimension === 'nether') players.push(player);
+      }
       return players;
     };
     this.watchPortals(this.world);
@@ -1437,7 +1443,7 @@ export class WorldInstance {
           const player = this.players.get(id);
           return player ? this.toDuelActor(player) : undefined;
         },
-        list: () => [...this.players.values()]
+        list: () => this.connectedPlayers()
           .filter((player) => player.connected)
           .map((player) => this.toDuelActor(player)),
       },
@@ -4968,7 +4974,7 @@ export class WorldInstance {
       },
       action.yaw,
       action.pitch,
-      [...this.players.values()],
+      this.connectedPlayers(),
       pending.validatedRenderTick,
       pendingTicks,
       pose.bowRelease === undefined && pending.receivedBowState !== undefined,
@@ -5423,7 +5429,7 @@ export class WorldInstance {
 
   attack(player: ServerPlayer): void {
     if (this.duels.blocksCombatIntent(player.id, 'melee')) return;
-    this.gp(player).attack(player, [...this.players.values()]);
+    this.gp(player).attack(player, this.connectedPlayers());
     this.flushBlockChanges();
     this.flushPlayerInventory(player);
   }
@@ -5769,7 +5775,7 @@ export class WorldInstance {
           combat: this.combatStatus(pending, 'stale', staleReason ?? 'target_disconnected'),
         };
       }
-      const combat = this.gp(player).attack(player, [...this.players.values()], {
+      const combat = this.gp(player).attack(player, this.connectedPlayers(), {
         attackerPose,
         presentedEye: action.eyeAlpha !== undefined,
         clickLook: clickLookFromAction(action, attackerPose),
@@ -5801,7 +5807,7 @@ export class WorldInstance {
           combat: this.combatStatus(pending, 'stale', 'target_mob_unavailable'),
         };
       }
-      const combat = this.gp(player).attack(player, [...this.players.values()], {
+      const combat = this.gp(player).attack(player, this.connectedPlayers(), {
         attackerPose,
         presentedEye: action.eyeAlpha !== undefined,
         clickLook: clickLookFromAction(action, attackerPose),
@@ -5823,7 +5829,7 @@ export class WorldInstance {
         combat: { ...combat, ...this.combatTiming(pending) },
       };
     }
-    const combat = this.gp(player).attack(player, [...this.players.values()], {
+    const combat = this.gp(player).attack(player, this.connectedPlayers(), {
       attackerPose,
       clickLook: clickLookFromAction(action, attackerPose),
       itemSlot: slot.value,
@@ -6780,8 +6786,8 @@ export class WorldInstance {
       player.bowReleaseBoundaryThisTick = undefined;
     }
     if (this.debugTickOrder) this.kernelTrace.length = 0;
-    const overworldPlayers = [...this.players.values()].filter((player) => player.dimension !== 'nether');
-    const netherPlayers = [...this.players.values()].filter((player) => player.dimension === 'nether');
+    const overworldPlayers = this.connectedPlayers().filter((player) => player.dimension !== 'nether');
+    const netherPlayers = this.connectedPlayers().filter((player) => player.dimension === 'nether');
     const metrics = this.gameplay.tick(overworldPlayers, dt, {
       tickPlayers: () => this.tickConnectedPlayers(dt, overworldPlayers),
       trace: this.debugTickOrder ? this.kernelTrace : undefined,
@@ -7838,7 +7844,7 @@ export class WorldInstance {
   }
 
   private tickPortalChannels(): void {
-    const now = Date.now();
+    const now = this.nowMs();
     for (const player of this.connectedPlayers()) {
       const inside = !player.survival.dead
         && player.dimension === 'overworld'
@@ -7848,16 +7854,29 @@ export class WorldInstance {
       player.portalChannelStartedAt = step.startedAt;
       player.portalCountdown = step.seconds;
       if (!step.commit) continue;
+      const blocked = this.playerRules.teleportBlockReason(player.id, now)
+        ?? this.duels.externalTeleportError(player.id);
+      if (blocked) {
+        player.portalChannelStartedAt = undefined;
+        player.portalCountdown = null;
+        this.sendPlayerNotice(player, blocked, 'error');
+        continue;
+      }
       const position = player.controller.position;
       const safe = findSafeTeleport(this.netherWorld, position.x, position.y, position.z, 10);
       if (!safe) {
         this.sendPlayerNotice(player, NETHER_UNSAFE_MESSAGE, 'error');
         continue;
       }
-      this.enterDimension(player, 'nether', safe.x, safe.y, safe.z, {
-        yaw: player.controller.yaw,
-        pitch: player.controller.pitch,
-      });
+      const moved = this.teleports.now(player.id, {
+        x: safe.x,
+        y: safe.y,
+        z: safe.z,
+        dimension: 'nether',
+      }, 'portal', { silent: true });
+      if (!moved.ok) {
+        this.sendPlayerNotice(player, moved.error ?? TELEPORT_PVP_MESSAGE, 'error');
+      }
     }
   }
 
@@ -8576,7 +8595,11 @@ export class WorldInstance {
       }),
       dimension: () => player.dimension,
       snapshot: () => player.snapshot(),
-      teleport: (x: number, y: number, z: number) => this.hardRelocatePlayer(player, x, y, z),
+      teleport: (x: number, y: number, z: number) => {
+        const blocked = this.playerRules.teleportBlockReason(player.id, this.nowMs());
+        if (blocked) return false;
+        return this.hardRelocatePlayer(player, x, y, z);
+      },
       sendMessage: (text: string, kind: 'system' | 'command' | 'error' = 'system') => {
         instance.sendTo(player, {
           type: 'chat',
@@ -10157,7 +10180,7 @@ export class WorldInstance {
     const parsed = parseUuid(token);
     if (parsed) return parsed;
     const lowered = token.toLowerCase();
-    const online = [...this.players.values()].find((player) => player.name.toLowerCase() === lowered);
+    const online = this.connectedPlayers().find((player) => player.name.toLowerCase() === lowered);
     if (online) return online.id;
     const stored = Object.values(this.storedPlayers).find((player) => player.name.toLowerCase() === lowered);
     return stored ? parseUuid(stored.id) : undefined;
@@ -10487,7 +10510,7 @@ export class WorldInstance {
 
   private sweepAfk(): void {
     const now = this.nowMs();
-    for (const player of [...this.players.values()]) {
+    for (const player of this.connectedPlayers()) {
       if (!player.connected) continue;
       if (shouldAfkKick(player.lastActivityAt, now)) {
         this.sendTo(player, {
@@ -10546,7 +10569,15 @@ export class WorldInstance {
       reply(false, 'dead');
       return;
     }
+    const pending = player.pendingRewardedPickaxe;
+    if (pending && this.nowMs() - pending.preparedAt >= REWARDED_PICKAXE_PREPARE_TTL_MS) {
+      player.pendingRewardedPickaxe = undefined;
+    }
     if (action === 'prepare') {
+      if (player.pendingRewardedPickaxe && player.pendingRewardedPickaxe.requestId !== requestId) {
+        reply(false, 'prepare_busy');
+        return;
+      }
       player.pendingRewardedPickaxe = { requestId, preparedAt: this.nowMs() };
       reply(true);
       return;
@@ -10555,8 +10586,8 @@ export class WorldInstance {
       reply(true);
       return;
     }
-    if (player.pendingRewardedPickaxe?.requestId !== requestId) {
-      reply(false, 'missing_prepare');
+    if (!player.pendingRewardedPickaxe || player.pendingRewardedPickaxe.requestId !== requestId) {
+      reply(false, pending && pending.requestId === requestId ? 'prepare_expired' : 'missing_prepare');
       return;
     }
     player.pendingRewardedPickaxe = undefined;

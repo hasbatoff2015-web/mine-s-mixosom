@@ -1,15 +1,18 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ANARCHY_WORLD_SEED } from '../../src/world/import/anarchy';
 import { loadServerConfig } from '../../server/config';
 import { WorldInstance, type ConnectedSink, type ServerPlayer } from '../../server/WorldInstance';
-import { AFK_AFTER_MS, AFK_KICK_AFTER_MS, DISCONNECT_GRACE_MS } from '../../shared/playerLifecycle';
-import { PVP_DURATION_MS } from '../../shared/playerRules';
+import { AFK_AFTER_MS, AFK_KICK_AFTER_MS, DISCONNECT_GRACE_MS, REWARDED_PICKAXE_PREPARE_TTL_MS } from '../../shared/playerLifecycle';
+import { PVP_DURATION_MS, TELEPORT_PVP_MESSAGE } from '../../shared/playerRules';
 import { ItemId } from '../../src/items';
 import { PLAYER_EYE_HEIGHT } from '../../src/core/constants';
+import { BlockId } from '../../src/blocks';
+import { lightNetherPortal } from '../../src/world/netherPortal';
 import type { ClientInputMessage } from '../../shared/protocol';
+import type { PlayerView } from '../../server/PluginManager';
 
 async function tempDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), 'fc-lifecycle-'));
@@ -69,6 +72,7 @@ describe('player lifecycle server behavior', () => {
   const worlds: WorldInstance[] = [];
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     for (const world of worlds.splice(0)) await world.stop();
     await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
@@ -272,5 +276,138 @@ describe('player lifecycle server behavior', () => {
       (payload as { type?: string; reason?: string }).type === 'rewarded_pickaxe'
       && (payload as { reason?: string }).reason === 'combat'
     ))).toBe(true);
+  });
+
+  it('keeps combat-logout bodies and ghosts out of simulation and damage', async () => {
+    const anarchy = await boot('anarchy');
+    const hidden = join(anarchy.world, 'Hidden');
+    const foe = join(anarchy.world, 'Foe');
+    place(hidden.player, 30, 10);
+    place(foe.player, 30, 11.4);
+    aim(hidden.player, foe.player);
+    anarchy.world.attack(hidden.player);
+    anarchy.world.disconnect(hidden.player.id, true, hidden.player.connectionId, 'connection_lost');
+    expect(hidden.player.survival.dead).toBe(true);
+    const hiddenHealth = hidden.player.survival.health;
+    hidden.player.survival.igniteFromArrow();
+    anarchy.world.tick();
+    expect(hidden.player.survival.health).toBe(hiddenHealth);
+    expect(anarchy.world.connectedPlayers().some((player) => player.id === hidden.player.id)).toBe(false);
+
+    const survival = await boot('survival');
+    const logged = join(survival.world, 'Logged');
+    const hunter = join(survival.world, 'Hunter');
+    place(logged.player, 30, 10);
+    place(hunter.player, 30, 11.4);
+    aim(logged.player, hunter.player);
+    survival.world.attack(logged.player);
+    survival.world.disconnect(logged.player.id, true, logged.player.connectionId, 'connection_lost');
+    const loggedHealth = logged.player.survival.health;
+    survival.world.gameplay.mobs.spawn('zombie', logged.player.controller.position, { force: true });
+    for (let i = 0; i < 40; i += 1) survival.world.tick();
+    expect(logged.player.survival.health).toBe(loggedHealth);
+
+    const ghostWorld = await boot('anarchy');
+    const ghost = join(ghostWorld.world, 'Ghost');
+    const shooter = join(ghostWorld.world, 'Shooter');
+    place(ghost.player, 18, 18);
+    ghostWorld.world.disconnect(ghost.player.id, true, ghost.player.connectionId, 'connection_lost');
+    const ghostHealth = ghost.player.survival.health;
+    ghost.player.controller.teleport([18, 120, 18]);
+    ghost.player.survival.igniteFromArrow();
+    ghostWorld.world.world.setBlock(18, 119, 18, BlockId.Lava);
+    place(shooter.player, 18, 19.4);
+    aim(shooter.player, ghost.player);
+    ghostWorld.world.attack(shooter.player);
+    ghostWorld.world.world.setBlock(18, 120, 19, BlockId.Tnt);
+    ghostWorld.world.gameplay.mobs.spawn('creeper', ghost.player.controller.position, { force: true });
+    for (let i = 0; i < 40; i += 1) ghostWorld.world.tick();
+    expect(ghost.player.survival.health).toBe(ghostHealth);
+    expect(ghost.player.connectionLost).toBe(true);
+  });
+
+  it('blocks nether portal, spawn, and PlayerView.teleport during Combat Tag', async () => {
+    const ctx = await boot('anarchy');
+    vi.spyOn(Date, 'now').mockImplementation(() => ctx.now());
+    const ada = join(ctx.world, 'Ada');
+    const bob = join(ctx.world, 'Bob');
+    place(ada.player, 30, 10);
+    place(bob.player, 30, 11.4);
+    aim(ada.player, bob.player);
+    ctx.world.attack(ada.player);
+    expect(ctx.world.playerRules.pvpUntil(ada.player.id, ctx.now())).toBeGreaterThan(ctx.now());
+
+    const base = 220;
+    const placeBlock = (x: number, y: number, z: number) => ctx.world.world.setBlock(x, y, z, BlockId.Obsidian);
+    for (let y = base + 1; y <= base + 3; y += 1) {
+      placeBlock(0, y, 0);
+      placeBlock(3, y, 0);
+    }
+    placeBlock(1, base, 0);
+    placeBlock(2, base, 0);
+    placeBlock(1, base + 4, 0);
+    placeBlock(2, base + 4, 0);
+    expect(lightNetherPortal(ctx.world.world, 1, base + 2, 0)?.cells.length).toBe(6);
+    ada.player.controller.teleport([1.5, base + 1, 0.5]);
+    ada.player.portalChannelStartedAt = ctx.now() - 3_000;
+    ctx.world.tick();
+    expect(ada.player.dimension).toBe('overworld');
+    expect(ada.sink.payloads.some((payload) => (
+      (payload as { text?: string }).text === TELEPORT_PVP_MESSAGE
+    ))).toBe(true);
+
+    const spawn = ctx.world.teleports.now(ada.player.id, { x: 0.5, y: 70, z: 0.5 }, 'spawn');
+    expect(spawn.ok).toBe(false);
+    expect(spawn.error).toBe(TELEPORT_PVP_MESSAGE);
+
+    const view = (ctx.world as unknown as { createPluginPlayer(player: typeof ada.player): PlayerView })
+      .createPluginPlayer(ada.player);
+    const before = ada.player.controller.position.x;
+    expect(view.teleport(8, 80, 8)).toBe(false);
+    expect(ada.player.controller.position.x).toBeCloseTo(before, 5);
+  });
+
+  it('syncs AFK through presence, and look or chat clears it', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    ada.player.lastActivityAt = ctx.now();
+    ctx.advance(AFK_AFTER_MS);
+    ctx.world.tick();
+    expect(ada.player.afk).toBe(true);
+    expect(ada.sink.payloads.some((payload) => (
+      (payload as { type?: string; playerId?: string; afk?: boolean }).type === 'player_presence'
+      && (payload as { playerId?: string }).playerId === ada.player.id
+      && (payload as { afk?: boolean }).afk === true
+    ))).toBe(true);
+    ctx.world.applyInput(ada.player, idleInput(1, 0.5, 0));
+    expect(ada.player.afk).toBe(false);
+    ada.player.lastActivityAt = ctx.now();
+    ctx.advance(AFK_AFTER_MS);
+    ctx.world.tick();
+    expect(ada.player.afk).toBe(true);
+    ctx.world.handleChat(ada.player, 'я тут');
+    expect(ada.player.afk).toBe(false);
+  });
+
+  it('rejects expired or conflicting rewarded prepares and grants one pickaxe', async () => {
+    const ctx = await boot();
+    const ada = join(ctx.world, 'Ada');
+    ada.player.inventory.clear();
+    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-a');
+    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-b');
+    expect(ada.sink.payloads.some((payload) => (
+      (payload as { reason?: string }).reason === 'prepare_busy'
+    ))).toBe(true);
+    ctx.advance(REWARDED_PICKAXE_PREPARE_TTL_MS);
+    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-a');
+    expect(ada.sink.payloads.some((payload) => (
+      (payload as { reason?: string }).reason === 'prepare_expired'
+    ))).toBe(true);
+    ctx.world.handleRewardedPickaxe(ada.player, 'prepare', 'req-c');
+    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-c');
+    ctx.world.handleRewardedPickaxe(ada.player, 'claim', 'req-c');
+    const count = ada.player.inventory.slots.filter((stack) => stack?.itemId === ItemId.GoldenPickaxe).length
+      + ada.player.heldReturns.filter((stack) => stack.itemId === ItemId.GoldenPickaxe).length;
+    expect(count).toBe(1);
   });
 });
