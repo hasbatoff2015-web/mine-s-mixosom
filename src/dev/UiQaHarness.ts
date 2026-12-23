@@ -5,6 +5,14 @@ import type { ClientClanActionMessage, ClientDirectMessageActionMessage, ClientM
 import { normalizeDirectMessageText } from '../../shared/directMessages';
 import { HOME_MAX_DEFAULT } from '../../shared/homes';
 import { TRADE_SLOT_COUNT } from '../../shared/trade';
+import { CLAN_BASE_CHANGE_LABEL, CLAN_BASE_PRESENT_LABEL } from '../../shared/clans';
+import {
+  CLAN_BACKGROUND_UNLOCK_LEVEL, CLAN_FRAME_UNLOCK_LEVEL, CLAN_EMBLEM_UNLOCK_LEVEL, CLAN_BANNER_UNLOCK_LEVEL,
+  type ClanTabId,
+} from '../../shared/clanProgression';
+import { clanDailyQuestById, clanWeeklyQuestById } from '../../shared/clanQuests';
+import { readControlCapabilities, resolveTouchLayout } from '../input/touchLayout';
+import { readControlMode } from '../ui/clientSettings';
 
 export type UiQaScene =
   | 'loading'
@@ -23,6 +31,7 @@ export type UiQaScene =
   | 'menu-trade'
   | 'menu-rating'
   | 'clan-ranking'
+  | 'clan-progress'
   | 'trade-session'
   | 'chat-open'
   | 'pause'
@@ -79,6 +88,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     : `linear-gradient(rgba(4, 11, 10, 0.28), rgba(4, 11, 10, 0.48)), url('${import.meta.env.BASE_URL}ui/menu-background.png') center / cover`;
   const ui = new GameUI(uiRoot);
   const unbindInterfaceResize = ui.bindInterfaceResize();
+  const qaEvents = new AbortController();
   const inventory = fixtureInventory();
 
   const showHud = (health: number, hunger: number, absorption = 0): void => {
@@ -291,6 +301,9 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
   } else if (scene === 'settings') {
     ui.showSettings(() => undefined, () => undefined, () => undefined);
   } else if (scene === 'menu-root') {
+    uiRoot.addEventListener('qa-controls', event => {
+      ui.setTouchControls(resolveTouchLayout(readControlMode((event as CustomEvent).detail), readControlCapabilities()));
+    }, { signal: qaEvents.signal });
     openMenu({
       type: 'menu',
       screen: 'root',
@@ -433,6 +446,195 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       close: () => ui.closeClan(),
     };
     ui.openClan(ranking, clanActions);
+  } else if (scene === 'clan-progress') {
+    showHud(20, 20);
+    const params = new URLSearchParams(location.search);
+    const role = params.get('clanRole');
+    const owner = role !== 'member' && role !== 'public';
+    const join = params.get('join');
+    let joinState: NonNullable<ServerClanMessage['card']>['joinState'] = role !== 'public' ? 'own'
+      : join === 'invited' || join === 'sent' || join === 'full' || join === 'other-clan' ? join : 'none';
+    const choices = (levels: Record<string, number>) =>
+      Object.entries(levels).map(([id, level]) => ({ id, level, unlocked: level <= 2 }));
+    let memberSort: 'money' | 'kills' = 'money';
+    let tab: ClanTabId = 'overview';
+    let balance = 750;
+    const memberState = (tab: ClanTabId): ServerClanMessage => ({
+      type: 'clan',
+      screen: 'card',
+      title: 'Волки',
+      search: '',
+      page: 1,
+      totalPages: 1,
+      totalCount: 1,
+      clans: [],
+      members: [
+        { playerId: 'a', name: 'Ada', balance: 1200, balanceLabel: '1.2К', isOwner: true, role: 'leader', roleLabel: 'Глава', online: true, kills: 4, killsLabel: '🗡️ 4 Уб.', weeklyActive: true },
+        { playerId: 'b', name: 'Bob', balance: 400, balanceLabel: '400', isOwner: false, role: 'member', roleLabel: 'Участник', online: false, kills: 1, killsLabel: '🗡️ 1 Уб.', weeklyActive: false },
+      ],
+      card: {
+        clanId: 'clan-1',
+        name: 'Волки',
+        icon: 'swords',
+        totalBalance: 1600,
+        totalLabel: '1.6К',
+        memberCount: 2,
+        ownerId: 'a',
+        ownerName: 'Ada',
+        isOwner: owner,
+        canInvite: owner,
+        canAnnounce: owner,
+        canSetBase: owner,
+        setBaseLabel: CLAN_BASE_CHANGE_LABEL,
+        canTeleportToBase: true,
+        baseLabel: CLAN_BASE_PRESENT_LABEL,
+        killsLabel: '5 Уб.',
+        memberSort,
+        isMember: true,
+        isFull: false,
+        joinState: 'own',
+        maxMembers: 22,
+        tab,
+        progression: {
+          level: 2,
+          totalXp: 1400,
+          xpFloor: 1000,
+          xpNext: 3000,
+          maxLevel: false,
+          dailyXp: 120,
+          weeklyXp: 300,
+          totalWeekXp: 420,
+          status: 'active',
+          delinquencyWeeks: 0,
+          privilegesEnabled: true,
+          timeZone: 'Europe/Moscow',
+        },
+        dailyTasks: [
+          { ...clanDailyQuestById('D-RES-01')!, progress: 12, status: 'in_progress', creditedXp: 0 },
+          { ...clanDailyQuestById('D-MOB-04')!, progress: 20, status: 'complete', creditedXp: 15 },
+          { ...clanDailyQuestById('D-TIME-03')!, progress: 1800, status: 'in_progress', creditedXp: 0 },
+        ],
+        weeklyTasks: [
+          { ...clanWeeklyQuestById('W-RES-01')!, progress: 400, target: 2000, xp: 300, status: 'in_progress', creditedXp: 0, slot: 0 },
+          { ...clanWeeklyQuestById('W-BUILD-01')!, progress: 1600, target: 1600, xp: 300, status: 'complete', creditedXp: 300, slot: 1 },
+          { ...clanWeeklyQuestById('W-TIME-01')!, progress: 8000, target: 36000, xp: 400, status: 'in_progress', creditedXp: 0, slot: 2 },
+        ],
+        treasury: {
+          balance,
+          activeMembers: 1,
+          rosterCount: 2,
+          maintenance: 10,
+          shortfall: 0,
+          restorationFee: 15,
+          canRestore: false,
+          statusLabel: 'Содержание оплачено',
+          ledger: [{ transactionId: 'dep-1', type: 'member_deposit', amount: 750, actorName: 'Ada', timestamp: 1, resultingBalance: 750 }],
+        },
+        appearance: {
+          backgroundId: 'bg_plain',
+          frameId: 'frame_plain',
+          emblemStyleId: 'emblem_plain',
+          emblemIcon: 'swords',
+          bannerDesignId: 'BANNER-01',
+          canEdit: owner,
+          bannerChangeCost: 500,
+          firstBannerFree: false,
+          backgrounds: choices(CLAN_BACKGROUND_UNLOCK_LEVEL),
+          frames: choices(CLAN_FRAME_UNLOCK_LEVEL),
+          emblems: choices(CLAN_EMBLEM_UNLOCK_LEVEL),
+          banners: choices(CLAN_BANNER_UNLOCK_LEVEL),
+        },
+      },
+    });
+    let publicRefresh = false;
+    const cardState = (tab: ClanTabId): ServerClanMessage => {
+      const state = memberState(tab);
+      if (joinState === 'own') return state;
+      const card = state.card!;
+      const members = [...state.members!];
+      const count = joinState === 'full' ? 22 : 20;
+      for (let i = members.length; i < count; i++) {
+        const kills = i * 3;
+        const coins = 1000 - i * 30;
+        members.push({
+          ...members[1]!, playerId: `m${i}`, name: i === 2 ? 'NorthernExplorer' : `Scout_${i}`,
+          online: i === 2 ? !publicRefresh : i % 3 !== 0, balance: coins, balanceLabel: String(coins), kills, killsLabel: `${kills} Уб.`,
+        });
+      }
+      members.sort((a, b) => memberSort === 'kills' ? b.kills - a.kills : b.balance - a.balance);
+      const totalBalance = members.reduce((sum, member) => sum + member.balance, 0);
+      return {
+        ...state, members, memberSort,
+        card: {
+          clanId: card.clanId, icon: card.icon, name: card.name, ownerId: card.ownerId, ownerName: card.ownerName,
+          memberCount: members.length, maxMembers: 22, isOwner: false, isMember: false, joinState, isFull: joinState === 'full',
+          totalBalance, totalLabel: totalBalance.toLocaleString('ru-RU'),
+          killsLabel: `${members.reduce((sum, member) => sum + member.kills, 0)} Уб.`,
+          appearance: { ...card.appearance!, backgroundId: 'bg_forest' },
+          progression: params.has('maxLevel') ? { ...card.progression!, level: 10, maxLevel: true } : card.progression!,
+        },
+      };
+    };
+    const clanActions = {
+      send: (action: ClientClanActionMessage) => {
+        uiRoot.dataset.qaClanAction = action.action;
+        if (action.action === 'join') {
+          const invited = joinState === 'invited';
+          ui.applyClan({
+            ...cardState(tab), screen: invited ? 'accept-confirm' : 'join-confirm',
+            selected: { prompt: invited ? 'Вступить в клан?' : 'Подать заявку?' },
+          });
+        }
+        if (action.action === 'confirm_join' || action.action === 'confirm_accept') {
+          joinState = action.action === 'confirm_join' ? 'sent' : 'own';
+          ui.applyClan(cardState(tab));
+        }
+        if (action.action === 'open_tab' && action.tab) {
+          tab = action.tab;
+          ui.openClan(cardState(tab), clanActions);
+        }
+        if (action.action === 'back' || action.action === 'cancel_accept' || action.action === 'cancel_join') {
+          ui.openClan(cardState(tab), clanActions);
+        }
+        if (action.action === 'set_member_sort' && action.sort) {
+          memberSort = action.sort;
+          ui.applyClan(cardState(tab));
+        }
+        if (action.action === 'select_member' && action.playerId) {
+          const member = cardState('overview').members?.find((row) => row.playerId === action.playerId);
+          if (!member) return;
+          ui.openClan({
+            ...cardState('overview'),
+            screen: 'member-card',
+            playerCard: {
+              playerId: member.playerId,
+              name: member.name,
+              online: member.online,
+              role: member.role,
+              roleLabel: member.roleLabel,
+              balance: member.balance,
+              balanceLabel: member.balanceLabel,
+              kills: member.kills,
+              killsLabel: member.killsLabel,
+              isSelf: joinState === 'own' && member.playerId === (owner ? 'a' : 'b'),
+              friendState: joinState === 'own' && member.playerId === (owner ? 'a' : 'b') ? 'self' : 'none',
+              canKick: owner && member.playerId !== 'a',
+              canPromote: owner && member.role === 'member',
+              canDemote: false,
+              canTransfer: owner && member.playerId !== 'a',
+              statusLabel: member.online ? 'В сети' : `Игрок ${member.name} не в сети`,
+            },
+          }, clanActions);
+        }
+      },
+      close: () => ui.closeClan(),
+    };
+    uiRoot.addEventListener('qa-clan-refresh', () => {
+      publicRefresh = true;
+      balance += 100;
+      ui.applyClan(cardState(tab));
+    }, { once: true, signal: qaEvents.signal });
+    ui.openClan(cardState(tab), clanActions);
   } else if (scene === 'trade-session') {
     showHud(20, 20);
     const emptySlots = Array.from({ length: TRADE_SLOT_COUNT }, () => null);
@@ -592,6 +794,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
   }
 
   return () => {
+    qaEvents.abort();
     unbindInterfaceResize();
     ui.closeInventory(false);
     uiRoot.replaceChildren();

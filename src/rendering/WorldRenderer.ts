@@ -25,6 +25,8 @@ import { PaintingRenderer } from './PaintingRenderer';
 import { AnnouncementBoardRenderer } from './AnnouncementBoardRenderer';
 import type { AnnouncementBoardNet } from '../../shared/announcementBoard';
 import { SignRenderer } from './SignRenderer';
+import { ClanBannerRenderer } from './ClanBannerRenderer';
+import type { NetworkClanBanner } from '../../shared/protocol';
 
 interface ChunkVisual {
   group: THREE.Group;
@@ -56,6 +58,7 @@ export class WorldRenderer {
   readonly signs: SignRenderer;
   readonly paintings: PaintingRenderer;
   readonly announcements: AnnouncementBoardRenderer;
+  readonly banners: ClanBannerRenderer;
   private readonly chunks = new Map<string, ChunkVisual>();
   private readonly mesher: ChunkMesher;
   private readonly resolveState: BlockRenderStateResolver;
@@ -87,6 +90,7 @@ export class WorldRenderer {
     this.signs = new SignRenderer(world, (key) => this.chunks.has(key));
     this.paintings = new PaintingRenderer(world, (key) => this.chunks.has(key));
     this.announcements = new AnnouncementBoardRenderer(world, (key) => this.chunks.has(key));
+    this.banners = new ClanBannerRenderer();
     this.mesher = new ChunkMesher(atlas, resolveState);
     this.opaqueMaterial = createWorldChunkMaterial(atlas);
     this.cutoutMaterial = createWorldChunkMaterial(atlas, {
@@ -139,6 +143,7 @@ export class WorldRenderer {
     this.group.add(this.signs.group);
     this.group.add(this.paintings.group);
     this.group.add(this.announcements.group);
+    this.group.add(this.banners.group);
   }
 
   get cutoutSide(): THREE.Side {
@@ -559,6 +564,11 @@ export class WorldRenderer {
     this.signs.dispose();
     this.paintings.dispose();
     this.announcements.dispose();
+    this.banners.dispose();
+  }
+
+  syncClanBanners(banners: readonly NetworkClanBanner[]): void {
+    this.banners.sync(banners);
   }
 
   private removeChunk(key: string): void {

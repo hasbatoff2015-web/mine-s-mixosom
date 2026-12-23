@@ -49,7 +49,7 @@ function chromeBinary(): string {
 
 function pageHtml(): string {
   const slots = Array.from({ length: 9 }, () => '<div class="slot"></div>').join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${style}</style></head><body>
+  return `<!doctype html><html data-touch-controls><head><meta charset="utf-8"><style>${style}</style></head><body>
 <div id="app">
   <div id="hud">
     <div id="hotbar">${slots}</div>
@@ -451,6 +451,123 @@ describe('coarse mobile layout rects', () => {
       });
       expect(chat.exceptionDetails).toBeUndefined();
       expect((chat.result as { value: boolean[] }).value).toEqual([true, true, true]);
+    } finally {
+      await vite.close();
+    }
+  }, 60_000);
+
+  it('switches root menu composition without switching physical window sizing on a hybrid laptop', async () => {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({ server: { host: '127.0.0.1', port: 0, hmr: false } });
+    try {
+      await vite.listen();
+      const launched = await launchChrome(1366, 768, 'about:blank');
+      chromeJobs.push(launched);
+      const { cdp } = launched;
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: `
+        const nativeMedia = window.matchMedia.bind(window);
+        window.matchMedia = q => ['(pointer: coarse)', '(any-pointer: fine)'].includes(q)
+          ? nativeMedia('all') : nativeMedia(q);
+      ` });
+      await cdp.send('Page.navigate', { url: vite.resolvedUrls!.local[0]! + '?qaUi=menu-root' });
+      const result = await cdp.send('Runtime.evaluate', {
+        awaitPromise: true, returnByValue: true,
+        expression: `(async () => {
+          for (let i = 0; i < 200 && !document.querySelector('.mc-menu-root'); i++) {
+            await new Promise(r => setTimeout(r, 50));
+          }
+          const tiles = [...document.querySelectorAll('.mc-menu-tile')];
+          return ['auto', 'touch', 'desktop', 'auto'].map(detail => {
+            document.querySelector('#ui-root').dispatchEvent(new CustomEvent('qa-controls', { detail }));
+            const rows = new Map();
+            for (const tile of tiles) {
+              const y = tile.getBoundingClientRect().top;
+              rows.set(y, (rows.get(y) || 0) + 1);
+            }
+            return [document.documentElement.hasAttribute('data-touch-windows'), ...rows.values()];
+          });
+        })()`,
+      });
+      expect(result.exceptionDetails).toBeUndefined();
+      const desktop = [true, 3, 3, 3, 1];
+      expect((result.result as { value: unknown }).value).toEqual([desktop, [true, 5, 5], desktop, desktop]);
+    } finally {
+      await vite.close();
+    }
+  }, 60_000);
+
+  it('keeps clan navigation, quest tips and the live deposit across layout changes', async () => {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({ server: { host: '127.0.0.1', port: 0, hmr: false } });
+    try {
+      await vite.listen();
+      const launched = await launchChrome(360, 640, vite.resolvedUrls!.local[0]! + '?qaUi=clan-progress');
+      chromeJobs.push(launched);
+      const { cdp } = launched;
+      const evaluate = async (body: string) => {
+        const probe = await cdp.send('Runtime.evaluate', {
+          awaitPromise: true, returnByValue: true,
+          expression: `(async () => {
+            const el = s => document.querySelector(s);
+            const box = s => el(s).getBoundingClientRect();
+            const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+            ${body}
+          })()`,
+        });
+        expect(probe.exceptionDetails).toBeUndefined();
+        return (probe.result as { value: unknown }).value;
+      };
+      expect(await evaluate(`
+        for (let i = 0; i < 200 && !el('.mc-clan-main'); i++) await new Promise(r => setTimeout(r, 50));
+        await document.fonts.ready;
+        const requests = box('[data-clan-action=open_requests]');
+        const visible = requests.bottom <= box('.mc-clan-main').bottom;
+        el('.mc-clan-tab[data-clan-tab=tasks]').click();
+        await frame();
+        el('.mc-clan-task .mc-clan-tip').click();
+        const tip = box('.mc-clan-tip-pop');
+        const panel = box('.mc-clan-panel');
+        return visible && tip.top >= box('.mc-clan-meters').bottom && tip.bottom <= panel.bottom
+          && tip.left >= panel.left && tip.right <= panel.right;
+      `)).toBe(true);
+      expect(await evaluate(`
+        el('.mc-clan-tip-close').click();
+        el('.mc-clan-tab[data-clan-tab=treasury]').click();
+        window.deposit = el('[data-clan-deposit]');
+        deposit.focus();
+        deposit.value = '275';
+        el('#ui-root').dispatchEvent(new Event('qa-clan-refresh'));
+        return el('.mc-clan-treasury-balance').textContent.includes('850');
+      `)).toBe(true);
+      for (const [width, height] of [[1366, 768], [760, 640], [740, 360], [390, 740]] as const) {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+        expect(await evaluate(`
+          await frame();
+          const tabs = el('.mc-clan-tabs');
+          return [el('.mc-clan-stage').dataset.logicalWidth, getComputedStyle(tabs).flexWrap,
+            tabs.children.length, el('.mc-clan-tab.is-on').dataset.clanTab, document.activeElement === deposit,
+            deposit.value, el('.mc-clan-main').scrollWidth <= el('.mc-clan-main').clientWidth];
+        `), `${width}x${height}`).toEqual([width < 760 ? '220' : '480', 'nowrap', 4, 'treasury', true, '275', true]);
+      }
+      await cdp.send('Page.navigate', { url: vite.resolvedUrls!.local[0]! + '?qaUi=clan-progress&clanRole=public' });
+      expect(await evaluate(`
+        for (let i = 0; i < 200 && !el('.mc-clan-public'); i++) await new Promise(r => setTimeout(r, 50));
+        el('[data-clan-member-sort=kills]').click();
+        const main = el('.mc-clan-main');
+        main.scrollTop = main.scrollHeight;
+        const top = main.scrollTop;
+        el('#ui-root').dispatchEvent(new Event('qa-clan-refresh'));
+        const join = el('[data-clan-action=join]');
+        const r = join.getBoundingClientRect();
+        const reachable = join.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2));
+        const stable = main.scrollTop === top && top > 0 && !!el('[data-clan-member-sort=kills].is-on');
+        el('.clan-roster [data-clan-member=b]').click();
+        el('.mc-back').click();
+        const returned = el('.mc-clan-main').scrollTop === top;
+        el('[data-clan-action=join]').click();
+        el('[data-clan-action=confirm_join]').click();
+        return [stable, reachable, returned, el('[data-clan-action=join]').disabled, !el('[data-clan-tab]')];
+      `)).toEqual([true, true, true, true, true]);
     } finally {
       await vite.close();
     }
@@ -1260,7 +1377,7 @@ describe('coarse mobile layout rects', () => {
     server?.close();
     server = createServer((_request, response) => {
       response.setHeader('content-type', 'text/html; charset=utf-8');
-      response.end(`<!doctype html><html><head><style>${style}</style></head><body><div id="app"><div id="hud">
+      response.end(`<!doctype html><html data-touch-controls><head><style>${style}</style></head><body><div id="app"><div id="hud">
         <div id="boss-bar"><span>Босс</span><div class="boss-bar-track"><span></span></div></div>
         <div id="hud-corner">
           <button type="button" id="hud-pause">Пауза</button>

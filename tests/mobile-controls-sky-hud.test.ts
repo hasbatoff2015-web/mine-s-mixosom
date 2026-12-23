@@ -193,7 +193,7 @@ describe('touch classification', () => {
     expect(inputSource).toContain('if (finished.useReleased) this.useReleased = true');
     expect(inputSource).toContain('this.releaseAimPending = finished.releaseAimPending');
     expect(inputSource).toContain('aimAfterHoldEnd');
-    const release = inputSource.slice(inputSource.indexOf('releaseActions()'), inputSource.indexOf('clearHeldKeys()'));
+    const release = inputSource.slice(inputSource.indexOf('releaseActions(): void'), inputSource.indexOf('clearHeldKeys(): void'));
     expect(release).toContain('this.miningReleased = false');
     expect(release).toContain('this.useReleased = false');
   });
@@ -616,12 +616,12 @@ describe('play info and hotbar layout', () => {
     expect(inputSource).toContain("target.closest('input, textarea, [contenteditable=\"true\"]')");
     expect(inputSource).toContain("addEventListener('selectstart'");
     expect(TOUCH_LAYOUT_QUERY).toBe('(pointer: coarse)');
-    expect(style).toContain(`@media ${TOUCH_LAYOUT_QUERY}`);
-    expect(inputSource).toContain('TOUCH_LAYOUT_QUERY');
+    expect(style).not.toContain(`@media ${TOUCH_LAYOUT_QUERY}`);
+    expect(inputSource).toContain('resolveTouchLayout');
     expect(style).not.toContain('@media (max-width: 900px)');
   });
 
-  it('locks the hotbar to a horizontal row and shows touch controls only for a coarse pointer', () => {
+  it('locks the hotbar to a horizontal row and shows touch controls only in the resolved touch mode', () => {
     expect(style).toContain('flex-wrap: nowrap');
     expect(style).toContain('flex-direction: row');
     expect(style).toContain('--hotbar-slot:');
@@ -630,7 +630,7 @@ describe('play info and hotbar layout', () => {
     expect(style).not.toContain('repeat(9, var(--hotbar-slot))');
     expect(style).not.toContain('calc(0.52 + 0.03vw)');
     expect(style).not.toContain('@media (pointer: coarse), (max-width: 900px)');
-    expect(style).toContain('@media (pointer: coarse)');
+    expect(style).toContain(':where(html[data-touch-controls])');
     expect(style).toContain('--touch-action-size');
     expect(style).toContain('--touch-action-gap');
     expect(style).toContain('--touch-action-right-offset');
@@ -655,7 +655,7 @@ describe('play info and hotbar layout', () => {
     expect(style).toContain('#play-info');
     expect(style).toContain('#touch-actions button[data-action="sneak"].is-active');
     const hidden = style.indexOf('#touch-look-zone,\n#touch-joystick,\n#touch-actions {\n  display: none;');
-    const shown = style.indexOf('@media (pointer: coarse)');
+    const shown = style.indexOf(':where(html[data-touch-controls])');
     expect(hidden).toBeGreaterThanOrEqual(0);
     expect(shown).toBeGreaterThan(hidden);
     expect(gameUi).toContain('id="play-info"');

@@ -634,8 +634,8 @@ textarea,
 }
 
 /* Wide desktop: the coordinate plaque sits in the corner, clear of the hotbar and offhand. */
-@media (pointer: fine) and (min-width: 1500px) {
-  #play-info {
+@media (min-width: 1500px) {
+  :where(html:not([data-touch-controls])) #play-info {
     left: max(8px, env(safe-area-inset-left));
     bottom: max(8px, env(safe-area-inset-bottom));
     max-width: min(
@@ -1287,10 +1287,8 @@ textarea,
   gap: calc(4px * var(--hud-scale));
 }
 
-@media (pointer: fine) {
-  #chat-log {
-    pointer-events: auto;
-  }
+:where(html:not([data-touch-controls])) #chat-log {
+  pointer-events: auto;
 }
 
 #chat.open {
@@ -3739,6 +3737,580 @@ textarea,
   width: calc(220px * var(--mc-ui-scale, 3));
 }
 
+/* Public and member screens share their frame and a single content scroller. */
+.modal-backdrop.mc-backdrop:has(.mc-clan-screen) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+/* A clan overlay can be used while rotated; gameplay still requires landscape. */
+#app:has(.mc-clan-stage) #rotate-overlay { display: none; }
+
+.mc-clan-stage:has(.mc-clan-screen) {
+  container-type: size;
+  --gold: #ffda78;
+  --muted: #b9c4d1;
+  --gap: clamp(10px, calc(6px * var(--mc-ui-scale)), 22px);
+  --chrome: max(44px, calc(20px * var(--mc-ui-scale)));
+  --edge: inset 0 1px #ffffff20, inset 0 -2px #10131b, 0 2px #0c0f15;
+  width: min(100%, max(900px, 82%, calc(var(--mc-logical-width) * 1px * var(--mc-ui-scale))), calc(1540px * var(--ui-css-comp)));
+  height: min(100%, max(660px, 92%, calc(var(--mc-logical-height) * 1px * var(--mc-ui-scale))), calc(1040px * var(--ui-css-comp)));
+  min-width: 0;
+  min-height: 0;
+  font-family: var(--font-ui);
+}
+
+.mc-clan-stage:has(.mc-clan-screen) > .mc-close {
+  position: absolute;
+  top: var(--gap);
+  width: var(--chrome);
+  height: var(--chrome);
+  margin: 0;
+  z-index: 3;
+}
+.mc-clan-stage:has(.mc-clan-screen) > .mc-close.mc-back { left: var(--gap); }
+.mc-clan-stage:has(.mc-clan-screen) > .mc-close:not(.mc-back) { right: var(--gap); }
+
+.mc-backdrop .mc-clan-stage:has(.mc-clan-screen) .mc-panel.mc-clan-panel {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  padding: 4px;
+  overflow: hidden;
+  background: #191d26;
+  border: 2px solid #090c11;
+  box-shadow: inset 0 0 0 2px #565e6a, inset 0 0 0 4px #282e39, 0 5px 0 #0b0e14, 0 15px 40px #0009;
+}
+
+.mc-clan-panel .mc-clan-screen {
+  width: 100%;
+  min-height: 0;
+  gap: 0;
+  color: #f7f6f1;
+  font-size: max(calc(14px * var(--ui-css-comp)), calc(7px * var(--mc-ui-scale)));
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mc-clan-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 42%;
+  align-items: center;
+  gap: 1em;
+  padding: .8em calc(var(--chrome) + var(--gap) * 2);
+  background: linear-gradient(90deg, #101622de, #0d131f99 25%, transparent 42% 52%, #111926aa 67%, #101622ef),
+    url('/ui/menu/clan_ridge.png') center / 100% 100%;
+  text-shadow: 0 2px #0b1019, 0 0 6px #0a101b;
+}
+
+.mc-clan-screen .mc-clan-crest {
+  --rim: #d4bd86;
+  width: 5em;
+  height: 6em;
+  min-width: 0;
+  position: relative;
+  border: 0;
+  background: var(--rim);
+  clip-path: polygon(0 0,100% 0,100% 78%,50% 100%,0 78%);
+}
+.mc-clan-screen .mc-clan-crest::before {
+  content: "";
+  position: absolute;
+  inset: 5% 6% 7%;
+  background: linear-gradient(90deg, #0004, transparent 22% 78%, #0004), var(--cloth, #893243);
+  box-shadow: inset 0 3px #ffffff36, inset 0 7px #0002;
+  clip-path: inherit;
+}
+.mc-clan-crest-bg_forest { --cloth: #307454; }
+.mc-clan-crest-bg_dusk { --cloth: #684781; }
+.mc-clan-crest-bg_ember { --cloth: #aa4823; }
+.mc-clan-crest-bg_royal { --cloth: #335aa3; }
+.mc-clan-screen .mc-clan-crest-frame_oak { --rim: #a66b34; }
+.mc-clan-screen .mc-clan-crest-frame_iron { --rim: #d3e2ec; }
+.mc-clan-screen .mc-clan-crest-frame_gold { --rim: #ffca36; }
+.mc-clan-screen .mc-clan-crest-frame_obsidian { --rim: #8454bb; }
+.mc-clan-screen .mc-clan-crest-emblem_round { clip-path: ellipse(50% 44%); }
+.mc-clan-screen .mc-clan-crest-emblem_kite { clip-path: polygon(50% 0,100% 22%,50% 100%,0 22%); }
+.mc-clan-screen .mc-clan-crest-emblem_banneret { clip-path: polygon(0 0,100% 0,100% 100%,50% 80%,0 100%); }
+.mc-clan-screen .mc-clan-crest-emblem_seal { clip-path: polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%); }
+.mc-clan-screen .mc-clan-icon {
+  position: relative;
+  width: 76%;
+  height: 70%;
+  margin-bottom: 12%;
+  font-size: 2.65em;
+}
+.mc-clan-screen .mc-clan-icon.is-swords { font-size: 0; }
+
+.mc-clan-hero-name {
+  font-size: 2.25em;
+  font-weight: 900;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.mc-clan-hero-meta, .mc-clan-hero-level, .mc-clan-hero-xp > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+}
+.mc-clan-hero-meta { margin-top: .5em; color: #e1e7ee; }
+.mc-clan-hero-meta .mc-clan-count { min-width: 0; color: white; }
+.mc-clan-hero-xp { flex: 1; }
+.mc-clan-hero-xp > div:first-child { justify-content: space-between; flex-wrap: wrap; margin-bottom: .45em; }
+.mc-clan-hero-xp strong { color: var(--gold); font-size: 1.05em; }
+.mc-clan-level-badge {
+  position: relative;
+  width: 2.55em;
+  text-align: center;
+  color: var(--gold);
+  font-size: 2.1em;
+  font-weight: 900;
+}
+.clan-art, .mc-clan-level-badge::before, .mc-clan-level-badge::after {
+  display: inline-block;
+  flex: none;
+  width: 1.55em;
+  height: 1.55em;
+  background: url('/ui/menu/clan_icons.png') 0 center / 900% 100% no-repeat;
+  filter: drop-shadow(0 2px 0 #080a10b3);
+  image-rendering: pixelated;
+}
+.mc-clan-level-badge::before, .mc-clan-level-badge::after {
+  content: "";
+  position: absolute;
+  top: -.15em;
+  left: 0;
+  background-position-x: 100%;
+}
+.mc-clan-level-badge::after { left: auto; right: 0; transform: scaleX(-1); }
+.clan-art.tasks { background-position-x: 12.5%; }
+.clan-art.treasury { background-position-x: 25%; }
+.clan-art.appearance { background-position-x: 37.5%; }
+.clan-art.crown { background-position-x: 50%; }
+.clan-art.time { background-position-x: 62.5%; }
+.clan-art.resources { background-position-x: 75%; }
+.clan-art.hunt { background-position-x: 87.5%; }
+.clan-art.people { background: url('/ui/menu/icon_friends.png') center / contain no-repeat; }
+.mc-clan-screen .mc-clan-icon.is-swords, .clan-art.duels { background: url('/ui/menu/icon_duels.png') center / contain no-repeat; }
+.mc-clan-screen .mc-clan-coin {
+  width: 1.4em;
+  height: 1.4em;
+  background: url('/ui/menu/icon_coin.png') center / contain no-repeat;
+  box-shadow: none;
+}
+
+.mc-clan-tabs {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  background: #11151b;
+  padding: 3px;
+  gap: 3px;
+}
+.mc-clan-tab {
+  display: flex;
+  flex: 1;
+  gap: .52em;
+  align-items: center;
+  justify-content: center;
+  min-height: max(44px, 2.9em);
+  padding: 0 .6em;
+  border: 1px solid #454c5a;
+  box-shadow: var(--edge);
+  background: linear-gradient(#353c49, #262c36);
+  font: inherit;
+  color: #e1e6ef;
+  font-size: 1.18em;
+  font-weight: 800;
+  text-shadow: 0 2px #10141a;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mc-clan-tab.is-on {
+  background: linear-gradient(#68502c, #392f23);
+  color: var(--gold);
+  border-color: #dfac4a;
+  box-shadow: inset 0 -3px #ffd465, inset 0 1px #ffe49266;
+}
+.mc-clan-tab:not(.is-on) .clan-art { filter: grayscale(.65) drop-shadow(0 2px #10131b); }
+.mc-clan-screen button:enabled:is(:hover,:focus-visible) {
+  filter: brightness(1.2);
+  outline: 2px solid #fcd575;
+  outline-offset: -2px;
+}
+.mc-clan-screen button:enabled:active { filter: brightness(.88); }
+
+.mc-clan-main {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-color: #667181 #161a21;
+  scrollbar-width: thin;
+  padding: var(--gap);
+  gap: var(--gap);
+}
+.mc-clan-main > * { flex-shrink: 0; }
+.clan-columns, .clan-tools, .mc-clan-stats, .mc-clan-meters, .clan-actions, .mc-clan-choice, .mc-clan-deposit-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+.clan-overview { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); }
+.clan-tools { grid-template-columns: minmax(0, 1fr); }
+.mc-clan-stats, .mc-clan-meters { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; }
+.mc-clan-stat, .mc-clan-meter, .mc-clan-block {
+  padding: .78em 1em;
+  border: 1px solid #414a58;
+  background: linear-gradient(120deg, #262d38, #202631);
+  box-shadow: var(--edge);
+  min-width: 0;
+}
+.mc-clan-block, .mc-clan-meter {
+  display: flex;
+  flex-direction: column;
+  gap: .55em;
+}
+.mc-clan-stat, .mc-clan-meter, .clan-vault, .clan-detail, .clan-task-progress {
+  color: var(--muted);
+}
+.mc-clan-stat, .mc-clan-block.clan-vault, .mc-clan-treasury-balance, .mc-clan-upkeep, .mc-clan-block-head, .mc-clan-meter > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: .8em;
+  flex-direction: row;
+}
+.mc-clan-stat .clan-art, .mc-clan-stat .mc-clan-coin, .clan-vault .clan-art { width: 2.5em; height: 2.5em; }
+.mc-clan-stat b, .mc-clan-meter b, .clan-vault b { display: block; font-size: 1.28em; color: white; }
+.mc-clan-stat:first-child b, .clan-vault b, .mc-clan-treasury-balance, .clan-price { color: var(--gold); }
+.mc-clan-stat.is-ok b, .mc-clan-upkeep.is-ok, .is-done .mc-clan-task-xp { color: #99e77d; }
+.mc-clan-stat.is-warn b, .mc-clan-upkeep.is-warn { color: #ffab77; }
+.mc-clan-block-head {
+  color: #fff;
+  font-size: 1.21em;
+  font-weight: 800;
+  gap: .5em;
+}
+.mc-clan-block-head small { color: var(--gold); font-size: .81em; }
+.mc-clan-block-head .clan-link {
+  background: transparent;
+  font: inherit;
+  color: var(--gold);
+  font-size: .85em;
+  border: none;
+  cursor: pointer;
+  margin-left: auto;
+  padding: .25em .5em;
+}
+.mc-clan-task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65em;
+  background: #171d26;
+  border: 1px solid #39414d;
+  padding: .6em;
+  flex: 1;
+}
+.mc-clan-task .clan-art { width: 2.35em; height: 2.35em; }
+.mc-clan-task:hover { border-color: #bd9651; }
+.mc-clan-task-title, .clan-task-progress { display: flex; justify-content: space-between; gap: .4em; }
+.mc-clan-task-xp { flex: none; color: var(--gold); font-weight: 800; }
+.mc-clan-task-copy { display: grid; gap: .38em; }
+.clan-task-progress, .mc-clan-task .clan-detail { font-size: .94em; }
+.clan-overview .mc-clan-task-copy { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.clan-overview .mc-clan-task-title { grid-column: 1/-1; }
+.clan-overview .clan-task-progress { grid-column: 2; grid-row: 2; }
+.mc-clan-progress-track {
+  height: .7em;
+  background: #0d1016;
+  border: 1px solid #080c10;
+  box-shadow: 0 1px #ffffff30;
+}
+.mc-clan-hero-xp .mc-clan-progress-track { height: 1.05em; }
+.mc-clan-progress-fill {
+  height: 100%;
+  background: linear-gradient(#b9f582 20%, #82d450 20% 75%, #56ac3a 75%);
+}
+.mc-clan-screen .mc-ah-btn, .mc-clan-screen .mc-clan-row {
+  margin: 0;
+  min-width: 0;
+  min-height: max(38px, 2.65em);
+  height: auto;
+  padding: .42em .65em;
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: normal;
+  background: linear-gradient(#414b5a, #303744);
+  box-shadow: var(--edge);
+  border: 1px solid #525d6b;
+}
+.mc-clan-screen .mc-ah-btn.mc-btn-positive {
+  background: linear-gradient(#468c42, #30632e);
+  border-color: #81c85e;
+  padding-inline: 1.2em;
+}
+.mc-clan-screen .mc-ah-btn.is-on { border-color: #e6ba5f; background: #4d402c; }
+.clan-actions { gap: .65em; margin-block: auto; }
+.clan-actions > :last-child:nth-child(odd) { grid-column: 1/-1; }
+.clan-vault .mc-ah-btn { margin-left: auto; }
+.mc-clan-screen .mc-clan-sort { width: auto; gap: .5em; margin: 0 0 0 auto; font-size: .78em; }
+.mc-clan-screen .mc-clan-row { background: #1b212a; border-color: #39424f; gap: 1em; }
+.mc-clan-screen .mc-clan-list { gap: .4em; }
+.mc-clan-screen .mc-clan-role { font-size: .95em; }
+.mc-clan-screen .mc-clan-balance { min-width: 6em; justify-content: flex-end; }
+.clan-max-level { color: var(--gold); }
+.clan-public-summary { display: grid; gap: var(--gap); }
+.mc-clan-public .mc-clan-owner {
+  flex-direction: row;
+  align-items: center;
+  font-size: 1.1em;
+  font-weight: 800;
+  color: #d8d8d8;
+  padding-block: .5em;
+}
+.mc-clan-public .mc-clan-owner > :last-child {
+  margin-left: auto;
+  max-width: 55%;
+  color: var(--gold);
+}
+.mc-clan-public .mc-clan-row { min-height: max(44px, 3em); }
+.mc-clan-public .mc-status-dot { width: .75em; height: .75em; }
+.mc-clan-public .mc-clan-list { min-height: auto; }
+.clan-join {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75em;
+  padding: var(--gap);
+  border-top: 1px solid #414a58;
+  background: #121720;
+}
+.clan-join .mc-ah-message {
+  min-width: 0;
+  color: var(--muted);
+  margin: 0;
+  font: inherit;
+  white-space: normal;
+}
+.mc-clan-public .clan-join .mc-ah-btn {
+  width: min(100%, 24em);
+  min-height: 44px;
+  font-size: 1.15em;
+}
+.mc-clan-public .clan-join .mc-ah-btn:disabled {
+  color: #c8d0da;
+  background: #262c37;
+  opacity: 1;
+  cursor: default;
+}
+.mc-clan-treasury-balance { gap: .4em; }
+.mc-clan-treasury-balance b { font-size: 2.05em; }
+.mc-clan-treasury-balance .mc-clan-coin { font-size: 1.65em; }
+.mc-clan-screen .mc-ah-search { margin: 0; font-size: max(16px, 1.1em); }
+.mc-clan-screen .mc-ah-search input { padding: .6em; margin: 0; }
+.mc-clan-deposit-row { grid-template-columns: repeat(3, minmax(0,1fr)) auto; gap: .5em; }
+.mc-clan-ledger {
+  display: grid;
+  grid-template-columns: auto 2fr 1fr 1fr auto auto;
+  gap: .65em;
+  align-items: center;
+  padding: .65em;
+  background: #191f29;
+}
+.mc-clan-ledger b { color: var(--gold); }
+.clan-look { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.mc-clan-look-preview { align-items: center; text-align: center; }
+.clan-preview-art { display: flex; align-items: center; justify-content: center; gap: 1em; margin-block: auto; font-size: 1.55em; }
+.mc-clan-banner { width: 5em; height: 6em; image-rendering: pixelated; }
+.mc-clan-choice { grid-template-columns: repeat(auto-fill, minmax(max(80px, 5em), 1fr)); gap: .6em; }
+.mc-clan-swatch-wrap { display: flex; position: relative; }
+.mc-clan-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 5.4em;
+  gap: .2em;
+  padding: .3em;
+  border: 2px solid #4b5461;
+  background: #191e27;
+  color: #eceef3;
+  font: inherit;
+  cursor: pointer;
+}
+.mc-clan-swatch.is-on { border-color: var(--gold); background: #423826; }
+.mc-clan-swatch.is-locked :is(.mc-clan-crest, img) { opacity: .65; }
+.mc-clan-swatch:disabled { cursor: default; }
+.mc-clan-swatch .mc-clan-crest, .mc-clan-swatch img { font-size: .56em; }
+.mc-clan-swatch-wrap .mc-clan-tip { position: absolute; right: 0; top: 0; }
+.mc-clan-tip {
+  flex: none;
+  min-width: 24px;
+  min-height: 24px;
+  width: 1.45em;
+  height: 1.45em;
+  padding: 0;
+  margin-left: auto;
+  border: 1px solid #6c7888;
+  border-radius: 50%;
+  color: #cbd5e3;
+  background: #242c38;
+  font: bold 1em/1 var(--font-ui);
+  cursor: pointer;
+}
+.mc-clan-tip-pop {
+  position: absolute;
+  z-index: 6;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: .85em;
+  color: #f4f1e6;
+  background: #10141bf7;
+  border: 2px solid #d8ba71;
+  box-shadow: 0 5px 16px #0009;
+  font: 600 max(14px, calc(7px * var(--mc-ui-scale)))/1.4 var(--font-ui);
+  white-space: pre-line;
+}
+.mc-clan-tip-pop:not(.is-pinned) { pointer-events: none; }
+.mc-clan-tip-pop:not(.is-pinned) .mc-clan-tip-close { display: none; }
+.mc-clan-tip-text::first-line { font-weight: 800; color: #ffe094; }
+.mc-clan-tip-close {
+  float: right;
+  border: 0;
+  color: #f0d36a;
+  font: inherit;
+  font-size: 1.35em;
+  background: transparent;
+  cursor: pointer;
+}
+
+.mc-clan-stage.is-clan-narrow .mc-clan-tab { flex: 1 0 auto; font-size: 1em; }
+@container (max-width: 910px) {
+  .mc-clan-hero { gap: .7em; }
+  .mc-clan-hero-name { font-size: 1.85em; }
+  .mc-clan-hero-xp strong { display: none; }
+  .mc-clan-stat, .mc-clan-block { padding: .65em; }
+  .mc-clan-stat { gap: .4em; }
+  .mc-clan-stat .clan-art, .mc-clan-stat .mc-clan-coin { width: 1.6em; height: 1.6em; }
+  .mc-clan-tab { font-size: 1.05em; }
+  .mc-clan-deposit-row { grid-template-columns: repeat(3, 1fr); }
+  .mc-clan-deposit-row .mc-btn-positive { grid-column: 1/-1; }
+}
+@container (min-width: 711px) and (max-width: 760px) {
+  .mc-clan-stat { padding-inline: .4em; }
+}
+@container (max-width: 710px) or ((max-width: 900px) and (orientation: portrait)) {
+  .clan-columns { grid-template-columns: minmax(0, 1fr); }
+  .clan-tools { order: -1; }
+  .mc-clan-hero { grid-template-columns: auto minmax(0, 1fr); padding: .6em calc(var(--chrome) + var(--gap) * 1.5); }
+  .mc-clan-hero-level { grid-column: 1/-1; }
+  .mc-clan-hero .mc-clan-crest { font-size: .75em; }
+  .mc-clan-hero-xp strong { display: inline; }
+  .mc-clan-level-badge { font-size: 1.55em; }
+  .mc-clan-stats, .mc-clan-meters { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; gap: .5em; }
+  .mc-clan-stat:last-child:nth-child(odd), .mc-clan-meter:first-child { grid-column: 1/-1; }
+  .mc-clan-screen .mc-ah-btn, .mc-clan-screen .mc-clan-row { min-height: 44px; }
+  .mc-clan-screen .mc-clan-row { gap: .5em; }
+  .clan-roster .mc-clan-block-head { flex-wrap: wrap; }
+  .mc-clan-screen .mc-clan-sort { width: 100%; }
+  .mc-clan-ledger { grid-template-columns: auto 1fr auto; }
+  .clan-preview-art { font-size: 1.1em; }
+  .mc-clan-choice { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+}
+@container (max-width: 520px) {
+  .clan-join { flex-direction: column; gap: .4em; }
+  .mc-clan-public .mc-clan-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: .15em;
+  }
+  .mc-clan-public .mc-clan-role { grid-area: 2 / 2; font-size: .85em; color: var(--muted); }
+  .mc-clan-public .mc-clan-row > :last-child { grid-area: 1 / 3 / 3; }
+  .mc-clan-public .mc-clan-owner { font-size: 1em; }
+  .mc-clan-hero { background-size: cover; background-position: 24% center; }
+  .mc-clan-stage.is-clan-narrow .mc-clan-tab { flex-direction: column; gap: .25em; min-height: 58px; padding-inline: .52em; }
+  .mc-clan-hero-level { margin-inline: calc(-1 * var(--chrome)); }
+  .mc-clan-hero-xp strong { display: none; }
+  .mc-clan-hero-name { font-size: 1.6em; }
+  .mc-clan-hero-meta { gap: .25em; font-size: .93em; }
+  .mc-clan-stat { flex-wrap: wrap; font-size: .94em; }
+  .mc-clan-stat .clan-art, .mc-clan-stat .mc-clan-coin { display: none; }
+  .mc-clan-stat b { font-size: 1.12em; }
+  .mc-clan-meter b { font-size: 1.05em; }
+  .mc-clan-task { gap: .45em; padding: .5em; }
+  .mc-clan-task .clan-art { width: 1.6em; height: 1.6em; }
+  .mc-clan-task-title { flex-wrap: wrap; }
+}
+@container (min-width: 521px) and (max-width: 900px) and (orientation: portrait) {
+  .mc-clan-panel .mc-clan-screen { font-size: max(16px, calc(7px * var(--mc-ui-scale))); }
+  .mc-clan-tab { font-size: 1em; }
+}
+@container (max-width: 320px) {
+  .mc-clan-hero-meta { flex-wrap: wrap; }
+  .mc-clan-hero-meta .clan-art { display: none; }
+}
+@media (max-height: 520px), (max-width: 910px) {
+  .mc-clan-stage:has(.mc-clan-screen) { --gap: 9px; }
+}
+@media (max-height: 520px) and (min-width: 521px) {
+  .clan-public-summary { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.35fr); }
+  .clan-public-summary .mc-clan-stats { display: contents; }
+  .clan-public-summary .mc-clan-stat { padding: .45em; }
+  .clan-public-summary .mc-clan-stat:last-child:nth-child(odd) { grid-column: auto; }
+  .clan-public-summary .clan-art, .clan-public-summary .mc-clan-coin { display: none; }
+  .clan-public-summary .mc-clan-owner { flex-direction: column; justify-content: center; font-size: 1em; gap: .25em; }
+  .clan-public-summary .mc-clan-owner > :last-child { margin: 0; max-width: 100%; }
+  .mc-clan-public .mc-clan-main { gap: 6px; padding-block: 6px; }
+  .mc-clan-hero { padding-block: .4em; grid-template-columns: auto minmax(0,1fr) 44%; }
+  .mc-clan-hero .mc-clan-crest { font-size: .55em; }
+  .mc-clan-hero-name { font-size: 1.4em; }
+  .mc-clan-hero-meta { margin: 0; }
+  .mc-clan-hero-level { grid-column: auto; margin: 0; }
+  .mc-clan-hero-xp strong { display: none; }
+  .mc-clan-level-badge { font-size: 1.4em; }
+}
+@media (max-height: 520px) and (max-width: 520px) {
+  .mc-clan-hero { padding-block: .35em; gap: .25em; }
+  .mc-clan-hero .mc-clan-crest { font-size: .55em; }
+  .mc-clan-stage.is-clan-narrow .mc-clan-tab { min-height: 40px; }
+  .mc-clan-tab .clan-art { display: none; }
+}
+
+
+.mc-clan-choice .mc-label,
+.mc-clan-body > .mc-label {
+  margin-top: calc(4px * var(--mc-ui-scale, 3));
+}
+
+.mc-clan-crest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(12px * var(--mc-ui-scale, 3));
+  border: 1px solid #8d8d8d;
+  background: #3a3a3a;
+}
+
+.mc-clan-crest-bg_forest { background: #2d4630; }
+.mc-clan-crest-bg_dusk { background: #3a314c; }
+.mc-clan-crest-bg_ember { background: #4a2e28; }
+.mc-clan-crest-bg_royal { background: #2c3558; }
+.mc-clan-crest-frame_oak { border-color: #8a6232; }
+.mc-clan-crest-frame_iron { border-color: #c5c8ce; }
+.mc-clan-crest-frame_gold { border-color: #d8c45a; }
+.mc-clan-crest-frame_obsidian { border-color: #6d5a86; }
+
 .mc-clan-body {
   gap: calc(4px * var(--mc-ui-scale, 3));
 }
@@ -3747,10 +4319,9 @@ textarea,
   display: flex;
   flex-direction: column;
   gap: calc(3px * var(--mc-ui-scale, 3));
-  min-height: calc(78px * var(--mc-ui-scale, 3));
-  max-height: calc(108px * var(--mc-ui-scale, 3));
-  overflow-x: hidden;
-  overflow-y: auto;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
 }
 
 .mc-clan-row {
@@ -4068,30 +4639,6 @@ textarea,
   background: radial-gradient(circle at 35% 30%, #fff3a0, #f0c000 45%, #b8860b 100%);
   box-shadow: inset 0 0 0 calc(0.6px * var(--mc-ui-scale, 3)) #7a5a00;
   flex: none;
-}
-
-.mc-clan-card-title {
-  display: flex;
-  align-items: center;
-  gap: calc(4px * var(--mc-ui-scale, 3));
-  height: auto;
-}
-
-.mc-clan-card-meta,
-.mc-clan-owner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(6px * var(--mc-ui-scale, 3));
-  color: #d8d8d8;
-  font-size: calc(6px * var(--mc-ui-scale, 3));
-  white-space: nowrap;
-}
-
-.mc-clan-base-status {
-  color: #d8d8d8;
-  font-size: calc(6px * var(--mc-ui-scale, 3));
-  font-weight: 700;
 }
 
 .mc-clan-btn-2line,
@@ -5289,8 +5836,9 @@ textarea,
   text-shadow: 0 5px #4c1515;
 }
 
-@media (pointer: coarse) {
-  html,
+/* Gameplay and HUD use the same resolved mode as InputManager. */
+:where(html[data-touch-controls]) {
+  &,
   body,
   #app,
   button {
@@ -5545,8 +6093,8 @@ textarea,
   .loading-detail { min-height: 16px; font-size: 11px; }
 }
 
-@media (orientation: portrait) and (pointer: coarse) {
-  #rotate-overlay { display: grid; }
+@media (orientation: portrait) {
+  :where(html[data-touch-controls]) #rotate-overlay { display: grid; }
 }
 
 @media (max-height: 430px) and (orientation: landscape) {
@@ -5588,27 +6136,27 @@ textarea,
   }
 }
 
-@media (max-height: 430px) and (orientation: landscape) and (pointer: coarse) {
-  #app,
-  #hud {
+@media (max-height: 430px) and (orientation: landscape) {
+  :where(html[data-touch-controls]) #app,
+  :where(html[data-touch-controls]) #hud {
     --touch-action-size: calc(68px * var(--ui-css-comp, 1));
     --touch-action-gap: 8px;
     --touch-stick: calc(116px * var(--ui-css-comp, 1));
     --touch-action-right-offset: 40px;
   }
-  #hud-corner { width: calc(44px * 3 + 6px * 2); }
-  #hud-corner button,
-  #hud-emote { width: 44px; height: 44px; }
-  #play-info {
+  :where(html[data-touch-controls]) #hud-corner { width: calc(44px * 3 + 6px * 2); }
+  :where(html[data-touch-controls]) #hud-corner button,
+  :where(html[data-touch-controls]) #hud-emote { width: 44px; height: 44px; }
+  :where(html[data-touch-controls]) #play-info {
     bottom: max(4px, env(safe-area-inset-bottom));
     font-size: 12px;
     padding: 2px 5px;
   }
 }
 
-@media (max-height: 360px) and (orientation: landscape) and (pointer: coarse) {
-  #app,
-  #hud {
+@media (max-height: 360px) and (orientation: landscape) {
+  :where(html[data-touch-controls]) #app,
+  :where(html[data-touch-controls]) #hud {
     --touch-action-size: calc(64px * var(--ui-css-comp, 1));
     --touch-action-gap: 8px;
     --touch-stick: calc(108px * var(--ui-css-comp, 1));
@@ -8514,6 +9062,19 @@ textarea,
 .setting-row > span { gap: calc(12 * var(--menu-fluid)); }
 .setting-row > span strong { font-size: calc(11 * var(--menu-fluid)); }
 .setting-row output { font-size: calc(14 * var(--menu-fluid)); }
+.setting-row select {
+  min-width: 0;
+  width: 100%;
+  min-height: max(32px, calc(38 * var(--menu-fluid)));
+  padding: 0 8px;
+  border: 1px solid #808982;
+  border-radius: 2px;
+  background: #080a09;
+  color: #f3f4ef;
+  font: max(13px, calc(14 * var(--menu-fluid))) var(--font-ui);
+  cursor: pointer;
+  touch-action: manipulation;
+}
 .setting-row input[type='checkbox'] {
   width: calc(22 * var(--menu-fluid));
   height: calc(22 * var(--menu-fluid));
@@ -8726,67 +9287,74 @@ textarea,
     overflow: auto;
   }
 
-  .mc-panel.mc-menu-panel {
+  .mc-panel.mc-menu-panel:where(:not(:has(.mc-menu-root))) {
     width: min(680px, var(--window-width));
     max-width: var(--window-width);
   }
+}
 
-  .mc-menu-panel:has(.mc-menu-root) {
-    width: min(860px, var(--window-width));
-    padding: 8px 10px 10px;
-    overflow: hidden;
+/* Only the root menu uses the chosen controls; a hybrid may still need touch window sizing. */
+:where(html[data-touch-controls]) {
+  @media (orientation: landscape) {
+    .mc-menu-panel:has(.mc-menu-root) {
+      width: min(860px, var(--window-width, calc(var(--app-width, 100vw) - 20px)));
+      padding: 8px 10px 10px;
+      overflow: hidden;
+    }
+
+    .mc-menu-root {
+      gap: 6px;
+      padding-top: 2px;
+      overflow: visible;
+    }
+
+    .mc-menu-root .mc-menu-heading {
+      padding-right: 48px;
+      font-size: 18px;
+    }
+
+    .mc-menu-root .mc-menu-balance {
+      min-height: 0;
+      gap: 6px;
+      font-size: 14px;
+    }
+
+    .mc-menu-root .mc-menu-coin-wrap {
+      width: 16px;
+      height: 16px;
+      min-width: 16px;
+      min-height: 16px;
+    }
+
+    .mc-menu-root .mc-menu-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .mc-menu-root .mc-menu-grid-row {
+      display: contents;
+    }
+
+    .mc-menu-root .mc-menu-tile {
+      height: 72px;
+      min-height: 64px;
+      gap: 4px;
+      padding: 4px 2px;
+    }
+
+    .mc-menu-root .mc-menu-tile-icon {
+      width: 28px;
+      height: 28px;
+    }
+
+    .mc-menu-root .mc-menu-tile-label {
+      font-size: 13px;
+    }
   }
+}
 
-  .mc-menu-root {
-    gap: 6px;
-    padding-top: 2px;
-    overflow: visible;
-  }
-
-  .mc-menu-root .mc-menu-heading {
-    padding-right: 48px;
-    font-size: 18px;
-  }
-
-  .mc-menu-root .mc-menu-balance {
-    min-height: 0;
-    gap: 6px;
-    font-size: 14px;
-  }
-
-  .mc-menu-root .mc-menu-coin-wrap {
-    width: 16px;
-    height: 16px;
-    min-width: 16px;
-    min-height: 16px;
-  }
-
-  .mc-menu-root .mc-menu-grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
-  }
-
-  .mc-menu-root .mc-menu-grid-row {
-    display: contents;
-  }
-
-  .mc-menu-root .mc-menu-tile {
-    height: 72px;
-    min-height: 64px;
-    gap: 4px;
-    padding: 4px 2px;
-  }
-
-  .mc-menu-root .mc-menu-tile-icon {
-    width: 28px;
-    height: 28px;
-  }
-
-  .mc-menu-root .mc-menu-tile-label {
-    font-size: 13px;
-  }
-
+:where(html[data-touch-windows]) {
   .mc-panel.mc-ah-wide {
     position: relative;
     padding: 8px 10px;

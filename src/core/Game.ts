@@ -854,6 +854,7 @@ export class Game {
   private onlineRespawnPending = false;
   private readonly chat = new ChatLog();
   private holograms?: HologramRenderer;
+  private clanBanners: readonly import('../../shared/protocol').NetworkClanBanner[] = [];
   private serverTimeOffsetMs = 0;
   private eventChestBar: EventChestBarSnapshot | null = null;
   /** Last online chat line, restored if the server rejects it for the rate limit. */
@@ -968,6 +969,7 @@ export class Game {
     this.chunkGrid.setVisible(this.chunkGridVisible);
 
     this.input = new InputManager(this.canvas, {
+      onTouchLayoutChange: (touch) => this.ui.setTouchControls(touch),
       onReleaseActions: () => {
         this.meleeClicks.clear();
         this.offlineVisualSwingsConsumed = 0;
@@ -1107,7 +1109,7 @@ export class Game {
   dispose(): void {
     cancelAnimationFrame(this.frameHandle);
     this.unbindInterfaceResize();
-    this.input.disposeDebug();
+    this.input.dispose();
     this.disposeAudioDebug();
     this.disposeSession();
     this.firstPerson?.dispose();
@@ -2004,6 +2006,10 @@ export class Game {
       case 'holograms':
         this.holograms?.sync(message.holograms);
         return;
+      case 'clan_banners':
+        this.clanBanners = message.banners;
+        this.session?.worldRenderer.syncClanBanners(message.banners);
+        return;
       case 'duel_effect':
         if (message.effect === 'fight_start_burst') {
           this.session?.fireworkVisuals.spawnBurst(message.x, message.y, message.z, {
@@ -2109,6 +2115,7 @@ export class Game {
       blockStates: message.blockStates,
     });
     const worldRenderer = new WorldRenderer(world, atlas, (x, y, z) => world.getBlockState(x, y, z));
+    worldRenderer.syncClanBanners(this.clanBanners);
     this.scene.add(worldRenderer.group);
     session.world = world;
     session.worldRenderer = worldRenderer;
@@ -4102,6 +4109,7 @@ export class Game {
         return { ...worldState, ...redstoneState };
       },
     );
+    worldRenderer.syncClanBanners(this.clanBanners);
     this.scene.add(worldRenderer.group);
     this.worldBorderRenderer?.dispose();
     this.worldBorderRenderer = new WorldBorderRenderer(this.scene);
@@ -5054,7 +5062,7 @@ export class Game {
     if (!shouldShowPointerLockFallback({
       playing: this.lifecycle.state === 'PLAYING',
       inventoryOpen: this.ui.isBlockingOverlay(),
-      coarsePointer: isCoarsePointer(),
+      coarsePointer: this.input.isTouchLayout(),
       lockedToCanvas: this.input.isPointerLocked(),
       lastRequestFailed: true,
     })) return;
@@ -5255,6 +5263,7 @@ export class Game {
   private applyRuntimeSettings(settings: RuntimeSettings): void {
     this.settings = settings;
     this.audio.setVolume(settings.volume);
+    this.input.setControlMode(settings.controlMode);
     this.input.setSensitivity(settings.sensitivity);
     this.camera.fov = settings.fov;
     this.camera.updateProjectionMatrix();
@@ -5458,6 +5467,7 @@ export class Game {
       if (!worldState && !redstoneState) return undefined;
       return { ...worldState, ...redstoneState };
     });
+    worldRenderer.syncClanBanners(this.clanBanners);
     this.scene.add(worldRenderer.group);
     session.worldRenderer = worldRenderer;
     session.cameraCollision = worldCameraCollisionSource(world);

@@ -274,10 +274,19 @@ export class EconomyService {
     const value = parseIntegerAmount(amount);
     if (value === undefined || value <= 0) return failAmount();
     const player = this.ensurePlayer(playerId);
+    const pairId = typeof pairOrRequest === 'string' ? pairOrRequest : undefined;
+    if (pairId) {
+      const existing = this.findPairedTransaction(pairId, reason, playerId);
+      if (existing) {
+        if (existing.amount !== value || existing.type !== 'withdraw') {
+          return { ok: false, error: 'Этот идентификатор запроса уже использован другой операцией.', balance: player.balance };
+        }
+        return { ok: true, amount: existing.amount, balance: player.balance };
+      }
+    }
     if (player.balance < value) {
       return { ok: false, error: 'Недостаточно Мегакоинов.', balance: player.balance };
     }
-    const pairId = typeof pairOrRequest === 'string' ? pairOrRequest : undefined;
     return this.apply(player, 'withdraw', value, reason, relatedPlayerId, pairId);
   }
 

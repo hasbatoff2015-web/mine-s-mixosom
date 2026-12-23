@@ -4,10 +4,17 @@ import { CLAN_ICON_GLYPH, CLAN_ICON_IDS, CLAN_BASE_CONFIRM_PROMPT, validateClanN
 import {
   clanIconGlyph,
   clanIconHtml,
+  clanCategoryIcon,
+  clanCrestHtml,
+  clanProgressBarHtml,
+  clanScreenContext,
   clanJoinCaption,
   clanJoinDisabled,
   clanKillsHtml,
+  clanLedgerTimeLabel,
   clanRankHtml,
+  clanTipAttr,
+  clanTipButtonHtml,
   clanRowLabel,
   clanSortButtonsHtml,
   keepClanSearchDraft,
@@ -16,6 +23,24 @@ import {
 import type { ServerClanMessage } from '../shared/protocol';
 
 describe('clan GUI helpers', () => {
+  it('keeps one patch context per clan and active tab, independent of XP and treasury changes', () => {
+    const card = { clanId: 'one', tab: 'treasury', treasury: { balance: 750 } };
+    const context = (patch = {}) => clanScreenContext({ screen: 'card', card: { ...card, ...patch } } as ServerClanMessage);
+    expect(context({ treasury: { balance: 850 }, progression: { totalXp: 100 } })).toBe(context());
+    expect(context({ tab: 'overview' })).not.toBe(context());
+    expect(context({ clanId: 'two' })).not.toBe(context());
+  });
+
+  it('renders the chosen crest, task art and bounded progress without changing the values', () => {
+    const crest = clanCrestHtml({ backgroundId: 'bg_dusk', frameId: 'frame_iron', emblemStyleId: 'emblem_kite' }, 'swords');
+    expect(crest).toContain('mc-clan-crest-bg_dusk mc-clan-crest-frame_iron mc-clan-crest-emblem_kite');
+    expect(crest).toContain('is-swords');
+    expect(clanCategoryIcon('MOB_HUNT')).toBe('hunt');
+    expect(clanCategoryIcon('unknown')).toBe('tasks');
+    expect(clanProgressBarHtml('', 1400, 3000)).toContain('width:47%');
+    expect(clanProgressBarHtml('', 500, 100)).toContain('width:100%');
+  });
+
   it('keeps the search draft only while that input is focused', () => {
     const input = { id: 'search' } as HTMLInputElement;
     const other = { id: 'other' } as HTMLInputElement;
@@ -71,10 +96,14 @@ describe('clan GUI helpers', () => {
       joinState: 'none',
     };
     expect(clanJoinDisabled(none)).toBe(false);
-    expect(clanJoinCaption({ ...none, joinState: 'invited' })).toBe('Вступить в клан');
+    expect(clanJoinCaption(none)).toBe('Подать заявку');
+    expect(clanJoinCaption({ ...none, joinState: 'invited' })).toBe('Вступить');
     expect(clanJoinDisabled({ ...none, joinState: 'invited' })).toBe(false);
     expect(clanJoinCaption({ ...none, joinState: 'sent' })).toBe('Заявка отправлена');
     expect(clanJoinCaption({ ...none, joinState: 'full' })).toBe('Клан заполнен');
+    expect(clanJoinDisabled({ ...none, joinState: 'sent' })).toBe(true);
+    expect(clanJoinDisabled({ ...none, joinState: 'full' })).toBe(true);
+    expect(clanJoinCaption({ ...none, joinState: 'other-clan', joinLabel: 'Уже в клане' })).toBe('Уже в клане');
     expect(clanJoinDisabled({ ...none, joinState: 'other-clan' })).toBe(true);
     expect(clanJoinDisabled({ ...none, joinState: 'own' })).toBe(true);
   });
@@ -102,6 +131,12 @@ describe('clan GUI helpers', () => {
     expect(clanSortButtonsHtml('kills', 'data-clan-ranking-sort')).toContain('data-clan-ranking-sort="kills"');
     expect(clanKillsHtml('🗡️ 2 340 Уб.')).toContain('mc-clan-kills');
     expect(clanKillsHtml('🗡️ 2 340 Уб.')).toContain('2 340');
+  });
+
+  it('escapes clan tooltip text and keeps a tap target for details', () => {
+    expect(clanTipAttr('Баланс "клана" <1>')).toContain('data-clan-tip="Баланс &quot;клана&quot; &lt;1&gt;"');
+    expect(clanTipButtonHtml('Содержание')).toContain('mc-clan-tip');
+    expect(clanLedgerTimeLabel(0)).toBe('');
   });
 
   it('formats compact balances for clan rows', () => {
@@ -138,6 +173,8 @@ describe('clan overlay CSS contracts', () => {
     const { readFileSync } = await import('node:fs');
     const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
     const gameUi = readFileSync(new URL('../src/ui/GameUI.ts', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.mc-clan-tabs\s*\{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;[^}]*touch-action: pan-x/);
+    expect(css).toMatch(/\.mc-clan-main\s*\{[^}]*overflow-y: auto/);
     expect(css).toContain('.mc-clan-sort {');
     expect(css).toContain('grid-template-columns: 1fr 1fr');
     expect(css).toContain('.mc-ah-btn.is-on');
