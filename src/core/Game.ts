@@ -206,7 +206,7 @@ import {
   type PlayerAppearance,
 } from '../player/appearance/PlayerAppearance';
 import { PlayerSkinSelectorSession } from '../player/appearance/PlayerSkinSelector';
-import { STAGE1_MONETIZATION, commitSelectedSkinAppearance } from '../player/appearance/skinActionState';
+import { STAGE1_MONETIZATION, commitSelectedSkinAppearance, resolveSkinActionState } from '../player/appearance/skinActionState';
 import { PlayerSkinRegistry } from '../rendering/player/PlayerSkin';
 import { PlayerAppearancePreview, PREVIEW_DRAG_RADIANS_PER_PIXEL } from '../rendering/player/PlayerAppearancePreview';
 import { RedstoneSystem, type SerializedRedstoneState } from '../redstone';
@@ -451,6 +451,7 @@ import {
   lifecycleAfterWorldSessionEnter,
   shouldHandleOnlineClientEvent,
 } from './onlineSession';
+import { RemotePresenceCache, seedRemotePresence } from '../net/remotePresence';
 import {
   applesForBrokenLeaves,
   clearDoorBlocks,
@@ -506,6 +507,21 @@ import {
 import { ExplosionQueue } from '../world/ExplosionQueue';
 import { getTntProfile } from '../world/tnt';
 import { YandexGamesService } from '../yandex/YandexGamesService';
+import { showFullscreenAdv, showRewardedVideo } from '../yandex/ads';
+import { InterstitialScheduler } from '../yandex/interstitialScheduler';
+import { RewardedSession, rewardedSkinStillBound } from '../yandex/rewardedSession';
+import {
+  AD_CALLBACK_TIMEOUT_MS,
+  AFK_AFTER_MS,
+  REWARDED_TOOL_ACCEPT_WAIT_MS,
+  REWARDED_TOOL_CLAIM_TTL_MS,
+  REWARDED_TOOL_CLAIM_WAIT_MS,
+  REWARDED_TOOL_RECOVERY_ATTEMPTS,
+} from '../../shared/playerLifecycle';
+import { displayNameFor } from '../i18n/displayNames';
+import { RewardedToolOfferClient } from '../yandex/rewardedToolOfferClient';
+import { rewardedToolOfferHudHtml, rewardedToolOfferModel } from '../ui/rewardedToolOfferHud';
+import { PlayingIntervalClock } from '../yandex/interstitialScheduler';
 import { captureReferralLaunch } from '../yandex/referralIntent';
 
 export interface GameSession {
@@ -576,6 +592,7 @@ export interface OnlineAnarchySession {
   population?: number;
   playerId: string;
   remotes: Map<string, RemotePlayerView>;
+  presence: RemotePresenceCache;
   buyers: Map<string, BuyerNpcView>;
   interpolator: EntityInterpolationBuffer;
   inputSeq: number;
@@ -752,6 +769,19 @@ export class Game {
   private readonly audio = new AudioManager();
   private readonly worldStore = new IdbWorldStore();
   private readonly yandex = new YandexGamesService();
+  private readonly interstitial = new InterstitialScheduler();
+  private readonly playingClock = new PlayingIntervalClock();
+  private adOpen = false;
+  private rewardedSession?: RewardedSession;
+  private readonly rewardedToolOffer = new RewardedToolOfferClient();
+  private rewardedToolAcceptWait?: { requestId: string; resolve: (ok: boolean) => void };
+  private rewardedToolClaimWait?: { requestId: string; resolve: (ok: boolean) => void };
+  private rewardedToolClaimDeadline = 0;
+  private rewardedToolClaimRetryAt = 0;
+  private interstitialHoldUntil = 0;
+  private localLastActivityAt = Date.now();
+  private serverAfk = false;
+  private localPvpDeadlineMs: number | null = null;
   private yandexBusy = false;
   private yandexOp = 0;
   private linkWaitOp = 0;
@@ -1168,9 +1198,20 @@ export class Game {
       },
       confirm: () => {
         const session = this.skinSelector;
-        const next = session?.confirm();
+        if (!session) return;
+        const selected = session.preview;
+        const action = resolveSkinActionState({
+          selectedSkinId: selected.skinId,
+          equippedSkinId: session.committed.skinId,
+          monetizationAvailability: STAGE1_MONETIZATION,
+        });
+        if (action.kind === 'watch_rewarded') {
+          void this.watchRewardedSkin(selected.skinId);
+          return;
+        }
+        const next = session.confirm();
         this.skinSelector = undefined;
-        if (next && session) {
+        if (next) {
           const committed = commitSelectedSkinAppearance(
             next,
             session.committed.skinId,
@@ -1548,6 +1589,7 @@ export class Game {
         playerId: welcome.playerId,
         population: welcome.online,
         remotes,
+        presence: new RemotePresenceCache(),
         buyers,
         interpolator: new EntityInterpolationBuffer(),
         inputSeq: 0,
@@ -1601,7 +1643,9 @@ export class Game {
     if (typeof welcome.serverNow === 'number' && Number.isFinite(welcome.serverNow)) {
       this.serverTimeOffsetMs = welcome.serverNow - Date.now();
     }
-    this.ui.setPvpDeadline(clientPvpDeadline(welcome.pvpUntil, this.serverTimeOffsetMs));
+    this.localPvpDeadlineMs = clientPvpDeadline(welcome.pvpUntil, this.serverTimeOffsetMs);
+    this.ui.setPvpDeadline(this.localPvpDeadlineMs);
+    this.serverAfk = welcome.you.afk === true;
     this.holograms?.dispose();
     this.holograms = new HologramRenderer(this.scene, this.camera, () => Date.now() + this.serverTimeOffsetMs);
     this.holograms.sync(welcome.holograms ?? []);
@@ -1629,6 +1673,7 @@ export class Game {
     const existing = session.online.remotes.get(info.id);
     if (existing) {
       existing.reset({ ...info, appearance }, performance.now());
+      this.applyCachedRemotePresence(session, info.id, info);
       return;
     }
     const view = new RemotePlayerView({ ...info, appearance }, {
@@ -1653,6 +1698,19 @@ export class Game {
     }, performance.now());
     session.online.remotes.set(info.id, view);
     this.scene.add(view.group);
+    this.applyCachedRemotePresence(session, info.id, info);
+  }
+
+  private applyCachedRemotePresence(
+    session: GameSession,
+    playerId: string,
+    info?: { readonly afk?: boolean; readonly connectionLost?: boolean },
+  ): void {
+    const online = session.online;
+    if (!online) return;
+    const cached = seedRemotePresence(online.presence, playerId, info);
+    if (!cached) return;
+    online.remotes.get(playerId)?.applyPresence(cached.afk, cached.connectionLost);
   }
 
   private removeRemotePlayer(session: GameSession, playerId: string): void {
@@ -1707,10 +1765,31 @@ export class Game {
         this.spawnRemotePlayer(session, message.player);
         return;
       case 'player_left':
+        session.online?.presence.delete(message.playerId);
         this.removeRemotePlayer(session, message.playerId);
         return;
       case 'player_appearance':
         this.applyOnlineAppearance(session, message.playerId, message.appearance);
+        return;
+      case 'player_presence': {
+        if (message.playerId === session.online?.playerId) {
+          this.serverAfk = message.afk;
+          return;
+        }
+        const online = session.online;
+        if (!online) return;
+        const next = online.presence.remember(message.playerId, message.afk, message.connectionLost, message.tick);
+        if (!next) return;
+        online.remotes.get(message.playerId)?.applyPresence(next.afk, next.connectionLost);
+        return;
+      }
+      case 'rewarded_tool_offer':
+        this.serverTimeOffsetMs = message.serverNow - Date.now();
+        this.rewardedToolOffer.receiveOffer(message);
+        this.syncRewardedToolOfferHud();
+        return;
+      case 'rewarded_tool':
+        this.handleRewardedToolResult(message);
         return;
       case 'player_state':
         this.applyOnlinePlayerState(session, message);
@@ -1811,7 +1890,8 @@ export class Game {
           session.online.victimHurtSeq = message.hurtSeq;
         }
         if (typeof message.pvpUntil === 'number') {
-          this.ui.setPvpDeadline(clientPvpDeadline(message.pvpUntil, this.serverTimeOffsetMs));
+          this.localPvpDeadlineMs = clientPvpDeadline(message.pvpUntil, this.serverTimeOffsetMs);
+          this.ui.setPvpDeadline(this.localPvpDeadlineMs);
         }
         this.refreshHud();
         return;
@@ -1929,7 +2009,8 @@ export class Game {
         if (typeof message.serverNow === 'number' && Number.isFinite(message.serverNow)) {
           this.serverTimeOffsetMs = message.serverNow - Date.now();
         }
-        this.ui.setPvpDeadline(clientPvpDeadline(message.until, this.serverTimeOffsetMs));
+        this.localPvpDeadlineMs = clientPvpDeadline(message.until, this.serverTimeOffsetMs);
+        this.ui.setPvpDeadline(this.localPvpDeadlineMs);
         return;
       case 'inventory':
         try {
@@ -2189,6 +2270,7 @@ export class Game {
     this.ui.setPortalCountdown(local?.portalCountdown ?? null);
     const seen = new Set<string>();
     if (local) {
+      this.serverAfk = local.afk === true;
       motionProbe.notePlayerState(local.inputSeq);
       const recvAt = performance.now();
       this.noteLocalSnapshotTiming(local, recvAt);
@@ -2230,6 +2312,8 @@ export class Game {
         remote = online.remotes.get(snap.id);
       }
       remote?.applySnapshot(snap, performance.now(), message.tick);
+      const presence = online.presence.rememberSnapshot(snap.id, snap, message.tick);
+      if (presence) remote?.applyPresence(presence.afk, presence.connectionLost);
     }
     for (const id of [...online.remotes.keys()]) {
       if (!seen.has(id)) this.removeRemotePlayer(session, id);
@@ -5772,6 +5856,8 @@ export class Game {
       if (snapshot) this.profiler.paint(this.ui.overlayRoot(), snapshot);
     }
     this.ui.syncPvpBadge(Date.now());
+    this.tickRewardedToolOffer();
+    this.tickAds();
     this.frameHandle = requestAnimationFrame((time) => this.frame(time));
   }
 
@@ -5823,6 +5909,10 @@ export class Game {
     const using = handsAllowed && this.input.using;
     const selected = this.selectedStack();
     const movement = movementDuringItemUse(movementBeforeUse, selected?.itemId, using);
+    if (gameplayAllowed && (
+      Math.abs(movement.forward) > 0.01 || Math.abs(movement.right) > 0.01
+      || movement.jump || this.input.mining || this.input.using
+    )) this.noteLocalActivity();
     if (this.bowDiag && using !== this.lastOnlineUsing) {
       console.info(
         `[bowDiag] client_${using ? 'press' : 'release'} t=${performance.now().toFixed(1)} seq=${online.inputSeq + 1}`,
@@ -8305,6 +8395,7 @@ export class Game {
         view.dispose();
       }
       this.session.online.remotes.clear();
+      this.session.online.presence.clear();
       for (const view of this.session.online.buyers.values()) {
         this.scene.remove(view.group);
         view.dispose();
@@ -8349,6 +8440,13 @@ export class Game {
     this.ui.closeBuyer();
     this.ui.closeGameMenu();
     this.ui.closeTrade();
+    this.rewardedToolOffer.close();
+    this.rewardedToolAcceptWait = undefined;
+    this.rewardedToolClaimWait = undefined;
+    this.rewardedToolClaimRecovery = false;
+    this.rewardedToolClaimDeadline = 0;
+    this.rewardedToolClaimRetryAt = 0;
+    this.ui.hideRewardedToolOffer();
     this.inspectFreeze = null;
     this.inspectorHud = '';
     this.overlayCategories.clear();
@@ -8569,7 +8667,9 @@ export class Game {
       if (state === 'PLAYING') {
         this.audio.resume();
         this.yandex.gameplayStart();
+        this.playingClock.sample(Date.now(), true);
       } else {
+        this.playingClock.sample(Date.now(), false);
         this.session?.combat.updateUse(false, false, false);
         // The local death cue starts on entry to DEAD. Avoid a suspend/resume race on mobile.
         this.audio.pause(state === 'DEAD');
@@ -8584,13 +8684,340 @@ export class Game {
   private pauseForPlatform(): void {
     if (this.lifecycle.state === 'PLAYING') {
       this.lifecycle.setState('AD');
-      this.input.releaseActions();
+      this.releaseAdInput();
       void this.saveSession();
     }
   }
 
   private resumeFromPlatform(): void {
+    if (this.adOpen) return;
     if (this.lifecycle.state === 'AD' && this.session) this.enterPlaying();
+  }
+
+  private releaseAdInput(): void {
+    this.input.releaseActions();
+    this.input.mining = false;
+    this.input.using = false;
+    const session = this.session;
+    if (session?.online) this.sendOnlineIdle(session);
+  }
+
+  private noteLocalActivity(): void {
+    this.localLastActivityAt = Date.now();
+  }
+
+  private localAfk(): boolean {
+    if (this.session?.online) return this.serverAfk;
+    return Date.now() - this.localLastActivityAt >= AFK_AFTER_MS;
+  }
+
+  private combatTagged(): boolean {
+    return this.localPvpDeadlineMs !== null && this.localPvpDeadlineMs > Date.now();
+  }
+
+  private tickAds(): void {
+    const now = Date.now();
+    const playing = this.lifecycle.state === 'PLAYING' && Boolean(this.session);
+    this.interstitial.noteActive(this.playingClock.sample(now, playing), playing);
+    if (!this.interstitial.canShow(now, {
+      playing,
+      combatTagged: this.combatTagged(),
+      dead: this.lifecycle.state === 'DEAD',
+      respawning: false,
+      loading: this.lifecycle.state === 'LOADING' || this.lifecycle.state === 'LOADING_WORLD',
+      adOpen: this.adOpen,
+      critical: this.ui.isBlockingOverlay(),
+      afk: this.localAfk(),
+      offerOpen: this.ui.isRewardedToolOfferVisible() || this.rewardedToolOffer.holdsInterstitial(),
+    })) return;
+    if (now < this.interstitialHoldUntil) return;
+    void this.showInterstitial();
+  }
+
+  private async showInterstitial(): Promise<void> {
+    if (this.adOpen) return;
+    this.adOpen = true;
+    this.pauseForPlatform();
+    const result = await showFullscreenAdv(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
+    this.adOpen = false;
+    if (result.status === 'shown') this.interstitial.markShown(Date.now());
+    else this.interstitial.markFailed(Date.now());
+    this.resumeFromPlatform();
+  }
+
+  private serverNow(): number {
+    return Date.now() + this.serverTimeOffsetMs;
+  }
+
+  private rewardedToolEligibility() {
+    return {
+      playing: this.lifecycle.state === 'PLAYING' && Boolean(this.session),
+      loading: this.lifecycle.state === 'LOADING' || this.lifecycle.state === 'LOADING_WORLD',
+      dead: this.lifecycle.state === 'DEAD',
+      blocking: this.ui.isBlockingOverlay(),
+      adOpen: this.adOpen,
+    };
+  }
+
+  private syncRewardedToolOfferHud(): void {
+    const offer = this.rewardedToolOffer.offer;
+    const serverNow = this.serverNow();
+    if (!offer || !this.rewardedToolOffer.canPresent(this.rewardedToolEligibility(), serverNow)) {
+      if (this.ui.isRewardedToolOfferVisible()) {
+        this.ui.hideRewardedToolOffer();
+        this.interstitialHoldUntil = Date.now() + 1_500;
+      }
+      return;
+    }
+    const countdown = this.rewardedToolOffer.countdownLabel(serverNow);
+    if (!this.ui.isRewardedToolOfferVisible()) {
+      this.ui.showRewardedToolOffer(
+        rewardedToolOfferHudHtml(rewardedToolOfferModel(offer.itemId, this.ui.rewardedToolIcon(offer.itemId), countdown)),
+        {
+          onAccept: () => { void this.acceptRewardedToolOffer(); },
+          onDismiss: () => { this.dismissRewardedToolOffer(); },
+        },
+      );
+      return;
+    }
+    this.ui.updateRewardedToolOfferCountdown(countdown);
+  }
+
+  private tickRewardedToolOffer(): void {
+    const offer = this.rewardedToolOffer.offer;
+    if (!offer) return;
+    if (this.rewardedToolOffer.claimingRequestId === offer.requestId) {
+      if (this.rewardedToolClaimDeadline > 0 && this.serverNow() >= this.rewardedToolClaimDeadline) {
+        this.finishRewardedToolSession(offer.requestId);
+        return;
+      }
+      if (!this.rewardedToolClaimWait && !this.rewardedToolClaimRecovery && Date.now() >= this.rewardedToolClaimRetryAt) {
+        void this.claimRewardedToolWithRecovery(offer.requestId);
+      }
+      return;
+    }
+    if (this.rewardedToolOffer.acceptingRequestId === offer.requestId) {
+      this.syncRewardedToolOfferHud();
+      return;
+    }
+    if (this.rewardedToolOffer.expired(this.serverNow())) {
+      this.session?.online?.client.send({ type: 'rewarded_tool', action: 'cancel', requestId: offer.requestId });
+      this.rewardedToolOffer.close(offer.requestId);
+      this.ui.hideRewardedToolOffer();
+      this.interstitialHoldUntil = Date.now() + 1_500;
+      return;
+    }
+    this.syncRewardedToolOfferHud();
+  }
+
+  private dismissRewardedToolOffer(): void {
+    const requestId = this.rewardedToolOffer.offer?.requestId;
+    if (!requestId || this.rewardedToolOffer.acceptingRequestId === requestId) return;
+    this.session?.online?.client.send({ type: 'rewarded_tool', action: 'cancel', requestId });
+    this.rewardedToolOffer.close(requestId);
+    this.ui.hideRewardedToolOffer();
+    this.interstitialHoldUntil = Date.now() + 1_500;
+  }
+
+  private finishRewardedToolSession(requestId: string): void {
+    if (!this.rewardedToolOffer.owns(requestId) && this.rewardedToolOffer.offer?.requestId !== requestId) return;
+    this.rewardedToolOffer.close(requestId);
+    this.rewardedToolClaimDeadline = 0;
+    this.rewardedToolClaimRetryAt = 0;
+    this.ui.hideRewardedToolOffer();
+    this.interstitialHoldUntil = Date.now() + 1_500;
+  }
+
+  private handleRewardedToolResult(message: Extract<ServerMessage, { type: 'rewarded_tool' }>): void {
+    if (this.rewardedToolAcceptWait?.requestId === message.requestId && message.action === 'accept') {
+      this.rewardedToolAcceptWait.resolve(message.ok);
+      this.rewardedToolAcceptWait = undefined;
+    }
+    if (this.rewardedToolClaimWait?.requestId === message.requestId && message.action === 'claim') {
+      this.rewardedToolClaimWait.resolve(true);
+      this.rewardedToolClaimWait = undefined;
+    }
+    if (message.action === 'accept' && message.ok) {
+      if (this.rewardedToolOffer.acceptingRequestId === message.requestId) {
+        this.rewardedToolOffer.confirmAccept(message.requestId);
+      } else if (this.rewardedToolOffer.offer?.requestId === message.requestId
+        && !this.rewardedToolOffer.acceptedRequestId
+        && !this.rewardedToolOffer.claimingRequestId) {
+        this.rewardedToolOffer.resumeAccepted(message.requestId);
+        this.ui.hideRewardedToolOffer();
+        void this.watchRewardedTool(message.requestId);
+      }
+    }
+    if (message.action === 'accept' && !message.ok) {
+      this.rewardedToolOffer.rejectAccept(message.requestId, message.reason === 'expired' || message.reason === 'missing_offer');
+      if (!this.rewardedToolOffer.offer) {
+        this.ui.hideRewardedToolOffer();
+        this.interstitialHoldUntil = Date.now() + 1_500;
+      }
+    }
+    if (message.action === 'expire' || (message.action === 'cancel' && message.ok)) {
+      this.finishRewardedToolSession(message.requestId);
+    }
+    if (message.action === 'claim') {
+      const finished = this.rewardedToolOffer.finishClaim(message.requestId);
+      if (finished) {
+        this.rewardedToolClaimDeadline = 0;
+        this.rewardedToolClaimRetryAt = 0;
+        this.ui.hideRewardedToolOffer();
+        this.interstitialHoldUntil = Date.now() + 1_500;
+        if (message.ok && message.itemId) this.ui.toast(`Получено: ${displayNameFor(message.itemId)}`);
+        else if (!message.ok) this.ui.toast('Награда не выдана');
+      }
+    }
+  }
+
+  private waitForRewardedToolReply(
+    kind: 'accept' | 'claim',
+    requestId: string,
+    timeoutMs: number,
+  ): Promise<boolean> {
+    return new Promise((resolve) => {
+      const slot = kind === 'accept' ? 'rewardedToolAcceptWait' : 'rewardedToolClaimWait';
+      this[slot] = { requestId, resolve };
+      window.setTimeout(() => {
+        if (this[slot]?.requestId !== requestId) return;
+        this[slot] = undefined;
+        resolve(false);
+      }, timeoutMs);
+    });
+  }
+
+  private waitForRewardedToolAccept(requestId: string): Promise<boolean> {
+    return this.waitForRewardedToolReply('accept', requestId, REWARDED_TOOL_ACCEPT_WAIT_MS);
+  }
+
+  private async recoverRewardedToolAccept(requestId: string): Promise<boolean> {
+    const client = this.session?.online?.client;
+    if (!client || !this.rewardedToolOffer.owns(requestId)) return false;
+    if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    for (let attempt = 0; attempt < REWARDED_TOOL_RECOVERY_ATTEMPTS; attempt += 1) {
+      if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+      if (!this.rewardedToolOffer.owns(requestId)) return false;
+      client.send({ type: 'rewarded_tool', action: 'accept', requestId });
+      const accepted = await this.waitForRewardedToolAccept(requestId);
+      if (accepted || this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    }
+    if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    client.send({ type: 'rewarded_tool', action: 'cancel', requestId });
+    await new Promise((resolve) => window.setTimeout(resolve, REWARDED_TOOL_ACCEPT_WAIT_MS));
+    if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    if (this.rewardedToolOffer.owns(requestId)) {
+      client.send({ type: 'rewarded_tool', action: 'cancel', requestId });
+      this.finishRewardedToolSession(requestId);
+    }
+    return false;
+  }
+
+  private async acceptRewardedToolOffer(): Promise<void> {
+    const requestId = this.rewardedToolOffer.beginAccept();
+    const client = this.session?.online?.client;
+    if (!requestId || !client || this.adOpen) {
+      if (requestId) this.rewardedToolOffer.rejectAccept(requestId);
+      return;
+    }
+    client.send({ type: 'rewarded_tool', action: 'accept', requestId });
+    const accepted = await this.waitForRewardedToolAccept(requestId);
+    const confirmed = accepted || this.rewardedToolOffer.acceptedRequestId === requestId
+      ? this.rewardedToolOffer.confirmAccept(requestId) || this.rewardedToolOffer.acceptedRequestId === requestId
+      : await this.recoverRewardedToolAccept(requestId);
+    if (!confirmed) {
+      if (this.rewardedToolOffer.acceptingRequestId === requestId) {
+        this.rewardedToolOffer.rejectAccept(requestId, this.rewardedToolOffer.remainingMs(this.serverNow()) <= 0);
+      }
+      return;
+    }
+    if (!this.rewardedToolOffer.confirmAccept(requestId) && this.rewardedToolOffer.acceptedRequestId !== requestId) return;
+    this.ui.hideRewardedToolOffer();
+    await this.watchRewardedTool(requestId);
+  }
+
+  private rewardedToolClaimRecovery = false;
+
+  private async claimRewardedToolWithRecovery(requestId: string): Promise<void> {
+    const client = this.session?.online?.client;
+    if (!client || this.rewardedToolClaimRecovery) return;
+    this.rewardedToolClaimRecovery = true;
+    this.rewardedToolOffer.beginClaimRecovery(requestId);
+    if (this.rewardedToolClaimDeadline <= 0) {
+      this.rewardedToolClaimDeadline = this.serverNow() + REWARDED_TOOL_CLAIM_TTL_MS;
+    }
+    for (let attempt = 0; attempt <= REWARDED_TOOL_RECOVERY_ATTEMPTS; attempt += 1) {
+      if (!this.rewardedToolOffer.owns(requestId) && this.rewardedToolOffer.claimedRequestId !== requestId) {
+        this.rewardedToolClaimRecovery = false;
+        return;
+      }
+      client.send({ type: 'rewarded_tool', action: 'claim', requestId });
+      const settled = await this.waitForRewardedToolReply('claim', requestId, REWARDED_TOOL_CLAIM_WAIT_MS);
+      if (settled || !this.rewardedToolOffer.owns(requestId)) {
+        this.rewardedToolClaimRecovery = false;
+        return;
+      }
+    }
+    this.rewardedToolOffer.releaseClaimHold(requestId);
+    this.rewardedToolClaimRetryAt = Date.now() + REWARDED_TOOL_CLAIM_WAIT_MS;
+    this.rewardedToolClaimRecovery = false;
+  }
+
+  private async watchRewardedTool(requestId: string): Promise<void> {
+    if (this.adOpen) {
+      this.finishRewardedToolSession(requestId);
+      return;
+    }
+    const rewarded = new RewardedSession(requestId, 'tool');
+    this.rewardedSession = rewarded;
+    this.adOpen = true;
+    this.pauseForPlatform();
+    const result = await showRewardedVideo(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
+    this.adOpen = false;
+    this.resumeFromPlatform();
+    if (this.rewardedSession !== rewarded) return;
+    if (result.status === 'rewarded') rewarded.noteRewarded();
+    rewarded.noteClosed();
+    if (rewarded.takeGrant() && this.rewardedToolOffer.takeClaim(requestId)) {
+      this.interstitial.markRewardedClosed(Date.now());
+      this.rewardedToolClaimDeadline = this.serverNow() + REWARDED_TOOL_CLAIM_TTL_MS;
+      await this.claimRewardedToolWithRecovery(requestId);
+      return;
+    }
+    this.session?.online?.client.send({ type: 'rewarded_tool', action: 'cancel', requestId });
+    this.finishRewardedToolSession(requestId);
+    this.ui.toast('Награда не выдана');
+  }
+
+  private async watchRewardedSkin(skinId: string): Promise<void> {
+    if (this.adOpen) return;
+    if (this.ui.isRewardedToolOfferVisible()) return;
+    const selector = this.skinSelector;
+    if (!selector || selector.preview.skinId !== skinId) return;
+    const requestId = crypto.randomUUID();
+    const rewarded = new RewardedSession(requestId, 'skin', skinId);
+    this.rewardedSession = rewarded;
+    this.adOpen = true;
+    const result = await showRewardedVideo(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
+    this.adOpen = false;
+    if (this.rewardedSession !== rewarded) return;
+    if (result.status === 'rewarded') rewarded.noteRewarded();
+    rewarded.noteClosed();
+    if (rewarded.takeGrant() && rewardedSkinStillBound({
+      rewarded: true,
+      selectorOpen: Boolean(this.skinSelector),
+      sameSession: this.skinSelector === selector,
+      selectedSkinId: selector.preview.skinId,
+      requestSkinId: skinId,
+    })) {
+      const next = selector.confirm();
+      this.skinSelector = undefined;
+      if (next) this.setPlayerAppearance(next);
+      this.interstitial.markRewardedClosed(Date.now());
+      this.showMainMenu();
+      return;
+    }
+    this.ui.toast('Скин не изменён');
   }
 
   private mountAudioDebug(): void {

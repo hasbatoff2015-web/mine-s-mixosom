@@ -10,8 +10,18 @@ import {
   hologramDevicePixelRatio,
   loadHologramCanvasFonts,
 } from '../hologramTextCanvas';
+import { PLAYER_MODEL_PIXEL } from './PlayerSkinGeometry';
 
 export const NAMEPLATE_HEIGHT_OFFSET = 2.05;
+/** Three-line AFK / Connection Lost plate sits higher so the status clears a heavy helmet. */
+export const NAMEPLATE_STATUS_HEIGHT_OFFSET = 2.33;
+export const NAMEPLATE_STATUS_GAP_PX = 12;
+export const NAMEPLATE_STATUS_FONT_PX = 36;
+export const NAMEPLATE_HELMET_CLEARANCE = 0.08;
+/** Head centre is 28 model pixels above the feet; the heavy ridge is the highest armour point. */
+export const NAMEPLATE_HEAD_CENTER_Y = 28 * PLAYER_MODEL_PIXEL;
+export const NAMEPLATE_HEAVY_HELMET_TOP =
+  NAMEPLATE_HEAD_CENTER_Y + (4.93 + 0.24) * PLAYER_MODEL_PIXEL;
 export const NAMEPLATE_MAX_DISTANCE = 48;
 export const NAMEPLATE_FADE_START = 32;
 /** World-space size is 2× the original 1.05×0.42 plate. */
@@ -58,6 +68,96 @@ export function nameplateLogicalCanvasWidth(nameWidth: number, healthWidth: numb
 /** Keep 44px glyphs the same world size when the atlas grows. */
 export function nameplateWorldWidth(logicalWidth: number): number {
   return NAMEPLATE_WIDTH * (logicalWidth / NAMEPLATE_TEXT_LOGICAL_WIDTH);
+}
+
+export function nameplateDistanceScale(distance: number): number {
+  return THREE.MathUtils.clamp(0.72 + distance * 0.008, 0.72, 1.15);
+}
+
+export function nameplateLineHalfExtent(
+  fontPx: number,
+  strokeWidth = NAMEPLATE_STROKE_WIDTH,
+): number {
+  return fontPx / 2 + strokeWidth / 2;
+}
+
+export interface NameplateVerticalLayout {
+  readonly hasStatus: boolean;
+  readonly nameY: number;
+  readonly healthY: number;
+  readonly statusY?: number;
+  readonly nameHalf: number;
+  readonly healthHalf: number;
+  readonly statusHalf: number;
+  readonly spriteOffsetY: number;
+  readonly nameGap: number;
+  readonly statusGap: number;
+}
+
+/**
+ * Two-line plates keep the historical thirds. Status plates pack three stroked
+ * lines with equal reserved gaps and lift the sprite so the last line clears the helmet.
+ */
+export function nameplateVerticalLayout(hasStatus: boolean): NameplateVerticalLayout {
+  const nameHalf = nameplateLineHalfExtent(NAMEPLATE_NAME_FONT_PX);
+  const healthHalf = nameplateLineHalfExtent(NAMEPLATE_HEALTH_FONT_PX);
+  const statusHalf = nameplateLineHalfExtent(NAMEPLATE_STATUS_FONT_PX);
+  if (!hasStatus) {
+    const step = NAMEPLATE_TEXT_LOGICAL_HEIGHT / 3;
+    return {
+      hasStatus: false,
+      nameY: step,
+      healthY: step * 2,
+      nameHalf,
+      healthHalf,
+      statusHalf,
+      spriteOffsetY: NAMEPLATE_HEIGHT_OFFSET,
+      nameGap: step - nameHalf - healthHalf,
+      statusGap: 0,
+    };
+  }
+  const gap = NAMEPLATE_STATUS_GAP_PX;
+  const total = nameHalf * 2 + healthHalf * 2 + statusHalf * 2 + gap * 2;
+  const top = (NAMEPLATE_TEXT_LOGICAL_HEIGHT - total) / 2;
+  const nameY = top + nameHalf;
+  const healthY = nameY + nameHalf + gap + healthHalf;
+  const statusY = healthY + healthHalf + gap + statusHalf;
+  return {
+    hasStatus: true,
+    nameY,
+    healthY,
+    statusY,
+    nameHalf,
+    healthHalf,
+    statusHalf,
+    spriteOffsetY: NAMEPLATE_STATUS_HEIGHT_OFFSET,
+    nameGap: gap,
+    statusGap: gap,
+  };
+}
+
+export function nameplateCanvasYToWorldY(
+  canvasY: number,
+  spriteOffsetY: number,
+  distanceScale = 1,
+): number {
+  const worldHeight = NAMEPLATE_HEIGHT * distanceScale;
+  return spriteOffsetY + (0.5 - canvasY / NAMEPLATE_TEXT_LOGICAL_HEIGHT) * worldHeight;
+}
+
+export function nameplateNicknameVisualTop(hasStatus = false, distanceScale = 1): number {
+  const layout = nameplateVerticalLayout(hasStatus);
+  return nameplateCanvasYToWorldY(layout.nameY - layout.nameHalf, layout.spriteOffsetY, distanceScale);
+}
+
+export function nameplateStatusBottomWorldY(distance: number): number {
+  const layout = nameplateVerticalLayout(true);
+  const statusY = layout.statusY ?? layout.healthY;
+  return nameplateCanvasYToWorldY(
+    statusY + layout.statusHalf,
+    layout.spriteOffsetY,
+    nameplateDistanceScale(distance),
+  );
 }
 
 export interface NameplateTextLayout {
@@ -124,6 +224,7 @@ export class PlayerNameplate {
   private prefixValue = '';
   private prefixColor = '';
   private nameColor = '';
+  private statusValue = '';
   private paintedKey = '';
   private invisible = false;
   private layoutWidth = NAMEPLATE_TEXT_LOGICAL_WIDTH;
@@ -154,7 +255,7 @@ export class PlayerNameplate {
     });
     this.sprite = new THREE.Sprite(this.material);
     this.sprite.name = 'player-nameplate';
-    this.sprite.position.set(0, NAMEPLATE_HEIGHT_OFFSET, 0);
+    this.sprite.position.set(0, nameplateVerticalLayout(false).spriteOffsetY, 0);
     this.sprite.scale.set(this.worldWidth, NAMEPLATE_HEIGHT, 1);
     this.sprite.renderOrder = 9;
     this.paint();
@@ -205,6 +306,16 @@ export class PlayerNameplate {
     this.invisible = invisible;
   }
 
+  get status(): string {
+    return this.statusValue;
+  }
+
+  setStatus(status: string): void {
+    if (status === this.statusValue) return;
+    this.statusValue = status;
+    this.paint();
+  }
+
   update(camera: THREE.Camera): void {
     this.sprite.getWorldPosition(this.tmp);
     const dx = this.tmp.x - camera.position.x;
@@ -214,7 +325,7 @@ export class PlayerNameplate {
     const opacity = this.invisible ? 0 : nameplateOpacity(distance);
     this.sprite.visible = opacity > 0.02;
     this.material.opacity = opacity;
-    const scale = THREE.MathUtils.clamp(0.72 + distance * 0.008, 0.72, 1.15);
+    const scale = nameplateDistanceScale(distance);
     this.sprite.scale.set(this.worldWidth * scale, NAMEPLATE_HEIGHT * scale, 1);
   }
 
@@ -229,22 +340,30 @@ export class PlayerNameplate {
     const canvas = this.canvas;
     const context = canvas?.getContext?.('2d') ?? null;
     const [name, health] = this.lines;
+    const status = this.statusValue;
     const nameFont = hologramCanvasFont(NAMEPLATE_FONT, 'bold', NAMEPLATE_NAME_FONT_PX);
     const healthFont = hologramCanvasFont(NAMEPLATE_FONT, 'bold', NAMEPLATE_HEALTH_FONT_PX);
     let nameWidth = nameplateGlyphWidth(name, NAMEPLATE_NAME_FONT_PX);
     let healthWidth = nameplateGlyphWidth(health, NAMEPLATE_HEALTH_FONT_PX);
+    let statusWidth = status ? nameplateGlyphWidth(status, NAMEPLATE_HEALTH_FONT_PX) : 0;
     if (context) {
       context.font = nameFont;
       nameWidth = measuredLineWidth(context, name, NAMEPLATE_NAME_FONT_PX);
       context.font = healthFont;
       healthWidth = measuredLineWidth(context, health, NAMEPLATE_HEALTH_FONT_PX);
+      if (status) statusWidth = measuredLineWidth(context, status, NAMEPLATE_HEALTH_FONT_PX);
     }
-    const layout = nameplateTextLayout(this.nameValue, this.healthValue, { nameWidth, healthWidth });
-    const key = `${name}|${health}|${this.prefixColor}|${this.nameColor}|${scale}|${layout.logicalWidth}`;
+    const layout = nameplateTextLayout(this.nameValue, this.healthValue, {
+      nameWidth,
+      healthWidth: Math.max(healthWidth, statusWidth),
+    });
+    const key = `${name}|${health}|${status}|${this.prefixColor}|${this.nameColor}|${scale}|${layout.logicalWidth}`;
     if (this.paintedKey === key) return;
     this.paintedKey = key;
     this.layoutWidth = layout.logicalWidth;
     this.worldWidth = layout.worldWidth;
+    const vertical = nameplateVerticalLayout(status.length > 0);
+    this.sprite.position.y = vertical.spriteOffsetY;
     this.sprite.scale.set(this.worldWidth, NAMEPLATE_HEIGHT, 1);
     if (!canvas || !context) return;
     ensureHologramTextCanvasResolution(
@@ -258,15 +377,14 @@ export class PlayerNameplate {
     context.textAlign = 'center';
     context.textBaseline = 'middle';
     context.lineJoin = 'round';
-    const step = NAMEPLATE_TEXT_LOGICAL_HEIGHT / 3;
     if (this.prefixValue) {
-      this.paintDecoratedName(context, layout.logicalWidth / 2, step, nameFont);
+      this.paintDecoratedName(context, layout.logicalWidth / 2, vertical.nameY, nameFont);
     } else {
       this.strokeFill(
         context,
         name,
         layout.logicalWidth / 2,
-        step,
+        vertical.nameY,
         nameFont,
         this.nameColor || NAMEPLATE_NAME_COLOR,
       );
@@ -275,10 +393,20 @@ export class PlayerNameplate {
       context,
       health,
       layout.logicalWidth / 2,
-      step * 2,
+      vertical.healthY,
       healthFont,
       NAMEPLATE_HEALTH_COLOR,
     );
+    if (status && vertical.statusY !== undefined) {
+      this.strokeFill(
+        context,
+        status,
+        layout.logicalWidth / 2,
+        vertical.statusY,
+        healthFont,
+        '#d7ecff',
+      );
+    }
     this.texture.needsUpdate = true;
   }
 

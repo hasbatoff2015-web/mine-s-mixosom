@@ -37,6 +37,7 @@ if (import.meta.env.DEV) {
   const qaTime = search.get('qaTime') === 'night' ? 'night' : 'day';
   const qaArrow = search.has('qaArrow');
   const qaPlayer = search.get('qaPlayer') === '1';
+  const qaNameplate = search.get('qaNameplate') === '1';
   const qaSpecial = search.get('qaSpecial');
   const qaFarming = search.get('qaFarming') === '1' || search.get('qaFarming') === 'true';
   const qaBed = search.get('qaBed') === '1';
@@ -117,6 +118,11 @@ if (import.meta.env.DEV) {
     runningDevHarness = true;
     void import('./dev/PlayerQaHarness').then(async ({ startPlayerQaHarness }) => {
       disposeApplication = await startPlayerQaHarness(canvas, uiRoot);
+    });
+  } else if (qaNameplate) {
+    runningDevHarness = true;
+    void import('./dev/NameplateQaHarness').then(async ({ startNameplateQaHarness }) => {
+      disposeApplication = await startNameplateQaHarness(canvas, uiRoot);
     });
   } else if (qaArrow) {
     runningDevHarness = true;

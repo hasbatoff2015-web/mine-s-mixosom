@@ -133,6 +133,7 @@ export class AnarchyServer {
 
   private async startWorld(): Promise<void> {
     await this.world.initialize();
+    this.world.closePlayerConnection = (playerId, connectionId) => this.closeAdminKick(playerId, connectionId);
     await this.world.loadPlugins();
     await this.world.plugins.enableAll();
     const enabled = this.world.plugins.recordsView().filter((record) => record.phase === 'enabled');
@@ -196,7 +197,7 @@ export class AnarchyServer {
     for (const [socket, binding] of this.sockets) {
       if (!seen.has(binding.playerId)) {
         seen.add(binding.playerId);
-        this.world.disconnect(binding.playerId, true, binding.connectionId);
+        this.world.disconnect(binding.playerId, true, binding.connectionId, 'shutdown');
       }
       socket.close();
     }
@@ -565,7 +566,7 @@ export class AnarchyServer {
     onJoin(player.id, connectionId);
     this.supersedeOtherSockets(player.id, socket);
     this.refreshActiveSocketCount(player.id);
-    const others = this.world.connectedPlayers()
+    const others = this.world.visiblePlayers()
       .filter((other) => other.id !== player.id && canObserve(player, other))
       .map((other) => other.remoteInfo());
     const welcomeStarted = performance.now();
@@ -599,9 +600,9 @@ export class AnarchyServer {
       serverName: this.config.serverName,
       holograms: [...this.world.hologramsForDimension(player.dimension)],
       buyers: player.dimension === 'nether' ? [] : this.world.buyer.networkBuyers(),
-      serverNow: Date.now(),
+      serverNow: this.world.nowMs(),
       inClan: Boolean(this.world.clan.playerClan(player.id)),
-      pvpUntil: this.world.playerRules.pvpUntil(player.id, Date.now()),
+      pvpUntil: this.world.playerRules.pvpUntil(player.id, this.world.nowMs()),
       ...(yandexSync ? { yandexSync } : {}),
     };
     const encoded = encodeMessage(welcome);
@@ -757,7 +758,7 @@ export class AnarchyServer {
         this.world.setView(player, message.cx, message.cz, message.radius);
         return;
       case 'ping':
-        this.world.sendTo(player, { type: 'pong', t: message.t, serverNow: Date.now() });
+        this.world.sendTo(player, { type: 'pong', t: message.t, serverNow: this.world.nowMs() });
         return;
       case 'inventory_action':
         this.world.applyInventoryAction(player, message, 'client');
@@ -868,6 +869,9 @@ export class AnarchyServer {
         return;
       case 'trade_action':
         this.world.handleTradeAction(player, message);
+        return;
+      case 'rewarded_tool':
+        this.world.handleRewardedTool(player, message.action, message.requestId);
         return;
     }
   }

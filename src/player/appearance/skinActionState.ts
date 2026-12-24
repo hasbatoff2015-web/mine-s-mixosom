@@ -32,7 +32,7 @@ export interface MonetizationAvailability {
 }
 
 export const STAGE1_MONETIZATION: MonetizationAvailability = Object.freeze({
-  rewardedAds: false,
+  rewardedAds: true,
   purchases: false,
 });
 
@@ -40,6 +40,7 @@ export type SkinActionKind =
   | 'confirm_default'
   | 'already_equipped'
   | 'rewarded_unavailable'
+  | 'watch_rewarded'
   | 'purchase_unavailable'
   | 'legendary_locked'
   | 'confirm_owned'
@@ -149,13 +150,24 @@ export function resolveSkinActionState(input: ResolveSkinActionInput): SkinActio
 
   const grants = readSkinAccessSnapshot(input.accessSnapshot);
   if (entry.acquisition === 'rewarded_ad') {
+    const adsReady = (input.monetizationAvailability ?? STAGE1_MONETIZATION).rewardedAds;
+    if (!adsReady) {
+      return stateFor(
+        entry,
+        'rewarded_unavailable',
+        'Реклама скоро',
+        false,
+        false,
+        'Каждая новая смена потребует рекламу. Реклама ещё не подключена.',
+      );
+    }
     return stateFor(
       entry,
-      'rewarded_unavailable',
-      'Реклама скоро',
+      'watch_rewarded',
+      'Смотреть рекламу',
+      true,
       false,
-      false,
-      'Каждая новая смена потребует рекламу. Реклама ещё не подключена.',
+      'Скин применится только после просмотра рекламы. Постоянной разблокировки нет.',
     );
   }
   if (entry.acquisition === 'purchase') {
@@ -204,8 +216,8 @@ export function commitSelectedSkinAppearance(
     monetizationAvailability: availability,
   });
   // Ads and purchases are not live. The flags must not turn a locked skin into a commit.
-  if (availability.rewardedAds || availability.purchases) {
-    if (state.kind === 'rewarded_unavailable' || state.kind === 'purchase_unavailable') return undefined;
+  if (state.kind === 'watch_rewarded' || state.kind === 'rewarded_unavailable' || state.kind === 'purchase_unavailable') {
+    return undefined;
   }
   return state.commitsAppearance ? selected : undefined;
 }

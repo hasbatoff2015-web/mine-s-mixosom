@@ -69,7 +69,12 @@ describe('in-game pause overlay', () => {
     expect(pauseFn).not.toContain('<h1>Пауза</h1>');
     expect(pauseFn).not.toContain('Привязать Яндекс ID');
     expect(pauseFn).not.toContain('link-yandex');
+    expect(pauseFn).not.toContain('golden-pickaxe');
+    expect(pauseFn).not.toContain('Золотая кирка за рекламу');
     expect(GAME).not.toContain('linkYandex');
+    expect(GAME).not.toContain("action: 'prepare'");
+    expect(GAME).not.toContain('requestGoldenPickaxeAd');
+    expect(GAME).not.toContain('rewarded_pickaxe');
     expect(pauseFn).not.toContain('eyebrow');
     expect(STYLE).not.toContain('.pause-window .menu-heading');
     expect(cssRule('.pause-actions')).toContain('padding: 22px;');
@@ -79,5 +84,42 @@ describe('in-game pause overlay', () => {
     expect(HARNESS).toContain("scene === 'pause'");
     expect(HARNESS).toContain('#6eb7ff');
     expect(HARNESS).toContain('#7bc15a');
+  });
+});
+
+describe('rewarded golden tool offer HUD and ad pause', () => {
+  it('keeps the offer card on desktop and touch without covering the playfield center', () => {
+    expect(GAME_UI).toContain('id="rewarded-tool-offer"');
+    expect(cssRule('#rewarded-tool-offer')).toContain('position: absolute;');
+    expect(cssRule('#rewarded-tool-offer')).toContain('top: max(12px, env(safe-area-inset-top));');
+    expect(cssRule('#rewarded-tool-offer')).toContain('left: max(12px, env(safe-area-inset-left));');
+    expect(cssRule('#rewarded-tool-offer')).toContain('pointer-events: auto;');
+    expect(STYLE).toContain(':where(html[data-touch-controls]) #rewarded-tool-offer');
+    expect(cssRule(':where(html[data-touch-controls]) #rewarded-tool-offer')).toContain('width: min(200px, calc(100vw - 168px));');
+    expect(cssRule('.rewarded-tool-frame')).toContain('border: 2px solid #8a7340;');
+  });
+
+  it('starts rewarded video only after server accept and pauses then restores the game', () => {
+    const acceptFn = GAME.slice(GAME.indexOf('private async acceptRewardedToolOffer'), GAME.indexOf('private async watchRewardedTool'));
+    const watchFn = GAME.slice(GAME.indexOf('private async watchRewardedTool'), GAME.indexOf('private async watchRewardedSkin'));
+    expect(acceptFn).toContain("action: 'accept'");
+    expect(acceptFn).toContain('waitForRewardedToolAccept');
+    expect(acceptFn).toContain('confirmAccept');
+    expect(acceptFn).toContain('beginAccept');
+    expect(acceptFn).not.toContain('showRewardedVideo');
+    expect(GAME).toContain('acceptingRequestId');
+    expect(GAME).toContain('finishClaim');
+    expect(watchFn).toContain('this.pauseForPlatform()');
+    expect(watchFn).toContain('showRewardedVideo');
+    expect(watchFn).toContain('this.resumeFromPlatform()');
+    expect(watchFn).toContain('claimRewardedToolWithRecovery');
+    expect(watchFn).toContain('markRewardedClosed');
+    expect(GAME).toContain('recoverRewardedToolAccept');
+    expect(GAME).toContain("action: 'claim'");
+    expect(GAME).toContain('releaseClaimHold');
+    expect(GAME).toContain('REWARDED_TOOL_CLAIM_TTL_MS');
+    expect(GAME).toContain('offerOpen: this.ui.isRewardedToolOfferVisible() || this.rewardedToolOffer.holdsInterstitial()');
+    expect(GAME).toContain('this.serverTimeOffsetMs = message.serverNow - Date.now()');
+    expect(GAME).toContain('this.rewardedToolOffer.countdownLabel(serverNow)');
   });
 });

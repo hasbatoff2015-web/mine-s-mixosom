@@ -159,6 +159,8 @@ export interface PlayerSnapshot {
    * do not reconcile or interpolate across it.
    */
   readonly movementEpoch?: number;
+  readonly afk?: boolean;
+  readonly connectionLost?: boolean;
   /**
    * One contiguous skipped span. Set only when `queueSkippedRanges` has a
    * single entry, so an older client is not told to drop commands the server kept.
@@ -242,6 +244,8 @@ export interface RemotePlayerInfo {
   readonly health?: number;
   readonly dead?: boolean;
   readonly onFire?: boolean;
+  readonly afk?: boolean;
+  readonly connectionLost?: boolean;
   readonly id: string;
   readonly name: string;
   readonly gamemode?: GameMode;
@@ -389,6 +393,12 @@ export interface ClientAuthLinkMessage {
   readonly proof: string;
   /** Correlates this request with auth_result. Not a credential. */
   readonly requestId?: string;
+}
+
+export interface ClientRewardedToolMessage {
+  readonly type: 'rewarded_tool';
+  readonly action: 'accept' | 'claim' | 'cancel';
+  readonly requestId: string;
 }
 
 export interface ClientAppearanceMessage {
@@ -972,7 +982,8 @@ export type ClientMessage =
   | ClientTradeActionMessage
   | ClientDirectMessageActionMessage
   | ClientEmoteMessage
-  | ClientAuthLinkMessage;
+  | ClientAuthLinkMessage
+  | ClientRewardedToolMessage;
 
 export const YANDEX_SYNC_STATES = ['linked', 'restored', 'unavailable', 'guest'] as const;
 export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
@@ -1059,6 +1070,32 @@ export interface ServerPlayerAppearanceMessage {
 export interface ServerPlayerLeftMessage {
   readonly type: 'player_left';
   readonly playerId: string;
+}
+
+export interface ServerPlayerPresenceMessage {
+  readonly type: 'player_presence';
+  readonly playerId: string;
+  readonly afk: boolean;
+  readonly connectionLost: boolean;
+  /** Server tick of this presence change. Older ticks cannot replace a newer state. */
+  readonly tick?: number;
+}
+
+export interface ServerRewardedToolOfferMessage {
+  readonly type: 'rewarded_tool_offer';
+  readonly requestId: string;
+  readonly itemId: string;
+  readonly expiresAt: number;
+  readonly serverNow: number;
+}
+
+export interface ServerRewardedToolMessage {
+  readonly type: 'rewarded_tool';
+  readonly requestId: string;
+  readonly action: 'accept' | 'claim' | 'cancel' | 'expire';
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly itemId?: string;
 }
 
 export interface ServerTickClock {
@@ -2149,7 +2186,10 @@ export type ServerMessage =
   | ServerDirectMessage
   | ServerDuelEffectMessage
   | ServerPlayerLookMessage
-  | ServerAuthResultMessage;
+  | ServerAuthResultMessage
+  | ServerPlayerPresenceMessage
+  | ServerRewardedToolOfferMessage
+  | ServerRewardedToolMessage;
 
 export const CLIENT_MESSAGE_TYPES = [
   'join',
@@ -2183,6 +2223,7 @@ export const CLIENT_MESSAGE_TYPES = [
   'direct_message_action',
   'emote',
   'auth_link',
+  'rewarded_tool',
 ] as const satisfies readonly ClientMessage['type'][];
 
 export const SERVER_MESSAGE_TYPES = [
@@ -2235,6 +2276,9 @@ export const SERVER_MESSAGE_TYPES = [
   'duel_effect',
   'player_look',
   'auth_result',
+  'player_presence',
+  'rewarded_tool_offer',
+  'rewarded_tool',
 ] as const satisfies readonly ServerMessage['type'][];
 
 const INVENTORY_ACTIONS: readonly InventoryActionKind[] = [
@@ -3388,6 +3432,15 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (!isEmoteId(raw.id)) return { error: 'emote.id invalid' };
       return { type: 'emote', action: 'start', id: raw.id };
     }
+    case 'rewarded_tool': {
+      if (raw.action !== 'accept' && raw.action !== 'claim' && raw.action !== 'cancel') {
+        return { error: 'rewarded_tool.action invalid' };
+      }
+      if (typeof raw.requestId !== 'string' || raw.requestId.length < 8 || raw.requestId.length > 80) {
+        return { error: 'rewarded_tool.requestId invalid' };
+      }
+      return { type: 'rewarded_tool', action: raw.action, requestId: raw.requestId };
+    }
     default:
       return { error: `unknown message type ${raw.type}` };
   }
@@ -3526,6 +3579,55 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
         });
       }
       return { type: 'world_sound', sounds };
+    }
+    case 'player_presence': {
+      if (typeof raw.playerId !== 'string' || raw.playerId.length === 0 || raw.playerId.length > 128) {
+        return { error: 'player_presence invalid' };
+      }
+      return {
+        type: 'player_presence',
+        playerId: raw.playerId,
+        afk: raw.afk === true,
+        connectionLost: raw.connectionLost === true,
+        ...(typeof raw.tick === 'number' && Number.isInteger(raw.tick) && raw.tick >= 0 ? { tick: raw.tick } : {}),
+      };
+    }
+    case 'rewarded_tool_offer': {
+      if (typeof raw.requestId !== 'string' || raw.requestId.length < 8 || raw.requestId.length > 80) {
+        return { error: 'rewarded_tool_offer.requestId invalid' };
+      }
+      if (typeof raw.itemId !== 'string' || raw.itemId.length === 0 || raw.itemId.length > 64) {
+        return { error: 'rewarded_tool_offer.itemId invalid' };
+      }
+      if (typeof raw.expiresAt !== 'number' || !Number.isFinite(raw.expiresAt)) {
+        return { error: 'rewarded_tool_offer.expiresAt invalid' };
+      }
+      if (typeof raw.serverNow !== 'number' || !Number.isFinite(raw.serverNow)) {
+        return { error: 'rewarded_tool_offer.serverNow invalid' };
+      }
+      return {
+        type: 'rewarded_tool_offer',
+        requestId: raw.requestId,
+        itemId: raw.itemId,
+        expiresAt: raw.expiresAt,
+        serverNow: raw.serverNow,
+      };
+    }
+    case 'rewarded_tool': {
+      if (typeof raw.requestId !== 'string' || typeof raw.ok !== 'boolean') {
+        return { error: 'rewarded_tool invalid' };
+      }
+      if (raw.action !== 'accept' && raw.action !== 'claim' && raw.action !== 'cancel' && raw.action !== 'expire') {
+        return { error: 'rewarded_tool.action invalid' };
+      }
+      return {
+        type: 'rewarded_tool',
+        requestId: raw.requestId,
+        action: raw.action,
+        ok: raw.ok,
+        ...(typeof raw.reason === 'string' ? { reason: raw.reason.slice(0, 80) } : {}),
+        ...(typeof raw.itemId === 'string' ? { itemId: raw.itemId.slice(0, 64) } : {}),
+      };
     }
     case 'pvp_timer': {
       if (typeof raw.until !== 'number' || !Number.isFinite(raw.until)) return { error: 'pvp_timer.until invalid' };
