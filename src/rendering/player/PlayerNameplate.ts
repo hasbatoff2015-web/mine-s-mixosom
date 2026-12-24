@@ -206,6 +206,10 @@ export class PlayerNameplate {
     this.invisible = invisible;
   }
 
+  get status(): string {
+    return this.statusValue;
+  }
+
   setStatus(status: string): void {
     if (status === this.statusValue) return;
     this.statusValue = status;

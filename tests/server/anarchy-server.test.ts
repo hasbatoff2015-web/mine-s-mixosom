@@ -312,6 +312,86 @@ describe('local authoritative Anarchy server', { timeout: 20_000 }, () => {
     observer.close();
   });
 
+  it('clears observer Connection Lost after the same player reconnects and keeps snapshots moving', async () => {
+    const server = await boot();
+    const actor = new TestClient();
+    const observer = new TestClient();
+    const joined = await actor.connect(server.wsUrl(), { name: 'Returner' });
+    await observer.connect(server.wsUrl(), { name: 'Watcher' });
+    await observer.waitForMatch('player_state', (message) => message.players.some((player) => player.id === joined.playerId));
+
+    actor.close();
+    await observer.waitForMatch('player_presence', (message) => (
+      message.playerId === joined.playerId && message.connectionLost === true
+    ));
+    expect(server.world.players.get(joined.playerId)?.connectionLost).toBe(true);
+
+    const resumed = new TestClient();
+    const welcome = await resumed.connect(server.wsUrl(), { name: 'Returner', sessionToken: joined.sessionToken });
+    expect(welcome.playerId).toBe(joined.playerId);
+    expect(server.world.onlineCount()).toBe(2);
+    expect(server.world.players.size).toBe(2);
+    expect(server.world.players.get(joined.playerId)?.connected).toBe(true);
+    expect(server.world.players.get(joined.playerId)?.connectionLost).toBe(false);
+
+    const cleared = await observer.waitForMatch('player_presence', (message) => (
+      message.playerId === joined.playerId && message.connectionLost === false
+    ));
+    expect(cleared.afk).toBe(false);
+
+    const origin = server.world.players.get(joined.playerId)!.controller.position.clone();
+    resumed.send({
+      type: 'input',
+      seq: 1,
+      forward: 1,
+      right: 0,
+      jump: false,
+      sneak: false,
+      sprint: false,
+      descend: false,
+      flySprint: false,
+      yaw: 0,
+      pitch: 0,
+      selectedSlot: 0,
+    });
+    await observer.waitForMatch('player_state', (message) => message.players.some((player) => (
+      player.id === joined.playerId
+      && player.connectionLost !== true
+      && Math.hypot(player.x - origin.x, player.z - origin.z) > 0.05
+    )));
+
+    const live = new TestClient();
+    const liveWelcome = await live.connect(server.wsUrl(), { name: 'Returner', sessionToken: joined.sessionToken });
+    expect(liveWelcome.playerId).toBe(joined.playerId);
+    await resumed.waitForMatch('error', (message) => message.code === 'session_taken');
+    const afterResume = server.world.players.get(joined.playerId)!.controller.position.clone();
+    resumed.send({
+      type: 'input',
+      seq: 2,
+      forward: 1,
+      right: 0,
+      jump: false,
+      sneak: false,
+      sprint: false,
+      descend: false,
+      flySprint: false,
+      yaw: 0,
+      pitch: 0,
+      selectedSlot: 0,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect(server.world.players.get(joined.playerId)!.controller.position.distanceTo(afterResume)).toBeLessThan(0.05);
+    expect(server.world.players.get(joined.playerId)?.connectionLost).toBe(false);
+    expect(observer.messages.filter((message) => (
+      message.type === 'player_presence'
+      && message.playerId === joined.playerId
+      && message.connectionLost === true
+    ))).toHaveLength(1);
+
+    live.close();
+    observer.close();
+  });
+
   it.each([false, true])('binds a framed attack (early=%s) over WebSocket and ignores forged coordinates and bare damage', async early => {
     const server = await boot();
     const actor = new TestClient();

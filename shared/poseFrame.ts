@@ -1,7 +1,7 @@
 // Optional binary framing for the ordered v5 stream. The local checkpoint is
 // independent of every remote baseline. A frame is applied atomically.
 import type { PlayerSnapshot, ServerPlayerStateMessage } from './protocol';
-import { poseColumns } from './playerStream';
+import { poseColumns, withoutReplicatedPresence } from './playerStream';
 
 export const POSE_CODEC = 1;
 const MAGIC = 0x4d435001; // MCP, revision 1
@@ -329,7 +329,7 @@ export class PoseFrameDecoder {
         edits.set(slot, p);
       } else {
         if (!before || flags & FULL) return;
-        const pose = { ...before } as any;
+        const pose = withoutReplicatedPresence({ ...before }) as any;
         for (let bits = flags & 255; bits; bits &= bits - 1) {
           const key = poseColumns[31 - Math.clz32(bits & -bits)]!;
           pose[key] = dv.getFloat64(at, true);

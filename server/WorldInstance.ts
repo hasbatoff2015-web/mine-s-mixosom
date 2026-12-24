@@ -754,8 +754,8 @@ export class ServerPlayer implements GameplayPlayer {
       ...(snap.nameStyle ? { nameStyle: snap.nameStyle } : {}),
       onFire: snap.onFire === true,
       ...(snap.dead ? { dead: true } : {}),
-      ...(this.afk ? { afk: true } : {}),
-      ...(this.connectionLost ? { connectionLost: true } : {}),
+      afk: this.afk === true,
+      connectionLost: this.connectionLost === true,
     };
   }
 
@@ -10631,6 +10631,7 @@ export class WorldInstance {
       playerId: player.id,
       afk: player.afk,
       connectionLost: player.connectionLost,
+      tick: this.tickNumber,
     };
     for (const viewer of this.connectedPlayers()) {
       if (viewer.dimension !== player.dimension) continue;

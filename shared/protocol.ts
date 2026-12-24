@@ -1077,6 +1077,8 @@ export interface ServerPlayerPresenceMessage {
   readonly playerId: string;
   readonly afk: boolean;
   readonly connectionLost: boolean;
+  /** Server tick of this presence change. Older ticks cannot replace a newer state. */
+  readonly tick?: number;
 }
 
 export interface ServerRewardedToolOfferMessage {
@@ -3587,6 +3589,7 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
         playerId: raw.playerId,
         afk: raw.afk === true,
         connectionLost: raw.connectionLost === true,
+        ...(typeof raw.tick === 'number' && Number.isInteger(raw.tick) && raw.tick >= 0 ? { tick: raw.tick } : {}),
       };
     }
     case 'rewarded_tool_offer': {

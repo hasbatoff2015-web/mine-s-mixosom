@@ -31,6 +31,15 @@ export const poseColumns = [
   'appearance',
 ] as const;
 
+/** Differential rows do not carry AFK / Connection Lost. Copied baselines must not replay them. */
+export function withoutReplicatedPresence(pose: PlayerSnapshot): PlayerSnapshot {
+  if (!('afk' in pose) && !('connectionLost' in pose)) return pose;
+  const next = { ...pose };
+  delete (next as { afk?: boolean }).afk;
+  delete (next as { connectionLost?: boolean }).connectionLost;
+  return next;
+}
+
 export function poseDelta(slot: number, prev: PlayerSnapshot, pose: PlayerSnapshot): unknown[] {
   const values: unknown[] = [slot, 0];
   let mask = 0;
@@ -83,7 +92,7 @@ export class PlayerStreamDecoder {
           change >= 2 ** poseColumns.length
         )
           return;
-        pose = change ? { ...previous } : previous;
+        pose = change ? withoutReplicatedPresence({ ...previous }) : withoutReplicatedPresence(previous);
         let index = 2;
         for (let mask = change; mask; mask &= mask - 1) {
           const key = poseColumns[31 - Math.clz32(mask & -mask)]!;

@@ -153,8 +153,9 @@ describe('protocol 5, simulation 2 player replication', () => {
     const fresh = new PlayerStreamDecoder();
     for (let i = 5; i <= 45; i++) flush(i, a, b);
     const frame = a.packets.find((p) => p.tick >= 5 && p.base === null);
-    expect(fresh.decode(frame)?.players[1]).toEqual(pose);
-    expect(d.decode(frame)?.players[1]).toEqual(pose);
+    const keyframePose = { ...pose, afk: false, connectionLost: false };
+    expect(fresh.decode(frame)?.players[1]).toEqual(keyframePose);
+    expect(d.decode(frame)?.players[1]).toEqual(keyframePose);
   });
 });
 

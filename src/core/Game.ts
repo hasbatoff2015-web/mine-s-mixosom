@@ -451,6 +451,7 @@ import {
   lifecycleAfterWorldSessionEnter,
   shouldHandleOnlineClientEvent,
 } from './onlineSession';
+import { RemotePresenceCache, seedRemotePresence } from '../net/remotePresence';
 import {
   applesForBrokenLeaves,
   clearDoorBlocks,
@@ -591,6 +592,7 @@ export interface OnlineAnarchySession {
   population?: number;
   playerId: string;
   remotes: Map<string, RemotePlayerView>;
+  presence: RemotePresenceCache;
   buyers: Map<string, BuyerNpcView>;
   interpolator: EntityInterpolationBuffer;
   inputSeq: number;
@@ -1587,6 +1589,7 @@ export class Game {
         playerId: welcome.playerId,
         population: welcome.online,
         remotes,
+        presence: new RemotePresenceCache(),
         buyers,
         interpolator: new EntityInterpolationBuffer(),
         inputSeq: 0,
@@ -1670,6 +1673,7 @@ export class Game {
     const existing = session.online.remotes.get(info.id);
     if (existing) {
       existing.reset({ ...info, appearance }, performance.now());
+      this.applyCachedRemotePresence(session, info.id, info);
       return;
     }
     const view = new RemotePlayerView({ ...info, appearance }, {
@@ -1694,6 +1698,19 @@ export class Game {
     }, performance.now());
     session.online.remotes.set(info.id, view);
     this.scene.add(view.group);
+    this.applyCachedRemotePresence(session, info.id, info);
+  }
+
+  private applyCachedRemotePresence(
+    session: GameSession,
+    playerId: string,
+    info?: { readonly afk?: boolean; readonly connectionLost?: boolean },
+  ): void {
+    const online = session.online;
+    if (!online) return;
+    const cached = seedRemotePresence(online.presence, playerId, info);
+    if (!cached) return;
+    online.remotes.get(playerId)?.applyPresence(cached.afk, cached.connectionLost);
   }
 
   private removeRemotePlayer(session: GameSession, playerId: string): void {
@@ -1748,6 +1765,7 @@ export class Game {
         this.spawnRemotePlayer(session, message.player);
         return;
       case 'player_left':
+        session.online?.presence.delete(message.playerId);
         this.removeRemotePlayer(session, message.playerId);
         return;
       case 'player_appearance':
@@ -1758,8 +1776,11 @@ export class Game {
           this.serverAfk = message.afk;
           return;
         }
-        const remote = session.online?.remotes.get(message.playerId);
-        remote?.applyPresence(message.afk, message.connectionLost);
+        const online = session.online;
+        if (!online) return;
+        const next = online.presence.remember(message.playerId, message.afk, message.connectionLost, message.tick);
+        if (!next) return;
+        online.remotes.get(message.playerId)?.applyPresence(next.afk, next.connectionLost);
         return;
       }
       case 'rewarded_tool_offer':
@@ -2291,6 +2312,8 @@ export class Game {
         remote = online.remotes.get(snap.id);
       }
       remote?.applySnapshot(snap, performance.now(), message.tick);
+      const presence = online.presence.rememberSnapshot(snap.id, snap, message.tick);
+      if (presence) remote?.applyPresence(presence.afk, presence.connectionLost);
     }
     for (const id of [...online.remotes.keys()]) {
       if (!seen.has(id)) this.removeRemotePlayer(session, id);
@@ -8372,6 +8395,7 @@ export class Game {
         view.dispose();
       }
       this.session.online.remotes.clear();
+      this.session.online.presence.clear();
       for (const view of this.session.online.buyers.values()) {
         this.scene.remove(view.group);
         view.dispose();
