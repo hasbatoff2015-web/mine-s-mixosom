@@ -567,6 +567,7 @@ export class RemotePlayerView {
     this.nameplate.setInvisible(this.lastInvisible);
     this.nameplate.update(camera);
     this.chatBubble.setInvisible(this.lastInvisible);
+    this.chatBubble.setNameplateHasStatus(this.nameplate.status.length > 0);
     this.chatBubble.update(camera, now);
   }
 

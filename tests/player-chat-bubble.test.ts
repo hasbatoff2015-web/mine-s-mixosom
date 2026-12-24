@@ -306,6 +306,11 @@ describe('player chat bubble size and nickname gap', () => {
       expect(bottom(lines)).toBeGreaterThan(playerChatBubbleNicknameVisualTop());
       expect(bottom(lines)).toBeLessThan(playerChatBubbleNicknameVisualTop() + 0.06);
       expect(bottom(lines)).toBeLessThan(playerChatBubbleNameplateTop());
+      const statusLayout = playerChatBubbleLayout(lines, true);
+      expect(statusLayout.centerY - statusLayout.worldHeight / 2).toBeCloseTo(
+        playerChatBubbleNicknameVisualTop(true) + PLAYER_CHAT_BUBBLE_GAP,
+      );
+      expect(statusLayout.centerY).toBeGreaterThan(layout.centerY);
       expect(layout.logicalWidth).toBeGreaterThan(PLAYER_CHAT_BUBBLE_PAD_X * 2);
       expect(layout.logicalHeight).toBe(
         lines.length * PLAYER_CHAT_BUBBLE_LINE_LOGICAL_HEIGHT + PLAYER_CHAT_BUBBLE_PAD_Y * 2,

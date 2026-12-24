@@ -37,6 +37,7 @@ export class PlayerChatBubble {
   private uploadedWidth = 0;
   private uploadedHeight = 0;
   private invisible = false;
+  private nameplateHasStatus = false;
   private worldWidth = 0.4;
   private worldHeight = 0.34;
   private readonly tmp = new THREE.Vector3();
@@ -95,6 +96,12 @@ export class PlayerChatBubble {
     this.invisible = invisible;
   }
 
+  setNameplateHasStatus(hasStatus: boolean): void {
+    if (hasStatus === this.nameplateHasStatus) return;
+    this.nameplateHasStatus = hasStatus;
+    if (this.state.lines.length > 0) this.layout();
+  }
+
   visibleAt(now: number): boolean {
     return this.state.visibleAt(now);
   }
@@ -115,6 +122,7 @@ export class PlayerChatBubble {
     const opacity = nameplateOpacity(distance);
     this.sprite.visible = opacity > 0.02;
     this.material.opacity = opacity;
+    this.layout();
     const scale = THREE.MathUtils.clamp(0.72 + distance * 0.008, 0.72, 1.15);
     this.sprite.scale.set(this.worldWidth * scale, this.worldHeight * scale, 1);
   }
@@ -149,7 +157,7 @@ export class PlayerChatBubble {
   }
 
   private layout(): void {
-    const layout = playerChatBubbleLayout(this.state.lines);
+    const layout = playerChatBubbleLayout(this.state.lines, this.nameplateHasStatus);
     this.worldWidth = layout.worldWidth;
     this.worldHeight = layout.worldHeight;
     this.sprite.position.set(0, layout.centerY, 0);
@@ -159,7 +167,7 @@ export class PlayerChatBubble {
   private paint(): void {
     if (this.state.lines.length === 0) return;
     const scale = hologramTextCanvasScale(hologramDevicePixelRatio());
-    const layout = playerChatBubbleLayout(this.state.lines);
+    const layout = playerChatBubbleLayout(this.state.lines, this.nameplateHasStatus);
     const key = `${this.state.text}|${scale}|${layout.logicalWidth}|${layout.logicalHeight}`;
     if (this.paintedKey === key) return;
     this.paintedKey = key;
