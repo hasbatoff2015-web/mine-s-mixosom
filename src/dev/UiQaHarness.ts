@@ -23,6 +23,7 @@ export type UiQaScene =
   | 'main-menu'
   | 'online-servers'
   | 'settings'
+  | 'wiki'
   | 'world-list'
   | 'menu-root'
   | 'menu-homes'
@@ -298,8 +299,12 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
       survival: { phase: 'available', online: 128, maxPlayers: 300 },
       peaceful: { phase: 'available', online: 41, maxPlayers: 300 },
     }, 'survival', 'Steve');
-  } else if (scene === 'settings') {
-    ui.showSettings(() => undefined, () => undefined, () => undefined);
+  } else if (scene === 'settings' || scene === 'wiki') {
+    const openSettings = (): void => {
+      ui.showSettings(() => undefined, () => ui.showControls(openSettings), () => undefined, () => ui.showWiki(openSettings));
+    };
+    if (scene === 'wiki') ui.showWiki(openSettings);
+    else openSettings();
   } else if (scene === 'menu-root') {
     uiRoot.addEventListener('qa-controls', event => {
       ui.setTouchControls(resolveTouchLayout(readControlMode((event as CustomEvent).detail), readControlCapabilities()));
@@ -757,11 +762,17 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
     }
   } else if (scene === 'pause') {
     showHud(20, 20);
-    ui.showPause({
-      resume: () => undefined,
-      settings: () => undefined,
-      saveAndQuit: () => undefined,
-    });
+    const openPause = (): void => {
+      ui.showPause({
+        resume: () => undefined,
+        settings: openSettings,
+        saveAndQuit: () => undefined,
+      });
+    };
+    const openSettings = (): void => {
+      ui.showSettings(() => undefined, () => ui.showControls(openSettings, true), openPause, () => ui.showWiki(openSettings, true), true);
+    };
+    openPause();
   } else if (scene === 'event-chest-warning' || scene === 'event-chest-locked' || scene === 'event-chest-boss') {
     ui.enterGame();
     ui.updateHud({
