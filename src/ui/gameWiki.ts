@@ -100,7 +100,7 @@ export function gameWikiArticleHtml(document: GameWikiDocument): string {
       <h2>${renderWikiInline(section.title)}</h2>
       ${section.html}
     </section>`).join('');
-  return `${intro}${sections}`;
+  return `${intro}<p class="wiki-empty" data-wiki-empty hidden>Разделы не найдены</p>${sections}`;
 }
 
 export function gameWikiTocHtml(sections: readonly GameWikiSection[]): string {

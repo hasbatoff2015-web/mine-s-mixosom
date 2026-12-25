@@ -57,6 +57,7 @@ describe('game wiki renderer', () => {
       expect(article).toContain(`<h2>${title}</h2>`);
     }
     expect(article).toContain('Добро пожаловать в MegaCraft Online');
+    expect(article).toContain('data-wiki-empty hidden>Разделы не найдены</p>');
     expect(article).not.toContain('<h2>Содержание</h2>');
     expect(article).toContain('<h3>Анархия</h3>');
     expect(article).toContain('<h3>Как зачаровать предмет</h3>');

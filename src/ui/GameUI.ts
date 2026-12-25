@@ -7507,13 +7507,16 @@ export class GameUI {
     const select = this.screen?.querySelector<HTMLSelectElement>('[data-wiki-select]');
     if (!article) return;
 
+    const visibleSections = (): HTMLElement[] =>
+      [...article.querySelectorAll<HTMLElement>('[data-wiki-section]')].filter((section) => !section.hidden);
+
     const setActive = (id: string): void => {
       for (const item of this.screen?.querySelectorAll<HTMLElement>('[data-wiki-target]') ?? []) {
-        const active = item.dataset.wikiTarget === id;
+        const active = Boolean(id) && item.dataset.wikiTarget === id && !item.hidden;
         item.classList.toggle('is-active', active);
         if (active) item.scrollIntoView({ block: 'nearest' });
       }
-      if (select && select.value !== id) select.value = id;
+      if (select && id && select.value !== id) select.value = id;
     };
 
     const scrollToSection = (id: string): void => {
@@ -7525,13 +7528,27 @@ export class GameUI {
       setActive(id);
     };
 
-    const applySearch = (query: string): void => {
-      const visible = new Set(filterGameWikiSections(GAME_WIKI_DOCUMENT.sections, query).map((section) => section.id));
-      const intro = article.querySelector<HTMLElement>('[data-wiki-intro]');
-      if (intro) {
-        const needle = query.trim().toLocaleLowerCase('ru');
-        intro.hidden = needle.length > 0 && !GAME_WIKI_DOCUMENT.introSearchText.includes(needle);
+    const updateActiveFromScroll = (): void => {
+      const sections = visibleSections();
+      if (!sections.length) {
+        setActive('');
+        return;
       }
+      const articleTop = article.getBoundingClientRect().top;
+      let current = sections[0]!.id;
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top - articleTop <= 24) current = section.id;
+      }
+      setActive(current);
+    };
+
+    const applySearch = (query: string): void => {
+      const needle = query.trim().toLocaleLowerCase('ru');
+      const matches = filterGameWikiSections(GAME_WIKI_DOCUMENT.sections, query);
+      const visible = new Set(matches.map((section) => section.id));
+      const intro = article.querySelector<HTMLElement>('[data-wiki-intro]');
+      const empty = article.querySelector<HTMLElement>('[data-wiki-empty]');
+      if (intro) intro.hidden = needle.length > 0 && !GAME_WIKI_DOCUMENT.introSearchText.includes(needle);
       for (const section of article.querySelectorAll<HTMLElement>('[data-wiki-section]')) {
         section.hidden = !visible.has(section.dataset.wikiSection ?? '');
       }
@@ -7540,9 +7557,18 @@ export class GameUI {
       }
       if (select) {
         for (const option of select.options) option.hidden = !visible.has(option.value);
-        const firstVisible = [...select.options].find((option) => !option.hidden);
-        if (firstVisible && select.selectedOptions[0]?.hidden) select.value = firstVisible.value;
       }
+      if (empty) empty.hidden = matches.length > 0;
+      if (!needle) {
+        updateActiveFromScroll();
+        return;
+      }
+      if (matches[0]) {
+        scrollToSection(matches[0].id);
+        return;
+      }
+      article.scrollTop = 0;
+      setActive('');
     };
 
     for (const item of this.screen?.querySelectorAll<HTMLButtonElement>('[data-wiki-target]') ?? []) {
@@ -7551,15 +7577,7 @@ export class GameUI {
     select?.addEventListener('change', () => scrollToSection(select.value));
     search?.addEventListener('input', () => applySearch(search.value));
     search?.addEventListener('keydown', (event) => event.stopPropagation());
-    article.addEventListener('scroll', () => {
-      const sections = [...article.querySelectorAll<HTMLElement>('[data-wiki-section]')].filter((section) => !section.hidden);
-      const articleTop = article.getBoundingClientRect().top;
-      let current = sections[0]?.id;
-      for (const section of sections) {
-        if (section.getBoundingClientRect().top - articleTop <= 24) current = section.id;
-      }
-      if (current) setActive(current);
-    });
+    article.addEventListener('scroll', () => updateActiveFromScroll());
     const first = GAME_WIKI_DOCUMENT.sections[0]?.id;
     if (first) setActive(first);
   }
