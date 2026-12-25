@@ -121,7 +121,7 @@ const MAIN_CASES = [
   { label: 'mobile-landscape', width: 844, height: 390 },
 ] as const;
 
-const SUBMENU_PATHS = ['/worlds', '/create-world', '/settings', '/controls', '/skin', '/settings-overlay', '/controls-overlay', '/loading'] as const;
+const SUBMENU_PATHS = ['/worlds', '/create-world', '/settings', '/controls', '/wiki', '/skin', '/settings-overlay', '/controls-overlay', '/wiki-overlay', '/loading'] as const;
 
 function expectedMenuFluid(width: number, height: number): number {
   return Math.min(3, Math.max(0.35, Math.min(width * 0.000586, height * 0.001042)));
@@ -331,8 +331,10 @@ const pages: Record<string, string> = {
   '/create-world': page(screenHtml((ui) => ui.showCreateWorld({ create: () => undefined, back: () => undefined }))),
   '/settings': page(screenHtml((ui) => ui.showSettings(() => undefined, () => undefined, () => undefined))),
   '/controls': page(screenHtml((ui) => ui.showControls(() => undefined))),
+  '/wiki': page(screenHtml((ui) => ui.showWiki(() => undefined))),
   '/settings-overlay': page(screenHtml((ui) => ui.showSettings(() => undefined, () => undefined, () => undefined, true))),
   '/controls-overlay': page(screenHtml((ui) => ui.showControls(() => undefined, true))),
+  '/wiki-overlay': page(screenHtml((ui) => ui.showWiki(() => undefined, true))),
   '/skin': page(screenHtml((ui) => ui.showSkinSelector(DEFAULT_PLAYER_APPEARANCE, {
     preview: () => undefined,
     confirm: () => undefined,
@@ -819,7 +821,7 @@ describe('online menu geometry in Chrome', () => {
         };
         const windowElement = document.querySelector(${JSON.stringify(panelSelector)});
         const interactive = [...document.querySelectorAll('button, input, select')]
-          .filter((element) => !element.closest('.skin-card-grid, .server-list, .world-list, .controls-scroll, .settings-grid, .form-grid'));
+          .filter((element) => !element.closest('.skin-card-grid, .server-list, .world-list, .controls-scroll, .settings-grid, .form-grid, .wiki-toc, .wiki-article'));
         const outsideInteractive = interactive
           .filter((element) => {
             const r = element.getBoundingClientRect();

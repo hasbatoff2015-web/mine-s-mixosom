@@ -18,6 +18,13 @@ import { cloneStack } from '../inventory/stack';
 import { initialStackAmount, splitAmountAllowed } from '../inventory/stackAmount';
 import type { GameMode, WorldSummary } from '../save/types';
 import { defaultClientSettings, readControlMode, type ClientSettings } from './clientSettings';
+import {
+  GAME_WIKI_DOCUMENT,
+  filterGameWikiSections,
+  gameWikiArticleHtml,
+  gameWikiSelectHtml,
+  gameWikiTocHtml,
+} from './gameWiki';
 import type { ChestState, FurnaceState } from '../world/World';
 import { EMPTY_SIGN_LINES, sanitizeSignLines, type SignLines } from '../world/sign';
 import { TextureAtlas } from '../rendering/TextureAtlas';
@@ -572,6 +579,7 @@ export class GameUI {
   private playInfo: HTMLElement;
   private touchControls = resolveTouchLayout('auto', readControlCapabilities());
   private settings = defaultClientSettings();
+  private settingsDraft?: ClientSettings;
   private itemIconResolver?: (itemId: string) => string;
   private onScreenEscape?: () => void;
   private onlineActions?: OnlineServersActions;
@@ -1454,30 +1462,50 @@ export class GameUI {
     this.settings = { ...settings };
   }
 
-  showSettings(onApply: (settings: typeof this.settings) => void, onControls: () => void, onBack: () => void, overlayWorld = false): void {
-    const shell = overlayWorld ? 'screen pause-overlay' : 'screen menu-screen submenu-screen';
+  showSettings(
+    onApply: (settings: typeof this.settings) => void,
+    onControls: () => void,
+    onBack: () => void,
+    onWiki: (() => void) | boolean = () => undefined,
+    overlayWorld = false,
+  ): void {
+    const wiki = typeof onWiki === 'function' ? onWiki : () => undefined;
+    const overlay = typeof onWiki === 'boolean' ? onWiki : overlayWorld;
+    const values = this.settingsDraft ?? this.settings;
+    const leave = (): void => {
+      this.settingsDraft = undefined;
+      onBack();
+    };
+    const shell = overlay ? 'screen pause-overlay' : 'screen menu-screen submenu-screen';
     this.setScreen(`
-      <section class="${shell}"${overlayWorld ? ' data-pause-overlay="world"' : ''}><form class="menu-card menu-window settings-window" id="settings-form">
+      <section class="${shell}"${overlay ? ' data-pause-overlay="world"' : ''}><form class="menu-card menu-window settings-window" id="settings-form">
         <header class="menu-heading"><div><span class="eyebrow">Параметры игры</span><h1>Настройки</h1></div></header>
         <div class="settings-grid">
-          ${this.settingRange('Громкость', 'volume', 0, 1, 0.05, this.settings.volume)}
-          ${this.settingRange('Чувствительность мыши', 'sensitivity', 0.0007, 0.005, 0.0001, this.settings.sensitivity)}
-          ${this.settingRange('Дальность чанков', 'renderDistance', 2, 6, 1, this.settings.renderDistance)}
-          ${this.settingRange('Поле зрения', 'fov', 60, 100, 1, this.settings.fov)}
-          <label class="setting-row setting-check"><span><strong>Облака</strong><small>Далёкий слой на небе</small></span><input type="checkbox" name="clouds"${this.settings.clouds ? ' checked' : ''} /></label>
+          ${this.settingRange('Громкость', 'volume', 0, 1, 0.05, values.volume)}
+          ${this.settingRange('Чувствительность мыши', 'sensitivity', 0.0007, 0.005, 0.0001, values.sensitivity)}
+          ${this.settingRange('Дальность чанков', 'renderDistance', 2, 6, 1, values.renderDistance)}
+          ${this.settingRange('Поле зрения', 'fov', 60, 100, 1, values.fov)}
+          <label class="setting-row setting-check"><span><strong>Облака</strong><small>Далёкий слой на небе</small></span><input type="checkbox" name="clouds"${values.clouds ? ' checked' : ''} /></label>
           <label class="setting-row"><span><strong>Режим управления</strong></span>
             <select name="controlMode">
-              <option value="auto"${this.settings.controlMode === 'auto' ? ' selected' : ''}>Авто</option>
-              <option value="desktop"${this.settings.controlMode === 'desktop' ? ' selected' : ''}>Мышь и клавиатура</option>
-              <option value="touch"${this.settings.controlMode === 'touch' ? ' selected' : ''}>Сенсорное</option>
+              <option value="auto"${values.controlMode === 'auto' ? ' selected' : ''}>Авто</option>
+              <option value="desktop"${values.controlMode === 'desktop' ? ' selected' : ''}>Мышь и клавиатура</option>
+              <option value="touch"${values.controlMode === 'touch' ? ' selected' : ''}>Сенсорное</option>
             </select>
           </label>
         </div>
-        <button class="game-button settings-controls-button" type="button" data-action="controls"><span>Управление</span><small>Посмотреть клавиши и действия</small></button>
+        <div class="settings-actions">
+          <button class="game-button settings-controls-button" type="button" data-action="controls"><span>Управление</span><small>Посмотреть клавиши и действия</small></button>
+          <button class="game-button settings-wiki-button" type="button" data-action="wiki"><span>Вики об игре</span><small>Правила, режимы и игровые возможности</small></button>
+        </div>
         <footer class="menu-footer"><button class="game-button" type="submit">Применить</button><button type="button" class="game-button" data-action="back">Назад</button></footer>
-      </form></section>`, onBack);
-    this.bindAction('back', onBack);
+      </form></section>`, leave);
+    this.bindAction('back', leave);
     this.bindAction('controls', onControls);
+    this.bindAction('wiki', () => {
+      this.captureSettingsDraft();
+      wiki();
+    });
     for (const input of this.screen!.querySelectorAll<HTMLInputElement>('input[type="range"]')) {
       input.addEventListener('input', () => {
         const output = this.screen?.querySelector<HTMLElement>(`[data-setting-output="${input.name}"]`);
@@ -1486,15 +1514,8 @@ export class GameUI {
     }
     this.screen!.querySelector<HTMLFormElement>('#settings-form')!.addEventListener('submit', (event) => {
       event.preventDefault();
-      const data = new FormData(event.currentTarget as HTMLFormElement);
-      this.settings = {
-        volume: Number(data.get('volume')),
-        sensitivity: Number(data.get('sensitivity')),
-        renderDistance: Number(data.get('renderDistance')),
-        fov: Number(data.get('fov')),
-        clouds: readCloudSetting(data.get('clouds')),
-        controlMode: readControlMode(data.get('controlMode')),
-      };
+      this.settings = this.readSettingsForm(event.currentTarget as HTMLFormElement);
+      this.settingsDraft = undefined;
       onApply({ ...this.settings });
       onBack();
     });
@@ -1516,6 +1537,27 @@ export class GameUI {
       </div></section>`, onBack);
     this.bindAction('back', onBack);
   }
+
+  showWiki(onBack: () => void, overlayWorld = false): void {
+    const wiki = GAME_WIKI_DOCUMENT;
+    const shell = overlayWorld ? 'screen pause-overlay' : 'screen menu-screen submenu-screen';
+    this.setScreen(`
+      <section class="${shell}"${overlayWorld ? ' data-pause-overlay="world"' : ''}><div class="menu-card menu-window wiki-window">
+        <header class="menu-heading"><div><span class="eyebrow">Справка</span><h1>Вики MegaCraft</h1></div></header>
+        <div class="wiki-layout">
+          <aside class="wiki-toc">
+            <label class="wiki-search"><span>Поиск</span><input type="search" data-wiki-search placeholder="Найти раздел" autocomplete="off" /></label>
+            ${gameWikiSelectHtml(wiki.sections)}
+            <nav class="wiki-toc-list" aria-label="Содержание вики">${gameWikiTocHtml(wiki.sections)}</nav>
+          </aside>
+          <article class="wiki-article">${gameWikiArticleHtml(wiki)}</article>
+        </div>
+        <footer class="menu-footer"><button class="game-button" type="button" data-action="back">Назад к настройкам</button></footer>
+      </div></section>`, onBack);
+    this.bindAction('back', onBack);
+    this.bindWikiScreen();
+  }
+
   showDeath(onRespawn: () => void, onQuit: () => void): void {
     this.setScreen(`
       <section class="screen"><div class="menu-card">
@@ -7439,6 +7481,105 @@ export class GameUI {
 
   private settingRange(label: string, name: string, min: number, max: number, step: number, value: number): string {
     return `<label class="setting-row"><span><strong>${label}</strong><output data-setting-output="${name}">${formatSettingValue(name, value)}</output></span><input type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}" /></label>`;
+  }
+
+  private readSettingsForm(form: HTMLFormElement): ClientSettings {
+    const data = new FormData(form);
+    return {
+      volume: Number(data.get('volume')),
+      sensitivity: Number(data.get('sensitivity')),
+      renderDistance: Number(data.get('renderDistance')),
+      fov: Number(data.get('fov')),
+      clouds: readCloudSetting(data.get('clouds')),
+      controlMode: readControlMode(data.get('controlMode')),
+    };
+  }
+
+  private captureSettingsDraft(): void {
+    const form = this.screen?.querySelector<HTMLFormElement>('#settings-form');
+    if (!form) return;
+    this.settingsDraft = this.readSettingsForm(form);
+  }
+
+  private bindWikiScreen(): void {
+    const article = this.screen?.querySelector<HTMLElement>('.wiki-article');
+    const search = this.screen?.querySelector<HTMLInputElement>('[data-wiki-search]');
+    const select = this.screen?.querySelector<HTMLSelectElement>('[data-wiki-select]');
+    if (!article) return;
+
+    const visibleSections = (): HTMLElement[] =>
+      [...article.querySelectorAll<HTMLElement>('[data-wiki-section]')].filter((section) => !section.hidden);
+
+    const setActive = (id: string): void => {
+      for (const item of this.screen?.querySelectorAll<HTMLElement>('[data-wiki-target]') ?? []) {
+        const active = Boolean(id) && item.dataset.wikiTarget === id && !item.hidden;
+        item.classList.toggle('is-active', active);
+        if (active) item.scrollIntoView({ block: 'nearest' });
+      }
+      if (select && id && select.value !== id) select.value = id;
+    };
+
+    const scrollToSection = (id: string): void => {
+      const section = article.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
+      if (!section || section.hidden) return;
+      const articleBox = article.getBoundingClientRect();
+      const sectionBox = section.getBoundingClientRect();
+      article.scrollTop += sectionBox.top - articleBox.top;
+      setActive(id);
+    };
+
+    const updateActiveFromScroll = (): void => {
+      const sections = visibleSections();
+      if (!sections.length) {
+        setActive('');
+        return;
+      }
+      const articleTop = article.getBoundingClientRect().top;
+      let current = sections[0]!.id;
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top - articleTop <= 24) current = section.id;
+      }
+      setActive(current);
+    };
+
+    const applySearch = (query: string): void => {
+      const needle = query.trim().toLocaleLowerCase('ru');
+      const matches = filterGameWikiSections(GAME_WIKI_DOCUMENT.sections, query);
+      const visible = new Set(matches.map((section) => section.id));
+      const intro = article.querySelector<HTMLElement>('[data-wiki-intro]');
+      const empty = article.querySelector<HTMLElement>('[data-wiki-empty]');
+      if (intro) intro.hidden = needle.length > 0 && !GAME_WIKI_DOCUMENT.introSearchText.includes(needle);
+      for (const section of article.querySelectorAll<HTMLElement>('[data-wiki-section]')) {
+        section.hidden = !visible.has(section.dataset.wikiSection ?? '');
+      }
+      for (const item of this.screen?.querySelectorAll<HTMLElement>('[data-wiki-target]') ?? []) {
+        item.hidden = !visible.has(item.dataset.wikiTarget ?? '');
+      }
+      if (select) {
+        for (const option of select.options) option.hidden = !visible.has(option.value);
+      }
+      if (empty) empty.hidden = matches.length > 0;
+      if (!needle) {
+        updateActiveFromScroll();
+        return;
+      }
+      if (matches[0]) {
+        scrollToSection(matches[0].id);
+        return;
+      }
+      article.scrollTop = 0;
+      setActive('');
+    };
+
+    for (const item of this.screen?.querySelectorAll<HTMLButtonElement>('[data-wiki-target]') ?? []) {
+      item.addEventListener('click', () => scrollToSection(item.dataset.wikiTarget ?? ''));
+    }
+    select?.addEventListener('change', () => scrollToSection(select.value));
+    search?.addEventListener('input', () => applySearch(search.value));
+    search?.addEventListener('keydown', (event) => event.stopPropagation());
+    article.addEventListener('scroll', () => updateActiveFromScroll());
+    const first = GAME_WIKI_DOCUMENT.sections[0]?.id;
+    if (first) setActive(first);
   }
 
   private setScreen(html: string, onEscape?: () => void): void {

@@ -1521,6 +1521,17 @@ describe('coarse mobile layout rects', () => {
             loader: 'js',
           }));
         },
+      }, {
+        name: 'raw-markdown',
+        setup(build) {
+          build.onResolve({ filter: /\.md\?raw$/ }, (args) => ({
+            path: join(args.resolveDir, args.path.replace(/\?raw$/, '')),
+          }));
+          build.onLoad({ filter: /\.md$/ }, (args) => ({
+            contents: readFileSync(args.path, 'utf8'),
+            loader: 'text',
+          }));
+        },
       }],
     });
     const harness = bundled.outputFiles[0]?.text ?? '';

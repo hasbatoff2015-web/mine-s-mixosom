@@ -5369,7 +5369,7 @@ export class Game {
           saveAndQuit: () => void this.saveAndQuit(),
         });
       } else this.showMainMenu();
-    }, this.screenBeforeSettings === 'pause');
+    }, () => this.ui.showWiki(() => this.showSettings(), this.screenBeforeSettings === 'pause'), this.screenBeforeSettings === 'pause');
   }
 
   private async saveAndQuit(): Promise<void> {
