@@ -177,7 +177,7 @@ export function createEntityMaterial(options: EntityMaterialOptions = {}): THREE
     return material;
   }
   const wrapExpression = wrap
-    ? `${ENTITY_WRAP_MIN} + ${ENTITY_WRAP_SCALE} * clamp(dot(normalize(mat3(modelMatrix) * normal), vec3(0.18, 0.92, 0.28)), 0.0, 1.0)`
+    ? `${ENTITY_WRAP_MIN} + ${ENTITY_WRAP_SCALE} * clamp(dot(normalize(mat3(modelMatrix) * entityNormal), vec3(0.18, 0.92, 0.28)), 0.0, 1.0)`
     : '1.0';
   // Use `this` (not a closed-over template) so cloned per-entity materials
   // each get their own `uEntityLight` uniform instead of writing the source cache.
@@ -191,6 +191,10 @@ varying float vEntityWrap;`,
     ).replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
+vec3 entityNormal = normal;
+#ifdef USE_INSTANCING
+  entityNormal = mat3(instanceMatrix) * entityNormal;
+#endif
 vEntityWrap = ${wrapExpression};`,
     );
     shader.fragmentShader = shader.fragmentShader.replace(

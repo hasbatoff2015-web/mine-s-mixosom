@@ -4,6 +4,7 @@ import { cloneOwnedEntityMaterial, findEntityLight } from './worldLighting';
 type Part = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 interface Batch {
   sources: Set<Part>;
+  sharedMaterial: boolean;
   instances?: THREE.InstancedMesh;
 }
 
@@ -13,6 +14,7 @@ export class EntityBatches {
   private readonly batches = new Map<string, Batch>();
   private readonly membership = new Map<THREE.Object3D, { key: string; part: Part }[]>();
   private readonly frustum = new THREE.Frustum();
+  private readonly relative = new THREE.Matrix4();
   private readonly projection = new THREE.Matrix4();
   private readonly visible: Part[] = [];
   private readonly hidden: Part[] = [];
@@ -20,7 +22,7 @@ export class EntityBatches {
 
   constructor(private readonly scene: THREE.Object3D) {}
 
-  track(root: THREE.Object3D): void {
+  track(root: THREE.Object3D, mob = false): void {
     this.remove(root);
     if (root.userData.enchanted) return;
     const entries: { key: string; part: Part }[] = [];
@@ -29,9 +31,11 @@ export class EntityBatches {
       const material = child.material;
       if (!(material instanceof THREE.MeshBasicMaterial) || material.transparent || !material.depthWrite
         || material.opacity !== 1 || child.renderOrder !== 0 || child.layers.mask !== 1) return;
-      const key = child.geometry.id + '/' + material.uuid;
+      const template = material.userData.entityTemplate;
+      if (mob && !template) return;
+      const key = child.geometry.id + '/' + (mob ? template + '/' + material.customProgramCacheKey() : material.uuid);
       let batch = this.batches.get(key);
-      if (!batch) this.batches.set(key, batch = { sources: new Set() });
+      if (!batch) this.batches.set(key, batch = { sources: new Set(), sharedMaterial: !mob });
       batch.sources.add(child);
       entries.push({ key, part: child });
     });
@@ -63,13 +67,22 @@ export class EntityBatches {
         if (part.frustumCulled && !this.frustum.intersectsObject(part)) continue;
         visible.push(part);
       }
-      if (visible.length >= 2) {
+      // Three can reuse a shared drop uniform across consecutive draws.
+      // Keep that path when the visible copies span different light levels.
+      if (visible.length >= 2 && (!batch.sharedMaterial || this.uniformLight(visible))) {
         const mesh = this.reserve(batch, visible[0]!, visible.length);
+        // Keep float translations camera-relative even far from spawn.
+        mesh.matrixWorld.copyPosition(camera.matrixWorld);
+        const origin = camera.matrixWorld.elements;
         mesh.count = visible.length;
         mesh.visible = true;
         for (let i = 0; i < visible.length; i++) {
           const part = visible[i]!;
-          mesh.setMatrixAt(i, part.matrixWorld);
+          const elements = this.relative.copy(part.matrixWorld).elements;
+          elements[12] -= origin[12];
+          elements[13] -= origin[13];
+          elements[14] -= origin[14];
+          mesh.setMatrixAt(i, this.relative);
           const light = findEntityLight(part);
           mesh.setColorAt(i, this.color.setRGB(light.x, light.y, light.z));
           part.visible = false;
@@ -95,6 +108,14 @@ export class EntityBatches {
     for (const batch of this.batches.values()) this.release(batch);
     this.batches.clear();
     this.membership.clear();
+  }
+
+  private uniformLight(parts: Part[]): boolean {
+    const light = findEntityLight(parts[0]!);
+    for (let i = 1; i < parts.length; i++) {
+      if (!light.equals(findEntityLight(parts[i]!))) return false;
+    }
+    return true;
   }
 
   private inScene(part: Part): boolean {

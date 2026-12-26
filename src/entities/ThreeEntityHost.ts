@@ -93,6 +93,7 @@ export { creeperFuseVisualScale } from './creeperVisual';
 export class ThreeEntityHost implements EntityHost {
   readonly hasVisuals = true;
   readonly batches: EntityBatches;
+  private readonly batchableMobs = new WeakSet<THREE.Object3D>();
   private readonly drops = new WeakSet<THREE.Object3D>();
   private itemVisuals?: ItemVisualFactory;
   private readonly providedItemVisuals?: ItemVisualFactory;
@@ -199,6 +200,12 @@ export class ThreeEntityHost implements EntityHost {
       bowArm.add(anchor);
       model = { ...model, heldItemAnchor: anchor, heldItem: bow };
     }
+    // Only rigs with stable skin materials. Equipment and fire have no
+    // voxel template key and stay on their individual render paths.
+    if (kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken'
+      || kind === 'zombie' || kind === 'skeleton' || kind === 'nether_skeleton') {
+      this.batchableMobs.add(asObject3D(model.root));
+    }
     return { visual: model.root, model };
   }
 
@@ -238,6 +245,7 @@ export class ThreeEntityHost implements EntityHost {
     const root = asObject3D(visual);
     this.scene.add(root);
     if (this.drops.has(root)) this.batches.track(root);
+    else if (this.batchableMobs.has(root)) this.batches.track(root, true);
   }
 
   detach(visual: EntityVisual): void {
