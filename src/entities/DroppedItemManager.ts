@@ -490,12 +490,17 @@ export class DroppedItemManager {
     return false;
   }
 
-  interpolateVisuals(alpha: number, nowMs = typeof performance === 'undefined' ? 0 : performance.now()): void {
+  interpolateVisuals(
+    alpha: number,
+    nowMs = typeof performance === 'undefined' ? 0 : performance.now(),
+    beforeSync?: (entity: DroppedItemEntity) => void,
+  ): void {
     this.realizeQueuedVisuals(DROPPED_ITEM_VISUALS_PER_FRAME);
     this.immediateVisualsLeft = DROPPED_ITEM_VISUALS_PER_FRAME;
     const t = Math.max(0, Math.min(1, alpha));
     const frameDelta = this.consumeVisualDelta(nowMs);
     for (const entity of this.itemsById.values()) {
+      beforeSync?.(entity);
       if (entity.replica) entity.visualSpinSeconds += frameDelta;
       this.syncVisual(entity, t);
     }

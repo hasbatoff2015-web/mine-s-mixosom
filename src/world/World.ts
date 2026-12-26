@@ -458,8 +458,9 @@ export class VoxelWorld {
     this.announcementVersion += 1;
   }
 
-  setSignText(x: number, y: number, z: number, lines: SignLines): boolean {
-    if (this.getBlock(x, y, z, false) !== BlockId.OakSign) return false;
+  setSignText(x: number, y: number, z: number, lines: SignLines, includeSaved = false): boolean {
+    const block = includeSaved ? this.knownBlockId(x, y, z) : this.getBlock(x, y, z, false);
+    if (block !== BlockId.OakSign) return false;
     this.signs.set(blockKey(x, y, z), [...lines] as unknown as SignLines);
     this.signVersion += 1;
     return true;
@@ -626,9 +627,10 @@ export class VoxelWorld {
     if (chunk.lightingReady) this.applyInitialLightingVersions(chunk);
   }
 
-  noteLightDataChanged(chunk: Chunk): void {
+  noteLightDataChanged(chunk: Chunk, sections = 0xffff): void {
     chunk.bumpLightVersion();
-    this.markMeshDirty(chunk);
+    chunk.dirtyLightSections |= sections;
+    this.enqueueMesh(chunk);
   }
 
   /** Commit actual light differences once, including boundary vertices read by neighbors. */
@@ -638,17 +640,17 @@ export class VoxelWorld {
   }
 
   private commitLightChanges(initial?: Chunk): void {
-    const dirty = new Set<Chunk>();
-    if (initial) dirty.add(initial);
+    const dirty = new Map<Chunk, number>();
+    if (initial) dirty.set(initial, 0xffff);
     for (const chunk of consumeLightTouched(this)) {
-      if (chunk.lightingReady) dirty.add(chunk);
+      if (chunk.lightingReady) dirty.set(chunk, (dirty.get(chunk) ?? 0) | chunk.changedLightSections);
       MESH_LIGHT_NEIGHBORS.forEach(({ dx, dz }, bit) => {
         if (!(chunk.changedLightBorders & (1 << bit))) return;
         const neighbor = this.chunks.get(chunkKey(chunk.x + dx, chunk.z + dz));
-        if (neighbor?.lightingReady) dirty.add(neighbor);
+        if (neighbor?.lightingReady) dirty.set(neighbor, (dirty.get(neighbor) ?? 0) | chunk.borderLightSections[bit]!);
       });
     }
-    for (const chunk of dirty) this.noteLightDataChanged(chunk);
+    for (const [chunk, sections] of dirty) this.noteLightDataChanged(chunk, sections);
   }
 
   hasPendingLighting(chunk: Chunk): boolean {
@@ -713,7 +715,7 @@ export class VoxelWorld {
     if (chunk) this.markMeshDirty(chunk, y);
     const dirty = new Set<string>();
     for (const [dx, dz] of neighborFluidMeshOffsets(localX, localZ)) {
-      this.dirtyNeighbor(chunkX + dx, chunkZ + dz, dirty);
+      this.dirtyNeighbor(chunkX + dx, chunkZ + dz, dirty, y);
     }
     const block = this.getBlock(x, y, z, false);
     this.notePaintingVersion(block, previous, clean);
@@ -1159,11 +1161,15 @@ export class VoxelWorld {
   }
 
   markMeshDirty(chunk: Chunk, y?: number): void {
-    this.meshDirtyMarks += 1;
-    chunk.dirty = true;
     chunk.bumpMeshContentVersion();
     if (y === undefined) chunk.noteMeshDirtyAllY();
     else chunk.noteMeshDirtyY(y);
+    this.enqueueMesh(chunk);
+  }
+
+  private enqueueMesh(chunk: Chunk): void {
+    this.meshDirtyMarks += 1;
+    chunk.dirty = true;
     this.pendingMesh.add(chunkKey(chunk.x, chunk.z));
     if (this.trackFluidDirty) this.fluidMeshDirtyKeys.add(chunkKey(chunk.x, chunk.z));
     if (chunk.lightingReady && chunk.readyToMeshAt === 0) chunk.readyToMeshAt = performance.now();

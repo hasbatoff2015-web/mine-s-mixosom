@@ -573,9 +573,10 @@ export class MinecartManager {
     }
   }
 
-  interpolateVisuals(alpha: number): void {
+  interpolateVisuals(alpha: number, beforeSync?: (cart: MinecartEntity) => void): void {
     const t = Math.max(0, Math.min(1, alpha));
     for (const cart of this.carts.values()) {
+      beforeSync?.(cart);
       if (!cart.visual) continue;
       const visual = interpolateVec3(
         cart.previousPosition.x, cart.previousPosition.y, cart.previousPosition.z,

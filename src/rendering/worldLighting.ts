@@ -177,7 +177,7 @@ export function createEntityMaterial(options: EntityMaterialOptions = {}): THREE
     return material;
   }
   const wrapExpression = wrap
-    ? `${ENTITY_WRAP_MIN} + ${ENTITY_WRAP_SCALE} * clamp(dot(normalize(mat3(modelMatrix) * normal), vec3(0.18, 0.92, 0.28)), 0.0, 1.0)`
+    ? `${ENTITY_WRAP_MIN} + ${ENTITY_WRAP_SCALE} * clamp(dot(normalize(mat3(modelMatrix) * entityNormal), vec3(0.18, 0.92, 0.28)), 0.0, 1.0)`
     : '1.0';
   // Use `this` (not a closed-over template) so cloned per-entity materials
   // each get their own `uEntityLight` uniform instead of writing the source cache.
@@ -191,6 +191,10 @@ varying float vEntityWrap;`,
     ).replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
+vec3 entityNormal = normal;
+#ifdef USE_INSTANCING
+  entityNormal = mat3(instanceMatrix) * entityNormal;
+#endif
 vEntityWrap = ${wrapExpression};`,
     );
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -219,7 +223,7 @@ export function setEntityLight(object: THREE.Object3D, rgb: readonly [number, nu
   light.set(rgb[0], rgb[1], rgb[2]);
 }
 
-function findEntityLight(object: THREE.Object3D): THREE.Vector3 {
+export function findEntityLight(object: THREE.Object3D): THREE.Vector3 {
   let current: THREE.Object3D | null = object;
   while (current) {
     const light = current.userData.entityLight;
@@ -298,9 +302,11 @@ export function sampleEntityLight(
   height: number,
   daylight = 1,
 ): EntityLightSample {
-  const feet = sampleVoxelLightLevels(world, Math.floor(x), Math.floor(y + 0.08), Math.floor(z));
-  const torso = sampleVoxelLightLevels(world, Math.floor(x), Math.floor(y + height * 0.55), Math.floor(z));
-  const head = sampleVoxelLightLevels(world, Math.floor(x), Math.floor(y + height * 0.92), Math.floor(z));
+  const cx = Math.floor(x), cz = Math.floor(z);
+  const fy = Math.floor(y + 0.08), ty = Math.floor(y + height * 0.55), hy = Math.floor(y + height * 0.92);
+  const feet = sampleVoxelLightLevels(world, cx, fy, cz);
+  const torso = ty === fy ? feet : sampleVoxelLightLevels(world, cx, ty, cz);
+  const head = hy === ty ? torso : hy === fy ? feet : sampleVoxelLightLevels(world, cx, hy, cz);
   const sky = (feet.sky + torso.sky + head.sky) / (3 * 15);
   const block = (feet.block + torso.block + head.block) / (3 * 15);
   return { sky, block, rgb: composeWorldLight(sky, block, 0, 1, daylight) };

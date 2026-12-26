@@ -478,7 +478,7 @@ import { applyDuelStartLook } from '../net/duelStartLook';
 import { TotemParticles } from '../rendering/TotemParticles';
 import { CombatHitParticles } from '../rendering/CombatHitParticles';
 import { NetherAshParticles } from '../rendering/NetherAshParticles';
-import { applyNetworkBlockChanges, URGENT_MUTATION_MESH_BUDGET_MS, URGENT_MUTATION_MESH_LIMIT } from '../world/networkBlockUpdates';
+import { applyNetworkBlockChanges, applyNetworkChunkMetadata, URGENT_MUTATION_MESH_BUDGET_MS, URGENT_MUTATION_MESH_LIMIT } from '../world/networkBlockUpdates';
 import { shouldClearLocalFoodUseFromSnapshot } from '../net/onlineConsumableUse';
 import { noteHotbarSelect, resolveHotbarSelection, type PendingHotbarSelect } from '../net/hotbarSelection';
 import {
@@ -976,6 +976,8 @@ export class Game {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // Two render passes share one frame; reset once so F3 counts world + viewmodel.
     this.renderer.info.autoReset = false;
+    this.scene.onBeforeRender = (_renderer, _scene, camera) => this.session?.entityHost.batches.begin(camera);
+    this.scene.onAfterRender = () => this.session?.entityHost.batches.end();
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, isCoarsePointer() ? 1.4 : 2));
     this.scene.background = this.currentSkyColor;
     this.sun.renderOrder = CELESTIAL_RENDER_ORDER;
@@ -1918,22 +1920,7 @@ export class Game {
         this.handleOnlineActionResult(session, message);
         return;
       case 'chunk_data':
-        // Block IDs come from welcome.modifications (and live block_batch).
-        // `getChunk(true)` applies those deltas in `finishGeneratedChunk`.
-        // `message.modifications` is the same effective network overlay for
-        // this column (persistent + active event); the client does not replay
-        // it here because restore() already installed the map. Signs and the
-        // burning-furnace set are the payloads unique to this packet.
-        session.world.getChunk(message.cx, message.cz, true);
-        for (const [key, lines] of Object.entries(message.signs ?? {})) {
-          const [x, y, z] = key.split(',').map(Number);
-          if (Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(z) && lines.length === 4) {
-            session.world.setSignText(x!, y!, z!, lines as [string, string, string, string]);
-          }
-        }
-        if (message.furnacesLit) {
-          session.world.replaceChunkFurnaceLit(message.cx, message.cz, message.furnacesLit);
-        }
+        applyNetworkChunkMetadata(session.world, message);
         motionProbe.noteChunkUpdate();
         if (session.player && chunkOverlapsPlayerColumn(session.player, message.cx, message.cz)) {
           localNetTrace.noteWorld({
@@ -1960,7 +1947,7 @@ export class Game {
       }
       case 'sign_data':
         session.world.setSignText(message.x, message.y, message.z,
-          message.lines as [string, string, string, string]);
+          message.lines as [string, string, string, string], true);
         return;
       case 'sign_editor':
         this.openSignEditor(message.x, message.y, message.z, message.lines);

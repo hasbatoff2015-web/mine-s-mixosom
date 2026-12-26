@@ -271,14 +271,17 @@ export interface MeshedChunk {
   chests: Array<{ x: number; y: number; z: number }>;
 }
 
-export function disposeMeshedChunk(meshed: MeshedChunk): void {
-  meshed.opaque.dispose();
-  meshed.cutout.dispose();
-  meshed.vegetation.dispose();
-  meshed.translucent.dispose();
-  meshed.water.dispose();
-  meshed.fire.dispose();
-  meshed.portal.dispose();
+type SectionRange = { readonly minY?: number; readonly maxY?: number };
+type SparseMesh = Pick<MeshedChunk, 'faces' | 'chests'> & Partial<Pick<MeshedChunk, keyof LayerBuffers>>;
+
+export function disposeMeshedChunk(meshed: SparseMesh): void {
+  meshed.opaque?.dispose();
+  meshed.cutout?.dispose();
+  meshed.vegetation?.dispose();
+  meshed.translucent?.dispose();
+  meshed.water?.dispose();
+  meshed.fire?.dispose();
+  meshed.portal?.dispose();
 }
 
 export interface ChunkMeshProfile {
@@ -328,7 +331,10 @@ export class ChunkMesher {
     private readonly resolveState: BlockRenderStateResolver = () => undefined,
   ) {}
 
-  build(chunk: Chunk, world: VoxelWorld, range?: { readonly minY?: number; readonly maxY?: number }): MeshedChunk {
+  // Standalone tools inspect all seven attributes, even for empty layers.
+  build(chunk: Chunk, world: VoxelWorld, range: SectionRange, omitEmpty: true, relight?: SparseMesh): SparseMesh;
+  build(chunk: Chunk, world: VoxelWorld, range?: SectionRange): MeshedChunk;
+  build(chunk: Chunk, world: VoxelWorld, range?: SectionRange, omitEmpty = false, relight?: SparseMesh): SparseMesh {
     const buildStart = performance.now();
     resetBuffers(this.layers.opaque);
     resetBuffers(this.layers.cutout);
@@ -373,6 +379,13 @@ export class ChunkMesher {
           const block = blocks[blockIndex] as BlockId;
           if (block === BlockId.Air) continue;
           const definition = getBlockDefinition(block);
+          // Homogeneous interior cubes never emit a face, including same-ID
+          // cutouts. Borders and state-dependent shapes use the normal path.
+          if (definition.renderShape === 'cube' && !definition.liquid
+            && x > 0 && x < CHUNK_SIZE - 1 && z > 0 && z < CHUNK_SIZE - 1
+            && blocks[blockIndex - 1] === block && blocks[blockIndex + 1] === block
+            && blocks[blockIndex - CHUNK_SIZE] === block && blocks[blockIndex + CHUNK_SIZE] === block
+            && blocks[blockIndex - layerSize] === block && blocks[blockIndex + layerSize] === block) continue;
           const worldX = chunk.x * CHUNK_SIZE + x;
           const worldZ = chunk.z * CHUNK_SIZE + z;
           const needsState = definition.renderShape !== 'cube'
@@ -418,14 +431,21 @@ export class ChunkMesher {
       }
     }
     const scanEnd = performance.now();
+    // Reuse the exact same sampler for shaped blocks, fluids and vegetation.
+    // A committed light-only edit needs no new index/vertex buffers or GPU bindings.
+    if (relight && this.refreshLightBuffers(relight)) {
+      this.lastProfile = { scanMs: scanEnd - buildStart, geometryMs: performance.now() - scanEnd };
+      this.recordLightProbe();
+      return relight;
+    }
     const result = {
-      opaque: this.toGeometry(layers.opaque),
-      cutout: this.toGeometry(layers.cutout),
-      vegetation: this.toGeometry(layers.vegetation),
-      translucent: this.toGeometry(layers.translucent),
-      water: this.toGeometry(layers.water),
-      fire: this.toGeometry(layers.fire),
-      portal: this.toGeometry(layers.portal),
+      opaque: this.toGeometry(layers.opaque, omitEmpty),
+      cutout: this.toGeometry(layers.cutout, omitEmpty),
+      vegetation: this.toGeometry(layers.vegetation, omitEmpty),
+      translucent: this.toGeometry(layers.translucent, omitEmpty),
+      water: this.toGeometry(layers.water, omitEmpty),
+      fire: this.toGeometry(layers.fire, omitEmpty),
+      portal: this.toGeometry(layers.portal, omitEmpty),
       faces,
       chests,
     };
@@ -436,17 +456,6 @@ export class ChunkMesher {
     } finally {
       this.releaseCommittedReaders();
     }
-  }
-
-  private faceVisible(adjacent: BlockId, block: BlockId, ax: number, ay: number, az: number): boolean {
-    if (adjacent === BlockId.Air) return true;
-    const adjacentDefinition = getBlockDefinition(adjacent);
-    if (adjacentDefinition.renderShape === 'slab') {
-      if (defaultSlabType(this.resolveState(ax, ay, az)) === 'double') return false;
-    } else if (adjacentDefinition.occludesFaces) return false;
-    const adjacentFull = adjacentDefinition.renderShape === 'cube'
-      || (adjacentDefinition.renderShape === 'slab' && defaultSlabType(this.resolveState(ax, ay, az)) === 'double');
-    return adjacent !== block || !adjacentFull;
   }
 
   /**
@@ -469,16 +478,20 @@ export class ChunkMesher {
     az: number,
     kind: 'side' | 'up' | 'down',
   ): boolean {
-    if (adjacent !== BlockId.Air && getBlockDefinition(adjacent).renderShape === 'enchanting_table') {
-      if (kind === 'up') return false;
-      if (kind === 'down') {
-        this.addCubeFace(buffers, definition, face, world, x, y, z);
-        return true;
+    if (adjacent !== BlockId.Air) {
+      const neighbor = getBlockDefinition(adjacent);
+      if (neighbor.renderShape === 'enchanting_table') {
+        if (kind === 'up') return false;
+        if (kind === 'side') {
+          this.addCubeVerticalCap(buffers, definition, face, world, x, y, z);
+          return true;
+        }
+      } else if (neighbor.renderShape === 'slab') {
+        if (defaultSlabType(this.resolveState(ax, ay, az)) === 'double') return false;
+      } else if (neighbor.occludesFaces || (adjacent === block && neighbor.renderShape === 'cube')) {
+        return false;
       }
-      this.addCubeVerticalCap(buffers, definition, face, world, x, y, z);
-      return true;
     }
-    if (!this.faceVisible(adjacent, block, ax, ay, az)) return false;
     this.addCubeFace(buffers, definition, face, world, x, y, z);
     return true;
   }
@@ -1592,8 +1605,9 @@ export class ChunkMesher {
     const sampleX = x + Math.round(normal[0]);
     const sampleY = y + Math.round(normal[1]);
     const sampleZ = z + Math.round(normal[2]);
-    const sky = this.packedLight('sky', sampleX, sampleY, sampleZ) / 15;
-    const block = this.packedLight('block', sampleX, sampleY, sampleZ) / 15;
+    const light = this.readLightCell(sampleX, sampleY, sampleZ);
+    const sky = (light & 15) / 15;
+    const block = ((light >>> 4) & 15) / 15;
     const emission = Math.max(0, Math.min(1, world.blockEmissionAt(x, y, z) / 15));
     const biome = columnIndex >= 0 ? this.columnBiomes[columnIndex]! : biomeCode(column!.biome);
     return {
@@ -1613,13 +1627,6 @@ export class ChunkMesher {
   ): SurfaceLight {
     return sampleSurfaceVertexLight(this.readLightCell, x + corner[0], y + corner[1], z + corner[2],
       ...normal, x, y, z, this.surfaceLight);
-  }
-
-  private packedLight(kind: 'sky' | 'block', x: number, y: number, z: number): number {
-    const packed = this.useCommittedMeshLight
-      ? this.packedLightCellCommitted(x, y, z)
-      : this.packedLightCell(x, y, z);
-    return kind === 'sky' ? packed & 15 : (packed >>> 4) & 15;
   }
 
   private packedLightCell(x: number, y: number, z: number): number {
@@ -1800,7 +1807,38 @@ export class ChunkMesher {
     }
   }
 
-  private toGeometry(buffers: GeometryBuffers): THREE.BufferGeometry {
+  private refreshLightBuffers(previous: SparseMesh): boolean {
+    // Refuse the fast path if an asynchronous mutation also changed topology.
+    const keys = Object.keys(this.layers) as (keyof LayerBuffers)[];
+    for (const key of keys) {
+      const old = previous[key];
+      const next = this.layers[key];
+      if ((old?.getAttribute('position').count ?? 0) * 3 !== next.positions.length
+        || (old?.index?.count ?? 0) !== next.indices.length) return false;
+    }
+    for (const key of keys) {
+      const geometry = previous[key];
+      if (!geometry) continue;
+      const buffers = this.layers[key];
+      this.updateChannel(geometry, 'skyLight', buffers.skyLights);
+      this.updateChannel(geometry, 'blockLight', buffers.blockLights);
+    }
+    return true;
+  }
+
+  private updateChannel(geometry: THREE.BufferGeometry, name: string, values: number[]): void {
+    const attribute = geometry.getAttribute(name) as THREE.BufferAttribute;
+    const array = attribute.array;
+    for (let i = 0; i < values.length; i++) {
+      if (array[i] === Math.fround(values[i]!)) continue;
+      array.set(values);
+      attribute.needsUpdate = true;
+      return;
+    }
+  }
+
+  private toGeometry(buffers: GeometryBuffers, omitEmpty: boolean): THREE.BufferGeometry | undefined {
+    if (omitEmpty && !buffers.positions.length) return undefined;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(buffers.positions, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(buffers.normals, 3));
