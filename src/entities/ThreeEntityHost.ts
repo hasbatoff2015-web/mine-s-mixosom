@@ -331,9 +331,9 @@ export class ThreeEntityHost implements EntityHost {
     if (state.kind === 'mega_zombie') return this.syncMegaZombie(state, visual);
     if (state.kind === 'pet_bee') return this.syncBee(state, visual);
     const model = state.model;
-    const legs = model.legs.map(asObject3D);
-    const arms = model.arms.map(asObject3D);
-    const wings = model.wings.map(asObject3D);
+    const legs = model.legs as readonly THREE.Object3D[];
+    const arms = model.arms as readonly THREE.Object3D[];
+    const wings = model.wings as readonly THREE.Object3D[];
     const speed = state.sitting ? 0 : state.locomotionSpeed;
     const walkPhase = state.sitting ? 0 : state.walkPhase;
     const gait = state.kind === 'sheep' ? 0.78 : state.kind === 'cow' ? 0.62 : state.kind === 'pig' ? 0.94 : 1;

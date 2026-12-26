@@ -379,6 +379,13 @@ export class ChunkMesher {
           const block = blocks[blockIndex] as BlockId;
           if (block === BlockId.Air) continue;
           const definition = getBlockDefinition(block);
+          // Homogeneous interior cubes never emit a face, including same-ID
+          // cutouts. Borders and state-dependent shapes use the normal path.
+          if (definition.renderShape === 'cube' && !definition.liquid
+            && x > 0 && x < CHUNK_SIZE - 1 && z > 0 && z < CHUNK_SIZE - 1
+            && blocks[blockIndex - 1] === block && blocks[blockIndex + 1] === block
+            && blocks[blockIndex - CHUNK_SIZE] === block && blocks[blockIndex + CHUNK_SIZE] === block
+            && blocks[blockIndex - layerSize] === block && blocks[blockIndex + layerSize] === block) continue;
           const worldX = chunk.x * CHUNK_SIZE + x;
           const worldZ = chunk.z * CHUNK_SIZE + z;
           const needsState = definition.renderShape !== 'cube'
@@ -451,17 +458,6 @@ export class ChunkMesher {
     }
   }
 
-  private faceVisible(adjacent: BlockId, block: BlockId, ax: number, ay: number, az: number): boolean {
-    if (adjacent === BlockId.Air) return true;
-    const adjacentDefinition = getBlockDefinition(adjacent);
-    if (adjacentDefinition.renderShape === 'slab') {
-      if (defaultSlabType(this.resolveState(ax, ay, az)) === 'double') return false;
-    } else if (adjacentDefinition.occludesFaces) return false;
-    const adjacentFull = adjacentDefinition.renderShape === 'cube'
-      || (adjacentDefinition.renderShape === 'slab' && defaultSlabType(this.resolveState(ax, ay, az)) === 'double');
-    return adjacent !== block || !adjacentFull;
-  }
-
   /**
    * A solid cube beside an enchanting table. The table covers only the lower
    * 12/16, so a horizontal neighbour keeps the strip above that line. The cube
@@ -482,16 +478,20 @@ export class ChunkMesher {
     az: number,
     kind: 'side' | 'up' | 'down',
   ): boolean {
-    if (adjacent !== BlockId.Air && getBlockDefinition(adjacent).renderShape === 'enchanting_table') {
-      if (kind === 'up') return false;
-      if (kind === 'down') {
-        this.addCubeFace(buffers, definition, face, world, x, y, z);
-        return true;
+    if (adjacent !== BlockId.Air) {
+      const neighbor = getBlockDefinition(adjacent);
+      if (neighbor.renderShape === 'enchanting_table') {
+        if (kind === 'up') return false;
+        if (kind === 'side') {
+          this.addCubeVerticalCap(buffers, definition, face, world, x, y, z);
+          return true;
+        }
+      } else if (neighbor.renderShape === 'slab') {
+        if (defaultSlabType(this.resolveState(ax, ay, az)) === 'double') return false;
+      } else if (neighbor.occludesFaces || (adjacent === block && neighbor.renderShape === 'cube')) {
+        return false;
       }
-      this.addCubeVerticalCap(buffers, definition, face, world, x, y, z);
-      return true;
     }
-    if (!this.faceVisible(adjacent, block, ax, ay, az)) return false;
     this.addCubeFace(buffers, definition, face, world, x, y, z);
     return true;
   }
@@ -1605,8 +1605,9 @@ export class ChunkMesher {
     const sampleX = x + Math.round(normal[0]);
     const sampleY = y + Math.round(normal[1]);
     const sampleZ = z + Math.round(normal[2]);
-    const sky = this.packedLight('sky', sampleX, sampleY, sampleZ) / 15;
-    const block = this.packedLight('block', sampleX, sampleY, sampleZ) / 15;
+    const light = this.readLightCell(sampleX, sampleY, sampleZ);
+    const sky = (light & 15) / 15;
+    const block = ((light >>> 4) & 15) / 15;
     const emission = Math.max(0, Math.min(1, world.blockEmissionAt(x, y, z) / 15));
     const biome = columnIndex >= 0 ? this.columnBiomes[columnIndex]! : biomeCode(column!.biome);
     return {
@@ -1626,13 +1627,6 @@ export class ChunkMesher {
   ): SurfaceLight {
     return sampleSurfaceVertexLight(this.readLightCell, x + corner[0], y + corner[1], z + corner[2],
       ...normal, x, y, z, this.surfaceLight);
-  }
-
-  private packedLight(kind: 'sky' | 'block', x: number, y: number, z: number): number {
-    const packed = this.useCommittedMeshLight
-      ? this.packedLightCellCommitted(x, y, z)
-      : this.packedLightCell(x, y, z);
-    return kind === 'sky' ? packed & 15 : (packed >>> 4) & 15;
   }
 
   private packedLightCell(x: number, y: number, z: number): number {

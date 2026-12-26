@@ -59,6 +59,8 @@ export class WorldRenderer {
   readonly announcements: AnnouncementBoardRenderer;
   readonly banners: ClanBannerRenderer;
   private readonly chunks = new Map<string, ChunkVisual>();
+  private readonly withChests = new Set<ChunkVisual>();
+  private chestRevision = -1;
   private readonly mesher: ChunkMesher;
   private readonly resolveState: BlockRenderStateResolver;
   private readonly opaqueMaterial: THREE.MeshBasicMaterial;
@@ -257,7 +259,7 @@ export class WorldRenderer {
         sectionsThisFrame += 1;
         this.lastRebuildSections += 1;
         if (counters && counters.sections !== undefined) counters.sections += 1;
-        if (job.nextSection <= job.maxSection) this.refreshVisualMeta(visual);
+        if (job.nextSection <= job.maxSection && (!job.partial || chunk.dirtyGeometrySections)) this.refreshVisualMeta(visual);
       }
       if (job.nextSection <= job.maxSection) break;
       this.finalizeMeshJob(chunk, visual, job);
@@ -392,9 +394,11 @@ export class WorldRenderer {
         }
       }
     }
-    this.refreshVisualMeta(visual);
-    this.signs.invalidateVisibility();
-    this.paintings.invalidateVisibility();
+    if (!job.partial || chunk.dirtyGeometrySections) {
+      this.refreshVisualMeta(visual);
+      this.signs.invalidateVisibility();
+      this.paintings.invalidateVisibility();
+    }
     const stale = job.stale
       || chunk.meshContentVersion !== job.contentVersion
       || chunk.lightVersion !== job.lightVersion;
@@ -415,11 +419,16 @@ export class WorldRenderer {
 
   private refreshVisualMeta(visual: ChunkVisual): void {
     visual.faces = 0;
+    if (this.withChests.delete(visual)) this.chestRevision = -1;
     visual.chests.length = 0;
     for (const group of visual.sections.values()) {
       visual.faces += (group.userData.faces as number) ?? 0;
       const chests = group.userData.chests as Array<{ x: number; y: number; z: number }> | undefined;
       if (chests) visual.chests.push(...chests);
+    }
+    if (visual.chests.length) {
+      this.withChests.add(visual);
+      this.chestRevision = -1;
     }
   }
 
@@ -499,8 +508,14 @@ export class WorldRenderer {
     this.signs.sync();
     this.paintings.sync();
     this.announcements.sync();
+    // State writes mark the chunk immediately, even before a budgeted rebuild.
+    if (this.chestRevision === this.world.meshDirtyMarks) {
+      this.chests.animate(dtSeconds, this.world);
+      return;
+    }
+    this.chestRevision = this.world.meshDirtyMarks;
     const cells: ChestRenderCell[] = [];
-    for (const visual of this.chunks.values()) {
+    for (const visual of this.withChests) {
       for (const chest of visual.chests) {
         cells.push({
           ...chest,
@@ -569,6 +584,7 @@ export class WorldRenderer {
     this.group.remove(existing.group);
     this.disposeObject3D(existing.group);
     this.chunks.delete(key);
+    if (this.withChests.delete(existing)) this.chestRevision = -1;
     this.signs.invalidateVisibility();
     this.paintings.invalidateVisibility();
   }

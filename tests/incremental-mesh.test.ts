@@ -24,7 +24,7 @@ function readyChunk(seed: string): { world: VoxelWorld; renderer: WorldRenderer 
   chunk.skyLateralReady = true;
   chunk.blockLightReady = true;
   chunk.dirty = true;
-  const renderer = new WorldRenderer(world, atlasStub);
+  const renderer = new WorldRenderer(world, atlasStub, (x, y, z) => world.getBlockState(x, y, z));
   return { world, renderer };
 }
 
@@ -188,4 +188,26 @@ it('omits empty GPU layers while retaining the section metadata', () => {
   expect(section.faces).toBe(0);
   expect(section.chests).toEqual([]);
   expect(Object.values(section).some(value => value instanceof THREE.BufferGeometry)).toBe(false);
+});
+
+it('reuses the chest index while animating and invalidates on state changes and unload', () => {
+  const { world, renderer } = readyChunk('chest-index');
+  const chunk = world.getChunk(0, 0)!;
+  chunk.set(3, 71, 3, BlockId.Chest);
+  renderer.rebuildDirty(5, Infinity);
+  renderer.updateChests(0);
+  expect(renderer.chests.instanceCount).toBe(1);
+  const chest = renderer.chests.group.children[0]!;
+  const yaw = chest.rotation.y;
+  renderer.chests.setOpenTarget('3,71,3');
+  renderer.updateChests(0.1);
+  expect(renderer.chests.progressFor('3,71,3')).toBeGreaterThan(0);
+  expect(renderer.chests.group.children[0]).toBe(chest);
+  world.setBlockState(3, 71, 3, { facing: 'east' });
+  renderer.updateChests(0.1);
+  expect(chest.rotation.y).not.toBe(yaw);
+  renderer.removeChunks([chunkKey(0, 0)]);
+  renderer.updateChests(0.1);
+  expect(renderer.chests.instanceCount).toBe(0);
+  renderer.dispose();
 });

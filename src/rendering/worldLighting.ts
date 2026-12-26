@@ -302,9 +302,11 @@ export function sampleEntityLight(
   height: number,
   daylight = 1,
 ): EntityLightSample {
-  const feet = sampleVoxelLightLevels(world, Math.floor(x), Math.floor(y + 0.08), Math.floor(z));
-  const torso = sampleVoxelLightLevels(world, Math.floor(x), Math.floor(y + height * 0.55), Math.floor(z));
-  const head = sampleVoxelLightLevels(world, Math.floor(x), Math.floor(y + height * 0.92), Math.floor(z));
+  const cx = Math.floor(x), cz = Math.floor(z);
+  const fy = Math.floor(y + 0.08), ty = Math.floor(y + height * 0.55), hy = Math.floor(y + height * 0.92);
+  const feet = sampleVoxelLightLevels(world, cx, fy, cz);
+  const torso = ty === fy ? feet : sampleVoxelLightLevels(world, cx, ty, cz);
+  const head = hy === ty ? torso : hy === fy ? feet : sampleVoxelLightLevels(world, cx, hy, cz);
   const sky = (feet.sky + torso.sky + head.sky) / (3 * 15);
   const block = (feet.block + torso.block + head.block) / (3 * 15);
   return { sky, block, rgb: composeWorldLight(sky, block, 0, 1, daylight) };

@@ -4567,11 +4567,7 @@ export class Game {
       for (const coord of missing) this.streamingTrace.mark('requested', coord.x, coord.z, inspectNow);
     }
     const generateLimit = loading ? 8 : 1;
-    // Reserve room when light is already queued. Always let the nearest
-    // column advance, and leave the larger loading-screen budget intact.
-    const generateBudget = loading ? Math.max(budget, 1)
-      : missing.length && session.world.pendingLightJobs > 0
-        ? Math.max(0.25, budget - WORLD_LIGHT_BUDGET_MS) : budget;
+    const generateBudget = Math.max(budget, loading ? 1 : 0);
     session.world.discardObsoleteGeneration(originX, originZ, generateRadius);
     let genWork = 0;
     for (const coord of missing) {
@@ -4657,7 +4653,7 @@ export class Game {
       return;
     }
 
-    const meshBudget = Math.max(0.5, (loading ? WORLD_LOADING_JOB_BUDGET_MS : budget) - (performance.now() - jobStart));
+    const meshBudget = Math.max(0.5, (loading ? WORLD_LOADING_JOB_BUDGET_MS : WORLD_JOB_BUDGET_MS) - (performance.now() - jobStart));
     const meshStart = performance.now();
     const meshCounters = inspect ? { attempted: 0, completed: 0, skippedBlocked: 0, sections: 0 } : undefined;
     meshed = session.worldRenderer.rebuildDirty(

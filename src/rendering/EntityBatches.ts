@@ -64,7 +64,13 @@ export class EntityBatches {
       const visible = this.visible;
       for (const part of batch.sources) {
         if (!part.material.visible || !this.inScene(part)) continue;
-        if (part.frustumCulled && !this.frustum.intersectsObject(part)) continue;
+        if (part.frustumCulled && !this.frustum.intersectsObject(part)) {
+          // Avoid a second projection test by Three. Restore even culled
+          // leaves after this pass, so movement and picking remain live.
+          part.visible = false;
+          this.hidden.push(part);
+          continue;
+        }
         visible.push(part);
       }
       // Three can reuse a shared drop uniform across consecutive draws.

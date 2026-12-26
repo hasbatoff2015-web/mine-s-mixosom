@@ -984,9 +984,14 @@ export class MobManager {
    * Render-only interpolation. Gameplay/AI/physics keep using simulation transforms.
    * Interaction raycasts may opt into `networkRenderPose` so the hitbox matches the model.
    */
-  interpolateVisuals(alpha: number, nowMs = typeof performance === 'undefined' ? 0 : performance.now()): void {
+  interpolateVisuals(
+    alpha: number,
+    nowMs = typeof performance === 'undefined' ? 0 : performance.now(),
+    beforeSync?: (mob: MobEntity) => void,
+  ): void {
     const t = Math.max(0, Math.min(1, alpha));
     for (const mob of this.mobsById.values()) {
+      beforeSync?.(mob);
       if (mob.kind === 'pet_bee') this.advanceBeeClock(mob, nowMs);
       this.syncVisual(mob, 0, t);
     }
