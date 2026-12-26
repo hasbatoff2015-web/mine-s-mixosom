@@ -976,6 +976,8 @@ export class Game {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // Two render passes share one frame; reset once so F3 counts world + viewmodel.
     this.renderer.info.autoReset = false;
+    this.scene.onBeforeRender = (_renderer, _scene, camera) => this.session?.entityHost.batches.begin(camera);
+    this.scene.onAfterRender = () => this.session?.entityHost.batches.end();
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, isCoarsePointer() ? 1.4 : 2));
     this.scene.background = this.currentSkyColor;
     this.sun.renderOrder = CELESTIAL_RENDER_ORDER;

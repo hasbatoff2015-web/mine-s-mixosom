@@ -219,7 +219,7 @@ export function setEntityLight(object: THREE.Object3D, rgb: readonly [number, nu
   light.set(rgb[0], rgb[1], rgb[2]);
 }
 
-function findEntityLight(object: THREE.Object3D): THREE.Vector3 {
+export function findEntityLight(object: THREE.Object3D): THREE.Vector3 {
   let current: THREE.Object3D | null = object;
   while (current) {
     const light = current.userData.entityLight;
