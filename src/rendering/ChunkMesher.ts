@@ -271,14 +271,17 @@ export interface MeshedChunk {
   chests: Array<{ x: number; y: number; z: number }>;
 }
 
-export function disposeMeshedChunk(meshed: MeshedChunk): void {
-  meshed.opaque.dispose();
-  meshed.cutout.dispose();
-  meshed.vegetation.dispose();
-  meshed.translucent.dispose();
-  meshed.water.dispose();
-  meshed.fire.dispose();
-  meshed.portal.dispose();
+type SectionRange = { readonly minY?: number; readonly maxY?: number };
+type SparseMesh = Pick<MeshedChunk, 'faces' | 'chests'> & Partial<Pick<MeshedChunk, keyof LayerBuffers>>;
+
+export function disposeMeshedChunk(meshed: SparseMesh): void {
+  meshed.opaque?.dispose();
+  meshed.cutout?.dispose();
+  meshed.vegetation?.dispose();
+  meshed.translucent?.dispose();
+  meshed.water?.dispose();
+  meshed.fire?.dispose();
+  meshed.portal?.dispose();
 }
 
 export interface ChunkMeshProfile {
@@ -328,7 +331,10 @@ export class ChunkMesher {
     private readonly resolveState: BlockRenderStateResolver = () => undefined,
   ) {}
 
-  build(chunk: Chunk, world: VoxelWorld, range?: { readonly minY?: number; readonly maxY?: number }): MeshedChunk {
+  // Standalone tools inspect all seven attributes, even for empty layers.
+  build(chunk: Chunk, world: VoxelWorld, range?: SectionRange): MeshedChunk;
+  build(chunk: Chunk, world: VoxelWorld, range: SectionRange, omitEmpty: true): SparseMesh;
+  build(chunk: Chunk, world: VoxelWorld, range?: SectionRange, omitEmpty = false): SparseMesh {
     const buildStart = performance.now();
     resetBuffers(this.layers.opaque);
     resetBuffers(this.layers.cutout);
@@ -419,13 +425,13 @@ export class ChunkMesher {
     }
     const scanEnd = performance.now();
     const result = {
-      opaque: this.toGeometry(layers.opaque),
-      cutout: this.toGeometry(layers.cutout),
-      vegetation: this.toGeometry(layers.vegetation),
-      translucent: this.toGeometry(layers.translucent),
-      water: this.toGeometry(layers.water),
-      fire: this.toGeometry(layers.fire),
-      portal: this.toGeometry(layers.portal),
+      opaque: this.toGeometry(layers.opaque, omitEmpty),
+      cutout: this.toGeometry(layers.cutout, omitEmpty),
+      vegetation: this.toGeometry(layers.vegetation, omitEmpty),
+      translucent: this.toGeometry(layers.translucent, omitEmpty),
+      water: this.toGeometry(layers.water, omitEmpty),
+      fire: this.toGeometry(layers.fire, omitEmpty),
+      portal: this.toGeometry(layers.portal, omitEmpty),
       faces,
       chests,
     };
@@ -1800,7 +1806,8 @@ export class ChunkMesher {
     }
   }
 
-  private toGeometry(buffers: GeometryBuffers): THREE.BufferGeometry {
+  private toGeometry(buffers: GeometryBuffers, omitEmpty: boolean): THREE.BufferGeometry | undefined {
+    if (omitEmpty && !buffers.positions.length) return undefined;
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(buffers.positions, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(buffers.normals, 3));

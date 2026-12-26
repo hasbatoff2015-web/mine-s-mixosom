@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BlockId } from '../src/blocks';
 import { chunkKey, MESH_SECTION_HEIGHT } from '../src/core/constants';
+import { ChunkMesher } from '../src/rendering/ChunkMesher';
 import { WorldRenderer } from '../src/rendering/WorldRenderer';
 import type { TextureAtlas } from '../src/rendering/TextureAtlas';
 import { VoxelWorld } from '../src/world/World';
@@ -164,3 +165,27 @@ function rebuildOneSection(renderer: WorldRenderer): void {
     onSectionWork: () => { t += 10; },
   });
 }
+
+it('releases each attached geometry exactly once on chunk unload', () => {
+  const { world, renderer } = readyChunk('mesh-release');
+  renderer.rebuild(world.getChunk(0, 0)!);
+  const counts = new Map<THREE.BufferGeometry, number>();
+  renderer.group.getObjectByName('chunk-0,0')!.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return;
+    const geometry = object.geometry;
+    counts.set(geometry, 0);
+    geometry.addEventListener('dispose', () => counts.set(geometry, counts.get(geometry)! + 1));
+  });
+  expect(counts.size).toBeGreaterThan(0);
+  renderer.removeChunks(['0,0']);
+  renderer.dispose();
+  for (const count of counts.values()) expect(count).toBe(1);
+});
+
+it('omits empty GPU layers while retaining the section metadata', () => {
+  const world = new VoxelWorld('mesh-empty');
+  const section = new ChunkMesher(atlasStub).build(world.getChunk(0, 0)!, world, { minY: 224, maxY: 239 }, true);
+  expect(section.faces).toBe(0);
+  expect(section.chests).toEqual([]);
+  expect(Object.values(section).some(value => value instanceof THREE.BufferGeometry)).toBe(false);
+});

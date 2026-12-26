@@ -41,7 +41,6 @@ interface MeshJob {
   maxSection: number;
   nextSection: number;
   partial: boolean;
-  revision: string;
   startedAt: number;
   cpuMs: number;
   contentVersion: number;
@@ -254,7 +253,7 @@ export class WorldRenderer {
         sectionsThisFrame += 1;
         this.lastRebuildSections += 1;
         if (counters && counters.sections !== undefined) counters.sections += 1;
-        this.refreshVisualMeta(visual);
+        if (job.nextSection <= job.maxSection) this.refreshVisualMeta(visual);
       }
       if (job.nextSection <= job.maxSection) break;
       this.finalizeMeshJob(chunk, visual, job);
@@ -316,7 +315,7 @@ export class WorldRenderer {
 
   cancelObsoleteMeshJobs(centerChunkX: number, centerChunkZ: number, meshRadius: number): number {
     let removed = 0;
-    for (const [key, job] of [...this.meshJobs]) {
+    for (const [key, job] of this.meshJobs) {
       const comma = key.indexOf(',');
       const cx = Number(key.slice(0, comma));
       const cz = Number(key.slice(comma + 1));
@@ -327,19 +326,6 @@ export class WorldRenderer {
       void job;
     }
     return removed;
-  }
-
-  private meshRevision(chunk: Chunk, minSection: number, maxSection: number, partial: boolean): string {
-    return [
-      chunk.lightVersion,
-      chunk.dirty ? 1 : 0,
-      chunk.meshDirtyAllY ? 1 : 0,
-      chunk.meshDirtyMinY,
-      chunk.meshDirtyMaxY,
-      minSection,
-      maxSection,
-      partial ? 1 : 0,
-    ].join(':');
   }
 
   private ensureVisual(chunk: Chunk): ChunkVisual {
@@ -365,7 +351,6 @@ export class WorldRenderer {
     const range = lightRebake || !visual.sections.size
       ? { minSection: 0, maxSection: Math.floor(Math.max(0, maxY) / MESH_SECTION_HEIGHT), partial: false }
       : chunk.meshSectionRange(maxY);
-    const revision = this.meshRevision(chunk, range.minSection, range.maxSection, range.partial);
     const existing = this.meshJobs.get(key);
     if (existing && existing.nextSection <= existing.maxSection) {
       if (range.maxSection > existing.maxSection) existing.maxSection = range.maxSection;
@@ -373,7 +358,6 @@ export class WorldRenderer {
       if (chunk.meshContentVersion !== existing.contentVersion) existing.stale = true;
       if (chunk.lightVersion !== existing.lightVersion) existing.stale = true;
       existing.partial = existing.partial && range.partial;
-      existing.revision = revision;
       return existing;
     }
     const job: MeshJob = {
@@ -382,7 +366,6 @@ export class WorldRenderer {
       maxSection: range.maxSection,
       nextSection: range.minSection,
       partial: range.partial,
-      revision,
       startedAt: performance.now(),
       cpuMs: 0,
       contentVersion: chunk.meshContentVersion,
@@ -395,7 +378,7 @@ export class WorldRenderer {
 
   private finalizeMeshJob(chunk: Chunk, visual: ChunkVisual, job: MeshJob): void {
     if (!job.partial) {
-      for (const [section, group] of [...visual.sections.entries()]) {
+      for (const [section, group] of visual.sections) {
         if (section < job.minSection || section > job.maxSection) {
           this.disposeSection(visual, section, group);
         }
@@ -424,7 +407,7 @@ export class WorldRenderer {
 
   private refreshVisualMeta(visual: ChunkVisual): void {
     visual.faces = 0;
-    visual.chests = [];
+    visual.chests.length = 0;
     for (const group of visual.sections.values()) {
       visual.faces += (group.userData.faces as number) ?? 0;
       const chests = group.userData.chests as Array<{ x: number; y: number; z: number }> | undefined;
@@ -576,7 +559,6 @@ export class WorldRenderer {
     const existing = this.chunks.get(key);
     if (!existing) return;
     this.group.remove(existing.group);
-    for (const section of existing.sections.values()) this.disposeObject3D(section);
     this.disposeObject3D(existing.group);
     this.chunks.delete(key);
     this.signs.invalidateVisibility();
@@ -586,7 +568,7 @@ export class WorldRenderer {
   private rebuildSection(chunk: Chunk, visual: ChunkVisual, section: number): void {
     const minY = section * MESH_SECTION_HEIGHT;
     const maxY = minY + MESH_SECTION_HEIGHT - 1;
-    const meshed = this.mesher.build(chunk, this.world, { minY, maxY });
+    const meshed = this.mesher.build(chunk, this.world, { minY, maxY }, true);
     const group = new THREE.Group();
     group.name = `chunk-section-${chunk.x},${chunk.z}:${section}`;
     this.attachLayer(group, meshed.opaque, this.opaqueMaterial, 0);
@@ -594,7 +576,7 @@ export class WorldRenderer {
     this.attachLayer(group, meshed.vegetation, this.vegetationMaterial, 1);
     this.attachLayer(group, meshed.translucent, this.glassMaterial, 2);
     this.attachLayer(group, meshed.water, this.waterMaterial, 3);
-    this.attachLayer(group, meshed.fire, SharedFireTexture.instance().material, 4);
+    if (meshed.fire) this.attachLayer(group, meshed.fire, SharedFireTexture.instance().material, 4);
     this.attachLayer(group, meshed.portal, this.portalMaterial, 4);
     group.userData.faces = meshed.faces;
     group.userData.chests = meshed.chests;
@@ -606,17 +588,14 @@ export class WorldRenderer {
 
   private attachLayer(
     group: THREE.Group,
-    geometry: THREE.BufferGeometry,
+    geometry: THREE.BufferGeometry | undefined,
     material: THREE.Material,
     renderOrder: number,
   ): void {
-    if (geometry.getAttribute('position').count > 0) {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.renderOrder = renderOrder;
-      group.add(mesh);
-      return;
-    }
-    geometry.dispose();
+    if (!geometry) return;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.renderOrder = renderOrder;
+    group.add(mesh);
   }
 
   private disposeSection(visual: ChunkVisual, section: number, group: THREE.Group, removeFromMap = true): void {
