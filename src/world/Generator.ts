@@ -199,6 +199,7 @@ export const WORLDGEN_COLUMNS_PER_SLICE = 16;
 export type TerrainGenPhase =
   | 'heights'
   | 'columns'
+  | 'remnants'
   | 'lava'
   | 'ores'
   | 'deposits'
@@ -209,6 +210,7 @@ export type TerrainGenPhase =
 export interface TerrainGenJob {
   readonly chunk: Chunk;
   phase: TerrainGenPhase;
+  remnants?: Array<[number, number, number]>;
   cursor: number;
   readonly heights: Int16Array;
   readonly biomes: Uint8Array;
@@ -322,9 +324,22 @@ export class TerrainGenerator {
       }
       job.cursor += limit;
       if (job.cursor >= total) {
-        this.clearEnclosedRemnants(job.chunk);
-        job.phase = 'lava';
+        job.phase = 'remnants';
         job.cursor = 0;
+      }
+      return false;
+    }
+    if (job.phase === 'remnants') {
+      // Defer all removals until every row has read the same carved terrain.
+      const end = Math.min(CHUNK_SIZE, job.cursor + Math.max(1, Math.floor(columnBudget / CHUNK_SIZE)));
+      const pending = job.remnants ??= [];
+      this.collectEnclosedRemnants(job.chunk, job.cursor, end, pending);
+      job.cursor = end;
+      if (end === CHUNK_SIZE) {
+        for (const [x, y, z] of pending) job.chunk.set(x, y, z, BlockId.Air);
+        job.remnants = undefined;
+        job.cursor = 0;
+        job.phase = 'lava';
       }
       return false;
     }
@@ -334,8 +349,15 @@ export class TerrainGenerator {
       return false;
     }
     if (job.phase === 'ores') {
-      this.generateOres(job.chunk);
-      job.phase = 'deposits';
+      // A cold vein plan can cross multiple columns. Yield between rules,
+      // preserving their order and the full synchronous generation path.
+      const end = columnBudget >= CHUNK_SIZE * CHUNK_SIZE ? ORE_RULES.length : job.cursor + 1;
+      this.generateOres(job.chunk, job.cursor, end);
+      job.cursor = end;
+      if (end === ORE_RULES.length) {
+        job.cursor = 0;
+        job.phase = 'deposits';
+      }
       return false;
     }
     if (job.phase === 'deposits') {
@@ -364,11 +386,12 @@ export class TerrainGenerator {
   }
 
   /** Drop fully enclosed 1–4 block stone remnants after the column carve. */
-  private clearEnclosedRemnants(chunk: Chunk): void {
+  private collectEnclosedRemnants(
+    chunk: Chunk, firstRow: number, endRow: number, pending: Array<[number, number, number]>,
+  ): void {
     const worldX = chunk.x * CHUNK_SIZE;
     const worldZ = chunk.z * CHUNK_SIZE;
-    const pending: Array<[number, number, number]> = [];
-    for (let z = 0; z < CHUNK_SIZE; z += 1) {
+    for (let z = firstRow; z < endRow; z += 1) {
       for (let x = 0; x < CHUNK_SIZE; x += 1) {
         if (!this.caves.mayCarve(worldX + x, worldZ + z)) continue;
         const height = chunk.surfaceHeights[z * CHUNK_SIZE + x] ?? 0;
@@ -392,7 +415,6 @@ export class TerrainGenerator {
         }
       }
     }
-    for (const [x, y, z] of pending) chunk.set(x, y, z, BlockId.Air);
   }
 
   private isRemnantCandidate(chunk: Chunk, x: number, y: number, z: number): boolean {
@@ -852,10 +874,11 @@ export class TerrainGenerator {
     return planned;
   }
 
-  private generateOres(chunk: Chunk): void {
+  private generateOres(chunk: Chunk, start: number, end: number): void {
     const worldX = chunk.x * CHUNK_SIZE;
     const worldZ = chunk.z * CHUNK_SIZE;
-    for (const rule of ORE_RULES) {
+    for (let i = start; i < end; i++) {
+      const rule = ORE_RULES[i]!;
       for (let dz = -1; dz <= 1; dz += 1) {
         for (let dx = -1; dx <= 1; dx += 1) {
           const planned = this.orePlan(rule, chunk.x + dx, chunk.z + dz);

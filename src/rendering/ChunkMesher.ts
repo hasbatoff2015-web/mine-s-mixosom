@@ -332,8 +332,8 @@ export class ChunkMesher {
   ) {}
 
   // Standalone tools inspect all seven attributes, even for empty layers.
-  build(chunk: Chunk, world: VoxelWorld, range?: SectionRange): MeshedChunk;
   build(chunk: Chunk, world: VoxelWorld, range: SectionRange, omitEmpty: true, relight?: SparseMesh): SparseMesh;
+  build(chunk: Chunk, world: VoxelWorld, range?: SectionRange): MeshedChunk;
   build(chunk: Chunk, world: VoxelWorld, range?: SectionRange, omitEmpty = false, relight?: SparseMesh): SparseMesh {
     const buildStart = performance.now();
     resetBuffers(this.layers.opaque);

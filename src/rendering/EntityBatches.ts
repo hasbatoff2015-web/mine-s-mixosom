@@ -29,7 +29,7 @@ export class EntityBatches {
       const material = child.material;
       if (!(material instanceof THREE.MeshBasicMaterial) || material.transparent || !material.depthWrite
         || material.opacity !== 1 || child.renderOrder !== 0 || child.layers.mask !== 1) return;
-      const key = child.geometry.id + '/' + material.id;
+      const key = child.geometry.id + '/' + material.uuid;
       let batch = this.batches.get(key);
       if (!batch) this.batches.set(key, batch = { sources: new Set() });
       batch.sources.add(child);

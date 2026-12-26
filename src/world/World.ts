@@ -458,8 +458,9 @@ export class VoxelWorld {
     this.announcementVersion += 1;
   }
 
-  setSignText(x: number, y: number, z: number, lines: SignLines): boolean {
-    if (this.getBlock(x, y, z, false) !== BlockId.OakSign) return false;
+  setSignText(x: number, y: number, z: number, lines: SignLines, includeSaved = false): boolean {
+    const block = includeSaved ? this.knownBlockId(x, y, z) : this.getBlock(x, y, z, false);
+    if (block !== BlockId.OakSign) return false;
     this.signs.set(blockKey(x, y, z), [...lines] as unknown as SignLines);
     this.signVersion += 1;
     return true;

@@ -1,3 +1,5 @@
+import { BlockId } from '../src/blocks';
+import { applyNetworkBlockChanges, applyNetworkChunkMetadata } from '../src/world/networkBlockUpdates';
 import { describe, expect, it } from 'vitest';
 import { Chunk } from '../src/world/Chunk';
 import { TerrainGenerator } from '../src/world/Generator';
@@ -53,4 +55,34 @@ describe('staged terrain generation', () => {
     const got = world.getChunk(3, 1, false)!;
     expect([...got.blocks]).toEqual([...expected.blocks]);
   });
+});
+
+it('keeps network metadata and live edits ordered without completing a distant generation job', () => {
+  const world = new VoxelWorld('network-stage');
+  world.setViewCenter(0, 0, 4);
+  let t = 0;
+  world.continueGeneration(-3, 0, 1, { now: () => ++t });
+  const sign = { x: -47, y: 100, z: 2 };
+  const furnace = { x: -46, y: 100, z: 2 };
+  applyNetworkBlockChanges(world, [
+    { ...sign, blockId: BlockId.OakSign, state: { facing: 'west' } },
+    { ...furnace, blockId: BlockId.Furnace },
+  ]);
+  applyNetworkChunkMetadata(world, {
+    type: 'chunk_data', cx: -3, cz: 0, modifications: {},
+    furnacesLit: [{ ...furnace, burning: true }],
+    signs: { '-47,100,2': ['first', '', '', ''] },
+  });
+  expect(world.getChunk(-3, 0, false)).toBeUndefined();
+  expect(world.pendingGenerationJobs).toBe(1);
+  expect(world.setSignText(-47, 100, 2, ['second', '', '', ''], true)).toBe(true);
+  world.applyFurnaceLit(-46, 100, 2, false);
+  while (!world.continueGeneration(-3, 0, 2, { now: () => ++t }).done) { /* drain slices */ }
+  expect(world.getBlock(-47, 100, 2, false)).toBe(BlockId.OakSign);
+  expect(world.getBlockState(-47, 100, 2)?.facing).toBe('west');
+  expect(world.signText(-47, 100, 2)?.[0]).toBe('second');
+  expect(world.getBlock(-46, 100, 2, false)).toBe(BlockId.Furnace);
+  expect(world.isFurnaceBurning(-46, 100, 2)).toBe(false);
+  applyNetworkBlockChanges(world, [{ x: 0, y: 100, z: 0, blockId: BlockId.Stone }]);
+  expect(world.getBlock(0, 100, 0, false)).toBe(BlockId.Stone);
 });

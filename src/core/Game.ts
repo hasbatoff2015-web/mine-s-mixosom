@@ -478,7 +478,7 @@ import { applyDuelStartLook } from '../net/duelStartLook';
 import { TotemParticles } from '../rendering/TotemParticles';
 import { CombatHitParticles } from '../rendering/CombatHitParticles';
 import { NetherAshParticles } from '../rendering/NetherAshParticles';
-import { applyNetworkBlockChanges, URGENT_MUTATION_MESH_BUDGET_MS, URGENT_MUTATION_MESH_LIMIT } from '../world/networkBlockUpdates';
+import { applyNetworkBlockChanges, applyNetworkChunkMetadata, URGENT_MUTATION_MESH_BUDGET_MS, URGENT_MUTATION_MESH_LIMIT } from '../world/networkBlockUpdates';
 import { shouldClearLocalFoodUseFromSnapshot } from '../net/onlineConsumableUse';
 import { noteHotbarSelect, resolveHotbarSelection, type PendingHotbarSelect } from '../net/hotbarSelection';
 import {
@@ -1920,22 +1920,7 @@ export class Game {
         this.handleOnlineActionResult(session, message);
         return;
       case 'chunk_data':
-        // Block IDs come from welcome.modifications (and live block_batch).
-        // `getChunk(true)` applies those deltas in `finishGeneratedChunk`.
-        // `message.modifications` is the same effective network overlay for
-        // this column (persistent + active event); the client does not replay
-        // it here because restore() already installed the map. Signs and the
-        // burning-furnace set are the payloads unique to this packet.
-        session.world.getChunk(message.cx, message.cz, true);
-        for (const [key, lines] of Object.entries(message.signs ?? {})) {
-          const [x, y, z] = key.split(',').map(Number);
-          if (Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(z) && lines.length === 4) {
-            session.world.setSignText(x!, y!, z!, lines as [string, string, string, string]);
-          }
-        }
-        if (message.furnacesLit) {
-          session.world.replaceChunkFurnaceLit(message.cx, message.cz, message.furnacesLit);
-        }
+        applyNetworkChunkMetadata(session.world, message);
         motionProbe.noteChunkUpdate();
         if (session.player && chunkOverlapsPlayerColumn(session.player, message.cx, message.cz)) {
           localNetTrace.noteWorld({
@@ -1962,7 +1947,7 @@ export class Game {
       }
       case 'sign_data':
         session.world.setSignText(message.x, message.y, message.z,
-          message.lines as [string, string, string, string]);
+          message.lines as [string, string, string, string], true);
         return;
       case 'sign_editor':
         this.openSignEditor(message.x, message.y, message.z, message.lines);
@@ -4582,7 +4567,11 @@ export class Game {
       for (const coord of missing) this.streamingTrace.mark('requested', coord.x, coord.z, inspectNow);
     }
     const generateLimit = loading ? 8 : 1;
-    const generateBudget = Math.max(budget, loading ? 1 : 0);
+    // Reserve room when light is already queued. Always let the nearest
+    // column advance, and leave the larger loading-screen budget intact.
+    const generateBudget = loading ? Math.max(budget, 1)
+      : missing.length && session.world.pendingLightJobs > 0
+        ? Math.max(0.25, budget - WORLD_LIGHT_BUDGET_MS) : budget;
     session.world.discardObsoleteGeneration(originX, originZ, generateRadius);
     let genWork = 0;
     for (const coord of missing) {
@@ -4668,7 +4657,7 @@ export class Game {
       return;
     }
 
-    const meshBudget = Math.max(0.5, (loading ? WORLD_LOADING_JOB_BUDGET_MS : WORLD_JOB_BUDGET_MS) - (performance.now() - jobStart));
+    const meshBudget = Math.max(0.5, (loading ? WORLD_LOADING_JOB_BUDGET_MS : budget) - (performance.now() - jobStart));
     const meshStart = performance.now();
     const meshCounters = inspect ? { attempted: 0, completed: 0, skippedBlocked: 0, sections: 0 } : undefined;
     meshed = session.worldRenderer.rebuildDirty(
