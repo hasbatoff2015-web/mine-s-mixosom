@@ -241,6 +241,10 @@ export class WorldRenderer {
       while (job.nextSection <= job.maxSection) {
         if (sectionsThisFrame > 0 && nowFn() - start >= timeBudgetMs) break;
         if (options.maxSections !== undefined && sectionsThisFrame >= options.maxSections) break;
+        if (job.partial && !((chunk.dirtyGeometrySections | chunk.dirtyLightSections) & (1 << job.nextSection))) {
+          job.nextSection += 1;
+          continue;
+        }
         options.onSectionWork?.();
         const sectionStart = performance.now();
         this.rebuildSection(chunk, visual, job.nextSection);
@@ -273,6 +277,10 @@ export class WorldRenderer {
     const visual = this.ensureVisual(chunk);
     const job = this.ensureMeshJob(chunk, visual);
     while (job.nextSection <= job.maxSection) {
+      if (job.partial && !((chunk.dirtyGeometrySections | chunk.dirtyLightSections) & (1 << job.nextSection))) {
+        job.nextSection += 1;
+        continue;
+      }
       const sectionStart = performance.now();
       this.rebuildSection(chunk, visual, job.nextSection);
       job.cpuMs += performance.now() - sectionStart;
@@ -568,7 +576,12 @@ export class WorldRenderer {
   private rebuildSection(chunk: Chunk, visual: ChunkVisual, section: number): void {
     const minY = section * MESH_SECTION_HEIGHT;
     const maxY = minY + MESH_SECTION_HEIGHT - 1;
-    const meshed = this.mesher.build(chunk, this.world, { minY, maxY }, true);
+    const existing = visual.sections.get(section);
+    const lightOnly = !chunk.meshDirtyAllY && (chunk.dirtyLightSections & (1 << section))
+      && !(chunk.dirtyGeometrySections & (1 << section));
+    const previous = lightOnly ? existing?.userData.layers : undefined;
+    const meshed = this.mesher.build(chunk, this.world, { minY, maxY }, true, previous);
+    if (meshed === previous) return;
     const group = new THREE.Group();
     group.name = `chunk-section-${chunk.x},${chunk.z}:${section}`;
     this.attachLayer(group, meshed.opaque, this.opaqueMaterial, 0);
@@ -580,7 +593,7 @@ export class WorldRenderer {
     this.attachLayer(group, meshed.portal, this.portalMaterial, 4);
     group.userData.faces = meshed.faces;
     group.userData.chests = meshed.chests;
-    const existing = visual.sections.get(section);
+    group.userData.layers = meshed;
     visual.group.add(group);
     visual.sections.set(section, group);
     if (existing) this.disposeSection(visual, section, existing, false);

@@ -576,3 +576,38 @@ describe('surface lighting consistency', () => {
     },
   );
 });
+
+it('matches a full bake across Y=64 and the diagonal chunk after placing and removing a torch', () => {
+  const world = new VoxelWorld('section-relight');
+  world.deferredLighting = true;
+  world.ensureChunks(8, 8, 1);
+  fillFlat(world, 63);
+  lightAll(world);
+  const renderer = new WorldRenderer(world, atlasStub);
+  for (const chunk of world.chunks.values()) renderer.rebuild(chunk);
+  const reference = new ChunkMesher(atlasStub);
+  const neighbor = renderer.group.getObjectByName('chunk-section-1,1:3')!;
+  const geometry = (neighbor.children[0] as THREE.Mesh).geometry;
+  const light = geometry.getAttribute('blockLight') as THREE.BufferAttribute;
+  for (const block of [BlockId.Torch, BlockId.Air]) {
+    const version = light.version;
+    world.applyBlockBatch([{ x: 14, y: 64, z: 14, block }], { deferLighting: true });
+    world.flushLighting();
+    renderer.rebuildDirty(9, Infinity);
+    expect(renderer.lastRebuildSections).toBeLessThan(9 * 5);
+    expect(renderer.group.getObjectByName(neighbor.name)).toBe(neighbor);
+    expect(light.version).toBeGreaterThan(version);
+    for (const chunk of world.chunks.values()) {
+      const expected = reference.build(chunk, world, { minY: 48, maxY: 63 });
+      const section = renderer.group.getObjectByName(`chunk-section-${chunk.x},${chunk.z}:3`)!;
+      const actual = (section.children[0] as THREE.Mesh).geometry;
+      for (const name of ['skyLight', 'blockLight', 'faceShade']) {
+        const a = actual.getAttribute(name).array;
+        const b = expected.opaque.getAttribute(name).array;
+        expect(a.length === b.length && a.every((value, i) => value === b[i])).toBe(true);
+      }
+      disposeMeshedChunk(expected);
+    }
+  }
+  renderer.dispose();
+});

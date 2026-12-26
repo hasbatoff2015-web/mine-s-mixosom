@@ -333,8 +333,8 @@ export class ChunkMesher {
 
   // Standalone tools inspect all seven attributes, even for empty layers.
   build(chunk: Chunk, world: VoxelWorld, range?: SectionRange): MeshedChunk;
-  build(chunk: Chunk, world: VoxelWorld, range: SectionRange, omitEmpty: true): SparseMesh;
-  build(chunk: Chunk, world: VoxelWorld, range?: SectionRange, omitEmpty = false): SparseMesh {
+  build(chunk: Chunk, world: VoxelWorld, range: SectionRange, omitEmpty: true, relight?: SparseMesh): SparseMesh;
+  build(chunk: Chunk, world: VoxelWorld, range?: SectionRange, omitEmpty = false, relight?: SparseMesh): SparseMesh {
     const buildStart = performance.now();
     resetBuffers(this.layers.opaque);
     resetBuffers(this.layers.cutout);
@@ -424,6 +424,13 @@ export class ChunkMesher {
       }
     }
     const scanEnd = performance.now();
+    // Reuse the exact same sampler for shaped blocks, fluids and vegetation.
+    // A committed light-only edit needs no new index/vertex buffers or GPU bindings.
+    if (relight && this.refreshLightBuffers(relight)) {
+      this.lastProfile = { scanMs: scanEnd - buildStart, geometryMs: performance.now() - scanEnd };
+      this.recordLightProbe();
+      return relight;
+    }
     const result = {
       opaque: this.toGeometry(layers.opaque, omitEmpty),
       cutout: this.toGeometry(layers.cutout, omitEmpty),
@@ -1803,6 +1810,36 @@ export class ChunkMesher {
         this.columnHeights[index] = column.height;
         this.columnBiomes[index] = biomeCode(column.biome);
       }
+    }
+  }
+
+  private refreshLightBuffers(previous: SparseMesh): boolean {
+    // Refuse the fast path if an asynchronous mutation also changed topology.
+    const keys = Object.keys(this.layers) as (keyof LayerBuffers)[];
+    for (const key of keys) {
+      const old = previous[key];
+      const next = this.layers[key];
+      if ((old?.getAttribute('position').count ?? 0) * 3 !== next.positions.length
+        || (old?.index?.count ?? 0) !== next.indices.length) return false;
+    }
+    for (const key of keys) {
+      const geometry = previous[key];
+      if (!geometry) continue;
+      const buffers = this.layers[key];
+      this.updateChannel(geometry, 'skyLight', buffers.skyLights);
+      this.updateChannel(geometry, 'blockLight', buffers.blockLights);
+    }
+    return true;
+  }
+
+  private updateChannel(geometry: THREE.BufferGeometry, name: string, values: number[]): void {
+    const attribute = geometry.getAttribute(name) as THREE.BufferAttribute;
+    const array = attribute.array;
+    for (let i = 0; i < values.length; i++) {
+      if (array[i] === Math.fround(values[i]!)) continue;
+      array.set(values);
+      attribute.needsUpdate = true;
+      return;
     }
   }
 
