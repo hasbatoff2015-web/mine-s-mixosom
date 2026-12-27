@@ -544,7 +544,7 @@ it('pairs instanced armour with its exact glint transforms and removes stale she
   const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 100);
   const batches = new EntityBatches(scene);
   for (const v of [a, b]) {
-    v.setArmor({ ...EMPTY, head: 'iron_helmet', enchanted: { head: true } });
+    v.setArmor({ ...EMPTY, head: 'iron_helmet', enchanted: { head: true, chest: false, legs: false, feet: false } });
     v.root.position.z = -7;
     scene.add(v.root);
     batches.trackPlayer(v);

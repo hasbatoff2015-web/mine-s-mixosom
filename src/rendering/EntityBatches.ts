@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SkinArray } from './player/SkinArray';
 import type { PlayerVisual } from './player/PlayerVisual';
 import { cloneOwnedEntityMaterial, findEntityLight } from './worldLighting';
 
@@ -7,6 +8,8 @@ interface Batch {
   sources: Set<Part>;
   sharedMaterial: boolean;
   instances?: THREE.InstancedMesh;
+  skin?: boolean;
+  layer?: THREE.InstancedBufferAttribute;
   glint?: { material: THREE.Material; renderOrder: number };
   overlay?: THREE.InstancedMesh;
 }
@@ -16,6 +19,8 @@ interface Batch {
 export class EntityBatches {
   private readonly batches = new Map<string, Batch>();
   private readonly players = new Map<PlayerVisual, number>();
+  private skins?: SkinArray;
+  private readonly indices: number[] = [];
   private readonly membership = new Map<THREE.Object3D, { key: string; part: Part }[]>();
   private readonly frustum = new THREE.Frustum();
   private readonly relative = new THREE.Matrix4();
@@ -61,16 +66,18 @@ export class EntityBatches {
     this.remove(visual.root);
     const entries: { key: string; part: Part }[] = [];
     visual.root.traverse(child => {
-      if (!(child instanceof THREE.Mesh) || !child.name.startsWith('player-armor:') || !child.visible) return;
+      if (!(child instanceof THREE.Mesh) || !child.visible) return;
+      const skin = child.geometry.name.startsWith('player-skin:') && child.name.startsWith('player:');
+      if (!skin && !child.name.startsWith('player-armor:')) return;
       const material = child.material;
       if (!(material instanceof THREE.MeshBasicMaterial) || material.transparent || !material.depthWrite
         || !material.map || material.opacity !== 1 || child.layers.mask !== 1) return;
       const glint = child.children.find(c => c.visible);
       if (glint && (!(glint instanceof THREE.Mesh) || glint.name !== 'enchant-glint'
         || glint.geometry !== child.geometry || child.children.length !== 1)) return;
-      const key = `player/${child.geometry.id}/${material.map.id}/${child.renderOrder}/${material.polygonOffsetFactor}/${material.polygonOffsetUnits}/${glint?.material.uuid ?? '-'}`;
+      const key = `player/${child.geometry.id}/${skin ? 'skin' : material.map.id}/${child.renderOrder}/${material.polygonOffsetFactor}/${material.polygonOffsetUnits}/${glint?.material.uuid ?? '-'}`;
       let batch = this.batches.get(key);
-      if (!batch) this.batches.set(key, batch = { sources: new Set(), sharedMaterial: false,
+      if (!batch) this.batches.set(key, batch = { sources: new Set(), sharedMaterial: false, skin,
         glint: glint && { material: glint.material, renderOrder: glint.renderOrder } });
       batch.sources.add(child);
       entries.push({ key, part: child });
@@ -112,6 +119,12 @@ export class EntityBatches {
           this.hidden.push(part);
           continue;
         }
+        if (batch.skin) {
+          if (typeof document === 'undefined') continue;
+          const layer = (this.skins ??= new SkinArray()).layer(part.material.map!);
+          if (layer < 0) continue;
+          this.indices[visible.length] = layer;
+        }
         visible.push(part);
       }
       // Three can reuse a shared drop uniform across consecutive draws.
@@ -130,6 +143,7 @@ export class EntityBatches {
           elements[13] -= origin[13];
           elements[14] -= origin[14];
           mesh.setMatrixAt(i, this.relative);
+          batch.layer?.setX(i, this.indices[i]!);
           const light = findEntityLight(part);
           mesh.setColorAt(i, this.color.setRGB(light.x, light.y, light.z));
           part.visible = false;
@@ -140,6 +154,7 @@ export class EntityBatches {
           batch.overlay.count = mesh.count;
           batch.overlay.visible = true;
         }
+        if (batch.layer) batch.layer.needsUpdate = true;
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor!.needsUpdate = true;
       }
@@ -162,6 +177,8 @@ export class EntityBatches {
     this.batches.clear();
     this.membership.clear();
     this.players.clear();
+    this.skins?.dispose();
+    this.skins = undefined;
   }
 
   private uniformLight(parts: Part[]): boolean {
@@ -185,7 +202,17 @@ export class EntityBatches {
     // attribute carries the per-source light; ordinary draws still use their uniform.
     const material = cloneOwnedEntityMaterial(part.material);
     material.customProgramCacheKey = part.material.customProgramCacheKey;
-    const mesh = new THREE.InstancedMesh(part.geometry, material, THREE.MathUtils.ceilPowerOfTwo(count));
+    const capacity = THREE.MathUtils.ceilPowerOfTwo(count);
+    let geometry = part.geometry;
+    if (batch.skin) {
+      this.skins!.bind(material);
+      // The layer buffer belongs to this batch, never to the shared cuboid.
+      geometry = geometry.clone();
+      batch.layer = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
+      batch.layer.setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute('skinLayer', batch.layer);
+    }
+    const mesh = new THREE.InstancedMesh(geometry, material, capacity);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.setColorAt(0, this.color);
     mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
@@ -216,6 +243,10 @@ export class EntityBatches {
     }
     batch.instances?.removeFromParent();
     if (batch.instances) {
+      if (batch.skin) {
+        batch.instances.geometry.dispose();
+        batch.layer = undefined;
+      }
       batch.instances.dispose();
       (batch.instances.material as THREE.Material).dispose();
       batch.instances = undefined;
