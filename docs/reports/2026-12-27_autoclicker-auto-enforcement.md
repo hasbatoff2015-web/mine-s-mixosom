@@ -130,3 +130,5 @@ FC_AUTOCLICKER_ENFORCEMENT=1
 - PostgreSQL `fc_autoclicker_test`: AutoClicker 6/6, включая обрыв соединения во время COMMIT и истечение короткого бана без рестарта. Stage 5 moderation 10/10 после повторного полного прогона; первый прогон дал timeout одного kick-теста, isolated повтор прошёл.
 - Ban/reconnect/admin/combat regressions: 118/118. Player/admin lifecycle: 26/26 после повторного прогона; один 5s timeout на первом прогоне воспроизвёлся и на `main` как пограничный по времени тест.
 - DEV deploy, `FC_AUTOCLICKER_ENFORCEMENT=1` на живом сервере и ручной AutoClicker в клиенте в этом проходе не выполнялись.
+
+Исправления этого прохода: `bff78cb6daa2264d3331abac607b30238ad118d0`. `main` не изменялся. Merge, production deploy и закрытие PR не выполнялись.
