@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { EntityBatches } from '../src/rendering/EntityBatches';
 import { describe, expect, it } from 'vitest';
 import type { PlayerEquipmentState } from '../shared/protocol';
 import { GLINT_TOOL_ROTATION } from '../src/rendering/EnchantedGlint';
@@ -532,4 +533,45 @@ describe('first-person armor presentation', () => {
     renderer.dispose();
     fixture.dispose();
   });
+});
+
+it('pairs instanced armour with its exact glint transforms and removes stale shells', () => {
+  const fixture = createVisual();
+  const a = fixture.visual;
+  const b = new PlayerVisual(fixture.skins, fixture.skinGeometries, fixture.items,
+    DEFAULT_PLAYER_APPEARANCE, { armorResources: fixture });
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 100);
+  const batches = new EntityBatches(scene);
+  for (const v of [a, b]) {
+    v.setArmor({ ...EMPTY, head: 'iron_helmet', enchanted: { head: true } });
+    v.root.position.z = -7;
+    scene.add(v.root);
+    batches.trackPlayer(v);
+  }
+  scene.updateMatrixWorld();
+  const draws = () => scene.children.filter((o): o is THREE.InstancedMesh =>
+    o instanceof THREE.InstancedMesh && o.visible && o.renderOrder >= ARMOR_BASE_RENDER_ORDER);
+  batches.begin(camera);
+  const [base, glint] = draws();
+  expect(base!.count).toBe(2);
+  expect(glint!.instanceMatrix).toBe(base!.instanceMatrix);
+  expect(glint!.renderOrder).toBe(base!.renderOrder + 1);
+  batches.end();
+  updateVisibility(b, true);
+  batches.begin(camera);
+  expect(draws()).toHaveLength(0);
+  expect(visibleBaseCount(a, 'head')).toBe(1);
+  batches.end();
+  updateVisibility(b, false);
+  b.setArmor(EMPTY);
+  batches.begin(camera);
+  expect(draws()).toHaveLength(0);
+  expect(visibleBaseCount(b, 'head')).toBe(0);
+  batches.end();
+  batches.removePlayer(a);
+  batches.removePlayer(b);
+  expect(scene.children).toHaveLength(2);
+  b.dispose();
+  fixture.dispose();
 });

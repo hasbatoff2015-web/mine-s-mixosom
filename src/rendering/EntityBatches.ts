@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { PlayerVisual } from './player/PlayerVisual';
 import { cloneOwnedEntityMaterial, findEntityLight } from './worldLighting';
 
 type Part = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -6,12 +7,15 @@ interface Batch {
   sources: Set<Part>;
   sharedMaterial: boolean;
   instances?: THREE.InstancedMesh;
+  glint?: { material: THREE.Material; renderOrder: number };
+  overlay?: THREE.InstancedMesh;
 }
 
 /** Sources remain the authoritative scene graph for motion, picking and effects.
  * Three has updated world matrices by Scene.onBeforeRender, before projection. */
 export class EntityBatches {
   private readonly batches = new Map<string, Batch>();
+  private readonly players = new Map<PlayerVisual, number>();
   private readonly membership = new Map<THREE.Object3D, { key: string; part: Part }[]>();
   private readonly frustum = new THREE.Frustum();
   private readonly relative = new THREE.Matrix4();
@@ -42,6 +46,38 @@ export class EntityBatches {
     if (entries.length) this.membership.set(root, entries);
   }
 
+  trackPlayer(visual: PlayerVisual): void {
+    this.players.set(visual, -1);
+  }
+
+  removePlayer(visual: PlayerVisual): void {
+    this.players.delete(visual);
+    this.remove(visual.root);
+  }
+
+  // Re-index on equipment/model changes, never on a pose change. Use only
+  // canonical shells with a known material and an optional matching glint.
+  private indexPlayer(visual: PlayerVisual): void {
+    this.remove(visual.root);
+    const entries: { key: string; part: Part }[] = [];
+    visual.root.traverse(child => {
+      if (!(child instanceof THREE.Mesh) || !child.name.startsWith('player-armor:') || !child.visible) return;
+      const material = child.material;
+      if (!(material instanceof THREE.MeshBasicMaterial) || material.transparent || !material.depthWrite
+        || !material.map || material.opacity !== 1 || child.layers.mask !== 1) return;
+      const glint = child.children.find(c => c.visible);
+      if (glint && (!(glint instanceof THREE.Mesh) || glint.name !== 'enchant-glint'
+        || glint.geometry !== child.geometry || child.children.length !== 1)) return;
+      const key = `player/${child.geometry.id}/${material.map.id}/${child.renderOrder}/${material.polygonOffsetFactor}/${material.polygonOffsetUnits}/${glint?.material.uuid ?? '-'}`;
+      let batch = this.batches.get(key);
+      if (!batch) this.batches.set(key, batch = { sources: new Set(), sharedMaterial: false,
+        glint: glint && { material: glint.material, renderOrder: glint.renderOrder } });
+      batch.sources.add(child);
+      entries.push({ key, part: child });
+    });
+    this.membership.set(visual.root, entries);
+  }
+
   remove(root: THREE.Object3D): void {
     const entries = this.membership.get(root);
     if (!entries) return;
@@ -57,6 +93,11 @@ export class EntityBatches {
   }
 
   begin(camera: THREE.Camera): void {
+    for (const [visual, revision] of this.players) {
+      if (revision === visual.batchRevision) continue;
+      this.indexPlayer(visual);
+      this.players.set(visual, visual.batchRevision);
+    }
     if (!this.batches.size || !camera.layers.isEnabled(0)) return;
     this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const batch of this.batches.values()) {
@@ -94,6 +135,11 @@ export class EntityBatches {
           part.visible = false;
           this.hidden.push(part);
         }
+        if (batch.overlay) {
+          batch.overlay.matrixWorld.copy(mesh.matrixWorld);
+          batch.overlay.count = mesh.count;
+          batch.overlay.visible = true;
+        }
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor!.needsUpdate = true;
       }
@@ -106,6 +152,7 @@ export class EntityBatches {
     this.hidden.length = 0;
     for (const batch of this.batches.values()) {
       if (batch.instances) batch.instances.visible = false;
+      if (batch.overlay) batch.overlay.visible = false;
     }
   }
 
@@ -114,6 +161,7 @@ export class EntityBatches {
     for (const batch of this.batches.values()) this.release(batch);
     this.batches.clear();
     this.membership.clear();
+    this.players.clear();
   }
 
   private uniformLight(parts: Part[]): boolean {
@@ -144,11 +192,28 @@ export class EntityBatches {
     // Each original bounding sphere was culled before compaction.
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
+    mesh.renderOrder = part.renderOrder;
     this.scene.add(mesh);
+    if (batch.glint) {
+      // EqualDepth requires identical vertex transforms. Share the instance
+      // buffer between both draws, including camera-relative translation.
+      const overlay = new THREE.InstancedMesh(part.geometry, batch.glint.material, 0);
+      overlay.instanceMatrix = mesh.instanceMatrix;
+      overlay.renderOrder = batch.glint.renderOrder;
+      overlay.frustumCulled = false;
+      overlay.matrixAutoUpdate = false;
+      this.scene.add(overlay);
+      batch.overlay = overlay;
+    }
     return batch.instances = mesh;
   }
 
   private release(batch: Batch): void {
+    if (batch.overlay) {
+      batch.overlay.removeFromParent();
+      batch.overlay.dispose();
+      batch.overlay = undefined;
+    }
     batch.instances?.removeFromParent();
     if (batch.instances) {
       batch.instances.dispose();

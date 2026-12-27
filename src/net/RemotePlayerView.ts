@@ -8,6 +8,7 @@ import {
   presentationHurtSeq,
   type PlayerPresentationState,
 } from '../../shared/playerPresentation';
+import type { EntityBatches } from '../rendering/EntityBatches';
 import type { PlayerVisual } from '../rendering/player/PlayerVisual';
 import { applySeatVisualRoot } from '../rendering/player/seatVisual';
 import { EMPTY_PLAYER_EQUIPMENT } from '../inventory';
@@ -62,6 +63,7 @@ export interface RemoteHurtFlashEvent {
 export interface RemotePlayerViewOptions {
   readonly visual: PlayerVisual;
   readonly world: VoxelWorld;
+  readonly batches?: EntityBatches;
   readonly onMining?: (id: string, mining: PlayerPresentationState['mining'], now: number) => void;
   readonly onRemove?: (id: string) => void;
   readonly onHurtFlash?: (id: string, event: RemoteHurtFlashEvent) => void;
@@ -169,6 +171,7 @@ export class RemotePlayerView {
     this.chatBubble = new PlayerChatBubble();
     this.group.add(this.chatBubble.sprite);
     this.reset(info, now);
+    options.batches?.trackPlayer(this.visual);
   }
 
   reset(info: RemotePlayerInfo, _now = 0): void {
@@ -586,6 +589,7 @@ export class RemotePlayerView {
     for (const line of this.whOutline) line.removeFromParent();
     for (const geometry of this.whOutlineGeometries) geometry.dispose();
     this.whOutlineMaterial.dispose();
+    this.options.batches?.removePlayer(this.visual);
     this.visual.dispose();
     this.group.removeFromParent();
   }

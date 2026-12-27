@@ -1679,7 +1679,8 @@ export class Game {
       return;
     }
     const view = new RemotePlayerView({ ...info, appearance }, {
-        visual: new PlayerVisual(
+      batches: session.entityHost.batches,
+      visual: new PlayerVisual(
         this.playerSkins,
         this.playerSkinGeometries,
         this.itemVisuals!,

@@ -124,6 +124,7 @@ const LAYER_KEY: Readonly<Record<PlayerSkinPart, keyof PlayerSkinLayers>> = Obje
 /** Canonical 64x64 player rig shared by local third person and future remote players. */
 export class PlayerVisual {
   readonly root = new THREE.Group();
+  batchRevision = 0;
   readonly rig: PlayerVisualRig;
   readonly animator = new PlayerVisualAnimator();
   readonly armor: PlayerArmorVisual;
@@ -246,6 +247,7 @@ export class PlayerVisual {
     const modelChanged = next.model !== this.appearanceValue.model;
     const previous = this.skinHandle;
     this.skinHandle = nextHandle;
+    this.batchRevision++;
     this.appearanceValue = next;
     this.syncSkinMaterials(nextHandle);
     if (modelChanged) {
@@ -319,6 +321,7 @@ export class PlayerVisual {
   setArmor(equipment: PlayerEquipmentState): void {
     this.assertActive();
     if (!this.armor.setEquipment(equipment)) return;
+    this.batchRevision++;
     // At grazing angles a slope bias can pull the top of a sleeve or trousers
     // through opaque armour. The fixed depth units still separate skin seams.
     const covered = equipment.chest || equipment.legs || equipment.feet;
@@ -341,7 +344,9 @@ export class PlayerVisual {
 
   update(deltaSeconds: number, state: Readonly<PlayerVisualFrameState>): PlayerVisualPose {
     this.assertActive();
-    this.invisible = state.invisible || state.spectator === true;
+    const hidden = state.invisible || state.spectator === true;
+    if (this.invisible !== hidden) this.batchRevision++;
+    this.invisible = hidden;
     this.spectator = state.spectator === true;
     this.armor.setHidden(this.invisible);
     const nowMs = typeof performance !== 'undefined' ? performance.now() : 0;
