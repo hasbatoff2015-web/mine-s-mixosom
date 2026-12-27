@@ -117,8 +117,10 @@ varying float vFaceShade;
 varying float vEmissionLight;`,
       )
       .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+        // Alpha depends on the map, opacity and vertex colour alone. Reject
+        // holes before computing nonlinear light, keeping interpolation intact.
+        '#include <alphatest_fragment>',
+        `#include <alphatest_fragment>
 vec3 torchWarm = vec3(${TORCH_LIGHT_RGB[0]}, ${TORCH_LIGHT_RGB[1]}, ${TORCH_LIGHT_RGB[2]});
 float skyTerm = (${SKY_TERM_MIN} + pow(max(vSkyLight, 0.0), ${SKY_TERM_GAMMA}) * ${SKY_TERM_SCALE}) * uDaylight + ${SKY_AMBIENT};
 vec3 blockRgb = torchWarm * (vBlockLight * ${BLOCK_LIGHT_VISUAL});
@@ -128,7 +130,7 @@ else if (uLightDebug > 1.5 && uLightDebug < 2.5) baked = vec3(vBlockLight);
 diffuseColor.rgb *= baked * vFaceShade;`,
       );
   };
-  material.customProgramCacheKey = () => 'frontier-world-baked-light-v3';
+  material.customProgramCacheKey = () => 'frontier-world-baked-light-v4';
   return material;
 }
 

@@ -123,7 +123,8 @@ describe('farming chunk rendering', () => {
     }
     const mesher = new ChunkMesher(atlas, (x, y, z) => world.getBlockState(x, y, z));
     const result = mesher.build(chunk, world);
-    expect(result.vegetation.getAttribute('position').count).toBe(256 * 4 * 4);
+    expect(result.vegetation.getAttribute('position').count).toBe(256 * 2 * 4);
+    expect(result.vegetation.getIndex()!.count).toBe(256 * 4 * 6);
     expect(result.faces).toBe(256 * 4);
     expect(result.vegetation.groups).toHaveLength(0);
     disposeMeshedChunk(result);

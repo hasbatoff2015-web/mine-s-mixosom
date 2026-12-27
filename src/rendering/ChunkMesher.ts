@@ -663,16 +663,7 @@ export class ChunkMesher {
       ],
     ];
     for (const corners of planes) {
-      this.addQuad(buffers, texture, corners, VEGETATION_LIGHTING_NORMAL, lighting);
-      this.addQuad(
-        buffers,
-        texture,
-        [corners[0]!, corners[3]!, corners[2]!, corners[1]!],
-        VEGETATION_LIGHTING_NORMAL,
-        lighting,
-        [0, 0, 1, 1],
-        true,
-      );
+      this.addPlantPlane(buffers, texture, corners, lighting);
     }
     return 4;
   }
@@ -712,10 +703,18 @@ export class ChunkMesher {
     const corners: Array<[number, number, number]> = northSouth
       ? [[cx - width, y, cz], [endX - width, y, endZ], [endX + width, y + 0.5, endZ], [cx + width, y + 0.5, cz]]
       : [[cx, y, cz + width], [endX, y, endZ + width], [endX, y + 0.5, endZ - width], [cx, y + 0.5, cz - width]];
-    const normal = VEGETATION_LIGHTING_NORMAL;
-    this.addQuad(buffers, texture, corners, normal, lighting);
-    this.addQuad(buffers, texture, [corners[0]!, corners[3]!, corners[2]!, corners[1]!], normal, lighting, [0, 0, 1, 1], true);
+    this.addPlantPlane(buffers, texture, corners, lighting);
     return 2;
+  }
+
+  private addPlantPlane(
+    buffers: GeometryBuffers, texture: string,
+    corners: readonly (readonly [number, number, number])[], lighting: VertexLighting,
+  ): void {
+    const base = buffers.positions.length / 3;
+    this.addQuad(buffers, texture, corners, VEGETATION_LIGHTING_NORMAL, lighting);
+    // Opposite winding, same diagonal, UVs and upward lighting at each corner.
+    buffers.indices.push(base, base + 3, base + 2, base, base + 2, base + 1);
   }
 
   private addEnchantingTable(

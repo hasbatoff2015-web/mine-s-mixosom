@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { BlockId, blockLightingMode, getBlockDefinition } from '../src/blocks';
 import { CHUNK_SIZE, floorDiv, positiveMod } from '../src/core/constants';
 import { ChunkMesher, bakedVertexLight, biomeGrassTint } from '../src/rendering/ChunkMesher';
-import { composeWorldLight } from '../src/rendering/worldLighting';
+import { composeWorldLight, createWorldChunkMaterial } from '../src/rendering/worldLighting';
 import type { TextureAtlas } from '../src/rendering/TextureAtlas';
 import { WorldRenderer } from '../src/rendering/WorldRenderer';
 import { recomputeChunkSky, seedChunkBlockLight } from '../src/world/LightEngine';
@@ -122,7 +122,10 @@ describe('vegetation lighting profile', () => {
     const meshed = new ChunkMesher(atlasStub).build(chunk, world);
     const positions = meshed.vegetation.getAttribute('position');
     const normals = meshed.vegetation.getAttribute('normal');
-    expect(positions.count).toBe(16);
+    expect(positions.count).toBe(8);
+    expect([...meshed.vegetation.getIndex()!.array].slice(0, 12)).toEqual([
+      0, 1, 2, 0, 2, 3, 0, 3, 2, 0, 2, 1,
+    ]);
     expect(meshed.vegetation.getIndex()!.count).toBe(24);
     for (let index = 0; index < normals.count; index += 1) {
       expect(normals.getX(index)).toBeCloseTo(0, 5);
@@ -203,4 +206,14 @@ describe('vegetation lighting profile', () => {
     expect(nearTorch[1]).toBeGreaterThan(farPlant[1]);
     disposeMeshed(meshed);
   });
+});
+
+it('rejects cutout holes before the nonlinear terrain light calculation', () => {
+  const material = createWorldChunkMaterial(atlasStub, { alphaTest: 0.42 });
+  const shader = { ...THREE.ShaderLib.basic, uniforms: {} };
+  material.onBeforeCompile(shader as never, {} as THREE.WebGLRenderer);
+  const alpha = shader.fragmentShader.indexOf('#include <alphatest_fragment>');
+  expect(alpha).toBeGreaterThan(shader.fragmentShader.indexOf('#include <map_fragment>'));
+  expect(shader.fragmentShader.indexOf('float skyTerm')).toBeGreaterThan(alpha);
+  material.dispose();
 });
