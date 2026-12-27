@@ -139,7 +139,9 @@ describe('enchant glint depth pass', () => {
     expect(tool.map!.rotation).toBeLessThan(0);
     const beforeStandard = standard.map!.offset.x;
     const beforeTool = tool.map!.offset.x;
+    const versions = [standard.map!.version, tool.map!.version];
     tickEnchantGlint(1);
+    expect([standard.map!.version, tool.map!.version]).toEqual(versions);
     const moved = (after: number, before: number) => (after - before + 1) % 1;
     expect(moved(standard.map!.offset.x, beforeStandard)).toBeCloseTo(0.07);
     expect(moved(tool.map!.offset.x, beforeTool)).toBeCloseTo(0.07);

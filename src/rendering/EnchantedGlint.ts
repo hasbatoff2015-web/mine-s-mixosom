@@ -153,7 +153,7 @@ export function tickEnchantGlint(deltaSeconds: number): void {
     if (!map) continue;
     map.offset.x = (map.offset.x + step) % 1;
     map.offset.y = (map.offset.y - step * 0.65) % 1;
-    map.needsUpdate = true;
+    // Three refreshes the map transform uniform on draw. Pixels are immutable.
   }
 }
 

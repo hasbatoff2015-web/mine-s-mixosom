@@ -18,7 +18,7 @@ interface Batch {
  * Three has updated world matrices by Scene.onBeforeRender, before projection. */
 export class EntityBatches {
   private readonly batches = new Map<string, Batch>();
-  private readonly players = new Map<PlayerVisual, number>();
+  private readonly players = new Map<PlayerVisual, { rig: number; hands: number }>();
   private skins?: SkinArray;
   private readonly indices: number[] = [];
   private readonly membership = new Map<THREE.Object3D, { key: string; part: Part }[]>();
@@ -52,37 +52,43 @@ export class EntityBatches {
   }
 
   trackPlayer(visual: PlayerVisual): void {
-    this.players.set(visual, -1);
+    this.players.set(visual, { rig: -1, hands: -1 });
   }
 
   removePlayer(visual: PlayerVisual): void {
     this.players.delete(visual);
+    this.remove(visual.rig.heldItem);
+    this.remove(visual.rig.offhandItem);
     this.remove(visual.root);
   }
 
   // Re-index on equipment/model changes, never on a pose change. Use only
   // canonical shells with a known material and an optional matching glint.
-  private indexPlayer(visual: PlayerVisual): void {
-    this.remove(visual.root);
+  private indexPlayer(root: THREE.Group, held = false): void {
+    this.remove(root);
     const entries: { key: string; part: Part }[] = [];
-    visual.root.traverse(child => {
+    root.traverse(child => {
       if (!(child instanceof THREE.Mesh) || !child.visible) return;
       const skin = child.geometry.name.startsWith('player-skin:') && child.name.startsWith('player:');
-      if (!skin && !child.name.startsWith('player-armor:')) return;
+      if (held ? !child.name.startsWith('item-model:') : !skin && !child.name.startsWith('player-armor:')) return;
       const material = child.material;
       if (!(material instanceof THREE.MeshBasicMaterial) || material.transparent || !material.depthWrite
         || !material.map || material.opacity !== 1 || child.layers.mask !== 1) return;
       const glint = child.children.find(c => c.visible);
       if (glint && (!(glint instanceof THREE.Mesh) || glint.name !== 'enchant-glint'
         || glint.geometry !== child.geometry || child.children.length !== 1)) return;
-      const key = `player/${child.geometry.id}/${skin ? 'skin' : material.map.id}/${child.renderOrder}/${material.polygonOffsetFactor}/${material.polygonOffsetUnits}/${glint?.material.uuid ?? '-'}`;
+      const surface = held ? material.uuid : skin ? 'skin' : material.map.id;
+      const key = `player/${child.geometry.id}/${surface}/${child.renderOrder}/` +
+        `${material.polygonOffsetFactor}/${material.polygonOffsetUnits}/${glint?.material.uuid ?? '-'}`;
       let batch = this.batches.get(key);
-      if (!batch) this.batches.set(key, batch = { sources: new Set(), sharedMaterial: false, skin,
-        glint: glint && { material: glint.material, renderOrder: glint.renderOrder } });
+      if (!batch) this.batches.set(key, batch = {
+        sources: new Set(), sharedMaterial: held, skin,
+        glint: glint && { material: glint.material, renderOrder: glint.renderOrder },
+      });
       batch.sources.add(child);
       entries.push({ key, part: child });
     });
-    this.membership.set(visual.root, entries);
+    if (entries.length) this.membership.set(root, entries);
   }
 
   remove(root: THREE.Object3D): void {
@@ -101,9 +107,15 @@ export class EntityBatches {
 
   begin(camera: THREE.Camera): void {
     for (const [visual, revision] of this.players) {
-      if (revision === visual.batchRevision) continue;
-      this.indexPlayer(visual);
-      this.players.set(visual, visual.batchRevision);
+      if (revision.rig !== visual.batchRevision) {
+        this.indexPlayer(visual.root);
+        revision.rig = visual.batchRevision;
+      }
+      if (revision.hands !== visual.handRevision) {
+        this.indexPlayer(visual.rig.heldItem, true);
+        this.indexPlayer(visual.rig.offhandItem, true);
+        revision.hands = visual.handRevision;
+      }
     }
     if (!this.batches.size || !camera.layers.isEnabled(0)) return;
     this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));

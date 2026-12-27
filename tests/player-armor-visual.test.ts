@@ -575,3 +575,34 @@ it('pairs instanced armour with its exact glint transforms and removes stale she
   b.dispose();
   fixture.dispose();
 });
+
+it('batches paired enchanted weapons and stops on a hand swap', () => {
+  const fixture = createVisual();
+  const a = fixture.visual;
+  const b = new PlayerVisual(fixture.skins, fixture.skinGeometries, fixture.items,
+    DEFAULT_PLAYER_APPEARANCE, { armorResources: fixture });
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 650);
+  const batches = new EntityBatches(scene);
+  for (const v of [a, b]) {
+    v.setHeldItem('diamond_sword', true);
+    updateVisibility(v, false);
+    v.root.position.z = -5;
+    scene.add(v.root);
+    batches.trackPlayer(v);
+  }
+  scene.updateMatrixWorld();
+  batches.begin(camera);
+  const draws = scene.children.filter((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh);
+  expect(draws).toHaveLength(2);
+  expect(draws[0]!.instanceMatrix).toBe(draws[1]!.instanceMatrix);
+  batches.end();
+  a.setHeldItem('iron_pickaxe');
+  scene.updateMatrixWorld();
+  batches.begin(camera);
+  expect(scene.children.some(o => o instanceof THREE.InstancedMesh && o.visible)).toBe(false);
+  batches.end();
+  batches.dispose();
+  b.dispose();
+  fixture.dispose();
+});

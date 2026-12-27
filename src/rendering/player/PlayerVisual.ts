@@ -134,6 +134,7 @@ class PlayerRoot extends THREE.Group {
 export class PlayerVisual {
   readonly root = new PlayerRoot();
   batchRevision = 0;
+  handRevision = 0;
   readonly rig: PlayerVisualRig;
   readonly animator = new PlayerVisualAnimator();
   readonly armor: PlayerArmorVisual;
@@ -281,6 +282,7 @@ export class PlayerVisual {
   setHeldItem(itemId?: string, enchanted = false): void {
     this.assertActive();
     if (itemId === this.heldItemId && enchanted === this.heldEnchanted) return;
+    this.handRevision++;
     this.heldEnchanted = enchanted;
     const keepBlocking = isSwordItem(this.heldItemId) && isSwordItem(itemId);
     if (!keepBlocking) this.animator.snapBlockingProgress(0);
@@ -318,6 +320,7 @@ export class PlayerVisual {
     const visibleItem = itemId === ItemId.TotemOfUndying ? itemId : undefined;
     if (visibleItem === this.offhandItemId) return;
     this.offhandModel?.removeFromParent();
+    this.handRevision++;
     this.offhandItemId = visibleItem;
     this.offhandModel = visibleItem ? this.itemVisuals.createItemModel(visibleItem) : undefined;
     if (!this.offhandModel) return;
@@ -407,6 +410,7 @@ export class PlayerVisual {
       if (texturePath !== this.bowTexturePath) {
         this.itemVisuals.setGeneratedTextureVariant(this.heldModel, texturePath);
         this.bowTexturePath = texturePath;
+        this.handRevision++;
       }
     }
     return pose;
