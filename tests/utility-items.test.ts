@@ -358,6 +358,12 @@ describe('milk, rockets, WH marks and totem', () => {
     expect(survival.activeEffects()).toEqual([]);
     expect(survival.absorption).toBe(0);
     expect(survival.fireTicks).toBe(50);
+    expect(getItemDefinition(ItemId.MilkBucket).description).toBe(
+      'Снимает все действующие эффекты персонажа. После использования остаётся пустое ведро.',
+    );
+    expect(getItemDefinition(ItemId.TotemOfUndying).description).toContain('второй руке');
+    expect(getItemDefinition(ItemId.WHArrow).description).toContain('10 секунд');
+    expect(getItemDefinition(ItemId.FireArrow).description).toContain('5 секунд');
   });
 
   it('runs longer for flight 3, bursts once, and never mutates the world', () => {

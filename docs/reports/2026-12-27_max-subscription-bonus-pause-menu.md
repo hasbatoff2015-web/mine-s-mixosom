@@ -105,4 +105,4 @@
 
 ## Git
 
-Ветка `cursor/max-subscription-bonus-pause-menu-10d6` начата от `main` `a7cee1a7175d88613574887ec508e8eb853a789d`. На момент публикации `origin/main` уже содержит AutoClicker Tracker (`84ac70e41e0370eba33a2eacca3f026843e1ff50`); эти коммиты входят в feature-ветку обычным merge, без rebase. Merge в `main`, deploy и force push не выполнялись.
+Ветка `cursor/max-subscription-bonus-pause-menu-10d6` начата от `main` `a7cee1a7175d88613574887ec508e8eb853a789d`. На момент публикации `origin/main` уже содержит AutoClicker Tracker и описания предметов (`2d1f99441209d2e5517cf265e7ec1196cf77136f`); эти коммиты входят в feature-ветку обычным merge, без rebase. Merge в `main`, deploy и force push не выполнялись.

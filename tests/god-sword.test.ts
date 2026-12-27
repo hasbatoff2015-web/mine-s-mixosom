@@ -39,7 +39,7 @@ describe('God Sword registry', () => {
       hiddenFromGameplay: true,
       creativeCatalog: true,
       name: 'Меч последнего удара',
-      description: 'Смертельный удар. Спасает только тотем Пекла. Одноразовый.',
+      specialHint: 'Смертельный удар. Спасает только тотем Пекла. Одноразовый.',
     });
     expect(item.kind === 'weapon' && item.tier).toBeUndefined();
     expect(item.tags).toEqual(['weapon', 'sword', 'special', 'god_sword']);

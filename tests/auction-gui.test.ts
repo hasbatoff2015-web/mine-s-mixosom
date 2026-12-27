@@ -7,11 +7,13 @@ import {
   auctionClaimableClass,
   auctionFeePreviewHtml,
   auctionIconStack,
+  auctionSlotHint,
   clampAuctionAmount,
   isAuctionClaimableStatus,
   keepAuctionSearchDraft,
 } from '../src/ui/auctionGui';
 import { itemHoverAttributeString, splitAuctionTooltip } from '../src/ui/itemTooltip';
+import { getItemDefinition } from '../src/items';
 
 describe('auction GUI helpers', () => {
   it('keeps the search draft only while that input is focused', () => {
@@ -59,13 +61,42 @@ describe('auction GUI helpers', () => {
   });
 
   it('emits a yellow-hint tooltip attribute for claimable lots', () => {
-    const markup = itemHoverAttributeString('Камень', 'stone', (value) => value, AUCTION_CLAIM_HINT, 'auction');
+    const markup = itemHoverAttributeString({
+      name: 'Камень',
+      itemId: 'stone',
+      escapeHtml: (value) => value,
+      hint: AUCTION_CLAIM_HINT,
+      layout: 'auction',
+    });
     expect(markup).toContain('data-item-tooltip="Камень"');
     expect(markup).toContain(`data-item-tooltip-hint="${AUCTION_CLAIM_HINT}"`);
     expect(markup).toContain('data-item-tooltip-layout="auction"');
     expect(markup).toContain(`aria-label="Камень. ${AUCTION_CLAIM_HINT}"`);
-    expect(itemHoverAttributeString('Камень', 'stone', (value) => value)).not.toContain('data-item-tooltip-hint');
-    expect(itemHoverAttributeString('Камень', 'stone', (value) => value)).not.toContain('data-item-tooltip-layout');
+    expect(itemHoverAttributeString({
+      name: 'Камень',
+      itemId: 'stone',
+      escapeHtml: (value) => value,
+    })).not.toContain('data-item-tooltip-hint');
+    expect(itemHoverAttributeString({
+      name: 'Камень',
+      itemId: 'stone',
+      escapeHtml: (value) => value,
+    })).not.toContain('data-item-tooltip-layout');
+  });
+
+  it('keeps the item description beside the yellow auction service mark', () => {
+    const tnt = getItemDefinition('tnt');
+    const markup = itemHoverAttributeString({
+      name: 'Динамит\nЦена: 10 Мегакоинов\nПродавец: Игрок',
+      itemId: tnt.id,
+      escapeHtml: (value) => value,
+      description: tnt.description,
+      hint: auctionSlotHint('CANCELLED'),
+      layout: 'auction',
+    });
+    expect(markup).toContain(`data-item-tooltip-description="${tnt.description}"`);
+    expect(markup).toContain(`data-item-tooltip-hint="${AUCTION_CLAIM_HINT}"`);
+    expect(auctionSlotHint('ACTIVE', true)).toBe('Ваш лот');
   });
 
   it('splits auction tooltip lines into title, price, and meta', () => {
