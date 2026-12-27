@@ -235,6 +235,26 @@ export interface DailyRewardClaimResult {
 }
 
 /**
+ * One campaign payout. The source is `campaignId:playerId`.
+ * An existing source returns `already_claimed` and does not pay a newer amount.
+ */
+export interface OneTimeRewardClaimInput {
+  readonly playerId: string;
+  readonly displayName?: string;
+  readonly campaignId: string;
+  readonly amount: number;
+  readonly reason: string;
+}
+
+export interface OneTimeRewardClaimRecord {
+  readonly outcome: 'claimed' | 'already_claimed';
+  readonly playerId: string;
+  readonly amount: number;
+  readonly balance: number;
+  readonly operationId: string;
+}
+
+/**
  * Future JSON balance import. Stage 2B chooses whether to run one.
  * Validating a plan does not read or write PostgreSQL and is not called on startup.
  */

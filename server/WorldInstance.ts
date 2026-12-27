@@ -235,6 +235,14 @@ import { BuyerService, type BuyerRecord } from './services/buyer';
 import { EconomyService, formatMegacoinAmount, formatMegacoins } from './services/economy';
 import { createGameplayEconomy } from './economy/createGameplayEconomy';
 import { isPromise } from './economy/currencyPort';
+import {
+  MAX_SUBSCRIPTION_CAMPAIGN_ID,
+  MAX_SUBSCRIPTION_REASON,
+  MAX_SUBSCRIPTION_REWARD_AMOUNT,
+  MAX_SUBSCRIPTION_WAIT_MS,
+} from '../shared/maxSubscriptionBonus';
+import type { OneTimeRewardClaimResult } from './economy/oneTimeReward';
+import type { SubscriptionBonusAction, SubscriptionBonusResult, SubscriptionBonusStatus } from '../shared/protocol';
 import { clientMoneyRequest } from './economy/moneyRequest';
 import type { ItemDurability } from './settlements/durability';
 import { BlockRewardBarrier } from './settlements/blockRewardBarrier';
@@ -10790,6 +10798,125 @@ export class WorldInstance {
         itemId: pending.itemId,
       });
     }
+  }
+
+  handleSubscriptionBonus(
+    player: ServerPlayer,
+    action: SubscriptionBonusAction,
+    requestId: string,
+  ): void | Promise<void> {
+    if (!player.connected) return;
+    const connectionId = player.connectionId;
+    const live = (): boolean => player.connected && player.connectionId === connectionId;
+    const reply = (
+      status: SubscriptionBonusStatus,
+      view: { remainingMs: number; waitStartedAt?: number; claimAvailableAt?: number },
+      result?: SubscriptionBonusResult,
+      balance?: number,
+    ): void => {
+      if (!live()) return;
+      this.sendTo(player, {
+        type: 'subscription_bonus',
+        requestId,
+        status,
+        amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
+        serverNow: this.nowMs(),
+        remainingMs: view.remainingMs,
+        ...(result ? { result } : {}),
+        ...(balance !== undefined ? { balance } : {}),
+        ...(view.waitStartedAt !== undefined ? { waitStartedAt: view.waitStartedAt } : {}),
+        ...(view.claimAvailableAt !== undefined ? { claimAvailableAt: view.claimAvailableAt } : {}),
+      });
+    };
+    const fail = (): void => {
+      if (live()) reply('unavailable', { remainingMs: 0 }, 'error');
+    };
+    return this.resolveSubscriptionBonus(player, action, live, reply).catch(fail);
+  }
+
+  private async resolveSubscriptionBonus(
+    player: ServerPlayer,
+    action: SubscriptionBonusAction,
+    live: () => boolean,
+    reply: (
+      status: SubscriptionBonusStatus,
+      view: { remainingMs: number; waitStartedAt?: number; claimAvailableAt?: number },
+      result?: SubscriptionBonusResult,
+      balance?: number,
+    ) => void,
+  ): Promise<void> {
+    const now = this.nowMs();
+    if (action === 'open') this.notePlayerActivity(player);
+    if (action === 'open') {
+      const claimed = await Promise.resolve(this.money.getOneTimeRewardStatus(player.id, MAX_SUBSCRIPTION_CAMPAIGN_ID));
+      if (claimed !== 'claimed' && claimed !== 'unavailable') {
+        await Promise.resolve(this.money.startOneTimeRewardWait(player.id, MAX_SUBSCRIPTION_CAMPAIGN_ID, now));
+      }
+    }
+    const view = await this.subscriptionBonusView(player, this.nowMs());
+    if (action !== 'claim') {
+      if (live()) reply(view.status, view);
+      return;
+    }
+    this.notePlayerActivity(player);
+    if (view.status === 'claimed') {
+      const claimed = await Promise.resolve(this.money.claimOneTimeReward({
+        playerId: player.id,
+        campaignId: MAX_SUBSCRIPTION_CAMPAIGN_ID,
+        amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
+        reason: MAX_SUBSCRIPTION_REASON,
+        displayName: player.name,
+      }));
+      if (!claimed.ok) {
+        reply(claimed.reason === 'rejected' ? 'unavailable' : view.status, view, claimed.reason === 'unavailable' ? 'unavailable' : 'error');
+        return;
+      }
+      reply('claimed', { remainingMs: 0 }, claimed.outcome, claimed.balance);
+      return;
+    }
+    if (view.status !== 'available') {
+      reply(view.status, view, 'error');
+      return;
+    }
+    const claimed = await Promise.resolve(this.money.claimOneTimeReward({
+      playerId: player.id,
+      campaignId: MAX_SUBSCRIPTION_CAMPAIGN_ID,
+      amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
+      reason: MAX_SUBSCRIPTION_REASON,
+      displayName: player.name,
+    }));
+    const finish = (result: OneTimeRewardClaimResult): void => {
+      if (!result.ok) {
+        if (result.reason === 'balance_limit') reply('available', view, 'error');
+        else if (result.reason === 'rejected') reply('unavailable', { remainingMs: 0 }, 'error');
+        else reply('unavailable', { remainingMs: 0 }, 'unavailable');
+        return;
+      }
+      reply('claimed', { remainingMs: 0 }, result.outcome, result.balance);
+    };
+    finish(claimed);
+  }
+
+  private async subscriptionBonusView(
+    player: ServerPlayer,
+    now: number,
+  ): Promise<{
+    status: SubscriptionBonusStatus;
+    remainingMs: number;
+    waitStartedAt?: number;
+    claimAvailableAt?: number;
+  }> {
+    const claimed = await Promise.resolve(this.money.getOneTimeRewardStatus(player.id, MAX_SUBSCRIPTION_CAMPAIGN_ID));
+    if (claimed === 'claimed') return { status: 'claimed', remainingMs: 0 };
+    if (claimed === 'unavailable') return { status: 'unavailable', remainingMs: 0 };
+    const started = await Promise.resolve(this.money.getOneTimeRewardWait(player.id, MAX_SUBSCRIPTION_CAMPAIGN_ID));
+    if (started === null) return { status: 'locked', remainingMs: MAX_SUBSCRIPTION_WAIT_MS };
+    const claimAvailableAt = started + MAX_SUBSCRIPTION_WAIT_MS;
+    const remainingMs = Math.max(0, claimAvailableAt - now);
+    if (remainingMs > 0) {
+      return { status: 'waiting', remainingMs, waitStartedAt: started, claimAvailableAt };
+    }
+    return { status: 'available', remainingMs: 0, waitStartedAt: started, claimAvailableAt };
   }
 
   handleRewardedTool(

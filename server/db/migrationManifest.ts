@@ -515,6 +515,29 @@ const AUTOCLICKER_CASES_SCOPE_UIDX_SQL = `CREATE UNIQUE INDEX autoclicker_cases_
 const AUTOCLICKER_CASES_SEEN_IDX_SQL = `CREATE INDEX autoclicker_cases_scope_seen_idx
   ON autoclicker_cases (deployment_id, server_mode, world_id, last_seen_at DESC)`;
 
+/**
+ * First Open MAX wait for a one-time campaign. The primary key keeps the
+ * original start, so a later open cannot shorten or restart the delay.
+ */
+const ONE_TIME_REWARD_WAITS_SQL = `CREATE TABLE one_time_reward_waits (
+  deployment_id TEXT NOT NULL,
+  economy_scope TEXT NOT NULL,
+  campaign_id TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  started_at_ms BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (deployment_id, economy_scope, campaign_id, player_id),
+  CONSTRAINT one_time_reward_waits_deployment_nonempty CHECK (length(btrim(deployment_id)) > 0),
+  CONSTRAINT one_time_reward_waits_scope_nonempty CHECK (length(btrim(economy_scope)) > 0),
+  CONSTRAINT one_time_reward_waits_campaign_nonempty CHECK (length(btrim(campaign_id)) > 0),
+  CONSTRAINT one_time_reward_waits_player_nonempty CHECK (length(btrim(player_id)) > 0),
+  CONSTRAINT one_time_reward_waits_started_nonnegative CHECK (started_at_ms >= 0),
+  CONSTRAINT one_time_reward_waits_deployment_len CHECK (char_length(deployment_id) <= 64),
+  CONSTRAINT one_time_reward_waits_scope_len CHECK (char_length(economy_scope) <= 32),
+  CONSTRAINT one_time_reward_waits_campaign_len CHECK (char_length(campaign_id) <= 64),
+  CONSTRAINT one_time_reward_waits_player_len CHECK (char_length(player_id) <= 64)
+)`;
+
 export const MIGRATIONS: readonly Migration[] = [
   {
     version: '0001',
@@ -654,6 +677,13 @@ export const MIGRATIONS: readonly Migration[] = [
       AUTOCLICKER_CASES_SQL,
       AUTOCLICKER_CASES_SCOPE_UIDX_SQL,
       AUTOCLICKER_CASES_SEEN_IDX_SQL,
+    ],
+  },
+  {
+    version: '0014',
+    name: 'one_time_reward_waits',
+    statements: [
+      ONE_TIME_REWARD_WAITS_SQL,
     ],
   },
 ];

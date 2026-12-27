@@ -281,7 +281,13 @@ import { isQuietWorldQueryEnabled, quietWorldRenderDistance } from '../debug/qui
 import { IdbWorldStore } from '../save/IdbWorldStore';
 import { WORLD_SCHEMA_VERSION, type DimensionPocket, type GameMode, type SerializedServerWorld, type SerializedWorldState, type WorldSummary } from '../save/types';
 import { SurvivalSystem, getArmorPoints, type DamageResult, type DamageSource } from '../survival';
-import { GameUI } from '../ui/GameUI';
+import { GameUI, type PauseActions } from '../ui/GameUI';
+import { configuredMaxChannelUrl } from '../ui/maxChannelUrl';
+import type { ServerSubscriptionBonusMessage } from '../../shared/protocol';
+import {
+  SUBSCRIPTION_BONUS_TIMEOUT_MS,
+  SubscriptionBonusClientSession,
+} from './subscriptionBonusClient';
 import {
   loadClientSettings,
   saveClientSettings,
@@ -876,6 +882,10 @@ export class Game {
   private readonly debugTickOrder: boolean;
   private readonly kernelTrace: string[] = [];
   private screenBeforeSettings: 'main' | 'pause' = 'main';
+  private readonly subscriptionBonus = new SubscriptionBonusClientSession();
+  private subscriptionBonusTimer: ReturnType<typeof setTimeout> | undefined;
+  private subscriptionBonusWaitTimer: ReturnType<typeof setInterval> | undefined;
+  private subscriptionBonusWaitRefreshSent = false;
   private lastSavePromise: Promise<void> = Promise.resolve();
   private deathShown = false;
   private localPortalStartedAt?: number;
@@ -1790,6 +1800,9 @@ export class Game {
         return;
       case 'rewarded_tool':
         this.handleRewardedToolResult(message);
+        return;
+      case 'subscription_bonus':
+        this.handleSubscriptionBonusMessage(message);
         return;
       case 'player_state':
         this.applyOnlinePlayerState(session, message);
@@ -5116,7 +5129,13 @@ export class Game {
       resetOnlineMiningGate(session.online);
       this.sendOnlineIdle(session);
     } else void this.saveSession();
-    this.ui.showPause({
+    this.presentPauseMenu();
+  }
+
+  /** Shared pause actions for the first open and for returns from Settings or Wiki. */
+  private pauseMenuActions(): PauseActions {
+    const session = this.session;
+    return {
       resume: () => this.resumeFromPause(),
       settings: () => {
         this.screenBeforeSettings = 'pause';
@@ -5129,8 +5148,107 @@ export class Game {
           const loading = this.returnLocalToSpawn(this.session, false);
           if (!loading) this.resumeFromPause();
         },
-      } : {}),
-    });
+      } : {
+        subscriptionBonus: {
+          maxChannelUrl: configuredMaxChannelUrl(),
+          open: () => this.openSubscriptionBonusChannel(),
+          claim: () => this.claimSubscriptionBonus(),
+          retry: () => this.requestSubscriptionBonusStatus(),
+        },
+      }),
+    };
+  }
+
+  private presentPauseMenu(): void {
+    this.ui.showPause(this.pauseMenuActions());
+    if (this.session?.online) this.requestSubscriptionBonusStatus();
+  }
+
+  private requestSubscriptionBonusStatus(): void {
+    this.sendSubscriptionBonusRequest('status');
+  }
+
+  private openSubscriptionBonusChannel(): void {
+    this.sendSubscriptionBonusRequest('open');
+  }
+
+  private claimSubscriptionBonus(): void {
+    if (this.subscriptionBonus.card !== 'available') return;
+    this.sendSubscriptionBonusRequest('claim');
+  }
+
+  private sendSubscriptionBonusRequest(action: 'status' | 'open' | 'claim'): void {
+    const online = this.session?.online;
+    if (!online) return;
+    const requestId = this.subscriptionBonus.begin(action);
+    this.paintSubscriptionBonusCard();
+    if (!online.client.send({ type: 'subscription_bonus', action, requestId })) {
+      this.clearSubscriptionBonusTimeout();
+      this.subscriptionBonus.failSend();
+      this.paintSubscriptionBonusCard();
+      return;
+    }
+    this.armSubscriptionBonusTimeout(requestId);
+  }
+
+  private paintSubscriptionBonusCard(): void {
+    this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
+    this.syncSubscriptionBonusWaitTimer();
+  }
+
+  private syncSubscriptionBonusWaitTimer(): void {
+    if (this.subscriptionBonus.card !== 'waiting') {
+      this.clearSubscriptionBonusWaitTimer();
+      this.subscriptionBonusWaitRefreshSent = false;
+      return;
+    }
+    if (this.subscriptionBonusWaitTimer !== undefined) return;
+    this.subscriptionBonusWaitTimer = setInterval(() => {
+      if (this.subscriptionBonus.card !== 'waiting') {
+        this.clearSubscriptionBonusWaitTimer();
+        return;
+      }
+      const remaining = this.subscriptionBonus.displayRemainingMs();
+      if (remaining > 0 || this.subscriptionBonusWaitRefreshSent || this.subscriptionBonus.pendingRequestId) return;
+      this.subscriptionBonusWaitRefreshSent = true;
+      this.requestSubscriptionBonusStatus();
+    }, 250);
+  }
+
+  private clearSubscriptionBonusWaitTimer(): void {
+    if (this.subscriptionBonusWaitTimer === undefined) return;
+    clearInterval(this.subscriptionBonusWaitTimer);
+    this.subscriptionBonusWaitTimer = undefined;
+  }
+
+  private armSubscriptionBonusTimeout(requestId: string): void {
+    this.clearSubscriptionBonusTimeout();
+    this.subscriptionBonusTimer = setTimeout(() => {
+      this.subscriptionBonusTimer = undefined;
+      if (!this.subscriptionBonus.timeout(requestId)) return;
+      this.paintSubscriptionBonusCard();
+    }, SUBSCRIPTION_BONUS_TIMEOUT_MS);
+  }
+
+  private clearSubscriptionBonusTimeout(): void {
+    if (this.subscriptionBonusTimer === undefined) return;
+    clearTimeout(this.subscriptionBonusTimer);
+    this.subscriptionBonusTimer = undefined;
+  }
+
+  private resetSubscriptionBonusSession(): void {
+    this.clearSubscriptionBonusTimeout();
+    this.clearSubscriptionBonusWaitTimer();
+    this.subscriptionBonusWaitRefreshSent = false;
+    this.subscriptionBonus.dispose();
+  }
+
+  private handleSubscriptionBonusMessage(message: ServerSubscriptionBonusMessage): void {
+    if (!this.session?.online) return;
+    if (!this.subscriptionBonus.accept(message)) return;
+    this.clearSubscriptionBonusTimeout();
+    this.subscriptionBonusWaitRefreshSent = false;
+    this.paintSubscriptionBonusCard();
   }
 
   private handlePointerUnlock(reason: PointerUnlockReason): void {
@@ -5363,11 +5481,7 @@ export class Game {
       this.applyRuntimeSettings(saved);
     }, () => this.ui.showControls(() => this.showSettings(), this.screenBeforeSettings === 'pause'), () => {
       if (this.screenBeforeSettings === 'pause' && this.session) {
-        this.ui.showPause({
-          resume: () => this.resumeFromPause(),
-          settings: () => this.showSettings(),
-          saveAndQuit: () => void this.saveAndQuit(),
-        });
+        this.presentPauseMenu();
       } else this.showMainMenu();
     }, () => this.ui.showWiki(() => this.showSettings(), this.screenBeforeSettings === 'pause'), this.screenBeforeSettings === 'pause');
   }
@@ -8374,6 +8488,7 @@ export class Game {
   }
 
   private disposeSession(): void {
+    this.resetSubscriptionBonusSession();
     this.audio.stopWaterLoop();
     this.meleeClicks.clear();
     this.attackFeedback.reset();
@@ -9189,3 +9304,4 @@ function yandexLinkMessage(status: string): string {
       return 'Не удалось подтвердить Яндекс ID.';
   }
 }
+

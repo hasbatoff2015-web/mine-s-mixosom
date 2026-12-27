@@ -29,7 +29,17 @@ import {
   type EnsureAccountInput,
   type DailyRewardClaimInput,
   type DailyRewardClaimResult,
+  type OneTimeRewardClaimInput as StoredOneTimeRewardClaimInput,
+  type OneTimeRewardClaimRecord,
 } from './types';
+import {
+  MAX_SUBSCRIPTION_REASON,
+  MAX_SUBSCRIPTION_REWARD_AMOUNT,
+  oneTimeRewardSource,
+  parseOneTimeCampaignId,
+  requireOneTimeRewardAmount,
+  type OneTimeRewardStatus,
+} from './oneTimeReward';
 
 const REASON_TEXT = /^[A-Z][A-Z0-9_]{0,63}$/;
 const METADATA_LIMIT = 65_536;
@@ -124,6 +134,53 @@ export class MegacoinService {
       );
     }
     return result;
+  }
+
+  async getOneTimeRewardStatus(playerId: string, campaignId: string, tx?: Queryable): Promise<OneTimeRewardStatus> {
+    const id = parsePlayerId(playerId);
+    const campaign = parseOneTimeCampaignId(campaignId);
+    const source = oneTimeRewardSource(campaign, id);
+    const existing = await this.findBySource(source.type, source.id, tx);
+    return existing ? 'claimed' : 'available';
+  }
+
+  /**
+   * One campaign, one source, one ledger leg. A later amount does not pay
+   * the difference. The unique source is the idempotency key, not requestId.
+   */
+  async claimOneTimeReward(input: StoredOneTimeRewardClaimInput, tx?: Queryable): Promise<OneTimeRewardClaimRecord> {
+    const displayName = input.displayName === undefined ? undefined : safeDisplayName(input.displayName);
+    const parsed: StoredOneTimeRewardClaimInput = {
+      playerId: parsePlayerId(input.playerId),
+      ...(displayName !== undefined ? { displayName } : {}),
+      campaignId: parseOneTimeCampaignId(input.campaignId),
+      amount: requireOneTimeRewardAmount(input.amount),
+      reason: parseReason(input.reason || MAX_SUBSCRIPTION_REASON),
+    };
+    if (parsed.amount !== MAX_SUBSCRIPTION_REWARD_AMOUNT) {
+      throw new EconomyValidationError('one-time reward amount is fixed by the campaign');
+    }
+    return this.run(tx, (db) => this.repository.claimOneTimeReward(db, parsed));
+  }
+
+  async getOneTimeRewardWait(playerId: string, campaignId: string, tx?: Queryable): Promise<number | null> {
+    const id = parsePlayerId(playerId);
+    const campaign = parseOneTimeCampaignId(campaignId);
+    return this.run(tx, (db) => this.repository.getOneTimeRewardWait(db, campaign, id));
+  }
+
+  async startOneTimeRewardWait(
+    playerId: string,
+    campaignId: string,
+    startedAt: number,
+    tx?: Queryable,
+  ): Promise<number> {
+    const id = parsePlayerId(playerId);
+    const campaign = parseOneTimeCampaignId(campaignId);
+    if (!Number.isSafeInteger(startedAt) || startedAt < 0) {
+      throw new EconomyValidationError('wait start is invalid');
+    }
+    return this.run(tx, (db) => this.repository.startOneTimeRewardWait(db, campaign, id, startedAt));
   }
 
   async debit(input: EconomyWriteInput, tx?: Queryable): Promise<EconomyMutation> {

@@ -1,6 +1,7 @@
 import { createItemStack, Inventory } from '../inventory';
 import type { WorldSummary } from '../save/types';
 import { GameUI } from '../ui/GameUI';
+import { configuredMaxChannelUrl } from '../ui/maxChannelUrl';
 import type { ClientClanActionMessage, ClientDirectMessageActionMessage, ClientMenuActionMessage, ServerClanMessage, ServerMenuMessage, ServerTradeMessage } from '../../shared/protocol';
 import { normalizeDirectMessageText } from '../../shared/directMessages';
 import { HOME_MAX_DEFAULT } from '../../shared/homes';
@@ -767,7 +768,19 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
         resume: () => undefined,
         settings: openSettings,
         saveAndQuit: () => undefined,
+        subscriptionBonus: {
+          maxChannelUrl: configuredMaxChannelUrl(),
+          open: () => undefined,
+          claim: () => undefined,
+          retry: () => undefined,
+        },
       });
+      const bonusState = new URLSearchParams(location.search).get('bonusState');
+      ui.setSubscriptionBonusState(
+        bonusState === 'waiting' || bonusState === 'available' || bonusState === 'claimed' || bonusState === 'checking'
+          ? bonusState
+          : 'locked',
+      );
     };
     const openSettings = (): void => {
       ui.showSettings(() => undefined, () => ui.showControls(openSettings, true), openPause, () => ui.showWiki(openSettings, true), true);

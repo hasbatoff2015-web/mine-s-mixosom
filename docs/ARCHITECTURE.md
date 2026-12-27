@@ -1,5 +1,13 @@
 # Архитектура
 
+## Бонус за подписку MAX · 2026-12-27
+
+Escape-пауза остаётся клиентским `GameUI.showPause`, не серверным GameMenu. `Game.presentPauseMenu()` собирает один набор `PauseActions` для первого открытия и для возврата из настроек или вики и не повторяет side effects `openPauseMenu()`. Карточка `.pause-max-bonus` рисуется только если сессия online. Клиент шлёт `subscription_bonus` с `status`, `open` или `claim` и уникальным `requestId`, без `playerId`, суммы или campaign. Сервер возвращает тот же `requestId`, `serverNow` и `remainingMs`. Клиент применяет ответ только к текущему запросу и не даёт устаревшему status сбросить timeout claim или вернуть CLAIMED в AVAILABLE. Кнопка «Забрать 25 монет» остаётся выключенной и без видимого отсчёта, пока сервер не вернул `available`. Карточка и кнопки паузы делят горизонтальный `--pause-inline-inset` у `.pause-window`. `WorldInstance.handleSubscriptionBonus` берёт игрока из текущего `ServerPlayer` и после async-операции отвечает только если `connectionId` ещё тот же. Сумма 25 и campaign `max-subscription-250-v1` задаёт сервер.
+
+`open` записывает серверное время начала ожидания один раз на игрока и campaign. Повторное открытие не сдвигает этот момент. Claim без записи или раньше 10 секунд отклоняется по серверным часам. JSON хранит waits в `economy/reward-claims.json`. PostgreSQL хранит их в `one_time_reward_waits` (миграция `0014`) с unique key по deployment, scope, campaign и player. Переподключение читает ту же запись.
+
+Одноразовость держится на `CurrencyPort.claimOneTimeReward`. PostgreSQL пишет source `MAX_SUBSCRIPTION_BONUS` / `max-subscription-250-v1:<playerId>` через существующий unique source и `ON CONFLICT DO NOTHING`. Legacy JSON хранит постоянные маркеры в `economy/reward-claims.json` и пишет баланс, историю и маркер через journal `economy/pair-journal`. Повтор, в том числе параллельный, не создаёт второй credit. Уже записанный claim, включая прежнюю выплату 250, закрывает campaign и не выдаёт ещё 25. Scope совпадает с текущей экономикой: PostgreSQL — `deployment_id` + режим, JSON — plugin-data мира. Другой режим или мир может выдать награду снова. Ссылка канала — публичный `VITE_MAX_CHANNEL_URL=https://max.ru/channel_megacraft`, только `https://max.ru` или `https://*.max.ru`.
+
 ## Описания предметов в tooltip · 2026-12-27
 
 Русские тексты живут в `src/i18n/ru.ts` по стабильным ID. `RU_ITEM_DESCRIPTIONS` хранит обычные пояснения механики, `RU_ITEM_SPECIAL_HINTS` — жёлтые отметки уникальности и ограничений. `itemDescriptionFor` и `itemSpecialHintFor` читают эти словари, а `src/items/registry.ts` переносит оба поля в определения блоков, ресурсов, еды и остальных предметов через `itemTooltipFields`.

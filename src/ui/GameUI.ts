@@ -355,11 +355,39 @@ export interface OnlineConnectErrorActions {
   back(): void;
 }
 
+export type SubscriptionBonusCardState =
+  | 'checking'
+  | 'locked'
+  | 'waiting'
+  | 'available'
+  | 'claiming'
+  | 'claimed'
+  | 'unavailable'
+  | 'error';
+
+export interface PauseSubscriptionBonusActions {
+  readonly maxChannelUrl: string | null;
+  open(): void;
+  claim(): void;
+  retry(): void;
+}
+
 export interface PauseActions {
   resume(): void;
   settings(): void;
   saveAndQuit(): void;
   spawn?(): void;
+  subscriptionBonus?: PauseSubscriptionBonusActions;
+}
+
+function subscriptionBonusStatusText(state: SubscriptionBonusCardState): string {
+  if (state === 'checking') return 'Проверяем награду…';
+  if (state === 'locked' || state === 'waiting') return '';
+  if (state === 'available') return 'Награда доступна.';
+  if (state === 'claiming') return 'Начисляем 25 Мегакоинов…';
+  if (state === 'claimed') return 'Бонус получен! 25 Мегакоинов уже начислены';
+  if (state === 'unavailable') return 'Экономика временно недоступна. Можно повторить.';
+  return 'Не удалось проверить награду. Можно повторить.';
 }
 
 export type YandexPanelMode = 'pending' | 'unavailable' | 'anonymous' | 'authorized' | 'error';
@@ -1348,12 +1376,66 @@ export class GameUI {
             ${actions.spawn ? '<button class="game-button" data-action="spawn">Телепорт на спавн</button>' : ''}
             <button class="game-button danger" data-action="quit">Сохранить и выйти</button>
           </div>
+          ${actions.subscriptionBonus ? this.pauseMaxBonusHtml(actions.subscriptionBonus.maxChannelUrl) : ''}
         </div>
       </section>`);
     this.bindAction('resume', actions.resume);
     this.bindAction('settings', actions.settings);
     if (actions.spawn) this.bindAction('spawn', actions.spawn);
     this.bindAction('quit', actions.saveAndQuit);
+    if (actions.subscriptionBonus) {
+      this.bindAction('max-bonus-open', actions.subscriptionBonus.open);
+      this.bindAction('max-bonus-claim', actions.subscriptionBonus.claim);
+      this.bindAction('max-bonus-retry', actions.subscriptionBonus.retry);
+      this.setSubscriptionBonusState('checking');
+    }
+  }
+
+  setSubscriptionBonusState(state: SubscriptionBonusCardState): void {
+    const card = this.screen?.querySelector<HTMLElement>('[data-pause-max-bonus]');
+    if (!card) return;
+    card.dataset.state = state;
+    const status = card.querySelector<HTMLElement>('[data-max-bonus-status]');
+    const claim = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-claim"]');
+    const retry = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-retry"]');
+    if (status) {
+      const text = subscriptionBonusStatusText(state);
+      status.textContent = text;
+      status.hidden = text.length === 0;
+    }
+    if (claim) {
+      claim.hidden = state === 'claimed';
+      claim.disabled = state !== 'available';
+      claim.textContent = state === 'claiming' ? 'Начисляем…' : 'Забрать 25 монет';
+    }
+    if (retry) retry.hidden = state !== 'error' && state !== 'unavailable';
+  }
+
+  private pauseMaxBonusHtml(maxChannelUrl: string | null): string {
+    const open = maxChannelUrl
+      ? `<a class="game-button pause-max-bonus__open" data-max-bonus-open data-action="max-bonus-open" href="${this.escape(maxChannelUrl)}" target="_blank" rel="noopener noreferrer">Открыть MAX</a>`
+      : '<button class="game-button pause-max-bonus__open" type="button" data-max-bonus-open disabled>Канал недоступен</button>';
+    const hint = maxChannelUrl
+      ? ''
+      : '<p class="pause-max-bonus__hint">Ссылка на канал MAX не настроена.</p>';
+    return `
+      <aside class="pause-max-bonus" data-pause-max-bonus data-state="checking">
+        <div class="pause-max-bonus__header">
+          <img class="pause-max-bonus__icon" src="${menuAssetUrl('icon_coin.png')}" alt="" draggable="false" />
+          <div>
+            <strong>Бонус за подписку</strong>
+            <span class="pause-max-bonus__reward">+25</span>
+          </div>
+        </div>
+        <p class="pause-max-bonus__description">Подпишись на канал MegaCraft в MAX и получи 25 Мегакоинов!</p>
+        <p class="pause-max-bonus__status" data-max-bonus-status>Проверяем награду…</p>
+        ${hint}
+        <div class="pause-max-bonus__actions">
+          ${open}
+          <button class="game-button pause-max-bonus__claim" type="button" data-action="max-bonus-claim" disabled>Забрать 25 монет</button>
+          <button class="game-button pause-max-bonus__retry" type="button" data-action="max-bonus-retry" hidden>Повторить</button>
+        </div>
+      </aside>`;
   }
 
   setYandexPanel(mode: YandexPanelMode, detail = ''): void {
