@@ -63,15 +63,25 @@ WorldInstance.attackSequenced()
 
 ## Проверки
 
-Целевые наборы на этой ветке до слияния с новым `main`:
+До слияния с новым `main`:
 
 - AutoClicker: `autoclicker-admin`, `autoclicker-enforcement` (18), `autoclicker-temporary-ban` (9), `autoclicker-tracker` (8), `autoclicker-detector` (22), `autoclicker-flush` (7) — 68 тестов, успех.
 - Регрессия: combat, admin-action, admin-audit, admin panel, ban cache, migration-manifest, PvP game feel, database lifecycle — 84 теста, успех.
 - `join-capacity-reconnect` в изоляции — 3 теста, успех. В полном прогоне один тест упал по таймауту 5 с под нагрузкой.
+- `npm run test`: 30 файлов / 50 тестов не прошли, 498 файлов прошли, 13 пропущены. На актуальном `main` те же контрактные падения `ui-main-integration`, `player-main-integration`, `arrow-visual-cleanup`, `urgent-block-mesh`. Остальные падения полного прогона — таймауты, бюджеты производительности и отсутствие PIL в этой среде.
 
-`npm run test`: 30 файлов / 50 тестов не прошли, 498 файлов прошли, 13 пропущены. На актуальном `main` те же контрактные падения `ui-main-integration`, `player-main-integration`, `arrow-visual-cleanup`, `urgent-block-mesh`. Остальные падения полного прогона — таймауты, бюджеты производительности и отсутствие PIL в этой среде. `FC_TEST_DATABASE_URL` не задан, PostgreSQL integration не запускался.
+После слияния с `main` `2d1f9944`:
 
-После слияния с `main` `2d1f9944` нужны повторные typecheck и целевые тесты.
+- `npm run typecheck`, `npm run typecheck:server`, `npm run check:boundaries`, `npm run build:admin`, `npm run build:server` — успех.
+- Целевые AutoClicker + `item-descriptions`: 5 файлов, 50 тестов, успех.
+- Регрессия combat / admin-action / admin-audit / ban-cache / migration-manifest / PvP game feel / join-capacity-reconnect / database-lifecycle: 8 файлов, 82 теста, успех.
+- `autoclicker-detector` (22) и `autoclicker-flush` (7) — успех.
+- Admin panel: `admin-panel-behavior`, `admin-panel-ui`, `admin-ui-visual` — 6 тестов, успех.
+- `npm run test:server` одним процессом не запускался: полный набор не укладывается в лимит 180 с. 185 файлов прогнаны десятью отдельными пакетами. Итог: 5 файлов с ошибкой в пакетном прогоне.
+  - `import-schematic`, `fs-world-store` (2 теста), `tick-load-flight` — те же падения на `main` `2d1f9944`.
+  - `dimension-plugins` и `tick-latency` упали в пакете под нагрузкой и прошли в изоляции на этой ветке.
+- Повторный полный `npm run test` после слияния не запускался: один прогон занимает около 30 минут и превышает лимит 180 с.
+- `FC_TEST_DATABASE_URL` не задан, PostgreSQL integration пропущен.
 
 ## Ограничения
 
