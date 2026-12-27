@@ -328,6 +328,18 @@ export class AdminHttpServer {
       sendJson(res, 200, panel.incidents());
       return true;
     }
+    if (path === '/admin/api/autoclicker/incidents' && method === 'GET') {
+      this.requireSession(req);
+      sendJson(res, 200, panel.autoclickerIncidents());
+      return true;
+    }
+    if (path.startsWith('/admin/api/autoclicker/incidents/') && method === 'GET') {
+      this.requireSession(req);
+      const caseId = boundText(path.slice('/admin/api/autoclicker/incidents/'.length), 64);
+      if (!caseId) throw new HttpReply(400, 'invalid request');
+      sendJson(res, 200, panel.autoclickerIncident(caseId));
+      return true;
+    }
     if (path === '/admin/api/resources' && method === 'GET') {
       this.requireSession(req);
       sendJson(res, 200, panel.resources());

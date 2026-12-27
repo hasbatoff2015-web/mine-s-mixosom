@@ -576,6 +576,11 @@ export interface ClientActionMessage {
   readonly pitch?: number;
   readonly targetId?: string;
   readonly targetRenderTick?: number;
+  /**
+   * Untrusted client press timestamp (`performance.now()`). Optional telemetry
+   * for AutoClicker observation. Ignored by combat resolution.
+   */
+  readonly clientClickAtMs?: number;
   readonly renderTick?: number;
   readonly x?: number;
   readonly y?: number;
@@ -3095,6 +3100,14 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (raw.renderTick !== undefined && !finite(raw.renderTick)) {
         return { error: 'action.renderTick invalid' };
       }
+      // Invalid click telemetry is dropped. Combat must still accept the attack.
+      const clientClickAtMs = kind === 'attack'
+        && typeof raw.clientClickAtMs === 'number'
+        && Number.isFinite(raw.clientClickAtMs)
+        && raw.clientClickAtMs >= 0
+        && raw.clientClickAtMs <= 1e15
+        ? raw.clientClickAtMs
+        : undefined;
       return {
         type: 'action',
         actionSeq,
@@ -3111,6 +3124,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         ...(finite(raw.pitch) ? { pitch: clampNumber(raw.pitch, -Math.PI / 2, Math.PI / 2) } : {}),
         ...(targetId ? { targetId } : {}),
         ...(finite(raw.targetRenderTick) ? { targetRenderTick: raw.targetRenderTick } : {}),
+        ...(clientClickAtMs !== undefined ? { clientClickAtMs } : {}),
         ...(finite(raw.renderTick) ? { renderTick: raw.renderTick } : {}),
       };
     }

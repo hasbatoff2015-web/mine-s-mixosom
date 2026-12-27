@@ -91,6 +91,11 @@ export interface AttackAction extends SequencedAction {
   readonly targetId?: string;
   /** Server-tick timeline on which targetId was actually rendered. */
   readonly targetRenderTick?: number;
+  /**
+   * Untrusted client `performance.now()` at the physical press.
+   * Telemetry only: never used for damage, targeting, order, or movement.
+   */
+  readonly clientClickAtMs?: number;
 }
 
 export type CombatActionResultKind =

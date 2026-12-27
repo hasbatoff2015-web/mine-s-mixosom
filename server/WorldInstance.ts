@@ -45,6 +45,7 @@ import {
   type GoldenToolItemId,
 } from '../shared/playerLifecycle';
 import { pvpAllowed } from './config';
+import { AutoclickerStore, AutoclickerTracker } from './anticheat/autoclicker';
 import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld, relocateStandingPoseInsidePlayableWorld } from '../src/world/worldBorder';
 import { inputSeqAfterReconnect } from '../src/core/onlineSession';
 import {
@@ -903,6 +904,7 @@ export class WorldInstance {
   readonly gameplay: ServerGameplay;
   readonly netherGameplay: ServerGameplay;
   readonly database: Database;
+  readonly autoclicker: AutoclickerTracker;
   readonly adminIdentity: AdminIdentityPolicy;
   private readonly adminInspection: AdminInspectionService;
   private worldLock?: WorldDirectoryLock;
@@ -994,6 +996,12 @@ export class WorldInstance {
 
   constructor(readonly config: ServerConfig, options?: WorldInstanceOptions) {
     this.database = options?.database ?? createDatabase(config);
+    const autoclickerDeploymentId = config.database.enabled
+      ? config.database.deploymentId
+      : (this.database.deploymentId ?? 'memory');
+    this.autoclicker = new AutoclickerTracker(
+      new AutoclickerStore(this.database, autoclickerDeploymentId, config.serverMode, config.worldId),
+    );
     if (options?.nowMs) this.nowMs = options.nowMs;
     if (options?.random) this.random = options.random;
     this.adminIdentity = new AdminIdentityPolicy(config.adminIdentity);
@@ -1928,6 +1936,7 @@ export class WorldInstance {
     await this.acquireWorldLock();
     try {
       await this.database.start();
+      await this.autoclicker.load();
       await this.loadOrCreateWorld();
     } catch (error) {
       try {
@@ -2157,6 +2166,7 @@ export class WorldInstance {
     if (this.persistTimer) clearInterval(this.persistTimer);
     this.eventLoopDelay?.disable();
     this.eventLoopDelay = undefined;
+    this.autoclicker.beginShutdown();
     // A failed save must not skip these. The next process needs the directory,
     // and a configured pool must not stay open after shutdown.
     let failure: unknown;
@@ -2174,6 +2184,11 @@ export class WorldInstance {
     }
     try {
       await this.money.shutdown?.();
+    } catch (error) {
+      if (!failure) failure = error;
+    }
+    try {
+      await this.autoclicker.flush();
     } catch (error) {
       if (!failure) failure = error;
     }
@@ -4653,6 +4668,7 @@ export class WorldInstance {
       this.applyCombatLogoutDeath(player);
     }
     const ghost = reason === 'connection_lost' && !combatLogout;
+    this.autoclicker.disconnect(player.id, player.connectionId);
     player.connected = false;
     player.connectionLost = ghost;
     this.noteReconnectReservation(player.id);
@@ -5516,6 +5532,7 @@ export class WorldInstance {
     player: ServerPlayer,
     action: AttackAction,
   ): { status: 'pending' } | { status: 'resolved'; result: ActionResult } {
+    const receivedAtMonotonicMs = performance.now();
     if (this.duels.blocksCombatIntent(player.id, 'melee')) {
       return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'duel' } };
     }
@@ -5563,6 +5580,7 @@ export class WorldInstance {
     }
     const pending = this.capturePendingMeleeAttack(player, action);
     if ('ok' in pending) return { status: 'resolved', result: pending };
+    this.noteAutoclickerPvpAttempt(player, action, pending, receivedAtMonotonicMs);
     const pose = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
     if (pose) {
       const result = this.resolveSequencedAttack(player, pending, pose);
@@ -5607,6 +5625,44 @@ export class WorldInstance {
         combat: this.combatStatus(pending, 'stale', 'command_boundary_missing'),
       },
     };
+  }
+
+  /**
+   * Observe-only PvP click telemetry. Records a confirmed player target once
+   * per actionSeq, before hit resolution. Never changes combat outcomes.
+   */
+  private noteAutoclickerPvpAttempt(
+    player: ServerPlayer,
+    action: AttackAction,
+    pending: PendingMeleeAttack,
+    receivedAtMonotonicMs: number,
+  ): void {
+    if (!pvpAllowed(this.config.serverMode)) return;
+    if (!player.connected || player.survival.dead || player.gamemode === 'spectator') return;
+    if (pending.target?.kind !== 'player') return;
+    this.autoclicker.record({
+      playerId: player.id,
+      playerName: player.name,
+      serverMode: this.config.serverMode,
+      worldId: this.config.worldId,
+      connectionId: player.connectionId,
+      actionSeq: action.actionSeq,
+      commandSeq: action.commandSeq,
+      selectedSlot: action.selectedSlot,
+      ...(pending.heldItemId ? { heldItemId: pending.heldItemId } : {}),
+      ...(action.clientClickAtMs !== undefined ? { clientClickAtMs: action.clientClickAtMs } : {}),
+      receivedAtMonotonicMs,
+      receivedServerTick: pending.receivedServerTick,
+      targetId: pending.target.playerId,
+    });
+  }
+
+  adminAutoclickerIncidents() {
+    return this.autoclicker.listIncidents();
+  }
+
+  adminAutoclickerIncident(caseId: string) {
+    return this.autoclicker.getIncident(caseId);
   }
 
   /** Validate and freeze the server-owned target pose at packet receive time. */
