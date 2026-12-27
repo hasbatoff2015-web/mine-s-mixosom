@@ -37,6 +37,8 @@ describe('in-game pause overlay', () => {
     expect(worldSimulationActive('PAUSED')).toBe(false);
     expect(GAME).toContain('openingPauseMenuPausesSimulation()');
     expect(GAME).toContain('this.ui.showPause(');
+    expect(GAME).toContain('this.presentPauseMenu()');
+    expect(GAME).toContain('this.pauseMenuActions()');
     expect(GAME).toContain('this.resumeFromPause()');
     expect(GAME).toContain("this.screenBeforeSettings === 'pause'");
   });
@@ -78,6 +80,10 @@ describe('in-game pause overlay', () => {
     expect(pauseFn).not.toContain('eyebrow');
     expect(STYLE).not.toContain('.pause-window .menu-heading');
     expect(cssRule('.pause-actions')).toContain('padding: 22px;');
+    expect(GAME_UI).toContain('data-pause-max-bonus');
+    expect(GAME_UI).toContain('Бонус за подписку');
+    expect(cssRule('.pause-max-bonus')).toContain('border: 1px solid #8a7340;');
+    expect(STYLE).toContain('.pause-overlay .pause-max-bonus .game-button[hidden]');
   });
 
   it('uses a non-menu canvas stand-in for the pause QA fixture', () => {

@@ -5,6 +5,7 @@ import type {
   EconomyTransaction,
 } from '../services/economy';
 import type { DailyRewardPortResult } from './dailyReward';
+import type { OneTimeRewardClaimInput, OneTimeRewardClaimResult, OneTimeRewardStatus } from './oneTimeReward';
 
 /** Network or admin request. Distinct from an economic source id. */
 export interface EconomyCommandRequest {
@@ -68,6 +69,21 @@ export interface CurrencyPort {
     readonly claimDate: string;
     readonly series: readonly number[];
   }): Promise<DailyRewardPortResult>;
+  /**
+   * One-time campaign status for this player in the current economy scope.
+   * JSON is synchronous. PostgreSQL returns a promise.
+   */
+  getOneTimeRewardStatus(
+    playerId: string,
+    campaignId: string,
+  ): OneTimeRewardStatus | Promise<OneTimeRewardStatus>;
+  /**
+   * Credit `amount` once for `campaignId` and this player.
+   * A second call, including a concurrent one, must not mint again.
+   */
+  claimOneTimeReward(
+    input: OneTimeRewardClaimInput,
+  ): OneTimeRewardClaimResult | Promise<OneTimeRewardClaimResult>;
   transfer(
     fromPlayerId: string,
     toPlayerId: string,

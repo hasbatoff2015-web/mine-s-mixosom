@@ -281,7 +281,9 @@ import { isQuietWorldQueryEnabled, quietWorldRenderDistance } from '../debug/qui
 import { IdbWorldStore } from '../save/IdbWorldStore';
 import { WORLD_SCHEMA_VERSION, type DimensionPocket, type GameMode, type SerializedServerWorld, type SerializedWorldState, type WorldSummary } from '../save/types';
 import { SurvivalSystem, getArmorPoints, type DamageResult, type DamageSource } from '../survival';
-import { GameUI } from '../ui/GameUI';
+import { GameUI, type PauseActions, type SubscriptionBonusCardState } from '../ui/GameUI';
+import { configuredMaxChannelUrl } from '../ui/maxChannelUrl';
+import type { ServerSubscriptionBonusMessage } from '../../shared/protocol';
 import {
   loadClientSettings,
   saveClientSettings,
@@ -876,6 +878,9 @@ export class Game {
   private readonly debugTickOrder: boolean;
   private readonly kernelTrace: string[] = [];
   private screenBeforeSettings: 'main' | 'pause' = 'main';
+  private subscriptionBonusEpoch = 0;
+  private subscriptionBonusCard: SubscriptionBonusCardState = 'checking';
+  private subscriptionBonusTimer: ReturnType<typeof setTimeout> | undefined;
   private lastSavePromise: Promise<void> = Promise.resolve();
   private deathShown = false;
   private localPortalStartedAt?: number;
@@ -1790,6 +1795,9 @@ export class Game {
         return;
       case 'rewarded_tool':
         this.handleRewardedToolResult(message);
+        return;
+      case 'subscription_bonus':
+        this.handleSubscriptionBonusMessage(message);
         return;
       case 'player_state':
         this.applyOnlinePlayerState(session, message);
@@ -5116,7 +5124,13 @@ export class Game {
       resetOnlineMiningGate(session.online);
       this.sendOnlineIdle(session);
     } else void this.saveSession();
-    this.ui.showPause({
+    this.presentPauseMenu();
+  }
+
+  /** Shared pause actions for the first open and for returns from Settings or Wiki. */
+  private pauseMenuActions(): PauseActions {
+    const session = this.session;
+    return {
       resume: () => this.resumeFromPause(),
       settings: () => {
         this.screenBeforeSettings = 'pause';
@@ -5129,8 +5143,68 @@ export class Game {
           const loading = this.returnLocalToSpawn(this.session, false);
           if (!loading) this.resumeFromPause();
         },
-      } : {}),
-    });
+      } : {
+        subscriptionBonus: {
+          maxChannelUrl: configuredMaxChannelUrl(),
+          claim: () => this.claimSubscriptionBonus(),
+          retry: () => this.requestSubscriptionBonusStatus(),
+        },
+      }),
+    };
+  }
+
+  private presentPauseMenu(): void {
+    this.ui.showPause(this.pauseMenuActions());
+    if (this.session?.online) this.requestSubscriptionBonusStatus();
+  }
+
+  private requestSubscriptionBonusStatus(): void {
+    const online = this.session?.online;
+    if (!online) return;
+    this.subscriptionBonusEpoch += 1;
+    this.subscriptionBonusCard = 'checking';
+    this.ui.setSubscriptionBonusState('checking');
+    if (!online.client.send({ type: 'subscription_bonus', action: 'status' })) {
+      this.subscriptionBonusCard = 'error';
+      this.ui.setSubscriptionBonusState('error');
+      return;
+    }
+    this.armSubscriptionBonusTimeout();
+  }
+
+  private claimSubscriptionBonus(): void {
+    const online = this.session?.online;
+    if (!online) return;
+    this.subscriptionBonusCard = 'claiming';
+    this.ui.setSubscriptionBonusState('claiming');
+    if (!online.client.send({ type: 'subscription_bonus', action: 'claim' })) {
+      this.subscriptionBonusCard = 'error';
+      this.ui.setSubscriptionBonusState('error');
+      return;
+    }
+    this.armSubscriptionBonusTimeout();
+  }
+
+  private armSubscriptionBonusTimeout(): void {
+    if (this.subscriptionBonusTimer !== undefined) clearTimeout(this.subscriptionBonusTimer);
+    const epoch = this.subscriptionBonusEpoch;
+    this.subscriptionBonusTimer = setTimeout(() => {
+      if (epoch !== this.subscriptionBonusEpoch) return;
+      this.subscriptionBonusCard = 'error';
+      this.ui.setSubscriptionBonusState('error');
+    }, 8_000);
+  }
+
+  private handleSubscriptionBonusMessage(message: ServerSubscriptionBonusMessage): void {
+    if (this.subscriptionBonusTimer !== undefined) {
+      clearTimeout(this.subscriptionBonusTimer);
+      this.subscriptionBonusTimer = undefined;
+    }
+    if (!this.session?.online) return;
+    if (!message.result && this.subscriptionBonusCard === 'claiming') return;
+    const next = subscriptionBonusCardState(message);
+    this.subscriptionBonusCard = next;
+    this.ui.setSubscriptionBonusState(next);
   }
 
   private handlePointerUnlock(reason: PointerUnlockReason): void {
@@ -5363,11 +5437,7 @@ export class Game {
       this.applyRuntimeSettings(saved);
     }, () => this.ui.showControls(() => this.showSettings(), this.screenBeforeSettings === 'pause'), () => {
       if (this.screenBeforeSettings === 'pause' && this.session) {
-        this.ui.showPause({
-          resume: () => this.resumeFromPause(),
-          settings: () => this.showSettings(),
-          saveAndQuit: () => void this.saveAndQuit(),
-        });
+        this.presentPauseMenu();
       } else this.showMainMenu();
     }, () => this.ui.showWiki(() => this.showSettings(), this.screenBeforeSettings === 'pause'), this.screenBeforeSettings === 'pause');
   }
@@ -9187,4 +9257,14 @@ function yandexLinkMessage(status: string): string {
     default:
       return 'Не удалось подтвердить Яндекс ID.';
   }
+}
+
+function subscriptionBonusCardState(message: ServerSubscriptionBonusMessage): SubscriptionBonusCardState {
+  if (message.result === 'claimed' || message.result === 'already_claimed' || message.status === 'claimed') {
+    return 'claimed';
+  }
+  if (message.result === 'unavailable' || message.status === 'unavailable') return 'unavailable';
+  if (message.result === 'error') return 'error';
+  if (message.status === 'available') return 'available';
+  return 'error';
 }

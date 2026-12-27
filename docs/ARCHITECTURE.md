@@ -1,5 +1,11 @@
 # Архитектура
 
+## Бонус за подписку MAX · 2026-12-27
+
+Escape-пауза остаётся клиентским `GameUI.showPause`, не серверным GameMenu. `Game.presentPauseMenu()` собирает один набор `PauseActions` для первого открытия и для возврата из настроек или вики и не повторяет side effects `openPauseMenu()`. Карточка `.pause-max-bonus` рисуется только если сессия online. Клиент шлёт `subscription_bonus` с `status` или `claim` и не передаёт `playerId`, сумму или campaign. `WorldInstance.handleSubscriptionBonus` берёт игрока из текущего `ServerPlayer`. Сумма 250 и campaign `max-subscription-250-v1` задаёт сервер.
+
+Одноразовость держится на `CurrencyPort.claimOneTimeReward`. PostgreSQL пишет source `MAX_SUBSCRIPTION_BONUS` / `max-subscription-250-v1:<playerId>` через существующий unique source и `ON CONFLICT DO NOTHING`. Legacy JSON хранит постоянные маркеры в `economy/reward-claims.json` и пишет баланс, историю и маркер через journal `economy/pair-journal`. Повтор, в том числе параллельный, не создаёт второй credit. Scope совпадает с текущей экономикой: PostgreSQL — `deployment_id` + режим, JSON — plugin-data мира. Другой режим или мир может выдать награду снова. Ссылка канала — публичный `VITE_MAX_CHANNEL_URL`, только `https://max.ru` или `https://*.max.ru`.
+
 ## Жизненный цикл игрока · 2026-12-23
 
 Состояния не свалены в один enum. `connected`, `afk`, `connectionLost` и `PlayerRules.pvpDeadline` живут рядом. `connectedPlayers()` по-прежнему отдаёт только живые сокеты: online count, capacity, tick и входящие пакеты. `visiblePlayers()` добавляет connection-lost ghosts для welcome и `replicatePlayers`. Статус AFK/connectionLost едет в `remoteInfo`, полном `publicPose` и отдельном `player_presence`, потому что `poseColumns` уже занимает 31 бит маски. Полный snapshot передаёт оба boolean явно, включая `false`. Differential JSON и binary rows эти поля не несут: decoder снимает скопированный presence, чтобы movement snapshot не вернул старый `connectionLost`. Клиент кэширует последний presence по `playerId` и применяет его при создании `RemotePlayerView`. `player_presence.tick` отбрасывает более старое событие.

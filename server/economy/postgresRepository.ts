@@ -42,7 +42,10 @@ import {
   type EnsureAccountInput,
   type DailyRewardClaimInput,
   type DailyRewardClaimResult,
+  type OneTimeRewardClaimInput,
+  type OneTimeRewardClaimRecord,
 } from './types';
+import { oneTimeRewardSource } from './oneTimeReward';
 
 const INSERT_ACCOUNT_SQL = `INSERT INTO economy_accounts (
   deployment_id, economy_scope, player_id, balance, display_name
@@ -254,6 +257,41 @@ export class PostgresEconomyRepository implements EconomyRepository {
       balance: updated.balance,
       operationId,
       streakRestarted: streak.restarted,
+    };
+  }
+
+  /**
+   * Same unique source as other rewards. An existing campaign source is already
+   * claimed even when the caller now passes another amount.
+   */
+  async claimOneTimeReward(tx: Queryable, input: OneTimeRewardClaimInput): Promise<OneTimeRewardClaimRecord> {
+    const source = oneTimeRewardSource(input.campaignId, input.playerId);
+    const account = await this.lockAccount(tx, input.playerId, nameFor(input.playerId, input.displayName));
+    const existing = await this.findBySource(tx, source.type, source.id);
+    if (existing) return alreadyClaimedOneTime(account, existing);
+    const next = account.balance + input.amount;
+    if (next > ECONOMY_MAX_BALANCE) throw new EconomyLimitError();
+    const operationId = randomUUID();
+    const inserted = await this.insertOperation(tx, {
+      operationId,
+      kind: 'SOURCE',
+      actorId: null,
+      source,
+      requestId: null,
+      metadata: { campaignId: input.campaignId },
+    });
+    if (!inserted) {
+      const raced = await this.requireSource(tx, source);
+      return alreadyClaimedOneTime(await this.mustAccount(tx, input.playerId), raced);
+    }
+    const updated = await this.updateBalance(tx, input.playerId, next);
+    await this.insertLeg(tx, operationId, 0, input.playerId, input.amount, account.balance, input.reason, null);
+    return {
+      outcome: 'claimed',
+      playerId: input.playerId,
+      amount: input.amount,
+      balance: updated.balance,
+      operationId,
     };
   }
 
@@ -915,6 +953,21 @@ export class PostgresEconomyRepository implements EconomyRepository {
     const legs = await tx.query<LegRow>(READ_LEGS_SQL, [this.deploymentId, this.economyScope, row.operation_id]);
     return mapOperation(row, legs.rows.map(mapLeg));
   }
+}
+
+function alreadyClaimedOneTime(
+  account: EconomyAccount,
+  operation: EconomyOperationView,
+): OneTimeRewardClaimRecord {
+  const leg = operation.legs.find((entry) => entry.playerId === account.playerId && entry.delta > 0);
+  if (!leg) throw new EconomyValidationError('one-time reward source is missing its credit');
+  return {
+    outcome: 'already_claimed',
+    playerId: account.playerId,
+    amount: leg.delta,
+    balance: account.balance,
+    operationId: operation.operationId,
+  };
 }
 
 function alreadyClaimed(

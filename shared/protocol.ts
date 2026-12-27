@@ -401,6 +401,14 @@ export interface ClientRewardedToolMessage {
   readonly requestId: string;
 }
 
+export const SUBSCRIPTION_BONUS_ACTIONS = ['status', 'claim'] as const;
+export type SubscriptionBonusAction = (typeof SUBSCRIPTION_BONUS_ACTIONS)[number];
+
+export interface ClientSubscriptionBonusMessage {
+  readonly type: 'subscription_bonus';
+  readonly action: SubscriptionBonusAction;
+}
+
 export interface ClientAppearanceMessage {
   readonly type: 'appearance';
   readonly skinId: string;
@@ -983,7 +991,8 @@ export type ClientMessage =
   | ClientDirectMessageActionMessage
   | ClientEmoteMessage
   | ClientAuthLinkMessage
-  | ClientRewardedToolMessage;
+  | ClientRewardedToolMessage
+  | ClientSubscriptionBonusMessage;
 
 export const YANDEX_SYNC_STATES = ['linked', 'restored', 'unavailable', 'guest'] as const;
 export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
@@ -1096,6 +1105,20 @@ export interface ServerRewardedToolMessage {
   readonly ok: boolean;
   readonly reason?: string;
   readonly itemId?: string;
+}
+
+export const SUBSCRIPTION_BONUS_STATUSES = ['available', 'claimed', 'unavailable'] as const;
+export type SubscriptionBonusStatus = (typeof SUBSCRIPTION_BONUS_STATUSES)[number];
+
+export const SUBSCRIPTION_BONUS_RESULTS = ['claimed', 'already_claimed', 'unavailable', 'error'] as const;
+export type SubscriptionBonusResult = (typeof SUBSCRIPTION_BONUS_RESULTS)[number];
+
+export interface ServerSubscriptionBonusMessage {
+  readonly type: 'subscription_bonus';
+  readonly status: SubscriptionBonusStatus;
+  readonly result?: SubscriptionBonusResult;
+  readonly amount: number;
+  readonly balance?: number;
 }
 
 export interface ServerTickClock {
@@ -2189,7 +2212,8 @@ export type ServerMessage =
   | ServerAuthResultMessage
   | ServerPlayerPresenceMessage
   | ServerRewardedToolOfferMessage
-  | ServerRewardedToolMessage;
+  | ServerRewardedToolMessage
+  | ServerSubscriptionBonusMessage;
 
 export const CLIENT_MESSAGE_TYPES = [
   'join',
@@ -2224,6 +2248,7 @@ export const CLIENT_MESSAGE_TYPES = [
   'emote',
   'auth_link',
   'rewarded_tool',
+  'subscription_bonus',
 ] as const satisfies readonly ClientMessage['type'][];
 
 export const SERVER_MESSAGE_TYPES = [
@@ -2279,6 +2304,7 @@ export const SERVER_MESSAGE_TYPES = [
   'player_presence',
   'rewarded_tool_offer',
   'rewarded_tool',
+  'subscription_bonus',
 ] as const satisfies readonly ServerMessage['type'][];
 
 const INVENTORY_ACTIONS: readonly InventoryActionKind[] = [
@@ -3441,6 +3467,12 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       }
       return { type: 'rewarded_tool', action: raw.action, requestId: raw.requestId };
     }
+    case 'subscription_bonus': {
+      if (raw.action !== 'status' && raw.action !== 'claim') {
+        return { error: 'subscription_bonus.action invalid' };
+      }
+      return { type: 'subscription_bonus', action: raw.action };
+    }
     default:
       return { error: `unknown message type ${raw.type}` };
   }
@@ -3627,6 +3659,31 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
         ok: raw.ok,
         ...(typeof raw.reason === 'string' ? { reason: raw.reason.slice(0, 80) } : {}),
         ...(typeof raw.itemId === 'string' ? { itemId: raw.itemId.slice(0, 64) } : {}),
+      };
+    }
+    case 'subscription_bonus': {
+      if (raw.status !== 'available' && raw.status !== 'claimed' && raw.status !== 'unavailable') {
+        return { error: 'subscription_bonus.status invalid' };
+      }
+      if (typeof raw.amount !== 'number' || !Number.isInteger(raw.amount) || raw.amount < 1) {
+        return { error: 'subscription_bonus.amount invalid' };
+      }
+      if (raw.result !== undefined
+        && raw.result !== 'claimed'
+        && raw.result !== 'already_claimed'
+        && raw.result !== 'unavailable'
+        && raw.result !== 'error') {
+        return { error: 'subscription_bonus.result invalid' };
+      }
+      if (raw.balance !== undefined && (typeof raw.balance !== 'number' || !Number.isInteger(raw.balance) || raw.balance < 0)) {
+        return { error: 'subscription_bonus.balance invalid' };
+      }
+      return {
+        type: 'subscription_bonus',
+        status: raw.status,
+        amount: raw.amount,
+        ...(raw.result !== undefined ? { result: raw.result } : {}),
+        ...(raw.balance !== undefined ? { balance: raw.balance } : {}),
       };
     }
     case 'pvp_timer': {

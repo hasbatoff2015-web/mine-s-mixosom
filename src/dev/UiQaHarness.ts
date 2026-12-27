@@ -767,7 +767,13 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
         resume: () => undefined,
         settings: openSettings,
         saveAndQuit: () => undefined,
+        subscriptionBonus: {
+          maxChannelUrl: null,
+          claim: () => undefined,
+          retry: () => undefined,
+        },
       });
+      ui.setSubscriptionBonusState('available');
     };
     const openSettings = (): void => {
       ui.showSettings(() => undefined, () => ui.showControls(openSettings, true), openPause, () => ui.showWiki(openSettings, true), true);

@@ -234,6 +234,13 @@ import { BuyerService, type BuyerRecord } from './services/buyer';
 import { EconomyService, formatMegacoinAmount, formatMegacoins } from './services/economy';
 import { createGameplayEconomy } from './economy/createGameplayEconomy';
 import { isPromise } from './economy/currencyPort';
+import {
+  MAX_SUBSCRIPTION_CAMPAIGN_ID,
+  MAX_SUBSCRIPTION_REASON,
+  MAX_SUBSCRIPTION_REWARD_AMOUNT,
+} from '../shared/maxSubscriptionBonus';
+import type { OneTimeRewardClaimResult } from './economy/oneTimeReward';
+import type { SubscriptionBonusAction, SubscriptionBonusResult, SubscriptionBonusStatus } from '../shared/protocol';
 import { clientMoneyRequest } from './economy/moneyRequest';
 import type { ItemDurability } from './settlements/durability';
 import { BlockRewardBarrier } from './settlements/blockRewardBarrier';
@@ -10734,6 +10741,64 @@ export class WorldInstance {
         itemId: pending.itemId,
       });
     }
+  }
+
+  handleSubscriptionBonus(player: ServerPlayer, action: SubscriptionBonusAction): void {
+    if (!player.connected) return;
+    const reply = (
+      status: SubscriptionBonusStatus,
+      result?: SubscriptionBonusResult,
+      balance?: number,
+    ): void => {
+      this.sendTo(player, {
+        type: 'subscription_bonus',
+        status,
+        amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
+        ...(result ? { result } : {}),
+        ...(balance !== undefined ? { balance } : {}),
+      });
+    };
+    if (action === 'status') {
+      const status = this.money.getOneTimeRewardStatus(player.id, MAX_SUBSCRIPTION_CAMPAIGN_ID);
+      if (isPromise(status)) {
+        void status.then(
+          (value) => {
+            if (player.connected) reply(value);
+          },
+          () => {
+            if (player.connected) reply('unavailable', 'error');
+          },
+        );
+        return;
+      }
+      reply(status);
+      return;
+    }
+    this.notePlayerActivity(player);
+    const claimed = this.money.claimOneTimeReward({
+      playerId: player.id,
+      campaignId: MAX_SUBSCRIPTION_CAMPAIGN_ID,
+      amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
+      reason: MAX_SUBSCRIPTION_REASON,
+      displayName: player.name,
+    });
+    const finish = (result: OneTimeRewardClaimResult): void => {
+      if (!player.connected) return;
+      if (!result.ok) {
+        if (result.reason === 'balance_limit') reply('available', 'error');
+        else if (result.reason === 'rejected') reply('unavailable', 'error');
+        else reply('unavailable', 'unavailable');
+        return;
+      }
+      reply('claimed', result.outcome, result.balance);
+    };
+    if (isPromise(claimed)) {
+      void claimed.then(finish, () => {
+        if (player.connected) reply('unavailable', 'error');
+      });
+      return;
+    }
+    finish(claimed);
   }
 
   handleRewardedTool(
