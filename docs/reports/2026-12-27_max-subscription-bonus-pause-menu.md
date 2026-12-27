@@ -6,16 +6,19 @@
 
 ## Result
 
-Карточка показывается только в online pause. Кнопки «Открыть MAX» и «Забрать 250 монет» разделены. Сервер сам берёт `playerId` из текущей сессии и платит campaign `max-subscription-250-v1` один раз в текущем экономическом scope. Реальный URL канала в репозитории отсутствует, поэтому `VITE_MAX_CHANNEL_URL` оставлен незаданным.
+Карточка показывается только в online pause. Кнопки «Открыть MAX» и «Забрать 250 монет» разделены. Сервер сам берёт `playerId` из текущей сессии и платит campaign `max-subscription-250-v1` один раз в текущем экономическом scope. Каждый запрос несёт UUID `requestId`, сервер возвращает тот же идентификатор. Канал открывается по `https://max.ru/channel_megacraft`.
 
 ## Implemented
 
 - Карточка `.pause-max-bonus` внутри `.pause-window`, после `.pause-actions`.
 - Общий `presentPauseMenu()` / `pauseMenuActions()` для первого открытия и возврата из настроек или вики.
-- Протокол `subscription_bonus` со status/claim и серверным ответом.
+- Протокол `subscription_bonus` со status/claim, обязательным `requestId` и серверным ответом.
+- Клиент применяет только ответ текущего `requestId`; timeout и dispose сбрасывают ожидающий запрос.
+- После async-начисления сервер отвечает только на исходный `connectionId`.
 - `CurrencyPort.getOneTimeRewardStatus` и `claimOneTimeReward` для PostgreSQL и legacy JSON.
 - Постоянные JSON-маркеры `economy/reward-claims.json` и journal recovery.
 - Публичная проверка `VITE_MAX_CHANNEL_URL`: только HTTPS `max.ru` / `*.max.ru`.
+- `.env.production` и `.env.development` задают `https://max.ru/channel_megacraft`.
 
 ## Changed files
 
@@ -61,7 +64,19 @@
 
 ## Tests
 
-Финальный прогон recovery-сессии, 2026-12-27:
+Прогон после корреляции `requestId` и официального URL, 2026-12-27:
+
+- `npm run typecheck` — PASS
+- `npm run typecheck:client` — PASS
+- `npm run typecheck:server` — PASS
+- `tests/max-subscription-bonus.test.ts`, `tests/subscription-bonus-correlation.test.ts`, `tests/pause-max-bonus-ui.test.ts`, `tests/pause-overlay.test.ts` — PASS
+- `tests/server/subscription-bonus-world.test.ts` — 5/5 PASS, включая echo `requestId`, stale connection и payout после disconnect
+- `tests/server/one-time-reward-json.test.ts`, `tests/server/money-request-boundary.test.ts` — PASS
+- PostgreSQL integration — 5/5 PASS
+- `npm run build` — PASS; production bundle содержит `https://max.ru/channel_megacraft`
+- Production preview `?qaUi=pause`: кнопка «Открыть MAX» активна, `href` официальный, Settings/Wiki Back сохраняют ссылку
+
+Предыдущий прогон recovery-сессии:
 
 - `npm run typecheck` — PASS
 - `npm run typecheck:client` — PASS
@@ -81,7 +96,7 @@
 - Локальный Anarchy: вход, Escape, карточка `available`, claim, статус «Бонус получен! 250 Мегакоинов уже начислены.», повторное открытие остаётся `claimed`. Settings → Back и Wiki → Back карточку сохраняют.
 - JSON-экономика локального мира: баланс `100 → 350`, одна транзакция `MAX_SUBSCRIPTION_BONUS` на 250, один маркер в `reward-claims.json`.
 - `/balance` в чате в этом прогоне не подтверждён: клавиша `T` открыла инвентарь. Сумма сверена по серверным файлам экономики.
-- Реальный переход в MAX не проверялся: `VITE_MAX_CHANNEL_URL` не задан, карточка показывает «Канал недоступен».
+- Кнопка «Открыть MAX» ведёт на `https://max.ru/channel_megacraft` с `target="_blank"` и `rel="noopener noreferrer"`. Подписка по-прежнему не проверяется.
 
 ## Performance
 
@@ -90,17 +105,15 @@
 ## Known issues
 
 - Факт подписки и факт открытия канала не проверяются.
-- Без `VITE_MAX_CHANNEL_URL` кнопка канала недоступна.
+- Если `VITE_MAX_CHANNEL_URL` снять или задать неверно, кнопка канала снова станет недоступной.
 - Полный `npm test` на этой машине ранее завершился с чужими падениями, не связанными с новыми файлами акции.
 
 ## Deferred
 
-- Реальный адрес канала MAX.
 - Проверка на DEV после разрешения на выкладку.
 
 ## Next work
 
-- Задать production `VITE_MAX_CHANNEL_URL`.
 - Ручной QA на DEV.
 
 ## Git

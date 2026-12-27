@@ -281,9 +281,13 @@ import { isQuietWorldQueryEnabled, quietWorldRenderDistance } from '../debug/qui
 import { IdbWorldStore } from '../save/IdbWorldStore';
 import { WORLD_SCHEMA_VERSION, type DimensionPocket, type GameMode, type SerializedServerWorld, type SerializedWorldState, type WorldSummary } from '../save/types';
 import { SurvivalSystem, getArmorPoints, type DamageResult, type DamageSource } from '../survival';
-import { GameUI, type PauseActions, type SubscriptionBonusCardState } from '../ui/GameUI';
+import { GameUI, type PauseActions } from '../ui/GameUI';
 import { configuredMaxChannelUrl } from '../ui/maxChannelUrl';
 import type { ServerSubscriptionBonusMessage } from '../../shared/protocol';
+import {
+  SUBSCRIPTION_BONUS_TIMEOUT_MS,
+  SubscriptionBonusClientSession,
+} from './subscriptionBonusClient';
 import {
   loadClientSettings,
   saveClientSettings,
@@ -878,8 +882,7 @@ export class Game {
   private readonly debugTickOrder: boolean;
   private readonly kernelTrace: string[] = [];
   private screenBeforeSettings: 'main' | 'pause' = 'main';
-  private subscriptionBonusEpoch = 0;
-  private subscriptionBonusCard: SubscriptionBonusCardState = 'checking';
+  private readonly subscriptionBonus = new SubscriptionBonusClientSession();
   private subscriptionBonusTimer: ReturnType<typeof setTimeout> | undefined;
   private lastSavePromise: Promise<void> = Promise.resolve();
   private deathShown = false;
@@ -5159,52 +5162,52 @@ export class Game {
   }
 
   private requestSubscriptionBonusStatus(): void {
-    const online = this.session?.online;
-    if (!online) return;
-    this.subscriptionBonusEpoch += 1;
-    this.subscriptionBonusCard = 'checking';
-    this.ui.setSubscriptionBonusState('checking');
-    if (!online.client.send({ type: 'subscription_bonus', action: 'status' })) {
-      this.subscriptionBonusCard = 'error';
-      this.ui.setSubscriptionBonusState('error');
-      return;
-    }
-    this.armSubscriptionBonusTimeout();
+    this.sendSubscriptionBonusRequest('status');
   }
 
   private claimSubscriptionBonus(): void {
-    const online = this.session?.online;
-    if (!online) return;
-    this.subscriptionBonusCard = 'claiming';
-    this.ui.setSubscriptionBonusState('claiming');
-    if (!online.client.send({ type: 'subscription_bonus', action: 'claim' })) {
-      this.subscriptionBonusCard = 'error';
-      this.ui.setSubscriptionBonusState('error');
-      return;
-    }
-    this.armSubscriptionBonusTimeout();
+    this.sendSubscriptionBonusRequest('claim');
   }
 
-  private armSubscriptionBonusTimeout(): void {
-    if (this.subscriptionBonusTimer !== undefined) clearTimeout(this.subscriptionBonusTimer);
-    const epoch = this.subscriptionBonusEpoch;
+  private sendSubscriptionBonusRequest(action: 'status' | 'claim'): void {
+    const online = this.session?.online;
+    if (!online) return;
+    const requestId = this.subscriptionBonus.begin(action);
+    this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
+    if (!online.client.send({ type: 'subscription_bonus', action, requestId })) {
+      this.clearSubscriptionBonusTimeout();
+      this.subscriptionBonus.failSend();
+      this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
+      return;
+    }
+    this.armSubscriptionBonusTimeout(requestId);
+  }
+
+  private armSubscriptionBonusTimeout(requestId: string): void {
+    this.clearSubscriptionBonusTimeout();
     this.subscriptionBonusTimer = setTimeout(() => {
-      if (epoch !== this.subscriptionBonusEpoch) return;
-      this.subscriptionBonusCard = 'error';
-      this.ui.setSubscriptionBonusState('error');
-    }, 8_000);
+      this.subscriptionBonusTimer = undefined;
+      if (!this.subscriptionBonus.timeout(requestId)) return;
+      this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
+    }, SUBSCRIPTION_BONUS_TIMEOUT_MS);
+  }
+
+  private clearSubscriptionBonusTimeout(): void {
+    if (this.subscriptionBonusTimer === undefined) return;
+    clearTimeout(this.subscriptionBonusTimer);
+    this.subscriptionBonusTimer = undefined;
+  }
+
+  private resetSubscriptionBonusSession(): void {
+    this.clearSubscriptionBonusTimeout();
+    this.subscriptionBonus.dispose();
   }
 
   private handleSubscriptionBonusMessage(message: ServerSubscriptionBonusMessage): void {
-    if (this.subscriptionBonusTimer !== undefined) {
-      clearTimeout(this.subscriptionBonusTimer);
-      this.subscriptionBonusTimer = undefined;
-    }
     if (!this.session?.online) return;
-    if (!message.result && this.subscriptionBonusCard === 'claiming') return;
-    const next = subscriptionBonusCardState(message);
-    this.subscriptionBonusCard = next;
-    this.ui.setSubscriptionBonusState(next);
+    if (!this.subscriptionBonus.accept(message)) return;
+    this.clearSubscriptionBonusTimeout();
+    this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
   }
 
   private handlePointerUnlock(reason: PointerUnlockReason): void {
@@ -8444,6 +8447,7 @@ export class Game {
   }
 
   private disposeSession(): void {
+    this.resetSubscriptionBonusSession();
     this.audio.stopWaterLoop();
     this.meleeClicks.clear();
     this.attackFeedback.reset();
@@ -9260,12 +9264,3 @@ function yandexLinkMessage(status: string): string {
   }
 }
 
-function subscriptionBonusCardState(message: ServerSubscriptionBonusMessage): SubscriptionBonusCardState {
-  if (message.result === 'claimed' || message.result === 'already_claimed' || message.status === 'claimed') {
-    return 'claimed';
-  }
-  if (message.result === 'unavailable' || message.status === 'unavailable') return 'unavailable';
-  if (message.result === 'error') return 'error';
-  if (message.status === 'available') return 'available';
-  return 'error';
-}

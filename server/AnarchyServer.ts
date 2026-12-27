@@ -874,7 +874,7 @@ export class AnarchyServer {
         this.world.handleRewardedTool(player, message.action, message.requestId);
         return;
       case 'subscription_bonus':
-        this.world.handleSubscriptionBonus(player, message.action);
+        this.world.handleSubscriptionBonus(player, message.action, message.requestId);
         return;
     }
   }

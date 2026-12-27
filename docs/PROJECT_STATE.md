@@ -2,7 +2,7 @@
 
 ## Бонус за подписку MAX · 2026-12-27
 
-В online Escape-паузе под основными действиями появилась карточка «Бонус за подписку». Игрок может открыть канал MAX и отдельно забрать 250 Мегакоинов один раз на серверный `playerId` внутри текущего экономического scope. Подписка и переход по ссылке не проверяются. Начисление идёт через `CurrencyPort.claimOneTimeReward` на PostgreSQL и legacy JSON. Публичная ссылка берётся только из `VITE_MAX_CHANNEL_URL`; без HTTPS-адреса на `max.ru` клиент не выдумывает URL. [Отчёт](reports/2026-12-27_max-subscription-bonus-pause-menu.md).
+В online Escape-паузе под основными действиями появилась карточка «Бонус за подписку». Игрок может открыть канал MAX и отдельно забрать 250 Мегакоинов один раз на серверный `playerId` внутри текущего экономического scope. Подписка и переход по ссылке не проверяются. Начисление идёт через `CurrencyPort.claimOneTimeReward` на PostgreSQL и legacy JSON. Каждый `subscription_bonus` несёт свой `requestId`; клиент применяет только ответ текущего запроса. Публичная ссылка — `VITE_MAX_CHANNEL_URL=https://max.ru/channel_megacraft`. [Отчёт](reports/2026-12-27_max-subscription-bonus-pause-menu.md).
 
 ## Описания неочевидных предметов · 2026-12-27
 

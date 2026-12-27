@@ -41,7 +41,7 @@ describe('pause MAX subscription bonus card', () => {
       settings: () => undefined,
       saveAndQuit: () => undefined,
       subscriptionBonus: {
-        maxChannelUrl: 'https://max.ru/megacraft',
+        maxChannelUrl: 'https://max.ru/channel_megacraft',
         claim,
         retry,
       },
@@ -55,7 +55,9 @@ describe('pause MAX subscription bonus card', () => {
     expect(card.textContent).toContain('+250');
     const open = card.querySelector<HTMLAnchorElement>('[data-max-bonus-open]')!;
     expect(open.tagName).toBe('A');
-    expect(open.getAttribute('href')).toBe('https://max.ru/megacraft');
+    expect(open.getAttribute('href')).toBe('https://max.ru/channel_megacraft');
+    expect(open.hasAttribute('disabled')).toBe(false);
+    expect(open.textContent).toBe('Открыть MAX');
     expect(open.getAttribute('target')).toBe('_blank');
     expect(open.getAttribute('rel')).toBe('noopener noreferrer');
     const claimButton = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-claim"]')!;
@@ -105,7 +107,7 @@ describe('pause MAX subscription bonus card', () => {
     const mounted = mountUi();
     ui = mounted.ui;
     const bonus = {
-      maxChannelUrl: 'https://max.ru/megacraft',
+      maxChannelUrl: 'https://max.ru/channel_megacraft',
       claim: () => undefined,
       retry: () => undefined,
     };

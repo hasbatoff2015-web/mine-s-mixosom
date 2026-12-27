@@ -407,6 +407,7 @@ export type SubscriptionBonusAction = (typeof SUBSCRIPTION_BONUS_ACTIONS)[number
 export interface ClientSubscriptionBonusMessage {
   readonly type: 'subscription_bonus';
   readonly action: SubscriptionBonusAction;
+  readonly requestId: string;
 }
 
 export interface ClientAppearanceMessage {
@@ -1120,6 +1121,7 @@ export type SubscriptionBonusResult = (typeof SUBSCRIPTION_BONUS_RESULTS)[number
 
 export interface ServerSubscriptionBonusMessage {
   readonly type: 'subscription_bonus';
+  readonly requestId: string;
   readonly status: SubscriptionBonusStatus;
   readonly result?: SubscriptionBonusResult;
   readonly amount: number;
@@ -2325,6 +2327,14 @@ const MUTATING_INVENTORY_ACTIONS = new Set<InventoryActionKind>([
 ]);
 
 const INVENTORY_REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SUBSCRIPTION_BONUS_REQUEST_ID = INVENTORY_REQUEST_ID;
+
+function parseSubscriptionBonusRequestId(value: unknown): string | { readonly error: string } {
+  if (typeof value !== 'string' || !SUBSCRIPTION_BONUS_REQUEST_ID.test(value)) {
+    return { error: 'subscription_bonus.requestId invalid' };
+  }
+  return value.toLowerCase();
+}
 
 function parseInventoryRequestId(value: unknown): string | { readonly error: string } | undefined {
   if (value === undefined) return undefined;
@@ -3485,7 +3495,9 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (raw.action !== 'status' && raw.action !== 'claim') {
         return { error: 'subscription_bonus.action invalid' };
       }
-      return { type: 'subscription_bonus', action: raw.action };
+      const requestId = parseSubscriptionBonusRequestId(raw.requestId);
+      if (typeof requestId !== 'string') return requestId;
+      return { type: 'subscription_bonus', action: raw.action, requestId };
     }
     default:
       return { error: `unknown message type ${raw.type}` };
@@ -3676,6 +3688,8 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
       };
     }
     case 'subscription_bonus': {
+      const requestId = parseSubscriptionBonusRequestId(raw.requestId);
+      if (typeof requestId !== 'string') return requestId;
       if (raw.status !== 'available' && raw.status !== 'claimed' && raw.status !== 'unavailable') {
         return { error: 'subscription_bonus.status invalid' };
       }
@@ -3694,6 +3708,7 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
       }
       return {
         type: 'subscription_bonus',
+        requestId,
         status: raw.status,
         amount: raw.amount,
         ...(raw.result !== undefined ? { result: raw.result } : {}),

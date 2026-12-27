@@ -34,8 +34,12 @@ class MemorySink {
 function bonusMessages(sink: MemorySink) {
   return sink.payloads.filter((payload) => (
     payload !== null && typeof payload === 'object' && (payload as { type?: string }).type === 'subscription_bonus'
-  )) as Array<{ type: 'subscription_bonus'; status: string; result?: string; amount: number; balance?: number }>;
+  )) as Array<{ type: 'subscription_bonus'; requestId: string; status: string; result?: string; amount: number; balance?: number }>;
 }
+
+const STATUS_ID = '11111111-1111-4111-8111-111111111111';
+const CLAIM_ID = '22222222-2222-4222-8222-222222222222';
+const RELAY_ID = '33333333-3333-4333-8333-333333333333';
 
 describe('world subscription bonus authority', () => {
   const dirs: string[] = [];
@@ -63,22 +67,32 @@ describe('world subscription bonus authority', () => {
     const parsed = parseClientMessage({
       type: 'subscription_bonus',
       action: 'claim',
+      requestId: CLAIM_ID,
       playerId: 'someone-else',
       amount: 5000,
       campaignId: 'other',
     });
-    expect(parsed).toEqual({ type: 'subscription_bonus', action: 'claim' });
-    world.handleSubscriptionBonus(player, 'status');
-    expect(bonusMessages(sink).at(-1)).toMatchObject({ status: 'available', amount: MAX_SUBSCRIPTION_REWARD_AMOUNT });
-    world.handleSubscriptionBonus(player, 'claim');
-    expect(bonusMessages(sink).at(-1)).toMatchObject({ status: 'claimed', result: 'claimed', amount: 250 });
+    expect(parsed).toEqual({ type: 'subscription_bonus', action: 'claim', requestId: CLAIM_ID });
+    world.handleSubscriptionBonus(player, 'status', STATUS_ID);
+    expect(bonusMessages(sink).at(-1)).toMatchObject({
+      requestId: STATUS_ID,
+      status: 'available',
+      amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
+    });
+    world.handleSubscriptionBonus(player, 'claim', CLAIM_ID);
+    expect(bonusMessages(sink).at(-1)).toMatchObject({
+      requestId: CLAIM_ID,
+      status: 'claimed',
+      result: 'claimed',
+      amount: 250,
+    });
     expect(world.money.getBalance(player.id)).toBe(ECONOMY_INITIAL_BALANCE + 250);
     expect(world.money.getOneTimeRewardStatus('someone-else', 'max-subscription-250-v1')).toBe('available');
   });
 
   it('returns already_claimed after relog on a new world instance', async () => {
     const first = await boot();
-    first.world.handleSubscriptionBonus(first.player, 'claim');
+    first.world.handleSubscriptionBonus(first.player, 'claim', CLAIM_ID);
     const token = first.player.sessionToken;
     await first.world.stop();
     worlds.splice(worlds.indexOf(first.world), 1);
@@ -89,13 +103,67 @@ describe('world subscription bonus authority', () => {
     const sink = new MemorySink();
     const joined = world.join({ name: 'BonusA', sink, sessionToken: token });
     if ('error' in joined) throw new Error(joined.error);
-    world.handleSubscriptionBonus(joined.player, 'status');
-    expect(bonusMessages(sink).at(-1)).toMatchObject({ status: 'claimed' });
-    world.handleSubscriptionBonus(joined.player, 'claim');
-    expect(bonusMessages(sink).at(-1)).toMatchObject({ result: 'already_claimed' });
+    world.handleSubscriptionBonus(joined.player, 'status', STATUS_ID);
+    expect(bonusMessages(sink).at(-1)).toMatchObject({ requestId: STATUS_ID, status: 'claimed' });
+    world.handleSubscriptionBonus(joined.player, 'claim', RELAY_ID);
+    expect(bonusMessages(sink).at(-1)).toMatchObject({ requestId: RELAY_ID, result: 'already_claimed' });
     expect(world.money.getBalance(joined.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 250);
     expect(world.money.getTransactionHistory(joined.player.id)).toEqual(
       expect.arrayContaining([expect.objectContaining({ reason: MAX_SUBSCRIPTION_REASON, amount: 250 })]),
     );
+  });
+
+  it('echoes the client requestId on the server reply', async () => {
+    const { world, player, sink } = await boot();
+    world.handleSubscriptionBonus(player, 'status', STATUS_ID);
+    expect(bonusMessages(sink).at(-1)?.requestId).toBe(STATUS_ID);
+    world.handleSubscriptionBonus(player, 'claim', CLAIM_ID);
+    expect(bonusMessages(sink).at(-1)?.requestId).toBe(CLAIM_ID);
+  });
+
+  it('does not deliver a stale async reply to a replacement connection', async () => {
+    const { world, player, sink } = await boot();
+    const original = world.money.claimOneTimeReward.bind(world.money);
+    world.money.claimOneTimeReward = (input) => new Promise((resolve, reject) => {
+      setTimeout(() => {
+        Promise.resolve(original(input)).then(resolve, reject);
+      }, 40);
+    });
+    const token = player.sessionToken;
+    const firstConnection = player.connectionId;
+    world.handleSubscriptionBonus(player, 'claim', CLAIM_ID);
+    world.disconnect(player.id, true, firstConnection);
+    const nextSink = new MemorySink();
+    const joined = world.join({ name: 'BonusA', sink: nextSink, sessionToken: token });
+    if ('error' in joined) throw new Error(joined.error);
+    expect(joined.player.connectionId).not.toBe(firstConnection);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(bonusMessages(sink).some((message) => message.requestId === CLAIM_ID)).toBe(false);
+    expect(bonusMessages(nextSink).some((message) => message.requestId === CLAIM_ID)).toBe(false);
+    expect(world.money.getBalance(joined.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    world.handleSubscriptionBonus(joined.player, 'status', STATUS_ID);
+    expect(bonusMessages(nextSink).at(-1)).toMatchObject({ requestId: STATUS_ID, status: 'claimed' });
+  });
+
+  it('keeps a successful payout after disconnect during the claim', async () => {
+    const { world, player } = await boot();
+    const original = world.money.claimOneTimeReward.bind(world.money);
+    world.money.claimOneTimeReward = (input) => new Promise((resolve, reject) => {
+      setTimeout(() => {
+        Promise.resolve(original(input)).then(resolve, reject);
+      }, 40);
+    });
+    const token = player.sessionToken;
+    world.handleSubscriptionBonus(player, 'claim', CLAIM_ID);
+    world.disconnect(player.id, true, player.connectionId);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(world.money.getBalance(player.id)).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    world.money.claimOneTimeReward = original;
+    const sink = new MemorySink();
+    const joined = world.join({ name: 'BonusA', sink, sessionToken: token });
+    if ('error' in joined) throw new Error(joined.error);
+    world.handleSubscriptionBonus(joined.player, 'claim', RELAY_ID);
+    expect(bonusMessages(sink).at(-1)).toMatchObject({ requestId: RELAY_ID, result: 'already_claimed' });
+    expect(world.money.getBalance(joined.player.id)).toBe(ECONOMY_INITIAL_BALANCE + 250);
   });
 });

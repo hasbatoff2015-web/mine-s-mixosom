@@ -10799,15 +10799,23 @@ export class WorldInstance {
     }
   }
 
-  handleSubscriptionBonus(player: ServerPlayer, action: SubscriptionBonusAction): void {
+  handleSubscriptionBonus(
+    player: ServerPlayer,
+    action: SubscriptionBonusAction,
+    requestId: string,
+  ): void {
     if (!player.connected) return;
+    const connectionId = player.connectionId;
+    const live = (): boolean => player.connected && player.connectionId === connectionId;
     const reply = (
       status: SubscriptionBonusStatus,
       result?: SubscriptionBonusResult,
       balance?: number,
     ): void => {
+      if (!live()) return;
       this.sendTo(player, {
         type: 'subscription_bonus',
+        requestId,
         status,
         amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
         ...(result ? { result } : {}),
@@ -10819,10 +10827,10 @@ export class WorldInstance {
       if (isPromise(status)) {
         void status.then(
           (value) => {
-            if (player.connected) reply(value);
+            if (live()) reply(value);
           },
           () => {
-            if (player.connected) reply('unavailable', 'error');
+            if (live()) reply('unavailable', 'error');
           },
         );
         return;
@@ -10839,8 +10847,8 @@ export class WorldInstance {
       displayName: player.name,
     });
     const finish = (result: OneTimeRewardClaimResult): void => {
-      if (!player.connected) return;
       if (!result.ok) {
+        if (!live()) return;
         if (result.reason === 'balance_limit') reply('available', 'error');
         else if (result.reason === 'rejected') reply('unavailable', 'error');
         else reply('unavailable', 'unavailable');
@@ -10850,7 +10858,7 @@ export class WorldInstance {
     };
     if (isPromise(claimed)) {
       void claimed.then(finish, () => {
-        if (player.connected) reply('unavailable', 'error');
+        if (live()) reply('unavailable', 'error');
       });
       return;
     }

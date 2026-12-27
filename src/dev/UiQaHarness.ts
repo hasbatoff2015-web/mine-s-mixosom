@@ -1,6 +1,7 @@
 import { createItemStack, Inventory } from '../inventory';
 import type { WorldSummary } from '../save/types';
 import { GameUI } from '../ui/GameUI';
+import { configuredMaxChannelUrl } from '../ui/maxChannelUrl';
 import type { ClientClanActionMessage, ClientDirectMessageActionMessage, ClientMenuActionMessage, ServerClanMessage, ServerMenuMessage, ServerTradeMessage } from '../../shared/protocol';
 import { normalizeDirectMessageText } from '../../shared/directMessages';
 import { HOME_MAX_DEFAULT } from '../../shared/homes';
@@ -768,7 +769,7 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
         settings: openSettings,
         saveAndQuit: () => undefined,
         subscriptionBonus: {
-          maxChannelUrl: null,
+          maxChannelUrl: configuredMaxChannelUrl(),
           claim: () => undefined,
           retry: () => undefined,
         },

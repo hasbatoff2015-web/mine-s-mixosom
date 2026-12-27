@@ -5,7 +5,7 @@
 - [x] Встроить карточку акции в существующее Escape pause menu, не меняя основные действия.
 - [x] Начислять 250 Мегакоинов один раз через авторитетную экономику PostgreSQL и legacy JSON.
 - [x] Не проверять подписку MAX и не подключать MAX Bot / MAX API.
-- [ ] Задать реальный `VITE_MAX_CHANNEL_URL` перед production-сборкой.
+- [x] Задать реальный `VITE_MAX_CHANNEL_URL=https://max.ru/channel_megacraft` для production и local dev.
 - [ ] Провести ручной QA на DEV после разрешения на выкладку.
 
 ## AutoClicker Tracker · 2026-12-27
