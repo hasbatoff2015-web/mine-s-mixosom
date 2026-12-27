@@ -122,11 +122,11 @@ describe.skipIf(databaseUrl === '')('autoclicker temporary ban postgres integrat
     }
   }, 30_000);
 
-  it('applies migration 0014 and keeps concurrent episode writes idempotent', async () => {
+  it('applies migration 0015 and keeps concurrent episode writes idempotent', async () => {
     const schema = await makeSchema();
     const database = open(schema);
     await database.start();
-    expect(database.appliedMigrations).toContain('0014');
+    expect(database.appliedMigrations).toContain('0015');
     const columns = await database.query<{ column_name: string }>(
       `SELECT column_name FROM information_schema.columns
        WHERE table_schema = $1 AND table_name = 'admin_player_bans' AND column_name = 'expires_at'`,

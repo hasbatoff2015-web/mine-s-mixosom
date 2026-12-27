@@ -401,6 +401,15 @@ export interface ClientRewardedToolMessage {
   readonly requestId: string;
 }
 
+export const SUBSCRIPTION_BONUS_ACTIONS = ['status', 'open', 'claim'] as const;
+export type SubscriptionBonusAction = (typeof SUBSCRIPTION_BONUS_ACTIONS)[number];
+
+export interface ClientSubscriptionBonusMessage {
+  readonly type: 'subscription_bonus';
+  readonly action: SubscriptionBonusAction;
+  readonly requestId: string;
+}
+
 export interface ClientAppearanceMessage {
   readonly type: 'appearance';
   readonly skinId: string;
@@ -988,7 +997,8 @@ export type ClientMessage =
   | ClientDirectMessageActionMessage
   | ClientEmoteMessage
   | ClientAuthLinkMessage
-  | ClientRewardedToolMessage;
+  | ClientRewardedToolMessage
+  | ClientSubscriptionBonusMessage;
 
 export const YANDEX_SYNC_STATES = ['linked', 'restored', 'unavailable', 'guest'] as const;
 export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
@@ -1101,6 +1111,25 @@ export interface ServerRewardedToolMessage {
   readonly ok: boolean;
   readonly reason?: string;
   readonly itemId?: string;
+}
+
+export const SUBSCRIPTION_BONUS_STATUSES = ['locked', 'waiting', 'available', 'claimed', 'unavailable'] as const;
+export type SubscriptionBonusStatus = (typeof SUBSCRIPTION_BONUS_STATUSES)[number];
+
+export const SUBSCRIPTION_BONUS_RESULTS = ['claimed', 'already_claimed', 'unavailable', 'error'] as const;
+export type SubscriptionBonusResult = (typeof SUBSCRIPTION_BONUS_RESULTS)[number];
+
+export interface ServerSubscriptionBonusMessage {
+  readonly type: 'subscription_bonus';
+  readonly requestId: string;
+  readonly status: SubscriptionBonusStatus;
+  readonly result?: SubscriptionBonusResult;
+  readonly amount: number;
+  readonly balance?: number;
+  readonly serverNow: number;
+  readonly remainingMs: number;
+  readonly waitStartedAt?: number;
+  readonly claimAvailableAt?: number;
 }
 
 export interface ServerTickClock {
@@ -2194,7 +2223,8 @@ export type ServerMessage =
   | ServerAuthResultMessage
   | ServerPlayerPresenceMessage
   | ServerRewardedToolOfferMessage
-  | ServerRewardedToolMessage;
+  | ServerRewardedToolMessage
+  | ServerSubscriptionBonusMessage;
 
 export const CLIENT_MESSAGE_TYPES = [
   'join',
@@ -2229,6 +2259,7 @@ export const CLIENT_MESSAGE_TYPES = [
   'emote',
   'auth_link',
   'rewarded_tool',
+  'subscription_bonus',
 ] as const satisfies readonly ClientMessage['type'][];
 
 export const SERVER_MESSAGE_TYPES = [
@@ -2284,6 +2315,7 @@ export const SERVER_MESSAGE_TYPES = [
   'player_presence',
   'rewarded_tool_offer',
   'rewarded_tool',
+  'subscription_bonus',
 ] as const satisfies readonly ServerMessage['type'][];
 
 const INVENTORY_ACTIONS: readonly InventoryActionKind[] = [
@@ -2299,6 +2331,14 @@ const MUTATING_INVENTORY_ACTIONS = new Set<InventoryActionKind>([
 ]);
 
 const INVENTORY_REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SUBSCRIPTION_BONUS_REQUEST_ID = INVENTORY_REQUEST_ID;
+
+function parseSubscriptionBonusRequestId(value: unknown): string | { readonly error: string } {
+  if (typeof value !== 'string' || !SUBSCRIPTION_BONUS_REQUEST_ID.test(value)) {
+    return { error: 'subscription_bonus.requestId invalid' };
+  }
+  return value.toLowerCase();
+}
 
 function parseInventoryRequestId(value: unknown): string | { readonly error: string } | undefined {
   if (value === undefined) return undefined;
@@ -3455,6 +3495,14 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       }
       return { type: 'rewarded_tool', action: raw.action, requestId: raw.requestId };
     }
+    case 'subscription_bonus': {
+      if (raw.action !== 'status' && raw.action !== 'open' && raw.action !== 'claim') {
+        return { error: 'subscription_bonus.action invalid' };
+      }
+      const requestId = parseSubscriptionBonusRequestId(raw.requestId);
+      if (typeof requestId !== 'string') return requestId;
+      return { type: 'subscription_bonus', action: raw.action, requestId };
+    }
     default:
       return { error: `unknown message type ${raw.type}` };
   }
@@ -3641,6 +3689,53 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
         ok: raw.ok,
         ...(typeof raw.reason === 'string' ? { reason: raw.reason.slice(0, 80) } : {}),
         ...(typeof raw.itemId === 'string' ? { itemId: raw.itemId.slice(0, 64) } : {}),
+      };
+    }
+    case 'subscription_bonus': {
+      const requestId = parseSubscriptionBonusRequestId(raw.requestId);
+      if (typeof requestId !== 'string') return requestId;
+      if (raw.status !== 'locked' && raw.status !== 'waiting' && raw.status !== 'available'
+        && raw.status !== 'claimed' && raw.status !== 'unavailable') {
+        return { error: 'subscription_bonus.status invalid' };
+      }
+      if (typeof raw.amount !== 'number' || !Number.isInteger(raw.amount) || raw.amount < 1) {
+        return { error: 'subscription_bonus.amount invalid' };
+      }
+      if (raw.result !== undefined
+        && raw.result !== 'claimed'
+        && raw.result !== 'already_claimed'
+        && raw.result !== 'unavailable'
+        && raw.result !== 'error') {
+        return { error: 'subscription_bonus.result invalid' };
+      }
+      if (raw.balance !== undefined && (typeof raw.balance !== 'number' || !Number.isInteger(raw.balance) || raw.balance < 0)) {
+        return { error: 'subscription_bonus.balance invalid' };
+      }
+      if (typeof raw.serverNow !== 'number' || !Number.isInteger(raw.serverNow) || raw.serverNow < 0) {
+        return { error: 'subscription_bonus.serverNow invalid' };
+      }
+      if (typeof raw.remainingMs !== 'number' || !Number.isInteger(raw.remainingMs) || raw.remainingMs < 0) {
+        return { error: 'subscription_bonus.remainingMs invalid' };
+      }
+      if (raw.waitStartedAt !== undefined
+        && (typeof raw.waitStartedAt !== 'number' || !Number.isInteger(raw.waitStartedAt) || raw.waitStartedAt < 0)) {
+        return { error: 'subscription_bonus.waitStartedAt invalid' };
+      }
+      if (raw.claimAvailableAt !== undefined
+        && (typeof raw.claimAvailableAt !== 'number' || !Number.isInteger(raw.claimAvailableAt) || raw.claimAvailableAt < 0)) {
+        return { error: 'subscription_bonus.claimAvailableAt invalid' };
+      }
+      return {
+        type: 'subscription_bonus',
+        requestId,
+        status: raw.status,
+        amount: raw.amount,
+        serverNow: raw.serverNow,
+        remainingMs: raw.remainingMs,
+        ...(raw.result !== undefined ? { result: raw.result } : {}),
+        ...(raw.balance !== undefined ? { balance: raw.balance } : {}),
+        ...(raw.waitStartedAt !== undefined ? { waitStartedAt: raw.waitStartedAt } : {}),
+        ...(raw.claimAvailableAt !== undefined ? { claimAvailableAt: raw.claimAvailableAt } : {}),
       };
     }
     case 'pvp_timer': {

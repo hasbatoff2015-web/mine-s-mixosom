@@ -170,6 +170,8 @@ Query overrides: `?server=anarchy|survival|peaceful` selects the initial card on
 
 `npm run dev` does not set `VITE_ANARCHY_URL`, so the three cards stay on `ws://127.0.0.1:2567`, `:2568` and `:2569`. Status is `http://127.0.0.1:<port>/status`. `vite build` loads `.env.production` and bakes `VITE_ANARCHY_URL=wss://megacraft.agariobrainrot.ru`. That card's status is `https://megacraft.agariobrainrot.ru/status` (`wss` → `https`, path `/status`). Optional `VITE_SURVIVAL_URL` and `VITE_PEACEFUL_URL` are the same kind of public socket. They are unset: nginx has a confirmed public route only for Anarchy, so a production build shows Survival and Peaceful as **Сервер пока недоступен** and does not fetch `127.0.0.1`. A failed check says **Не удалось связаться** and offers **Повторить**. It is not labeled «оффлайн».
 
+Public `VITE_MAX_CHANNEL_URL` is the MegaCraft MAX channel for the pause-menu subscription card. Production and local development set `https://max.ru/channel_megacraft`. The client accepts only `https://max.ru` or `https://*.max.ru`, without credentials. If the value is missing or invalid, the card stays visible in online pause and shows **Канал недоступен**. The game does not invent a fallback address.
+
 `PROTOCOL_VERSION` is **4**. Older clients (v1/v2/v3) fail join (`unsupported protocol`). Rebuild both processes after pulling this branch. World files in `server/data/worlds/anarchy/` are unchanged. Targeted Online actions require `targetBlockId`.
 
 ## Two-client test

@@ -8277,6 +8277,7 @@ textarea,
 }
 
 .pause-window {
+  --pause-inline-inset: 22px;
   display: flex;
   flex-direction: column;
   width: min(560px, 92vw);
@@ -8289,7 +8290,7 @@ textarea,
 .pause-actions {
   display: grid;
   gap: 14px;
-  padding: 22px;
+  padding: var(--pause-inline-inset);
 }
 
 .pause-overlay .pause-actions .game-button {
@@ -8298,6 +8299,126 @@ textarea,
   font-size: clamp(20px, 3.8vh, 28px);
   font-weight: 800;
   letter-spacing: 0.02em;
+}
+
+.pause-max-bonus {
+  display: grid;
+  gap: 8px;
+  box-sizing: border-box;
+  width: auto;
+  margin: 0 var(--pause-inline-inset) 16px;
+  padding: 12px;
+  border: 1px solid #8a7340;
+  background:
+    linear-gradient(180deg, rgba(92, 72, 28, 0.38), rgba(18, 16, 12, 0.92));
+  box-shadow: inset 0 1px rgba(255, 220, 140, 0.18);
+}
+
+.pause-max-bonus__header {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.pause-max-bonus__header > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pause-max-bonus__header strong {
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.pause-max-bonus__icon {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+}
+
+.pause-max-bonus__reward {
+  color: #f0d27a;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pause-max-bonus__description,
+.pause-max-bonus__status,
+.pause-max-bonus__hint {
+  margin: 0;
+  color: var(--menu-muted, #d5d0c4);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.pause-max-bonus__status {
+  color: #f0d27a;
+}
+
+.pause-max-bonus__status[hidden] {
+  display: none;
+}
+
+.pause-max-bonus[data-state="claimed"] .pause-max-bonus__status {
+  color: #c5ff57;
+}
+
+.pause-max-bonus__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.pause-max-bonus[data-state="claimed"] .pause-max-bonus__actions {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pause-max-bonus[data-state="claimed"] .pause-max-bonus__open {
+  width: 100%;
+  grid-column: 1 / -1;
+}
+
+.pause-max-bonus__retry {
+  grid-column: 1 / -1;
+}
+
+.pause-overlay .pause-max-bonus .game-button,
+.pause-overlay .pause-max-bonus__open {
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+.pause-max-bonus__claim:disabled,
+.pause-max-bonus__open:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pause-overlay .pause-max-bonus .game-button[hidden],
+.pause-overlay .pause-max-bonus__open[hidden] {
+  display: none;
+}
+
+@media (max-height: 430px) {
+  .pause-max-bonus {
+    margin: 0 var(--pause-inline-inset) 12px;
+    padding: 10px;
+    gap: 6px;
+  }
 }
 
 
