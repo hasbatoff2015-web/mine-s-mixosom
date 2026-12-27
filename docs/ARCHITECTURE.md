@@ -1,5 +1,9 @@
 # Архитектура
 
+## AutoClicker enforcement · 2026-12-27
+
+`AutoclickerTracker` собирает телеметрию и окна. `AutoclickerEnforcementPolicy` читает эти окна и решает, есть ли высокая уверенность. `TemporaryBanService` пишет временный бан actor `system:autoclicker` и не использует фиктивный adminId. Истечение хранится в `admin_player_bans.expires_at` и проверяется `clock_timestamp()`. Подробности: `docs/reports/2026-12-27_autoclicker-auto-enforcement.md`.
+
 ## AutoClicker Tracker · 2026-12-27
 
 `WorldInstance.attackSequenced()` после подтверждённой PvP-цели пишет попытку в `server/anticheat/autoclicker`. Клиентский `clientClickAtMs` необязателен и недоверенный. Пропущенная или некорректная клиентская метка разрывает последовательность интервалов. Серверные интервалы группируются по `commandSeq`; batch-группы исключаются из регулярности. Детектор observe-only и не участвует в разрешении удара. Если ритм остывает, кейс переходит в `observing`, а `lastAlertAt` хранит время последнего `watch`/`suspicious` окна. Агрегаты кейсов пишутся в `autoclicker_cases`, клики в PostgreSQL не пишутся. `WorldInstance.stop()` останавливает приём новых попыток до финального `flush()`. `flush()` несколькими ограниченными проходами сохраняет dirty-кейсы, появившиеся во время записи, и не считает запись успешной, пока upsert не подтверждён. Админ читает `GET /admin/api/autoclicker/incidents`. Подробности: `docs/reports/2026-12-27_autoclicker-tracker.md`.

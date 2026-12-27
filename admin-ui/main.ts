@@ -407,6 +407,14 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
       storage: string;
       persistent: boolean;
       incidents: Array<Record<string, unknown>>;
+      enforcement?: {
+        enabled?: boolean;
+        policyVersion?: string;
+        banDurationMs?: number;
+        minSuspiciousDurationMs?: number;
+        postgres?: boolean;
+        activeTemporaryBans?: Array<Record<string, unknown>>;
+      };
     }>('/admin/api/autoclicker/incidents');
     if (screen !== 'autoclicker') return;
     body.replaceChildren();
@@ -415,7 +423,25 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
       body.append(el('p', 'bad', page.message));
       return;
     }
-    body.append(el('p', 'muted', 'Наблюдения ритма PvP-нажатий. Это не доказанный факт использования программы и не основание для автоматических санкций.'));
+    body.append(el('p', 'muted', 'Наблюдения ритма PvP-нажатий. Это не доказанный факт использования программы. Автоматический бан возможен только при высокой уверенности и не является стопроцентным доказательством.'));
+    const enforcement = page.data.enforcement;
+    if (enforcement) {
+      body.append(el('p', undefined, enforcement.enabled
+        ? `Автоматическое наказание включено · политика ${String(enforcement.policyVersion ?? '')} · бан ${String(enforcement.banDurationMs ?? '')} мс · минимум наблюдения ${String(enforcement.minSuspiciousDurationMs ?? '')} мс`
+        : 'Автоматическое наказание выключено. Детектор продолжает только наблюдение.'));
+      if (enforcement.enabled && enforcement.postgres === false) {
+        body.append(el('p', 'muted', 'PostgreSQL недоступен: автоматический бан не применяется.'));
+      }
+      const bans = enforcement.activeTemporaryBans ?? [];
+      if (bans.length > 0) {
+        body.append(el('p', undefined, 'Активные автоматические временные баны'));
+        for (const ban of bans) {
+          const evidence = (ban.evidence ?? {}) as Record<string, unknown>;
+          body.append(el('div', 'meta', `${String(ban.playerId ?? '')} · до ${String(ban.expiresAt ?? '')} · ${String(ban.reason ?? '')} · применён ${String(ban.appliedAt ?? '')} · CV ${String(evidence.coefficientOfVariation ?? 'нет данных')} · интервалы ${String(evidence.validIntervalCount ?? 'нет данных')}`));
+        }
+        body.append(el('p', 'muted', 'Снять временный бан можно во вкладке «Игроки» через существующее действие «Снять бан».'));
+      }
+    }
     if (!page.data.persistent) {
       body.append(el('p', 'muted', 'PostgreSQL отключён: записи хранятся только в памяти этого процесса и не переживают перезапуск.'));
     }
@@ -427,7 +453,7 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
       const card = el('div', 'meta');
       const text = el('div');
       text.append(el('div', undefined, `${String(row.playerName ?? '')} · ${String(row.playerId ?? '')}`));
-      text.append(el('div', 'muted', `${String(row.serverMode ?? '')} · ${String(row.worldId ?? '')} · ${statusLabel(String(row.status ?? ''))} · оценка ${String(row.score ?? '')}`));
+      text.append(el('div', 'muted', `${String(row.serverMode ?? '')} · ${String(row.worldId ?? '')} · ${incidentStage(String(row.status ?? ''), enforcement?.activeTemporaryBans, String(row.playerId ?? ''))} · оценка ${String(row.score ?? '')}`));
       text.append(el('div', 'muted', `интервалы ${String(evidence.sampleCount ?? '')} · CPS ${String(evidence.cps ?? '')} · медиана ${String(evidence.medianIntervalMs ?? '')} мс · CV ${String(evidence.coefficientOfVariation ?? '')} · MAD/median ${String(evidence.madOverMedian ?? '')} · повтор ${String(evidence.repeatedIntervalRatio ?? '')}`));
       text.append(el('div', 'muted', `наблюдение ${String(evidence.durationMs ?? '')} мс · последнее ${String(row.lastSeenAt ?? '')}`));
       if (evidence.lastSuspiciousAt || evidence.lastAlertAt) {
@@ -450,6 +476,7 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
       storage: string;
       persistent: boolean;
       incident: Record<string, unknown>;
+      enforcement?: { activeTemporaryBans?: Array<Record<string, unknown>> };
     }>(`/admin/api/autoclicker/incidents/${encodeURIComponent(caseId)}`);
     if (screen !== 'autoclicker') return;
     body.replaceChildren();
@@ -471,6 +498,14 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
     const incident = page.data.incident;
     const evidence = (incident.evidence ?? {}) as Record<string, unknown>;
     body.append(el('p', undefined, `${String(incident.playerName ?? '')} · ${statusLabel(String(incident.status ?? ''))} · оценка ${String(incident.score ?? '')}`));
+    body.append(el('p', undefined, 'Наблюдение: сбор ритма PvP-нажатий. Это не санкция.'));
+    body.append(el('p', undefined, incident.status === 'suspicious' || incident.status === 'watch'
+      ? `Подозрение: статус ${statusLabel(String(incident.status ?? ''))}. Это ещё не автоматическое наказание.`
+      : 'Подозрение: сейчас нет активного watch/suspicious окна.'));
+    const autoBan = page.data.enforcement?.activeTemporaryBans?.find((ban) => String(ban.playerId ?? '') === String(incident.playerId ?? ''));
+    body.append(el('p', undefined, autoBan
+      ? `Автоматическое наказание: временный бан до ${String(autoBan.expiresAt ?? '')}. Причина: ${String(autoBan.reason ?? '')}. Это высокая уверенность, не 100% доказательство.`
+      : 'Автоматическое наказание: не применено. Высокая уверенность не является 100% доказательством.'));
     if (evidence.lastSuspiciousAt || evidence.lastAlertAt) {
       body.append(el('p', 'muted', `Последнее подозрительное окно: ${String(evidence.lastSuspiciousAt ?? evidence.lastAlertAt)}. Текущий статус может быть ниже, история сохранена.`));
     }
@@ -655,6 +690,12 @@ function statusLabel(status: string): string {
   if (status === 'suspicious') return 'подозрительный ритм';
   if (status === 'reviewed') return 'проверено';
   return 'сбор данных';
+}
+
+function incidentStage(status: string, bans: Array<Record<string, unknown>> | undefined, playerId: string): string {
+  if (bans?.some((ban) => String(ban.playerId ?? '') === playerId)) return 'автоматическое наказание';
+  if (status === 'suspicious' || status === 'watch') return `подозрение · ${statusLabel(status)}`;
+  return `наблюдение · ${statusLabel(status)}`;
 }
 
 function formatList(value: unknown): string {

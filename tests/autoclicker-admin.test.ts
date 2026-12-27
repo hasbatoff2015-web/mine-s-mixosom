@@ -179,6 +179,7 @@ describe('autoclicker admin ui', () => {
     await flush();
     expect(root.textContent).toContain('Записей пока нет');
     expect(root.textContent).toContain('PostgreSQL отключён');
+    expect(root.textContent).not.toContain('100%');
     [...root.querySelectorAll('button')].find((button) => button.textContent === 'Антидюп')?.click();
     await flush();
     expect(root.textContent).toContain('Антидюп');
@@ -197,6 +198,14 @@ describe('autoclicker admin ui', () => {
         return json({
           storage: 'memory',
           persistent: false,
+          enforcement: {
+            enabled: false,
+            policyVersion: 'autoclicker-enforcement-v1',
+            banDurationMs: 1_800_000,
+            minSuspiciousDurationMs: 7_000,
+            postgres: false,
+            activeTemporaryBans: [],
+          },
           incidents: [{
             caseId: 'case-1',
             playerId: 'p1',
@@ -214,6 +223,7 @@ describe('autoclicker admin ui', () => {
         return json({
           storage: 'memory',
           persistent: false,
+          enforcement: { activeTemporaryBans: [] },
           incident: {
             caseId: 'case-1',
             playerName: '<img src=x>',
@@ -243,11 +253,16 @@ describe('autoclicker admin ui', () => {
     [...root.querySelectorAll('button')].find((button) => button.textContent === 'Автокликер')?.click();
     await flush();
     expect(root.textContent).toContain('<img src=x>');
+    expect(root.textContent).toContain('Автоматическое наказание выключено');
     expect(root.querySelector('img[src="x"]')).toBeNull();
     [...root.querySelectorAll('button')].find((button) => button.textContent === 'Подробнее')?.click();
     await flush();
     expect(root.textContent).toContain('client:low_cv');
     expect(root.textContent).toContain('Пакетных групп: 1');
+    expect(root.textContent).toContain('Наблюдение:');
+    expect(root.textContent).toContain('Подозрение:');
+    expect(root.textContent).toContain('Автоматическое наказание:');
+    expect(root.textContent).toContain('не является 100% доказательством');
   });
 });
 

@@ -46,6 +46,9 @@ import {
 } from '../shared/playerLifecycle';
 import { pvpAllowed } from './config';
 import { AutoclickerStore, AutoclickerTracker } from './anticheat/autoclicker';
+import { AutoclickerEnforcementPolicy, type HighConfidenceEvidence } from './anticheat/autoclicker/enforcement';
+import { assertAutoclickerEnforcementConfig } from './anticheat/autoclicker/enforcementConfig';
+import { TemporaryBanService } from './anticheat/autoclicker/temporaryBan';
 import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld, relocateStandingPoseInsidePlayableWorld } from '../src/world/worldBorder';
 import { inputSeqAfterReconnect } from '../src/core/onlineSession';
 import {
@@ -905,6 +908,7 @@ export class WorldInstance {
   readonly netherGameplay: ServerGameplay;
   readonly database: Database;
   readonly autoclicker: AutoclickerTracker;
+  readonly autoclickerEnforcement: AutoclickerEnforcementPolicy;
   readonly adminIdentity: AdminIdentityPolicy;
   private readonly adminInspection: AdminInspectionService;
   private worldLock?: WorldDirectoryLock;
@@ -923,6 +927,10 @@ export class WorldInstance {
   private banFloor = 0;
   private banInflight = new Map<string, number>();
   private banUnsynced = new Set<string>();
+  private temporaryBans!: TemporaryBanService;
+  private readonly enforcementInflight = new Set<string>();
+  private readonly enforcementClosed = new Set<string>();
+  private readonly autoBanEvidence = new Map<string, HighConfidenceEvidence & { appliedAt: string; expiresAt: string | null; caseId: string }>();
   private adminRecheckBusy = false;
   private adminRecheckAt = 0;
   private identityLogLoaded = false;
@@ -1002,6 +1010,9 @@ export class WorldInstance {
     this.autoclicker = new AutoclickerTracker(
       new AutoclickerStore(this.database, autoclickerDeploymentId, config.serverMode, config.worldId),
     );
+    assertAutoclickerEnforcementConfig(config.autoclickerEnforcement);
+    this.autoclickerEnforcement = new AutoclickerEnforcementPolicy(config.autoclickerEnforcement);
+    this.temporaryBans = new TemporaryBanService(this.database, autoclickerDeploymentId);
     if (options?.nowMs) this.nowMs = options.nowMs;
     if (options?.random) this.random = options.random;
     this.adminIdentity = new AdminIdentityPolicy(config.adminIdentity);
@@ -1746,16 +1757,16 @@ export class WorldInstance {
   /** Cache only. In-flight reconciliation does not change this answer. */
   storedBan(playerId: string): boolean {
     this.ensureAdminBans();
-    return this.adminBans.has(playerId);
+    return this.adminBans.has(playerId, this.nowMs());
   }
 
-  banView(playerId: string): { readonly banned: boolean; readonly reason?: string } {
+  banView(playerId: string): { readonly banned: boolean; readonly reason?: string; readonly expiresAt?: number | null } {
     if (this.database.enabled && !this.adminBansReady) return { banned: true, reason: 'Состояние банов не загружено.' };
     if (this.banBlocked(playerId)) return { banned: true, reason: 'Состояние бана обновляется.' };
     this.ensureAdminBans();
-    const row = this.adminBans.get(playerId);
+    const row = this.adminBans.get(playerId, this.nowMs());
     if (!row) return { banned: false };
-    return { banned: true, reason: row.reason };
+    return { banned: true, reason: row.reason, expiresAt: row.expiresAt ?? null };
   }
 
   beginBanSync(playerId: string): void {
@@ -1802,7 +1813,7 @@ export class WorldInstance {
     const stamp = observedAt.getTime();
     this.banFloor = stamp;
     this.banStamp.clear();
-    this.adminBans.load({ version: 1, bans: rows });
+    this.adminBans.load({ version: 1, bans: rows }, this.nowMs());
     for (const row of this.adminBans.list()) this.banStamp.set(row.playerId, stamp);
     this.adminBansLoaded = true;
     this.adminBansReady = true;
@@ -1817,6 +1828,7 @@ export class WorldInstance {
     reason: string;
     adminId: string;
     observedAt?: Date;
+    expiresAt?: Date | number | null;
   } | null): boolean {
     const id = canonicalPlayerId(playerId);
     const observedMs = row?.observedAt?.getTime() ?? Date.now();
@@ -1825,7 +1837,8 @@ export class WorldInstance {
     this.banStamp.set(id, observedMs);
     this.adminBansLoaded = true;
     this.adminBansReady = true;
-    if (!row?.banned) {
+    const expiresAt = banExpiryMs(row?.expiresAt);
+    if (!row?.banned || (expiresAt != null && this.nowMs() >= expiresAt)) {
       this.adminBans.remove(id);
       return true;
     }
@@ -1834,7 +1847,8 @@ export class WorldInstance {
       reason: row.reason,
       adminId: row.adminId,
       at: observedMs,
-    });
+      expiresAt,
+    }, this.nowMs());
     return true;
   }
 
@@ -1914,6 +1928,7 @@ export class WorldInstance {
       reason: row.reason,
       adminId: row.adminId,
       at: Date.now(),
+      expiresAt: row.expiresAt ? row.expiresAt.getTime() : null,
     })));
   }
 
@@ -4662,6 +4677,7 @@ export class WorldInstance {
       netDebug('disconnect ignored', `stale conn ${connectionId.slice(0, 8)} live=${player.connectionId.slice(0, 8)}`);
       return;
     }
+    this.autoclickerEnforcement.disconnect(player.id, player.connectionId);
     const combatTagged = this.playerRules.pvpUntil(player.id, this.nowMs()) > 0;
     const combatLogout = reason !== 'shutdown' && reason !== 'replaced' && combatTagged && pvpAllowed(this.config.serverMode);
     if (combatLogout && this.config.serverMode === 'anarchy') {
@@ -5655,14 +5671,132 @@ export class WorldInstance {
       receivedServerTick: pending.receivedServerTick,
       targetId: pending.target.playerId,
     });
+    this.considerAutoclickerEnforcement(player, pending.target.playerId);
   }
 
   adminAutoclickerIncidents() {
-    return this.autoclicker.listIncidents();
+    const listed = this.autoclicker.listIncidents();
+    return {
+      ...listed,
+      enforcement: this.adminAutoclickerEnforcementView(),
+    };
   }
 
   adminAutoclickerIncident(caseId: string) {
     return this.autoclicker.getIncident(caseId);
+  }
+
+  adminAutoclickerEnforcementView() {
+    const now = this.nowMs();
+    const bans = this.adminBans.list(now)
+      .filter((row) => row.adminId === 'system:autoclicker' || row.reason.startsWith('AutoClicker'))
+      .map((row) => {
+        const evidence = this.autoBanEvidence.get(row.playerId);
+        return {
+          playerId: row.playerId,
+          reason: row.reason,
+          adminId: row.adminId,
+          appliedAt: evidence?.appliedAt ?? new Date(row.at).toISOString(),
+          expiresAt: row.expiresAt == null ? null : new Date(row.expiresAt).toISOString(),
+          evidence: evidence ?? null,
+        };
+      });
+    return {
+      enabled: this.config.autoclickerEnforcement.enabled,
+      policyVersion: this.autoclickerEnforcement.policyVersion,
+      banDurationMs: this.config.autoclickerEnforcement.banDurationMs,
+      minSuspiciousDurationMs: this.config.autoclickerEnforcement.minSuspiciousDurationMs,
+      postgres: this.database.enabled,
+      activeTemporaryBans: bans,
+    };
+  }
+
+  private considerAutoclickerEnforcement(player: ServerPlayer, targetId: string): void {
+    const view = this.autoclicker.sessionView(player.id, player.connectionId);
+    if (!view) return;
+    const decision = this.autoclickerEnforcement.consider({
+      playerId: player.id,
+      connectionId: player.connectionId,
+      events: view.events,
+      windows: view.windows,
+      missingClientTelemetry: view.missingClientTelemetry,
+      invalidClientTelemetry: view.invalidClientTelemetry,
+      nowMonotonicMs: performance.now(),
+      player: {
+        connected: player.connected,
+        dead: player.survival.dead,
+        spectator: player.gamemode === 'spectator',
+        connectionId: player.connectionId,
+      },
+      targetIsPlayer: this.players.has(targetId),
+    });
+    if (decision.action !== 'high_confidence' || !decision.evidence) return;
+    if (this.enforcementInflight.has(player.id)) return;
+    this.enforcementInflight.add(player.id);
+    void this.applyAutoclickerBan(player.id, decision.connectionId, decision.episodeKey, decision.evidence)
+      .finally(() => {
+        this.enforcementInflight.delete(player.id);
+      });
+  }
+
+  private async applyAutoclickerBan(
+    playerId: string,
+    connectionId: string,
+    episodeKey: string,
+    evidence: HighConfidenceEvidence,
+  ): Promise<void> {
+    const live = this.players.get(playerId);
+    if (!live?.connected || live.connectionId !== connectionId || live.survival.dead || live.gamemode === 'spectator') {
+      return;
+    }
+    if (!this.config.autoclickerEnforcement.enabled || !this.database.enabled) return;
+    const caseId = this.autoclicker.store.getByPlayer(playerId)?.caseId ?? playerId;
+    this.beginBanSync(playerId);
+    let committed = false;
+    try {
+      const result = await this.temporaryBans.apply({
+        playerId,
+        serverMode: this.config.serverMode,
+        worldId: this.config.worldId,
+        caseId,
+        episodeKey,
+        durationMs: this.config.autoclickerEnforcement.banDurationMs,
+        evidence,
+      });
+      committed = result.applied || result.replayed || result.skipped;
+      if (!committed || !result.row) {
+        this.endBanSync(playerId);
+        return;
+      }
+      this.syncBanCache(playerId, result.row);
+      this.clearBanUnsynced(playerId);
+      this.endBanSync(playerId);
+      if (!result.row.banned) return;
+      this.autoclickerEnforcement.markApplied(playerId, connectionId);
+      this.autoBanEvidence.set(playerId, {
+        ...evidence,
+        appliedAt: new Date().toISOString(),
+        expiresAt: result.row.expiresAt ? result.row.expiresAt.toISOString() : null,
+        caseId,
+      });
+      if (result.replayed && this.enforcementClosed.has(episodeKey)) return;
+      const current = this.players.get(playerId);
+      if (!current?.connected || current.connectionId !== connectionId) return;
+      if (current.survival.dead || current.gamemode === 'spectator') return;
+      const delivery = this.disconnectAdminConnection(playerId, connectionId);
+      if (delivery === 'closed') {
+        this.enforcementClosed.add(episodeKey);
+        this.closePlayerConnection?.(playerId, connectionId);
+      }
+    } catch (error) {
+      if (!committed) this.endBanSync(playerId);
+      else {
+        this.markBanUnsynced(playerId);
+        this.endBanSync(playerId);
+      }
+      const detail = error instanceof Error ? error.message : String(error);
+      serverLog(`autoclicker temporary ban failed: ${detail.slice(0, 180)}`, 'error');
+    }
   }
 
   /** Validate and freeze the server-owned target pose at packet receive time. */
@@ -10892,6 +11026,13 @@ function parseHeldReturns(value: unknown): ItemStack[] {
 /** New online players start with an empty inventory. The one-time grant is `/kit start`. */
 export function createStarterInventory(): Inventory {
   return new Inventory();
+}
+
+function banExpiryMs(value: Date | number | null | undefined): number | null {
+  if (value == null) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const ms = value.getTime();
+  return Number.isFinite(ms) ? ms : null;
 }
 
 export { ANARCHY_WORLD_ID, TICK_RATE };

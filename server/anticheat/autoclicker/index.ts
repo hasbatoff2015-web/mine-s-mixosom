@@ -3,6 +3,14 @@ export { AutoclickerTracker } from './tracker';
 export { AutoclickerStore } from './store';
 export { computeIntervalStats } from './intervalStats';
 export { evaluateWindow, extractIntervalSeries } from './detector';
+export { AutoclickerEnforcementPolicy } from './enforcement';
+export {
+  AUTOCLICKER_BAN_REASON,
+  AUTOCLICKER_ENFORCEMENT_DEFAULTS,
+  AUTOCLICKER_SYSTEM_ACTOR,
+  loadAutoclickerEnforcementConfig,
+} from './enforcementConfig';
+export { TemporaryBanService } from './temporaryBan';
 export type {
   AutoclickerCase,
   AutoclickerClickEvent,

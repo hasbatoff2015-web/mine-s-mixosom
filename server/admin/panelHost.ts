@@ -24,7 +24,7 @@ export interface AdminPanelApi {
   audit(limit: number, before?: { createdAt: string; eventId: string } | null): Promise<unknown>;
   recheck(adminId: string, requestId: string, reason: string): Promise<unknown>;
   kick(adminId: string, playerId: string, reason: string, requestId: string): Promise<unknown>;
-  banView?(playerId: string): { readonly banned: boolean; readonly reason?: string };
+  banView?(playerId: string): { readonly banned: boolean; readonly reason?: string; readonly expiresAt?: number | null };
   ban(adminId: string, playerId: string, reason: string, requestId: string): Promise<unknown>;
   unban(adminId: string, playerId: string, reason: string, requestId: string): Promise<unknown>;
   adjust(adminId: string, playerId: string, balance: number, reason: string, requestId: string): Promise<unknown>;
@@ -106,6 +106,7 @@ export class AdminPanelHost {
       storage: this.world.autoclicker.store.storage,
       persistent: this.world.autoclicker.store.persistent,
       incident,
+      enforcement: this.world.adminAutoclickerEnforcementView(),
     };
   }
 
@@ -172,7 +173,7 @@ export class AdminPanelHost {
     return { incidents: result.incidents, resources: result.resources, scanned: true as const };
   }
 
-  banView(playerId: string): { readonly banned: boolean; readonly reason?: string } {
+  banView(playerId: string): { readonly banned: boolean; readonly reason?: string; readonly expiresAt?: number | null } {
     return this.world.banView(playerId);
   }
 

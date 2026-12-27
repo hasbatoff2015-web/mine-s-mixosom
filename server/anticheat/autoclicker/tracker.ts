@@ -132,6 +132,22 @@ export class AutoclickerTracker {
     return this.sessions.get(this.sessionKey(playerId, connectionId))?.events ?? [];
   }
 
+  sessionView(playerId: string, connectionId: string): {
+    readonly events: readonly AutoclickerClickEvent[];
+    readonly windows: readonly WindowEvaluation[];
+    readonly missingClientTelemetry: number;
+    readonly invalidClientTelemetry: number;
+  } | undefined {
+    const session = this.sessions.get(this.sessionKey(playerId, connectionId));
+    if (!session) return undefined;
+    return {
+      events: session.events,
+      windows: session.windows,
+      missingClientTelemetry: session.missingClientTelemetry,
+      invalidClientTelemetry: session.invalidClientTelemetry,
+    };
+  }
+
   listIncidents(): AutoclickerIncidentList {
     return {
       storage: this.store.storage,

@@ -515,6 +515,17 @@ const AUTOCLICKER_CASES_SCOPE_UIDX_SQL = `CREATE UNIQUE INDEX autoclicker_cases_
 const AUTOCLICKER_CASES_SEEN_IDX_SQL = `CREATE INDEX autoclicker_cases_scope_seen_idx
   ON autoclicker_cases (deployment_id, server_mode, world_id, last_seen_at DESC)`;
 
+/**
+ * Existing rows stay permanent bans. A future expires_at is a temporary ban.
+ * Expiry is evaluated with PostgreSQL clock_timestamp(), not process time.
+ */
+const ADMIN_PLAYER_BANS_ADD_EXPIRES_SQL = `ALTER TABLE admin_player_bans
+  ADD COLUMN expires_at TIMESTAMPTZ NULL`;
+
+const ADMIN_PLAYER_BANS_EXPIRES_INDEX_SQL = `CREATE INDEX admin_player_bans_expires_idx
+  ON admin_player_bans (deployment_id, world_id, expires_at)
+  WHERE banned AND expires_at IS NOT NULL`;
+
 export const MIGRATIONS: readonly Migration[] = [
   {
     version: '0001',
@@ -654,6 +665,14 @@ export const MIGRATIONS: readonly Migration[] = [
       AUTOCLICKER_CASES_SQL,
       AUTOCLICKER_CASES_SCOPE_UIDX_SQL,
       AUTOCLICKER_CASES_SEEN_IDX_SQL,
+    ],
+  },
+  {
+    version: '0014',
+    name: 'admin_player_ban_expiry',
+    statements: [
+      ADMIN_PLAYER_BANS_ADD_EXPIRES_SQL,
+      ADMIN_PLAYER_BANS_EXPIRES_INDEX_SQL,
     ],
   },
 ];
