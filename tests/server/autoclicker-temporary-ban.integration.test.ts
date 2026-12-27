@@ -1,10 +1,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { connect, createServer } from 'node:net';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { readBan, upsertBan } from '../../server/admin/banAuthority';
+import { AdminPanelHost } from '../../server/admin/panelHost';
 import { AUTOCLICKER_ENFORCEMENT_DEFAULTS } from '../../server/anticheat/autoclicker/enforcementConfig';
 import { TemporaryBanService } from '../../server/anticheat/autoclicker/temporaryBan';
 import { loadServerConfig } from '../../server/config';
@@ -21,6 +23,8 @@ const evidence = {
   coefficientOfVariation: 0,
   madOverMedian: 0,
   repeatedIntervalRatio: 1,
+  modeNeighborhoodRatio: 1,
+  standardDeviationMs: 0,
   clientEvidenceQuality: 'good',
   serverEvidenceQuality: 'good',
   score: 90,
@@ -90,6 +94,7 @@ describe.skipIf(databaseUrl === '')('autoclicker temporary ban postgres integrat
       port: 0,
       loadBuiltinPlugins: false,
       pluginDir: join(dir, 'plugins'),
+      adminIdentity: { enabled: true, ids: ['admin-owner', 'admin-colleague'] },
     }, { database });
     worlds.push(world);
     await world.initialize();
@@ -214,4 +219,134 @@ describe.skipIf(databaseUrl === '')('autoclicker temporary ban postgres integrat
     });
     expect(blocked).toEqual({ error: 'banned' });
   });
+
+  it('lets the existing unban action clear an automatic temporary ban', async () => {
+    const schema = await makeSchema();
+    const database = open(schema);
+    const world = await boot(database);
+    const joined = world.join({ sink: new MemorySink(), name: 'Ada' });
+    if ('error' in joined) throw new Error(joined.error);
+    await world.applyAutoclickerBan(joined.player.id, joined.player.connectionId, `${joined.player.id}:c:unban`, evidence);
+    expect(world.storedBan(joined.player.id)).toBe(true);
+    const host = new AdminPanelHost(world, () => undefined, database, 'ac-temp-ban');
+    const cleared = await host.unban('admin-owner', joined.player.id, 'ошибка детектора', randomUUID());
+    expect(cleared).toMatchObject({ ok: true, banned: false });
+    expect(world.storedBan(joined.player.id)).toBe(false);
+    expect(world.adminAutoclickerEnforcementView().activeTemporaryBans).toHaveLength(0);
+    const row = await readBan(database, 'ac-temp-ban', 'anarchy', joined.player.id);
+    expect(row?.banned).toBe(false);
+  });
+
+  it('treats a dropped PostgreSQL connection during COMMIT as unknown and reconciles', async () => {
+    const schema = await makeSchema();
+    const proxy = await startCommitDropProxy(databaseUrl);
+    try {
+      const database = new PostgresDatabase({
+        url: proxy.url,
+        deploymentId: 'ac-temp-ban',
+        poolMax: 2,
+        searchPath: schema,
+      });
+      opened.push(database);
+      await database.start();
+      proxy.dropCommit = true;
+      const service = new TemporaryBanService(database, 'ac-temp-ban');
+      const playerId = randomUUID();
+      const input = {
+        playerId,
+        serverMode: 'anarchy',
+        worldId: 'anarchy',
+        caseId: 'case',
+        episodeKey: `${playerId}:c:drop`,
+        durationMs: 1_800_000,
+        evidence,
+        policy,
+      };
+      const unknown = await service.apply(input);
+      expect(unknown.outcome).toBe('outcome_unknown');
+      await database.close();
+      proxy.dropCommit = false;
+      const recovered = open(schema);
+      await recovered.start();
+      const reconciled = await new TemporaryBanService(recovered, 'ac-temp-ban').reconcile(input);
+      expect(reconciled.outcome).toBe('committed');
+      expect(reconciled.row?.banned).toBe(true);
+      const row = await readBan(recovered, 'ac-temp-ban', 'anarchy', playerId);
+      expect(row?.banned).toBe(true);
+      expect(row?.adminId).toBe('system:autoclicker');
+      expect(row?.expiresAt).not.toBeNull();
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  it('lets a short temporary ban expire without restarting the world', async () => {
+    const schema = await makeSchema();
+    const database = open(schema);
+    const world = await boot(database);
+    const playerId = randomUUID();
+    const service = new TemporaryBanService(database, 'ac-temp-ban');
+    const applied = await service.apply({
+      playerId,
+      serverMode: 'anarchy',
+      worldId: 'anarchy',
+      caseId: 'case',
+      episodeKey: `${playerId}:c:expire`,
+      durationMs: 1_500,
+      evidence,
+      policy,
+    });
+    expect(applied.outcome).toBe('committed');
+    expect(applied.row?.banned).toBe(true);
+    expect(world.syncBanCache(playerId, applied.row)).toBe(true);
+    expect(world.isPlayerBanned(playerId)).toBe(true);
+    expect(world.banView(playerId).banned).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 1_800));
+    expect(world.isPlayerBanned(playerId)).toBe(false);
+    expect(world.banView(playerId).banned).toBe(false);
+    expect(world.adminAutoclickerEnforcementView().activeTemporaryBans).toHaveLength(0);
+  });
 });
+
+async function startCommitDropProxy(targetUrl: string): Promise<{
+  url: string;
+  dropCommit: boolean;
+  close: () => Promise<void>;
+}> {
+  const target = new URL(targetUrl);
+  const state = { dropCommit: false };
+  const server = createServer((socket) => {
+    const upstream = connect({
+      host: target.hostname,
+      port: Number(target.port || 5432),
+    });
+    const dropIfCommit = (chunk: Buffer, fromClient: boolean) => {
+      if (fromClient && state.dropCommit && chunk.toString('utf8').includes('COMMIT')) {
+        socket.destroy();
+        upstream.destroy();
+        return true;
+      }
+      return false;
+    };
+    socket.on('data', (chunk) => {
+      if (!dropIfCommit(chunk, true)) upstream.write(chunk);
+    });
+    upstream.on('data', (chunk: Buffer) => socket.write(chunk));
+    socket.on('error', () => undefined);
+    upstream.on('error', () => undefined);
+    socket.on('close', () => upstream.destroy());
+    upstream.on('close', () => socket.destroy());
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('proxy failed to bind');
+  const user = encodeURIComponent(decodeURIComponent(target.username));
+  const password = encodeURIComponent(decodeURIComponent(target.password));
+  const dbName = target.pathname.replace(/^\//, '');
+  return {
+    get dropCommit() { return state.dropCommit; },
+    set dropCommit(value: boolean) { state.dropCommit = value; },
+    url: `postgresql://${user}:${password}@127.0.0.1:${address.port}/${dbName}`,
+    close: () => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())),
+  };
+}

@@ -15,9 +15,10 @@ import {
   AUTOCLICKER_ENFORCEMENT_DEFAULTS,
   loadAutoclickerEnforcementConfig,
 } from '../../server/anticheat/autoclicker/enforcementConfig';
-import { SELECT_AUTOCLICKER_BAN_AUDIT_SQL } from '../../server/db/audit';
+import { SELECT_AUTOCLICKER_BAN_AUDIT_SQL, SELECT_AUTOCLICKER_BAN_EVIDENCE_SQL } from '../../server/db/audit';
 import { TemporaryBanService } from '../../server/anticheat/autoclicker/temporaryBan';
-import { DatabaseDisabledError } from '../../server/db/errors';
+import { isUnknownCommit } from '../../server/db/commitOutcome';
+import { DatabaseDisabledError, UnknownCommitError } from '../../server/db/errors';
 import type { Database, DbQueryResult, Queryable } from '../../server/db/types';
 import { loadServerConfig } from '../../server/config';
 import { WorldInstance } from '../../server/WorldInstance';
@@ -145,6 +146,21 @@ class FakeBanDatabase implements Database {
       this.audits.push(row);
       return { rows: [row] as T[], rowCount: 1 };
     }
+    if (sql === SELECT_AUTOCLICKER_BAN_EVIDENCE_SQL || sql.includes("metadata->>'expiresAt'")) {
+      const worldId = String(params?.[1]);
+      const playerId = String(params?.[2]);
+      const expiresAt = String(params?.[3]);
+      const rows = this.audits
+        .filter((row) => row.world_id === worldId
+          && row.action === 'autoclicker_temp_ban'
+          && row.admin_id === 'system:autoclicker'
+          && row.success === true
+          && String(row.target_id) === playerId
+          && String(row.metadata.expiresAt ?? '') === expiresAt)
+        .sort((a, b) => b.created_at.getTime() - a.created_at.getTime())
+        .slice(0, 1);
+      return { rows: rows as T[], rowCount: rows.length };
+    }
     if (sql === SELECT_AUTOCLICKER_BAN_AUDIT_SQL || sql.includes("action = 'autoclicker_temp_ban'")) {
       const worldId = String(params?.[1]);
       const playerIds = new Set((params?.[2] as string[] | undefined) ?? []);
@@ -240,6 +256,8 @@ const evidence = {
   coefficientOfVariation: 0,
   madOverMedian: 0,
   repeatedIntervalRatio: 1,
+  modeNeighborhoodRatio: 1,
+  standardDeviationMs: 0,
   clientEvidenceQuality: 'good',
   serverEvidenceQuality: 'good',
   score: 90,
@@ -867,6 +885,111 @@ describe('postgres ban clock, readback and evidence', () => {
         await restarted.world.stop();
       }
     } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('classifies unknown commit from driver codes and typed errors', () => {
+    expect(isUnknownCommit(new UnknownCommitError())).toBe(true);
+    expect(isUnknownCommit(Object.assign(new Error('driver failure'), { code: '08006' }))).toBe(true);
+    expect(isUnknownCommit(Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }))).toBe(true);
+    expect(isUnknownCommit(new Error('write failed'))).toBe(false);
+  });
+
+  it('does not disconnect when the ban write fails before commit', async () => {
+    const db = new FakeBanDatabase();
+    const { world, dir } = await bootPostgresWorld(db);
+    try {
+      const joined = world.join({ sink: { send() {} }, name: 'Ada' });
+      if ('error' in joined) throw new Error(joined.error);
+      db.failWrite = true;
+      await world.applyAutoclickerBan(joined.player.id, joined.player.connectionId, 'p:c:write-fail', evidence);
+      expect(db.bans.size).toBe(0);
+      expect(world.storedBan(joined.player.id)).toBe(false);
+      expect(joined.player.connected).toBe(true);
+      expect(world.adminAutoclickerEnforcementView().banCacheSynced).toBe(false);
+    } finally {
+      await world.stop();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps banCacheSynced false while an automatic ban is unsynced', async () => {
+    const db = new FakeBanDatabase();
+    const { world, dir } = await bootPostgresWorld(db);
+    try {
+      const joined = world.join({ sink: { send() {} }, name: 'Ada' });
+      if ('error' in joined) throw new Error(joined.error);
+      db.failCommit = true;
+      db.persistOnUnknownCommit = true;
+      await world.applyAutoclickerBan(joined.player.id, joined.player.connectionId, 'p:c:sync-flag', evidence);
+      expect(world.adminAutoclickerEnforcementView().banCacheSynced).toBe(false);
+      db.failCommit = false;
+      await world.retryUnsyncedBans();
+      expect(world.adminAutoclickerEnforcementView().banCacheSynced).toBe(true);
+    } finally {
+      await world.stop();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('restores current evidence even after more than 400 older audit rows', async () => {
+    const db = new FakeBanDatabase();
+    const playerId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const expiresAt = db.now + 1_800_000;
+    db.bans.set(playerId, {
+      banned: true,
+      reason: 'AutoClicker — deterministic PvP click pattern',
+      adminId: 'system:autoclicker',
+      expiresAt,
+    });
+    db.audits.push({
+      event_id: '11111111-1111-4111-8111-111111111111',
+      deployment_id: 'dep',
+      request_id: '22222222-2222-4222-8222-222222222222',
+      admin_id: 'system:autoclicker',
+      action: 'autoclicker_temp_ban',
+      target_type: 'player',
+      target_id: playerId,
+      reason: 'AutoClicker — deterministic PvP click pattern',
+      server_mode: 'anarchy',
+      world_id: 'anarchy',
+      success: true,
+      metadata: {
+        expiresAt: new Date(expiresAt).toISOString(),
+        validIntervalCount: 80,
+        coefficientOfVariation: 0,
+      },
+      created_at: new Date(db.now - 60_000),
+    });
+    for (let index = 0; index < 401; index += 1) {
+      db.audits.push({
+        event_id: `33333333-3333-4333-8333-${index.toString(16).padStart(12, '0')}`,
+        deployment_id: 'dep',
+        request_id: `44444444-4444-4444-8444-${index.toString(16).padStart(12, '0')}`,
+        admin_id: 'system:autoclicker',
+        action: 'autoclicker_temp_ban',
+        target_type: 'player',
+        target_id: playerId,
+        reason: 'AutoClicker — deterministic PvP click pattern',
+        server_mode: 'anarchy',
+        world_id: 'anarchy',
+        success: true,
+        metadata: {
+          expiresAt: new Date(db.now - 10_000 - index).toISOString(),
+          validIntervalCount: 12,
+        },
+        created_at: new Date(db.now - index),
+      });
+    }
+    const { world, dir } = await bootPostgresWorld(db);
+    try {
+      const view = world.adminAutoclickerEnforcementView();
+      expect(view.activeTemporaryBans[0]?.evidence).toMatchObject({ validIntervalCount: 80 });
+      expect(view.activeTemporaryBans[0]?.appliedAt).toBe(new Date(db.now - 60_000).toISOString());
+      expect(view.activeTemporaryBans[0]?.automatic).toBe(true);
+    } finally {
+      await world.stop();
       await rm(dir, { recursive: true, force: true });
     }
   });

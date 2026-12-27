@@ -85,6 +85,7 @@ function redactCredentialContexts(text: string, names: readonly string[], passwo
 /** Keep a clean domain error. Wrap only when the text still contains a secret. */
 export function preserveOrSanitize(error: unknown, databaseUrl: string): Error {
   if (!(error instanceof Error)) return new Error(redactDatabaseSecrets(String(error), databaseUrl));
+  if (error.name === 'UnknownCommitError') return error;
   const original = `${error.message}\n${error.stack ?? ''}`;
   if (redactDatabaseSecrets(original, databaseUrl) === original) return error;
   return sanitizeDatabaseError(error, databaseUrl);
@@ -98,5 +99,8 @@ export function sanitizeDatabaseError(error: unknown, databaseUrl: string): Erro
   const wrapped = new Error(cleanMessage);
   wrapped.name = 'DatabaseError';
   wrapped.stack = cleanStack.includes(cleanMessage) ? cleanStack : `${wrapped.name}: ${cleanStack}`;
+  if (error instanceof Error && 'code' in error && typeof error.code === 'string') {
+    (wrapped as Error & { code: string }).code = error.code;
+  }
   return wrapped;
 }

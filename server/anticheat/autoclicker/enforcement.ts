@@ -36,6 +36,8 @@ export interface HighConfidenceEvidence {
   readonly coefficientOfVariation: number;
   readonly madOverMedian: number;
   readonly repeatedIntervalRatio: number;
+  readonly modeNeighborhoodRatio: number;
+  readonly standardDeviationMs: number;
   readonly clientEvidenceQuality: string;
   readonly serverEvidenceQuality: string;
   readonly score: number;
@@ -375,6 +377,8 @@ function buildEvidence(
     coefficientOfVariation: Math.max(client.coefficientOfVariation, server.coefficientOfVariation),
     madOverMedian: Math.max(client.madOverMedian, server.madOverMedian),
     repeatedIntervalRatio: Math.min(client.repeatedIntervalRatio, server.repeatedIntervalRatio),
+    modeNeighborhoodRatio: Math.min(client.modeNeighborhoodRatio, server.modeNeighborhoodRatio),
+    standardDeviationMs: Math.max(client.standardDeviationMs, server.standardDeviationMs),
     clientEvidenceQuality: qualityOf(client, {
       missing: series.missingClientTelemetry,
       invalid: series.invalidClientTelemetry,

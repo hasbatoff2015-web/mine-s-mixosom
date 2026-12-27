@@ -5625,7 +5625,7 @@ export class WorldInstance {
     player: ServerPlayer,
     action: AttackAction,
   ): { status: 'pending' } | { status: 'resolved'; result: ActionResult } {
-    const receivedAtMonotonicMs = performance.now();
+    const receivedAtMonotonicMs = this.nowMonotonicMs();
     if (this.duels.blocksCombatIntent(player.id, 'melee')) {
       return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'duel' } };
     }
@@ -5776,6 +5776,8 @@ export class WorldInstance {
           adminId: row.adminId,
           appliedAt,
           expiresAt: row.expiresAt == null ? null : new Date(row.expiresAt).toISOString(),
+          durationMs: typeof evidence?.banDurationMs === 'number' ? evidence.banDurationMs : policy.banDurationMs,
+          automatic: true,
           evidence: evidence ?? null,
         };
       });
@@ -5785,7 +5787,9 @@ export class WorldInstance {
       banDurationMs: policy.banDurationMs,
       minSuspiciousDurationMs: policy.minSuspiciousDurationMs,
       postgres: this.database.enabled,
-      banCacheSynced: this.database.enabled ? this.adminBansReady : true,
+      banCacheSynced: this.database.enabled
+        ? this.adminBansReady && this.banUnsynced.size === 0 && this.banInflight.size === 0
+        : true,
       thresholds: {
         minIntervals: policy.minIntervals,
         highConfidenceCv: policy.highConfidenceCv,

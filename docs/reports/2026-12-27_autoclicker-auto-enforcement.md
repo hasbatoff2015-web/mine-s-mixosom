@@ -101,3 +101,32 @@ FC_AUTOCLICKER_ENFORCEMENT=1
 ## Git
 
 Исправления этой итерации: `f2296bc91ca6d80d58c4116100a5abb47c41b003`. `main` не изменялся. Merge, production deploy и закрытие PR не выполнялись.
+
+## Проход готовности к DEV · 2026-12-27
+
+Предыдущие исправления commit/readback, PG clock, evidence restore и ENV floors уже были на `9025b1e8`. Этот проход закрыл оставшиеся разрывы полного пути.
+
+### Что ещё было не так
+
+- `isUnknownCommit()` опирался на текст ошибки. `PostgresDatabase.transaction()` не поднимал типизированный неизвестный COMMIT.
+- Обрыв сокета во время `COMMIT` мог дать необработанное событие `error` у checked-out клиента `pg`.
+- Evidence текущего автобана восстанавливалось из общей выборки последних 400 audit-строк.
+- `banCacheSynced` не учитывал `banInflight` и `banUnsynced`.
+- Админ-вкладка не показывала длительность и полный набор метрик решения.
+- Полный путь `attackSequenced → tracker → enforcement → ban` не был покрыт интеграционным тестом.
+
+### Что изменено
+
+- `COMMIT`/`ROLLBACK` failure поднимает `UnknownCommitError`. Классификация смотрит тип, SQLSTATE `08xxx`/`57P0x` и errno, текст оставлен запасным для Fake DB.
+- Checked-out клиент держит listener на `error`; после неизвестного COMMIT клиент уничтожается через `release(true)`.
+- Evidence читается адресно: игрок + `metadata.expiresAt`.
+- Receive time атаки берётся из `nowMonotonicMs()`, чтобы серверные интервалы и enforcement жили на одних часах.
+- Админ видит автоматический бан, причину, `appliedAt`, `expiresAt`, длительность, CV/MAD/stdev/repeated/mode, интервалы, качество telemetry, score и признаки.
+
+### Проверки этого прохода
+
+- `npm run typecheck` exit 0, `npm run typecheck:server` exit 0, `npm run check:boundaries` exit 0, `npm run build:admin` exit 0, `npm run build:server` exit 0.
+- AutoClicker detector/enforcement/admin/flush/tracker/temporary-ban/path: 88/88, exit 0.
+- PostgreSQL `fc_autoclicker_test`: AutoClicker 6/6, включая обрыв соединения во время COMMIT и истечение короткого бана без рестарта. Stage 5 moderation 10/10 после повторного полного прогона; первый прогон дал timeout одного kick-теста, isolated повтор прошёл.
+- Ban/reconnect/admin/combat regressions: 118/118. Player/admin lifecycle: 26/26 после повторного прогона; один 5s timeout на первом прогоне воспроизвёлся и на `main` как пограничный по времени тест.
+- DEV deploy, `FC_AUTOCLICKER_ENFORCEMENT=1` на живом сервере и ручной AutoClicker в клиенте в этом проходе не выполнялись.

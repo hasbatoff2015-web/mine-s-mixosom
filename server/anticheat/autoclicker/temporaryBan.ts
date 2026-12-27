@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { AdminAuditService } from '../../db/audit';
+import { isUnknownCommit } from '../../db/commitOutcome';
 import { DatabaseDisabledError } from '../../db/errors';
 import { GLOBAL_REQUEST_SCOPE, IdempotencyService } from '../../db/idempotency';
 import type { Database, Queryable } from '../../db/types';
@@ -135,21 +136,18 @@ export class TemporaryBanService {
   ): Promise<Map<string, Record<string, unknown>>> {
     const restored = new Map<string, Record<string, unknown>>();
     if (!this.audit || bans.length === 0) return restored;
-    const playerIds = bans.map((ban) => ban.playerId);
-    const limit = Math.min(400, Math.max(1, playerIds.length * 4));
-    const rows = await this.audit.listAutoclickerBanEvidence(worldId, playerIds, limit);
     for (const ban of bans) {
-      const match = rows.find((row) => {
-        if (row.targetId !== ban.playerId) return false;
-        const expiresAt = typeof row.metadata.expiresAt === 'string' ? row.metadata.expiresAt : null;
-        if (ban.expiresAt == null) return expiresAt == null;
-        return expiresAt != null && Date.parse(expiresAt) === ban.expiresAt.getTime();
-      });
+      if (ban.expiresAt == null) continue;
+      const match = await this.audit.getAutoclickerBanEvidence(
+        worldId,
+        ban.playerId,
+        ban.expiresAt.toISOString(),
+      );
       if (!match) continue;
       restored.set(ban.playerId, {
         ...match.metadata,
         appliedAt: match.createdAt,
-        expiresAt: ban.expiresAt ? ban.expiresAt.toISOString() : null,
+        expiresAt: ban.expiresAt.toISOString(),
       });
     }
     return restored;
@@ -308,11 +306,14 @@ function auditMetadata(
     decidedAt: new Date().toISOString(),
     decisionAtMonotonicMs: input.evidence.decisionAtMonotonicMs,
     expiresAt,
+    banDurationMs: input.durationMs,
     observationDurationMs: input.evidence.observationDurationMs,
     validIntervalCount: input.evidence.validIntervalCount,
     coefficientOfVariation: input.evidence.coefficientOfVariation,
     madOverMedian: input.evidence.madOverMedian,
     repeatedIntervalRatio: input.evidence.repeatedIntervalRatio,
+    modeNeighborhoodRatio: input.evidence.modeNeighborhoodRatio,
+    standardDeviationMs: input.evidence.standardDeviationMs,
     clientEvidenceQuality: input.evidence.clientEvidenceQuality,
     serverEvidenceQuality: input.evidence.serverEvidenceQuality,
     score: input.evidence.score,
@@ -361,11 +362,6 @@ function reviveBanRow(row: SerializedBanRow | BanRow | null | undefined): BanRow
         ? row.expiresAt
         : new Date(row.expiresAt),
   };
-}
-
-function isUnknownCommit(error: unknown): boolean {
-  const text = error instanceof Error ? error.message : String(error);
-  return /rollback failed|commit|ECONNRESET|ECONNREFUSED|Connection terminated|server closed the connection/i.test(text);
 }
 
 function uuidFromKey(key: string): string {

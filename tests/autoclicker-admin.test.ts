@@ -264,6 +264,71 @@ describe('autoclicker admin ui', () => {
     expect(root.textContent).toContain('Автоматическое наказание:');
     expect(root.textContent).toContain('не является 100% доказательством');
   });
+
+  it('shows automatic ban evidence, duration, and unsynced cache state', async () => {
+    const session = {
+      adminId: 'admin-owner',
+      csrfToken: 'csrf-token-value',
+      serverMode: 'anarchy',
+      worldId: 'anarchy',
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/admin/api/me') return json(session);
+      if (url === '/admin/api/autoclicker/incidents') {
+        return json({
+          storage: 'postgres',
+          persistent: true,
+          enforcement: {
+            enabled: true,
+            policyVersion: 'autoclicker-enforcement-v1',
+            banDurationMs: 1_800_000,
+            minSuspiciousDurationMs: 7_000,
+            postgres: true,
+            banCacheSynced: false,
+            activeTemporaryBans: [{
+              playerId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+              reason: 'AutoClicker — deterministic PvP click pattern',
+              appliedAt: '2026-12-27T10:00:00.000Z',
+              expiresAt: '2026-12-27T10:30:00.000Z',
+              durationMs: 1_800_000,
+              automatic: true,
+              evidence: {
+                coefficientOfVariation: 0.01,
+                madOverMedian: 0.02,
+                standardDeviationMs: 1.2,
+                repeatedIntervalRatio: 0.95,
+                modeNeighborhoodRatio: 0.91,
+                validIntervalCount: 80,
+                observationDurationMs: 7_200,
+                clientEvidenceQuality: 'good',
+                serverEvidenceQuality: 'good',
+                score: 92,
+                triggeredFeatures: ['client:low_cv'],
+              },
+            }],
+          },
+          incidents: [],
+        });
+      }
+      return json({ ok: true });
+    }));
+    const root = document.createElement('div');
+    document.body.append(root);
+    createAdminApp(root, fetch);
+    await flush();
+    [...root.querySelectorAll('button')].find((button) => button.textContent === 'Автокликер')?.click();
+    await flush();
+    expect(root.textContent).toContain('Автоматический бан');
+    expect(root.textContent).toContain('AutoClicker — deterministic PvP click pattern');
+    expect(root.textContent).toContain('2026-12-27T10:00:00.000Z');
+    expect(root.textContent).toContain('2026-12-27T10:30:00.000Z');
+    expect(root.textContent).toContain('длительность 1800000 мс');
+    expect(root.textContent).toContain('CV 0.01');
+    expect(root.textContent).toContain('stdev 1.2 мс');
+    expect(root.textContent).toContain('интервалы 80');
+    expect(root.textContent).toContain('Кэш банов ещё не синхронизирован.');
+    expect(root.textContent).toContain('Снять временный бан можно во вкладке «Игроки»');
+  });
 });
 
 describe('autoclicker store isolation', () => {
