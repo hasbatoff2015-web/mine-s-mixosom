@@ -80,4 +80,4 @@
 
 ## Git
 
-Ветка `cursor/item-descriptions-tooltip-b59e` начата от `main` `a7cee1a7175d88613574887ec508e8eb853a789d`. Пока шла работа, в `main` вошёл PR #172 (`84ac70e41e0370eba33a2eacca3f026843e1ff50`); PR #171 остаётся открытым. `main` этой задачей не изменялся, merge и deploy не выполнялись.
+Ветка `cursor/item-descriptions-tooltip-b59e` начата от `main` `a7cee1a7175d88613574887ec508e8eb853a789d`. Пока шла работа, в `main` вошёл PR #172 (`84ac70e41e0370eba33a2eacca3f026843e1ff50`); PR #171 остаётся открытым. В feature-ветку подтянут актуальный `main`. Сам `main` этой задачей не изменялся, merge PR и deploy не выполнялись.
