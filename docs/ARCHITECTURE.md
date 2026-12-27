@@ -1,5 +1,11 @@
 # Архитектура
 
+## Описания предметов в tooltip · 2026-12-27
+
+Русские тексты живут в `src/i18n/ru.ts` по стабильным ID. `RU_ITEM_DESCRIPTIONS` хранит обычные пояснения механики, `RU_ITEM_SPECIAL_HINTS` — жёлтые отметки уникальности и ограничений. `itemDescriptionFor` и `itemSpecialHintFor` читают эти словари, а `src/items/registry.ts` переносит оба поля в определения блоков, ресурсов, еды и остальных предметов через `itemTooltipFields`.
+
+`itemHoverAttributeString` принимает имя, описание, особую отметку и тип раскладки. Слот пишет `data-item-tooltip`, `data-item-tooltip-description` и `data-item-tooltip-hint`. `fillItemTooltipNode` выводит название, затем нейтральное описание `.mc-item-tooltip-description`, затем жёлтую `.mc-item-tooltip-hint`. `copyItemHoverAttributes` копирует и снимает новые атрибуты при патче слота. Аукцион больше не кладёт описание в жёлтую строку: служебные «Ваш лот» и «Заберите этот предмет» остаются hint, описание предмета идёт отдельно. Название зачарования тоже остаётся hint и больше не затирает описание. `itemSourceHint` не менялся.
+
 ## Жизненный цикл игрока · 2026-12-23
 
 Состояния не свалены в один enum. `connected`, `afk`, `connectionLost` и `PlayerRules.pvpDeadline` живут рядом. `connectedPlayers()` по-прежнему отдаёт только живые сокеты: online count, capacity, tick и входящие пакеты. `visiblePlayers()` добавляет connection-lost ghosts для welcome и `replicatePlayers`. Статус AFK/connectionLost едет в `remoteInfo`, полном `publicPose` и отдельном `player_presence`, потому что `poseColumns` уже занимает 31 бит маски. Полный snapshot передаёт оба boolean явно, включая `false`. Differential JSON и binary rows эти поля не несут: decoder снимает скопированный presence, чтобы movement snapshot не вернул старый `connectionLost`. Клиент кэширует последний presence по `playerId` и применяет его при создании `RemotePlayerView`. `player_presence.tick` отбрасывает более старое событие.

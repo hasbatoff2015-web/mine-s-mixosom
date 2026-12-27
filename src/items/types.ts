@@ -27,8 +27,10 @@ export interface BaseItemDefinition {
    * ordinary gameplay. Items without `hiddenFromGameplay` are already included.
    */
   readonly creativeCatalog?: boolean;
-  /** Optional tooltip body under the display name. */
+  /** Optional functional tooltip body under the display name. */
   readonly description?: string;
+  /** Optional yellow uniqueness, restriction, or context mark under the description. */
+  readonly specialHint?: string;
 }
 
 export interface BlockItemDefinition extends BaseItemDefinition {

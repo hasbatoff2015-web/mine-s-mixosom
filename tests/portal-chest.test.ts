@@ -15,7 +15,7 @@ import {
   normalizePortalChestSlots,
 } from '../src/inventory';
 import { applyInventoryUiAction, isSharedContainerWindow } from '../src/inventory/inventoryUiAction';
-import { itemHeldMeshKind, itemIconDescriptor } from '../src/items';
+import { getItemDefinition, itemHeldMeshKind, itemIconDescriptor } from '../src/items';
 import { ItemId } from '../src/items';
 import { CHUNK_SIZE, floorDiv, positiveMod } from '../src/core/constants';
 import { ChunkMesher } from '../src/rendering/ChunkMesher';
@@ -108,6 +108,7 @@ describe('portal chest recipe', () => {
 describe('portal chest personal inventory', () => {
   it('has 27 slots, is not a shared world container, and restores empty missing saves', () => {
     expect(PORTAL_CHEST_SLOT_COUNT).toBe(27);
+    expect(getItemDefinition('portal_chest').description).toContain('27 слотов');
     expect(createPortalChestInventory().slots).toHaveLength(27);
     expect(isChestWindowKind('portal-chest')).toBe(true);
     expect(isSharedContainerWindow({ kind: 'portal-chest', x: 1, y: 2, z: 3 })).toBe(false);

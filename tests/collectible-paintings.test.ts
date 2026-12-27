@@ -25,7 +25,7 @@ import {
   isItemObtainable,
   obtainableItems,
 } from '../src/items';
-import { displayNameFor, itemDescriptionFor } from '../src/i18n';
+import { displayNameFor, itemDescriptionFor, itemSpecialHintFor } from '../src/i18n';
 import { PaintingRenderer } from '../src/rendering/PaintingRenderer';
 import { worldDaylightUniform } from '../src/rendering/worldLighting';
 import { itemHoverAttributeString } from '../src/ui/itemTooltip';
@@ -232,8 +232,10 @@ describe('collectible painting items', () => {
       ]);
       const number = 6;
       expect(item.name).toBe(ruPaintingName(number));
-      expect(item.description).toBe(SHARED_DESCRIPTION);
-      expect(itemDescriptionFor(id)).toBe(SHARED_DESCRIPTION);
+      expect(item.description).toBeUndefined();
+      expect(item.specialHint).toBe(SHARED_DESCRIPTION);
+      expect(itemDescriptionFor(id)).toBeUndefined();
+      expect(itemSpecialHintFor(id)).toBe(SHARED_DESCRIPTION);
       expect(displayNameFor(id, 'ru')).toBe(ruPaintingName(number));
       expect(displayNameFor(id, 'en')).toBe(enPaintingName(number));
       expect(isItemObtainable(id)).toBe(false);
@@ -262,9 +264,11 @@ describe('collectible painting items', () => {
       const number = 6;
       expect(displayNameFor(id, 'ru')).toBe(ruPaintingName(number));
       expect(displayNameFor(id, 'en')).toBe(enPaintingName(number));
-      expect(itemDescriptionFor(id)).toBe(SHARED_DESCRIPTION);
+      expect(itemDescriptionFor(id)).toBeUndefined();
+      expect(itemSpecialHintFor(id)).toBe(SHARED_DESCRIPTION);
       expect(getItemDefinition(id).name).toBe(ruPaintingName(number));
-      expect(getItemDefinition(id).description).toBe(SHARED_DESCRIPTION);
+      expect(getItemDefinition(id).description).toBeUndefined();
+      expect(getItemDefinition(id).specialHint).toBe(SHARED_DESCRIPTION);
     });
     expect(displayNameFor(ItemId.Painting18LynxRabbit, 'ru')).toBe('Коллекционная картина #6');
     expect(displayNameFor(ItemId.Painting18LynxRabbit, 'en')).toBe('Collectible Painting #6');
@@ -287,17 +291,18 @@ describe('collectible painting items', () => {
   it('sends the yellow description through the existing hint attribute', () => {
     const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
     expect(css).toMatch(/\.mc-item-tooltip-hint\s*\{[^}]*color:\s*#ffff55/);
-    const attrs = itemHoverAttributeString(
-      ruPaintingName(1),
-      ItemId.Painting18LynxRabbit,
-      (value) => value,
-      SHARED_DESCRIPTION,
-    );
+    const attrs = itemHoverAttributeString({
+      name: ruPaintingName(1),
+      itemId: ItemId.Painting18LynxRabbit,
+      escapeHtml: (value) => value,
+      hint: SHARED_DESCRIPTION,
+    });
     expect(attrs).toContain('data-item-tooltip="Коллекционная картина #1"');
     expect(attrs).toContain('data-item-tooltip-hint="коллекционный предмет"');
-    expect(auctionSlotHint(undefined, SHARED_DESCRIPTION)).toBe(SHARED_DESCRIPTION);
-    expect(auctionSlotHint('CANCELLED', SHARED_DESCRIPTION)).toBe(AUCTION_CLAIM_HINT);
-    expect(auctionSlotHint('EXPIRED', SHARED_DESCRIPTION)).toBe(AUCTION_CLAIM_HINT);
+    expect(auctionSlotHint(undefined)).toBeUndefined();
+    expect(auctionSlotHint('CANCELLED')).toBe(AUCTION_CLAIM_HINT);
+    expect(auctionSlotHint('EXPIRED')).toBe(AUCTION_CLAIM_HINT);
+    expect(auctionSlotHint('ACTIVE', true)).toBe('Ваш лот');
   });
 });
 

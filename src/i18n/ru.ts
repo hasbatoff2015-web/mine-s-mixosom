@@ -274,9 +274,23 @@ export const RU_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze(
   painting_18_lynx_rabbit: 'Коллекционная картина #6',
 });
 
-/** Optional tooltip bodies keyed by the same item IDs as `RU_DISPLAY_NAMES`. */
+/** Optional functional tooltip bodies keyed by the same item IDs as `RU_DISPLAY_NAMES`. */
 export const RU_ITEM_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
   potion_repair: 'Восстанавливает 50% максимальной прочности всех повреждённых предметов',
+  tnt: 'Радиус взрыва — 4 блока. Не разрушает обсидиан, блок-приваты и обычные приваты /claim.',
+  tnt_powerful: 'Радиус взрыва — 6 блоков. Разрушает блок-приваты, но не обсидиан и обычные приваты /claim.',
+  tnt_destructive: 'Радиус взрыва — 4 блока. Разрушает обсидиан и блок-приваты, но не обычные приваты /claim.',
+  wh_arrow: 'При успешном попадании по игроку помечает его для вас на 10 секунд: вокруг цели появляется контур.',
+  fire_arrow: 'Поджигает попавшую под выстрел живую цель на 5 секунд. Активирует TNT любого типа, но не поджигает обычные блоки.',
+  totem_of_undying: 'Спасает от смертельной атаки, оставляя 1 HP. Должен находиться во второй руке; после срабатывания расходуется.',
+  portal_chest: 'Личное хранилище на 27 слотов. Любой ваш портальный сундук открывает одно хранилище: оно сохраняется после выхода из игры и недоступно другим игрокам.',
+  milk_bucket: 'Снимает все действующие эффекты персонажа. После использования остаётся пустое ведро.',
+  enchantment_shard: 'Нужен для создания стола зачарования и оплаты зачарований.',
+  enchantment_flower: 'Расходуется при выборе зачарования. Можно найти зрелым в Пекле или выращивать на пепельном песке.',
+});
+
+/** Yellow uniqueness, restriction, and context marks keyed by the same item IDs. */
+export const RU_ITEM_SPECIAL_HINTS: Readonly<Record<string, string>> = Object.freeze({
   god_sword: 'Смертельный удар. Спасает только тотем Пекла. Одноразовый.',
   announcement_board: 'Только для оператора сервера',
   painting_18_lynx_rabbit: 'коллекционный предмет',
