@@ -150,7 +150,7 @@ export class PlayerVisual {
   private hurtFlashStartedAt = -1;
   private disposed = false;
   private fireOverlay?: THREE.Mesh;
-  private readonly worldParticles = new InvisibilityWorldParticles();
+  private worldParticles?: InvisibilityWorldParticles;
   private readonly ownedArmorResources?: PlayerArmorResources;
 
   constructor(
@@ -213,10 +213,13 @@ export class PlayerVisual {
     this.rebuildMeshes();
     bindEntityLightReceiver(this.root);
     setEntityLight(this.root, [1, 1, 1]);
-    this.root.add(this.worldParticles.group);
   }
 
   get invisibilityParticles(): InvisibilityWorldParticles {
+    if (!this.worldParticles) {
+      this.worldParticles = new InvisibilityWorldParticles();
+      this.root.add(this.worldParticles.group);
+    }
     return this.worldParticles;
   }
 
@@ -400,8 +403,11 @@ export class PlayerVisual {
    */
   updateWorldParticles(deltaSeconds: number): void {
     this.assertActive();
-    this.worldParticles.setActive(this.invisible && !this.spectator);
-    this.worldParticles.update(deltaSeconds);
+    const active = this.invisible && !this.spectator;
+    if (!active && !this.worldParticles) return;
+    const particles = this.invisibilityParticles;
+    particles.setActive(active);
+    particles.update(deltaSeconds);
   }
 
   applyWorldLight(world: VoxelWorld, x: number, y: number, z: number, daylight = 1): void {
@@ -424,7 +430,7 @@ export class PlayerVisual {
 
   dispose(): void {
     if (this.disposed) return;
-    this.worldParticles.dispose();
+    this.worldParticles?.dispose();
     this.root.removeFromParent();
     this.heldModel?.removeFromParent();
     this.offhandModel?.removeFromParent();

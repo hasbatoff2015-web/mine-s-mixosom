@@ -230,7 +230,7 @@ describe('player nameplate', () => {
     expect(nameplateSource).toContain('ensureHologramTextCanvasResolution');
     expect(nameplateSource).toContain('hologramTextCanvasScale');
     expect(nameplateSource).toContain('setTransform');
-    expect(nameplateSource).toContain('texture.needsUpdate = true');
+    expect(nameplateSource).toContain('configureHologramTextTexture(texture)');
     expect(nameplateSource).not.toContain('HologramRenderer');
     expect(nameplateSource).not.toMatch(/slice\(0,\s*16\)/);
     expect(nameplateSource).toContain('measureText');
@@ -474,4 +474,36 @@ describe('remote player chat bubble', () => {
     dispose();
     expect(sprite.parent).toBeNull();
   });
+});
+
+it('keeps the nick band on HP updates and releases shared health on the last departure', () => {
+  const prior = globalThis.document;
+  const context = {
+    setTransform() {}, fillText() {}, strokeText() {},
+    measureText(text: string) { return { width: text.length * 22 }; },
+  };
+  globalThis.document = { createElement: () => ({ getContext: () => context }) } as unknown as Document;
+  try {
+    const a = new PlayerNameplate('Игрок', 19);
+    const b = new PlayerNameplate('Alex', 18);
+    const camera = new THREE.PerspectiveCamera();
+    a.update(camera);
+    b.update(camera);
+    const nick = a.sprite.material.map!;
+    expect(nick.image.height).toBe(88 * hologramTextCanvasScale());
+    a.setIdentity('Игрок', 18);
+    a.update(camera);
+    expect(a.sprite.material.map).toBe(nick);
+    const shared = a['uniforms'].hpMap.value!;
+    expect(shared).toBe(b['uniforms'].hpMap.value);
+    let disposed = 0;
+    shared.addEventListener('dispose', () => disposed++);
+    a.dispose();
+    expect(disposed).toBe(0);
+    b.dispose();
+    expect(disposed).toBe(1);
+  } finally {
+    if (prior === undefined) Reflect.deleteProperty(globalThis, 'document');
+    else globalThis.document = prior;
+  }
 });

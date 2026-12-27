@@ -31,7 +31,7 @@ export class PlayerChatBubble {
   readonly state = new PlayerChatBubbleState();
   private texture: THREE.CanvasTexture | THREE.Texture;
   private readonly material: THREE.SpriteMaterial;
-  private readonly canvas?: HTMLCanvasElement;
+  private canvas?: HTMLCanvasElement;
   private paintedKey = '';
   private paintCount = 0;
   private uploadedWidth = 0;
@@ -43,10 +43,7 @@ export class PlayerChatBubble {
   private readonly tmp = new THREE.Vector3();
 
   constructor() {
-    const canPaint = typeof document !== 'undefined';
-    this.canvas = canPaint ? createHologramTextCanvas(hologramDevicePixelRatio(), 64, 64) : undefined;
-    this.texture = this.canvas ? new THREE.CanvasTexture(this.canvas) : new THREE.Texture();
-    if (this.texture instanceof THREE.CanvasTexture) configureHologramTextTexture(this.texture);
+    this.texture = new THREE.Texture();
     this.material = new THREE.SpriteMaterial({
       map: this.texture,
       transparent: true,
@@ -57,10 +54,6 @@ export class PlayerChatBubble {
     this.sprite.name = 'player-chat-bubble';
     this.sprite.visible = false;
     this.sprite.renderOrder = 10;
-    loadHologramCanvasFonts(() => {
-      this.paintedKey = '';
-      this.paint();
-    });
   }
 
   /** Current map. Replaced when the canvas pixel size changes. */
@@ -81,6 +74,14 @@ export class PlayerChatBubble {
   }
 
   show(text: string, now: number): void {
+    if (!this.canvas && typeof document !== 'undefined') {
+      this.canvas = createHologramTextCanvas(hologramDevicePixelRatio(), 1, 1);
+      loadHologramCanvasFonts(() => {
+        if (!this.canvas) return;
+        this.paintedKey = '';
+        this.paint();
+      });
+    }
     this.state.show(text, now);
     this.layout();
     this.paint();
@@ -128,6 +129,7 @@ export class PlayerChatBubble {
   }
 
   dispose(): void {
+    this.canvas = undefined;
     this.sprite.removeFromParent();
     this.texture.dispose();
     this.material.dispose();

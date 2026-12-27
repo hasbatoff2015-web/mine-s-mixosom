@@ -52,6 +52,8 @@ let fontsReady = false;
 let fontsLoading = false;
 const fontListeners: Array<() => void> = [];
 
+export function hologramFontsReady(): boolean { return fontsReady; }
+
 export function loadHologramCanvasFonts(onReady?: () => void): void {
   if (onReady) {
     if (fontsReady) {
