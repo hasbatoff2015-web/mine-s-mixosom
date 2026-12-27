@@ -16,6 +16,8 @@ export interface AdminPanelApi {
   overview(): { readonly serverMode: string; readonly worldId: string; readonly online: number; readonly maxPlayers: number };
   players(query: string, cursor: string | undefined, limit: number): unknown;
   incidents(): unknown;
+  autoclickerIncidents(): unknown;
+  autoclickerIncident(caseId: string): unknown;
   resources(): unknown;
   serverStatus(startedAt: number): unknown;
   economy(playerId: string): Promise<unknown> | unknown;
@@ -91,6 +93,20 @@ export class AdminPanelHost {
 
   incidents() {
     return { incidents: this.world.adminIncidents(), scanned: false as const };
+  }
+
+  autoclickerIncidents() {
+    return this.world.adminAutoclickerIncidents();
+  }
+
+  autoclickerIncident(caseId: string) {
+    const incident = this.world.adminAutoclickerIncident(caseId);
+    if (!incident) throw new PanelHttpError(404, 'not found');
+    return {
+      storage: this.world.autoclicker.store.storage,
+      persistent: this.world.autoclicker.store.persistent,
+      incident,
+    };
   }
 
   resources() {

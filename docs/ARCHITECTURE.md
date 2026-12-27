@@ -1,5 +1,9 @@
 # Архитектура
 
+## AutoClicker Tracker · 2026-12-27
+
+`WorldInstance.attackSequenced()` после подтверждённой PvP-цели пишет попытку в `server/anticheat/autoclicker`. Клиентский `clientClickAtMs` необязателен и недоверенный. Серверные интервалы группируются по `commandSeq`; batch-группы исключаются из регулярности. Детектор observe-only и не участвует в разрешении удара. Агрегаты кейсов пишутся в `autoclicker_cases`, клики в PostgreSQL не пишутся. Админ читает `GET /admin/api/autoclicker/incidents`. Подробности: `docs/reports/2026-12-27_autoclicker-tracker.md`.
+
 ## Жизненный цикл игрока · 2026-12-23
 
 Состояния не свалены в один enum. `connected`, `afk`, `connectionLost` и `PlayerRules.pvpDeadline` живут рядом. `connectedPlayers()` по-прежнему отдаёт только живые сокеты: online count, capacity, tick и входящие пакеты. `visiblePlayers()` добавляет connection-lost ghosts для welcome и `replicatePlayers`. Статус AFK/connectionLost едет в `remoteInfo`, полном `publicPose` и отдельном `player_presence`, потому что `poseColumns` уже занимает 31 бит маски. Полный snapshot передаёт оба boolean явно, включая `false`. Differential JSON и binary rows эти поля не несут: decoder снимает скопированный presence, чтобы movement snapshot не вернул старый `connectionLost`. Клиент кэширует последний presence по `playerId` и применяет его при создании `RemotePlayerView`. `player_presence.tick` отбрасывает более старое событие.

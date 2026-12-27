@@ -154,6 +154,7 @@ function readRows(rows: readonly Row[], sql: string, params: readonly unknown[] 
       rowCount: found.length,
     };
   }
+  if (sql.includes('autoclicker_cases')) return { rows: [], rowCount: 0 };
   throw new Error(`unexpected sql ${sql.slice(0, 40)}`);
 }
 
