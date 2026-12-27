@@ -1,20 +1,17 @@
 import * as THREE from 'three';
 import type { SkySample } from './skyPalette';
 
-/** Drawn after the sky dome and before the transparent cloud sheet. */
-export const CELESTIAL_RENDER_ORDER = -750;
+// The opaque queue (including terrain cutouts) runs before transparent
+// clouds/water regardless of the transparent queue's own renderOrder.
+export const SKY_RENDER_ORDER = 30;
+export const CELESTIAL_RENDER_ORDER = SKY_RENDER_ORDER + 1;
 
-/**
- * Cutout, not a blended transparent sprite. A transparent disc is drawn after
- * the world, and at ~72 blocks it is closer than a far tree, so the depth
- * test lets it paint over that tree. Alpha-test stays in the opaque pass,
- * does not write depth, and lets later world fragments cover the disc.
- * Clouds stay transparent and still draw after this.
- */
+// Project the discs at clear depth too. Their actual orbit is closer
+// than distant trees, so testing at the orbit depth would cover those trees.
 export const CELESTIAL_ALPHA_TEST = 0.5;
 
 export function createCelestialMaterial(color: number, map?: THREE.Texture): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({
+  const material = new THREE.MeshBasicMaterial({
     color,
     ...(map ? { map } : {}),
     transparent: false,
@@ -22,6 +19,12 @@ export function createCelestialMaterial(color: number, map?: THREE.Texture): THR
     depthWrite: false,
     depthTest: true,
   });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <project_vertex>', '#include <project_vertex>\ngl_Position.z = gl_Position.w;',
+    );
+  };
+  return material;
 }
 
 /** 16×16 pixel moon. Transparent corners, a pale disc, a few darker craters. */
@@ -198,6 +201,7 @@ out vec3 vDir;
 void main() {
   vDir = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position.z = gl_Position.w;
 }
 `;
 
@@ -232,27 +236,31 @@ void main() {
   vec3 dir = normalize(vDir);
   float up = clamp(dir.y, 0.0, 1.0);
   vec3 color = mix(uHorizon, uZenith, pow(up, 0.62));
-  float verticalBand = exp(-pow((dir.y - 0.035) * 8.6, 2.0));
-  vec3 flatDir = vec3(dir.x, 0.0, dir.z);
-  vec3 flatSun = vec3(uSunDir.x, 0.0, uSunDir.z);
-  float sunFacing = 0.0;
-  float dirLen = length(flatDir);
-  float sunLen = length(flatSun);
-  if (dirLen > 0.0001 && sunLen > 0.0001) {
-    sunFacing = clamp(dot(flatDir / dirLen, flatSun / sunLen), 0.0, 1.0);
+  if (uBandStrength != 0.0) {
+    float verticalBand = exp(-pow((dir.y - 0.035) * 8.6, 2.0));
+    vec3 flatDir = vec3(dir.x, 0.0, dir.z);
+    vec3 flatSun = vec3(uSunDir.x, 0.0, uSunDir.z);
+    float sunFacing = 0.0;
+    float dirLen = length(flatDir);
+    float sunLen = length(flatSun);
+    if (dirLen > 0.0001 && sunLen > 0.0001) {
+      sunFacing = clamp(dot(flatDir / dirLen, flatSun / sunLen), 0.0, 1.0);
+    }
+    float localWarm = mix(0.16, 1.0, sunFacing * sunFacing);
+    float band = verticalBand * uBandStrength * localWarm;
+    color = mix(color, uBand, clamp(band, 0.0, 0.98));
   }
-  float localWarm = mix(0.16, 1.0, sunFacing * sunFacing);
-  float band = verticalBand * uBandStrength * localWarm;
-  color = mix(color, uBand, clamp(band, 0.0, 0.98));
-  vec3 hazeAxis = normalize(vec3(0.2, 0.42, 0.88));
-  float hazeAlign = dot(dir, hazeAxis) * 3.0;
-  float nightHaze = exp(-(hazeAlign * hazeAlign));
-  color += nightHaze * uStarOpacity * vec3(0.015, 0.032, 0.052);
-  if (uStarOpacity > 0.001 && dir.y > 0.08) {
-    float small = starLayer(dir, 70.0, 0.968, 0.2);
-    float bright = starLayer(dir, 32.0, 0.994, 0.26);
-    float twinkle = 0.9 + 0.1 * sin(uCloudTime * 0.35 + bright * 12.0);
-    color += uStarOpacity * (small * vec3(0.72, 0.78, 0.9) + bright * twinkle * vec3(1.0, 0.97, 0.88));
+  if (uStarOpacity != 0.0) {
+    vec3 hazeAxis = normalize(vec3(0.2, 0.42, 0.88));
+    float hazeAlign = dot(dir, hazeAxis) * 3.0;
+    float nightHaze = exp(-(hazeAlign * hazeAlign));
+    color += nightHaze * uStarOpacity * vec3(0.015, 0.032, 0.052);
+    if (uStarOpacity > 0.001 && dir.y > 0.08) {
+      float small = starLayer(dir, 70.0, 0.968, 0.2);
+      float bright = starLayer(dir, 32.0, 0.994, 0.26);
+      float twinkle = 0.9 + 0.1 * sin(uCloudTime * 0.35 + bright * 12.0);
+      color += uStarOpacity * (small * vec3(0.72, 0.78, 0.9) + bright * twinkle * vec3(1.0, 0.97, 0.88));
+    }
   }
   fragColor = vec4(color, 1.0);
 }
@@ -291,12 +299,12 @@ export class SkyDome {
       glslVersion: THREE.GLSL3,
       side: THREE.BackSide,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
       fog: false,
     });
     this.object = new THREE.Mesh(new THREE.SphereGeometry(420, 16, 12), material);
     this.object.frustumCulled = false;
-    this.object.renderOrder = -1000;
+    this.object.renderOrder = SKY_RENDER_ORDER;
     this.object.matrixAutoUpdate = true;
   }
 

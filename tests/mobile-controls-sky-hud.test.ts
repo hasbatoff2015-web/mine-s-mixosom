@@ -417,7 +417,10 @@ describe('sky palette', () => {
     expect(Math.hypot(sun.x, sun.y, sun.z)).toBeCloseTo(1, 5);
     const dome = new SkyDome();
     dome.update(dusk, 0, sun);
-    expect(dome.object.renderOrder).toBe(-1000);
+    expect(dome.object.renderOrder).toBeGreaterThan(1);
+    expect(dome.object.renderOrder).toBeLessThan(CELESTIAL_RENDER_ORDER);
+    expect(dome.object.material).toMatchObject({ depthWrite: false, depthTest: true });
+    expect((dome.object.material as THREE.ShaderMaterial).vertexShader).toContain('gl_Position.z = gl_Position.w');
   });
 
   it('reads the clouds checkbox without treating a missing value as on', () => {
@@ -532,7 +535,9 @@ describe('sky palette', () => {
     expect(moonMaterial.depthWrite).toBe(false);
     expect(sunMaterial.depthTest).toBe(true);
     expect(moonMaterial.depthTest).toBe(true);
-    expect(CELESTIAL_RENDER_ORDER).toBe(-750);
+    const shader = { vertexShader: '#include <project_vertex>' };
+    sunMaterial.onBeforeCompile(shader as never, {} as THREE.WebGLRenderer);
+    expect(shader.vertexShader).toContain('gl_Position.z = gl_Position.w');
     expect(gameSource).toContain('createSunMesh()');
     expect(gameSource).not.toContain('new THREE.SphereGeometry(3.2');
     expect(gameSource).not.toContain('this.sunlight.position.copy(this.sun.position)');
