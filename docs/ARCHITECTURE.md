@@ -1,5 +1,11 @@
 # Архитектура
 
+## Описания предметов в tooltip · 2026-12-27
+
+Русские тексты живут в `src/i18n/ru.ts` по стабильным ID. `RU_ITEM_DESCRIPTIONS` хранит обычные пояснения механики, `RU_ITEM_SPECIAL_HINTS` — жёлтые отметки уникальности и ограничений. `itemDescriptionFor` и `itemSpecialHintFor` читают эти словари, а `src/items/registry.ts` переносит оба поля в определения блоков, ресурсов, еды и остальных предметов через `itemTooltipFields`.
+
+`itemHoverAttributeString` принимает имя, описание, особую отметку и тип раскладки. Слот пишет `data-item-tooltip`, `data-item-tooltip-description` и `data-item-tooltip-hint`. `fillItemTooltipNode` выводит название, затем нейтральное описание `.mc-item-tooltip-description`, затем жёлтую `.mc-item-tooltip-hint`. `copyItemHoverAttributes` копирует и снимает новые атрибуты при патче слота. Аукцион больше не кладёт описание в жёлтую строку: служебные «Ваш лот» и «Заберите этот предмет» остаются hint, описание предмета идёт отдельно. Название зачарования тоже остаётся hint и больше не затирает описание. `itemSourceHint` не менялся.
+
 ## AutoClicker Tracker · 2026-12-27
 
 `WorldInstance.attackSequenced()` после подтверждённой PvP-цели пишет попытку в `server/anticheat/autoclicker`. Клиентский `clientClickAtMs` необязателен и недоверенный. Пропущенная или некорректная клиентская метка разрывает последовательность интервалов. Серверные интервалы группируются по `commandSeq`; batch-группы исключаются из регулярности. Детектор observe-only и не участвует в разрешении удара. Если ритм остывает, кейс переходит в `observing`, а `lastAlertAt` хранит время последнего `watch`/`suspicious` окна. Агрегаты кейсов пишутся в `autoclicker_cases`, клики в PostgreSQL не пишутся. `WorldInstance.stop()` останавливает приём новых попыток до финального `flush()`. `flush()` несколькими ограниченными проходами сохраняет dirty-кейсы, появившиеся во время записи, и не считает запись успешной, пока upsert не подтверждён. Админ читает `GET /admin/api/autoclicker/incidents`. Подробности: `docs/reports/2026-12-27_autoclicker-tracker.md`.

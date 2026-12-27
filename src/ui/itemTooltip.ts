@@ -14,19 +14,35 @@ export interface ItemTooltipHandle {
   dispose(): void;
 }
 
-export function itemHoverAttributeString(
-  name: string,
-  itemId: string,
-  escapeHtml: (value: string) => string,
-  hint?: string,
-  layout?: 'auction',
-): string {
-  const label = escapeHtml(name);
-  const hintText = hint?.trim() ? escapeHtml(hint.trim()) : '';
+export interface ItemHoverAttributeOptions {
+  readonly name: string;
+  readonly itemId: string;
+  readonly escapeHtml: (value: string) => string;
+  readonly description?: string;
+  readonly hint?: string;
+  readonly layout?: 'auction';
+}
+
+export function joinTooltipHints(...hints: Array<string | undefined>): string | undefined {
+  const lines: string[] = [];
+  for (const hint of hints) {
+    const text = hint?.trim();
+    if (text && !lines.includes(text)) lines.push(text);
+  }
+  return lines.length > 0 ? lines.join('\n') : undefined;
+}
+
+export function itemHoverAttributeString(options: ItemHoverAttributeOptions): string {
+  const label = options.escapeHtml(options.name);
+  const descriptionText = options.description?.trim() ? options.escapeHtml(options.description.trim()) : '';
+  const hintText = options.hint?.trim() ? options.escapeHtml(options.hint.trim()) : '';
+  const descriptionAttr = descriptionText ? ` data-item-tooltip-description="${descriptionText}"` : '';
   const hintAttr = hintText ? ` data-item-tooltip-hint="${hintText}"` : '';
-  const layoutAttr = layout === 'auction' ? ' data-item-tooltip-layout="auction"' : '';
-  const aria = hintText ? `${label}. ${hintText}` : label;
-  return ` data-item-tooltip="${label}" data-item-id="${escapeHtml(itemId)}" aria-label="${aria}"${hintAttr}${layoutAttr}`;
+  const layoutAttr = options.layout === 'auction' ? ' data-item-tooltip-layout="auction"' : '';
+  const ariaParts = [label];
+  if (descriptionText) ariaParts.push(descriptionText);
+  if (hintText) ariaParts.push(hintText);
+  return ` data-item-tooltip="${label}" data-item-id="${options.escapeHtml(options.itemId)}" aria-label="${ariaParts.join('. ')}"${descriptionAttr}${hintAttr}${layoutAttr}`;
 }
 
 export function splitAuctionTooltip(text: string): { name: string; price: string; meta: string[] } {
@@ -38,8 +54,23 @@ export function splitAuctionTooltip(text: string): { name: string; price: string
   return { name, price, meta };
 }
 
-export function fillItemTooltipNode(node: HTMLElement, text: string, hint = '', layout?: string): void {
+function appendTooltipLine(children: HTMLElement[], className: string, text: string): void {
+  const line = document.createElement('div');
+  line.className = className;
+  line.textContent = text;
+  children.push(line);
+}
+
+export function fillItemTooltipNode(
+  node: HTMLElement,
+  text: string,
+  hint = '',
+  layout?: string,
+  description = '',
+): void {
   const auction = layout === 'auction';
+  const descriptionText = description.trim();
+  const hintText = hint.trim();
   node.classList.toggle('is-auction', auction);
   if (auction) {
     const parts = splitAuctionTooltip(text);
@@ -60,23 +91,17 @@ export function fillItemTooltipNode(node: HTMLElement, text: string, hint = '', 
       meta.textContent = parts.meta.join('\n');
       children.push(meta);
     }
-    if (hint.trim()) {
-      const hintNode = document.createElement('div');
-      hintNode.className = 'mc-item-tooltip-hint';
-      hintNode.textContent = hint.trim();
-      children.push(hintNode);
-    }
+    if (descriptionText) appendTooltipLine(children, 'mc-item-tooltip-description', descriptionText);
+    if (hintText) appendTooltipLine(children, 'mc-item-tooltip-hint', hintText);
     node.replaceChildren(...children);
     return;
   }
-  if (hint.trim()) {
-    const body = document.createElement('div');
-    body.className = 'mc-item-tooltip-body';
-    body.textContent = text;
-    const hintNode = document.createElement('div');
-    hintNode.className = 'mc-item-tooltip-hint';
-    hintNode.textContent = hint.trim();
-    node.replaceChildren(body, hintNode);
+  if (descriptionText || hintText) {
+    const children: HTMLElement[] = [];
+    appendTooltipLine(children, 'mc-item-tooltip-body', text);
+    if (descriptionText) appendTooltipLine(children, 'mc-item-tooltip-description', descriptionText);
+    if (hintText) appendTooltipLine(children, 'mc-item-tooltip-hint', hintText);
+    node.replaceChildren(...children);
     return;
   }
   node.textContent = text;
@@ -113,6 +138,9 @@ export function copyItemHoverAttributes(current: HTMLElement, incoming: HTMLElem
   else delete current.dataset.itemTooltip;
   if (incoming.dataset.itemId) current.dataset.itemId = incoming.dataset.itemId;
   else delete current.dataset.itemId;
+  if (incoming.dataset.itemTooltipDescription) {
+    current.dataset.itemTooltipDescription = incoming.dataset.itemTooltipDescription;
+  } else delete current.dataset.itemTooltipDescription;
   if (incoming.dataset.itemTooltipHint) current.dataset.itemTooltipHint = incoming.dataset.itemTooltipHint;
   else delete current.dataset.itemTooltipHint;
   if (incoming.dataset.itemTooltipLayout) current.dataset.itemTooltipLayout = incoming.dataset.itemTooltipLayout;
@@ -138,14 +166,26 @@ export function attachItemTooltip(
     node.textContent = '';
   };
 
-  const showAt = (target: HTMLElement, clientX: number, clientY: number, aboveFinger: boolean): void => {
-    const text = target.dataset.itemTooltip ?? '';
-    if (!text || target.closest('[hidden]')) {
+  /** After pointer capture, pointerup is retargeted at the modal, so hit-test by coordinates. */
+  const tooltipTargetFromEvent = (event: PointerEvent): HTMLElement | null => {
+    const fromPoint = document.elementFromPoint(event.clientX, event.clientY);
+    const hit = fromPoint instanceof Element ? fromPoint : null;
+    const fromEvent = event.target instanceof Element ? event.target : null;
+    const candidate = hit && root.contains(hit) ? hit : fromEvent;
+    return candidate?.closest<HTMLElement>('[data-item-tooltip]') ?? null;
+  };
+
+  const showPayload = (
+    payload: { text: string; description: string; hint: string; layout?: string },
+    clientX: number,
+    clientY: number,
+    aboveFinger: boolean,
+  ): void => {
+    if (!payload.text) {
       hide();
       return;
     }
-    const hint = target.dataset.itemTooltipHint?.trim() ?? '';
-    fillItemTooltipNode(node, text, hint, target.dataset.itemTooltipLayout);
+    fillItemTooltipNode(node, payload.text, payload.hint, payload.layout, payload.description);
     node.classList.add('is-visible');
     const rect = node.getBoundingClientRect();
     const holding = options.cursorStackPresent?.() === true;
@@ -157,18 +197,44 @@ export function attachItemTooltip(
       window.innerWidth,
       window.innerHeight,
       holding ? ITEM_TOOLTIP_CURSOR_OFFSET_X : ITEM_TOOLTIP_OFFSET_X,
-      aboveFinger ? -(rect.height + 12) : (holding ? ITEM_TOOLTIP_CURSOR_OFFSET_Y : ITEM_TOOLTIP_OFFSET_Y),
+      aboveFinger ? -(rect.height + 52) : (holding ? ITEM_TOOLTIP_CURSOR_OFFSET_Y : ITEM_TOOLTIP_OFFSET_Y),
     );
     node.style.left = `${position.x}px`;
     node.style.top = `${position.y}px`;
   };
 
-  const onPointerMove = (event: PointerEvent): void => {
-    if (options.suspended?.() === true || event.pointerType !== 'mouse') {
+  const payloadFromTarget = (target: HTMLElement): {
+    text: string;
+    description: string;
+    hint: string;
+    layout?: string;
+  } | undefined => {
+    const text = target.dataset.itemTooltip ?? '';
+    if (!text || target.closest('[hidden]')) return undefined;
+    return {
+      text,
+      description: target.dataset.itemTooltipDescription?.trim() ?? '',
+      hint: target.dataset.itemTooltipHint?.trim() ?? '',
+      layout: target.dataset.itemTooltipLayout,
+    };
+  };
+
+  const showAt = (target: HTMLElement, clientX: number, clientY: number, aboveFinger: boolean): void => {
+    const payload = payloadFromTarget(target);
+    if (!payload) {
       hide();
       return;
     }
-    const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-item-tooltip]');
+    showPayload(payload, clientX, clientY, aboveFinger);
+  };
+
+  const onPointerMove = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse') return;
+    if (options.suspended?.() === true) {
+      hide();
+      return;
+    }
+    const target = tooltipTargetFromEvent(event);
     if (!target) {
       hide();
       return;
@@ -178,15 +244,21 @@ export function attachItemTooltip(
 
   const onPointerUp = (event: PointerEvent): void => {
     if (event.pointerType === 'mouse') return;
-    const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-item-tooltip]');
-    if (!target) {
+    const target = tooltipTargetFromEvent(event);
+    const payload = target ? payloadFromTarget(target) : undefined;
+    if (!payload) {
       hide();
       return;
     }
-    showAt(target, event.clientX, event.clientY, true);
+    const clientX = event.clientX;
+    const clientY = event.clientY;
+    queueMicrotask(() => {
+      showPayload(payload, clientX, clientY, true);
+    });
   };
 
   const onPointerLeave = (event: PointerEvent): void => {
+    if (event.pointerType !== 'mouse') return;
     if (event.currentTarget === root) hide();
   };
 

@@ -214,6 +214,7 @@ import { readCloudSetting } from '../input/mobileTouch';
 import {
   attachItemTooltip,
   itemHoverAttributeString,
+  joinTooltipHints,
   type ItemTooltipHandle,
 } from './itemTooltip';
 import {
@@ -4431,7 +4432,18 @@ export class GameUI {
       return `<button class="slot mc-slot${selected ? ' selected' : ''}" data-slot="${key}" data-sig="${sig}"${armorAttr}${offhandAttr} data-index="${key.startsWith('hotbar-') ? key.slice(7) : ''}"></button>`;
     }
     const hover = tooltip
-      ? itemHoverAttributeString(tooltip, stack.itemId, (value) => this.escape(value), hint, layout)
+      ? itemHoverAttributeString({
+        name: tooltip,
+        itemId: stack.itemId,
+        escapeHtml: (value) => this.escape(value),
+        description: definition?.description,
+        hint: joinTooltipHints(
+          hint,
+          enchantment ? enchantmentTooltipHint(enchantment) : undefined,
+          definition?.specialHint,
+        ),
+        layout,
+      })
       : this.itemHoverAttrs(
         stack.itemId,
         definition!.name,
@@ -4449,12 +4461,13 @@ export class GameUI {
 
   private itemHoverAttrs(itemId: string, name?: string, hint?: string): string {
     const definition = getItemDefinition(itemId);
-    return itemHoverAttributeString(
-      name ?? definition.name,
+    return itemHoverAttributeString({
+      name: name ?? definition.name,
       itemId,
-      (value) => this.escape(value),
-      hint ?? definition.description,
-    );
+      escapeHtml: (value) => this.escape(value),
+      description: definition.description,
+      hint: joinTooltipHints(hint, definition.specialHint),
+    });
   }
 
   private itemIcon(itemId: string): string {
@@ -4632,8 +4645,7 @@ export class GameUI {
       if (!listing) return `<div class="mc-ah-cell">${this.slotHtml(null, `ah-${index}`)}</div>`;
       const stack = this.auctionStack(listing.item);
       const extra = auctionClaimableClass(listing.status);
-      const ownHint = listing.own ? 'Ваш лот' : undefined;
-      const hint = ownHint ?? auctionSlotHint(listing.status, stack ? tryGetItemDefinition(stack.itemId)?.description : undefined);
+      const hint = auctionSlotHint(listing.status, listing.own === true);
       const classes = ['mc-ah-cell', extra, listing.own ? 'mc-ah-own' : ''].filter(Boolean).join(' ');
       return `<div class="${classes}" data-ah-listing="${this.escape(listing.listingId)}" data-ah-detail="${this.escape(listing.tooltip)}">${this.slotHtml(stack, `ah-${index}`, false, listing.tooltip, hint, 'auction')}</div>`;
     }).join('');

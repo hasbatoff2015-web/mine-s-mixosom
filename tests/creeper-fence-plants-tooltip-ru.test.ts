@@ -386,7 +386,11 @@ describe('golden apple absorption rules', () => {
 
 describe('custom item tooltips', () => {
   it('emits tooltip metadata instead of a native title for item slots', () => {
-    const markup = itemHoverAttributeString('Янтарное яблоко', 'golden_apple', (value) => value);
+    const markup = itemHoverAttributeString({
+      name: 'Янтарное яблоко',
+      itemId: 'golden_apple',
+      escapeHtml: (value) => value,
+    });
     expect(markup).toContain('data-item-tooltip="Янтарное яблоко"');
     expect(markup).toContain('data-item-id="golden_apple"');
     expect(markup).toContain('aria-label="Янтарное яблоко"');
@@ -413,7 +417,13 @@ describe('custom item tooltips', () => {
   it('copies tooltip metadata when a dynamic slot is patched and clears native title', () => {
     const current = {
       title: 'Golden Apple',
-      dataset: { sig: 'old', itemTooltip: 'Golden Apple', itemId: 'golden_apple' } as DOMStringMap,
+      dataset: {
+        sig: 'old',
+        itemTooltip: 'Golden Apple',
+        itemId: 'golden_apple',
+        itemTooltipDescription: 'Старое описание',
+        itemTooltipHint: 'Старая отметка',
+      } as DOMStringMap,
       attributes: new Map<string, string>([['aria-label', 'Golden Apple'], ['title', 'Golden Apple']]),
       getAttribute(name: string) { return this.attributes.get(name) ?? null; },
       setAttribute(name: string, value: string) { this.attributes.set(name, value); },
@@ -423,16 +433,23 @@ describe('custom item tooltips', () => {
       },
     };
     const incoming = {
-      dataset: { sig: 'new', itemTooltip: 'Янтарное яблоко', itemId: 'golden_apple' } as DOMStringMap,
-      attributes: new Map<string, string>([['aria-label', 'Янтарное яблоко']]),
+      dataset: {
+        sig: 'new',
+        itemTooltip: 'Динамит',
+        itemId: 'tnt',
+        itemTooltipDescription: 'Радиус взрыва — 4 блока.',
+      } as DOMStringMap,
+      attributes: new Map<string, string>([['aria-label', 'Динамит. Радиус взрыва — 4 блока.']]),
       getAttribute(name: string) { return this.attributes.get(name) ?? null; },
       setAttribute(name: string, value: string) { this.attributes.set(name, value); },
       removeAttribute(name: string) { this.attributes.delete(name); },
     };
     copyItemHoverAttributes(current as unknown as HTMLElement, incoming as unknown as HTMLElement);
     expect(current.title).toBe('');
-    expect(current.dataset.itemTooltip).toBe('Янтарное яблоко');
-    expect(current.getAttribute('aria-label')).toBe('Янтарное яблоко');
+    expect(current.dataset.itemTooltip).toBe('Динамит');
+    expect(current.dataset.itemTooltipDescription).toBe('Радиус взрыва — 4 блока.');
+    expect(current.dataset.itemTooltipHint).toBeUndefined();
+    expect(current.getAttribute('aria-label')).toBe('Динамит. Радиус взрыва — 4 блока.');
   });
 });
 

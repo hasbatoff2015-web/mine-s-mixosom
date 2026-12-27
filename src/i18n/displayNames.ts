@@ -1,5 +1,5 @@
 import { EN_DISPLAY_NAMES } from './en';
-import { RU_DISPLAY_NAMES, RU_ITEM_DESCRIPTIONS } from './ru';
+import { RU_DISPLAY_NAMES, RU_ITEM_DESCRIPTIONS, RU_ITEM_SPECIAL_HINTS } from './ru';
 
 export type DisplayLanguage = 'ru' | 'en';
 
@@ -28,4 +28,10 @@ export function itemDescriptionFor(id: string, language: DisplayLanguage = 'ru')
   return description || undefined;
 }
 
-export { EN_DISPLAY_NAMES, RU_DISPLAY_NAMES, RU_ITEM_DESCRIPTIONS };
+export function itemSpecialHintFor(id: string, language: DisplayLanguage = 'ru'): string | undefined {
+  if (language !== 'ru') return undefined;
+  const hint = RU_ITEM_SPECIAL_HINTS[id];
+  return hint || undefined;
+}
+
+export { EN_DISPLAY_NAMES, RU_DISPLAY_NAMES, RU_ITEM_DESCRIPTIONS, RU_ITEM_SPECIAL_HINTS };
