@@ -137,7 +137,6 @@ const REASON_LABELS: Readonly<Record<string, string>> = {
   TRADE: 'обмен',
   OTHER: 'другое',
   MAX_SUBSCRIPTION_BONUS: 'бонус за подписку MAX',
-  DAILY_REWARD: 'ежедневный вход',
 };
 
 interface BalanceFile {
