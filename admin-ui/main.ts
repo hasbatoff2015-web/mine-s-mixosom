@@ -416,6 +416,7 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
         banCacheSynced?: boolean;
         thresholds?: Record<string, unknown>;
         activeTemporaryBans?: Array<Record<string, unknown>>;
+        lastDecisions?: Array<Record<string, unknown>>;
       };
     }>('/admin/api/autoclicker/incidents');
     if (screen !== 'autoclicker') return;
@@ -442,6 +443,17 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
         body.append(el('p', 'muted', enforcement.banCacheSynced
           ? 'Кэш банов синхронизирован с PostgreSQL.'
           : 'Кэш банов ещё не синхронизирован.'));
+      }
+      const decisions = enforcement.lastDecisions ?? [];
+      if (decisions.length > 0) {
+        body.append(el('p', undefined, 'Последние решения enforcement'));
+        for (const decision of decisions) {
+          const client = (decision.client ?? {}) as Record<string, unknown>;
+          const server = (decision.server ?? {}) as Record<string, unknown>;
+          body.append(el('div', 'meta', `Решение ${String(decision.decidedAt ?? '')} · игрок ${String(decision.playerId ?? '')} · соединение ${String(decision.connectionId ?? '')} · enforcement ${decision.enforcementEnabled === true ? 'включён' : 'выключен'} · PostgreSQL ${decision.postgresAvailable === true ? 'доступен' : 'недоступен'} · кэш ${decision.banCacheSynced === true ? 'синхронизирован' : 'не синхронизирован'} · детектор ${String(decision.detectorStatus ?? '')} · действие ${String(decision.action ?? '')} · причина ${String(decision.reason ?? '')} · отказ ${String(decision.refusalReason ?? 'нет')} · события ${String(decision.analyzedEventCount ?? '')} · клиентские интервалы ${String(decision.validClientIntervals ?? '')} · серверные интервалы ${String(decision.validServerIntervals ?? '')} · сегмент ${String(decision.cleanSegmentDurationMs ?? '')} мс · качество клиента ${String(decision.clientEvidenceQuality ?? '')} · качество сервера ${String(decision.serverEvidenceQuality ?? '')} · клиент CV ${String(client.cv ?? 'нет данных')} MAD ${String(client.mad ?? 'нет данных')} медиана ${String(client.median ?? 'нет данных')} stdev ${String(client.stdev ?? 'нет данных')} повтор ${String(client.repeatedRatio ?? 'нет данных')} · сервер CV ${String(server.cv ?? 'нет данных')} MAD ${String(server.mad ?? 'нет данных')} медиана ${String(server.median ?? 'нет данных')} stdev ${String(server.stdev ?? 'нет данных')} повтор ${String(server.repeatedRatio ?? 'нет данных')} · batch ${String(decision.batchGroupsInSegment ?? '')} · missing/invalid сегмента ${String(decision.missingInSegment ?? '')}/${String(decision.invalidInSegment ?? '')} · lifetime missing/invalid ${String(decision.lifetimeMissingClientTelemetry ?? '')}/${String(decision.lifetimeInvalidClientTelemetry ?? '')} · окна ${String(decision.consecutiveWindows ?? '')} · эпизод ${String(decision.episodeDurationMs ?? '')} мс`));
+        }
+      } else {
+        body.append(el('p', 'muted', 'Решений enforcement пока нет.'));
       }
       const bans = enforcement.activeTemporaryBans ?? [];
       if (bans.length > 0) {

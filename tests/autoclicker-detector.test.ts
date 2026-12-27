@@ -191,7 +191,7 @@ describe('autoclicker detector', () => {
     const series = extractIntervalSeries(events);
     expect(series.batchGroupsCount).toBe(1);
     expect(series.serverIntervals).toEqual([50]);
-    expect(series.clientIntervals).toEqual([50, 50, 50, 50]);
+    expect(series.clientIntervals).toEqual([50]);
   });
 
   it('does not register the same actionSeq twice', () => {

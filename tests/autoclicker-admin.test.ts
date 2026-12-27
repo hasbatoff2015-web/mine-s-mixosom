@@ -285,6 +285,33 @@ describe('autoclicker admin ui', () => {
             minSuspiciousDurationMs: 7_000,
             postgres: true,
             banCacheSynced: false,
+            lastDecisions: [{
+              decidedAt: '2026-12-27T10:00:00.000Z',
+              playerId: 'p1',
+              connectionId: 'c1',
+              enforcementEnabled: false,
+              postgresAvailable: true,
+              banCacheSynced: true,
+              detectorStatus: 'suspicious',
+              action: 'suspicious',
+              reason: 'enforcement_disabled',
+              refusalReason: 'enforcement_disabled',
+              analyzedEventCount: 80,
+              validClientIntervals: 79,
+              validServerIntervals: 79,
+              cleanSegmentDurationMs: 4000,
+              clientEvidenceQuality: 'good',
+              serverEvidenceQuality: 'good',
+              client: { cv: 0, mad: 0, median: 50, stdev: 0, repeatedRatio: 1 },
+              server: { cv: 0, mad: 0, median: 50, stdev: 0, repeatedRatio: 1 },
+              batchGroupsInSegment: 0,
+              missingInSegment: 0,
+              invalidInSegment: 0,
+              lifetimeMissingClientTelemetry: 1,
+              lifetimeInvalidClientTelemetry: 0,
+              consecutiveWindows: 3,
+              episodeDurationMs: 4000,
+            }],
             activeTemporaryBans: [{
               playerId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
               reason: 'AutoClicker — deterministic PvP click pattern',
@@ -327,6 +354,8 @@ describe('autoclicker admin ui', () => {
     expect(root.textContent).toContain('stdev 1.2 мс');
     expect(root.textContent).toContain('интервалы 80');
     expect(root.textContent).toContain('Кэш банов ещё не синхронизирован.');
+    expect(root.textContent).toContain('enforcement_disabled');
+    expect(root.textContent).toContain('lifetime missing/invalid 1/0');
     expect(root.textContent).toContain('Снять временный бан можно во вкладке «Игроки»');
   });
 });

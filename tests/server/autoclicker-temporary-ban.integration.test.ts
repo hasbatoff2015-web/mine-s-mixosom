@@ -11,8 +11,14 @@ import { AUTOCLICKER_ENFORCEMENT_DEFAULTS } from '../../server/anticheat/autocli
 import { TemporaryBanService } from '../../server/anticheat/autoclicker/temporaryBan';
 import { loadServerConfig } from '../../server/config';
 import { PostgresDatabase } from '../../server/db/database';
-import { WorldInstance, type ConnectedSink } from '../../server/WorldInstance';
+import { WorldInstance, type ConnectedSink, type ServerPlayer } from '../../server/WorldInstance';
 import { ANARCHY_WORLD_SEED } from '../../src/world/import/anarchy';
+import { BlockId } from '../../src/blocks';
+import { ItemId } from '../../src/items';
+import { createItemStack } from '../../src/inventory';
+import { Vec3 } from '../../src/math/vec3';
+import type { AttackAction } from '../../shared/playerActions';
+import type { ClientInputMessage } from '../../shared/protocol';
 
 const databaseUrl = process.env.FC_TEST_DATABASE_URL?.trim() ?? '';
 const policy = { ...AUTOCLICKER_ENFORCEMENT_DEFAULTS, enabled: true };
@@ -50,6 +56,50 @@ class MemorySink implements ConnectedSink {
   send(): void {}
 }
 
+function input(seq: number, yaw = 0, pitch = 0): ClientInputMessage {
+  return {
+    type: 'input', seq, clientTick: seq, forward: 0, right: 0, jump: false,
+    sneak: false, sprint: false, descend: false, flySprint: false,
+    yaw, pitch, selectedSlot: 0,
+  };
+}
+
+function lookAt(attacker: ServerPlayer, target: ServerPlayer) {
+  const origin = attacker.controller.eyePosition();
+  const point = new Vec3(
+    target.controller.position.x,
+    target.controller.position.y + 0.9,
+    target.controller.position.z,
+  );
+  const direction = point.sub(origin).normalize();
+  return {
+    yaw: Math.atan2(-direction.x, -direction.z),
+    pitch: Math.asin(direction.y),
+  };
+}
+
+function attack(
+  actionSeq: number,
+  commandSeq: number,
+  target: ServerPlayer,
+  look: { yaw: number; pitch: number },
+  movementEpoch: number,
+): AttackAction {
+  return {
+    kind: 'attack',
+    actionSeq,
+    commandSeq,
+    selectedSlot: 0,
+    yaw: look.yaw,
+    pitch: look.pitch,
+    targetId: target.id,
+    targetRenderTick: commandSeq - 0.5,
+    eyeAlpha: 0.4,
+    movementEpoch,
+    clientClickAtMs: 1_000 + (actionSeq - 4) * 50,
+  };
+}
+
 describe.skipIf(databaseUrl === '')('autoclicker temporary ban postgres integration', () => {
   const schemas: string[] = [];
   const opened: PostgresDatabase[] = [];
@@ -75,7 +125,7 @@ describe.skipIf(databaseUrl === '')('autoclicker temporary ban postgres integrat
     return database;
   }
 
-  async function boot(database: PostgresDatabase, dataDir?: string): Promise<WorldInstance> {
+  async function boot(database: PostgresDatabase, dataDir?: string, nowMonotonicMs?: () => number): Promise<WorldInstance> {
     const dir = dataDir ?? await mkdtemp(join(tmpdir(), 'fc-ac-pg-'));
     const world = new WorldInstance({
       ...loadServerConfig({
@@ -95,7 +145,7 @@ describe.skipIf(databaseUrl === '')('autoclicker temporary ban postgres integrat
       loadBuiltinPlugins: false,
       pluginDir: join(dir, 'plugins'),
       adminIdentity: { enabled: true, ids: ['admin-owner', 'admin-colleague'] },
-    }, { database });
+    }, { database, ...(nowMonotonicMs ? { nowMonotonicMs } : {}) });
     worlds.push(world);
     await world.initialize();
     return world;
@@ -219,6 +269,55 @@ describe.skipIf(databaseUrl === '')('autoclicker temporary ban postgres integrat
     });
     expect(blocked).toEqual({ error: 'banned' });
   });
+
+  it('writes a real PostgreSQL temporary ban from a live PvP click stream and blocks reconnect', async () => {
+    const schema = await makeSchema();
+    const database = open(schema);
+    let mono = 10_000;
+    const world = await boot(database, undefined, () => mono);
+    const attackerJoin = world.join({ sink: new MemorySink(), name: 'Attacker' });
+    const victimJoin = world.join({ sink: new MemorySink(), name: 'Victim' });
+    if ('error' in attackerJoin || 'error' in victimJoin) throw new Error('join failed');
+    const attacker = attackerJoin.player;
+    const victim = victimJoin.player;
+    attacker.controller.teleport([20.5, 100, 20.5]);
+    victim.controller.teleport([20.5, 100, 18.5]);
+    world.world.setBlock(20, 99, 20, BlockId.Stone);
+    world.world.setBlock(20, 99, 18, BlockId.Stone);
+    attacker.inventory.clear();
+    attacker.inventory.setSlot(0, createItemStack(ItemId.DiamondSword));
+    const look = lookAt(attacker, victim);
+    for (let seq = 1; seq <= 3; seq += 1) {
+      world.applyInput(attacker, input(seq, look.yaw, look.pitch));
+      world.applyInput(victim, input(seq));
+      world.tick();
+    }
+    for (let seq = 4; seq <= 180; seq += 1) {
+      world.applyInput(attacker, input(seq, look.yaw, look.pitch));
+      world.applyInput(victim, input(seq));
+      world.tick();
+      world.attackSequenced(attacker, attack(seq, seq, victim, look, attacker.movementEpoch));
+      mono += 50;
+      if (world.storedBan(attacker.id)) break;
+    }
+    const started = Date.now();
+    while (!world.storedBan(attacker.id) && Date.now() - started < 3_000) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(world.storedBan(attacker.id)).toBe(true);
+    const row = await readBan(database, 'ac-temp-ban', 'anarchy', attacker.id);
+    expect(row?.banned).toBe(true);
+    expect(row?.adminId).toBe('system:autoclicker');
+    expect(row?.expiresAt).toBeTruthy();
+    const view = world.adminAutoclickerEnforcementView();
+    expect(view.lastDecisions[0]?.reason).toBe('ban_committed');
+    const blocked = world.join({
+      sink: new MemorySink(),
+      name: 'Attacker',
+      sessionToken: attacker.sessionToken,
+    });
+    expect(blocked).toEqual({ error: 'banned' });
+  }, 30_000);
 
   it('lets the existing unban action clear an automatic temporary ban', async () => {
     const schema = await makeSchema();

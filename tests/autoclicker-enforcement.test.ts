@@ -149,19 +149,19 @@ describe('autoclicker enforcement policy', () => {
     feed(ac, 80, 50, { start: 1_000 + 80 * 50 + 2_000, startSeq: 81 });
     const last = decide(ac, enforce);
     expect(last.action).not.toBe('high_confidence');
-    expect(last.reason === 'duration_short' || last.reason === 'not_suspicious' || last.reason === 'too_few_intervals' || last.action !== 'high_confidence').toBe(true);
+    expect(last.reason === 'duration_short' || last.reason === 'windows_not_suspicious' || last.reason === 'insufficient_client_intervals' || last.reason === 'insufficient_server_intervals' || last.reason === 'segment_not_contiguous' || last.action !== 'high_confidence').toBe(true);
   });
 
   it('refuses a ban when clientClickAtMs is missing', () => {
     const { last } = feedAndDecide(141, 50, { client: false });
     expect(last.action).not.toBe('high_confidence');
-    expect(['missing_client_telemetry', 'not_suspicious', 'client_quality', 'missing_series']).toContain(last.reason);
+    expect(['missing_client_telemetry', 'windows_not_suspicious', 'metrics_not_strict', 'insufficient_client_intervals']).toContain(last.reason);
   });
 
   it('excludes batch groups from a high-confidence decision', () => {
     const { last } = feedAndDecide(141, 50, { commandSeq: (index) => Math.floor(index / 2) + 1 });
     expect(last.action).not.toBe('high_confidence');
-    expect(['ambiguous_batch', 'not_suspicious', 'server_quality', 'too_few_intervals']).toContain(last.reason);
+    expect(['ambiguous_batch', 'windows_not_suspicious', 'metrics_not_strict', 'insufficient_server_intervals', 'insufficient_client_intervals']).toContain(last.reason);
   });
 
   it('does not ban high CPS without a stable rhythm', () => {
@@ -238,22 +238,22 @@ describe('autoclicker enforcement policy', () => {
     feed(ac, 141, 50);
     const last = decide(ac, enforce, { connected: false });
     expect(last.action).toBe('none');
-    expect(last.reason).toBe('player_offline');
+    expect(last.reason).toBe('connection_closed');
   });
 
   it('does not apply a ban to a dead or spectator player', () => {
     const dead = feedAndDecide(141, 50, {}, { dead: true });
     expect(dead.last.action).toBe('none');
-    expect(dead.last.reason).toBe('player_dead');
+    expect(dead.last.reason).toBe('not_live_pvp');
     const spectator = feedAndDecide(141, 50, {}, { spectator: true });
     expect(spectator.last.action).toBe('none');
-    expect(spectator.last.reason).toBe('player_spectator');
+    expect(spectator.last.reason).toBe('not_live_pvp');
   });
 
   it('does not treat mob or object attacks as PvP evidence', () => {
     const { last } = feedAndDecide(141, 50, {}, { targetIsPlayer: false });
     expect(last.action).toBe('none');
-    expect(last.reason).toBe('not_pvp');
+    expect(last.reason).toBe('not_live_pvp');
   });
 
   it('does not decide from a stale evaluation', () => {

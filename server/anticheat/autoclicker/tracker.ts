@@ -1,5 +1,5 @@
 import { AUTOCLICKER_CONFIG, type AutoclickerConfig } from './config';
-import { evaluateWindow, extractIntervalSeries, qualityOf } from './detector';
+import { evaluateWindow, extractIntervalSeries, qualityOf, trailingCleanEvents } from './detector';
 import { histogram, isFiniteNonNegative, roundMetric } from './intervalStats';
 import { AutoclickerStore } from './store';
 import type {
@@ -97,7 +97,8 @@ export class AutoclickerTracker {
       commandSeq: input.commandSeq,
       selectedSlot: input.selectedSlot,
       ...(input.heldItemId ? { heldItemId: input.heldItemId } : {}),
-      ...(client !== undefined ? { clientClickAtMs: client } : {}),
+      ...(client.value !== undefined ? { clientClickAtMs: client.value } : {}),
+      clientTelemetry: client.state,
       receivedAtMonotonicMs: input.receivedAtMonotonicMs,
       receivedServerTick: input.receivedServerTick,
       targetId: input.targetId,
@@ -194,32 +195,36 @@ export class AutoclickerTracker {
     return created;
   }
 
-  private acceptClientTime(session: SessionState, raw: number | undefined): number | undefined {
+  private acceptClientTime(
+    session: SessionState,
+    raw: number | undefined,
+  ): { readonly value?: number; readonly state: 'ok' | 'missing' | 'invalid' } {
     if (raw === undefined) {
       session.missingClientTelemetry += 1;
-      return undefined;
+      return { state: 'missing' };
     }
     if (!isFiniteNonNegative(raw) || raw > 1e15) {
       session.invalidClientTelemetry += 1;
-      return undefined;
+      return { state: 'invalid' };
     }
     if (session.lastClientClickAtMs !== undefined) {
       const delta = raw - session.lastClientClickAtMs;
       if (delta < 0 || delta > this.config.maxClientJumpMs) {
         session.invalidClientTelemetry += 1;
         session.lastClientClickAtMs = raw;
-        return undefined;
+        return { state: 'invalid' };
       }
     }
     session.lastClientClickAtMs = raw;
-    return raw;
+    return { value: raw, state: 'ok' };
   }
 
   private maybeEvaluate(session: SessionState, nowMonotonicMs: number): void {
     if (session.events.length < this.config.minIntervals + 1) return;
     if (session.windows.length > 0 && session.intervalsSinceEval < this.config.windowStepIntervals) return;
     session.intervalsSinceEval = 0;
-    const series = extractIntervalSeries(session.events, this.config);
+    const analyzed = trailingCleanEvents(session.events, this.config.maxIntervalMs);
+    const series = extractIntervalSeries(analyzed, this.config);
     const evaluation = evaluateWindow(series, session.windows, nowMonotonicMs, this.config);
     session.windows.push(evaluation);
     if (session.windows.length > this.config.maxWindowHistory) session.windows.shift();
@@ -291,16 +296,16 @@ export class AutoclickerTracker {
   ): AutoclickerEvidence {
     const primary = evaluation.client ?? evaluation.server;
     const clientQuality = qualityOf(evaluation.client, {
-      missing: session.missingClientTelemetry,
-      invalid: session.invalidClientTelemetry,
+      missing: series.missingClientTelemetry,
+      invalid: series.invalidClientTelemetry,
       batches: series.batchGroupsCount,
-      events: session.events.length,
+      events: series.eventCount,
     }, 'client', this.config);
     const serverQuality = qualityOf(evaluation.server, {
       missing: 0,
       invalid: 0,
       batches: series.batchGroupsCount,
-      events: session.events.length,
+      events: series.eventCount,
     }, 'server', this.config);
     return {
       sampleCount: primary?.sampleCount ?? 0,

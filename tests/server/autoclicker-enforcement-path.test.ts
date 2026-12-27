@@ -244,14 +244,19 @@ describe('autoclicker enforcement path', { timeout: 30_000 }, () => {
     await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
 
-  async function boot(db: PathBanDatabase, nowMonotonicMs: () => number) {
+  async function boot(
+    db: PathBanDatabase,
+    nowMonotonicMs: () => number,
+    options: { enforcement?: boolean; serverMode?: string; postgres?: boolean } = {},
+  ) {
     const dir = await mkdtemp(join(tmpdir(), 'fc-ac-path-'));
     dirs.push(dir);
+    db.enabled = options.postgres ?? true;
     const world = new WorldInstance({
       ...loadServerConfig({
-        HOST: '127.0.0.1', PORT: '0', WORLD: 'anarchy', SERVER_MODE: 'anarchy', WORLD_SEED: ANARCHY_WORLD_SEED,
+        HOST: '127.0.0.1', PORT: '0', WORLD: 'anarchy', SERVER_MODE: options.serverMode ?? 'anarchy', WORLD_SEED: ANARCHY_WORLD_SEED,
         MAX_PLAYERS: '8', CHUNK_VIEW_RADIUS: '1', TICK_RATE: '20', PERSIST_INTERVAL_MS: '60000',
-        FC_AUTOCLICKER_ENFORCEMENT: '1',
+        FC_AUTOCLICKER_ENFORCEMENT: options.enforcement === false ? '0' : '1',
       }, process.cwd()),
       dataDir: dir,
       port: 0,
@@ -340,5 +345,97 @@ describe('autoclicker enforcement path', { timeout: 30_000 }, () => {
     expect(world.autoclicker.sessionEventCount(attacker.id, attacker.connectionId)).toBeGreaterThan(40);
     expect(db.bans.size).toBe(0);
     expect(attacker.connected).toBe(true);
+  });
+
+  it('records a miss against a server-confirmed PvP target', async () => {
+    const db = new PathBanDatabase();
+    let mono = 10_000;
+    const { world, attacker, victim } = await boot(db, () => mono);
+    world.applyInput(attacker, input(4, 0, 0));
+    world.applyInput(victim, input(4));
+    world.tick();
+    world.attackSequenced(attacker, attack(4, 4, victim, { yaw: 0, pitch: 0 }, {
+      movementEpoch: attacker.movementEpoch,
+      clientClickAtMs: 1_000,
+    }));
+    expect(world.autoclicker.sessionEventCount(attacker.id, attacker.connectionId)).toBe(1);
+  });
+
+  it('does not record air, spoofed, spectator, or peaceful attacks as PvP evidence', async () => {
+    const db = new PathBanDatabase();
+    let mono = 10_000;
+    const live = await boot(db, () => mono);
+    live.world.applyInput(live.attacker, input(4, live.look.yaw, live.look.pitch));
+    live.world.tick();
+    live.world.attackSequenced(live.attacker, {
+      ...attack(4, 4, live.victim, live.look, { movementEpoch: live.attacker.movementEpoch, clientClickAtMs: 1_000 }),
+      targetId: undefined,
+      targetRenderTick: undefined,
+    });
+    live.world.attackSequenced(live.attacker, attack(5, 4, live.victim, live.look, {
+      movementEpoch: live.attacker.movementEpoch,
+      clientClickAtMs: 1_050,
+      targetId: 'not-a-player',
+    }));
+    expect(live.world.autoclicker.sessionEventCount(live.attacker.id, live.attacker.connectionId)).toBe(0);
+
+    live.attacker.gamemode = 'spectator';
+    live.world.applyInput(live.attacker, input(6, live.look.yaw, live.look.pitch));
+    live.world.tick();
+    live.world.attackSequenced(live.attacker, attack(6, 6, live.victim, live.look, {
+      movementEpoch: live.attacker.movementEpoch,
+      clientClickAtMs: 1_100,
+    }));
+    expect(live.world.autoclicker.sessionEventCount(live.attacker.id, live.attacker.connectionId)).toBe(0);
+
+    const peacefulDb = new PathBanDatabase();
+    const peaceful = await boot(peacefulDb, () => mono, { serverMode: 'peaceful' });
+    peaceful.world.applyInput(peaceful.attacker, input(4, peaceful.look.yaw, peaceful.look.pitch));
+    peaceful.world.applyInput(peaceful.victim, input(4));
+    peaceful.world.tick();
+    peaceful.world.attackSequenced(peaceful.attacker, attack(4, 4, peaceful.victim, peaceful.look, {
+      movementEpoch: peaceful.attacker.movementEpoch,
+      clientClickAtMs: 1_000,
+    }));
+    expect(peaceful.world.autoclicker.sessionEventCount(peaceful.attacker.id, peaceful.attacker.connectionId)).toBe(0);
+  });
+
+  it('shows enforcement_disabled and postgres_unavailable without writing a ban', async () => {
+    const disabledDb = new PathBanDatabase();
+    let mono = 10_000;
+    const disabled = await boot(disabledDb, () => mono, { enforcement: false });
+    for (let seq = 4; seq <= 20; seq += 1) {
+      disabled.world.applyInput(disabled.attacker, input(seq, disabled.look.yaw, disabled.look.pitch));
+      disabled.world.applyInput(disabled.victim, input(seq));
+      disabled.world.tick();
+      disabled.world.attackSequenced(disabled.attacker, attack(seq, seq, disabled.victim, disabled.look, {
+        movementEpoch: disabled.attacker.movementEpoch,
+        clientClickAtMs: 1_000 + (seq - 4) * 50,
+      }));
+      mono += 50;
+    }
+    const disabledView = disabled.world.adminAutoclickerEnforcementView();
+    expect(disabledView.enabled).toBe(false);
+    expect(disabledView.lastDecisions[0]?.reason).toBe('enforcement_disabled');
+    expect(disabledDb.bans.size).toBe(0);
+
+    const offlineDb = new PathBanDatabase();
+    mono = 10_000;
+    const offline = await boot(offlineDb, () => mono, { postgres: false });
+    for (let seq = 4; seq <= 180; seq += 1) {
+      offline.world.applyInput(offline.attacker, input(seq, offline.look.yaw, offline.look.pitch));
+      offline.world.applyInput(offline.victim, input(seq));
+      offline.world.tick();
+      offline.world.attackSequenced(offline.attacker, attack(seq, seq, offline.victim, offline.look, {
+        movementEpoch: offline.attacker.movementEpoch,
+        clientClickAtMs: 1_000 + (seq - 4) * 50,
+      }));
+      mono += 50;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const offlineView = offline.world.adminAutoclickerEnforcementView();
+    expect(offlineDb.bans.size).toBe(0);
+    expect(offlineView.lastDecisions[0]?.reason).toBe('postgres_unavailable');
+    expect(offline.attacker.connected).toBe(true);
   });
 });
