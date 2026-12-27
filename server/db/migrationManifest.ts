@@ -475,6 +475,46 @@ const ADMIN_PLAYER_BANS_ACTIVE_INDEX_SQL = `CREATE INDEX admin_player_bans_activ
   ON admin_player_bans (deployment_id, world_id, player_id)
   WHERE banned`;
 
+/**
+ * Observe-only AutoClicker cases. One row per player in a deployment/mode/world.
+ * Click telemetry stays in memory; this table stores aggregated episodes only.
+ */
+const AUTOCLICKER_CASES_SQL = `CREATE TABLE autoclicker_cases (
+  case_id UUID PRIMARY KEY,
+  deployment_id TEXT NOT NULL,
+  server_mode TEXT NOT NULL,
+  world_id TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  player_name TEXT NOT NULL,
+  status TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  first_seen_at TIMESTAMPTZ NOT NULL,
+  last_seen_at TIMESTAMPTZ NOT NULL,
+  sample_count INTEGER NOT NULL,
+  evidence JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT autoclicker_cases_deployment_nonempty CHECK (length(btrim(deployment_id)) > 0),
+  CONSTRAINT autoclicker_cases_mode_nonempty CHECK (length(btrim(server_mode)) > 0),
+  CONSTRAINT autoclicker_cases_world_nonempty CHECK (length(btrim(world_id)) > 0),
+  CONSTRAINT autoclicker_cases_player_nonempty CHECK (length(btrim(player_id)) > 0),
+  CONSTRAINT autoclicker_cases_name_nonempty CHECK (length(btrim(player_name)) > 0),
+  CONSTRAINT autoclicker_cases_status_check CHECK (status IN ('observing', 'watch', 'suspicious', 'reviewed')),
+  CONSTRAINT autoclicker_cases_score_range CHECK (score >= 0 AND score <= 100),
+  CONSTRAINT autoclicker_cases_sample_nonnegative CHECK (sample_count >= 0),
+  CONSTRAINT autoclicker_cases_deployment_len CHECK (char_length(deployment_id) <= 64),
+  CONSTRAINT autoclicker_cases_mode_len CHECK (char_length(server_mode) <= 32),
+  CONSTRAINT autoclicker_cases_world_len CHECK (char_length(world_id) <= 128),
+  CONSTRAINT autoclicker_cases_player_len CHECK (char_length(player_id) <= 64),
+  CONSTRAINT autoclicker_cases_name_len CHECK (char_length(player_name) <= 64)
+)`;
+
+const AUTOCLICKER_CASES_SCOPE_UIDX_SQL = `CREATE UNIQUE INDEX autoclicker_cases_scope_player_uidx
+  ON autoclicker_cases (deployment_id, server_mode, world_id, player_id)`;
+
+const AUTOCLICKER_CASES_SEEN_IDX_SQL = `CREATE INDEX autoclicker_cases_scope_seen_idx
+  ON autoclicker_cases (deployment_id, server_mode, world_id, last_seen_at DESC)`;
+
 export const MIGRATIONS: readonly Migration[] = [
   {
     version: '0001',
@@ -606,6 +646,15 @@ export const MIGRATIONS: readonly Migration[] = [
     version: '0012',
     name: 'referral_reward_revision',
     statements: REFERRAL_REWARDS_REVISION_STATEMENTS,
+  },
+  {
+    version: '0013',
+    name: 'autoclicker_cases',
+    statements: [
+      AUTOCLICKER_CASES_SQL,
+      AUTOCLICKER_CASES_SCOPE_UIDX_SQL,
+      AUTOCLICKER_CASES_SEEN_IDX_SQL,
+    ],
   },
 ];
 

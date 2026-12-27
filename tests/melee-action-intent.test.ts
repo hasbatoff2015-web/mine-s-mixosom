@@ -37,6 +37,28 @@ describe('online melee action intent', () => {
     expect(PROTOCOL_VERSION).toBe(5);
   });
 
+  it('forwards optional untrusted client click timestamps without affecting combat fields', () => {
+    const action = captureAttack(
+      { actionSeq: 0, inputSeq: 4, selectedSlot: 0 },
+      { yaw: 0, pitch: 0 },
+      { id: 'remote-player', renderTick: 8 },
+      { clientClickAtMs: 1234.5 },
+    );
+    expect(action.clientClickAtMs).toBe(1234.5);
+    const message = attackMessageFromAttack(action);
+    expect(message.clientClickAtMs).toBe(1234.5);
+    expect(parseClientMessage(message)).toMatchObject({
+      type: 'action', kind: 'attack', clientClickAtMs: 1234.5, targetId: 'remote-player',
+    });
+    expect(parseClientMessage({ ...message, clientClickAtMs: Number.NaN })).toEqual({
+      type: 'action', kind: 'attack', actionSeq: 1, commandSeq: 4, selectedSlot: 0,
+      yaw: 0, pitch: 0, targetId: 'remote-player', targetRenderTick: 8,
+    });
+    expect(parseClientMessage({
+      type: 'action', kind: 'attack', actionSeq: 1, commandSeq: 4, selectedSlot: 0,
+    })).not.toHaveProperty('clientClickAtMs');
+  });
+
   it('parses fractional render ticks and rejects malformed target hints', () => {
     const base = { type: 'action', kind: 'attack', actionSeq: 1, commandSeq: 2, selectedSlot: 0 };
     expect(parseClientMessage({ ...base, targetId: 'victim', targetRenderTick: 42.25 })).toMatchObject({

@@ -27,6 +27,7 @@ export function attackMessageFromAttack(action: AttackAction): ClientActionMessa
     ...(action.pitch !== undefined ? { pitch: action.pitch } : {}),
     ...(action.targetId !== undefined ? { targetId: action.targetId } : {}),
     ...(action.targetRenderTick !== undefined ? { targetRenderTick: action.targetRenderTick } : {}),
+    ...(action.clientClickAtMs !== undefined ? { clientClickAtMs: action.clientClickAtMs } : {}),
   };
 }
 
