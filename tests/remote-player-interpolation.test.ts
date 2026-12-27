@@ -524,3 +524,26 @@ describe('playback clock and combat history', () => {
     expect(b.sample(5200)?.combatAnchor?.tick).toBe(103);
   });
 });
+
+it('matches sorted jitter percentiles through duplicate values, rollover, gaps and reset', () => {
+  const buffer = new RemoteInterpolationBuffer();
+  const deltas: number[] = [];
+  let at = 0, tick = 0;
+  for (let i = 0; i < 250; i++) {
+    if (i === 114) {
+      buffer.reset();
+      deltas.length = 0;
+    }
+    const gap = i % 8 ? 1 : 3;
+    const jitter = i % 3 === 0 ? 0 : (i * 17) % 70 - 30;
+    at += gap * REMOTE_TICK_MS + jitter;
+    tick += gap;
+    if (buffer.sampleCount) deltas.push(Math.abs(jitter));
+    if (deltas.length > 32) deltas.shift();
+    buffer.push(snap(tick, {}, at));
+    const sorted = [...deltas].sort((a, b) => a - b);
+    const diag = buffer.diagnostics(at);
+    expect(diag.jitterP50Ms).toBe(sorted[Math.ceil(sorted.length * 0.5) - 1] ?? 0);
+    expect(diag.jitterP95Ms).toBe(sorted[Math.ceil(sorted.length * 0.95) - 1] ?? 0);
+  }
+});

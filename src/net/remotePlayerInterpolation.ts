@@ -135,23 +135,6 @@ function cloneSample(sample: RemoteInterpSample): RemoteInterpSample {
   return { ...sample };
 }
 
-function discreteFrom(
-  previous: RemoteInterpSample,
-  next: RemoteInterpSample,
-  t: number,
-): Pick<RemoteInterpSample, 'onGround' | 'sprinting' | 'sneaking' | 'flying' | 'invisible' | 'onFire' | 'dead'> {
-  const pick = t < 0.5 ? previous : next;
-  return {
-    onGround: pick.onGround,
-    sprinting: pick.sprinting,
-    sneaking: pick.sneaking,
-    flying: pick.flying,
-    invisible: pick.invisible,
-    onFire: pick.onFire,
-    dead: pick.dead,
-  };
-}
-
 type PoseExtras = {
   readonly renderTick: number;
   readonly mode: RemoteInterpMode;
@@ -209,29 +192,6 @@ function extrapolateSample(
   };
 }
 
-function lerpPose(
-  previous: RemoteInterpSample,
-  next: RemoteInterpSample,
-  t: number,
-): Omit<RemoteSampledPose, 'renderTick' | 'mode' | 't' | 'extrapolationMs' | 'bufferDepth' | 'bufferDepthMs' | 'fromTick' | 'toTick'> {
-  const clamped = Math.max(0, Math.min(1, t));
-  const discrete = discreteFrom(previous, next, clamped);
-  const prevHeight = playerHitboxHeight(previous.sneaking);
-  const nextHeight = playerHitboxHeight(next.sneaking);
-  return {
-    x: previous.x + (next.x - previous.x) * clamped,
-    y: previous.y + (next.y - previous.y) * clamped,
-    z: previous.z + (next.z - previous.z) * clamped,
-    yaw: lerpAngle(previous.yaw, next.yaw, clamped),
-    pitch: previous.pitch + (next.pitch - previous.pitch) * clamped,
-    vx: previous.vx + (next.vx - previous.vx) * clamped,
-    vy: previous.vy + (next.vy - previous.vy) * clamped,
-    vz: previous.vz + (next.vz - previous.vz) * clamped,
-    ...discrete,
-    hitboxHeight: prevHeight + (nextHeight - prevHeight) * clamped,
-  };
-}
-
 function countWindow(events: readonly DiagEvent[], kind: DiagEvent['kind'], now: number): number {
   const cutoff = now - DIAG_WINDOW_MS;
   let count = 0;
@@ -241,11 +201,43 @@ function countWindow(events: readonly DiagEvent[], kind: DiagEvent['kind'], now:
   return count;
 }
 
-function percentileAbs(values: readonly number[], p: number): number {
-  if (values.length === 0) return 0;
-  const sorted = values.map((value) => Math.abs(value)).sort((a, b) => a - b);
-  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1));
-  return sorted[index] ?? 0;
+/** Same nearest-rank percentiles as sorting the last 32 absolute deltas.
+ * Retain a sorted window alongside the ring, replacing just the expired value. */
+class ArrivalJitter {
+  private readonly ring = new Float64Array(JITTER_WINDOW);
+  private readonly sorted = new Float64Array(JITTER_WINDOW);
+  private cursor = 0;
+  length = 0;
+
+  reset(): void {
+    this.cursor = this.length = 0;
+  }
+
+  push(delta: number): void {
+    const value = Math.abs(delta);
+    let at = this.length;
+    if (at === JITTER_WINDOW) {
+      const oldest = this.ring[this.cursor]!;
+      at = this.sorted.indexOf(oldest);
+      while (at + 1 < JITTER_WINDOW && this.sorted[at + 1]! < value) {
+        this.sorted[at] = this.sorted[at + 1]!;
+        at++;
+      }
+    } else {
+      this.length++;
+    }
+    while (at > 0 && this.sorted[at - 1]! > value) {
+      this.sorted[at] = this.sorted[at - 1]!;
+      at--;
+    }
+    this.sorted[at] = value;
+    this.ring[this.cursor] = value;
+    this.cursor = (this.cursor + 1) % JITTER_WINDOW;
+  }
+
+  percentile(p: number): number {
+    return this.length ? this.sorted[Math.ceil(p * this.length) - 1]! : 0;
+  }
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -264,7 +256,7 @@ export class RemoteInterpolationBuffer {
   private lastRenderTick = Number.NEGATIVE_INFINITY;
   private lastMode: RemoteInterpMode = 'hold';
   private lastInterArrivalMs = REMOTE_TICK_MS;
-  private readonly arrivalDeltas: number[] = [];
+  private readonly arrivalDeltas = new ArrivalJitter();
   private currentDelayMs = REMOTE_INTERP_DELAY_MS;
   private targetDelayMs = REMOTE_INTERP_DELAY_MS;
   private maxVisualStep = 0;
@@ -296,7 +288,7 @@ export class RemoteInterpolationBuffer {
     this.lastRenderTick = Number.NEGATIVE_INFINITY;
     this.lastMode = 'hold';
     this.lastInterArrivalMs = REMOTE_TICK_MS;
-    this.arrivalDeltas.length = 0;
+    this.arrivalDeltas.reset();
     this.currentDelayMs = REMOTE_INTERP_DELAY_MS;
     this.targetDelayMs = REMOTE_INTERP_DELAY_MS;
     this.maxVisualStep = 0;
@@ -343,10 +335,9 @@ export class RemoteInterpolationBuffer {
         && current <= 120 && Math.abs(current - priorInterval) <= 10
         ? clamp((priorInterval + current) / 2, REMOTE_TICK_MS, 100) : REMOTE_TICK_MS;
       this.arrivalDeltas.push(this.lastInterArrivalMs - expectedMs);
-      if (this.arrivalDeltas.length > JITTER_WINDOW) this.arrivalDeltas.shift();
       if (this.lastInterArrivalMs > expectedMs * 1.5) this.note(sample.receivedAt, 'late');
       this.targetDelayMs = clamp(
-        REMOTE_INTERP_DELAY_MIN_MS + percentileAbs(this.arrivalDeltas, 0.95),
+        REMOTE_INTERP_DELAY_MIN_MS + this.arrivalDeltas.percentile(0.95),
         REMOTE_INTERP_DELAY_MIN_MS,
         REMOTE_INTERP_DELAY_MAX_MS,
       );
@@ -382,7 +373,11 @@ export class RemoteInterpolationBuffer {
     const first = this.samples[0]!;
     const last = this.samples[this.samples.length - 1]!;
     const renderTick = this.advanceRenderTick(now);
-    const bufferDepth = this.futureSampleCount(renderTick);
+    // One backwards scan finds both the future count and interpolation
+    // endpoints. At an exact tick retain the preceding sample with t = 1.
+    let upper = this.samples.length;
+    while (upper > 0 && this.samples[upper - 1]!.serverTick > renderTick) upper--;
+    const bufferDepth = this.samples.length - upper;
     const bufferDepthMs = Math.max(0, (last.serverTick - renderTick) * REMOTE_TICK_MS);
 
     if (this.samples.length === 1) {
@@ -414,7 +409,9 @@ export class RemoteInterpolationBuffer {
     }
 
     if (renderTick < last.serverTick) {
-      const { previous, next } = this.surrounding(renderTick);
+      const index = this.samples[upper - 1]!.serverTick === renderTick ? upper - 1 : upper;
+      const previous = this.samples[index - 1]!;
+      const next = this.samples[index]!;
       if (previous.movementEpoch !== undefined
         && next.movementEpoch !== undefined
         && previous.movementEpoch !== next.movementEpoch) {
@@ -432,11 +429,28 @@ export class RemoteInterpolationBuffer {
       }
       const span = Math.max(1e-9, next.serverTick - previous.serverTick);
       const t = (renderTick - previous.serverTick) / span;
-      const lerped = lerpPose(previous, next, t);
+      const clamped = Math.max(0, Math.min(1, t));
+      const pick = clamped < 0.5 ? previous : next;
+      const prevHeight = playerHitboxHeight(previous.sneaking);
+      const nextHeight = playerHitboxHeight(next.sneaking);
       this.lastMode = 'interpolate';
-
       return this.storePose({
-        ...lerped,
+        x: previous.x + (next.x - previous.x) * clamped,
+        y: previous.y + (next.y - previous.y) * clamped,
+        z: previous.z + (next.z - previous.z) * clamped,
+        yaw: lerpAngle(previous.yaw, next.yaw, clamped),
+        pitch: previous.pitch + (next.pitch - previous.pitch) * clamped,
+        vx: previous.vx + (next.vx - previous.vx) * clamped,
+        vy: previous.vy + (next.vy - previous.vy) * clamped,
+        vz: previous.vz + (next.vz - previous.vz) * clamped,
+        onGround: pick.onGround,
+        sprinting: pick.sprinting,
+        sneaking: pick.sneaking,
+        flying: pick.flying,
+        invisible: pick.invisible,
+        onFire: pick.onFire,
+        dead: pick.dead,
+        hitboxHeight: prevHeight + (nextHeight - prevHeight) * clamped,
         renderTick,
         mode: 'interpolate',
         t,
@@ -518,8 +532,8 @@ export class RemoteInterpolationBuffer {
       sampleCount: this.samples.length,
       interArrivalMs: this.lastInterArrivalMs,
       jitterMs: Math.abs(this.lastInterArrivalMs - REMOTE_TICK_MS),
-      jitterP50Ms: percentileAbs(this.arrivalDeltas, 0.5),
-      jitterP95Ms: percentileAbs(this.arrivalDeltas, 0.95),
+      jitterP50Ms: this.arrivalDeltas.percentile(0.5),
+      jitterP95Ms: this.arrivalDeltas.percentile(0.95),
       lateSnapshotsPerSecond: countWindow(this.events, 'late', now),
       maxVisualStep: this.maxVisualStep,
       velocityContinuity: this.lastVelocityContinuity,
@@ -616,32 +630,6 @@ export class RemoteInterpolationBuffer {
     const correction = clamp(error * Math.min(1, elapsed / 100), -dt * 0.18, dt * 0.18);
     this.lastRenderTick = predicted + correction;
     return this.lastRenderTick;
-  }
-
-  private futureSampleCount(renderTick: number): number {
-    let count = 0;
-    for (const sample of this.samples) {
-      if (sample.serverTick > renderTick) count += 1;
-    }
-    return count;
-  }
-
-  private surrounding(renderTick: number): { previous: RemoteInterpSample; next: RemoteInterpSample } {
-    let index = 0;
-    while (index < this.samples.length && this.samples[index]!.serverTick < renderTick) index += 1;
-    if (index === 0) {
-      return { previous: this.samples[0]!, next: this.samples[Math.min(1, this.samples.length - 1)]! };
-    }
-    if (index >= this.samples.length) {
-      const last = this.samples[this.samples.length - 1]!;
-      return { previous: last, next: last };
-    }
-    const exact = this.samples[index]!;
-    if (exact.serverTick === renderTick) {
-      const previous = this.samples[Math.max(0, index - 1)]!;
-      return { previous, next: exact };
-    }
-    return { previous: this.samples[index - 1]!, next: exact };
   }
 
   private note(at: number, kind: DiagEvent['kind']): void {
