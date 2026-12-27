@@ -53,6 +53,8 @@ function postgresPort(mutate: (kind: string) => EconomyResult | Promise<EconomyR
     persist: () => undefined,
     getOneTimeRewardStatus: () => 'unavailable',
     claimOneTimeReward: () => ({ ok: false, reason: 'unavailable' }),
+    getOneTimeRewardWait: () => null,
+    startOneTimeRewardWait: (_playerId, _campaignId, startedAt) => startedAt,
   };
 }
 

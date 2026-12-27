@@ -884,6 +884,8 @@ export class Game {
   private screenBeforeSettings: 'main' | 'pause' = 'main';
   private readonly subscriptionBonus = new SubscriptionBonusClientSession();
   private subscriptionBonusTimer: ReturnType<typeof setTimeout> | undefined;
+  private subscriptionBonusWaitTimer: ReturnType<typeof setInterval> | undefined;
+  private subscriptionBonusWaitRefreshSent = false;
   private lastSavePromise: Promise<void> = Promise.resolve();
   private deathShown = false;
   private localPortalStartedAt?: number;
@@ -5149,6 +5151,7 @@ export class Game {
       } : {
         subscriptionBonus: {
           maxChannelUrl: configuredMaxChannelUrl(),
+          open: () => this.openSubscriptionBonusChannel(),
           claim: () => this.claimSubscriptionBonus(),
           retry: () => this.requestSubscriptionBonusStatus(),
         },
@@ -5165,22 +5168,61 @@ export class Game {
     this.sendSubscriptionBonusRequest('status');
   }
 
+  private openSubscriptionBonusChannel(): void {
+    this.sendSubscriptionBonusRequest('open');
+  }
+
   private claimSubscriptionBonus(): void {
+    if (this.subscriptionBonus.card !== 'available') return;
     this.sendSubscriptionBonusRequest('claim');
   }
 
-  private sendSubscriptionBonusRequest(action: 'status' | 'claim'): void {
+  private sendSubscriptionBonusRequest(action: 'status' | 'open' | 'claim'): void {
     const online = this.session?.online;
     if (!online) return;
     const requestId = this.subscriptionBonus.begin(action);
-    this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
+    this.paintSubscriptionBonusCard();
     if (!online.client.send({ type: 'subscription_bonus', action, requestId })) {
       this.clearSubscriptionBonusTimeout();
       this.subscriptionBonus.failSend();
-      this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
+      this.paintSubscriptionBonusCard();
       return;
     }
     this.armSubscriptionBonusTimeout(requestId);
+  }
+
+  private paintSubscriptionBonusCard(): void {
+    this.ui.setSubscriptionBonusState(
+      this.subscriptionBonus.card,
+      this.subscriptionBonus.displayRemainingMs(),
+    );
+    this.syncSubscriptionBonusWaitTimer();
+  }
+
+  private syncSubscriptionBonusWaitTimer(): void {
+    if (this.subscriptionBonus.card !== 'waiting') {
+      this.clearSubscriptionBonusWaitTimer();
+      this.subscriptionBonusWaitRefreshSent = false;
+      return;
+    }
+    if (this.subscriptionBonusWaitTimer !== undefined) return;
+    this.subscriptionBonusWaitTimer = setInterval(() => {
+      if (this.subscriptionBonus.card !== 'waiting') {
+        this.clearSubscriptionBonusWaitTimer();
+        return;
+      }
+      const remaining = this.subscriptionBonus.displayRemainingMs();
+      this.ui.setSubscriptionBonusState('waiting', remaining);
+      if (remaining > 0 || this.subscriptionBonusWaitRefreshSent || this.subscriptionBonus.pendingRequestId) return;
+      this.subscriptionBonusWaitRefreshSent = true;
+      this.requestSubscriptionBonusStatus();
+    }, 250);
+  }
+
+  private clearSubscriptionBonusWaitTimer(): void {
+    if (this.subscriptionBonusWaitTimer === undefined) return;
+    clearInterval(this.subscriptionBonusWaitTimer);
+    this.subscriptionBonusWaitTimer = undefined;
   }
 
   private armSubscriptionBonusTimeout(requestId: string): void {
@@ -5188,7 +5230,7 @@ export class Game {
     this.subscriptionBonusTimer = setTimeout(() => {
       this.subscriptionBonusTimer = undefined;
       if (!this.subscriptionBonus.timeout(requestId)) return;
-      this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
+      this.paintSubscriptionBonusCard();
     }, SUBSCRIPTION_BONUS_TIMEOUT_MS);
   }
 
@@ -5200,6 +5242,8 @@ export class Game {
 
   private resetSubscriptionBonusSession(): void {
     this.clearSubscriptionBonusTimeout();
+    this.clearSubscriptionBonusWaitTimer();
+    this.subscriptionBonusWaitRefreshSent = false;
     this.subscriptionBonus.dispose();
   }
 
@@ -5207,7 +5251,8 @@ export class Game {
     if (!this.session?.online) return;
     if (!this.subscriptionBonus.accept(message)) return;
     this.clearSubscriptionBonusTimeout();
-    this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
+    this.subscriptionBonusWaitRefreshSent = false;
+    this.paintSubscriptionBonusCard();
   }
 
   private handlePointerUnlock(reason: PointerUnlockReason): void {

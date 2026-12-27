@@ -357,6 +357,8 @@ export interface OnlineConnectErrorActions {
 
 export type SubscriptionBonusCardState =
   | 'checking'
+  | 'locked'
+  | 'waiting'
   | 'available'
   | 'claiming'
   | 'claimed'
@@ -365,6 +367,7 @@ export type SubscriptionBonusCardState =
 
 export interface PauseSubscriptionBonusActions {
   readonly maxChannelUrl: string | null;
+  open(): void;
   claim(): void;
   retry(): void;
 }
@@ -377,11 +380,16 @@ export interface PauseActions {
   subscriptionBonus?: PauseSubscriptionBonusActions;
 }
 
-function subscriptionBonusStatusText(state: SubscriptionBonusCardState): string {
+function subscriptionBonusStatusText(state: SubscriptionBonusCardState, remainingMs = 0): string {
   if (state === 'checking') return 'Проверяем награду…';
+  if (state === 'locked') return 'Сначала открой MAX';
+  if (state === 'waiting') {
+    const seconds = Math.max(1, Math.ceil(Math.max(0, remainingMs) / 1000));
+    return `Можно получить через ${seconds} секунд`;
+  }
   if (state === 'available') return 'Награда доступна.';
-  if (state === 'claiming') return 'Начисляем 250 Мегакоинов…';
-  if (state === 'claimed') return 'Бонус получен! 250 Мегакоинов уже начислены.';
+  if (state === 'claiming') return 'Начисляем 25 Мегакоинов…';
+  if (state === 'claimed') return 'Бонус получен! 25 Мегакоинов уже начислены';
   if (state === 'unavailable') return 'Экономика временно недоступна. Можно повторить.';
   return 'Не удалось проверить награду. Можно повторить.';
 }
@@ -1380,31 +1388,38 @@ export class GameUI {
     if (actions.spawn) this.bindAction('spawn', actions.spawn);
     this.bindAction('quit', actions.saveAndQuit);
     if (actions.subscriptionBonus) {
+      this.bindAction('max-bonus-open', actions.subscriptionBonus.open);
       this.bindAction('max-bonus-claim', actions.subscriptionBonus.claim);
       this.bindAction('max-bonus-retry', actions.subscriptionBonus.retry);
       this.setSubscriptionBonusState('checking');
     }
   }
 
-  setSubscriptionBonusState(state: SubscriptionBonusCardState): void {
+  setSubscriptionBonusState(state: SubscriptionBonusCardState, remainingMs = 0): void {
     const card = this.screen?.querySelector<HTMLElement>('[data-pause-max-bonus]');
     if (!card) return;
     card.dataset.state = state;
     const status = card.querySelector('[data-max-bonus-status]');
     const claim = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-claim"]');
     const retry = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-retry"]');
-    if (status) status.textContent = subscriptionBonusStatusText(state);
+    if (status) status.textContent = subscriptionBonusStatusText(state, remainingMs);
     if (claim) {
       claim.hidden = state === 'claimed';
       claim.disabled = state !== 'available';
-      claim.textContent = state === 'claiming' ? 'Начисляем…' : 'Забрать 250 монет';
+      claim.textContent = state === 'claiming'
+        ? 'Начисляем…'
+        : state === 'locked' || state === 'checking'
+          ? 'Сначала открой MAX'
+          : state === 'waiting'
+            ? `Можно получить через ${Math.max(1, Math.ceil(Math.max(0, remainingMs) / 1000))} секунд`
+            : 'Забрать 25 монет';
     }
     if (retry) retry.hidden = state !== 'error' && state !== 'unavailable';
   }
 
   private pauseMaxBonusHtml(maxChannelUrl: string | null): string {
     const open = maxChannelUrl
-      ? `<a class="game-button pause-max-bonus__open" data-max-bonus-open href="${this.escape(maxChannelUrl)}" target="_blank" rel="noopener noreferrer">Открыть MAX</a>`
+      ? `<a class="game-button pause-max-bonus__open" data-max-bonus-open data-action="max-bonus-open" href="${this.escape(maxChannelUrl)}" target="_blank" rel="noopener noreferrer">Открыть MAX</a>`
       : '<button class="game-button pause-max-bonus__open" type="button" data-max-bonus-open disabled>Канал недоступен</button>';
     const hint = maxChannelUrl
       ? ''
@@ -1415,15 +1430,15 @@ export class GameUI {
           <img class="pause-max-bonus__icon" src="${menuAssetUrl('icon_coin.png')}" alt="" draggable="false" />
           <div>
             <strong>Бонус за подписку</strong>
-            <span class="pause-max-bonus__reward">+250</span>
+            <span class="pause-max-bonus__reward">+25</span>
           </div>
         </div>
-        <p class="pause-max-bonus__description">Подпишись на канал MegaCraft в MAX и получи 250 Мегакоинов!</p>
+        <p class="pause-max-bonus__description">Подпишись на канал MegaCraft в MAX и получи 25 Мегакоинов!</p>
         <p class="pause-max-bonus__status" data-max-bonus-status>Проверяем награду…</p>
         ${hint}
         <div class="pause-max-bonus__actions">
           ${open}
-          <button class="game-button pause-max-bonus__claim" type="button" data-action="max-bonus-claim" disabled>Забрать 250 монет</button>
+          <button class="game-button pause-max-bonus__claim" type="button" data-action="max-bonus-claim" disabled>Сначала открой MAX</button>
           <button class="game-button pause-max-bonus__retry" type="button" data-action="max-bonus-retry" hidden>Повторить</button>
         </div>
       </aside>`;

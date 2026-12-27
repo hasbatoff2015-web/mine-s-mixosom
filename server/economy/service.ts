@@ -163,6 +163,26 @@ export class MegacoinService {
     return this.run(tx, (db) => this.repository.claimOneTimeReward(db, parsed));
   }
 
+  async getOneTimeRewardWait(playerId: string, campaignId: string, tx?: Queryable): Promise<number | null> {
+    const id = parsePlayerId(playerId);
+    const campaign = parseOneTimeCampaignId(campaignId);
+    return this.run(tx, (db) => this.repository.getOneTimeRewardWait(db, campaign, id));
+  }
+
+  async startOneTimeRewardWait(
+    playerId: string,
+    campaignId: string,
+    startedAt: number,
+    tx?: Queryable,
+  ): Promise<number> {
+    const id = parsePlayerId(playerId);
+    const campaign = parseOneTimeCampaignId(campaignId);
+    if (!Number.isSafeInteger(startedAt) || startedAt < 0) {
+      throw new EconomyValidationError('wait start is invalid');
+    }
+    return this.run(tx, (db) => this.repository.startOneTimeRewardWait(db, campaign, id, startedAt));
+  }
+
   async debit(input: EconomyWriteInput, tx?: Queryable): Promise<EconomyMutation> {
     const parsed = parseWrite(input);
     return this.run(tx, (db) => this.repository.debit(db, parsed));

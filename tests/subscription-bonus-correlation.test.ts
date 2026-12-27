@@ -17,14 +17,16 @@ const GAME = readFileSync(join(root, '../src/core/Game.ts'), 'utf8');
 
 function serverMessage(
   requestId: string,
-  status: 'available' | 'claimed' | 'unavailable',
+  status: 'locked' | 'waiting' | 'available' | 'claimed' | 'unavailable',
   result?: 'claimed' | 'already_claimed' | 'unavailable' | 'error',
 ) {
   const parsed = parseServerMessage({
     type: 'subscription_bonus',
     requestId,
     status,
-    amount: 250,
+    amount: 25,
+    serverNow: 5_000,
+    remainingMs: status === 'waiting' ? 4_000 : 0,
     ...(result ? { result } : {}),
   });
   if ('error' in parsed || parsed.type !== 'subscription_bonus') {
@@ -62,8 +64,8 @@ describe('subscription bonus request correlation', () => {
     expect(session.accept(serverMessage(STATUS_ID, 'available'))).toBe(false);
     expect(session.card).toBe('checking');
     expect(session.pendingRequestId).toBe(RETRY_ID);
-    expect(session.accept(serverMessage(RETRY_ID, 'available'))).toBe(true);
-    expect(session.card).toBe('available');
+    expect(session.accept(serverMessage(RETRY_ID, 'locked'))).toBe(true);
+    expect(session.card).toBe('locked');
   });
 
   it('ignores a late claim response after timeout', () => {
@@ -100,6 +102,16 @@ describe('subscription bonus request correlation', () => {
     session.begin('claim', CLAIM_ID);
     expect(session.accept(serverMessage(CLAIM_ID, 'claimed', 'claimed'))).toBe(true);
     expect(session.card).toBe('claimed');
+  });
+
+  it('does not treat a local countdown as claim eligibility', () => {
+    const session = new SubscriptionBonusClientSession();
+    session.begin('open', STATUS_ID);
+    expect(session.accept(serverMessage(STATUS_ID, 'waiting'), 1_000)).toBe(true);
+    expect(session.card).toBe('waiting');
+    expect(session.displayRemainingMs(1_000)).toBe(4_000);
+    expect(session.displayRemainingMs(5_000)).toBe(0);
+    expect(session.card).toBe('waiting');
   });
 
   it('clears the claim timeout only after the matching response is accepted', () => {

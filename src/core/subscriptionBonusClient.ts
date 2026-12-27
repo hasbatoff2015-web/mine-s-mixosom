@@ -17,9 +17,24 @@ export function subscriptionBonusCardState(
     return 'claimed';
   }
   if (message.result === 'unavailable' || message.status === 'unavailable') return 'unavailable';
+  if (message.status === 'locked') return 'locked';
+  if (message.status === 'waiting') return 'waiting';
   if (message.result === 'error') return 'error';
   if (message.status === 'available') return 'available';
   return 'error';
+}
+
+/** Display-only remainder. Eligibility still comes from the next server status. */
+export function subscriptionBonusDisplayRemainingMs(
+  remainingMs: number,
+  receivedAt: number,
+  now: number,
+): number {
+  return Math.max(0, remainingMs - Math.max(0, now - receivedAt));
+}
+
+export function subscriptionBonusWaitSeconds(remainingMs: number): number {
+  return Math.max(1, Math.ceil(remainingMs / 1000));
 }
 
 /**
@@ -30,6 +45,8 @@ export class SubscriptionBonusClientSession {
   card: SubscriptionBonusCardState = 'checking';
   pendingRequestId: string | undefined;
   pendingAction: SubscriptionBonusAction | undefined;
+  remainingMs = 0;
+  receivedAt = 0;
 
   begin(
     action: SubscriptionBonusAction,
@@ -37,7 +54,8 @@ export class SubscriptionBonusClientSession {
   ): string {
     this.pendingRequestId = requestId;
     this.pendingAction = action;
-    this.card = action === 'claim' ? 'claiming' : 'checking';
+    if (action === 'claim') this.card = 'claiming';
+    else if (action === 'status') this.card = 'checking';
     return requestId;
   }
 
@@ -46,10 +64,12 @@ export class SubscriptionBonusClientSession {
     this.card = 'error';
   }
 
-  accept(message: ServerSubscriptionBonusMessage): boolean {
+  accept(message: ServerSubscriptionBonusMessage, now: number = Date.now()): boolean {
     if (!this.pendingRequestId || message.requestId !== this.pendingRequestId) return false;
     this.clearPending();
     this.card = subscriptionBonusCardState(message);
+    this.remainingMs = message.remainingMs;
+    this.receivedAt = now;
     return true;
   }
 
@@ -63,6 +83,13 @@ export class SubscriptionBonusClientSession {
   dispose(): void {
     this.clearPending();
     this.card = 'checking';
+    this.remainingMs = 0;
+    this.receivedAt = 0;
+  }
+
+  displayRemainingMs(now: number = Date.now()): number {
+    if (this.card !== 'waiting') return 0;
+    return subscriptionBonusDisplayRemainingMs(this.remainingMs, this.receivedAt, now);
   }
 
   private clearPending(): void {

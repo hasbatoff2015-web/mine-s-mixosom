@@ -1,10 +1,12 @@
 /**
- * One fixed MAX subscription campaign. Changing the payout requires a new
- * campaign id so players who already claimed keep their marker.
+ * One fixed MAX subscription campaign. The id stays `max-subscription-250-v1`
+ * so players who already received the earlier payout keep their claim marker.
  * The server is the authority for the amount. The client uses it only to draw the card.
  */
 export const MAX_SUBSCRIPTION_CAMPAIGN_ID = 'max-subscription-250-v1';
-export const MAX_SUBSCRIPTION_REWARD_AMOUNT = 250;
+export const MAX_SUBSCRIPTION_REWARD_AMOUNT = 25;
+/** Server-side wait after the player records an Open MAX action. Client clocks are ignored. */
+export const MAX_SUBSCRIPTION_WAIT_MS = 10_000;
 export const MAX_SUBSCRIPTION_MARKETING_TITLE = 'Бонус за подписку';
 export const MAX_SUBSCRIPTION_SOURCE_TYPE = 'MAX_SUBSCRIPTION_BONUS';
 export const MAX_SUBSCRIPTION_REASON = 'MAX_SUBSCRIPTION_BONUS';

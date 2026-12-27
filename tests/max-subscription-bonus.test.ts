@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   MAX_SUBSCRIPTION_CAMPAIGN_ID,
   MAX_SUBSCRIPTION_REWARD_AMOUNT,
+  MAX_SUBSCRIPTION_WAIT_MS,
   parseMaxChannelUrl,
 } from '../shared/maxSubscriptionBonus';
 import { parseClientMessage, parseServerMessage } from '../shared/protocol';
@@ -15,9 +16,10 @@ const OFFICIAL_MAX_CHANNEL_URL = 'https://max.ru/channel_megacraft';
 const root = dirname(fileURLToPath(import.meta.url));
 
 describe('MAX subscription bonus constants and URL', () => {
-  it('keeps one campaign id and a display amount of 250', () => {
+  it('keeps the original campaign id and pays 25', () => {
     expect(MAX_SUBSCRIPTION_CAMPAIGN_ID).toBe('max-subscription-250-v1');
-    expect(MAX_SUBSCRIPTION_REWARD_AMOUNT).toBe(250);
+    expect(MAX_SUBSCRIPTION_REWARD_AMOUNT).toBe(25);
+    expect(MAX_SUBSCRIPTION_WAIT_MS).toBe(10_000);
   });
 
   it('accepts only public HTTPS max.ru channel URLs', () => {
@@ -50,10 +52,15 @@ describe('MAX subscription bonus constants and URL', () => {
 });
 
 describe('subscription_bonus protocol', () => {
-  it('accepts status and claim and drops client-supplied payout fields', () => {
+  it('accepts status, open, and claim and drops client-supplied payout fields', () => {
     expect(parseClientMessage({ type: 'subscription_bonus', action: 'status', requestId: REQUEST_ID })).toEqual({
       type: 'subscription_bonus',
       action: 'status',
+      requestId: REQUEST_ID,
+    });
+    expect(parseClientMessage({ type: 'subscription_bonus', action: 'open', requestId: REQUEST_ID })).toEqual({
+      type: 'subscription_bonus',
+      action: 'open',
       requestId: REQUEST_ID,
     });
     expect(parseClientMessage({
@@ -67,7 +74,7 @@ describe('subscription_bonus protocol', () => {
   });
 
   it('rejects unknown actions, empty ids, and malformed payloads', () => {
-    expect(parseClientMessage({ type: 'subscription_bonus', action: 'open', requestId: REQUEST_ID })).toEqual({
+    expect(parseClientMessage({ type: 'subscription_bonus', action: 'subscribe', requestId: REQUEST_ID })).toEqual({
       error: 'subscription_bonus.action invalid',
     });
     expect(parseClientMessage({ type: 'subscription_bonus', requestId: REQUEST_ID })).toEqual({
@@ -86,21 +93,27 @@ describe('subscription_bonus protocol', () => {
       type: 'subscription_bonus',
       requestId: REQUEST_ID,
       status: 'available',
-      amount: 250,
+      amount: 25,
+      serverNow: 1_000,
+      remainingMs: 0,
     })).toMatchObject({
       type: 'subscription_bonus',
       requestId: REQUEST_ID,
       status: 'available',
-      amount: 250,
+      amount: 25,
+      serverNow: 1_000,
+      remainingMs: 0,
     });
-    expect(parseServerMessage({ type: 'subscription_bonus', status: 'available', amount: 250 })).toEqual({
+    expect(parseServerMessage({ type: 'subscription_bonus', status: 'available', amount: 25 })).toEqual({
       error: 'subscription_bonus.requestId invalid',
     });
     expect(parseServerMessage({
       type: 'subscription_bonus',
       requestId: REQUEST_ID,
       status: 'ready',
-      amount: 250,
+      amount: 25,
+      serverNow: 1_000,
+      remainingMs: 0,
     })).toEqual({
       error: 'subscription_bonus.status invalid',
     });
@@ -109,7 +122,16 @@ describe('subscription_bonus protocol', () => {
       requestId: REQUEST_ID,
       status: 'claimed',
       result: 'minted',
-      amount: 250,
+      amount: 25,
+      serverNow: 1_000,
+      remainingMs: 0,
     })).toEqual({ error: 'subscription_bonus.result invalid' });
+    expect(parseServerMessage({
+      type: 'subscription_bonus',
+      requestId: REQUEST_ID,
+      status: 'waiting',
+      amount: 25,
+    })).toEqual({ error: 'subscription_bonus.serverNow invalid' });
   });
 });
+

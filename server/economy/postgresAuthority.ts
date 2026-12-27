@@ -123,6 +123,20 @@ export class PostgresGameplayEconomy implements CurrencyPort {
     }
   }
 
+  async getOneTimeRewardWait(playerId: string, campaignId: string): Promise<number | null> {
+    try {
+      return await this.megacoin.getOneTimeRewardWait(playerId, campaignId);
+    } catch (error) {
+      if (error instanceof EconomyValidationError) return null;
+      serverLog('one-time reward wait read failed', 'error');
+      throw error;
+    }
+  }
+
+  async startOneTimeRewardWait(playerId: string, campaignId: string, startedAt: number): Promise<number> {
+    return this.megacoin.startOneTimeRewardWait(playerId, campaignId, startedAt);
+  }
+
   async claimOneTimeReward(input: OneTimeRewardClaimInput): Promise<OneTimeRewardClaimResult> {
     try {
       const displayName = input.displayName ?? this.names.get(input.playerId);

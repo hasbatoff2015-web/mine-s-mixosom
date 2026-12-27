@@ -119,16 +119,16 @@ describe.skipIf(databaseUrl === '')('postgres one-time MAX subscription reward',
     const playerId = randomUUID();
     expect(await coins.getOneTimeRewardStatus(playerId, MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe('available');
     const first = await claim(playerId);
-    expect(first).toMatchObject({ outcome: 'claimed', amount: 250, balance: ECONOMY_INITIAL_BALANCE + 250 });
+    expect(first).toMatchObject({ outcome: 'claimed', amount: 25, balance: ECONOMY_INITIAL_BALANCE + 25 });
     const again = await claim(playerId);
     expect(again.outcome).toBe('already_claimed');
-    expect(await coins.getBalance(playerId)).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    expect(await coins.getBalance(playerId)).toBe(ECONOMY_INITIAL_BALANCE + 25);
     expect(await sourceRows(playerId)).toHaveLength(1);
 
     const other = randomUUID();
     const raced = await Promise.all(Array.from({ length: 8 }, () => claim(other)));
     expect(raced.filter((result) => result.outcome === 'claimed')).toHaveLength(1);
-    expect(await coins.getBalance(other)).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    expect(await coins.getBalance(other)).toBe(ECONOMY_INITIAL_BALANCE + 25);
     expect(await sourceRows(other)).toHaveLength(1);
     expect(await coins.getOneTimeRewardStatus(playerId, MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe('claimed');
     expect(await coins.getOneTimeRewardStatus(randomUUID(), MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe('available');
@@ -156,7 +156,7 @@ describe.skipIf(databaseUrl === '')('postgres one-time MAX subscription reward',
       reason: MAX_SUBSCRIPTION_REASON,
     });
     expect(again.outcome).toBe('already_claimed');
-    expect(await restarted.getBalance(playerId)).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    expect(await restarted.getBalance(playerId)).toBe(ECONOMY_INITIAL_BALANCE + 25);
   }, 30_000);
 
   it('lets the same player claim again in another economy scope', async () => {
@@ -172,6 +172,22 @@ describe.skipIf(databaseUrl === '')('postgres one-time MAX subscription reward',
       displayName: 'Ada',
     });
     expect(paid.outcome).toBe('claimed');
+  }, 30_000);
+
+  it('keeps the first wait start and does not reopen a legacy 250 source', async () => {
+    const playerId = randomUUID();
+    expect(await coins.startOneTimeRewardWait(playerId, MAX_SUBSCRIPTION_CAMPAIGN_ID, 4_000)).toBe(4_000);
+    expect(await coins.startOneTimeRewardWait(playerId, MAX_SUBSCRIPTION_CAMPAIGN_ID, 9_000)).toBe(4_000);
+    expect(await coins.getOneTimeRewardWait(playerId, MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe(4_000);
+    await claim(playerId);
+    const again = await coins.claimOneTimeReward({
+      playerId,
+      campaignId: MAX_SUBSCRIPTION_CAMPAIGN_ID,
+      amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
+      reason: MAX_SUBSCRIPTION_REASON,
+    });
+    expect(again.outcome).toBe('already_claimed');
+    expect(await coins.getBalance(playerId)).toBe(ECONOMY_INITIAL_BALANCE + 25);
   }, 30_000);
 
   it('maps a closed database to unavailable without minting', async () => {

@@ -40,6 +40,8 @@ export interface EconomyRepository {
    * Account lock, source insert, balance, and ledger leg commit together.
    */
   claimOneTimeReward(tx: Queryable, input: OneTimeRewardClaimInput): Promise<OneTimeRewardClaimRecord>;
+  getOneTimeRewardWait(tx: Queryable, campaignId: string, playerId: string): Promise<number | null>;
+  startOneTimeRewardWait(tx: Queryable, campaignId: string, playerId: string, startedAt: number): Promise<number>;
   transfer(tx: Queryable, input: EconomyTransferInput): Promise<EconomyMutation>;
   transferWithFee(tx: Queryable, input: EconomyTransferWithFeeInput): Promise<EconomyMutation>;
   refundWithFee(tx: Queryable, input: EconomyRefundWithFeeInput): Promise<EconomyMutation>;

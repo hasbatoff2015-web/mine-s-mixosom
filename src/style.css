@@ -8362,8 +8362,17 @@ textarea,
 
 .pause-max-bonus__actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
+}
+
+.pause-max-bonus[data-state="claimed"] .pause-max-bonus__actions {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pause-max-bonus[data-state="claimed"] .pause-max-bonus__open {
+  width: 100%;
+  grid-column: 1 / -1;
 }
 
 .pause-max-bonus__retry {
@@ -8375,11 +8384,15 @@ textarea,
   min-height: 40px;
   padding: 8px 10px;
   font-size: 12px;
+  line-height: 1.25;
   text-align: center;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
 }
 
 .pause-max-bonus__claim:disabled,

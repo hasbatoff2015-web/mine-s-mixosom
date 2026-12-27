@@ -295,6 +295,37 @@ export class PostgresEconomyRepository implements EconomyRepository {
     };
   }
 
+  async getOneTimeRewardWait(tx: Queryable, campaignId: string, playerId: string): Promise<number | null> {
+    const result = await tx.query<{ started_at_ms: string }>(
+      `SELECT started_at_ms::text AS started_at_ms
+       FROM one_time_reward_waits
+       WHERE deployment_id = $1 AND economy_scope = $2 AND campaign_id = $3 AND player_id = $4`,
+      [this.deploymentId, this.economyScope, campaignId, playerId],
+    );
+    const raw = result.rows[0]?.started_at_ms;
+    if (raw === undefined) return null;
+    const startedAt = Number(raw);
+    return Number.isSafeInteger(startedAt) ? startedAt : null;
+  }
+
+  async startOneTimeRewardWait(
+    tx: Queryable,
+    campaignId: string,
+    playerId: string,
+    startedAt: number,
+  ): Promise<number> {
+    await tx.query(
+      `INSERT INTO one_time_reward_waits (
+         deployment_id, economy_scope, campaign_id, player_id, started_at_ms
+       ) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (deployment_id, economy_scope, campaign_id, player_id) DO NOTHING`,
+      [this.deploymentId, this.economyScope, campaignId, playerId, startedAt],
+    );
+    const stored = await this.getOneTimeRewardWait(tx, campaignId, playerId);
+    if (stored === null) throw new EconomyValidationError('wait start was not stored');
+    return stored;
+  }
+
   async debit(tx: Queryable, input: EconomyWriteInput): Promise<EconomyMutation> {
     return this.postSingle(tx, input, 'SINK', -1);
   }

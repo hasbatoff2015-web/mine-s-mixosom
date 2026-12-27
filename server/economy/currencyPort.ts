@@ -84,6 +84,22 @@ export interface CurrencyPort {
   claimOneTimeReward(
     input: OneTimeRewardClaimInput,
   ): OneTimeRewardClaimResult | Promise<OneTimeRewardClaimResult>;
+  /**
+   * Server timestamp when this player started the campaign wait, or null.
+   * The first recorded start wins. Later opens must not move it.
+   */
+  getOneTimeRewardWait(
+    playerId: string,
+    campaignId: string,
+  ): number | null | Promise<number | null>;
+  /**
+   * Record `startedAt` if this player has no wait yet. Returns the stored start.
+   */
+  startOneTimeRewardWait(
+    playerId: string,
+    campaignId: string,
+    startedAt: number,
+  ): number | Promise<number>;
   transfer(
     fromPlayerId: string,
     toPlayerId: string,

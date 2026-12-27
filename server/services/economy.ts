@@ -159,8 +159,15 @@ interface RewardClaimRecord {
   claimedAt: number;
 }
 
+interface RewardWaitRecord {
+  campaignId: string;
+  playerId: string;
+  startedAt: number;
+}
+
 interface RewardClaimsFile {
   claims: RewardClaimRecord[];
+  waits?: RewardWaitRecord[];
 }
 
 interface PairJournalFile {
@@ -215,6 +222,7 @@ export class EconomyService {
   private players = new Map<string, EconomyBalanceRecord>();
   private history = new TransactionHistory();
   private rewardClaims = new Map<string, RewardClaimRecord>();
+  private rewardWaits = new Map<string, RewardWaitRecord>();
   private readonly placed = new Set<string>();
   private placedDirty = false;
   private readonly rewardedDeaths = new Set<string>();
@@ -256,7 +264,9 @@ export class EconomyService {
       if (typeof cell === 'string' && cell.length > 0) this.placed.add(cell);
     }
     this.placedDirty = false;
-    this.rewardClaims = parseRewardClaims(this.store.load<RewardClaimsFile>('economy/reward-claims', { claims: [] }));
+    const rewardFile = this.store.load<RewardClaimsFile>('economy/reward-claims', { claims: [] });
+    this.rewardClaims = parseRewardClaims(rewardFile);
+    this.rewardWaits = parseRewardWaits(rewardFile);
   }
 
   persist(): void {
@@ -297,6 +307,32 @@ export class EconomyService {
       return 'unavailable';
     }
     return this.rewardClaims.has(rewardClaimKey(campaignId, playerId)) ? 'claimed' : 'available';
+  }
+
+  getOneTimeRewardWait(playerId: string, campaignId: string): number | null {
+    if (!isMaxSubscriptionCampaignId(campaignId) || typeof playerId !== 'string' || playerId.length === 0) {
+      return null;
+    }
+    return this.rewardWaits.get(rewardClaimKey(campaignId, playerId))?.startedAt ?? null;
+  }
+
+  startOneTimeRewardWait(playerId: string, campaignId: string, startedAt: number): number {
+    if (!isMaxSubscriptionCampaignId(campaignId) || typeof playerId !== 'string' || playerId.length === 0) {
+      throw new Error('campaign wait is invalid');
+    }
+    if (!Number.isSafeInteger(startedAt) || startedAt < 0) throw new Error('wait start is invalid');
+    const key = rewardClaimKey(campaignId, playerId);
+    const existing = this.rewardWaits.get(key);
+    if (existing) return existing.startedAt;
+    const record = { campaignId, playerId, startedAt };
+    this.rewardWaits.set(key, record);
+    try {
+      this.persistRewardClaims();
+    } catch (error) {
+      this.rewardWaits.delete(key);
+      throw error;
+    }
+    return startedAt;
   }
 
   /**
@@ -955,12 +991,33 @@ export class EconomyService {
   }
 
   private rewardClaimSnapshot(): RewardClaimsFile {
-    return { claims: [...this.rewardClaims.values()] };
+    return {
+      claims: [...this.rewardClaims.values()],
+      waits: [...this.rewardWaits.values()],
+    };
   }
 }
 
 function rewardClaimKey(campaignId: string, playerId: string): string {
   return `${campaignId}:${playerId}`;
+}
+
+function parseRewardWaits(file: RewardClaimsFile | unknown): Map<string, RewardWaitRecord> {
+  const waits = new Map<string, RewardWaitRecord>();
+  const rows = isRecord(file) && Array.isArray(file.waits) ? file.waits : [];
+  for (const entry of rows) {
+    if (!isRecord(entry)) continue;
+    if (typeof entry.campaignId !== 'string' || typeof entry.playerId !== 'string') continue;
+    if (!Number.isSafeInteger(entry.startedAt) || Number(entry.startedAt) < 0) continue;
+    const key = rewardClaimKey(entry.campaignId, entry.playerId);
+    if (waits.has(key)) continue;
+    waits.set(key, {
+      campaignId: entry.campaignId,
+      playerId: entry.playerId,
+      startedAt: Number(entry.startedAt),
+    });
+  }
+  return waits;
 }
 
 function parseRewardClaims(file: RewardClaimsFile | unknown): Map<string, RewardClaimRecord> {

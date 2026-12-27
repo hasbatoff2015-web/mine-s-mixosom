@@ -59,8 +59,8 @@ describe('legacy JSON one-time MAX subscription reward', () => {
     const { economy } = await open();
     expect(economy.getOneTimeRewardStatus('ada', MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe('available');
     const first = claim(economy, 'ada');
-    expect(first).toMatchObject({ ok: true, outcome: 'claimed', amount: 250 });
-    expect(economy.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    expect(first).toMatchObject({ ok: true, outcome: 'claimed', amount: 25 });
+    expect(economy.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 25);
     expect(economy.getOneTimeRewardStatus('ada', MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe('claimed');
     const history = economy.getTransactionHistory('ada');
     expect(history.filter((tx) => tx.reason === MAX_SUBSCRIPTION_REASON)).toHaveLength(1);
@@ -72,19 +72,19 @@ describe('legacy JSON one-time MAX subscription reward', () => {
     const { economy } = await open();
     claim(economy, 'ada');
     const again = claim(economy, 'ada');
-    expect(again).toMatchObject({ ok: true, outcome: 'already_claimed', amount: 250 });
-    expect(economy.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    expect(again).toMatchObject({ ok: true, outcome: 'already_claimed', amount: 25 });
+    expect(economy.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 25);
     expect(economy.getTransactionHistory('ada').filter((tx) => tx.reason === MAX_SUBSCRIPTION_REASON)).toHaveLength(1);
   });
 
-  it('serializes two immediate claims to a single 250 credit', async () => {
+  it('serializes two immediate claims to a single 25 credit', async () => {
     const { economy } = await open();
     const first = claim(economy, 'ada');
     const second = claim(economy, 'ada');
     const outcomes = [first, second].map((result) => result.ok ? result.outcome : result.reason);
     expect(outcomes.filter((outcome) => outcome === 'claimed')).toHaveLength(1);
     expect(outcomes.filter((outcome) => outcome === 'already_claimed')).toHaveLength(1);
-    expect(economy.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    expect(economy.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 25);
     expect(economy.getTransactionHistory('ada').filter((tx) => tx.reason === MAX_SUBSCRIPTION_REASON)).toHaveLength(1);
   });
 
@@ -94,7 +94,7 @@ describe('legacy JSON one-time MAX subscription reward', () => {
     const restarted = new EconomyService(new JsonFileStore(dir));
     expect(restarted.getOneTimeRewardStatus('ada', MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe('claimed');
     expect(claim(restarted, 'ada')).toMatchObject({ ok: true, outcome: 'already_claimed' });
-    expect(restarted.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    expect(restarted.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 25);
   });
 
   it('pays player B while player A is already claimed', async () => {
@@ -103,8 +103,8 @@ describe('legacy JSON one-time MAX subscription reward', () => {
     expect(economy.getOneTimeRewardStatus('ada', MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe('claimed');
     expect(economy.getOneTimeRewardStatus('bob', MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe('available');
     expect(claim(economy, 'bob')).toMatchObject({ ok: true, outcome: 'claimed' });
-    expect(economy.getBalance('bob')).toBe(ECONOMY_INITIAL_BALANCE + 250);
-    expect(economy.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    expect(economy.getBalance('bob')).toBe(ECONOMY_INITIAL_BALANCE + 25);
+    expect(economy.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 25);
   });
 
   it('does not mark the reward claimed when the balance cap would be exceeded', async () => {
@@ -176,6 +176,27 @@ describe('legacy JSON one-time MAX subscription reward', () => {
     expect(restarted.getBalance('ada')).toBe(before);
   });
 
+  it('keeps an earlier 250 claim closed after the payout becomes 25', async () => {
+    const { dir, store, economy } = await open();
+    economy.rememberName('ada', 'Ada');
+    expect(economy.deposit('ada', 250, MAX_SUBSCRIPTION_REASON).ok).toBe(true);
+    store.save('economy/reward-claims', {
+      claims: [{
+        campaignId: MAX_SUBSCRIPTION_CAMPAIGN_ID,
+        playerId: 'ada',
+        amount: 250,
+        claimedAt: 1,
+      }],
+    });
+    const restarted = new EconomyService(new JsonFileStore(dir));
+    expect(restarted.getOneTimeRewardStatus('ada', MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe('claimed');
+    expect(claim(restarted, 'ada')).toMatchObject({ ok: true, outcome: 'already_claimed', amount: 250 });
+    expect(restarted.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE + 250);
+    restarted.startOneTimeRewardWait('ada', MAX_SUBSCRIPTION_CAMPAIGN_ID, 1_000);
+    expect(restarted.getOneTimeRewardWait('ada', MAX_SUBSCRIPTION_CAMPAIGN_ID)).toBe(1_000);
+    expect(restarted.startOneTimeRewardWait('ada', MAX_SUBSCRIPTION_CAMPAIGN_ID, 9_000)).toBe(1_000);
+  });
+
   it('rejects a client-sized amount and a foreign campaign', async () => {
     const { economy } = await open();
     expect(economy.claimOneTimeReward({
@@ -187,7 +208,7 @@ describe('legacy JSON one-time MAX subscription reward', () => {
     expect(economy.claimOneTimeReward({
       playerId: 'ada',
       campaignId: 'other-campaign',
-      amount: 250,
+      amount: 25,
       reason: MAX_SUBSCRIPTION_REASON,
     })).toEqual({ ok: false, reason: 'rejected' });
     expect(economy.getBalance('ada')).toBe(ECONOMY_INITIAL_BALANCE);

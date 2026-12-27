@@ -401,7 +401,7 @@ export interface ClientRewardedToolMessage {
   readonly requestId: string;
 }
 
-export const SUBSCRIPTION_BONUS_ACTIONS = ['status', 'claim'] as const;
+export const SUBSCRIPTION_BONUS_ACTIONS = ['status', 'open', 'claim'] as const;
 export type SubscriptionBonusAction = (typeof SUBSCRIPTION_BONUS_ACTIONS)[number];
 
 export interface ClientSubscriptionBonusMessage {
@@ -1113,7 +1113,7 @@ export interface ServerRewardedToolMessage {
   readonly itemId?: string;
 }
 
-export const SUBSCRIPTION_BONUS_STATUSES = ['available', 'claimed', 'unavailable'] as const;
+export const SUBSCRIPTION_BONUS_STATUSES = ['locked', 'waiting', 'available', 'claimed', 'unavailable'] as const;
 export type SubscriptionBonusStatus = (typeof SUBSCRIPTION_BONUS_STATUSES)[number];
 
 export const SUBSCRIPTION_BONUS_RESULTS = ['claimed', 'already_claimed', 'unavailable', 'error'] as const;
@@ -1126,6 +1126,10 @@ export interface ServerSubscriptionBonusMessage {
   readonly result?: SubscriptionBonusResult;
   readonly amount: number;
   readonly balance?: number;
+  readonly serverNow: number;
+  readonly remainingMs: number;
+  readonly waitStartedAt?: number;
+  readonly claimAvailableAt?: number;
 }
 
 export interface ServerTickClock {
@@ -3492,7 +3496,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       return { type: 'rewarded_tool', action: raw.action, requestId: raw.requestId };
     }
     case 'subscription_bonus': {
-      if (raw.action !== 'status' && raw.action !== 'claim') {
+      if (raw.action !== 'status' && raw.action !== 'open' && raw.action !== 'claim') {
         return { error: 'subscription_bonus.action invalid' };
       }
       const requestId = parseSubscriptionBonusRequestId(raw.requestId);
@@ -3690,7 +3694,8 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
     case 'subscription_bonus': {
       const requestId = parseSubscriptionBonusRequestId(raw.requestId);
       if (typeof requestId !== 'string') return requestId;
-      if (raw.status !== 'available' && raw.status !== 'claimed' && raw.status !== 'unavailable') {
+      if (raw.status !== 'locked' && raw.status !== 'waiting' && raw.status !== 'available'
+        && raw.status !== 'claimed' && raw.status !== 'unavailable') {
         return { error: 'subscription_bonus.status invalid' };
       }
       if (typeof raw.amount !== 'number' || !Number.isInteger(raw.amount) || raw.amount < 1) {
@@ -3706,13 +3711,31 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
       if (raw.balance !== undefined && (typeof raw.balance !== 'number' || !Number.isInteger(raw.balance) || raw.balance < 0)) {
         return { error: 'subscription_bonus.balance invalid' };
       }
+      if (typeof raw.serverNow !== 'number' || !Number.isInteger(raw.serverNow) || raw.serverNow < 0) {
+        return { error: 'subscription_bonus.serverNow invalid' };
+      }
+      if (typeof raw.remainingMs !== 'number' || !Number.isInteger(raw.remainingMs) || raw.remainingMs < 0) {
+        return { error: 'subscription_bonus.remainingMs invalid' };
+      }
+      if (raw.waitStartedAt !== undefined
+        && (typeof raw.waitStartedAt !== 'number' || !Number.isInteger(raw.waitStartedAt) || raw.waitStartedAt < 0)) {
+        return { error: 'subscription_bonus.waitStartedAt invalid' };
+      }
+      if (raw.claimAvailableAt !== undefined
+        && (typeof raw.claimAvailableAt !== 'number' || !Number.isInteger(raw.claimAvailableAt) || raw.claimAvailableAt < 0)) {
+        return { error: 'subscription_bonus.claimAvailableAt invalid' };
+      }
       return {
         type: 'subscription_bonus',
         requestId,
         status: raw.status,
         amount: raw.amount,
+        serverNow: raw.serverNow,
+        remainingMs: raw.remainingMs,
         ...(raw.result !== undefined ? { result: raw.result } : {}),
         ...(raw.balance !== undefined ? { balance: raw.balance } : {}),
+        ...(raw.waitStartedAt !== undefined ? { waitStartedAt: raw.waitStartedAt } : {}),
+        ...(raw.claimAvailableAt !== undefined ? { claimAvailableAt: raw.claimAvailableAt } : {}),
       };
     }
     case 'pvp_timer': {

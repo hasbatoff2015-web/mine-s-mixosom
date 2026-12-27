@@ -2,17 +2,19 @@
 
 ## Goal
 
-Встроить trust-based акцию «Бонус за подписку» в существующее Escape pause menu и один раз начислить 250 Мегакоинов через авторитетную серверную экономику. Подписку MAX, переход по ссылке, MAX Bot и MAX API не проверять и не подключать.
+Встроить trust-based акцию «Бонус за подписку» в существующее Escape pause menu и один раз начислить награду через авторитетную серверную экономику. Подписку MAX, MAX Bot и MAX API не проверять и не подключать. После смены суммы награда составляет 25 Мегакоинов. Campaign id `max-subscription-250-v1` сохраняется, чтобы прежние получатели 250 не получили повторную выплату. Claim разрешён только после серверной фиксации «Открыть MAX» и 10 секунд ожидания.
 
 ## Result
 
-Карточка показывается только в online pause. Кнопки «Открыть MAX» и «Забрать 250 монет» разделены. Сервер сам берёт `playerId` из текущей сессии и платит campaign `max-subscription-250-v1` один раз в текущем экономическом scope. Каждый запрос несёт UUID `requestId`, сервер возвращает тот же идентификатор. Канал открывается по `https://max.ru/channel_megacraft`.
+Карточка показывается только в online pause. «Открыть MAX» открывает канал и отправляет серверу `open`. Сервер один раз записывает время начала ожидания. Кнопка получения остаётся недоступной, пока сервер не подтвердит, что прошло не меньше 10 секунд. Сервер сам берёт `playerId` из текущей сессии и платит campaign `max-subscription-250-v1` один раз в текущем экономическом scope. Каждый запрос несёт UUID `requestId`, сервер возвращает тот же идентификатор. Канал открывается по `https://max.ru/channel_megacraft`.
 
 ## Implemented
 
 - Карточка `.pause-max-bonus` внутри `.pause-window`, после `.pause-actions`.
 - Общий `presentPauseMenu()` / `pauseMenuActions()` для первого открытия и возврата из настроек или вики.
-- Протокол `subscription_bonus` со status/claim, обязательным `requestId` и серверным ответом.
+- Протокол `subscription_bonus` со status/open/claim, обязательным `requestId` и серверным ответом с `serverNow` и `remainingMs`.
+- Серверное ожидание 10 секунд: JSON `reward-claims.json` и PostgreSQL `one_time_reward_waits` (миграция `0014`). Повторный `open` не сдвигает старт.
+- Сумма выплаты 25. Прежний claim на 250 закрывает ту же campaign.
 - Клиент применяет только ответ текущего `requestId`; timeout и dispose сбрасывают ожидающий запрос.
 - После async-начисления сервер отвечает только на исходный `connectionId`.
 - `CurrencyPort.getOneTimeRewardStatus` и `claimOneTimeReward` для PostgreSQL и legacy JSON.
@@ -64,7 +66,18 @@
 
 ## Tests
 
-Прогон после корреляции `requestId` и официального URL, 2026-12-27:
+Прогон после суммы 25 и серверного ожидания 10 секунд, 2026-12-27:
+
+- `npm run typecheck` — PASS
+- `npm run typecheck:client` — PASS
+- `npm run typecheck:server` — PASS
+- protocol, correlation, pause UI, JSON reward, world authority, money-request boundary, migration manifest — PASS
+- world tests покрывают отказ до `open`, отказ до 10 секунд, повторный `open`, reconnect, прежний claim 250 и один payout при двух claim
+- PostgreSQL integration — 6/6 PASS, включая сохранение первого wait start
+- `npm run build` — PASS; production bundle содержит `https://max.ru/channel_megacraft` и «Забрать 25 монет»
+- `?qaUi=pause`: claim сначала «Сначала открой MAX» и disabled; после claimed «Открыть MAX» на всю ширину карточки на 1366×768 и 720×360
+
+Предыдущий прогон после корреляции `requestId` и официального URL:
 
 - `npm run typecheck` — PASS
 - `npm run typecheck:client` — PASS

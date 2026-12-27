@@ -326,7 +326,7 @@ esac
       const migrations = await check.query<{ version: string }>('SELECT version FROM schema_migrations ORDER BY version');
       expect(migrations.rows.map((row) => row.version)).toEqual([
         '0001', '0002', '0003', '0004', '0005', '0006',
-        '0007', '0008', '0009', '0010', '0011', '0012', '0013',
+        '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014',
       ]);
       const ledger = await check.query<{ balance_after: string; reason: string }>(
         `SELECT balance_after::text, reason FROM economy_ledger WHERE player_id = $1`,

@@ -34,6 +34,7 @@ describe('pause MAX subscription bonus card', () => {
   it('shows the online card after the four pause actions and updates state in place', () => {
     const mounted = mountUi();
     ui = mounted.ui;
+    const openMax = vi.fn();
     const claim = vi.fn();
     const retry = vi.fn();
     ui.showPause({
@@ -42,6 +43,7 @@ describe('pause MAX subscription bonus card', () => {
       saveAndQuit: () => undefined,
       subscriptionBonus: {
         maxChannelUrl: 'https://max.ru/channel_megacraft',
+        open: openMax,
         claim,
         retry,
       },
@@ -51,8 +53,8 @@ describe('pause MAX subscription bonus card', () => {
     const card = pause.querySelector('[data-pause-max-bonus]')!;
     expect(actions.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(card.textContent).toContain('Бонус за подписку');
-    expect(card.textContent).toContain('Подпишись на канал MegaCraft в MAX и получи 250 Мегакоинов!');
-    expect(card.textContent).toContain('+250');
+    expect(card.textContent).toContain('Подпишись на канал MegaCraft в MAX и получи 25 Мегакоинов!');
+    expect(card.textContent).toContain('+25');
     const open = card.querySelector<HTMLAnchorElement>('[data-max-bonus-open]')!;
     expect(open.tagName).toBe('A');
     expect(open.getAttribute('href')).toBe('https://max.ru/channel_megacraft');
@@ -61,19 +63,33 @@ describe('pause MAX subscription bonus card', () => {
     expect(open.getAttribute('target')).toBe('_blank');
     expect(open.getAttribute('rel')).toBe('noopener noreferrer');
     const claimButton = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-claim"]')!;
-    expect(claimButton.textContent).toBe('Забрать 250 монет');
+    expect(claimButton.textContent).toBe('Сначала открой MAX');
     expect(claimButton.disabled).toBe(true);
+    open.click();
+    expect(openMax).toHaveBeenCalledOnce();
+    claimButton.click();
+    expect(claim).not.toHaveBeenCalled();
+
+    ui.setSubscriptionBonusState('locked');
+    expect(card.textContent).toContain('Сначала открой MAX');
+    expect(claimButton.disabled).toBe(true);
+
+    ui.setSubscriptionBonusState('waiting', 10_000);
+    expect(card.textContent).toContain('Можно получить через 10 секунд');
+    expect(claimButton.disabled).toBe(true);
+    expect(claimButton.textContent).toContain('Можно получить через 10 секунд');
 
     ui.setSubscriptionBonusState('available');
     expect(claimButton.disabled).toBe(false);
+    expect(claimButton.textContent).toBe('Забрать 25 монет');
     expect(card.querySelector<HTMLButtonElement>('[data-action="max-bonus-retry"]')!.hidden).toBe(true);
     claimButton.click();
     expect(claim).toHaveBeenCalledOnce();
 
     ui.setSubscriptionBonusState('claimed');
-    expect(card.textContent).toContain('Бонус получен!');
-    expect(card.textContent).toContain('250 Мегакоинов уже начислены');
+    expect(card.textContent).toContain('Бонус получен! 25 Мегакоинов уже начислены');
     expect(claimButton.hidden).toBe(true);
+    expect((card as HTMLElement).dataset.state).toBe('claimed');
     expect(card.querySelector<HTMLButtonElement>('[data-action="max-bonus-retry"]')!.hidden).toBe(true);
 
     ui.setSubscriptionBonusState('error');
@@ -92,6 +108,7 @@ describe('pause MAX subscription bonus card', () => {
       saveAndQuit: () => undefined,
       subscriptionBonus: {
         maxChannelUrl: null,
+        open: () => undefined,
         claim: () => undefined,
         retry: () => undefined,
       },
@@ -108,6 +125,7 @@ describe('pause MAX subscription bonus card', () => {
     ui = mounted.ui;
     const bonus = {
       maxChannelUrl: 'https://max.ru/channel_megacraft',
+      open: () => undefined,
       claim: () => undefined,
       retry: () => undefined,
     };
