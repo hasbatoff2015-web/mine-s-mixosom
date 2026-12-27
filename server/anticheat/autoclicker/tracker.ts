@@ -44,6 +44,7 @@ export interface RecordPvpAttemptInput {
 export class AutoclickerTracker {
   private readonly sessions = new Map<string, SessionState>();
   private readonly playerConnection = new Map<string, string>();
+  private accepting = true;
 
   constructor(
     readonly store: AutoclickerStore,
@@ -51,7 +52,12 @@ export class AutoclickerTracker {
     private readonly nowIso: () => string = () => new Date().toISOString(),
   ) {}
 
+  beginShutdown(): void {
+    this.accepting = false;
+  }
+
   record(input: RecordPvpAttemptInput): AutoclickerClickEvent | undefined {
+    if (!this.accepting) return undefined;
     if (!input.playerId || !input.connectionId) return undefined;
     if (!Number.isSafeInteger(input.actionSeq) || input.actionSeq < 0) return undefined;
     if (!Number.isFinite(input.receivedAtMonotonicMs)) return undefined;

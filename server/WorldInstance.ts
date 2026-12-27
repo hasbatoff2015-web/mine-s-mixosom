@@ -2166,6 +2166,7 @@ export class WorldInstance {
     if (this.persistTimer) clearInterval(this.persistTimer);
     this.eventLoopDelay?.disable();
     this.eventLoopDelay = undefined;
+    this.autoclicker.beginShutdown();
     // A failed save must not skip these. The next process needs the directory,
     // and a configured pool must not stay open after shutdown.
     let failure: unknown;

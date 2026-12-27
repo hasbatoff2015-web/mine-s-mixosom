@@ -20,6 +20,8 @@ DO UPDATE SET
   evidence = EXCLUDED.evidence,
   updated_at = NOW()`;
 
+const MAX_FLUSH_PASSES = 8;
+
 const LIST_SQL = `SELECT
   case_id, deployment_id, server_mode, world_id, player_id, player_name,
   status, score, first_seen_at, last_seen_at, sample_count, evidence
@@ -165,14 +167,22 @@ export class AutoclickerStore {
 
   private async runFlush(): Promise<void> {
     await this.persistQueue;
-    if (!this.database?.enabled || this.dirty.size === 0) return;
+    if (!this.database?.enabled) return;
     try {
       await this.enqueuePersist(async () => {
-        const pending = [...this.cases.values()].filter((row) => this.dirty.has(row.caseId));
-        for (const row of pending) {
-          this.persistAt.set(row.caseId, Date.now());
-          await this.write(row);
+        for (let pass = 0; pass < MAX_FLUSH_PASSES; pass += 1) {
+          if (this.dirty.size === 0) return;
+          const pending = [...this.cases.values()].filter((row) => this.dirty.has(row.caseId));
+          if (pending.length === 0) {
+            this.dirty.clear();
+            return;
+          }
+          for (const row of pending) {
+            this.persistAt.set(row.caseId, Date.now());
+            await this.write(row);
+          }
         }
+        if (this.dirty.size > 0) throw new Error('autoclicker flush incomplete');
       });
     } catch {
       throw new Error('autoclicker flush failed');

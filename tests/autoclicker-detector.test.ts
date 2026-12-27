@@ -376,11 +376,20 @@ describe('autoclicker store persistence', () => {
 
   it('serializes concurrent flush calls onto one write pass', async () => {
     let writes = 0;
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let started!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      started = resolve;
+    });
     const database = {
       enabled: true,
       async query() {
         writes += 1;
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        started();
+        await hold;
         return { rows: [], rowCount: 0 };
       },
     };
@@ -389,7 +398,11 @@ describe('autoclicker store persistence', () => {
       playerId: 'p1', playerName: 'Ada', status: 'watch', score: 50, sampleCount: 20,
       evidence: { note: 'first' } as never, nowIso: '2026-12-27T00:00:00.000Z',
     });
-    await Promise.all([store.flush(), store.flush()]);
+    const first = store.flush();
+    const second = store.flush();
+    await ready;
+    release();
+    await Promise.all([first, second]);
     expect(writes).toBeGreaterThan(0);
     expect(writes).toBeLessThan(4);
     expect(store.pendingPersistCount()).toBe(0);

@@ -12,6 +12,7 @@ import { WorldInstance, type ConnectedSink, type ServerPlayer } from '../../serv
 import type { AttackAction } from '../../shared/playerActions';
 import type { ClientInputMessage } from '../../shared/protocol';
 import { MIGRATIONS, migrationChecksum } from '../../server/db/migrationManifest';
+import type { Database, DbQueryResult, Queryable } from '../../server/db/types';
 
 class MemorySink implements ConnectedSink {
   readonly payloads: unknown[] = [];
@@ -183,6 +184,91 @@ describe('autoclicker world integration', { timeout: 30_000 }, () => {
     expect(world.autoclicker.sessionEventCount(attacker.id, attacker.connectionId)).toBe(0);
     expect(world.adminAutoclickerIncidents().persistent).toBe(false);
     expect(world.adminAutoclickerIncidents().storage).toBe('memory');
+  });
+
+  it('stops recording before the final flush and closes the database after that save', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'fc-ac-stop-'));
+    dirs.push(dir);
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let writeStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      writeStarted = resolve;
+    });
+    const events: string[] = [];
+    let armed = false;
+    const database: Database = {
+      enabled: true,
+      deploymentId: 'dev',
+      appliedMigrations: [],
+      async start() {},
+      async close() {
+        events.push('close');
+      },
+      async query<T = Record<string, unknown>>(sql: string): Promise<DbQueryResult<T>> {
+        if (sql.includes('INSERT INTO autoclicker_cases')) {
+          events.push('write');
+          if (armed) {
+            writeStarted();
+            await hold;
+          }
+        }
+        return { rows: [], rowCount: 0 };
+      },
+      async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
+        return fn(this);
+      },
+    };
+    const world = new WorldInstance(testConfig(dir), { database });
+    worlds.push(world);
+    await world.initialize();
+    const attackerSink = new MemorySink();
+    const victimSink = new MemorySink();
+    const a = world.join({ sink: attackerSink, name: 'Attacker' });
+    const b = world.join({ sink: victimSink, name: 'Victim' });
+    if ('error' in a || 'error' in b) throw new Error('join failed');
+    a.player.controller.teleport([20.5, 100, 20.5]);
+    b.player.controller.teleport([20.5, 100, 18.5]);
+    world.world.setBlock(20, 99, 20, BlockId.Stone);
+    world.world.setBlock(20, 99, 18, BlockId.Stone);
+    a.player.inventory.clear();
+    a.player.inventory.setSlot(0, createItemStack(ItemId.DiamondSword));
+    for (let seq = 1; seq <= 3; seq += 1) {
+      world.applyInput(a.player, input(seq));
+      world.applyInput(b.player, input(seq));
+      world.tick();
+    }
+    world.autoclicker.store.upsert({
+      playerId: a.player.id,
+      playerName: a.player.name,
+      status: 'watch',
+      score: 50,
+      sampleCount: 20,
+      evidence: { note: 'shutdown' } as never,
+      nowIso: '2026-12-27T00:00:00.000Z',
+    });
+    await world.autoclicker.flush();
+    armed = true;
+    world.autoclicker.store.upsert({
+      playerId: a.player.id,
+      playerName: a.player.name,
+      status: 'suspicious',
+      score: 80,
+      sampleCount: 40,
+      evidence: { note: 'latest' } as never,
+      nowIso: '2026-12-27T00:00:01.000Z',
+    });
+    const stopping = world.stop();
+    await started;
+    world.attackSequenced(a.player, attack(1, 3, b.player, { movementEpoch: a.player.movementEpoch }));
+    expect(world.autoclicker.sessionEventCount(a.player.id, a.player.connectionId)).toBe(0);
+    release();
+    await stopping;
+    expect(events.at(-1)).toBe('close');
+    expect(events.lastIndexOf('write')).toBeLessThan(events.lastIndexOf('close'));
+    expect(world.autoclicker.store.pendingPersistCount()).toBe(0);
   });
 
   it('keeps migration 0013 checksum-stable and isolated by name', () => {

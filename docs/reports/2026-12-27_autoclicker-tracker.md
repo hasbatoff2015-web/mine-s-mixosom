@@ -60,7 +60,7 @@ CPS — только контекст. 10, 15 или 20 CPS сами по себ
 
 Каждое нажатие в PostgreSQL не пишется. В памяти: до 256 событий на сессию, ограниченные Map сессий и `playerConnection`, очистка при disconnect и при вытеснении сессии. Вытеснение не снимает более новую связь игрока с другим `connectionId`.
 
-Миграция `0013` `autoclicker_cases`: агрегаты эпизода, `evidence JSONB`, изоляция по `deployment_id`, `server_mode`, `world_id`. Upsert не чаще чем раз в 2 секунды на кейс. Dirty-состояние снимается только после успешного upsert. При остановке мира `flush()` дописывает последний отложенный агрегат и отклоняет Promise, если запись не подтверждена. Повторный `flush()` не запускает параллельную вторую запись. `WorldInstance.stop()` закрывает базу только после завершения этого flush. Без PostgreSQL работает только память процесса; такие записи не переживают перезапуск.
+Миграция `0013` `autoclicker_cases`: агрегаты эпизода, `evidence JSONB`, изоляция по `deployment_id`, `server_mode`, `world_id`. Upsert не чаще чем раз в 2 секунды на кейс. Dirty-состояние снимается только после успешного upsert. При остановке мира трекер сначала перестаёт принимать новые попытки, затем `flush()` несколькими ограниченными проходами дописывает dirty-агрегаты, появившиеся во время записи, и отклоняет Promise, если запись не подтверждена. Повторный `flush()` не запускает параллельную вторую запись. Устаревший снимок не снимает dirty, если кейс уже обновлён. `WorldInstance.stop()` закрывает базу только после завершения этого flush. Без PostgreSQL работает только память процесса; такие записи не переживают перезапуск.
 
 `admin_audit_log` для кликов не используется.
 
@@ -88,9 +88,23 @@ CPS — только контекст. 10, 15 или 20 CPS сами по себ
 - Пропущенная или некорректная `clientClickAtMs` разрывает клиентские интервалы.
 - При возврате в `observing` кейс обновляет текущий статус и сохраняет `lastSuspiciousAt`, `peakScore` и `alertHistory`.
 
+## Final flush race · 2026-12-27
+
+`flush()` больше не берёт dirty-список один раз. После каждой записи он делает следующий ограниченный проход, пока dirty не опустеет или не будет исчерпан лимит проходов. `WorldInstance.stop()` сначала останавливает тик и приём новых попыток, затем выполняет финальный flush и только после этого закрывает базу.
+
 ## Проверки
 
 Проверено 27 декабря 2026. Запуск команды не считался успехом: у каждой проверки ниже есть код завершения или явный итог Vitest.
+
+После исправления гонки финального flush:
+
+- `npm run typecheck` — exit 0.
+- `npm run typecheck:server` — exit 0.
+- `npm run check:boundaries` — exit 0.
+- `npm run build:admin` — exit 0.
+- `npm run build:server` — exit 0.
+- `tests/autoclicker-flush.test.ts` 7/7, `tests/autoclicker-detector.test.ts` 22/22, `tests/autoclicker-admin.test.ts` 4/4, `tests/server/autoclicker-tracker.test.ts` 8/8. Всего 4 файла, 41 тест, exit 0.
+- `tests/server/database-lifecycle.test.ts` 6/6, `tests/combat.test.ts` 50/50, `tests/server/pending-melee-lifecycle.test.ts` 10/10, `tests/server/pvp-game-feel-integration.test.ts` 3/3, `tests/server/player-actions.test.ts` 32/32. Всего 5 файлов, 101 тест, exit 0.
 
 После аудита PR:
 
