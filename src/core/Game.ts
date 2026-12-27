@@ -756,6 +756,7 @@ export function pickAim(session: GameSession, aim: LocalAim) {
 }
 
 export class Game {
+  declare private crowdBench?: import('../dev/CrowdBench').CrowdBench;
   private polishQaDispose?: () => void;
   private audioDebug?: HTMLPreElement;
   private audioDebugTimer?: number;
@@ -1670,6 +1671,12 @@ export class Game {
     });
   }
 
+  private remoteVisual(appearance: PlayerAppearance): PlayerVisual {
+    return new PlayerVisual(this.playerSkins, this.playerSkinGeometries, this.itemVisuals!, appearance, {
+      armorResources: { materials: this.playerArmorMaterials, geometries: this.playerArmorGeometries },
+    });
+  }
+
   private spawnRemotePlayer(session: GameSession, info: RemotePlayerInfo): void {
     if (!session.online || info.id === session.online.playerId) return;
     const pending = takePendingAppearance(session.online.pendingAppearances, info.id);
@@ -1682,18 +1689,7 @@ export class Game {
     }
     const view = new RemotePlayerView({ ...info, appearance }, {
       batches: session.entityHost.batches,
-      visual: new PlayerVisual(
-        this.playerSkins,
-        this.playerSkinGeometries,
-        this.itemVisuals!,
-        appearance,
-        {
-          armorResources: {
-            materials: this.playerArmorMaterials,
-            geometries: this.playerArmorGeometries,
-          },
-        },
-      ),
+      visual: this.remoteVisual(appearance),
       world: session.world,
       onMining: (id, mining, now) => session.worldRenderer.remoteBreaking.setBreaker(id, mining, now),
       onRemove: (id) => session.worldRenderer.remoteBreaking.removeBreaker(id),
@@ -5048,6 +5044,21 @@ export class Game {
     this.lifecycle.setState(lifecycleAfterWorldSessionEnter(this.lifecycle.state));
     this.previousTime = performance.now();
     this.accumulator = 0;
+    if (import.meta.env.MODE === 'crowd-dev' && this.session && !this.crowdBench) {
+      const session = this.session;
+      void import('../dev/CrowdBench').then(({ CrowdBench }) => {
+        if (this.session !== session || this.crowdBench) return;
+        this.crowdBench = new CrowdBench({
+          scene: this.scene, camera: this.camera, batches: session.entityHost.batches,
+          origin: () => session.player.position, world: () => session.world,
+          visual: appearance => this.remoteVisual(appearance),
+          stats: () => {
+            const { triangles, calls } = this.renderer.info.render;
+            return `${this.fps} FPS · ${this.frameTimings.snapshot().averageMs.toFixed(1)} ms · ${calls} calls · ${triangles} △`;
+          },
+        });
+      });
+    }
     if (import.meta.env.DEV && !this.polishQaDispose && this.session?.summary.seed === 'interaction-support-polish'
       && new URLSearchParams(location.search).get('polishQa') === '1') {
       const session = this.session;
@@ -7918,7 +7929,7 @@ export class Game {
         this.camera.fov = nextFov;
         this.camera.updateProjectionMatrix();
       }
-      if (session.online?.remotes.size) {
+      if (session.online?.remotes.size || (import.meta.env.MODE === 'crowd-dev' && this.crowdBench)) {
         this.camera.updateMatrixWorld();
         this.remoteFrustum.setFromProjectionMatrix(
           this.remoteProjection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse),
@@ -7933,6 +7944,7 @@ export class Game {
         );
         remote.updateNameplate(this.camera, now);
       });
+      if (import.meta.env.MODE === 'crowd-dev') this.crowdBench?.frame(now, this.renderDeltaSeconds, this.remoteFrustum);
       session.online?.buyers.forEach((buyer) => {
         buyer.update(this.renderDeltaSeconds, daylightFactor(session.world.timeOfDay));
       });
@@ -8382,6 +8394,10 @@ export class Game {
     this.input?.setEmotePointer(null);
     this.ui.hideEmoteWheel();
     this.emoteReturnSeconds = 0;
+    if (import.meta.env.MODE === 'crowd-dev') {
+      this.crowdBench?.dispose();
+      this.crowdBench = undefined;
+    }
     this.polishQaDispose?.();
     this.polishQaDispose = undefined;
     if (!this.session) return;

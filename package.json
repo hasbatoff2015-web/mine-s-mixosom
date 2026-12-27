@@ -22,6 +22,8 @@
     "audio:import-pack": "node scripts/import-sound-pack.mjs",
     "audio:generate-sfx": "node scripts/generate-core-sfx.mjs",
     "dev": "vite --host 0.0.0.0",
+    "build:crowd": "vite build --mode crowd-dev --outDir .local/crowd-dev",
+    "preview:crowd": "vite preview --outDir .local/crowd-dev --host 0.0.0.0",
     "dev:server": "FC_RANK_TEST=1 vite-node server/index.ts",
     "dev:server:anarchy": "node scripts/dev-server-mode.mjs anarchy",
     "dev:server:survival": "node scripts/dev-server-mode.mjs survival",
