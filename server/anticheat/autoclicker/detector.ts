@@ -53,14 +53,25 @@ export function extractIntervalSeries(
 
   for (let i = 0; i < events.length; i += 1) {
     const event = events[i]!;
-    if (event.clientClickAtMs === undefined) {
+    const clientAt = event.clientClickAtMs;
+    if (clientAt === undefined) {
       missingClientTelemetry += 1;
-    } else if (lastClient !== undefined) {
-      const delta = event.clientClickAtMs - lastClient;
-      if (delta < 0 || delta > config.maxClientJumpMs) invalidClientTelemetry += 1;
-      else clientIntervals.push(delta);
+      lastClient = undefined;
+    } else if (!Number.isFinite(clientAt) || clientAt < 0) {
+      invalidClientTelemetry += 1;
+      lastClient = undefined;
+    } else if (lastClient === undefined) {
+      lastClient = clientAt;
+    } else {
+      const delta = clientAt - lastClient;
+      if (delta < 0 || delta > config.maxClientJumpMs) {
+        invalidClientTelemetry += 1;
+        lastClient = clientAt;
+      } else {
+        clientIntervals.push(delta);
+        lastClient = clientAt;
+      }
     }
-    if (event.clientClickAtMs !== undefined) lastClient = event.clientClickAtMs;
 
     if (i === 0) continue;
     if (batchFlags[i - 1] || batchFlags[i]) continue;

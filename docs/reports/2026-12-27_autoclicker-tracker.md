@@ -32,7 +32,7 @@ MegaCraft Online получил отдельный серверный AutoClicke
 
 Клиент передаёт необязательное `clientClickAtMs` из `MeleeClicks.press()` (`performance.now()` в момент физического нажатия). Поле проходит `captureAttack()`, `attackMessageFromAttack()`, `ClientActionMessage` и `parseClientMessage()`. Некорректное значение отбрасывается и не отклоняет атаку.
 
-Клиентская метка **недоверенная**. Сервер сравнивает только последовательные значения одной `connectionId`. Абсолютное клиентское время с серверным не сравнивается. Одной клиентской серии недостаточно для вывода.
+Клиентская метка **недоверенная**. Сервер сравнивает только последовательные значения одной `connectionId`. Если метка отсутствует или некорректна, последовательность клиентских интервалов разрывается: интервал через пропущенный клик не строится. Абсолютное клиентское время с серверным не сравнивается. Одной клиентской серии недостаточно для вывода.
 
 Сервер в начале `attackSequenced()` фиксирует `performance.now()`, `tickNumber`, `actionSeq`, `commandSeq` и `connectionId`. Короткие интервалы считаются по монотонным часам, не по `Date.now()`.
 
@@ -48,6 +48,8 @@ CPS — только контекст. 10, 15 или 20 CPS сами по себ
 
 Статусы: `observing`, `watch`, `suspicious`. `reviewed` зарезервирован. Автоматического `confirmed_cheater` нет.
 
+Если после `watch` или `suspicious` текущее окно снова `observing`, кейс обновляется: текущий статус больше не показывает старую активность как актуальную. История окон, `lastAlertAt`, `lastAlertStatus` и `peakScore` сохраняются. Кейс не удаляется и не получает подтверждение читерства.
+
 Пороги в `config.ts` предварительные и требуют калибровки на живых PvP-данных.
 
 ## Ложные срабатывания
@@ -56,9 +58,9 @@ CPS — только контекст. 10, 15 или 20 CPS сами по себ
 
 ## Хранение
 
-Каждое нажатие в PostgreSQL не пишется. В памяти: до 256 событий на сессию, ограниченные Map сессий и кейсов, очистка при disconnect.
+Каждое нажатие в PostgreSQL не пишется. В памяти: до 256 событий на сессию, ограниченные Map сессий и `playerConnection`, очистка при disconnect и при вытеснении сессии. Вытеснение не снимает более новую связь игрока с другим `connectionId`.
 
-Миграция `0013` `autoclicker_cases`: агрегаты эпизода, `evidence JSONB`, изоляция по `deployment_id`, `server_mode`, `world_id`. Upsert не чаще чем раз в 2 секунды на кейс. При остановке мира `flush()` дописывает последний отложенный агрегат. Без PostgreSQL работает только память процесса; такие записи не переживают перезапуск.
+Миграция `0013` `autoclicker_cases`: агрегаты эпизода, `evidence JSONB`, изоляция по `deployment_id`, `server_mode`, `world_id`. Upsert не чаще чем раз в 2 секунды на кейс. Dirty-состояние снимается только после успешного upsert. При остановке мира `flush()` дописывает последний отложенный агрегат и отклоняет Promise, если запись не подтверждена. Повторный `flush()` не запускает параллельную вторую запись. `WorldInstance.stop()` закрывает базу только после завершения этого flush. Без PostgreSQL работает только память процесса; такие записи не переживают перезапуск.
 
 `admin_audit_log` для кликов не используется.
 
@@ -77,19 +79,30 @@ CPS — только контекст. 10, 15 или 20 CPS сами по себ
 
 Только наблюдение. Детектор не банит, не кикает, не режет PvP, не отменяет удары и не добавляет кулдаун.
 
+## Аудит PR · 2026-12-27
+
+Исправлены четыре замечания без смены боевой архитектуры:
+
+- `trimSessions()` теперь удаляет связь игрока вместе с вытесненной сессией и не трогает более новый `connectionId`.
+- `flush()` держит dirty до успешного upsert, отклоняет Promise при ошибке PostgreSQL и не запускает параллельную повторную запись.
+- Пропущенная или некорректная `clientClickAtMs` разрывает клиентские интервалы.
+- При возврате в `observing` кейс обновляет текущий статус и сохраняет `lastSuspiciousAt`, `peakScore` и `alertHistory`.
+
 ## Проверки
 
 Проверено 27 декабря 2026. Запуск команды не считался успехом: у каждой проверки ниже есть код завершения или явный итог Vitest.
 
+После аудита PR:
+
 - `npm run typecheck` — exit 0.
-- `npm run typecheck:server` после правки `store.ts` — exit 0.
-- `npm run check:boundaries` — OK.
+- `npm run typecheck:server` — exit 0.
+- `npm run check:boundaries` — exit 0.
 - `npm run build:admin` — exit 0.
-- `npm run build:server` после правки `store.ts` — exit 0.
-- Обновлённые AutoClicker-тесты: `tests/autoclicker-detector.test.ts` 16/16, `tests/autoclicker-admin.test.ts` 4/4, `tests/server/autoclicker-tracker.test.ts` 7/7, `tests/admin-panel-ui.test.ts` 1/1, `tests/admin-panel-behavior.test.ts` 4/4, `tests/melee-action-intent.test.ts` 9/9. В том же прогоне упал только заранее существующий `tests/player-main-integration.test.ts`.
-- Изолированный повтор: `tests/server/anarchy-server.test.ts` 33/33, `tests/server/anarchy-gameplay.test.ts` 35/35, `tests/server/migration-manifest.test.ts` 6/6, `tests/melee-action-intent.test.ts` 9/9. Всего 4 файла, 83 теста, exit 0.
-- Повтор после последних правок store/detector: `tests/combat.test.ts` 50/50, `tests/server/pending-melee-lifecycle.test.ts` 10/10, `tests/server/pvp-game-feel-integration.test.ts` 3/3, `tests/server/stage5-admin-panel.test.ts` 3/3, `tests/server/database-lifecycle.test.ts` 6/6, `tests/server/player-actions.test.ts` 32/32. Всего 6 файлов, 104 теста, exit 0.
-- Более ранний целевой прогон AutoClicker/протокол/миграции/админка: 8 файлов, 52 теста, все прошли. Более ранние регрессии PvP и админки: 8 файлов, 123 теста, все прошли.
+- `npm run build:server` — exit 0.
+- `tests/autoclicker-detector.test.ts` 22/22, `tests/autoclicker-admin.test.ts` 4/4, `tests/server/autoclicker-tracker.test.ts` 7/7. Всего 3 файла, 33 теста, exit 0.
+- `tests/server/database-lifecycle.test.ts` 6/6, `tests/combat.test.ts` 50/50, `tests/server/pending-melee-lifecycle.test.ts` 10/10, `tests/server/pvp-game-feel-integration.test.ts` 3/3, `tests/server/player-actions.test.ts` 32/32. Всего 5 файлов, 101 тест, exit 0.
+
+Ранее в этой же задаче также были зафиксированы полный `npm run test` и `npm run test:server` с кодом 1 из-за средовых timeout на этой VM; AutoClicker-ассертов в тех падениях не было.
 
 `npm run test:server` завершился с кодом 1. Упали средовые проверки, которые так же падают на неизменённом `main` `a7cee1a7` в этой VM: `FsWorldStore` restart (лимит 5 с, фактически ~6.4–6.7 с), schematic restore timeout, `tick-load-flight`. AutoClicker-тесты в этих падениях не участвовали.
 

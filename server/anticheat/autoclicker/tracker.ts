@@ -114,6 +114,14 @@ export class AutoclickerTracker {
     return this.sessions.get(this.sessionKey(playerId, connectionId))?.events.length ?? 0;
   }
 
+  sessionCount(): number {
+    return this.sessions.size;
+  }
+
+  connectionCount(): number {
+    return this.playerConnection.size;
+  }
+
   sessionEvents(playerId: string, connectionId: string): readonly AutoclickerClickEvent[] {
     return this.sessions.get(this.sessionKey(playerId, connectionId))?.events ?? [];
   }
@@ -122,7 +130,12 @@ export class AutoclickerTracker {
     return {
       storage: this.store.storage,
       persistent: this.store.persistent,
-      incidents: this.store.list().filter((row) => row.status === 'watch' || row.status === 'suspicious' || row.status === 'reviewed'),
+      incidents: this.store.list().filter((row) => (
+        row.status === 'watch'
+        || row.status === 'suspicious'
+        || row.status === 'reviewed'
+        || (row.status === 'observing' && row.evidence.lastAlertAt !== undefined)
+      )),
     };
   }
 
@@ -188,16 +201,65 @@ export class AutoclickerTracker {
     const evaluation = evaluateWindow(series, session.windows, nowMonotonicMs, this.config);
     session.windows.push(evaluation);
     if (session.windows.length > this.config.maxWindowHistory) session.windows.shift();
-    if (evaluation.status !== 'watch' && evaluation.status !== 'suspicious') return;
+    const nowIso = this.nowIso();
+    const existing = this.store.getByPlayer(session.playerId);
+    if (existing?.status === 'reviewed') return;
+    if (evaluation.status === 'watch' || evaluation.status === 'suspicious') {
+      const evidence = this.buildEvidence(session, evaluation, series);
+      this.store.upsert({
+        playerId: session.playerId,
+        playerName: session.playerName,
+        status: evaluation.status,
+        score: evaluation.score,
+        sampleCount: Math.max(evaluation.client?.sampleCount ?? 0, evaluation.server?.sampleCount ?? 0),
+        evidence: {
+          ...evidence,
+          lastAlertAt: nowIso,
+          lastAlertStatus: evaluation.status,
+          lastSuspiciousAt: evaluation.status === 'suspicious'
+            ? nowIso
+            : existing?.evidence.lastSuspiciousAt,
+          peakScore: Math.max(existing?.evidence.peakScore ?? 0, existing?.score ?? 0, evaluation.score),
+          alertHistory: this.mergeAlertHistory(existing?.evidence.alertHistory, evaluation),
+        },
+        nowIso,
+      });
+      return;
+    }
+    if (!existing || (existing.status !== 'watch' && existing.status !== 'suspicious' && existing.evidence.lastAlertAt === undefined)) {
+      return;
+    }
+    const evidence = this.buildEvidence(session, evaluation, series);
     this.store.upsert({
       playerId: session.playerId,
       playerName: session.playerName,
-      status: evaluation.status,
+      status: 'observing',
       score: evaluation.score,
       sampleCount: Math.max(evaluation.client?.sampleCount ?? 0, evaluation.server?.sampleCount ?? 0),
-      evidence: this.buildEvidence(session, evaluation, series),
-      nowIso: this.nowIso(),
+      evidence: {
+        ...evidence,
+        lastAlertAt: existing.evidence.lastAlertAt ?? existing.lastSeenAt,
+        lastAlertStatus: existing.evidence.lastAlertStatus
+          ?? (existing.status === 'watch' || existing.status === 'suspicious' ? existing.status : undefined),
+        lastSuspiciousAt: existing.evidence.lastSuspiciousAt
+          ?? (existing.status === 'suspicious' ? existing.lastSeenAt : undefined),
+        peakScore: existing.evidence.peakScore ?? existing.score,
+        alertHistory: existing.evidence.alertHistory,
+      },
+      nowIso,
     });
+  }
+
+  private mergeAlertHistory(
+    previous: AutoclickerEvidence['alertHistory'],
+    evaluation: WindowEvaluation,
+  ): NonNullable<AutoclickerEvidence['alertHistory']> {
+    const next = [...(previous ?? []), {
+      atMonotonicMs: evaluation.atMonotonicMs,
+      score: evaluation.score,
+      status: evaluation.status,
+    }];
+    return next.slice(-32);
   }
 
   private buildEvidence(
@@ -259,7 +321,13 @@ export class AutoclickerTracker {
   private trimSessions(): void {
     if (this.sessions.size < this.config.maxSessions) return;
     const first = this.sessions.keys().next().value;
-    if (first) this.sessions.delete(first);
+    if (!first) return;
+    const evicted = this.sessions.get(first);
+    this.sessions.delete(first);
+    if (!evicted) return;
+    if (this.playerConnection.get(evicted.playerId) === evicted.connectionId) {
+      this.playerConnection.delete(evicted.playerId);
+    }
   }
 
   private sessionKey(playerId: string, connectionId: string): string {

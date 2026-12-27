@@ -71,6 +71,11 @@ export interface AutoclickerEvidence {
   readonly clientHistogram: readonly { readonly binMs: number; readonly count: number }[];
   readonly serverHistogram: readonly { readonly binMs: number; readonly count: number }[];
   readonly scoreHistory: readonly { readonly atMonotonicMs: number; readonly score: number; readonly status: AutoclickerStatus }[];
+  readonly lastAlertAt?: string;
+  readonly lastAlertStatus?: 'watch' | 'suspicious';
+  readonly lastSuspiciousAt?: string;
+  readonly peakScore?: number;
+  readonly alertHistory?: readonly { readonly atMonotonicMs: number; readonly score: number; readonly status: AutoclickerStatus }[];
   readonly note: string;
 }
 

@@ -430,6 +430,9 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
       text.append(el('div', 'muted', `${String(row.serverMode ?? '')} · ${String(row.worldId ?? '')} · ${statusLabel(String(row.status ?? ''))} · оценка ${String(row.score ?? '')}`));
       text.append(el('div', 'muted', `интервалы ${String(evidence.sampleCount ?? '')} · CPS ${String(evidence.cps ?? '')} · медиана ${String(evidence.medianIntervalMs ?? '')} мс · CV ${String(evidence.coefficientOfVariation ?? '')} · MAD/median ${String(evidence.madOverMedian ?? '')} · повтор ${String(evidence.repeatedIntervalRatio ?? '')}`));
       text.append(el('div', 'muted', `наблюдение ${String(evidence.durationMs ?? '')} мс · последнее ${String(row.lastSeenAt ?? '')}`));
+      if (evidence.lastSuspiciousAt || evidence.lastAlertAt) {
+        text.append(el('div', 'muted', `последнее подозрительное окно ${String(evidence.lastSuspiciousAt ?? evidence.lastAlertAt)}`));
+      }
       const open = document.createElement('button');
       open.type = 'button';
       open.textContent = 'Подробнее';
@@ -468,6 +471,9 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
     const incident = page.data.incident;
     const evidence = (incident.evidence ?? {}) as Record<string, unknown>;
     body.append(el('p', undefined, `${String(incident.playerName ?? '')} · ${statusLabel(String(incident.status ?? ''))} · оценка ${String(incident.score ?? '')}`));
+    if (evidence.lastSuspiciousAt || evidence.lastAlertAt) {
+      body.append(el('p', 'muted', `Последнее подозрительное окно: ${String(evidence.lastSuspiciousAt ?? evidence.lastAlertAt)}. Текущий статус может быть ниже, история сохранена.`));
+    }
     body.append(el('p', 'muted', String(evidence.note ?? 'Математическая оценка ритма, не доказанный факт.')));
     body.append(el('p', undefined, `Клиент: качество ${String(evidence.clientEvidenceQuality ?? '')}. Сервер: качество ${String(evidence.serverEvidenceQuality ?? '')}. Пакетных групп: ${String(evidence.batchGroupsCount ?? '')}.`));
     body.append(el('p', undefined, `Признаки: ${Array.isArray(evidence.triggeredFeatures) ? evidence.triggeredFeatures.join(', ') : 'нет'}`));

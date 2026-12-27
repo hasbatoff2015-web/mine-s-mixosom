@@ -48,6 +48,7 @@ export class AutoclickerStore {
   private readonly persistAt = new Map<string, number>();
   private readonly dirty = new Set<string>();
   private persistQueue: Promise<void> = Promise.resolve();
+  private flushWait: Promise<void> | undefined;
 
   constructor(
     private readonly database: Database | undefined,
@@ -73,6 +74,14 @@ export class AutoclickerStore {
       if (row.caseId === caseId) return row;
     }
     return undefined;
+  }
+
+  getByPlayer(playerId: string): AutoclickerCase | undefined {
+    return this.cases.get(this.scopeKey(playerId));
+  }
+
+  pendingPersistCount(): number {
+    return this.dirty.size;
   }
 
   upsert(input: {
@@ -124,14 +133,11 @@ export class AutoclickerStore {
   }
 
   async flush(): Promise<void> {
-    await this.persistQueue;
-    if (!this.database?.enabled || this.dirty.size === 0) return;
-    const pending = [...this.cases.values()].filter((row) => this.dirty.has(row.caseId));
-    for (const row of pending) {
-      this.persistAt.set(row.caseId, Date.now());
-      this.persistQueue = this.persistQueue.then(() => this.write(row)).catch(() => undefined);
-    }
-    await this.persistQueue;
+    if (this.flushWait) return this.flushWait;
+    this.flushWait = this.runFlush().finally(() => {
+      this.flushWait = undefined;
+    });
+    return this.flushWait;
   }
 
   private scopeKey(playerId: string): string {
@@ -154,7 +160,29 @@ export class AutoclickerStore {
     const last = this.persistAt.get(row.caseId) ?? 0;
     if (now - last < AUTOCLICKER_CONFIG.persistMinIntervalMs) return;
     this.persistAt.set(row.caseId, now);
-    this.persistQueue = this.persistQueue.then(() => this.write(row)).catch(() => undefined);
+    void this.enqueuePersist(() => this.write(row)).catch(() => undefined);
+  }
+
+  private async runFlush(): Promise<void> {
+    await this.persistQueue;
+    if (!this.database?.enabled || this.dirty.size === 0) return;
+    try {
+      await this.enqueuePersist(async () => {
+        const pending = [...this.cases.values()].filter((row) => this.dirty.has(row.caseId));
+        for (const row of pending) {
+          this.persistAt.set(row.caseId, Date.now());
+          await this.write(row);
+        }
+      });
+    } catch {
+      throw new Error('autoclicker flush failed');
+    }
+  }
+
+  private enqueuePersist(task: () => Promise<void>): Promise<void> {
+    const run = this.persistQueue.then(task, task);
+    this.persistQueue = run.then(() => undefined, () => undefined);
+    return run;
   }
 
   private async write(row: AutoclickerCase): Promise<void> {

@@ -211,6 +211,87 @@ describe('autoclicker detector', () => {
     feed(ac, 8, 50);
     ac.disconnect('p1', 'c1');
     expect(ac.sessionEventCount('p1', 'c1')).toBe(0);
+    expect(ac.connectionCount()).toBe(0);
+  });
+
+  it('keeps sessions and player connections bounded across unique players', () => {
+    const ac = tracker();
+    const total = AUTOCLICKER_CONFIG.maxSessions + 40;
+    for (let i = 0; i < total; i += 1) {
+      ac.record({
+        playerId: `p${i}`, playerName: `P${i}`, serverMode: 'anarchy', worldId: 'anarchy',
+        connectionId: `c${i}`, actionSeq: 1, commandSeq: 1, selectedSlot: 0,
+        clientClickAtMs: 1_000, receivedAtMonotonicMs: 1_000, receivedServerTick: 1, targetId: 'victim',
+      });
+    }
+    expect(ac.sessionCount()).toBeLessThanOrEqual(AUTOCLICKER_CONFIG.maxSessions);
+    expect(ac.connectionCount()).toBeLessThanOrEqual(AUTOCLICKER_CONFIG.maxSessions);
+    ac.record({
+      playerId: 'p0', playerName: 'P0', serverMode: 'anarchy', worldId: 'anarchy',
+      connectionId: 'c0-reconnect', actionSeq: 1, commandSeq: 1, selectedSlot: 0,
+      clientClickAtMs: 2_000, receivedAtMonotonicMs: 2_000, receivedServerTick: 2, targetId: 'victim',
+    });
+    expect(ac.sessionCount()).toBeLessThanOrEqual(AUTOCLICKER_CONFIG.maxSessions);
+    expect(ac.connectionCount()).toBeLessThanOrEqual(AUTOCLICKER_CONFIG.maxSessions);
+    ac.disconnect('p0', 'c0-reconnect');
+    expect(ac.sessionEventCount('p0', 'c0-reconnect')).toBe(0);
+  });
+
+  it('does not build a client interval across a missing timestamp', () => {
+    const series = extractIntervalSeries([
+      event({ actionSeq: 1, commandSeq: 1, receivedAtMonotonicMs: 0, clientClickAtMs: 0 }),
+      event({ actionSeq: 2, commandSeq: 2, receivedAtMonotonicMs: 50, clientClickAtMs: 50 }),
+      event({ actionSeq: 3, commandSeq: 3, receivedAtMonotonicMs: 100 }),
+      event({ actionSeq: 4, commandSeq: 4, receivedAtMonotonicMs: 150, clientClickAtMs: 150 }),
+      event({ actionSeq: 5, commandSeq: 5, receivedAtMonotonicMs: 200, clientClickAtMs: 200 }),
+    ]);
+    expect(series.clientIntervals).toEqual([50, 50]);
+    expect(series.clientIntervals).not.toContain(100);
+    expect(series.missingClientTelemetry).toBe(1);
+  });
+
+  it('breaks the client interval sequence on an invalid timestamp and resumes on the next valid pair', () => {
+    const series = extractIntervalSeries([
+      event({ actionSeq: 1, commandSeq: 1, receivedAtMonotonicMs: 0, clientClickAtMs: 0 }),
+      event({ actionSeq: 2, commandSeq: 2, receivedAtMonotonicMs: 50, clientClickAtMs: 50 }),
+      event({ actionSeq: 3, commandSeq: 3, receivedAtMonotonicMs: 100, clientClickAtMs: Number.NaN }),
+      event({ actionSeq: 4, commandSeq: 4, receivedAtMonotonicMs: 150, clientClickAtMs: 150 }),
+      event({ actionSeq: 5, commandSeq: 5, receivedAtMonotonicMs: 200, clientClickAtMs: 200 }),
+      event({ actionSeq: 6, commandSeq: 6, receivedAtMonotonicMs: 250, clientClickAtMs: 250 }),
+    ]);
+    expect(series.clientIntervals).toEqual([50, 50, 50]);
+    expect(series.clientIntervals.some((interval) => interval > 60)).toBe(false);
+    expect(series.invalidClientTelemetry).toBe(1);
+  });
+
+  it('cools a watch or suspicious case to observing without dropping alert history', () => {
+    const ac = tracker();
+    feed(ac, 72, 50);
+    const opened = ac.listIncidents().incidents[0];
+    expect(opened?.status).toBe('suspicious');
+    const caseId = opened!.caseId;
+    const alertAt = opened!.evidence.lastAlertAt;
+    const suspiciousAt = opened!.evidence.lastSuspiciousAt;
+    expect(alertAt).toBeTruthy();
+    expect(suspiciousAt).toBeTruthy();
+    const human = [90, 140, 70, 180, 110, 65, 200, 95, 130, 75, 160, 88, 175, 102, 69, 190, 120, 84, 150, 77];
+    let t = 1_000 + 72 * 50;
+    for (let i = 0; i < 160; i += 1) {
+      t += human[i % human.length]!;
+      ac.record({
+        playerId: 'p1', playerName: 'Ada', serverMode: 'anarchy', worldId: 'anarchy',
+        connectionId: 'c1', actionSeq: 73 + i, commandSeq: 73 + i, selectedSlot: 0,
+        clientClickAtMs: t, receivedAtMonotonicMs: t, receivedServerTick: 73 + i, targetId: 'p2',
+      });
+    }
+    const cooled = ac.getIncident(caseId);
+    expect(cooled?.status).toBe('observing');
+    expect(cooled?.evidence.lastAlertAt).toBeTruthy();
+    expect(cooled?.evidence.lastSuspiciousAt).toBe(suspiciousAt);
+    expect(cooled?.evidence.lastAlertStatus === 'watch' || cooled?.evidence.lastAlertStatus === 'suspicious').toBe(true);
+    expect(cooled?.evidence.peakScore).toBeGreaterThanOrEqual(AUTOCLICKER_CONFIG.suspiciousScore);
+    expect(cooled?.evidence.alertHistory?.some((window) => window.status === 'suspicious')).toBe(true);
+    expect(ac.listIncidents().incidents[0]?.status).toBe('observing');
   });
 });
 
@@ -259,5 +340,58 @@ describe('autoclicker store persistence', () => {
     expect(inserts.length).toBeLessThan(4);
     expect(inserts.at(-1)?.params?.[6]).toBe('suspicious');
     expect(inserts.at(-1)?.params?.[7]).toBe(80);
+  });
+
+  it('rejects flush when postgres write fails and keeps the dirty aggregate for retry', async () => {
+    let fail = true;
+    const writes: Array<{ sql: string; params?: readonly unknown[] }> = [];
+    const database = {
+      enabled: true,
+      async query(sql: string, params?: readonly unknown[]) {
+        if (fail) throw new Error('connect postgres://user:secret@db.example/game');
+        writes.push({ sql, params });
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    const store = new AutoclickerStore(database as never, 'dep', 'anarchy', 'anarchy');
+    store.upsert({
+      playerId: 'p1', playerName: 'Ada', status: 'watch', score: 50, sampleCount: 20,
+      evidence: { note: 'first' } as never, nowIso: '2026-12-27T00:00:00.000Z',
+    });
+    await expect(store.flush()).rejects.toThrow('autoclicker flush failed');
+    try {
+      await store.flush();
+      throw new Error('expected flush to fail');
+    } catch (error) {
+      expect(String(error)).toContain('autoclicker flush failed');
+      expect(String(error)).not.toMatch(/secret|postgres:\/\//);
+    }
+    expect(store.pendingPersistCount()).toBe(1);
+    fail = false;
+    await store.flush();
+    expect(store.pendingPersistCount()).toBe(0);
+    expect(writes.some((row) => row.sql.includes('INSERT INTO autoclicker_cases'))).toBe(true);
+    expect(writes.at(-1)?.params?.[6]).toBe('watch');
+  });
+
+  it('serializes concurrent flush calls onto one write pass', async () => {
+    let writes = 0;
+    const database = {
+      enabled: true,
+      async query() {
+        writes += 1;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return { rows: [], rowCount: 0 };
+      },
+    };
+    const store = new AutoclickerStore(database as never, 'dep', 'anarchy', 'anarchy');
+    store.upsert({
+      playerId: 'p1', playerName: 'Ada', status: 'watch', score: 50, sampleCount: 20,
+      evidence: { note: 'first' } as never, nowIso: '2026-12-27T00:00:00.000Z',
+    });
+    await Promise.all([store.flush(), store.flush()]);
+    expect(writes).toBeGreaterThan(0);
+    expect(writes).toBeLessThan(4);
+    expect(store.pendingPersistCount()).toBe(0);
   });
 });
