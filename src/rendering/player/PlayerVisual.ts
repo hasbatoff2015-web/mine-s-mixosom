@@ -121,9 +121,18 @@ const LAYER_KEY: Readonly<Record<PlayerSkinPart, keyof PlayerSkinLayers>> = Obje
   leftLeg: 'leftPants',
 });
 
+// Object3D.updateMatrixWorld normally descends even through hidden groups.
+// Only suspend this subtree for an explicit, current-camera rejection.
+class PlayerRoot extends THREE.Group {
+  outsideCamera = false;
+  override updateMatrixWorld(force?: boolean): void {
+    if (!this.outsideCamera) super.updateMatrixWorld(force);
+  }
+}
+
 /** Canonical 64x64 player rig shared by local third person and future remote players. */
 export class PlayerVisual {
-  readonly root = new THREE.Group();
+  readonly root = new PlayerRoot();
   batchRevision = 0;
   readonly rig: PlayerVisualRig;
   readonly animator = new PlayerVisualAnimator();
@@ -370,6 +379,8 @@ export class PlayerVisual {
         emote: null,
       }
       : { ...state, swordBlocking: blocking });
+    this.lastBlockingProgress = blocking ? pose.blockingProgress : 0;
+    if (this.root.outsideCamera) return pose;
     this.applyPose(resting ? {
       ...pose, bodyYaw: 0, headYaw: 0, headPitch: 0, bodyPitch: 0, bodyYOffset: 0, bodyZOffset: 0,
       rightArmX: 0, rightArmY: 0, rightArmZ: 0, leftArmX: 0, leftArmY: 0, leftArmZ: 0,
@@ -398,7 +409,6 @@ export class PlayerVisual {
         this.bowTexturePath = texturePath;
       }
     }
-    this.lastBlockingProgress = blocking ? pose.blockingProgress : 0;
     return pose;
   }
 

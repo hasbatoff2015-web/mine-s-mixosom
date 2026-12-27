@@ -764,6 +764,8 @@ export class Game {
   private readonly unbindInterfaceResize: () => void;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  private readonly remoteFrustum = new THREE.Frustum();
+  private readonly remoteProjection = new THREE.Matrix4();
   private readonly camera = new THREE.PerspectiveCamera(85, 1, 0.05, 650);
   private readonly lifecycle = new GameLifecycleManager();
   private readonly audio = new AudioManager();
@@ -7907,11 +7909,27 @@ export class Game {
         ignoreNetworkSend: Boolean(session.online?.ignoreNetworkSend),
         ignoreNetworkState: Boolean(session.online?.ignoreNetworkState),
       });
+      const sprintFov = session.player.sprinting ? 7 : 0;
+      const bowZoom = session.bowUseTicks > 0
+        ? session.combat.bowCharge(session.bowUseTicks).power * 8
+        : 0;
+      const nextFov = this.camera.fov + ((this.settings.fov + sprintFov - bowZoom) - this.camera.fov) * 0.18;
+      if (Math.abs(nextFov - this.camera.fov) >= 0.02) {
+        this.camera.fov = nextFov;
+        this.camera.updateProjectionMatrix();
+      }
+      if (session.online?.remotes.size) {
+        this.camera.updateMatrixWorld();
+        this.remoteFrustum.setFromProjectionMatrix(
+          this.remoteProjection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse),
+        );
+      }
       session.online?.remotes.forEach((remote) => {
         remote.interpolate(
           now,
           this.renderDeltaSeconds,
           daylightFactor(session.world.timeOfDay),
+          this.remoteFrustum,
         );
         remote.updateNameplate(this.camera, now);
       });
@@ -7927,15 +7945,6 @@ export class Game {
         session.drops.interpolateVisuals(alpha);
         session.arrows.interpolateVisuals(alpha);
         session.minecarts.interpolateVisuals(alpha);
-      }
-      const sprintFov = session.player.sprinting ? 7 : 0;
-      const bowZoom = session.bowUseTicks > 0
-        ? session.combat.bowCharge(session.bowUseTicks).power * 8
-        : 0;
-      const nextFov = this.camera.fov + ((this.settings.fov + sprintFov - bowZoom) - this.camera.fov) * 0.18;
-      if (Math.abs(nextFov - this.camera.fov) >= 0.02) {
-        this.camera.fov = nextFov;
-        this.camera.updateProjectionMatrix();
       }
       this.skyCloudTime += this.renderDeltaSeconds;
       this.sky.setPosition(this.camera.position.x, this.camera.position.y, this.camera.position.z);

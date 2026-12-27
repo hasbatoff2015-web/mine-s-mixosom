@@ -100,6 +100,9 @@ function remoteArmorEquipment(snapshot: {
 
 export class RemotePlayerView {
   readonly group = new THREE.Group();
+  // Feet-centred envelope includes the seated/resting rig, both extended
+  // hands, tools, armour and fire. Labels and chat are independent siblings.
+  private readonly modelBounds = new THREE.Sphere(new THREE.Vector3(), 6);
   readonly visual: PlayerVisual;
   readonly buffer = new RemoteInterpolationBuffer();
   readonly nameplate: PlayerNameplate;
@@ -175,6 +178,7 @@ export class RemotePlayerView {
   }
 
   reset(info: RemotePlayerInfo, _now = 0): void {
+    this.setOutsideCamera(false);
     this.buffer.reset();
     this.lastRenderedPose = undefined;
     this.spawnYaw = info.yaw;
@@ -434,7 +438,14 @@ export class RemotePlayerView {
     this.options.onMining?.(this.id, this.presentation.mining, now);
   }
 
-  interpolate(now = 0, deltaSeconds = 0, daylight = 1): RemoteSampledPose | undefined {
+  private setOutsideCamera(outside: boolean): void {
+    const root = this.visual.root;
+    if (root.outsideCamera === outside) return;
+    root.outsideCamera = outside;
+    root.visible = !outside;
+  }
+
+  interpolate(now = 0, deltaSeconds = 0, daylight = 1, frustum?: THREE.Frustum): RemoteSampledPose | undefined {
     const active = now - this.presentationReceivedAt <= REMOTE_ACTION_STALE_MS;
     const actions = active ? this.presentation : IDLE_PLAYER_PRESENTATION;
     const mining = actions.mining;
@@ -479,6 +490,7 @@ export class RemotePlayerView {
       gamemode: this.spectator ? 'spectator' : undefined,
     });
     if (!pose) {
+      this.setOutsideCamera(false);
       const seated = this.seated && !dying;
       const visualPose = this.visual.update(deltaSeconds, {
         viewYaw: this.spawnYaw,
@@ -517,6 +529,11 @@ export class RemotePlayerView {
     this.applyDuePresentation(pose.renderTick);
     this.group.position.set(pose.x, pose.y, pose.z);
     this.lastRenderedPose = pose;
+    // Invisibility swirls can remain at their previous world position.
+    // Always advance their normal path, including the transition frame.
+    this.modelBounds.center.copy(this.group.position);
+    this.setOutsideCamera(Boolean(frustum && !this.lastInvisible && !presence.hideModel && !this.forcePrivate
+      && !frustum.intersectsSphere(this.modelBounds)));
     const seated = this.seated && !dying;
     const visualPose = this.visual.update(deltaSeconds, {
       viewYaw: pose.yaw,
@@ -543,7 +560,7 @@ export class RemotePlayerView {
     this.visual.updateWorldParticles(deltaSeconds);
     this.lastInvisible = presence.hideNameplate || this.forcePrivate;
     this.nameplate.setInvisible(this.lastInvisible);
-    this.visual.applyWorldLight(this.options.world, pose.x, pose.y, pose.z, daylight);
+    if (!this.visual.root.outsideCamera) this.visual.applyWorldLight(this.options.world, pose.x, pose.y, pose.z, daylight);
     if (this.logTimeline) maybeLogRemoteTimeline(this.id.slice(0, 8), this.buffer.snapshots(), this.buffer.diagnostics(now), now);
     return pose;
   }
