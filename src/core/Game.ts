@@ -6611,6 +6611,7 @@ export class Game {
         const action = captureAttack(source, click, pick.target, {
           ...(beforeInput ? { beforeInput: true as const } : {}),
           eyeAlpha: view.fraction, movementEpoch: view.epoch, cartId: pick.cartId,
+          clientClickAtMs: click.at,
         });
         this.commitOnlineActionSeq(session, source);
         online.lastCombatDiag = {

@@ -1,7 +1,7 @@
 import { formatMegacoinAmount } from '../shared/megacoins';
 import { parseAdminBalance } from './balanceInput';
 
-type Screen = 'home' | 'players' | 'player' | 'economy' | 'antidupe' | 'journal' | 'server';
+type Screen = 'home' | 'players' | 'player' | 'economy' | 'antidupe' | 'autoclicker' | 'journal' | 'server';
 
 interface Session {
   adminId: string;
@@ -21,6 +21,7 @@ const NAV: Array<{ id: Screen; label: string }> = [
   { id: 'players', label: 'Игроки' },
   { id: 'economy', label: 'Экономика' },
   { id: 'antidupe', label: 'Антидюп' },
+  { id: 'autoclicker', label: 'Автокликер' },
   { id: 'journal', label: 'Журнал' },
   { id: 'server', label: 'Сервер' },
 ];
@@ -150,6 +151,7 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
     else if (screen === 'player') void loadPlayer(body);
     else if (screen === 'economy') void loadEconomy(body);
     else if (screen === 'antidupe') void loadAntiDupe(body);
+    else if (screen === 'autoclicker') void loadAutoclicker(body);
     else if (screen === 'journal') void loadJournal(body);
     else void loadServer(body);
     return body;
@@ -400,6 +402,88 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
     body.append(list, button);
   }
 
+  async function loadAutoclicker(body: HTMLElement): Promise<void> {
+    const page = await readJson<{
+      storage: string;
+      persistent: boolean;
+      incidents: Array<Record<string, unknown>>;
+    }>('/admin/api/autoclicker/incidents');
+    if (screen !== 'autoclicker') return;
+    body.replaceChildren();
+    body.append(el('h2', undefined, 'Автокликер'));
+    if (!page.ok) {
+      body.append(el('p', 'bad', page.message));
+      return;
+    }
+    body.append(el('p', 'muted', 'Наблюдения ритма PvP-нажатий. Это не доказанный факт использования программы и не основание для автоматических санкций.'));
+    if (!page.data.persistent) {
+      body.append(el('p', 'muted', 'PostgreSQL отключён: записи хранятся только в памяти этого процесса и не переживают перезапуск.'));
+    }
+    const list = el('div', 'list');
+    const rows = page.data.incidents ?? [];
+    if (rows.length === 0) list.append(el('p', 'muted', 'Записей пока нет'));
+    for (const row of rows) {
+      const evidence = (row.evidence ?? {}) as Record<string, unknown>;
+      const card = el('div', 'meta');
+      const text = el('div');
+      text.append(el('div', undefined, `${String(row.playerName ?? '')} · ${String(row.playerId ?? '')}`));
+      text.append(el('div', 'muted', `${String(row.serverMode ?? '')} · ${String(row.worldId ?? '')} · ${statusLabel(String(row.status ?? ''))} · оценка ${String(row.score ?? '')}`));
+      text.append(el('div', 'muted', `интервалы ${String(evidence.sampleCount ?? '')} · CPS ${String(evidence.cps ?? '')} · медиана ${String(evidence.medianIntervalMs ?? '')} мс · CV ${String(evidence.coefficientOfVariation ?? '')} · MAD/median ${String(evidence.madOverMedian ?? '')} · повтор ${String(evidence.repeatedIntervalRatio ?? '')}`));
+      text.append(el('div', 'muted', `наблюдение ${String(evidence.durationMs ?? '')} мс · последнее ${String(row.lastSeenAt ?? '')}`));
+      if (evidence.lastSuspiciousAt || evidence.lastAlertAt) {
+        text.append(el('div', 'muted', `последнее подозрительное окно ${String(evidence.lastSuspiciousAt ?? evidence.lastAlertAt)}`));
+      }
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.textContent = 'Подробнее';
+      open.addEventListener('click', () => {
+        void showAutoclickerDetail(body, String(row.caseId ?? ''));
+      });
+      card.append(text, open);
+      list.append(card);
+    }
+    body.append(list);
+  }
+
+  async function showAutoclickerDetail(body: HTMLElement, caseId: string): Promise<void> {
+    const page = await readJson<{
+      storage: string;
+      persistent: boolean;
+      incident: Record<string, unknown>;
+    }>(`/admin/api/autoclicker/incidents/${encodeURIComponent(caseId)}`);
+    if (screen !== 'autoclicker') return;
+    body.replaceChildren();
+    body.append(el('h2', undefined, 'Автокликер'));
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.textContent = 'К списку';
+    back.addEventListener('click', () => {
+      void loadAutoclicker(body);
+    });
+    body.append(back);
+    if (!page.ok) {
+      body.append(el('p', 'bad', page.message));
+      return;
+    }
+    if (!page.data.persistent) {
+      body.append(el('p', 'muted', 'PostgreSQL отключён: запись временная и хранится только в памяти процесса.'));
+    }
+    const incident = page.data.incident;
+    const evidence = (incident.evidence ?? {}) as Record<string, unknown>;
+    body.append(el('p', undefined, `${String(incident.playerName ?? '')} · ${statusLabel(String(incident.status ?? ''))} · оценка ${String(incident.score ?? '')}`));
+    if (evidence.lastSuspiciousAt || evidence.lastAlertAt) {
+      body.append(el('p', 'muted', `Последнее подозрительное окно: ${String(evidence.lastSuspiciousAt ?? evidence.lastAlertAt)}. Текущий статус может быть ниже, история сохранена.`));
+    }
+    body.append(el('p', 'muted', String(evidence.note ?? 'Математическая оценка ритма, не доказанный факт.')));
+    body.append(el('p', undefined, `Клиент: качество ${String(evidence.clientEvidenceQuality ?? '')}. Сервер: качество ${String(evidence.serverEvidenceQuality ?? '')}. Пакетных групп: ${String(evidence.batchGroupsCount ?? '')}.`));
+    body.append(el('p', undefined, `Признаки: ${Array.isArray(evidence.triggeredFeatures) ? evidence.triggeredFeatures.join(', ') : 'нет'}`));
+    body.append(el('p', undefined, `Клиентские интервалы: ${formatList(evidence.recentClientIntervalsMs)}`));
+    body.append(el('p', undefined, `Серверные интервалы: ${formatList(evidence.recentServerIntervalsMs)}`));
+    body.append(el('p', undefined, `Распределение клиента: ${formatHist(evidence.clientHistogram)}`));
+    body.append(el('p', undefined, `Распределение сервера: ${formatHist(evidence.serverHistogram)}`));
+    body.append(el('p', undefined, `Оценка во времени: ${formatHistory(evidence.scoreHistory)}`));
+  }
+
   async function loadJournal(body: HTMLElement): Promise<void> {
     const gen = viewGen;
     body.replaceChildren();
@@ -564,6 +648,34 @@ function requestIdFor(key: string): string {
   const created = crypto.randomUUID();
   requestIds.set(key, created);
   return created;
+}
+
+function statusLabel(status: string): string {
+  if (status === 'watch') return 'наблюдение';
+  if (status === 'suspicious') return 'подозрительный ритм';
+  if (status === 'reviewed') return 'проверено';
+  return 'сбор данных';
+}
+
+function formatList(value: unknown): string {
+  if (!Array.isArray(value) || value.length === 0) return 'нет данных';
+  return value.map((item) => String(item)).join(', ');
+}
+
+function formatHist(value: unknown): string {
+  if (!Array.isArray(value) || value.length === 0) return 'нет данных';
+  return value.map((item) => {
+    const row = item as { binMs?: unknown; count?: unknown };
+    return `${String(row.binMs ?? '')}мс×${String(row.count ?? '')}`;
+  }).join(', ');
+}
+
+function formatHistory(value: unknown): string {
+  if (!Array.isArray(value) || value.length === 0) return 'нет данных';
+  return value.map((item) => {
+    const row = item as { score?: unknown; status?: unknown };
+    return `${String(row.score ?? '')}/${statusLabel(String(row.status ?? ''))}`;
+  }).join(' → ');
 }
 
 function stackLines(inventory: unknown): string[] {

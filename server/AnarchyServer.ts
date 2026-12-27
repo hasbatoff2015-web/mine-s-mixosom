@@ -964,6 +964,7 @@ export class AnarchyServer {
         ...(message.pitch !== undefined ? { pitch: message.pitch } : {}),
         ...(message.targetId !== undefined ? { targetId: message.targetId } : {}),
         ...(message.targetRenderTick !== undefined ? { targetRenderTick: message.targetRenderTick } : {}),
+        ...(message.clientClickAtMs !== undefined ? { clientClickAtMs: message.clientClickAtMs } : {}),
       });
       return;
     }

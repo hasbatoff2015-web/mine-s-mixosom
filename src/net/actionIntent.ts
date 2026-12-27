@@ -169,16 +169,20 @@ export function captureAttack(
   source: ActionSeqSource,
   look?: { readonly yaw: number; readonly pitch: number },
   target?: { readonly id: string; readonly renderTick: number },
-  frame?: Pick<AttackAction, 'beforeInput' | 'eyeAlpha' | 'movementEpoch' | 'cartId'>,
+  frame?: Pick<AttackAction, 'beforeInput' | 'eyeAlpha' | 'movementEpoch' | 'cartId' | 'clientClickAtMs'>,
 ): AttackAction {
+  const { clientClickAtMs, ...rest } = frame ?? {};
   return {
-    ...frame,
+    ...rest,
     kind: 'attack',
     actionSeq: nextActionSeq(source),
     commandSeq: source.inputSeq,
     selectedSlot: source.selectedSlot,
     ...(look ? { yaw: look.yaw, pitch: look.pitch } : {}),
     ...(target ? { targetId: target.id, targetRenderTick: target.renderTick } : {}),
+    ...(typeof clientClickAtMs === 'number' && Number.isFinite(clientClickAtMs) && clientClickAtMs >= 0
+      ? { clientClickAtMs }
+      : {}),
   };
 }
 
