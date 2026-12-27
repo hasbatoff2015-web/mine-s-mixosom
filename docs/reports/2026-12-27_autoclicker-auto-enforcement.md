@@ -1,14 +1,45 @@
 # AutoClicker automatic temporary bans · 2026-12-27
 
-Ветка `feature/autoclicker-auto-enforcement` от `main` `84ac70e41e0370eba33a2eacca3f026843e1ff50`.
+Ветка `feature/autoclicker-auto-enforcement`. PR `#175`. База `main` `2d1f99441209d2e5517cf265e7ec1196cf77136f`.
 
 ## Цель
 
-Добавить отдельную Enforcement Policy и временный бан на 30 минут при высокой уверенности в автоматизированном PvP-ритме. Детектор остаётся модулем наблюдения. Автоматическое применение по умолчанию выключено.
+Исправить надёжность автоматического временного бана, сохранить архитектуру Enforcement Policy и подготовить ручную проверку. Детектор остаётся observe-only. Кодовый default `FC_AUTOCLICKER_ENFORCEMENT` остаётся выключенным.
 
 ## Результат
 
-Сервер может подтвердить устойчивый PvP-ритм и, только при `FC_AUTOCLICKER_ENFORCEMENT=1` и доступной PostgreSQL, записать временный бан, обновить кэш и закрыть захваченный `connectionId`. Ручные ban/unban, урон, `MeleeClicks`, `commandSeq` и hit/miss не менялись.
+Транзакция бана возвращает подтверждённую строку. Ошибка последующего чтения больше не считается откатом. Неизвестный COMMIT оставляет `banUnsynced` и повторяет тот же idempotency `requestId`. Срок временного бана считается от времени PostgreSQL и монотонных часов процесса. Доказательства активного автобана восстанавливаются из `admin_audit_log`. ENV не может ослабить high-confidence пороги ниже согласованных default.
+
+Runtime activation на удалённом предрелизном сервере не выполнена: в этой среде нет доступа к unit env DEV.
+
+## Исправленные дефекты
+
+- Post-commit `readBan()` больше не решает судьбу уже записанного бана. `TemporaryBanService.apply()` возвращает строку из той же транзакции, что бан, idempotency и аудит.
+- `WorldInstance` различает `committed`, `not_committed` и `outcome_unknown`. При неизвестном результате игрок остаётся закрыт, disconnect не выполняется, повтор идёт тем же `requestId`.
+- Если PostgreSQL после восстановления подтверждает отсутствие бана, `banUnsynced` снимается.
+- Подтверждённый автобан пишется по `playerId`, даже если захваченный `connectionId` уже сменился или игрок отключился. Отключается только исходный `connectionId`.
+- `listActiveBans()` читает `clock_timestamp()` вместе со строками. Кэш хранит `deadlineMonotonicMs`. Сдвиг системных часов процесса не снимает и не продлевает бан.
+- После рестарта evidence и `appliedAt` берутся из успешной записи `autoclicker_temp_ban`, связанной с текущим `expiresAt`.
+- Автобан определяется по actor `system:autoclicker`, не по префиксу `reason`.
+- Валидатор ENV больше не принимает более мягкие CV/MAD/repeated/mode/stdev/median/interval/window/evaluation floors.
+
+## Изменённые файлы
+
+- `server/anticheat/autoclicker/temporaryBan.ts`
+- `server/anticheat/autoclicker/enforcementConfig.ts`
+- `server/admin/banAuthority.ts`
+- `server/admin/bans.ts`
+- `server/db/audit.ts`
+- `server/WorldInstance.ts`
+- `admin-ui/main.ts`
+- `tests/server/autoclicker-temporary-ban.test.ts`
+- `tests/server/autoclicker-temporary-ban.integration.test.ts`
+- `tests/server/database-lifecycle.test.ts`
+- `docs/PROJECT_STATE.md`
+- `docs/ARCHITECTURE.md`
+- `docs/ADMIN.md`
+- `docs/ROADMAP.md`
+- `docs/reports/2026-12-27_autoclicker-auto-enforcement.md`
 
 ## Архитектура
 
@@ -23,73 +54,50 @@ WorldInstance.attackSequenced()
   -> disconnect captured connection
 ```
 
-- `server/anticheat/autoclicker/enforcement.ts` — непрерывный эпизод, high-confidence gates, одна санкция на эпизод.
-- `server/anticheat/autoclicker/temporaryBan.ts` — идемпотентная запись, аудит `system:autoclicker`.
-- Детектор не пишет баны. Policy не читает сырые пакеты.
+Детектор не пишет баны. Policy не читает сырые пакеты. `MeleeClicks`, `commandSeq`, `actionSeq`, hit/miss и серверная цель не менялись.
 
 ## High-confidence
 
-Бан не ставится по `score >= 70`. Нужны одновременно:
+Бан не ставится по CPS или одному score. Одновременно нужны непрерывный эпизод ≥ 7000 мс, ≥ 48 интервалов, CV ≤ 0.035, MAD/median ≤ 0.04, stdev ≤ 3.5 мс, repeated ≥ 0.90, mode ≥ 0.88, согласованные медианы ≤ 12%, 3 подряд suspicious окна, качество клиента и сервера `good`, живая PvP-цель.
 
-1. Непрерывный эпизод ≥ 7000 мс по `receivedAtMonotonicMs`.
-2. Не меньше 48 валидных клиентских и серверных интервалов на непрерывном хвосте.
-3. CV ≤ 0.035, MAD/median ≤ 0.04, stdev ≤ 3.5 мс на обеих сериях.
-4. repeatedIntervalRatio ≥ 0.90 и modeNeighborhoodRatio ≥ 0.88.
-5. Не меньше 3 подряд окон `suspicious`.
-6. Качество клиента и сервера `good`.
-7. Согласованные медианы в пределах 12%.
-8. Нет пропусков/ошибок `clientClickAtMs`, нет batch-групп.
-9. Живой подключённый не-spectator атакующий и реальная PvP-цель.
+## Кэш, истечение, evidence
 
-Пороги строже observe-only `suspiciousCv=0.08`. Плоский 50 мс ритм даёт CV 0. Джиттер ±1.5 мс около 0.03. Человеческие и высокий CPS без периода выше этих ворот. CPS сам по себе не доказательство.
+После подтверждённого commit кэш обновляется из строки транзакции. Disconnect закрывает только захваченный `connectionId`. Истёкший бан снимается без рестарта по монотонному deadline. Ручной постоянный бан остаётся `expires_at = NULL` и автоматикой не перезаписывается.
 
-Разрозненные короткие эпизоды не складываются: разрыв > 1500 мс начинает новый хвост. 6.9 с недостаточно.
+Постоянные ручные баны проверены unit-тестами и PostgreSQL integration: временный бан не перезаписывает постоянный, бессрочный бан остаётся активным после загрузки.
 
-## SQL
+Истечение без рестарта проверено: бан не снимается раньше PostgreSQL deadline при часах приложения ±15 минут и перестаёт действовать после монотонного deadline.
 
-Миграция `0014` `admin_player_ban_expiry` добавляет nullable `expires_at`. `NULL` — постоянный бан. Активность считается через `clock_timestamp()`. Ручной `UPSERT_BAN_SQL` всегда пишет `expires_at = NULL`. Временный upsert не перезаписывает активный постоянный бан.
-
-## Кэш и disconnect
-
-После commit: `readBan` → `syncBanCache` → закрытие только захваченного `connectionId`. Истёкший бан снимается в `isPlayerBanned()`, `banView()` и при чтении кэша без рестарта. Если запись не удалась, disconnect не выполняется. Без PostgreSQL автоматический бан не считается применённым.
+Evidence после рестарта восстанавливается из аудита; `appliedAt` берётся из `created_at`, а не из времени старта процесса.
 
 ## Конфиг
 
-По умолчанию `enabled=false`. Валидация при `loadServerConfig` / старте `WorldInstance`. Детектор при выключенном enforcement работает как раньше.
+`enabled` по умолчанию `false`. Для проверки нужен явный `FC_AUTOCLICKER_ENFORCEMENT=1` и PostgreSQL. Без PostgreSQL автоматическая санкция не применяется.
 
-## Админка
+## Предрелизный сервер
 
-Вкладка «Автокликер» показывает статус enforcement, активные временные баны и разделяет наблюдение, подозрение и наказание. Снятие — существующий unban во вкладке «Игроки». Текст не утверждает 100% доказательство.
+Документированный DEV-контур: `FC_DEPLOYMENT_ID=dev`, страница `dev.megacraft.agariobrainrot.ru`. Production: `FC_DEPLOYMENT_ID=prod`, `megacraft.agariobrainrot.ru`.
+
+Проверено 2026-12-27: `https://dev.megacraft.agariobrainrot.ru/status` отвечает только с `curl -k` (сертификат не совпадает с именем хоста) и отдаёт тот же JSON, что production (`maxPlayers: 100`). В среде нет `/etc/frontier-cubes`, SSH-ключей и права менять unit env. Production не изменялся. Административный API DEV с этой машины недоступен: слушатель только loopback. `enabled=true` и `postgres=true` с работающего DEV API не подтверждены.
+
+Чтобы включить enforcement на DEV Anarchy:
+
+```bash
+# /etc/frontier-cubes/anarchy.env на DEV, не на prod
+FC_AUTOCLICKER_ENFORCEMENT=1
+# затем безопасный рестарт только DEV unit, не prod
+```
+
+После рестарта проверить административный API: `enforcement.enabled === true`, `postgres === true`, `banDurationMs === 1800000`, строгие пороги, `banCacheSynced === true`.
 
 ## Проверки
 
-До слияния с новым `main`:
-
-- AutoClicker: `autoclicker-admin`, `autoclicker-enforcement` (18), `autoclicker-temporary-ban` (9), `autoclicker-tracker` (8), `autoclicker-detector` (22), `autoclicker-flush` (7) — 68 тестов, успех.
-- Регрессия: combat, admin-action, admin-audit, admin panel, ban cache, migration-manifest, PvP game feel, database lifecycle — 84 теста, успех.
-- `join-capacity-reconnect` в изоляции — 3 теста, успех. В полном прогоне один тест упал по таймауту 5 с под нагрузкой.
-- `npm run test`: 30 файлов / 50 тестов не прошли, 498 файлов прошли, 13 пропущены. На актуальном `main` те же контрактные падения `ui-main-integration`, `player-main-integration`, `arrow-visual-cleanup`, `urgent-block-mesh`. Остальные падения полного прогона — таймауты, бюджеты производительности и отсутствие PIL в этой среде.
-
-После слияния с `main` `2d1f9944`:
-
-- `npm run typecheck`, `npm run typecheck:server`, `npm run check:boundaries`, `npm run build:admin`, `npm run build:server` — успех.
-- Целевые AutoClicker + `item-descriptions`: 5 файлов, 50 тестов, успех.
-- Регрессия combat / admin-action / admin-audit / ban-cache / migration-manifest / PvP game feel / join-capacity-reconnect / database-lifecycle: 8 файлов, 82 теста, успех.
-- `autoclicker-detector` (22) и `autoclicker-flush` (7) — успех.
-- Admin panel: `admin-panel-behavior`, `admin-panel-ui`, `admin-ui-visual` — 6 тестов, успех.
-- `npm run test:server` одним процессом не запускался: полный набор не укладывается в лимит 180 с. 185 файлов прогнаны десятью отдельными пакетами. Итог: 5 файлов с ошибкой в пакетном прогоне.
-  - `import-schematic`, `fs-world-store` (2 теста), `tick-load-flight` — те же падения на `main` `2d1f9944`.
-  - `dimension-plugins` и `tick-latency` упали в пакете под нагрузкой и прошли в изоляции на этой ветке.
-- Повторный полный `npm run test` после слияния не запускался: один прогон занимает около 30 минут и превышает лимит 180 с.
-- `FC_TEST_DATABASE_URL` не задан, PostgreSQL integration пропущен.
-
-## Ограничения
-
-- Enforcement выключен до калибровки.
-- Нет клиентских меток, batch или шумный серверный ритм — бан запрещён.
-- Сомнение пропускается.
-- In-memory кейсы детектора по-прежнему не переживают рестарт; сам бан живёт в PostgreSQL.
+- `npm run typecheck`, `npm run typecheck:server`, `npm run check:boundaries`, `npm run build:admin`, `npm run build:server` прошли.
+- AutoClicker temporary-ban unit: 22 теста. Вместе с enforcement/admin/ban-cache: 47, затем повторный набор с admin audit/action и database lifecycle: 64.
+- Detector/flush/tracker, combat, reconnect и lifecycle после исправления clock fallback: 144.
+- PostgreSQL integration на локальной базе `fc_autoclicker_test`: AutoClicker 3/3, stage 5 moderation 10/10 isolated. Fake DB не назывался PostgreSQL integration.
+- `tests/server` batches: batch 2 и 4 прошли. Batch 1/3/5/6 дали timeout/`ENOTEMPTY`/`tick-load-flight`/`tick-latency`. Isolated `stage3b`+`stage3c` прошли. `fs-world-store`, `import-schematic`, `tick-load-flight` падают так же на `main` `2d1f9944`. `tick-latency` isolated тоже падает на `main` в этой среде.
 
 ## Git
 
-`main` не изменялся. Merge и deploy не выполнялись.
+`main` не изменялся. Merge, production deploy и закрытие PR не выполнялись.

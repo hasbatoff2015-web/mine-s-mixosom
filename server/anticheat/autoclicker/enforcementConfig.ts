@@ -57,15 +57,15 @@ export function assertAutoclickerEnforcementConfig(
   }
   assertInt(config.banDurationMs, 'banDurationMs', 60_000, 86_400_000);
   assertInt(config.minSuspiciousDurationMs, 'minSuspiciousDurationMs', 7_000, 120_000);
-  assertInt(config.minIntervals, 'minIntervals', 40, 240);
-  assertRatio(config.highConfidenceCv, 'highConfidenceCv', 0.001, 0.08);
-  assertRatio(config.highConfidenceMadRatio, 'highConfidenceMadRatio', 0.001, 0.08);
-  assertRatio(config.highConfidenceRepeatedRatio, 'highConfidenceRepeatedRatio', 0.72, 1);
-  assertRatio(config.highConfidenceModeRatio, 'highConfidenceModeRatio', 0.70, 1);
-  assertRatio(config.highConfidenceStdevMs, 'highConfidenceStdevMs', 0.1, 6);
-  assertRatio(config.rhythmMedianTolerance, 'rhythmMedianTolerance', 0.01, 0.25);
+  assertInt(config.minIntervals, 'minIntervals', 48, 240);
+  assertRatio(config.highConfidenceCv, 'highConfidenceCv', 0.001, 0.035);
+  assertRatio(config.highConfidenceMadRatio, 'highConfidenceMadRatio', 0.001, 0.04);
+  assertRatio(config.highConfidenceRepeatedRatio, 'highConfidenceRepeatedRatio', 0.90, 1);
+  assertRatio(config.highConfidenceModeRatio, 'highConfidenceModeRatio', 0.88, 1);
+  assertRatio(config.highConfidenceStdevMs, 'highConfidenceStdevMs', 0.1, 3.5);
+  assertRatio(config.rhythmMedianTolerance, 'rhythmMedianTolerance', 0.01, 0.12);
   assertInt(config.consecutiveHighConfidenceWindows, 'consecutiveHighConfidenceWindows', 3, 12);
-  assertInt(config.maxEvaluationAgeMs, 'maxEvaluationAgeMs', 200, 5_000);
+  assertInt(config.maxEvaluationAgeMs, 'maxEvaluationAgeMs', 200, 1_500);
   assertInt(config.maxSequenceGapMs, 'maxSequenceGapMs', 200, 1_500);
   return config;
 }

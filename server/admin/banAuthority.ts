@@ -1,10 +1,11 @@
 import type { Queryable } from '../db/types';
 
-const ACTIVE_BAN_PREDICATE = `banned = true AND (expires_at IS NULL OR expires_at > clock_timestamp())`;
-
-export const SELECT_ACTIVE_BANS_SQL = `SELECT player_id, reason, admin_id, expires_at
-FROM admin_player_bans
-WHERE deployment_id = $1 AND world_id = $2 AND ${ACTIVE_BAN_PREDICATE}`;
+export const SELECT_ACTIVE_BANS_SQL = `SELECT b.player_id, b.reason, b.admin_id, b.expires_at, clock.observed_at
+FROM admin_player_bans b
+CROSS JOIN (SELECT clock_timestamp() AS observed_at) AS clock
+WHERE b.deployment_id = $1 AND b.world_id = $2
+  AND b.banned = true
+  AND (b.expires_at IS NULL OR b.expires_at > clock.observed_at)`;
 
 export const SELECT_BAN_SQL = `SELECT
   CASE
@@ -78,18 +79,36 @@ export async function listActiveBans(
     reason: string;
     admin_id: string;
     expires_at: Date | string | null;
+    observed_at: Date | string;
   }>(
     SELECT_ACTIVE_BANS_SQL,
     [deploymentId, worldId],
   );
-  return found.rows.map((row) => ({
-    playerId: row.player_id,
-    reason: row.reason,
-    adminId: row.admin_id,
-    banned: true,
-    observedAt: new Date(0),
-    expiresAt: parseTime(row.expires_at),
-  }));
+  return found.rows.map((row) => {
+    const observedAt = parseTime(row.observed_at);
+    if (!observedAt) throw new Error('postgresql ban clock is unavailable');
+    return {
+      playerId: row.player_id,
+      reason: row.reason,
+      adminId: row.admin_id,
+      banned: true,
+      observedAt,
+      expiresAt: parseTime(row.expires_at),
+    };
+  });
+}
+
+export async function readBanClock(db: Queryable): Promise<Date> {
+  const found = await db.query<{ observed_at: Date | string }>(SELECT_BAN_CLOCK_SQL);
+  const observed = parseTime(found.rows[0]?.observed_at);
+  if (!observed) throw new Error('postgresql ban clock is unavailable');
+  return observed;
+}
+
+/** Remaining lifetime from PostgreSQL timestamps. Null means a permanent ban. */
+export function banRemainingMs(expiresAt: Date | null, observedAt: Date): number | null {
+  if (expiresAt == null) return null;
+  return expiresAt.getTime() - observedAt.getTime();
 }
 
 export async function readBan(

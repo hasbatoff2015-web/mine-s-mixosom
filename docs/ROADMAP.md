@@ -3,7 +3,8 @@
 ## AutoClicker automatic temporary bans · 2026-12-27
 
 - [x] Добавить Enforcement Policy, миграцию `0014` `expires_at` и временный бан на 30 минут, выключенный по умолчанию.
-- [ ] Откалибровать high-confidence пороги на реальных PvP-выборках перед включением `FC_AUTOCLICKER_ENFORCEMENT`.
+- [x] Сделать PostgreSQL источником срока бана, восстанавливать evidence из аудита и не ослаблять high-confidence пороги через ENV.
+- [ ] Провести ручную калибровку high-confidence порогов на реальном AutoClicker на предрелизном сервере.
 
 ## AutoClicker Tracker · 2026-12-27
 

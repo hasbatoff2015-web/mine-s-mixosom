@@ -5,8 +5,10 @@ export interface AdminBanRecord {
   readonly reason: string;
   readonly adminId: string;
   readonly at: number;
-  /** Epoch ms. Absent or null means a permanent ban. */
+  /** PostgreSQL epoch ms. Absent or null means a permanent ban. Display only. */
   readonly expiresAt?: number | null;
+  /** Process-monotonic deadline derived from PostgreSQL remaining time. */
+  readonly deadlineMonotonicMs?: number | null;
 }
 
 interface BanFile {
@@ -36,7 +38,16 @@ export class AdminBanList {
   }
 
   serialize(): BanFile {
-    return { version: 1, bans: [...this.bans.values()] };
+    return {
+      version: 1,
+      bans: [...this.bans.values()].map((record) => ({
+        playerId: record.playerId,
+        reason: record.reason,
+        adminId: record.adminId,
+        at: record.at,
+        expiresAt: record.expiresAt ?? null,
+      })),
+    };
   }
 
   has(playerId: string, nowMs = Date.now()): boolean {
@@ -89,6 +100,7 @@ function canonicalKey(playerId: string): string | undefined {
 }
 
 function expired(record: AdminBanRecord, nowMs: number): boolean {
+  if (record.deadlineMonotonicMs != null) return nowMs >= record.deadlineMonotonicMs;
   return record.expiresAt != null && nowMs >= record.expiresAt;
 }
 
@@ -99,11 +111,16 @@ function normalizeBan(value: unknown): AdminBanRecord | undefined {
   if (typeof row.reason !== 'string' || typeof row.adminId !== 'string' || typeof row.at !== 'number') return undefined;
   const expiresAt = row.expiresAt == null ? null : row.expiresAt;
   if (expiresAt !== null && (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt))) return undefined;
+  const deadlineMonotonicMs = row.deadlineMonotonicMs == null ? null : row.deadlineMonotonicMs;
+  if (deadlineMonotonicMs !== null && (typeof deadlineMonotonicMs !== 'number' || !Number.isFinite(deadlineMonotonicMs))) {
+    return undefined;
+  }
   return {
     playerId: canonicalPlayerId(row.playerId),
     reason: row.reason,
     adminId: row.adminId,
     at: row.at,
     expiresAt,
+    deadlineMonotonicMs,
   };
 }

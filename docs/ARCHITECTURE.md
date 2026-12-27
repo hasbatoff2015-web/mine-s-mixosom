@@ -2,7 +2,7 @@
 
 ## AutoClicker enforcement · 2026-12-27
 
-`AutoclickerTracker` собирает телеметрию и окна. `AutoclickerEnforcementPolicy` читает эти окна и решает, есть ли высокая уверенность. `TemporaryBanService` пишет временный бан actor `system:autoclicker` и не использует фиктивный adminId. Истечение хранится в `admin_player_bans.expires_at` и проверяется `clock_timestamp()`. Подробности: `docs/reports/2026-12-27_autoclicker-auto-enforcement.md`.
+`AutoclickerTracker` собирает телеметрию и окна. `AutoclickerEnforcementPolicy` читает эти окна и решает, есть ли высокая уверенность. `TemporaryBanService` пишет временный бан actor `system:autoclicker` и не использует фиктивный adminId. Транзакция возвращает `committed`, `not_committed` или `outcome_unknown`. Подтверждённый commit не снимает `banUnsynced`, пока кэш не синхронизирован. Истечение хранится в `admin_player_bans.expires_at`; активный список читает `clock_timestamp()`, а кэш держит остаток на монотонных часах процесса. Доказательства активного автобана читаются ограниченным запросом к `admin_audit_log`. Подробности: `docs/reports/2026-12-27_autoclicker-auto-enforcement.md`.
 
 ## Описания предметов в tooltip · 2026-12-27
 

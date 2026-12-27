@@ -413,6 +413,8 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
         banDurationMs?: number;
         minSuspiciousDurationMs?: number;
         postgres?: boolean;
+        banCacheSynced?: boolean;
+        thresholds?: Record<string, unknown>;
         activeTemporaryBans?: Array<Record<string, unknown>>;
       };
     }>('/admin/api/autoclicker/incidents');
@@ -429,15 +431,25 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
       body.append(el('p', undefined, enforcement.enabled
         ? `Автоматическое наказание включено · политика ${String(enforcement.policyVersion ?? '')} · бан ${String(enforcement.banDurationMs ?? '')} мс · минимум наблюдения ${String(enforcement.minSuspiciousDurationMs ?? '')} мс`
         : 'Автоматическое наказание выключено. Детектор продолжает только наблюдение.'));
+      if (enforcement.thresholds) {
+        const t = enforcement.thresholds;
+        body.append(el('p', 'muted', `Пороги: интервалы ≥ ${String(t.minIntervals ?? '')} · CV ≤ ${String(t.highConfidenceCv ?? '')} · MAD/median ≤ ${String(t.highConfidenceMadRatio ?? '')} · повтор ≥ ${String(t.highConfidenceRepeatedRatio ?? '')} · mode ≥ ${String(t.highConfidenceModeRatio ?? '')} · stdev ≤ ${String(t.highConfidenceStdevMs ?? '')} мс · медианы ≤ ${String(t.rhythmMedianTolerance ?? '')} · окна ≥ ${String(t.consecutiveHighConfidenceWindows ?? '')}`));
+      }
       if (enforcement.enabled && enforcement.postgres === false) {
         body.append(el('p', 'muted', 'PostgreSQL недоступен: автоматический бан не применяется.'));
+      }
+      if (enforcement.postgres === true) {
+        body.append(el('p', 'muted', enforcement.banCacheSynced
+          ? 'Кэш банов синхронизирован с PostgreSQL.'
+          : 'Кэш банов ещё не синхронизирован.'));
       }
       const bans = enforcement.activeTemporaryBans ?? [];
       if (bans.length > 0) {
         body.append(el('p', undefined, 'Активные автоматические временные баны'));
         for (const ban of bans) {
           const evidence = (ban.evidence ?? {}) as Record<string, unknown>;
-          body.append(el('div', 'meta', `${String(ban.playerId ?? '')} · до ${String(ban.expiresAt ?? '')} · ${String(ban.reason ?? '')} · применён ${String(ban.appliedAt ?? '')} · CV ${String(evidence.coefficientOfVariation ?? 'нет данных')} · интервалы ${String(evidence.validIntervalCount ?? 'нет данных')}`));
+          const applied = ban.appliedAt == null || ban.appliedAt === '' ? 'нет данных' : String(ban.appliedAt);
+          body.append(el('div', 'meta', `${String(ban.playerId ?? '')} · до ${String(ban.expiresAt ?? '')} · ${String(ban.reason ?? '')} · применён ${applied} · CV ${String(evidence.coefficientOfVariation ?? 'нет данных')} · MAD/median ${String(evidence.madOverMedian ?? 'нет данных')} · повтор ${String(evidence.repeatedIntervalRatio ?? 'нет данных')} · интервалы ${String(evidence.validIntervalCount ?? 'нет данных')} · наблюдение ${String(evidence.observationDurationMs ?? 'нет данных')} мс · оценка ${String(evidence.score ?? 'нет данных')}`));
         }
         body.append(el('p', 'muted', 'Снять временный бан можно во вкладке «Игроки» через существующее действие «Снять бан».'));
       }
