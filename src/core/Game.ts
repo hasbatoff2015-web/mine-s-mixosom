@@ -5192,10 +5192,7 @@ export class Game {
   }
 
   private paintSubscriptionBonusCard(): void {
-    this.ui.setSubscriptionBonusState(
-      this.subscriptionBonus.card,
-      this.subscriptionBonus.displayRemainingMs(),
-    );
+    this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
     this.syncSubscriptionBonusWaitTimer();
   }
 
@@ -5212,7 +5209,6 @@ export class Game {
         return;
       }
       const remaining = this.subscriptionBonus.displayRemainingMs();
-      this.ui.setSubscriptionBonusState('waiting', remaining);
       if (remaining > 0 || this.subscriptionBonusWaitRefreshSent || this.subscriptionBonus.pendingRequestId) return;
       this.subscriptionBonusWaitRefreshSent = true;
       this.requestSubscriptionBonusStatus();

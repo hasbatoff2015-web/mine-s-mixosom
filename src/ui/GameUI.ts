@@ -380,13 +380,9 @@ export interface PauseActions {
   subscriptionBonus?: PauseSubscriptionBonusActions;
 }
 
-function subscriptionBonusStatusText(state: SubscriptionBonusCardState, remainingMs = 0): string {
+function subscriptionBonusStatusText(state: SubscriptionBonusCardState): string {
   if (state === 'checking') return 'Проверяем награду…';
-  if (state === 'locked') return 'Сначала открой MAX';
-  if (state === 'waiting') {
-    const seconds = Math.max(1, Math.ceil(Math.max(0, remainingMs) / 1000));
-    return `Можно получить через ${seconds} секунд`;
-  }
+  if (state === 'locked' || state === 'waiting') return '';
   if (state === 'available') return 'Награда доступна.';
   if (state === 'claiming') return 'Начисляем 25 Мегакоинов…';
   if (state === 'claimed') return 'Бонус получен! 25 Мегакоинов уже начислены';
@@ -1395,24 +1391,22 @@ export class GameUI {
     }
   }
 
-  setSubscriptionBonusState(state: SubscriptionBonusCardState, remainingMs = 0): void {
+  setSubscriptionBonusState(state: SubscriptionBonusCardState): void {
     const card = this.screen?.querySelector<HTMLElement>('[data-pause-max-bonus]');
     if (!card) return;
     card.dataset.state = state;
-    const status = card.querySelector('[data-max-bonus-status]');
+    const status = card.querySelector<HTMLElement>('[data-max-bonus-status]');
     const claim = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-claim"]');
     const retry = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-retry"]');
-    if (status) status.textContent = subscriptionBonusStatusText(state, remainingMs);
+    if (status) {
+      const text = subscriptionBonusStatusText(state);
+      status.textContent = text;
+      status.hidden = text.length === 0;
+    }
     if (claim) {
       claim.hidden = state === 'claimed';
       claim.disabled = state !== 'available';
-      claim.textContent = state === 'claiming'
-        ? 'Начисляем…'
-        : state === 'locked' || state === 'checking'
-          ? 'Сначала открой MAX'
-          : state === 'waiting'
-            ? `Можно получить через ${Math.max(1, Math.ceil(Math.max(0, remainingMs) / 1000))} секунд`
-            : 'Забрать 25 монет';
+      claim.textContent = state === 'claiming' ? 'Начисляем…' : 'Забрать 25 монет';
     }
     if (retry) retry.hidden = state !== 'error' && state !== 'unavailable';
   }
@@ -1438,7 +1432,7 @@ export class GameUI {
         ${hint}
         <div class="pause-max-bonus__actions">
           ${open}
-          <button class="game-button pause-max-bonus__claim" type="button" data-action="max-bonus-claim" disabled>Сначала открой MAX</button>
+          <button class="game-button pause-max-bonus__claim" type="button" data-action="max-bonus-claim" disabled>Забрать 25 монет</button>
           <button class="game-button pause-max-bonus__retry" type="button" data-action="max-bonus-retry" hidden>Повторить</button>
         </div>
       </aside>`;

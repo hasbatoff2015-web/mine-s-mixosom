@@ -775,7 +775,12 @@ export function startUiQaHarness(canvas: HTMLCanvasElement, uiRoot: HTMLElement,
           retry: () => undefined,
         },
       });
-      ui.setSubscriptionBonusState('locked');
+      const bonusState = new URLSearchParams(location.search).get('bonusState');
+      ui.setSubscriptionBonusState(
+        bonusState === 'waiting' || bonusState === 'available' || bonusState === 'claimed' || bonusState === 'checking'
+          ? bonusState
+          : 'locked',
+      );
     };
     const openSettings = (): void => {
       ui.showSettings(() => undefined, () => ui.showControls(openSettings, true), openPause, () => ui.showWiki(openSettings, true), true);

@@ -8277,6 +8277,7 @@ textarea,
 }
 
 .pause-window {
+  --pause-inline-inset: 22px;
   display: flex;
   flex-direction: column;
   width: min(560px, 92vw);
@@ -8289,7 +8290,7 @@ textarea,
 .pause-actions {
   display: grid;
   gap: 14px;
-  padding: 22px;
+  padding: var(--pause-inline-inset);
 }
 
 .pause-overlay .pause-actions .game-button {
@@ -8303,7 +8304,9 @@ textarea,
 .pause-max-bonus {
   display: grid;
   gap: 8px;
-  margin: 0 16px 16px;
+  box-sizing: border-box;
+  width: auto;
+  margin: 0 var(--pause-inline-inset) 16px;
   padding: 12px;
   border: 1px solid #8a7340;
   background:
@@ -8354,6 +8357,10 @@ textarea,
 
 .pause-max-bonus__status {
   color: #f0d27a;
+}
+
+.pause-max-bonus__status[hidden] {
+  display: none;
 }
 
 .pause-max-bonus[data-state="claimed"] .pause-max-bonus__status {
@@ -8408,7 +8415,7 @@ textarea,
 
 @media (max-height: 430px) {
   .pause-max-bonus {
-    margin: 0 12px 12px;
+    margin: 0 var(--pause-inline-inset) 12px;
     padding: 10px;
     gap: 6px;
   }

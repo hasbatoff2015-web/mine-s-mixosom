@@ -63,21 +63,27 @@ describe('pause MAX subscription bonus card', () => {
     expect(open.getAttribute('target')).toBe('_blank');
     expect(open.getAttribute('rel')).toBe('noopener noreferrer');
     const claimButton = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-claim"]')!;
-    expect(claimButton.textContent).toBe('Сначала открой MAX');
+    expect(claimButton.textContent).toBe('Забрать 25 монет');
     expect(claimButton.disabled).toBe(true);
+    expect(card.textContent).not.toContain('Сначала открой MAX');
     open.click();
     expect(openMax).toHaveBeenCalledOnce();
     claimButton.click();
     expect(claim).not.toHaveBeenCalled();
 
     ui.setSubscriptionBonusState('locked');
-    expect(card.textContent).toContain('Сначала открой MAX');
+    expect(claimButton.textContent).toBe('Забрать 25 монет');
     expect(claimButton.disabled).toBe(true);
+    expect(card.textContent).not.toContain('Сначала открой MAX');
+    expect(card.textContent).not.toMatch(/секунд/i);
 
-    ui.setSubscriptionBonusState('waiting', 10_000);
-    expect(card.textContent).toContain('Можно получить через 10 секунд');
+    ui.setSubscriptionBonusState('waiting');
     expect(claimButton.disabled).toBe(true);
-    expect(claimButton.textContent).toContain('Можно получить через 10 секунд');
+    expect(claimButton.textContent).toBe('Забрать 25 монет');
+    expect(card.textContent).not.toContain('Можно получить через');
+    expect(card.textContent).not.toContain('Осталось');
+    expect(card.textContent).not.toMatch(/\d+\s*секунд/i);
+    expect(card.querySelector('[data-max-bonus-status]')?.textContent).toBe('');
 
     ui.setSubscriptionBonusState('available');
     expect(claimButton.disabled).toBe(false);
@@ -149,5 +155,33 @@ describe('pause MAX subscription bonus card', () => {
     expect(mounted.root.querySelector('[data-pause-max-bonus]')).not.toBeNull();
     expect(mounted.root.querySelector('[data-pause-overlay="world"]')).not.toBeNull();
     expect(mounted.root.textContent).toContain('Бонус получен!');
+  });
+
+  it('keeps the claim button disabled with the same label after the pause menu is reopened during wait', () => {
+    const mounted = mountUi();
+    ui = mounted.ui;
+    const bonus = {
+      maxChannelUrl: 'https://max.ru/channel_megacraft',
+      open: () => undefined,
+      claim: () => undefined,
+      retry: () => undefined,
+    };
+    const openPause = (): void => {
+      ui!.showPause({
+        resume: () => undefined,
+        settings: () => undefined,
+        saveAndQuit: () => undefined,
+        subscriptionBonus: bonus,
+      });
+      ui!.setSubscriptionBonusState('waiting');
+    };
+    openPause();
+    ui.enterGame();
+    openPause();
+    const claimButton = mounted.root.querySelector<HTMLButtonElement>('[data-action="max-bonus-claim"]')!;
+    expect(claimButton.disabled).toBe(true);
+    expect(claimButton.textContent).toBe('Забрать 25 монет');
+    expect(mounted.root.textContent).not.toMatch(/\d+\s*секунд/i);
+    expect(mounted.root.textContent).not.toContain('Можно получить через');
   });
 });

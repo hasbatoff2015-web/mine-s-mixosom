@@ -79,11 +79,20 @@ describe('in-game pause overlay', () => {
     expect(GAME).not.toContain('rewarded_pickaxe');
     expect(pauseFn).not.toContain('eyebrow');
     expect(STYLE).not.toContain('.pause-window .menu-heading');
-    expect(cssRule('.pause-actions')).toContain('padding: 22px;');
+    expect(cssRule('.pause-window')).toContain('--pause-inline-inset: 22px;');
+    expect(cssRule('.pause-actions')).toContain('padding: var(--pause-inline-inset);');
     expect(GAME_UI).toContain('data-pause-max-bonus');
     expect(GAME_UI).toContain('Бонус за подписку');
     expect(cssRule('.pause-max-bonus')).toContain('border: 1px solid #8a7340;');
+    expect(cssRule('.pause-max-bonus')).toContain('box-sizing: border-box;');
+    expect(cssRule('.pause-max-bonus')).toContain('margin: 0 var(--pause-inline-inset) 16px;');
+    expect(STYLE).toContain('margin: 0 var(--pause-inline-inset) 12px;');
     expect(STYLE).toContain('.pause-overlay .pause-max-bonus .game-button[hidden]');
+    expect(GAME_UI).toContain('Забрать 25 монет');
+    expect(GAME_UI).not.toContain('Сначала открой MAX');
+    expect(GAME_UI).not.toContain('Можно получить через');
+    expect(GAME).toContain('this.requestSubscriptionBonusStatus()');
+    expect(GAME).toContain("if (this.subscriptionBonus.card !== 'available') return;");
   });
 
   it('uses a non-menu canvas stand-in for the pause QA fixture', () => {
