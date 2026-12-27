@@ -106,10 +106,8 @@ export function auctionClaimHint(status: string | undefined): string | undefined
   return isAuctionClaimableStatus(status) ? AUCTION_CLAIM_HINT : undefined;
 }
 
-/** Claim copy wins. Otherwise the existing yellow hint can carry the item description. */
-export function auctionSlotHint(status: string | undefined, description: string | undefined): string | undefined {
-  const claim = auctionClaimHint(status);
-  if (claim) return claim;
-  const text = description?.trim();
-  return text ? text : undefined;
+/** Yellow auction service mark. Item descriptions stay on the neutral tooltip line. */
+export function auctionSlotHint(status: string | undefined, own = false): string | undefined {
+  if (own) return 'Ваш лот';
+  return auctionClaimHint(status);
 }

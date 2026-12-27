@@ -1955,6 +1955,18 @@ textarea,
   overflow-wrap: anywhere;
 }
 
+.mc-item-tooltip-description {
+  display: block;
+  margin-top: 4px;
+  color: var(--mc-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-shadow: 1px 1px #000;
+}
+
 .mc-item-tooltip-hint {
   display: block;
   margin-top: 6px;
