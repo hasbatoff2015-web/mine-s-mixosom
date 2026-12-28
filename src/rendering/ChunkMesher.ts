@@ -269,6 +269,7 @@ export interface MeshedChunk {
   portal: THREE.BufferGeometry;
   faces: number;
   chests: Array<{ x: number; y: number; z: number }>;
+  spawners: Array<{ x: number; y: number; z: number; block: BlockId }>;
 }
 
 export function disposeMeshedChunk(meshed: MeshedChunk): void {
@@ -352,6 +353,7 @@ export class ChunkMesher {
     try {
     let faces = 0;
     const chests: Array<{ x: number; y: number; z: number }> = [];
+    const spawners: Array<{ x: number; y: number; z: number; block: BlockId }> = [];
     const occupiedMaxY = Math.min(
       chunk.blocks.length / (CHUNK_SIZE * CHUNK_SIZE) - 1,
       chunk.scanMaxY(),
@@ -388,6 +390,10 @@ export class ChunkMesher {
             || (definition.renderShape === 'slab' && defaultSlabType(state) === 'double');
           if (definition.renderShape === 'chest') {
             chests.push({ x: worldX, y, z: worldZ });
+            continue;
+          }
+          if (definition.renderShape === 'mob_spawner') {
+            spawners.push({ x: worldX, y, z: worldZ, block });
             continue;
           }
           if (!meshAsCube) {
@@ -428,6 +434,7 @@ export class ChunkMesher {
       portal: this.toGeometry(layers.portal),
       faces,
       chests,
+      spawners,
     };
     const buildEnd = performance.now();
     this.lastProfile = { scanMs: scanEnd - buildStart, geometryMs: buildEnd - scanEnd };
@@ -596,6 +603,7 @@ export class ChunkMesher {
       case 'painting': return 0;
       case 'announcement': return 0;
       case 'chest': return 0;
+      case 'mob_spawner': return 0;
       case 'cube': return 0;
     }
   }

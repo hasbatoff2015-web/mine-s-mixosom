@@ -64,6 +64,7 @@ const simRoots = [
   'src/crafting',
   'src/chat',
   'src/entities',
+  'src/spawners',
   'src/save/WorldStore.ts',
   'src/save/snapshot.ts',
   'src/save/types.ts',

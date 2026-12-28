@@ -1,5 +1,9 @@
 # Архитектура
 
+## Рассадники мобов · 2026-12-28
+
+`src/spawners/spawnerRegistry.ts` связывает `MobKind`, `BlockId` и item id. Предметы блоков создаются из `BLOCKS`, как у остальных блоков. Добыча добавляется в `MobDefinition.loot` и проходит `MobManager.finishDeath()` → `emitDrops()` → `DroppedItemManager`. `MobSpawnerSystem` индексирует клетки при загрузке чанка и через `observeCommittedBlocks`, без сканирования мира каждый тик. Сервер вызывает `tick()` после обновления мобов. Сетевой клиент вызывает тот же тик с `{ spawn: false }` только для локальной анимации задержки. `ChunkMesher` не кладёт клетку в обычный mesh и отдаёт её `MobSpawnerRenderer`. Миниатюра берётся из `createMobModel()` и не регистрируется как сущность. Иконка инвентаря — отдельный PNG `item/<kind>_spawner`; в руке и на земле рисуется та же клетка. Подробности: `docs/reports/2026-12-28_mob-spawners.md`.
+
 ## Бонус за подписку MAX · 2026-12-27
 
 Escape-пауза остаётся клиентским `GameUI.showPause`, не серверным GameMenu. `Game.presentPauseMenu()` собирает один набор `PauseActions` для первого открытия и для возврата из настроек или вики и не повторяет side effects `openPauseMenu()`. Карточка `.pause-max-bonus` рисуется только если сессия online. Клиент шлёт `subscription_bonus` с `status`, `open` или `claim` и уникальным `requestId`, без `playerId`, суммы или campaign. Сервер возвращает тот же `requestId`, `serverNow` и `remainingMs`. Клиент применяет ответ только к текущему запросу и не даёт устаревшему status сбросить timeout claim или вернуть CLAIMED в AVAILABLE. Кнопка «Забрать 25 монет» остаётся выключенной и без видимого отсчёта, пока сервер не вернул `available`. Карточка и кнопки паузы делят горизонтальный `--pause-inline-inset` у `.pause-window`. `WorldInstance.handleSubscriptionBonus` берёт игрока из текущего `ServerPlayer` и после async-операции отвечает только если `connectionId` ещё тот же. Сумма 25 и campaign `max-subscription-250-v1` задаёт сервер.

@@ -26,6 +26,8 @@ import { AnnouncementBoardRenderer } from './AnnouncementBoardRenderer';
 import type { AnnouncementBoardNet } from '../../shared/announcementBoard';
 import { SignRenderer } from './SignRenderer';
 import { ClanBannerRenderer } from './ClanBannerRenderer';
+import { MobSpawnerRenderer, type SpawnerRenderCell } from './MobSpawnerRenderer';
+import { isSpawnerBlock } from '../spawners/spawnerRegistry';
 import type { NetworkClanBanner } from '../../shared/protocol';
 
 interface ChunkVisual {
@@ -33,6 +35,7 @@ interface ChunkVisual {
   sections: Map<number, THREE.Group>;
   faces: number;
   chests: Array<{ x: number; y: number; z: number }>;
+  spawners: Array<{ x: number; y: number; z: number; block: number }>;
 }
 
 interface MeshJob {
@@ -59,6 +62,7 @@ export class WorldRenderer {
   readonly paintings: PaintingRenderer;
   readonly announcements: AnnouncementBoardRenderer;
   readonly banners: ClanBannerRenderer;
+  readonly spawners: MobSpawnerRenderer;
   private readonly chunks = new Map<string, ChunkVisual>();
   private readonly mesher: ChunkMesher;
   private readonly resolveState: BlockRenderStateResolver;
@@ -91,6 +95,7 @@ export class WorldRenderer {
     this.paintings = new PaintingRenderer(world, (key) => this.chunks.has(key));
     this.announcements = new AnnouncementBoardRenderer(world, (key) => this.chunks.has(key));
     this.banners = new ClanBannerRenderer();
+    this.spawners = new MobSpawnerRenderer();
     this.mesher = new ChunkMesher(atlas, resolveState);
     this.opaqueMaterial = createWorldChunkMaterial(atlas);
     this.cutoutMaterial = createWorldChunkMaterial(atlas, {
@@ -144,6 +149,7 @@ export class WorldRenderer {
     this.group.add(this.paintings.group);
     this.group.add(this.announcements.group);
     this.group.add(this.banners.group);
+    this.group.add(this.spawners.group);
   }
 
   get cutoutSide(): THREE.Side {
@@ -351,6 +357,7 @@ export class WorldRenderer {
       sections: new Map(),
       faces: 0,
       chests: [],
+      spawners: [],
     };
     visual.group.name = `chunk-${key}`;
     this.group.add(visual.group);
@@ -425,10 +432,13 @@ export class WorldRenderer {
   private refreshVisualMeta(visual: ChunkVisual): void {
     visual.faces = 0;
     visual.chests = [];
+    visual.spawners = [];
     for (const group of visual.sections.values()) {
       visual.faces += (group.userData.faces as number) ?? 0;
       const chests = group.userData.chests as Array<{ x: number; y: number; z: number }> | undefined;
       if (chests) visual.chests.push(...chests);
+      const spawners = group.userData.spawners as Array<{ x: number; y: number; z: number; block: number }> | undefined;
+      if (spawners) visual.spawners.push(...spawners);
     }
   }
 
@@ -504,7 +514,10 @@ export class WorldRenderer {
     this.chests.setOpenTarget(key);
   }
 
-  updateChests(dtSeconds: number): void {
+  updateChests(
+    dtSeconds: number,
+    spawnerVisual?: (x: number, y: number, z: number) => { delayTicks: number; delaySpan: number; flashTicks: number } | undefined,
+  ): void {
     this.signs.sync();
     this.paintings.sync();
     this.announcements.sync();
@@ -519,6 +532,16 @@ export class WorldRenderer {
       }
     }
     this.chests.sync(cells, dtSeconds, this.world);
+    const spawnerCells: SpawnerRenderCell[] = [];
+    for (const visual of this.chunks.values()) {
+      for (const spawner of visual.spawners) {
+        const block = this.world.getBlock(spawner.x, spawner.y, spawner.z, false);
+        if (!isSpawnerBlock(block)) continue;
+        const visualState = spawnerVisual?.(spawner.x, spawner.y, spawner.z);
+        spawnerCells.push({ ...spawner, block, ...visualState });
+      }
+    }
+    this.spawners.sync(spawnerCells, dtSeconds, this.world);
   }
 
   /** Drives the portal sheet's flow. Glass and water materials stay still. */
@@ -565,6 +588,7 @@ export class WorldRenderer {
     this.paintings.dispose();
     this.announcements.dispose();
     this.banners.dispose();
+    this.spawners.dispose();
   }
 
   syncClanBanners(banners: readonly NetworkClanBanner[]): void {
@@ -598,6 +622,7 @@ export class WorldRenderer {
     this.attachLayer(group, meshed.portal, this.portalMaterial, 4);
     group.userData.faces = meshed.faces;
     group.userData.chests = meshed.chests;
+    group.userData.spawners = meshed.spawners;
     const existing = visual.sections.get(section);
     visual.group.add(group);
     visual.sections.set(section, group);

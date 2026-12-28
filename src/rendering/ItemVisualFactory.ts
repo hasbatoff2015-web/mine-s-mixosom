@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import { setEnchantGlint } from './EnchantedGlint';
 import { getBlockDefinition, type BlockDefinition } from '../blocks';
+import { createMobModel, MOB_MODEL_DESCRIPTORS } from '../entities/mobModels';
+import { VoxelVisualFactory } from '../entities/voxelVisuals';
+import { SPAWNER_MOB_KINDS, spawnerMobKindForBlock } from '../spawners/spawnerRegistry';
+import {
+  MOB_SPAWNER_CUBOIDS,
+  SPAWNER_HELD_PREVIEW_MAX_HEIGHT,
+  SPAWNER_HELD_PREVIEW_MAX_WIDTH,
+  fitSpawnerPreview,
+  mergeSpawnerGeometries,
+} from './mobSpawnerGeometry';
 import {
   ITEMS,
   generatedHeldTexturePath,
@@ -90,6 +100,11 @@ function heldLocalFaceUv(
 export function specialPreviewEntityTexturePaths(): string[] {
   const paths = new Set<string>();
   for (const item of ITEMS) {
+    if (item.kind === 'block' && getBlockDefinition(item.blockId).renderShape === 'mob_spawner') {
+      paths.add('block/mob_spawner_base');
+      paths.add('block/mob_spawner_metal');
+      paths.add('block/mob_spawner_top');
+    }
     if (itemIconDescriptor(item).kind !== 'special_preview') continue;
     if (item.kind === 'block' && getBlockDefinition(item.blockId).renderShape === 'chest') {
       paths.add(chestTextureKeyForBlock(item.blockId));
@@ -97,6 +112,21 @@ export function specialPreviewEntityTexturePaths(): string[] {
     if (item.kind === 'block' && getBlockDefinition(item.blockId).renderShape === 'bed') {
       paths.add(BED_SHEET_KEY);
     }
+  }
+  for (const kind of SPAWNER_MOB_KINDS) {
+    const descriptor = MOB_MODEL_DESCRIPTORS[kind];
+    paths.add(descriptor.texturePath);
+    for (const overlay of descriptor.overlayTexturePaths ?? []) paths.add(overlay);
+  }
+  return [...paths];
+}
+
+export function spawnerPreviewMobTexturePaths(): string[] {
+  const paths = new Set<string>();
+  for (const kind of SPAWNER_MOB_KINDS) {
+    const descriptor = MOB_MODEL_DESCRIPTORS[kind];
+    paths.add(descriptor.texturePath);
+    for (const overlay of descriptor.overlayTexturePaths ?? []) paths.add(overlay);
   }
   return [...paths];
 }
@@ -126,6 +156,11 @@ export class ItemVisualFactory {
   private readonly chestEntityMaterials = new Map<string, THREE.MeshBasicMaterial>();
   private readonly fallbackTexture: THREE.Texture;
   private readonly atlas?: AtlasSource;
+  private readonly spawnerVisuals = new VoxelVisualFactory();
+  private spawnerBaseGeometry?: THREE.BufferGeometry;
+  private spawnerMetalGeometry?: THREE.BufferGeometry;
+  private spawnerTopGeometry?: THREE.BufferGeometry;
+  private readonly spawnerMaterials = new Map<string, THREE.MeshBasicMaterial>();
   private disposed = false;
 
   constructor(options: ItemVisualFactoryOptions = {}) {
@@ -144,6 +179,7 @@ export class ItemVisualFactory {
     await Promise.all([
       ...[...paths].map((path) => this.loadGeneratedAsset(path)),
       ...specialPreviewEntityTexturePaths().map((path) => this.ensureDecodedTexture(path)),
+      this.spawnerVisuals.preload(spawnerPreviewMobTexturePaths()),
     ]);
   }
 
@@ -167,14 +203,18 @@ export class ItemVisualFactory {
       root.add(mesh);
     } else if (meshKind === 'special_model' && definition.kind === 'block') {
       const block = getBlockDefinition(definition.blockId);
-      const mesh = block.renderShape === 'chest'
-        ? new THREE.Mesh(this.specialHeldGeometry(definition.id), this.chestMaterial(chestTextureKeyForBlock(block.id)))
-        : block.renderShape === 'bed'
-          ? new THREE.Mesh(this.specialHeldGeometry(definition.id), this.chestMaterial(BED_SHEET_KEY))
-          : new THREE.Mesh(this.specialHeldGeometry(definition.id), this.blockMaterial(block));
-      mesh.name = `${root.name}:special`;
-      bindEntityLightReceiver(mesh);
-      root.add(mesh);
+      if (block.renderShape === 'mob_spawner') {
+        root.add(this.spawnerHeldModel(definition.id));
+      } else {
+        const mesh = block.renderShape === 'chest'
+          ? new THREE.Mesh(this.specialHeldGeometry(definition.id), this.chestMaterial(chestTextureKeyForBlock(block.id)))
+          : block.renderShape === 'bed'
+            ? new THREE.Mesh(this.specialHeldGeometry(definition.id), this.chestMaterial(BED_SHEET_KEY))
+            : new THREE.Mesh(this.specialHeldGeometry(definition.id), this.blockMaterial(block));
+        mesh.name = `${root.name}:special`;
+        bindEntityLightReceiver(mesh);
+        root.add(mesh);
+      }
     } else if (definition.kind === 'block') {
       const block = getBlockDefinition(definition.blockId);
       const mesh = new THREE.Mesh(this.blockGeometry(block), this.blockMaterial(block));
@@ -273,7 +313,65 @@ export class ItemVisualFactory {
     this.specialHeldGeometries.clear();
     for (const material of this.chestEntityMaterials.values()) material.dispose();
     this.chestEntityMaterials.clear();
+    this.spawnerBaseGeometry?.dispose();
+    this.spawnerMetalGeometry?.dispose();
+    this.spawnerTopGeometry?.dispose();
+    for (const material of this.spawnerMaterials.values()) {
+      material.map?.dispose();
+      material.dispose();
+    }
+    this.spawnerMaterials.clear();
+    this.spawnerVisuals.dispose();
     this.disposed = true;
+  }
+
+  private spawnerHeldModel(itemId: string): THREE.Group {
+    const group = new THREE.Group();
+    group.name = `item-model:${itemId}:spawner`;
+    if (!this.spawnerBaseGeometry) {
+      this.spawnerBaseGeometry = mergeSpawnerGeometries(MOB_SPAWNER_CUBOIDS.filter((part) => part.texture === 'base'));
+      this.spawnerMetalGeometry = mergeSpawnerGeometries(MOB_SPAWNER_CUBOIDS.filter((part) => part.texture === 'metal'));
+      this.spawnerTopGeometry = mergeSpawnerGeometries(MOB_SPAWNER_CUBOIDS.filter((part) => part.texture === 'top'));
+    }
+    const base = new THREE.Mesh(this.spawnerBaseGeometry, this.spawnerMaterial('block/mob_spawner_base'));
+    const metal = new THREE.Mesh(this.spawnerMetalGeometry!, this.spawnerMaterial('block/mob_spawner_metal'));
+    const top = new THREE.Mesh(this.spawnerTopGeometry!, this.spawnerMaterial('block/mob_spawner_top'));
+    bindEntityLightReceiver(base);
+    bindEntityLightReceiver(metal);
+    bindEntityLightReceiver(top);
+    group.add(base, metal, top);
+    group.position.y = -0.5;
+    const item = getItemDefinition(itemId);
+    if (item.kind === 'block') {
+      const kind = spawnerMobKindForBlock(item.blockId);
+      if (kind) {
+        const model = createMobModel(this.spawnerVisuals, kind);
+        const root = model.root as unknown as THREE.Object3D;
+        fitSpawnerPreview(root, SPAWNER_HELD_PREVIEW_MAX_HEIGHT, SPAWNER_HELD_PREVIEW_MAX_WIDTH);
+        root.rotation.y = Math.PI * 0.22;
+        group.add(root);
+      }
+    }
+    return group;
+  }
+
+  private spawnerMaterial(textureKey: string): THREE.MeshBasicMaterial {
+    const existing = this.spawnerMaterials.get(textureKey);
+    if (existing) return existing;
+    const decoded = this.itemTextures.get(textureKey);
+    const texture = decoded ?? (typeof document === 'undefined'
+      ? new THREE.Texture()
+      : new THREE.TextureLoader().load(TextureAtlas.url(textureKey)));
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.magFilter = THREE.NearestFilter;
+    texture.minFilter = THREE.NearestFilter;
+    const material = createEntityMaterial({
+      map: texture,
+      transparent: textureKey.endsWith('_top'),
+      alphaTest: textureKey.endsWith('_top') ? 0.42 : 0,
+    });
+    this.spawnerMaterials.set(textureKey, material);
+    return material;
   }
 
   private specialHeldGeometry(itemId: string): THREE.BufferGeometry {

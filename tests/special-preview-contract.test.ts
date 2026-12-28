@@ -44,6 +44,8 @@ describe('generic special preview contract', () => {
     expect(specialPreviewEntityTexturePaths()).toContain(PORTAL_CHEST_TEXTURE_KEY);
     expect(specialPreviewEntityTexturePaths()).toContain(EVENT_CHEST_TEXTURE_KEY);
     expect(specialPreviewEntityTexturePaths()).toContain(BED_SHEET_KEY);
+    expect(specialPreviewEntityTexturePaths()).toContain('block/mob_spawner_metal');
+    expect(specialPreviewEntityTexturePaths()).toContain('entity/zombie');
     expect(CHEST_TEXTURE_KEY).toBe('entity/chest/normal');
     expect(PORTAL_CHEST_TEXTURE_KEY).toBe('entity/chest/portal');
     expect(EVENT_CHEST_TEXTURE_KEY).toBe('entity/chest/event');

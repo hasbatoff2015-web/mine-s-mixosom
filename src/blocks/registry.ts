@@ -18,6 +18,7 @@ import { BLOCK_FAMILIES } from './blockFamilies';
 import { inferBlockSoundGroup } from './soundGroups';
 import { GRAVEL_FLINT_CHANCE, LEAF_SAPLING_CHANCE } from './dropTables';
 import { requiredDisplayName } from '../i18n';
+import { SPAWNER_BINDINGS } from '../spawners/spawnerRegistry';
 
 interface BlockOptions {
   category?: BlockCategory;
@@ -90,6 +91,27 @@ function block(id: BlockId, key: string, options: BlockOptions = {}): BlockDefin
     ...(options.pressurePlateTrigger === undefined ? {} : { pressurePlateTrigger: options.pressurePlateTrigger }),
     ...(soundGroup === undefined ? {} : { soundGroup }),
   });
+}
+
+function spawnerBlocks(): BlockDefinition[] {
+  return SPAWNER_BINDINGS.map((binding) => block(binding.blockId, binding.blockKey, {
+    category: 'utility',
+    hardness: 5,
+    solid: true,
+    opaque: false,
+    occludesFaces: false,
+    renderLayer: 'cutout',
+    renderShape: 'mob_spawner',
+    tool: 'pickaxe',
+    tier: 'wood',
+    drop: { item: binding.itemId, count: 1, requiresCorrectTool: true },
+    textures: {
+      top: 'block/mob_spawner_top',
+      bottom: 'block/mob_spawner_base',
+      side: 'block/mob_spawner_metal',
+    },
+    soundGroup: 'stone',
+  }));
 }
 
 const stone = (
@@ -580,6 +602,7 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
     category: 'terrain', hardness: 2, tool: 'pickaxe', tier: 'wood',
     drop: { item: 'gilded_nether_brick', count: 1, requiresCorrectTool: true },
   }),
+  ...spawnerBlocks(),
   block(BlockId.EnchantingTable, 'enchanting_table', {
     category: 'utility', hardness: 5, tool: 'pickaxe', tier: 'wood',
     renderShape: 'enchanting_table',
