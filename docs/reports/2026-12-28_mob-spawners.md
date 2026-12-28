@@ -12,7 +12,7 @@
 
 - Актуальный `origin/main`: `ffbf0c9bf8906b11c8b79ca87b012d54f484db14`.
 - Feature branch: `cursor/mob-spawners-dc20`, создана от этого `main`.
-- HEAD: `90935850afaf962a12ee713e7a80961e5b7267ba`.
+- Feature commit: `90935850afaf962a12ee713e7a80961e5b7267ba`. Текущий HEAD ветки — tip `cursor/mob-spawners-dc20`.
 - Открытые PR, которые могут пересечься при будущем merge: #175 (`feature/autoclicker-auto-enforcement`), #171 (клиентский рендер) и #168 (специальные модели). Их незамерженные изменения в эту ветку не переносились.
 - Merge в `main` и deploy не выполнялись. PROD и DEV не менялись.
 
