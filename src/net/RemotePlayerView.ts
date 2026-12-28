@@ -148,9 +148,7 @@ export class RemotePlayerView {
   private seated = false;
   private readonly whOutline: THREE.LineSegments[] = [];
   private readonly whOutlineGeometries: THREE.EdgesGeometry[] = [];
-  private readonly whOutlineMaterial = new THREE.LineBasicMaterial({
-    color: 0xfff49a, depthTest: false, depthWrite: false, transparent: true, opacity: 0.95,
-  });
+  private whOutlineMaterial?: THREE.LineBasicMaterial;
   private whMarked = false;
   /** -1 = living. Accumulates only after the dead edge so snapshots cannot restart the pose. */
   private deathSeconds = -1;
@@ -258,10 +256,13 @@ export class RemotePlayerView {
     for (const geometry of this.whOutlineGeometries) geometry.dispose();
     this.whOutline.length = 0;
     this.whOutlineGeometries.length = 0;
+    const material = this.whOutlineMaterial ??= new THREE.LineBasicMaterial({
+      color: 0xfff49a, depthTest: false, depthWrite: false, transparent: true, opacity: 0.95,
+    });
     this.visual.root.traverse((part) => {
       if (!(part instanceof THREE.Mesh) || !part.name.startsWith('player:') || !part.name.endsWith(':base')) return;
       const geometry = new THREE.EdgesGeometry(part.geometry, 30);
-      const lines = new THREE.LineSegments(geometry, this.whOutlineMaterial);
+      const lines = new THREE.LineSegments(geometry, material);
       lines.position.copy(part.position);
       lines.rotation.copy(part.rotation);
       lines.scale.copy(part.scale).multiplyScalar(1.035);
@@ -605,7 +606,7 @@ export class RemotePlayerView {
     this.nameplate.dispose();
     for (const line of this.whOutline) line.removeFromParent();
     for (const geometry of this.whOutlineGeometries) geometry.dispose();
-    this.whOutlineMaterial.dispose();
+    this.whOutlineMaterial?.dispose();
     this.options.batches?.removePlayer(this.visual);
     this.visual.dispose();
     this.group.removeFromParent();

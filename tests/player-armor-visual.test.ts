@@ -315,7 +315,8 @@ describe('PlayerArmorVisual slot visibility', () => {
   it('keeps meshes stable while equip, unequip, full, and mixed sets change materials', () => {
     const fixture = createVisual();
     const visual = fixture.visual;
-    const helmet = visual.armor.meshes('head')[0]!.base;
+    expect(visual.armor.meshes('head')).toHaveLength(0);
+    expect(visual.root.getObjectByName('player-armor:head:head:shell-base')).toBeUndefined();
     const mixed: PlayerEquipmentState = {
       head: 'ruby_helmet',
       chest: 'titanium_chestplate',
@@ -323,7 +324,8 @@ describe('PlayerArmorVisual slot visibility', () => {
       feet: 'titanium_boots',
     };
     visual.setArmor(mixed);
-    expect(visual.armor.meshes('head')[0]!.base).toBe(helmet);
+    const helmet = visual.armor.meshes('head')[0]!.base;
+    expect(helmet.parent).toBe(visual.rig.head);
     expect(materialName(helmet)).toContain(':ruby:base');
     expect(materialName(visual.armor.meshes('chest')[0]!.base)).toContain(':titanium:base');
     expect(materialName(visual.armor.meshes('legs')[0]!.base)).toContain(':ruby:base');

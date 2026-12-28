@@ -60,6 +60,10 @@ export class EntityBatches {
     this.remove(visual.rig.heldItem);
     this.remove(visual.rig.offhandItem);
     this.remove(visual.root);
+    if (!this.players.size) {
+      this.skins?.dispose();
+      this.skins = undefined;
+    }
   }
 
   // Re-index on equipment/model changes, never on a pose change. Use only

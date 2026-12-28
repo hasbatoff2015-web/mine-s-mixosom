@@ -56,6 +56,7 @@ export class SkinArray {
   dispose(): void {
     for (const map of this.layers.keys()) map.removeEventListener('dispose', this.release);
     this.layers.clear();
+    if (this.context) this.context.canvas.width = this.context.canvas.height = 0;
     this.texture.dispose();
   }
 
