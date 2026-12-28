@@ -1,3 +1,4 @@
+import { watchGameFrames } from '../dev/FrameWatch';
 import { randomUuid } from './randomUuid';
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
 import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, spatialPlayerFeedbackAllowed, type CombatFeedbackDecision } from '../net/combatFeedback';
@@ -757,6 +758,7 @@ export function pickAim(session: GameSession, aim: LocalAim) {
 }
 
 export class Game {
+  declare private stopFrameWatch?: () => void;
   declare private crowdBench?: import('../dev/CrowdBench').CrowdBench;
   private polishQaDispose?: () => void;
   private audioDebug?: HTMLPreElement;
@@ -1076,6 +1078,9 @@ export class Game {
     this.ui.showLoading('Загружаем текстуры и сохранения…');
     this.resize();
     this.frameHandle = requestAnimationFrame((time) => this.frame(time));
+    if (import.meta.env.DEV || import.meta.env.MODE === 'crowd-dev') {
+      this.stopFrameWatch = watchGameFrames(() => this.frameHandle, () => this.lifecycle.state);
+    }
     await Promise.all([
       this.worldStore.initialize().catch((error) => console.warn('IndexedDB unavailable, saves remain in memory.', error)),
       this.yandex.initialize(
@@ -1143,6 +1148,7 @@ export class Game {
   }
 
   dispose(): void {
+    if (import.meta.env.DEV || import.meta.env.MODE === 'crowd-dev') this.stopFrameWatch?.();
     cancelAnimationFrame(this.frameHandle);
     this.unbindInterfaceResize();
     this.input.dispose();
