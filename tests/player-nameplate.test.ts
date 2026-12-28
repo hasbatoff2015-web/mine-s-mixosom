@@ -396,7 +396,7 @@ describe('remote player chat bubble', () => {
     dispose();
   });
 
-  it('hides with invisibility and the nameplate distance fade, and clears on reset', () => {
+  it('retains the independent chat fade, respects privacy and clears on reset', () => {
     const { view, dispose } = makeView();
     const camera = new THREE.PerspectiveCamera();
     view.group.position.set(0, 0, 0);
@@ -409,9 +409,9 @@ describe('remote player chat bubble', () => {
 
     camera.position.set(0, bubbleY, 40);
     view.updateNameplate(camera, 100);
-    expect((view.chatBubble.sprite.material as THREE.SpriteMaterial).opacity).toBeCloseTo(nameplateOpacity(40));
+    expect((view.chatBubble.sprite.material as THREE.SpriteMaterial).opacity).toBeCloseTo(0.5);
 
-    camera.position.set(0, bubbleY, NAMEPLATE_MAX_DISTANCE + 8);
+    camera.position.set(0, bubbleY, 48);
     view.updateNameplate(camera, 100);
     expect(view.chatBubble.sprite.visible).toBe(false);
 
@@ -499,4 +499,23 @@ it('shares mip-safe glyphs across players and HP changes until the last departur
     if (prior === undefined) Reflect.deleteProperty(globalThis, 'document');
     else globalThis.document = prior;
   }
+});
+
+it('fades only identity from 15 to 20 blocks and shows new data on the first frame back', () => {
+  const plate = new PlayerNameplate('Иван');
+  const camera = new THREE.PerspectiveCamera();
+  for (const [distance, opacity] of [[0, 1], [15, 1], [17.5, 0.5], [19.99, 0.002], [20, 0], [24, 0]] as const) {
+    camera.position.set(0, plate.sprite.position.y, distance);
+    plate.update(camera);
+    expect(plate.sprite.visible).toBe(opacity > 0);
+    expect(plate.sprite.material.opacity).toBeCloseTo(opacity, 4);
+  }
+  plate.setIdentity('Новый', 4, { prefix: '[VIP]' });
+  plate.setStatus(AFK_LABEL);
+  camera.position.set(0, plate.sprite.position.y, 18);
+  plate.update(camera);
+  expect(plate.sprite.material.opacity).toBeCloseTo(0.4);
+  expect(plate.lines).toEqual(['[VIP] Новый', '❤ 4']);
+  expect(plate.status).toBe(AFK_LABEL);
+  plate.dispose();
 });

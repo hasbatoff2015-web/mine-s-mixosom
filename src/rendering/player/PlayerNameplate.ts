@@ -14,8 +14,8 @@ export const NAMEPLATE_HELMET_CLEARANCE = 0.08;
 export const NAMEPLATE_HEAD_CENTER_Y = 28 * PLAYER_MODEL_PIXEL;
 export const NAMEPLATE_HEAVY_HELMET_TOP =
   NAMEPLATE_HEAD_CENTER_Y + (4.93 + 0.24) * PLAYER_MODEL_PIXEL;
-export const NAMEPLATE_MAX_DISTANCE = 48;
-export const NAMEPLATE_FADE_START = 32;
+export const NAMEPLATE_MAX_DISTANCE = 20;
+export const NAMEPLATE_FADE_START = 15;
 /** World-space size is 2× the original 1.05×0.42 plate. */
 export const NAMEPLATE_SIZE_SCALE = 2;
 export const NAMEPLATE_WIDTH = 1.05 * NAMEPLATE_SIZE_SCALE;
@@ -288,15 +288,23 @@ export class PlayerNameplate {
   }
 
   update(camera: THREE.Camera): void {
-    this.sprite.getWorldPosition(this.tmp);
-    const dx = this.tmp.x - camera.position.x;
-    const dy = this.tmp.y - camera.position.y;
-    const dz = this.tmp.z - camera.position.z;
-    const distance = Math.hypot(dx, dy, dz);
-    const opacity = this.invisible ? 0 : nameplateOpacity(distance);
-    this.sprite.visible = opacity > 0.02;
-    this.label.material.opacity = opacity;
-    if (this.sprite.visible && (this.dirty || this.label.stale)) this.paint();
+    const distanceSq = this.invisible ? Infinity :
+      this.sprite.getWorldPosition(this.tmp).distanceToSquared(camera.position);
+    if (distanceSq >= NAMEPLATE_MAX_DISTANCE * NAMEPLATE_MAX_DISTANCE) {
+      this.sprite.visible = false;
+      this.label.material.opacity = 0;
+      // Do not keep a potentially large shaped-text canvas while out of range.
+      // Shared glyphs and small quads can be reused on the very next frame.
+      if (this.label.material.map instanceof THREE.CanvasTexture) {
+        this.label.clear();
+        this.dirty = true;
+      }
+      return;
+    }
+    const distance = Math.sqrt(distanceSq);
+    this.sprite.visible = true;
+    this.label.material.opacity = nameplateOpacity(distance);
+    if (this.dirty || this.label.stale) this.paint();
     const scale = nameplateDistanceScale(distance);
     this.sprite.scale.set(this.worldWidth * scale, NAMEPLATE_HEIGHT * scale, 1);
   }

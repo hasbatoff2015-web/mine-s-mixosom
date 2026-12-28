@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { HOLOGRAM_BACKGROUND_OPACITY } from '../../../shared/hologramStyle';
 import { loadHologramCanvasFonts } from '../hologramTextCanvas';
 import { PlayerText } from './PlayerText';
-import { nameplateOpacity } from './PlayerNameplate';
 import {
   PLAYER_CHAT_BUBBLE_COLOR,
   PLAYER_CHAT_BUBBLE_FONT_PX,
@@ -11,6 +10,7 @@ import {
   PLAYER_CHAT_BUBBLE_STROKE_WIDTH,
   PlayerChatBubbleState,
   playerChatBubbleLayout,
+  playerChatBubbleOpacity,
 } from './playerChatBubbleLayout';
 
 /**
@@ -91,7 +91,7 @@ export class PlayerChatBubble {
       this.tmp.y - camera.position.y,
       this.tmp.z - camera.position.z,
     );
-    const opacity = nameplateOpacity(distance);
+    const opacity = playerChatBubbleOpacity(distance);
     this.sprite.visible = opacity > 0.02;
     this.label.material.opacity = opacity;
     if (!this.sprite.visible) return;
