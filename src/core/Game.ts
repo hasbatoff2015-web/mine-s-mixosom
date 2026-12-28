@@ -5056,13 +5056,9 @@ export class Game {
       void import('../dev/CrowdBench').then(({ CrowdBench }) => {
         if (this.session !== session || this.crowdBench) return;
         this.crowdBench = new CrowdBench({
-          scene: this.scene, camera: this.camera, batches: session.entityHost.batches,
+          renderer: this.renderer, scene: this.scene, camera: this.camera, batches: session.entityHost.batches,
           origin: () => session.player.position, world: () => session.world,
           visual: appearance => this.remoteVisual(appearance),
-          stats: () => {
-            const { triangles, calls } = this.renderer.info.render;
-            return `${this.fps} FPS · ${this.frameTimings.snapshot().averageMs.toFixed(1)} ms · ${calls} calls · ${triangles} △`;
-          },
         });
       });
     }
