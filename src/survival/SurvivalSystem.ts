@@ -1,3 +1,4 @@
+import { randomUuid } from '../core/randomUuid';
 import { armorHasFireproofing, protectionDamageMultiplier } from '../enchanting/effects';
 import { BlockId } from '../blocks';
 import { FIRE_ARROW_IGNITE_TICKS } from '../combat/fireArrow';
@@ -349,7 +350,7 @@ export class SurvivalSystem {
     const killed = this.health <= 0;
     if (killed) {
       this.dead = true;
-      if (!this.deathEventId) this.deathEventId = globalThis.crypto.randomUUID();
+      if (!this.deathEventId) this.deathEventId = randomUuid();
     }
     const result: DamageResult = {
       source,
@@ -567,7 +568,7 @@ export class SurvivalSystem {
     this.deathEventId = typeof state.deathEventId === 'string' && state.deathEventId.length > 0
       ? state.deathEventId
       : undefined;
-    if (this.dead && !this.deathEventId) this.deathEventId = globalThis.crypto.randomUUID();
+    if (this.dead && !this.deathEventId) this.deathEventId = randomUuid();
     this.enforceLifeInvariant();
   }
 

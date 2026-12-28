@@ -1,3 +1,4 @@
+import { randomUuid } from './randomUuid';
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
 import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, spatialPlayerFeedbackAllowed, type CombatFeedbackDecision } from '../net/combatFeedback';
 import { planarLocalMotion } from '../rendering/player/locomotionPose';
@@ -3419,7 +3420,7 @@ export class Game {
       this.openGameplayModal();
     }
     this.ui.openAuction(message, {
-      send: (action) => session.online?.client.send({ ...action, clientRequestId: globalThis.crypto.randomUUID() }),
+      send: (action) => session.online?.client.send({ ...action, clientRequestId: randomUuid() }),
       close: () => this.closeAuctionAndResumeLook(true),
     });
   }
@@ -3460,7 +3461,7 @@ export class Game {
       this.openGameplayModal();
     }
     this.ui.openClan(message, {
-      send: (action) => session.online?.client.send({ ...action, clientRequestId: globalThis.crypto.randomUUID() }),
+      send: (action) => session.online?.client.send({ ...action, clientRequestId: randomUuid() }),
       close: () => this.closeClanAndResumeLook(true),
     });
   }
@@ -3516,7 +3517,7 @@ export class Game {
       this.openGameplayModal();
     }
     this.ui.openTrade(message, {
-      send: (action) => session.online?.client.send({ ...action, clientRequestId: globalThis.crypto.randomUUID() }),
+      send: (action) => session.online?.client.send({ ...action, clientRequestId: randomUuid() }),
       close: () => this.closeTradeAndResumeLook(true),
     });
   }
@@ -3582,7 +3583,7 @@ export class Game {
       this.openGameplayModal();
     }
     this.ui.openBuyer(message, {
-      send: (action) => session.online?.client.send({ ...action, clientRequestId: globalThis.crypto.randomUUID() }),
+      send: (action) => session.online?.client.send({ ...action, clientRequestId: randomUuid() }),
       close: () => this.closeBuyerAndResumeLook(true),
     });
   }
@@ -7616,7 +7617,7 @@ export class Game {
         type: 'chat',
         text: trimmed,
         channel,
-        clientRequestId: globalThis.crypto.randomUUID(),
+        clientRequestId: randomUuid(),
       });
       return;
     }
@@ -9007,7 +9008,7 @@ export class Game {
     if (this.ui.isRewardedToolOfferVisible()) return;
     const selector = this.skinSelector;
     if (!selector || selector.preview.skinId !== skinId) return;
-    const requestId = crypto.randomUUID();
+    const requestId = randomUuid();
     const rewarded = new RewardedSession(requestId, 'skin', skinId);
     this.rewardedSession = rewarded;
     this.adOpen = true;

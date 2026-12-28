@@ -1,3 +1,4 @@
+import { randomUuid } from '../core/randomUuid';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import { embedArrow, arrowSupportIntact, releaseEmbeddedArrow, type EmbeddedArrowState } from '../combat/ArrowPhysics';
 import { BlockId, getBlockDefinition } from '../blocks';
@@ -875,7 +876,7 @@ export class MobManager {
     }
     mob.economyInstanceId = isEconomyInstanceId(spawnOptions.economyInstanceId)
       ? spawnOptions.economyInstanceId
-      : globalThis.crypto.randomUUID();
+      : randomUuid();
     if (kind === 'mega_zombie') {
       mob.boss = createMegaZombieRuntime(spawnOptions.bossArena ?? null, spawnOptions.bossSpawn ?? null);
       if (mob.boss.arena) {

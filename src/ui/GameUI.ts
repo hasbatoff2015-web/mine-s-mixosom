@@ -1,3 +1,4 @@
+import { randomUuid } from '../core/randomUuid';
 import { craftOnceByRecipeId, CRAFTING_RECIPES, canCraftOnce, craftCatalogEntries, craftIngredientLines, furnaceBurnRatio, furnaceCookRatio, CRAFT_INVENTORY_FULL_MESSAGE, CRAFT_UNCRAFTABLE_HINT } from '../crafting';
 import {
   Inventory,
@@ -5832,7 +5833,7 @@ export class GameUI {
           ${(treasury?.shortfall ?? 0) > 0 ? `<span>Не хватает: ${treasury?.shortfall} МК</span>` : ''}</div>
         ${clanTipButtonHtml(upkeepTip)}
       </div>
-      ${treasury?.canRestore ? `<button type="button" class="mc-ah-btn" data-clan-action="confirm_restore" data-clan-request-id="${crypto.randomUUID()}" ${clanTipAttr(`Восстановление: ${treasury.restorationFee} МК`)}>Восстановить · ${treasury.restorationFee}</button>` : ''}
+      ${treasury?.canRestore ? `<button type="button" class="mc-ah-btn" data-clan-action="confirm_restore" data-clan-request-id="${randomUuid()}" ${clanTipAttr(`Восстановление: ${treasury.restorationFee} МК`)}>Восстановить · ${treasury.restorationFee}</button>` : ''}
       </section>
       <section class="mc-clan-block">
       <div class="mc-clan-block-head">${CLAN_COIN_HTML}Пополнение</div>
@@ -6094,7 +6095,7 @@ export class GameUI {
       }
       const banner = target.closest<HTMLElement>('[data-clan-banner]');
       if (banner?.dataset.clanBanner) {
-        actions.send({ type: 'clan_action', action: 'select_banner', bannerDesignId: banner.dataset.clanBanner, clientRequestId: crypto.randomUUID() });
+        actions.send({ type: 'clan_action', action: 'select_banner', bannerDesignId: banner.dataset.clanBanner, clientRequestId: randomUuid() });
         return;
       }
       const rankingSort = target.closest<HTMLElement>('[data-clan-ranking-sort]');
@@ -6149,7 +6150,7 @@ export class GameUI {
         ...(current.selected?.requestId ? { requestId: current.selected.requestId } : {}),
         ...(kind === 'invite_by_name' && inviteName !== undefined ? { name: inviteName } : {}),
         ...(kind === 'send_announcement' && announceText !== undefined ? { text: announceText } : {}),
-        ...(kind === 'deposit_treasury' || kind === 'confirm_restore' ? { clientRequestId: crypto.randomUUID() } : {}),
+        ...(kind === 'deposit_treasury' || kind === 'confirm_restore' ? { clientRequestId: randomUuid() } : {}),
         ...(kind === 'deposit_treasury' && Number.isFinite(depositAmount) ? { amount: Math.floor(depositAmount) } : {}),
       });
     });
