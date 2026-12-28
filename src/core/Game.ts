@@ -180,6 +180,7 @@ import {
 } from '../inventory';
 import { FarmingSystem, farmingDropsForBlock } from '../farming';
 import { MobSpawnerSystem } from '../spawners';
+import { seededRandomFn } from '../gameplay/random';
 import { enchantmentFlowerDrops } from '../world/enchantmentFlower';
 import { ItemId, getItemDefinition, losesDurabilityWhenBreakingBlocks, shouldOpenBookOnUse, tryGetItemDefinition, writeBookInSlot } from '../items';
 import { megaZombieHealthBarVisible } from '../entities/megaZombie';
@@ -4259,7 +4260,7 @@ export class Game {
     });
     if (world.kind === 'nether') mobs.setSpawnProfile('nether');
     if (spatial?.mobs) mobs.restore(spatial.mobs as SerializedMob[]);
-    const spawners = new MobSpawnerSystem(world, mobs, { random: this.simRandom });
+    const spawners = new MobSpawnerSystem(world, mobs, { random: seededRandomFn(`spawner:${world.seed}`) });
     const combat = new CombatSystem({
       heldItemId: inventory.getSlot(selectedSlot)?.itemId,
       offhandItemId: inventory.offhand?.itemId,

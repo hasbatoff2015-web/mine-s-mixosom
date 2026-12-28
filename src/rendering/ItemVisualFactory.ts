@@ -367,8 +367,7 @@ export class ItemVisualFactory {
     texture.minFilter = THREE.NearestFilter;
     const material = createEntityMaterial({
       map: texture,
-      transparent: textureKey.endsWith('_top'),
-      alphaTest: textureKey.endsWith('_top') ? 0.42 : 0,
+      transparent: false,
     });
     this.spawnerMaterials.set(textureKey, material);
     return material;

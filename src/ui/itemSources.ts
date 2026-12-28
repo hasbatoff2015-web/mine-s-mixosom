@@ -67,6 +67,17 @@ const sources: Record<string, string> = {
   potion_invisibility: seller + ' ' + loot,
   potion_regeneration: seller + ' ' + loot,
   potion_repair: seller + ' Также в сундуке события.',
+  zombie_spawner: 'Редко выпадает из мертвецов. ' + creative,
+  skeleton_spawner: 'Редко выпадает из костяных лучников. ' + creative,
+  nether_skeleton_spawner: 'Редко выпадает из стражей Пекла. ' + creative,
+  creeper_spawner: 'Редко выпадает из хрустальных детонаторов. ' + creative,
+  spider_spawner: 'Редко выпадает из ночных пауков. ' + creative,
+  cow_spawner: 'Редко выпадает из коров. ' + creative,
+  pig_spawner: 'Редко выпадает из кабанов. ' + creative,
+  chicken_spawner: 'Редко выпадает из кур. ' + creative,
+  sheep_spawner: 'Редко выпадает из овец. ' + creative,
+  wolf_spawner: 'Редко выпадает из собак. ' + creative,
+  cat_spawner: 'Редко выпадает из кошек. ' + creative,
 };
 
 for (const wood of ['oak', 'birch', 'spruce']) {

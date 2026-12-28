@@ -62,6 +62,7 @@ import {
   performUseHeld,
   placeBlockAt,
   rollBrokenBlockDrops,
+  seededRandomFn,
   systemRandomFn,
   tickGameplayKernel,
   type UseSimulationContext,
@@ -424,7 +425,7 @@ export class ServerGameplay {
       onTntPrimed: ({ position: p }) => this.emitWorldSound('tnt.prime', p.x, p.y + 0.5, p.z),
     });
     this.farming = new FarmingSystem(world, { random: this.random });
-    this.spawners = new MobSpawnerSystem(world, this.mobs, { random: this.random });
+    this.spawners = new MobSpawnerSystem(world, this.mobs, { random: seededRandomFn(`spawner:${world.seed}`) });
   }
 
   consumeBlockChanges(): Array<{ x: number; y: number; z: number; blockId: number; state?: BlockRenderState }> {

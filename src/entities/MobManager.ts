@@ -785,10 +785,10 @@ export class MobManager {
   }
 
   /** Shared spawn-space test used by natural spawning and placed spawners. */
-  canSpawnAt(kind: MobKind, position: Readonly<Vec3>): boolean {
+  canSpawnAt(kind: MobKind, position: Readonly<Vec3>, reason: 'natural' | 'spawner' = 'natural'): boolean {
     const definition = getMobDefinition(kind);
     if (!isInsidePlayableBlock(Math.floor(position.x), Math.floor(position.z))) return false;
-    return this.spawnPositionIsValid(position, definition, definition.disposition, kind);
+    return this.spawnPositionIsValid(position, definition, definition.disposition, kind, reason);
   }
 
   hasSpawnRoom(kind: MobKind): boolean {
@@ -2703,6 +2703,7 @@ export class MobManager {
     definition: MobDefinition,
     disposition: MobDisposition,
     kind?: MobKind,
+    reason: 'natural' | 'spawner' = 'natural',
   ): boolean {
     if (!isSpaceClear(this.world, position, definition)) return false;
     if (this.bodyTouchesLiquid(position.x, position.y, position.z, definition.height)) return false;
@@ -2713,7 +2714,7 @@ export class MobManager {
     );
     const belowDefinition = getBlockDefinition(below);
     if (!belowDefinition.solid || belowDefinition.liquid) return false;
-    if (disposition === 'passive') {
+    if (reason === 'natural' && disposition === 'passive') {
       if (kind === 'wolf') {
         if (below !== BlockId.GrassBlock && below !== BlockId.SnowBlock) return false;
       } else if (below !== BlockId.GrassBlock) return false;

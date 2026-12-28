@@ -7,7 +7,10 @@ import {
   SPAWNER_MAX_NEARBY,
   SPAWNER_MIN_DELAY_TICKS,
   SPAWNER_SPAWN_COUNT,
+  SPAWNER_SPAWN_RANGE,
   SPAWNER_TICK_BUDGET,
+  spawnerAttemptPosition,
+  SPAWNER_MOB_KINDS,
 } from '../src/spawners';
 import { Chunk } from '../src/world/Chunk';
 import { VoxelWorld } from '../src/world/World';
@@ -16,9 +19,20 @@ import { selectionBoxesForBlock } from '../src/rendering/specialBlockGeometry';
 import { blockCollisionBoxes } from '../src/world/collision';
 import { MOB_SPAWNER_CUBOIDS } from '../src/rendering/mobSpawnerGeometry';
 import { floorDiv, CHUNK_SIZE } from '../src/core/constants';
+import { Vec3 } from '../src/math/vec3';
 
 function always(value: number): () => number {
   return () => value;
+}
+
+/** First value seeds the delay; later triples land beside the cage on stone. */
+function spawnBeside(): () => number {
+  let index = 0;
+  return () => {
+    index += 1;
+    if (index === 1) return 0;
+    return (index - 2) % 3 === 1 ? 0.5 : 0.75;
+  };
 }
 
 function makeWorld(name: string): VoxelWorld {
@@ -66,14 +80,14 @@ describe('mob spawner simulation', () => {
   it('activates inside 16 blocks and stays idle outside that radius', () => {
     const world = makeWorld('spawner-range');
     placeSpawner(world);
-    const { mobs, spawners } = makeSystem(world, always(0.99));
+    const { mobs, spawners } = makeSystem(world, spawnBeside());
     const near = { x: 8.5, y: 41, z: 8.5 };
     expect(tickUntilSpawn(spawners, near)).toBeGreaterThan(0);
     expect(mobs.countByKind('zombie')).toBeGreaterThan(0);
 
     const farWorld = makeWorld('spawner-far');
     placeSpawner(farWorld);
-    const far = makeSystem(farWorld, always(0.99));
+    const far = makeSystem(farWorld, spawnBeside());
     expect(tickUntilSpawn(far.spawners, { x: 8.5 + 17, y: 41, z: 8.5 })).toBe(0);
     expect(far.mobs.count).toBe(0);
     spawners.dispose();
@@ -85,7 +99,7 @@ describe('mob spawner simulation', () => {
   it('ignores spectators, accepts creative, and does not multiply work for extra players', () => {
     const world = makeWorld('spawner-modes');
     placeSpawner(world);
-    const { mobs, spawners } = makeSystem(world, always(0.99));
+    const { mobs, spawners } = makeSystem(world, spawnBeside());
     expect(tickUntilSpawn(spawners, { x: 8.5, y: 41, z: 8.5, spectator: true })).toBe(0);
     const delay = spawners.visualState(8, 41, 8)?.delayTicks;
     spawners.tick([{ x: 8.5, y: 41, z: 8.5, spectator: true }]);
@@ -93,19 +107,20 @@ describe('mob spawner simulation', () => {
 
     const creativeWorld = makeWorld('spawner-creative');
     placeSpawner(creativeWorld);
-    const creative = makeSystem(creativeWorld, always(0.99));
+    const creative = makeSystem(creativeWorld, spawnBeside());
     expect(tickUntilSpawn(creative.spawners, { x: 8.5, y: 41, z: 8.5 })).toBeGreaterThan(0);
 
     const multiWorld = makeWorld('spawner-multi');
     placeSpawner(multiWorld);
-    const multi = makeSystem(multiWorld, always(0.99));
+    const multi = makeSystem(multiWorld, spawnBeside());
     for (let i = 0; i < SPAWNER_MAX_DELAY_TICKS + 8; i += 1) {
       multi.spawners.tick([
         { x: 8.5, y: 41, z: 8.5 },
         { x: 9.5, y: 41, z: 8.5 },
       ]);
     }
-    expect(multi.mobs.countByKind('zombie')).toBe(1);
+    expect(multi.mobs.countByKind('zombie')).toBeGreaterThan(0);
+    expect(multi.mobs.countByKind('zombie')).toBeLessThanOrEqual(SPAWNER_SPAWN_COUNT);
     spawners.dispose();
     creative.spawners.dispose();
     multi.spawners.dispose();
@@ -125,7 +140,7 @@ describe('mob spawner simulation', () => {
         }
       }
     }
-    const blockedSys = makeSystem(blocked, always(0.99));
+    const blockedSys = makeSystem(blocked, spawnBeside());
     expect(tickUntilSpawn(blockedSys.spawners, { x: 8.5, y: 44, z: 8.5 })).toBe(0);
     expect(blockedSys.spawners.visualState(8, 41, 8)?.delayTicks).toBe(0);
     for (let x = 4; x <= 12; x += 1) {
@@ -146,6 +161,7 @@ describe('mob spawner simulation', () => {
     }
     expect(tickUntilSpawn(cap.spawners, { x: 8.5, y: 41, z: 8.5 })).toBe(0);
     expect(cap.mobs.countByKind('zombie')).toBe(6);
+    expect(cap.spawners.visualState(8, 41, 8)?.delayTicks).toBeGreaterThanOrEqual(SPAWNER_MIN_DELAY_TICKS);
 
     const globalWorld = makeWorld('spawner-global');
     placeSpawner(globalWorld);
@@ -220,16 +236,18 @@ describe('mob spawner simulation', () => {
     }
   });
 
-  it('advances visual delay without creating mobs when spawn is disabled', () => {
+  it('does not create mobs or rewrite the delay when spawn is disabled', () => {
     const world = makeWorld('spawner-visual-only');
     placeSpawner(world);
     const { mobs, spawners } = makeSystem(world, always(0.99));
     const player = { x: 8.5, y: 41, z: 8.5 };
+    spawners.tick([player], { spawn: false });
+    const delay = spawners.visualState(8, 41, 8)?.delayTicks;
     for (let i = 0; i < SPAWNER_MAX_DELAY_TICKS + 8; i += 1) {
       expect(spawners.tick([player], { spawn: false }).spawned).toBe(0);
     }
     expect(mobs.count).toBe(0);
-    expect(spawners.visualState(8, 41, 8)?.delayTicks).toBeGreaterThan(0);
+    expect(spawners.visualState(8, 41, 8)?.delayTicks).toBe(delay);
     spawners.dispose();
     mobs.dispose();
   });
@@ -253,9 +271,9 @@ describe('mob spawner simulation', () => {
     const { mobs, spawners } = makeSystem(world, random);
     const attempts: Array<{ x: number; y: number; z: number }> = [];
     const original = mobs.canSpawnAt.bind(mobs);
-    mobs.canSpawnAt = (kind, position) => {
+    mobs.canSpawnAt = (kind, position, reason) => {
       attempts.push({ x: position.x, y: position.y, z: position.z });
-      return original(kind, position);
+      return original(kind, position, reason);
     };
     const player = { x: 8.5, y: 44, z: 8.5 };
     for (let i = 0; i < SPAWNER_MAX_DELAY_TICKS + 8; i += 1) {
@@ -266,10 +284,10 @@ describe('mob spawner simulation', () => {
     expect(spawners.tick([player]).spawned).toBe(0);
     expect(attempts.length).toBe(SPAWNER_SPAWN_COUNT);
     for (const point of attempts) {
-      expect(point.x).toBeGreaterThanOrEqual(8.5 - 4);
-      expect(point.x).toBeLessThanOrEqual(8.5 + 4);
-      expect(point.z).toBeGreaterThanOrEqual(8.5 - 4);
-      expect(point.z).toBeLessThanOrEqual(8.5 + 4);
+      expect(point.x).toBeGreaterThanOrEqual(8 - SPAWNER_SPAWN_RANGE);
+      expect(point.x).toBeLessThan(8 + SPAWNER_SPAWN_RANGE);
+      expect(point.z).toBeGreaterThanOrEqual(8 - SPAWNER_SPAWN_RANGE);
+      expect(point.z).toBeLessThan(8 + SPAWNER_SPAWN_RANGE);
       expect(Number.isInteger(point.y)).toBe(true);
       expect(point.y).toBeGreaterThanOrEqual(40);
       expect(point.y).toBeLessThanOrEqual(42);
@@ -308,6 +326,105 @@ describe('mob spawner simulation', () => {
     expect(mobs.countByKind('zombie')).toBe(6);
     spawners.dispose();
     mobs.dispose();
+  });
+
+  it('uses a uniform X/Z formula and only three integer Y levels', () => {
+    expect(spawnerAttemptPosition(8, 41, 8, 0, 0, 0)).toEqual({ x: 4, y: 40, z: 4 });
+    expect(spawnerAttemptPosition(8, 41, 8, 0.5, 0.34, 0.5)).toEqual({ x: 8, y: 41, z: 8 });
+    const high = spawnerAttemptPosition(8, 41, 8, 0.999, 0.999, 0.999);
+    expect(high.x).toBeCloseTo(11.992, 5);
+    expect(high.y).toBe(42);
+    expect(high.z).toBeCloseTo(11.992, 5);
+    expect([0, 0.34, 0.67, 0.99].map((value) => spawnerAttemptPosition(8, 41, 8, 0.5, value, 0.5).y))
+      .toEqual([40, 41, 42, 42]);
+  });
+
+  it('can create several mobs in one cycle and keeps trying after the first success', () => {
+    const world = makeWorld('spawner-multi-spawn');
+    placeSpawner(world);
+    const spots = [0.12, 0.34, 0.56, 0.78];
+    let index = 0;
+    const random = () => {
+      const value = spots[index % spots.length]!;
+      index += 1;
+      return value;
+    };
+    const { mobs, spawners } = makeSystem(world, random);
+    const player = { x: 8.5, y: 41, z: 8.5 };
+    let spawned = 0;
+    for (let i = 0; i < SPAWNER_MAX_DELAY_TICKS + 8; i += 1) {
+      spawned += spawners.tick([player]).spawned;
+      if (spawned > 0) break;
+    }
+    expect(spawned).toBeGreaterThan(1);
+    expect(mobs.countByKind('zombie')).toBe(spawned);
+    spawners.dispose();
+    mobs.dispose();
+  });
+
+  it('lets every supported kind use a solid stone floor from a spawner', () => {
+    const world = makeWorld('spawner-all-kinds');
+    const { mobs, spawners } = makeSystem(world, always(0.5));
+    const stoneFloor = new Vec3(8.5, 41, 6.5);
+    for (const kind of SPAWNER_MOB_KINDS) {
+      expect(mobs.canSpawnAt(kind, stoneFloor, 'spawner'), kind).toBe(true);
+    }
+    expect(mobs.canSpawnAt('cow', stoneFloor, 'natural')).toBe(false);
+    expect(mobs.canSpawnAt('wolf', stoneFloor, 'natural')).toBe(false);
+    expect(mobs.canSpawnAt('zombie', stoneFloor, 'natural')).toBe(true);
+    spawners.dispose();
+    mobs.dispose();
+  });
+
+  it('lets a cow spawner use a solid stone floor and still requires grass for natural cows', () => {
+    const world = makeWorld('spawner-passive-floor');
+    placeSpawner(world, 8, 41, 8, BlockId.CowSpawner);
+    const { mobs, spawners } = makeSystem(world, spawnBeside());
+    expect(mobs.canSpawnAt('cow', new Vec3(8.5, 41, 6.5), 'natural')).toBe(false);
+    expect(mobs.canSpawnAt('cow', new Vec3(8.5, 41, 6.5), 'spawner')).toBe(true);
+    expect(tickUntilSpawn(spawners, { x: 8.5, y: 41, z: 8.5 })).toBeGreaterThan(0);
+    expect(mobs.countByKind('cow')).toBeGreaterThan(0);
+    spawners.dispose();
+    mobs.dispose();
+  });
+
+  it('honours allowSpawn once per attempt and never force-spawns from a cage', () => {
+    const world = makeWorld('spawner-allow');
+    placeSpawner(world);
+    let calls = 0;
+    const allowed = new MobManager(new HeadlessEntityHost(), world, {
+      automaticSpawning: false,
+      random: spawnBeside(),
+      allowSpawn: () => {
+        calls += 1;
+        return true;
+      },
+    });
+    const allowedSys = makeSystem(world, spawnBeside(), allowed);
+    expect(tickUntilSpawn(allowedSys.spawners, { x: 8.5, y: 41, z: 8.5 })).toBeGreaterThan(0);
+    expect(calls).toBeGreaterThan(0);
+    const allowedCalls = calls;
+
+    const deniedWorld = makeWorld('spawner-deny');
+    placeSpawner(deniedWorld);
+    let deniedCalls = 0;
+    const denied = new MobManager(new HeadlessEntityHost(), deniedWorld, {
+      automaticSpawning: false,
+      random: spawnBeside(),
+      allowSpawn: () => {
+        deniedCalls += 1;
+        return false;
+      },
+    });
+    const deniedSys = makeSystem(deniedWorld, spawnBeside(), denied);
+    expect(tickUntilSpawn(deniedSys.spawners, { x: 8.5, y: 41, z: 8.5 })).toBe(0);
+    expect(denied.count).toBe(0);
+    expect(deniedCalls).toBeGreaterThan(0);
+    expect(allowedCalls).toBe(calls);
+    allowedSys.spawners.dispose();
+    deniedSys.spawners.dispose();
+    allowed.dispose();
+    denied.dispose();
   });
 
   it('does not rescan loaded chunks every tick and honours the visit budget', () => {

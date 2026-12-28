@@ -55,6 +55,22 @@ function randomDelay(random: RandomFn): number {
     + Math.floor(random() * (SPAWNER_MAX_DELAY_TICKS - SPAWNER_MIN_DELAY_TICKS + 1));
 }
 
+/** Uniform Java-style candidate: X/Z in [block-4, block+4), Y in {y-1, y, y+1}. */
+export function spawnerAttemptPosition(
+  blockX: number,
+  blockY: number,
+  blockZ: number,
+  randomX: number,
+  randomY: number,
+  randomZ: number,
+): { x: number; y: number; z: number } {
+  return {
+    x: blockX + randomX * (SPAWNER_SPAWN_RANGE * 2) - SPAWNER_SPAWN_RANGE,
+    y: blockY + Math.floor(randomY * 3) - 1,
+    z: blockZ + randomZ * (SPAWNER_SPAWN_RANGE * 2) - SPAWNER_SPAWN_RANGE,
+  };
+}
+
 export class MobSpawnerSystem {
   private readonly spawnersByChunk = new Map<string, Map<string, SpawnerRecord>>();
   private readonly scannedChunks = new Set<string>();
@@ -136,51 +152,52 @@ export class MobSpawnerSystem {
       record.kind = kind;
       if (!this.isActivated(record, live)) continue;
       activated += 1;
+      if (!allowSpawn) continue;
       if (record.delayTicks > 0) {
         record.delayTicks -= 1;
         continue;
       }
-      if (!allowSpawn) {
+      const cycle = this.trySpawnCycle(record);
+      spawned += cycle.created;
+      if (cycle.resetDelay) {
         record.delaySpan = randomDelay(this.random);
         record.delayTicks = record.delaySpan;
-        continue;
-      }
-      const created = this.trySpawnCycle(record);
-      spawned += created;
-      if (created > 0) {
-        record.delaySpan = randomDelay(this.random);
-        record.delayTicks = record.delaySpan;
-        record.flashTicks = 8;
+        if (cycle.created > 0) record.flashTicks = 8;
       }
     }
     this.cursor = (this.cursor + budget) % Math.max(1, ordered.length);
     return this.lastTickStats = { indexed: this.indexedCount, visited, activated, spawned, scannedBlocks };
   }
 
-  private trySpawnCycle(record: SpawnerRecord): number {
-    if (!this.mobs.hasSpawnRoom(record.kind)) return 0;
-    if (this.mobs.countKindNear(record.kind, record.x + 0.5, record.y, record.z + 0.5, SPAWNER_SPAWN_RANGE) >= SPAWNER_MAX_NEARBY) {
-      return 0;
+  private nearbySameKind(record: SpawnerRecord): number {
+    return this.mobs.countKindNear(record.kind, record.x + 0.5, record.y, record.z + 0.5, SPAWNER_SPAWN_RANGE);
+  }
+
+  private trySpawnCycle(record: SpawnerRecord): { created: number; resetDelay: boolean } {
+    if (this.nearbySameKind(record) >= SPAWNER_MAX_NEARBY) {
+      return { created: 0, resetDelay: true };
+    }
+    if (!this.mobs.hasSpawnRoom(record.kind)) {
+      return { created: 0, resetDelay: true };
     }
     let created = 0;
     for (let attempt = 0; attempt < SPAWNER_SPAWN_COUNT; attempt += 1) {
-      if (!this.mobs.hasSpawnRoom(record.kind)) break;
-      if (this.mobs.countKindNear(record.kind, record.x + 0.5, record.y, record.z + 0.5, SPAWNER_SPAWN_RANGE) >= SPAWNER_MAX_NEARBY) {
-        break;
+      if (this.nearbySameKind(record) >= SPAWNER_MAX_NEARBY) {
+        return { created, resetDelay: true };
       }
-      const x = record.x + 0.5 + (this.random() - this.random()) * SPAWNER_SPAWN_RANGE;
-      const y = record.y + Math.floor(this.random() * 3) - 1;
-      const z = record.z + 0.5 + (this.random() - this.random()) * SPAWNER_SPAWN_RANGE;
-      if (!isInsidePlayableBlock(Math.floor(x), Math.floor(z))) continue;
-      if (!this.world.chunks.has(chunkKey(floorDiv(Math.floor(x), CHUNK_SIZE), floorDiv(Math.floor(z), CHUNK_SIZE)))) {
+      if (!this.mobs.hasSpawnRoom(record.kind)) {
+        return { created, resetDelay: created > 0 };
+      }
+      const point = spawnerAttemptPosition(record.x, record.y, record.z, this.random(), this.random(), this.random());
+      if (!isInsidePlayableBlock(Math.floor(point.x), Math.floor(point.z))) continue;
+      if (!this.world.chunks.has(chunkKey(floorDiv(Math.floor(point.x), CHUNK_SIZE), floorDiv(Math.floor(point.z), CHUNK_SIZE)))) {
         continue;
       }
-      const position = new Vec3(x, y, z);
-      if (!this.mobs.canSpawnAt(record.kind, position)) continue;
+      const position = new Vec3(point.x, point.y, point.z);
+      if (!this.mobs.canSpawnAt(record.kind, position, 'spawner')) continue;
       if (this.mobs.spawn(record.kind, position)) created += 1;
-      if (created > 0) break;
     }
-    return created;
+    return { created, resetDelay: created > 0 };
   }
 
   private isActivated(record: SpawnerRecord, players: readonly SpawnerPlayerFocus[]): boolean {

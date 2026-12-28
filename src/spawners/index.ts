@@ -22,6 +22,7 @@ export {
   SPAWNER_SPAWN_RANGE,
   SPAWNER_TICK_BUDGET,
   isSpawnerActivationPlayer,
+  spawnerAttemptPosition,
   type SpawnerPlayerFocus,
   type SpawnerTickStats,
 } from './MobSpawnerSystem';

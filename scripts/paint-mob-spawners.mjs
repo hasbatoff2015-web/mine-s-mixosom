@@ -41,76 +41,23 @@ function write(rel, image) {
   writeFileSync(path, PNG.sync.write(image));
 }
 
-function paintBase() {
+function paintDarkMetal(salt, lift = 0) {
   const image = png();
   for (let y = 0; y < SIZE; y += 1) {
     for (let x = 0; x < SIZE; x += 1) {
-      const n = noise(x, y, 3);
-      const brickX = x % 8;
-      const brickY = y % 8;
-      const mortar = brickX === 0 || brickY === 0;
-      const chip = ((x * 13 + y * 7) & 15) === 0;
-      if (mortar) set(image, x, y, 42 + n, 40 + n, 38 + n);
-      else if (chip) set(image, x, y, 78 + n, 74 + n, 68 + n);
-      else set(image, x, y, 62 + n, 58 + n, 54 + n);
+      const n = noise(x, y, salt);
+      const pit = ((x * 11 + y * 19 + salt) & 15) === 0;
+      const glint = ((x * 5 + y * 3 + salt) & 31) === 0;
+      if (pit) set(image, x, y, 18 + n, 20 + n, 24 + n);
+      else if (glint) set(image, x, y, 52 + n + lift, 56 + n + lift, 62 + n + lift);
+      else set(image, x, y, 28 + n + lift, 31 + n + lift, 36 + n + lift);
     }
   }
   for (let i = 0; i < SIZE; i += 1) {
-    set(image, i, 0, 36, 34, 32);
-    set(image, i, 31, 86, 82, 76);
-    set(image, 0, i, 38, 36, 34);
-    set(image, 31, i, 80, 76, 70);
-  }
-  return image;
-}
-
-function paintMetal() {
-  const image = png();
-  for (let y = 0; y < SIZE; y += 1) {
-    for (let x = 0; x < SIZE; x += 1) {
-      const n = noise(x, y, 9);
-      const rivet = (x % 8 === 2 || x % 8 === 5) && (y % 8 === 2 || y % 8 === 5);
-      const seam = x % 8 === 0 || y % 8 === 0;
-      if (rivet) set(image, x, y, 148 + n, 150 + n, 154 + n);
-      else if (seam) set(image, x, y, 78 + n, 80 + n, 84 + n);
-      else set(image, x, y, 104 + n, 106 + n, 110 + n);
-    }
-  }
-  for (let i = 0; i < SIZE; i += 1) {
-    set(image, i, 0, 158, 160, 164);
-    set(image, i, 1, 132, 134, 138);
-    set(image, 0, i, 146, 148, 152);
-    set(image, 31, i, 62, 64, 68);
-    set(image, i, 31, 56, 58, 62);
-  }
-  set(image, 11, 18, 156, 92, 38);
-  set(image, 12, 18, 132, 74, 32);
-  set(image, 20, 9, 148, 86, 36);
-  return image;
-}
-
-function paintTop() {
-  const image = png();
-  for (let y = 0; y < SIZE; y += 1) {
-    for (let x = 0; x < SIZE; x += 1) {
-      const edge = x < 4 || y < 4 || x > 27 || y > 27;
-      const inner = x >= 5 && x <= 26 && y >= 5 && y <= 26;
-      if (!edge && inner) {
-        set(image, x, y, 0, 0, 0, 0);
-        continue;
-      }
-      const n = noise(x, y, 5);
-      const rivet = (x === 2 || x === 29 || y === 2 || y === 29) && ((x + y) % 6 === 0);
-      if (rivet) set(image, x, y, 156 + n, 158 + n, 162 + n);
-      else if (edge) set(image, x, y, 112 + n, 114 + n, 118 + n);
-      else set(image, x, y, 86 + n, 88 + n, 92 + n);
-    }
-  }
-  for (let i = 0; i < SIZE; i += 1) {
-    set(image, i, 0, 154, 156, 160);
-    set(image, 0, i, 146, 148, 152);
-    set(image, i, 31, 58, 60, 64);
-    set(image, 31, i, 62, 64, 68);
+    set(image, i, 0, 46, 50, 56);
+    set(image, 0, i, 42, 46, 52);
+    set(image, i, 31, 16, 18, 22);
+    set(image, 31, i, 18, 20, 24);
   }
   return image;
 }
@@ -130,29 +77,21 @@ const SPAWNER_ICONS = [
 ];
 
 function paintCage(image) {
-  const metal = [126, 130, 136];
-  const metalHi = [168, 172, 178];
-  const metalLo = [72, 74, 80];
-  const stone = [68, 64, 58];
-  const stoneHi = [92, 86, 78];
-  const mortar = [42, 40, 36];
-  fill(image, 4, 24, 27, 29, [...stone, 255]);
-  fill(image, 4, 24, 27, 24, [...stoneHi, 255]);
-  fill(image, 4, 29, 27, 29, [...mortar, 255]);
-  for (let x = 6; x <= 25; x += 4) set(image, x, 27, mortar[0], mortar[1], mortar[2]);
-  fill(image, 5, 5, 8, 24, [...metal, 255]);
-  fill(image, 23, 5, 26, 24, [...metal, 255]);
-  fill(image, 5, 5, 8, 5, [...metalHi, 255]);
-  fill(image, 23, 5, 26, 5, [...metalHi, 255]);
-  fill(image, 5, 23, 26, 24, [...metalLo, 255]);
-  fill(image, 5, 4, 26, 6, [...metal, 255]);
-  fill(image, 5, 4, 26, 4, [...metalHi, 255]);
-  fill(image, 15, 6, 16, 23, [...metalLo, 255]);
-  fill(image, 8, 13, 23, 14, [...metalLo, 255]);
-  set(image, 6, 5, metalHi[0], metalHi[1], metalHi[2]);
-  set(image, 25, 5, metalHi[0], metalHi[1], metalHi[2]);
-  set(image, 14, 18, 168, 92, 38);
-  set(image, 17, 20, 132, 74, 32);
+  const metal = [34, 38, 44];
+  const metalHi = [58, 64, 72];
+  const metalLo = [18, 20, 24];
+  fill(image, 4, 4, 27, 27, [12, 13, 16, 255]);
+  for (let i = 4; i <= 27; i += 1) {
+    set(image, i, 4, metalHi[0], metalHi[1], metalHi[2]);
+    set(image, i, 27, metalLo[0], metalLo[1], metalLo[2]);
+    set(image, 4, i, metalHi[0], metalHi[1], metalHi[2]);
+    set(image, 27, i, metalLo[0], metalLo[1], metalLo[2]);
+  }
+  for (const x of [9, 15, 21]) fill(image, x, 5, x, 26, [...metal, 255]);
+  for (const y of [9, 15, 21]) fill(image, 5, y, 26, y, [...metal, 255]);
+  set(image, 12, 18, 196, 112, 36);
+  set(image, 18, 13, 168, 86, 28);
+  set(image, 16, 20, 220, 156, 48);
 }
 
 function paintMob(image, itemId) {
@@ -282,9 +221,9 @@ function paintIcon(itemId) {
   return image;
 }
 
-write('public/textures/block/mob_spawner_base.png', paintBase());
-write('public/textures/block/mob_spawner_metal.png', paintMetal());
-write('public/textures/block/mob_spawner_top.png', paintTop());
+write('public/textures/block/mob_spawner_base.png', paintDarkMetal(3, 0));
+write('public/textures/block/mob_spawner_metal.png', paintDarkMetal(9, 2));
+write('public/textures/block/mob_spawner_top.png', paintDarkMetal(5, 1));
 for (const itemId of SPAWNER_ICONS) {
   write(`public/textures/item/${itemId}.png`, paintIcon(itemId));
 }

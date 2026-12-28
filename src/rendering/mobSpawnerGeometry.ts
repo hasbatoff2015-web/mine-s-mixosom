@@ -6,27 +6,84 @@ export interface SpawnerCuboid {
   readonly texture: 'base' | 'metal' | 'top';
 }
 
-const POST = 2 / 16;
-const BASE_H = 2 / 16;
-const RAIL = 1.5 / 16;
-const INSET = 0.5 / 16;
+/** Thin lattice bars, about 1/16 of a block. */
+export const SPAWNER_BAR = 1 / 16;
+const INNER_BAR = 0.78 / 16;
+const INSET = 0.35 / 16;
+const FACE_INSET = 0.55 / 16;
+const GRID = [0, 0.25, 0.5, 0.75, 1] as const;
+
+function onFace(t: number): boolean {
+  return t <= 0 || t >= 1;
+}
+
+function barCoord(t: number, thickness: number, inset: number): number {
+  if (t <= 0) return inset + thickness / 2;
+  if (t >= 1) return 1 - inset - thickness / 2;
+  return t;
+}
+
+function addBar(
+  bars: SpawnerCuboid[],
+  seen: Set<string>,
+  center: [number, number, number],
+  size: [number, number, number],
+  texture: SpawnerCuboid['texture'],
+): void {
+  const key = `${center.map((value) => value.toFixed(4)).join(',')}|${size.map((value) => value.toFixed(4)).join(',')}`;
+  if (seen.has(key)) return;
+  seen.add(key);
+  bars.push({ center, size, texture });
+}
+
+function buildCageCuboids(): SpawnerCuboid[] {
+  const bars: SpawnerCuboid[] = [];
+  const seen = new Set<string>();
+
+  const place = (
+    axis: 'x' | 'y' | 'z',
+    a: number,
+    b: number,
+    texture: SpawnerCuboid['texture'],
+  ): void => {
+    const frame = onFace(a) && onFace(b);
+    const thickness = frame ? SPAWNER_BAR : INNER_BAR;
+    const inset = frame ? INSET : FACE_INSET;
+    const span = 1 - inset * 2;
+    const ca = barCoord(a, thickness, inset);
+    const cb = barCoord(b, thickness, inset);
+    if (axis === 'x') addBar(bars, seen, [0.5, ca, cb], [span, thickness, thickness], texture);
+    else if (axis === 'y') addBar(bars, seen, [ca, 0.5, cb], [thickness, span, thickness], texture);
+    else addBar(bars, seen, [ca, cb, 0.5], [thickness, thickness, span], texture);
+  };
+
+  // Bars live on the six faces only. Interior volume stays empty for the miniature.
+  for (const y of GRID) {
+    for (const z of GRID) {
+      if (!onFace(y) && !onFace(z)) continue;
+      const texture = y <= 0 ? 'base' : y >= 1 ? 'top' : 'metal';
+      place('x', y, z, texture);
+    }
+  }
+  for (const x of GRID) {
+    for (const z of GRID) {
+      if (!onFace(x) && !onFace(z)) continue;
+      const texture = x <= 0 || x >= 1 || z <= 0 || z >= 1 ? 'metal' : 'base';
+      place('y', x, z, texture);
+    }
+  }
+  for (const x of GRID) {
+    for (const y of GRID) {
+      if (!onFace(x) && !onFace(y)) continue;
+      const texture = y <= 0 ? 'base' : y >= 1 ? 'top' : 'metal';
+      place('z', x, y, texture);
+    }
+  }
+  return bars;
+}
 
 /** Shared cage pieces. All stay inside the 1×1×1 block cell. */
-export const MOB_SPAWNER_CUBOIDS: readonly SpawnerCuboid[] = Object.freeze([
-  { center: [0.5, BASE_H / 2, 0.5], size: [1 - INSET * 2, BASE_H, 1 - INSET * 2], texture: 'base' },
-  { center: [POST / 2 + INSET, 0.5, POST / 2 + INSET], size: [POST, 1 - BASE_H, POST], texture: 'metal' },
-  { center: [1 - POST / 2 - INSET, 0.5, POST / 2 + INSET], size: [POST, 1 - BASE_H, POST], texture: 'metal' },
-  { center: [POST / 2 + INSET, 0.5, 1 - POST / 2 - INSET], size: [POST, 1 - BASE_H, POST], texture: 'metal' },
-  { center: [1 - POST / 2 - INSET, 0.5, 1 - POST / 2 - INSET], size: [POST, 1 - BASE_H, POST], texture: 'metal' },
-  { center: [0.5, BASE_H + RAIL / 2, POST / 2 + INSET], size: [1 - POST * 2, RAIL, POST], texture: 'metal' },
-  { center: [0.5, BASE_H + RAIL / 2, 1 - POST / 2 - INSET], size: [1 - POST * 2, RAIL, POST], texture: 'metal' },
-  { center: [POST / 2 + INSET, BASE_H + RAIL / 2, 0.5], size: [POST, RAIL, 1 - POST * 2], texture: 'metal' },
-  { center: [1 - POST / 2 - INSET, BASE_H + RAIL / 2, 0.5], size: [POST, RAIL, 1 - POST * 2], texture: 'metal' },
-  { center: [0.5, 1 - RAIL / 2, POST / 2 + INSET], size: [1 - POST * 2, RAIL, POST], texture: 'top' },
-  { center: [0.5, 1 - RAIL / 2, 1 - POST / 2 - INSET], size: [1 - POST * 2, RAIL, POST], texture: 'top' },
-  { center: [POST / 2 + INSET, 1 - RAIL / 2, 0.5], size: [POST, RAIL, 1 - POST * 2], texture: 'top' },
-  { center: [1 - POST / 2 - INSET, 1 - RAIL / 2, 0.5], size: [POST, RAIL, 1 - POST * 2], texture: 'top' },
-]);
+export const MOB_SPAWNER_CUBOIDS: readonly SpawnerCuboid[] = Object.freeze(buildCageCuboids());
 
 export function createSpawnerCuboidGeometry(part: SpawnerCuboid): THREE.BufferGeometry {
   const geometry = new THREE.BoxGeometry(part.size[0], part.size[1], part.size[2]);
@@ -71,11 +128,12 @@ function mergeBufferGeometries(geometries: THREE.BufferGeometry[]): THREE.Buffer
   return merged;
 }
 
-export const SPAWNER_PREVIEW_MAX_HEIGHT = 0.56;
-export const SPAWNER_PREVIEW_MAX_WIDTH = 0.50;
-export const SPAWNER_HELD_PREVIEW_MAX_HEIGHT = 0.66;
-export const SPAWNER_HELD_PREVIEW_MAX_WIDTH = 0.54;
-export const SPAWNER_PREVIEW_FLOOR_Y = 2 / 16 + 0.01;
+export const SPAWNER_PREVIEW_MAX_HEIGHT = 0.46;
+export const SPAWNER_PREVIEW_MAX_WIDTH = 0.40;
+export const SPAWNER_HELD_PREVIEW_MAX_HEIGHT = 0.50;
+export const SPAWNER_HELD_PREVIEW_MAX_WIDTH = 0.42;
+export const SPAWNER_PREVIEW_CENTER_Y = 0.5;
+export const SPAWNER_PREVIEW_BOB = 0.028;
 
 /** Fit a mob preview to the cage using the mesh bounds, not the hitbox. */
 export function fitSpawnerPreview(
@@ -99,7 +157,7 @@ export function fitSpawnerPreview(
   const center = fitted.getCenter(new THREE.Vector3());
   root.position.x -= center.x;
   root.position.z -= center.z;
-  root.position.y += SPAWNER_PREVIEW_FLOOR_Y - fitted.min.y;
+  root.position.y += SPAWNER_PREVIEW_CENTER_Y - center.y;
 }
 
 export function spawnerPreviewScale(width: number, height: number): number {
@@ -111,4 +169,26 @@ export function spawnerHeldPreviewScale(width: number, height: number): number {
     SPAWNER_HELD_PREVIEW_MAX_HEIGHT / Math.max(height, 0.01),
     SPAWNER_HELD_PREVIEW_MAX_WIDTH / Math.max(width, 0.01),
   );
+}
+
+export function cuboidAabb(part: SpawnerCuboid): {
+  minX: number; minY: number; minZ: number; maxX: number; maxY: number; maxZ: number;
+} {
+  return {
+    minX: part.center[0] - part.size[0] / 2,
+    minY: part.center[1] - part.size[1] / 2,
+    minZ: part.center[2] - part.size[2] / 2,
+    maxX: part.center[0] + part.size[0] / 2,
+    maxY: part.center[1] + part.size[1] / 2,
+    maxZ: part.center[2] + part.size[2] / 2,
+  };
+}
+
+export function cuboidOccupies(x: number, y: number, z: number): boolean {
+  return MOB_SPAWNER_CUBOIDS.some((part) => {
+    const box = cuboidAabb(part);
+    return x >= box.minX && x <= box.maxX
+      && y >= box.minY && y <= box.maxY
+      && z >= box.minZ && z <= box.maxZ;
+  });
 }
