@@ -70,8 +70,8 @@ export function loadHologramCanvasFonts(onReady?: () => void): void {
     ...sizes.flatMap((px) => [
       document.fonts.load(`700 ${px}px "Inter"`),
       document.fonts.load(`400 ${px}px "Inter"`),
-      document.fonts.load(`400 ${px}px "Press Start 2P"`),
-      document.fonts.load(`bold ${px}px "Press Start 2P"`),
+      document.fonts.load(`400 ${px}px "Press Start 2P"`, "AЯ"),
+      document.fonts.load(`bold ${px}px "Press Start 2P"`, "AЯ"),
     ]),
     document.fonts.ready,
   ]).then(() => {

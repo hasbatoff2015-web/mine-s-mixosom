@@ -1,16 +1,7 @@
 import * as THREE from 'three';
-import {
-  hologramCanvasFont,
-  hologramTextCanvasScale,
-} from '../../../shared/hologramStyle';
-import {
-  configureHologramTextTexture,
-  createHologramTextCanvas,
-  ensureHologramTextCanvasResolution,
-  hologramDevicePixelRatio,
-  hologramFontsReady,
-  loadHologramCanvasFonts,
-} from '../hologramTextCanvas';
+import { hologramCanvasFont } from '../../../shared/hologramStyle';
+import { loadHologramCanvasFonts } from '../hologramTextCanvas';
+import { PlayerText, type TextRun } from './PlayerText';
 import { PLAYER_MODEL_PIXEL } from './PlayerSkinGeometry';
 
 export const NAMEPLATE_HEIGHT_OFFSET = 2.05;
@@ -210,72 +201,13 @@ function measuredLineWidth(
   return Number.isFinite(measured) ? Math.max(measured, estimate) : estimate;
 }
 
-// Keep the full logical sprite for sorting, culling and fading. Store just
-// the ink bands at the original pixel density. The vertical offsets are
-// integral, preserving the subpixel baseline used by Canvas2D.
 let measureContext: CanvasRenderingContext2D | null = null;
-const BAND_HEIGHT = 88;
-interface Band {
-  key: string;
-  map: THREE.CanvasTexture;
-  references: number;
-}
-const sharedBands = new Map<string, Band>();
-
-function releaseBand(band?: Band): void {
-  if (band && --band.references === 0) {
-    sharedBands.delete(band.key);
-    band.map.dispose();
-  }
-}
-
-function bandCanvas(width: number, scale: number): HTMLCanvasElement {
-  const canvas = createHologramTextCanvas(hologramDevicePixelRatio(), width, BAND_HEIGHT);
-  ensureHologramTextCanvasResolution(canvas, scale, width, BAND_HEIGHT);
-  const context = canvas.getContext('2d')!;
-  context.setTransform(scale, 0, 0, scale, 0, 0);
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.lineJoin = 'round';
-  return canvas;
-}
-
-function bandTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
-  const texture = new THREE.CanvasTexture(canvas);
-  configureHologramTextTexture(texture);
-  return texture;
-}
-
-// Sample all bands before masking (implicit mip derivatives). A clamp-to-edge
-// sampler alone would smear the last row of coarse mips across adjacent lines.
-const bandShader = /* glsl */ `
-uniform sampler2D hpMap, statusMap;
-uniform vec3 nickBand, hpBand, statusBand;
-vec4 readBand(sampler2D image, vec3 band) {
-  vec2 p = (vMapUv - 0.5) * band.xy + vec2(0.5, band.z);
-  vec4 ink = texture2D(image, p);
-  return all(lessThanEqual(abs(p - 0.5), vec2(0.5))) ? ink : vec4(0.0);
-}
-`;
 
 export class PlayerNameplate {
-  readonly sprite: THREE.Sprite;
-  private readonly material: THREE.SpriteMaterial;
-  private readonly uniforms = {
-    hpMap: { value: null as THREE.Texture | null },
-    statusMap: { value: null as THREE.Texture | null },
-    nickBand: { value: new THREE.Vector3() },
-    hpBand: { value: new THREE.Vector3() },
-    statusBand: { value: new THREE.Vector3() },
-  };
-  private hp?: Band;
-  private statusBand?: Band;
-  private nameWidth = 0;
-  private statusWidth = 0;
-  private scale = 0;
+  private readonly label = new PlayerText();
+  readonly sprite = this.label.sprite;
   private dirty = true;
-  private ready = false;
-  private staticDirty = true;
+  private layoutDirty = true;
   private disposed = false;
   private nameValue: string;
   private healthValue: number;
@@ -294,27 +226,10 @@ export class PlayerNameplate {
     const layout = nameplateTextLayout(name, health);
     this.layoutWidth = layout.logicalWidth;
     this.worldWidth = layout.worldWidth;
-    this.material = new THREE.SpriteMaterial({
-      map: new THREE.Texture(),
-      transparent: true,
-      depthWrite: false,
-      depthTest: true,
-    });
-    this.sprite = new THREE.Sprite(this.material);
     this.sprite.name = 'player-nameplate';
     this.sprite.position.set(0, nameplateVerticalLayout(false).spriteOffsetY, 0);
     this.sprite.scale.set(this.worldWidth, NAMEPLATE_HEIGHT, 1);
     this.sprite.renderOrder = 9;
-    this.material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms, this.uniforms);
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\n' + bandShader)
-        .replace('#include <map_fragment>', `
-          vec4 plate = readBand(map, nickBand) + readBand(hpMap, hpBand);
-          if (statusBand.x > 0.0) plate += readBand(statusMap, statusBand);
-          diffuseColor *= min(vec4(1.0), plate);
-        `);
-    };
     loadHologramCanvasFonts();
   }
 
@@ -347,7 +262,7 @@ export class PlayerNameplate {
     const renamed = name !== this.nameValue
       || prefix !== this.prefixValue || prefixColor !== this.prefixColor || nameColor !== this.nameColor;
     const changed = renamed || nextHealth !== this.healthValue;
-    if (renamed) this.staticDirty = true;
+    if (renamed) this.layoutDirty = true;
     if (renamed || Math.round(nextHealth) !== Math.round(this.healthValue)) this.dirty = true;
     this.nameValue = name;
     this.healthValue = nextHealth;
@@ -369,7 +284,7 @@ export class PlayerNameplate {
     if (status === this.statusValue) return;
     this.statusValue = status;
     this.sprite.position.y = nameplateVerticalLayout(Boolean(status)).spriteOffsetY;
-    this.dirty = this.staticDirty = true;
+    this.dirty = this.layoutDirty = true;
   }
 
   update(camera: THREE.Camera): void {
@@ -380,126 +295,58 @@ export class PlayerNameplate {
     const distance = Math.hypot(dx, dy, dz);
     const opacity = this.invisible ? 0 : nameplateOpacity(distance);
     this.sprite.visible = opacity > 0.02;
-    this.material.opacity = opacity;
-    if (this.sprite.visible && (this.dirty || this.ready !== hologramFontsReady())) this.paint();
+    this.label.material.opacity = opacity;
+    if (this.sprite.visible && (this.dirty || this.label.stale)) this.paint();
     const scale = nameplateDistanceScale(distance);
     this.sprite.scale.set(this.worldWidth * scale, NAMEPLATE_HEIGHT * scale, 1);
   }
 
   dispose(): void {
-    this.sprite.removeFromParent();
     if (this.disposed) return;
     this.disposed = true;
-    this.material.map?.dispose();
-    releaseBand(this.hp);
-    releaseBand(this.statusBand);
-    this.material.dispose();
+    this.label.dispose();
   }
 
   private paint(): void {
     if (typeof document === 'undefined' || this.disposed) return;
     const context = measureContext ??= document.createElement('canvas').getContext('2d');
     if (!context) return;
-    const scale = hologramTextCanvasScale(hologramDevicePixelRatio());
     const [name, health] = this.lines;
     const status = this.statusValue;
     const vertical = nameplateVerticalLayout(Boolean(status));
-    const nameFont = hologramCanvasFont(NAMEPLATE_FONT, 'bold', NAMEPLATE_NAME_FONT_PX);
-    const healthFont = hologramCanvasFont(NAMEPLATE_FONT, 'bold', NAMEPLATE_HEALTH_FONT_PX);
-    if (this.ready !== hologramFontsReady() || this.scale !== scale) this.staticDirty = true;
-    this.ready = hologramFontsReady();
-    this.scale = scale;
-    if (this.staticDirty) {
-      context.font = nameFont;
-      this.nameWidth = measuredLineWidth(context, name, NAMEPLATE_NAME_FONT_PX);
-      context.font = healthFont;
-      this.statusWidth = status ? measuredLineWidth(context, status, NAMEPLATE_STATUS_FONT_PX) : 0;
+    const nickPx = NAMEPLATE_NAME_FONT_PX;
+    const hpPx = NAMEPLATE_HEALTH_FONT_PX;
+    const hp = { text: health, size: hpPx, color: NAMEPLATE_HEALTH_COLOR, x: this.layoutWidth / 2, y: vertical.healthY };
+    if (!this.layoutDirty && health.length <= 6 &&
+        this.label.updateTail(this.layoutWidth, NAMEPLATE_TEXT_LOGICAL_HEIGHT, hp, NAMEPLATE_STROKE_WIDTH)) {
+      this.dirty = false;
+      return;
     }
-    context.font = healthFont;
-    const hpWidth = measuredLineWidth(context, health, NAMEPLATE_HEALTH_FONT_PX);
-    const width = nameplateLogicalCanvasWidth(this.nameWidth, Math.max(hpWidth, this.statusWidth));
-    this.worldWidth = nameplateWorldWidth(width);
-    const place = (uniform: THREE.Vector3, w: number, y: number) => {
-      const top = Math.floor(y - BAND_HEIGHT / 2);
-      uniform.set(width / w, NAMEPLATE_TEXT_LOGICAL_HEIGHT / BAND_HEIGHT,
-        1 + (top - NAMEPLATE_TEXT_LOGICAL_HEIGHT / 2) / BAND_HEIGHT);
-      return y - top;
-    };
-    if (this.staticDirty || width !== this.layoutWidth) {
-      const canvas = bandCanvas(width, scale);
-      const ctx = canvas.getContext('2d')!;
-      const y = place(this.uniforms.nickBand.value, width, vertical.nameY);
-      if (this.prefixValue) this.paintDecoratedName(ctx, width / 2, y, nameFont);
-      else this.strokeFill(ctx, name, width / 2, y, nameFont, this.nameColor || NAMEPLATE_NAME_COLOR);
-      this.material.map?.dispose();
-      this.material.map = bandTexture(canvas);
+    context.font = hologramCanvasFont(NAMEPLATE_FONT, 'bold', hpPx);
+    const dynamicWidth = Math.max(measuredLineWidth(context, health, hpPx),
+      status ? measuredLineWidth(context, status, NAMEPLATE_STATUS_FONT_PX) : 0);
+    context.font = hologramCanvasFont(NAMEPLATE_FONT, 'bold', nickPx);
+    this.layoutWidth = nameplateLogicalCanvasWidth(measuredLineWidth(context, name, nickPx), dynamicWidth);
+    this.worldWidth = nameplateWorldWidth(this.layoutWidth);
+    const center = this.layoutWidth / 2;
+    const runs: TextRun[] = [];
+    let nickX = center;
+    if (this.prefixValue) {
+      const prefix = measuredLineWidth(context, this.prefixValue, nickPx);
+      const gap = measuredLineWidth(context, ' ', nickPx);
+      const nick = measuredLineWidth(context, this.nameValue, nickPx);
+      runs.push({ text: this.prefixValue, size: nickPx, color: this.prefixColor || NAMEPLATE_NAME_COLOR,
+        x: center - (gap + nick) / 2, y: vertical.nameY });
+      nickX += (prefix + gap) / 2;
     }
-    this.layoutWidth = width;
-    const acquire = (old: Band | undefined, text: string, color: string, length: number,
-      baseline: number, uniform: THREE.Vector3) => {
-      const w = Math.min(width, Math.ceil(length + 2 * NAMEPLATE_TEXT_PAD_X));
-      const y = place(uniform, w, baseline);
-      const key = `${this.ready}/${scale}/${color}/${w}/${y}/${text}`;
-      if (old?.key === key) return old;
-      releaseBand(old);
-      let band = sharedBands.get(key);
-      if (!band) {
-        const canvas = bandCanvas(w, scale);
-        this.strokeFill(canvas.getContext('2d')!, text, w / 2, y, healthFont, color);
-        band = { key, map: bandTexture(canvas), references: 0 };
-        sharedBands.set(key, band);
-      }
-      band.references++;
-      return band;
-    };
-    this.hp = acquire(this.hp, health, NAMEPLATE_HEALTH_COLOR, hpWidth, vertical.healthY, this.uniforms.hpBand.value);
-    this.uniforms.hpMap.value = this.hp.map;
+    runs.push({ text: this.nameValue, size: nickPx, color: this.nameColor || NAMEPLATE_NAME_COLOR,
+      x: nickX, y: vertical.nameY });
     if (vertical.statusY !== undefined) {
-      this.statusBand = acquire(this.statusBand, status, '#d7ecff', this.statusWidth, vertical.statusY, this.uniforms.statusBand.value);
-    } else {
-      releaseBand(this.statusBand);
-      this.statusBand = undefined;
-      this.uniforms.statusBand.value.setScalar(0);
+      runs.push({ text: status, size: NAMEPLATE_STATUS_FONT_PX, color: '#d7ecff', x: center, y: vertical.statusY });
     }
-    this.uniforms.statusMap.value = this.statusBand?.map ?? this.hp.map;
-    this.staticDirty = this.dirty = false;
-  }
-
-  private paintDecoratedName(
-    context: CanvasRenderingContext2D,
-    centerX: number,
-    y: number,
-    font: string,
-  ): void {
-    const prefix = this.prefixValue;
-    const gap = ' ';
-    const nick = this.nameValue;
-    context.font = font;
-    const prefixWidth = measuredLineWidth(context, prefix, NAMEPLATE_NAME_FONT_PX);
-    const gapWidth = measuredLineWidth(context, gap, NAMEPLATE_NAME_FONT_PX);
-    const nickWidth = measuredLineWidth(context, nick, NAMEPLATE_NAME_FONT_PX);
-    const total = prefixWidth + gapWidth + nickWidth;
-    let x = centerX - total / 2;
-    context.textAlign = 'left';
-    this.strokeFill(context, prefix, x, y, font, this.prefixColor || NAMEPLATE_NAME_COLOR);
-    x += prefixWidth + gapWidth;
-    this.strokeFill(context, nick, x, y, font, this.nameColor || NAMEPLATE_NAME_COLOR);
-    context.textAlign = 'center';
-  }
-
-  private strokeFill(
-    context: CanvasRenderingContext2D,
-    text: string,
-    x: number,
-    y: number,
-    font: string,
-    fill: string,
-  ): void {
-    context.font = font;
-    context.lineWidth = NAMEPLATE_STROKE_WIDTH;
-    context.strokeStyle = '#000';
-    context.strokeText(text, x, y);
-    context.fillStyle = fill;
-    context.fillText(text, x, y);
+    hp.x = center;
+    runs.push(hp);
+    this.label.paint(this.layoutWidth, NAMEPLATE_TEXT_LOGICAL_HEIGHT, runs, NAMEPLATE_STROKE_WIDTH);
+    this.dirty = this.layoutDirty = false;
   }
 }

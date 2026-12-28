@@ -225,12 +225,6 @@ describe('player nameplate', () => {
     expect(nameplateSource).not.toMatch(/NearestFilter/);
     expect(nameplateSource).not.toMatch(/rgba\(0,\s*0,\s*0/);
     expect(nameplateSource).toContain('hologramCanvasFont');
-    expect(nameplateSource).toContain('configureHologramTextTexture');
-    expect(nameplateSource).toContain('createHologramTextCanvas');
-    expect(nameplateSource).toContain('ensureHologramTextCanvasResolution');
-    expect(nameplateSource).toContain('hologramTextCanvasScale');
-    expect(nameplateSource).toContain('setTransform');
-    expect(nameplateSource).toContain('configureHologramTextTexture(texture)');
     expect(nameplateSource).not.toContain('HologramRenderer');
     expect(nameplateSource).not.toMatch(/slice\(0,\s*16\)/);
     expect(nameplateSource).toContain('measureText');
@@ -238,18 +232,7 @@ describe('player nameplate', () => {
     const plate = new PlayerNameplate('Misha', 20);
     expect(plate.sprite.scale.x).toBeCloseTo(NAMEPLATE_WIDTH);
     expect(plate.sprite.scale.y).toBeCloseTo(NAMEPLATE_HEIGHT);
-    const material = plate.sprite.material as THREE.SpriteMaterial;
-    expect(material.map?.magFilter).toBe(THREE.LinearFilter);
-    expect(material.map?.minFilter).toBe(THREE.LinearMipmapLinearFilter);
-    expect(material.map?.generateMipmaps).toBe(true);
-    const canvas = material.map?.image as HTMLCanvasElement | undefined;
-    if (canvas && canvas.width > 0) {
-      const scale = hologramTextCanvasScale(hologramDevicePixelRatio());
-      expect(canvas.width).toBe(NAMEPLATE_TEXT_LOGICAL_WIDTH * scale);
-      expect(canvas.height).toBe(NAMEPLATE_TEXT_LOGICAL_HEIGHT * scale);
-      expect(canvas.width).toBeGreaterThan(256);
-      expect(canvas.height).toBeGreaterThan(96);
-    }
+    expect(plate.sprite.material.map).toBeNull(); // no upload before first visible frame
     plate.dispose();
   });
 
@@ -275,13 +258,7 @@ describe('player nameplate', () => {
     expect(plate.logicalCanvasWidth).toBe(layout.logicalWidth);
     expect(plate.sprite.scale.x).toBeCloseTo(layout.worldWidth);
     expect(plate.sprite.scale.y).toBeCloseTo(NAMEPLATE_HEIGHT);
-    const material = plate.sprite.material as THREE.SpriteMaterial;
-    const canvas = material.map?.image as HTMLCanvasElement | undefined;
-    if (canvas && canvas.width > 0) {
-      const scale = hologramTextCanvasScale(hologramDevicePixelRatio());
-      expect(canvas.width).toBe(layout.logicalWidth * scale);
-      expect(canvas.height).toBe(NAMEPLATE_TEXT_LOGICAL_HEIGHT * scale);
-    }
+    expect(plate.sprite.material.map).toBeNull(); // no upload before first visible frame
     plate.dispose();
   });
 
@@ -464,11 +441,13 @@ describe('remote player chat bubble', () => {
     const camera = new THREE.PerspectiveCamera();
     camera.position.set(0, 72, 3);
     view.showChatBubble('one', 0);
+    view.updateNameplate(camera, 0);
     const paints = view.chatBubble.paints;
     expect(paints).toBeGreaterThan(0);
     for (let frame = 1; frame <= 8; frame += 1) view.updateNameplate(camera, frame * 100);
     expect(view.chatBubble.paints).toBe(paints);
     view.showChatBubble('two', 1_000);
+    view.updateNameplate(camera, 1_000);
     expect(view.chatBubble.paints).toBe(paints + 1);
     const sprite = view.chatBubble.sprite;
     dispose();
@@ -476,32 +455,46 @@ describe('remote player chat bubble', () => {
   });
 });
 
-it('keeps the nick band on HP updates and releases shared health on the last departure', () => {
+it('shares mip-safe glyphs across players and HP changes until the last departure', () => {
   const prior = globalThis.document;
+  const canvas = { width: 0, height: 0, getContext: () => context };
+  const draws: string[] = [];
   const context = {
-    setTransform() {}, fillText() {}, strokeText() {},
+    canvas, setTransform() {}, fillText(text: string) { draws.push(text); }, strokeText() {}, clearRect() {},
+    getImageData() { return { data: new Uint8ClampedArray(canvas.width * canvas.height * 4) }; },
     measureText(text: string) { return { width: text.length * 22 }; },
   };
-  globalThis.document = { createElement: () => ({ getContext: () => context }) } as unknown as Document;
+  globalThis.document = { createElement: () => canvas } as unknown as Document;
   try {
     const a = new PlayerNameplate('Игрок', 19);
     const b = new PlayerNameplate('Alex', 18);
     const camera = new THREE.PerspectiveCamera();
     a.update(camera);
     b.update(camera);
-    const nick = a.sprite.material.map!;
-    expect(nick.image.height).toBe(88 * hologramTextCanvasScale());
+    const map = a.sprite.material.map as THREE.DataArrayTexture;
+    expect(map).toBeInstanceOf(THREE.DataArrayTexture);
+    expect(map).toBe(b.sprite.material.map);
+    expect(map.image.width).toBe(64 * hologramTextCanvasScale(hologramDevicePixelRatio()));
+    expect(map.magFilter).toBe(THREE.LinearFilter);
+    expect(map.minFilter).toBe(THREE.LinearMipmapLinearFilter);
+    expect(map.generateMipmaps).toBe(true);
+    expect(draws).toContain('И');
+    expect(draws).toContain('❤');
+    const version = map.version;
+    const geometry = a.sprite.geometry;
     a.setIdentity('Игрок', 18);
     a.update(camera);
-    expect(a.sprite.material.map).toBe(nick);
-    const shared = a['uniforms'].hpMap.value!;
-    expect(shared).toBe(b['uniforms'].hpMap.value);
+    expect(a.sprite.geometry).toBe(geometry);
+    expect(a.sprite.material.map).toBe(map);
+    expect(map.version).toBe(version);
+    expect(geometry.drawRange.count).toBe(8 * 6);
     let disposed = 0;
-    shared.addEventListener('dispose', () => disposed++);
+    map.addEventListener('dispose', () => disposed++);
     a.dispose();
     expect(disposed).toBe(0);
     b.dispose();
     expect(disposed).toBe(1);
+    expect(canvas.width).toBe(0);
   } finally {
     if (prior === undefined) Reflect.deleteProperty(globalThis, 'document');
     else globalThis.document = prior;

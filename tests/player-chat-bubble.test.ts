@@ -185,7 +185,7 @@ function bubbleMap(bubble: PlayerChatBubble): THREE.Texture {
   return (bubble.sprite.material as THREE.SpriteMaterial).map!;
 }
 
-describe('player chat bubble canvas upload', () => {
+describe('player chat bubble shaped canvas fallback', () => {
   let restore: (() => void) | undefined;
   afterEach(() => restore?.());
 
@@ -197,6 +197,7 @@ describe('player chat bubble canvas upload', () => {
     const material = bubble.sprite.material;
 
     bubble.show('ку', 1_000);
+    bubble.update(new THREE.PerspectiveCamera(), 1_000);
     const short = playerChatBubbleLayout(bubble.lines);
     const scale = hologramTextCanvasScale();
     const first = bubbleMap(bubble);
@@ -212,6 +213,7 @@ describe('player chat bubble canvas upload', () => {
       disposed = true;
     });
     bubble.show('привет', 2_000);
+    bubble.update(new THREE.PerspectiveCamera(), 2_000);
     const tall = playerChatBubbleLayout(bubble.lines);
     const second = bubbleMap(bubble);
     expect(bubble.text).toBe('привет');
@@ -236,20 +238,24 @@ describe('player chat bubble canvas upload', () => {
     bubble.dispose();
   });
 
-  it('redraws the same texture when the next line does not resize the canvas', () => {
+  it('releases fallback storage after the message expires', () => {
     const installed = installCanvasDocument();
     restore = installed.restore;
     const bubble = new PlayerChatBubble();
     bubble.show('ку', 1_000);
+    bubble.update(new THREE.PerspectiveCamera(), 1_000);
     const first = bubbleMap(bubble);
-    const version = first.version;
+    expect(first.version).toBeGreaterThan(0);
     const width = installed.canvas.width;
     bubble.show('да', 2_000);
+    bubble.update(new THREE.PerspectiveCamera(), 2_000);
     expect(bubble.text).toBe('да');
     expect(bubble.lines).toEqual(['да']);
     expect(installed.canvas.width).toBe(width);
-    expect(bubbleMap(bubble)).toBe(first);
-    expect(first.version).toBe(version + 1);
+    expect(bubbleMap(bubble).version).toBeGreaterThan(0);
+    bubble.update(new THREE.PerspectiveCamera(), 7_000);
+    expect(bubbleMap(bubble)).toBeNull();
+    expect(installed.canvas.width).toBe(0);
     expect(installed.canvas.context.fillTexts.at(-1)).toBe('да');
     expect(installed.canvas.context.fillTexts.filter((text) => text === 'да')).toHaveLength(1);
     bubble.dispose();
@@ -270,10 +276,13 @@ describe('player chat bubble canvas upload', () => {
     });
     const bubble = new PlayerChatBubble();
     bubble.show('ку', 1_000);
+    bubble.update(new THREE.PerspectiveCamera(), 1_000);
     bubble.show('привет', 1_500);
+    bubble.update(new THREE.PerspectiveCamera(), 1_500);
     releaseFonts();
     await ready;
     for (let step = 0; step < 5; step += 1) await Promise.resolve();
+    bubble.update(new THREE.PerspectiveCamera(), 1_600);
     expect(installed.canvas.context.fillTexts.at(-1)).toBe('привет');
     expect(bubble.text).toBe('привет');
     bubble.dispose();
