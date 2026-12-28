@@ -8,7 +8,7 @@ import {
   type BlockDefinition,
 } from '../blocks';
 import { CHUNK_SIZE, LATERAL_SKY_RADIUS, WORLD_HEIGHT, chunkKey, floorDiv, positiveMod } from '../core/constants';
-import { Chunk } from './Chunk';
+import { Chunk, sectionsReadingY } from './Chunk';
 import type { VoxelWorld } from './World';
 
 const COLUMNS = CHUNK_SIZE * CHUNK_SIZE;
@@ -297,14 +297,18 @@ function changedBorders(pages: LightPages | undefined, chunk: Chunk, sky: boolea
       if (mask < 0) mask = 0;
       const x = i % CHUNK_SIZE;
       const z = Math.floor(i / CHUNK_SIZE) % CHUNK_SIZE;
-      if (x === CHUNK_SIZE - 1) mask |= 1;
-      if (x === 0) mask |= 2;
-      if (z === CHUNK_SIZE - 1) mask |= 4;
-      if (z === 0) mask |= 8;
-      if (x === CHUNK_SIZE - 1 && z === CHUNK_SIZE - 1) mask |= 16;
-      if (x === 0 && z === CHUNK_SIZE - 1) mask |= 32;
-      if (x === CHUNK_SIZE - 1 && z === 0) mask |= 64;
-      if (x === 0 && z === 0) mask |= 128;
+      const sections = sectionsReadingY(Math.floor(i / COLUMNS));
+      chunk.changedLightSections |= sections;
+      const east = x === CHUNK_SIZE - 1;
+      const south = z === CHUNK_SIZE - 1;
+      let borders = (east ? 1 : x === 0 ? 2 : 0) | (south ? 4 : z === 0 ? 8 : 0);
+      if ((east || x === 0) && (south || z === 0)) borders |= south ? (east ? 16 : 32) : (east ? 64 : 128);
+      mask |= borders;
+      while (borders) {
+        const bit = 31 - Math.clz32(borders);
+        chunk.borderLightSections[bit] = chunk.borderLightSections[bit]! | sections;
+        borders ^= 1 << bit;
+      }
     }
   }
   return mask;
@@ -314,6 +318,8 @@ export function consumeLightTouched(world?: VoxelWorld): Chunk[] {
   if (!state) return [];
   const result: Chunk[] = [];
   for (const [chunk, snapshot] of state.touched) {
+    chunk.changedLightSections = snapshot.initial ? 0xffff : 0;
+    chunk.borderLightSections.fill(chunk.changedLightSections);
     const sky = changedBorders(snapshot.sky, chunk, true);
     const block = changedBorders(snapshot.block, chunk, false);
     if (!snapshot.initial && sky < 0 && block < 0) continue;

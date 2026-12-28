@@ -1,3 +1,5 @@
+import { watchGameFrames } from '../dev/FrameWatch';
+import { randomUuid } from './randomUuid';
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
 import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, spatialPlayerFeedbackAllowed, type CombatFeedbackDecision } from '../net/combatFeedback';
 import { planarLocalMotion } from '../rendering/player/locomotionPose';
@@ -484,7 +486,7 @@ import { applyDuelStartLook } from '../net/duelStartLook';
 import { TotemParticles } from '../rendering/TotemParticles';
 import { CombatHitParticles } from '../rendering/CombatHitParticles';
 import { NetherAshParticles } from '../rendering/NetherAshParticles';
-import { applyNetworkBlockChanges, URGENT_MUTATION_MESH_BUDGET_MS, URGENT_MUTATION_MESH_LIMIT } from '../world/networkBlockUpdates';
+import { applyNetworkBlockChanges, applyNetworkChunkMetadata, URGENT_MUTATION_MESH_BUDGET_MS, URGENT_MUTATION_MESH_LIMIT } from '../world/networkBlockUpdates';
 import { shouldClearLocalFoodUseFromSnapshot } from '../net/onlineConsumableUse';
 import { noteHotbarSelect, resolveHotbarSelection, type PendingHotbarSelect } from '../net/hotbarSelection';
 import {
@@ -762,6 +764,8 @@ export function pickAim(session: GameSession, aim: LocalAim) {
 }
 
 export class Game {
+  declare private stopFrameWatch?: () => void;
+  declare private crowdBench?: import('../dev/CrowdBench').CrowdBench;
   private polishQaDispose?: () => void;
   private audioDebug?: HTMLPreElement;
   private audioDebugTimer?: number;
@@ -770,6 +774,8 @@ export class Game {
   private readonly unbindInterfaceResize: () => void;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  private readonly remoteFrustum = new THREE.Frustum();
+  private readonly remoteProjection = new THREE.Matrix4();
   private readonly camera = new THREE.PerspectiveCamera(85, 1, 0.05, 650);
   private readonly lifecycle = new GameLifecycleManager();
   private readonly audio = new AudioManager();
@@ -986,6 +992,8 @@ export class Game {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // Two render passes share one frame; reset once so F3 counts world + viewmodel.
     this.renderer.info.autoReset = false;
+    this.scene.onBeforeRender = (_renderer, _scene, camera) => this.session?.entityHost.batches.begin(camera);
+    this.scene.onAfterRender = () => this.session?.entityHost.batches.end();
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, isCoarsePointer() ? 1.4 : 2));
     this.scene.background = this.currentSkyColor;
     this.sun.renderOrder = CELESTIAL_RENDER_ORDER;
@@ -1080,6 +1088,9 @@ export class Game {
     this.ui.showLoading('Загружаем текстуры и сохранения…');
     this.resize();
     this.frameHandle = requestAnimationFrame((time) => this.frame(time));
+    if (import.meta.env.DEV || import.meta.env.MODE === 'crowd-dev') {
+      this.stopFrameWatch = watchGameFrames(() => this.frameHandle, () => this.lifecycle.state);
+    }
     await Promise.all([
       this.worldStore.initialize().catch((error) => console.warn('IndexedDB unavailable, saves remain in memory.', error)),
       this.yandex.initialize(
@@ -1147,6 +1158,7 @@ export class Game {
   }
 
   dispose(): void {
+    if (import.meta.env.DEV || import.meta.env.MODE === 'crowd-dev') this.stopFrameWatch?.();
     cancelAnimationFrame(this.frameHandle);
     this.unbindInterfaceResize();
     this.input.dispose();
@@ -1676,6 +1688,12 @@ export class Game {
     });
   }
 
+  private remoteVisual(appearance: PlayerAppearance): PlayerVisual {
+    return new PlayerVisual(this.playerSkins, this.playerSkinGeometries, this.itemVisuals!, appearance, {
+      armorResources: { materials: this.playerArmorMaterials, geometries: this.playerArmorGeometries },
+    });
+  }
+
   private spawnRemotePlayer(session: GameSession, info: RemotePlayerInfo): void {
     if (!session.online || info.id === session.online.playerId) return;
     const pending = takePendingAppearance(session.online.pendingAppearances, info.id);
@@ -1687,18 +1705,8 @@ export class Game {
       return;
     }
     const view = new RemotePlayerView({ ...info, appearance }, {
-        visual: new PlayerVisual(
-        this.playerSkins,
-        this.playerSkinGeometries,
-        this.itemVisuals!,
-        appearance,
-        {
-          armorResources: {
-            materials: this.playerArmorMaterials,
-            geometries: this.playerArmorGeometries,
-          },
-        },
-      ),
+      batches: session.entityHost.batches,
+      visual: this.remoteVisual(appearance),
       world: session.world,
       onMining: (id, mining, now) => session.worldRenderer.remoteBreaking.setBreaker(id, mining, now),
       onRemove: (id) => session.worldRenderer.remoteBreaking.removeBreaker(id),
@@ -1931,22 +1939,7 @@ export class Game {
         this.handleOnlineActionResult(session, message);
         return;
       case 'chunk_data':
-        // Block IDs come from welcome.modifications (and live block_batch).
-        // `getChunk(true)` applies those deltas in `finishGeneratedChunk`.
-        // `message.modifications` is the same effective network overlay for
-        // this column (persistent + active event); the client does not replay
-        // it here because restore() already installed the map. Signs and the
-        // burning-furnace set are the payloads unique to this packet.
-        session.world.getChunk(message.cx, message.cz, true);
-        for (const [key, lines] of Object.entries(message.signs ?? {})) {
-          const [x, y, z] = key.split(',').map(Number);
-          if (Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(z) && lines.length === 4) {
-            session.world.setSignText(x!, y!, z!, lines as [string, string, string, string]);
-          }
-        }
-        if (message.furnacesLit) {
-          session.world.replaceChunkFurnaceLit(message.cx, message.cz, message.furnacesLit);
-        }
+        applyNetworkChunkMetadata(session.world, message);
         motionProbe.noteChunkUpdate();
         if (session.player && chunkOverlapsPlayerColumn(session.player, message.cx, message.cz)) {
           localNetTrace.noteWorld({
@@ -1973,7 +1966,7 @@ export class Game {
       }
       case 'sign_data':
         session.world.setSignText(message.x, message.y, message.z,
-          message.lines as [string, string, string, string]);
+          message.lines as [string, string, string, string], true);
         return;
       case 'sign_editor':
         this.openSignEditor(message.x, message.y, message.z, message.lines);
@@ -3446,7 +3439,7 @@ export class Game {
       this.openGameplayModal();
     }
     this.ui.openAuction(message, {
-      send: (action) => session.online?.client.send({ ...action, clientRequestId: globalThis.crypto.randomUUID() }),
+      send: (action) => session.online?.client.send({ ...action, clientRequestId: randomUuid() }),
       close: () => this.closeAuctionAndResumeLook(true),
     });
   }
@@ -3487,7 +3480,7 @@ export class Game {
       this.openGameplayModal();
     }
     this.ui.openClan(message, {
-      send: (action) => session.online?.client.send({ ...action, clientRequestId: globalThis.crypto.randomUUID() }),
+      send: (action) => session.online?.client.send({ ...action, clientRequestId: randomUuid() }),
       close: () => this.closeClanAndResumeLook(true),
     });
   }
@@ -3543,7 +3536,7 @@ export class Game {
       this.openGameplayModal();
     }
     this.ui.openTrade(message, {
-      send: (action) => session.online?.client.send({ ...action, clientRequestId: globalThis.crypto.randomUUID() }),
+      send: (action) => session.online?.client.send({ ...action, clientRequestId: randomUuid() }),
       close: () => this.closeTradeAndResumeLook(true),
     });
   }
@@ -3609,7 +3602,7 @@ export class Game {
       this.openGameplayModal();
     }
     this.ui.openBuyer(message, {
-      send: (action) => session.online?.client.send({ ...action, clientRequestId: globalThis.crypto.randomUUID() }),
+      send: (action) => session.online?.client.send({ ...action, clientRequestId: randomUuid() }),
       close: () => this.closeBuyerAndResumeLook(true),
     });
   }
@@ -5071,6 +5064,17 @@ export class Game {
     this.lifecycle.setState(lifecycleAfterWorldSessionEnter(this.lifecycle.state));
     this.previousTime = performance.now();
     this.accumulator = 0;
+    if (import.meta.env.MODE === 'crowd-dev' && this.session && !this.crowdBench) {
+      const session = this.session;
+      void import('../dev/CrowdBench').then(({ CrowdBench }) => {
+        if (this.session !== session || this.crowdBench) return;
+        this.crowdBench = new CrowdBench({
+          renderer: this.renderer, scene: this.scene, camera: this.camera, batches: session.entityHost.batches,
+          origin: () => session.player.position, world: () => session.world,
+          visual: appearance => this.remoteVisual(appearance),
+        });
+      });
+    }
     if (import.meta.env.DEV && !this.polishQaDispose && this.session?.summary.seed === 'interaction-support-polish'
       && new URLSearchParams(location.search).get('polishQa') === '1') {
       const session = this.session;
@@ -7730,7 +7734,7 @@ export class Game {
         type: 'chat',
         text: trimmed,
         channel,
-        clientRequestId: globalThis.crypto.randomUUID(),
+        clientRequestId: randomUuid(),
       });
       return;
     }
@@ -8034,14 +8038,31 @@ export class Game {
         ignoreNetworkSend: Boolean(session.online?.ignoreNetworkSend),
         ignoreNetworkState: Boolean(session.online?.ignoreNetworkState),
       });
+      const sprintFov = session.player.sprinting ? 7 : 0;
+      const bowZoom = session.bowUseTicks > 0
+        ? session.combat.bowCharge(session.bowUseTicks).power * 8
+        : 0;
+      const nextFov = this.camera.fov + ((this.settings.fov + sprintFov - bowZoom) - this.camera.fov) * 0.18;
+      if (Math.abs(nextFov - this.camera.fov) >= 0.02) {
+        this.camera.fov = nextFov;
+        this.camera.updateProjectionMatrix();
+      }
+      if (session.online?.remotes.size || (import.meta.env.MODE === 'crowd-dev' && this.crowdBench)) {
+        this.camera.updateMatrixWorld();
+        this.remoteFrustum.setFromProjectionMatrix(
+          this.remoteProjection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse),
+        );
+      }
       session.online?.remotes.forEach((remote) => {
         remote.interpolate(
           now,
           this.renderDeltaSeconds,
           daylightFactor(session.world.timeOfDay),
+          this.remoteFrustum,
         );
         remote.updateNameplate(this.camera, now);
       });
+      if (import.meta.env.MODE === 'crowd-dev') this.crowdBench?.frame(now, this.renderDeltaSeconds, this.remoteFrustum);
       session.online?.buyers.forEach((buyer) => {
         buyer.update(this.renderDeltaSeconds, daylightFactor(session.world.timeOfDay));
       });
@@ -8054,15 +8075,6 @@ export class Game {
         session.drops.interpolateVisuals(alpha);
         session.arrows.interpolateVisuals(alpha);
         session.minecarts.interpolateVisuals(alpha);
-      }
-      const sprintFov = session.player.sprinting ? 7 : 0;
-      const bowZoom = session.bowUseTicks > 0
-        ? session.combat.bowCharge(session.bowUseTicks).power * 8
-        : 0;
-      const nextFov = this.camera.fov + ((this.settings.fov + sprintFov - bowZoom) - this.camera.fov) * 0.18;
-      if (Math.abs(nextFov - this.camera.fov) >= 0.02) {
-        this.camera.fov = nextFov;
-        this.camera.updateProjectionMatrix();
       }
       this.skyCloudTime += this.renderDeltaSeconds;
       this.sky.setPosition(this.camera.position.x, this.camera.position.y, this.camera.position.z);
@@ -8501,6 +8513,10 @@ export class Game {
     this.input?.setEmotePointer(null);
     this.ui.hideEmoteWheel();
     this.emoteReturnSeconds = 0;
+    if (import.meta.env.MODE === 'crowd-dev') {
+      this.crowdBench?.dispose();
+      this.crowdBench = undefined;
+    }
     this.polishQaDispose?.();
     this.polishQaDispose = undefined;
     if (!this.session) return;
@@ -9110,7 +9126,7 @@ export class Game {
     if (this.ui.isRewardedToolOfferVisible()) return;
     const selector = this.skinSelector;
     if (!selector || selector.preview.skinId !== skinId) return;
-    const requestId = crypto.randomUUID();
+    const requestId = randomUuid();
     const rewarded = new RewardedSession(requestId, 'skin', skinId);
     this.rewardedSession = rewarded;
     this.adOpen = true;

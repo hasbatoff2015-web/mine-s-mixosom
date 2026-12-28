@@ -11,6 +11,7 @@
  * merge, rail-only minecarts). Server `useHeld` / `placeAt` previously diverged.
  */
 
+import { randomUuid } from '../core/randomUuid';
 import type { Vec3Like } from '../math/vec3';
 import { Vec3 } from '../math/vec3';
 import {
@@ -653,7 +654,7 @@ export function placeBlockAt(
       if (playerHitsBoxes(ctx, cell.x, cell.y, cell.z, [hitBox])) return { ok: false, reason: 'collision' };
       if (ctx.allowPlace && !ctx.allowPlace(cell.x, cell.y, cell.z, blockId)) return { ok: false, reason: 'cancelled' };
     }
-    const id = (ctx.mintAnnouncementId?.() ?? globalThis.crypto.randomUUID()).toLowerCase();
+    const id = (ctx.mintAnnouncementId?.() ?? randomUuid()).toLowerCase();
     const applied = ctx.world.applyBlockBatch(
       plan.cells.map((cell) => ({ x: cell.x, y: cell.y, z: cell.z, block: BlockId.AnnouncementBoard })),
       { deferLighting: true },

@@ -308,3 +308,39 @@ describe('remote player view presentation', () => {
     skins.dispose();
   });
 });
+
+it('advances the timeline behind the camera and resumes the same pose on the turn frame', () => {
+  const skins = new PlayerSkinRegistry();
+  const geometry = new PlayerSkinGeometryCache();
+  const items = new ItemVisualFactory();
+  const world = new VoxelWorld('turn');
+  const make = () => new RemotePlayerView(remoteInfo, {
+    visual: new PlayerVisual(skins, geometry, items, DEFAULT_PLAYER_APPEARANCE), world,
+  });
+  const a = make(), b = make();
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 650);
+  camera.position.y = 71;
+  for (let tick = 1; tick <= 15; tick++) {
+    const now = tick * 50;
+    const packet = snapshot({ invisible: false, x: tick * 0.1, z: 15,
+      presentation: { ...IDLE_PLAYER_PRESENTATION, heldItemId: ItemId.DiamondSword, swingSeq: tick >= 11 ? 1 : 0 } });
+    if (tick === 15) camera.rotation.y = Math.PI;
+    camera.updateMatrixWorld();
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    a.applySnapshot(packet, now, tick);
+    b.applySnapshot(packet, now, tick);
+    expect(a.interpolate(now, 0.05, 1, frustum)).toEqual(b.interpolate(now, 0.05));
+    expect(a.visual.root.visible).toBe(tick === 15);
+    expect(a.group.position).toEqual(b.group.position);
+    expect(a.visual.heldItem).toBe(ItemId.DiamondSword);
+  }
+  a.group.updateMatrixWorld();
+  b.group.updateMatrixWorld();
+  expect(a.visual.rig.rightArm.matrixWorld).toEqual(b.visual.rig.rightArm.matrixWorld);
+  a.dispose();
+  b.dispose();
+  items.dispose();
+  geometry.dispose();
+  skins.dispose();
+});

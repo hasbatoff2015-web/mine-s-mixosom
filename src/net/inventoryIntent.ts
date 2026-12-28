@@ -1,3 +1,4 @@
+import { randomUuid } from '../core/randomUuid';
 import type { ClientInventoryActionMessage, InventoryActionKind } from '../../shared/protocol';
 
 const MUTATING = new Set<InventoryActionKind>([
@@ -13,7 +14,7 @@ export function stampInventoryIntent(
   if (!MUTATING.has(message.action)) return message;
   return {
     ...message,
-    requestId: crypto.randomUUID(),
+    requestId: randomUuid(),
     expectedInventoryRevision: revisions.inventory,
     ...(revisions.container !== undefined ? { expectedContainerRevision: revisions.container } : {}),
   };

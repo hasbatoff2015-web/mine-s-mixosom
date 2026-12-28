@@ -138,6 +138,9 @@ export class VoxelVisualFactory {
       const existing = checkout.get(template);
       if (existing) return existing;
       const owned = cloneOwnedEntityMaterial(template);
+      if (template.customProgramCacheKey() === 'frontier-entity-voxel-light-v1') {
+        owned.userData.entityTemplate = template.uuid;
+      }
       checkout.set(template, owned);
       return owned;
     }

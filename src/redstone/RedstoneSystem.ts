@@ -621,9 +621,10 @@ export class RedstoneSystem {
     }
   }
 
-  interpolatePrimedTnt(alpha: number): void {
+  interpolatePrimedTnt(alpha: number, beforeSync?: (entity: PrimedTnt) => void): void {
     const t = Math.max(0, Math.min(1, alpha));
     for (const entity of this.primedById.values()) {
+      beforeSync?.(entity);
       if (!entity.visual) continue;
       const x = lerp(entity.previousPosition.x, entity.position.x, t);
       const y = lerp(entity.previousPosition.y, entity.position.y, t);

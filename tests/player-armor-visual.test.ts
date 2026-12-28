@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { EntityBatches } from '../src/rendering/EntityBatches';
 import { describe, expect, it } from 'vitest';
 import type { PlayerEquipmentState } from '../shared/protocol';
 import { GLINT_TOOL_ROTATION } from '../src/rendering/EnchantedGlint';
@@ -314,7 +315,8 @@ describe('PlayerArmorVisual slot visibility', () => {
   it('keeps meshes stable while equip, unequip, full, and mixed sets change materials', () => {
     const fixture = createVisual();
     const visual = fixture.visual;
-    const helmet = visual.armor.meshes('head')[0]!.base;
+    expect(visual.armor.meshes('head')).toHaveLength(0);
+    expect(visual.root.getObjectByName('player-armor:head:head:shell-base')).toBeUndefined();
     const mixed: PlayerEquipmentState = {
       head: 'ruby_helmet',
       chest: 'titanium_chestplate',
@@ -322,7 +324,8 @@ describe('PlayerArmorVisual slot visibility', () => {
       feet: 'titanium_boots',
     };
     visual.setArmor(mixed);
-    expect(visual.armor.meshes('head')[0]!.base).toBe(helmet);
+    const helmet = visual.armor.meshes('head')[0]!.base;
+    expect(helmet.parent).toBe(visual.rig.head);
     expect(materialName(helmet)).toContain(':ruby:base');
     expect(materialName(visual.armor.meshes('chest')[0]!.base)).toContain(':titanium:base');
     expect(materialName(visual.armor.meshes('legs')[0]!.base)).toContain(':ruby:base');
@@ -532,4 +535,76 @@ describe('first-person armor presentation', () => {
     renderer.dispose();
     fixture.dispose();
   });
+});
+
+it('pairs instanced armour with its exact glint transforms and removes stale shells', () => {
+  const fixture = createVisual();
+  const a = fixture.visual;
+  const b = new PlayerVisual(fixture.skins, fixture.skinGeometries, fixture.items,
+    DEFAULT_PLAYER_APPEARANCE, { armorResources: fixture });
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 100);
+  const batches = new EntityBatches(scene);
+  for (const v of [a, b]) {
+    v.setArmor({ ...EMPTY, head: 'iron_helmet', enchanted: { head: true, chest: false, legs: false, feet: false } });
+    v.root.position.z = -7;
+    scene.add(v.root);
+    batches.trackPlayer(v);
+  }
+  scene.updateMatrixWorld();
+  const draws = () => scene.children.filter((o): o is THREE.InstancedMesh =>
+    o instanceof THREE.InstancedMesh && o.visible && o.renderOrder >= ARMOR_BASE_RENDER_ORDER);
+  batches.begin(camera);
+  const [base, glint] = draws();
+  expect(base!.count).toBe(2);
+  expect(glint!.instanceMatrix).toBe(base!.instanceMatrix);
+  expect(glint!.renderOrder).toBe(base!.renderOrder + 1);
+  batches.end();
+  updateVisibility(b, true);
+  batches.begin(camera);
+  expect(draws()).toHaveLength(0);
+  expect(visibleBaseCount(a, 'head')).toBe(1);
+  batches.end();
+  updateVisibility(b, false);
+  b.setArmor(EMPTY);
+  batches.begin(camera);
+  expect(draws()).toHaveLength(0);
+  expect(visibleBaseCount(b, 'head')).toBe(0);
+  batches.end();
+  batches.removePlayer(a);
+  batches.removePlayer(b);
+  expect(scene.children).toHaveLength(2);
+  b.dispose();
+  fixture.dispose();
+});
+
+it('batches paired enchanted weapons and stops on a hand swap', () => {
+  const fixture = createVisual();
+  const a = fixture.visual;
+  const b = new PlayerVisual(fixture.skins, fixture.skinGeometries, fixture.items,
+    DEFAULT_PLAYER_APPEARANCE, { armorResources: fixture });
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 650);
+  const batches = new EntityBatches(scene);
+  for (const v of [a, b]) {
+    v.setHeldItem('diamond_sword', true);
+    updateVisibility(v, false);
+    v.root.position.z = -5;
+    scene.add(v.root);
+    batches.trackPlayer(v);
+  }
+  scene.updateMatrixWorld();
+  batches.begin(camera);
+  const draws = scene.children.filter((o): o is THREE.InstancedMesh => o instanceof THREE.InstancedMesh);
+  expect(draws).toHaveLength(2);
+  expect(draws[0]!.instanceMatrix).toBe(draws[1]!.instanceMatrix);
+  batches.end();
+  a.setHeldItem('iron_pickaxe');
+  scene.updateMatrixWorld();
+  batches.begin(camera);
+  expect(scene.children.some(o => o instanceof THREE.InstancedMesh && o.visible)).toBe(false);
+  batches.end();
+  batches.dispose();
+  b.dispose();
+  fixture.dispose();
 });

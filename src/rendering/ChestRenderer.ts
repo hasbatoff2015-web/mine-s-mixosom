@@ -85,13 +85,24 @@ export class ChestRenderer {
       }
       instance.group.position.set(cell.x + 0.5, cell.y, cell.z + 0.5);
       instance.group.rotation.y = chestYaw(defaultChestFacing(cell.facing));
+    }
+    for (const [key, instance] of this.instances) {
+      if (seen.has(key)) continue;
+      this.group.remove(instance.group);
+      this.instances.delete(key);
+    }
+    this.animate(dtSeconds, world);
+  }
+
+  animate(dtSeconds: number, world?: VoxelWorld): void {
+    for (const [key, instance] of this.instances) {
       if (world) {
         applySampledEntityLight(
           instance.group,
           world,
-          cell.x + 0.5,
-          cell.y,
-          cell.z + 0.5,
+          instance.group.position.x,
+          instance.group.position.y,
+          instance.group.position.z,
           CHEST_LIGHT_HEIGHT,
           worldDaylightUniform.value,
         );
@@ -99,11 +110,6 @@ export class ChestRenderer {
       instance.targetOpen = this.openKey === key ? 1 : 0;
       instance.progress = stepChestOpenProgress(instance.progress, instance.targetOpen, dtSeconds);
       instance.lidPivot.rotation.x = chestLidAngle(instance.progress);
-    }
-    for (const [key, instance] of this.instances) {
-      if (seen.has(key)) continue;
-      this.group.remove(instance.group);
-      this.instances.delete(key);
     }
   }
 

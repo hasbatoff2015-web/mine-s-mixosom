@@ -1,17 +1,7 @@
 import * as THREE from 'three';
-import {
-  HOLOGRAM_BACKGROUND_OPACITY,
-  hologramCanvasFont,
-  hologramTextCanvasScale,
-} from '../../../shared/hologramStyle';
-import {
-  configureHologramTextTexture,
-  createHologramTextCanvas,
-  ensureHologramTextCanvasResolution,
-  hologramDevicePixelRatio,
-  loadHologramCanvasFonts,
-} from '../hologramTextCanvas';
-import { nameplateOpacity } from './PlayerNameplate';
+import { HOLOGRAM_BACKGROUND_OPACITY } from '../../../shared/hologramStyle';
+import { loadHologramCanvasFonts } from '../hologramTextCanvas';
+import { PlayerText } from './PlayerText';
 import {
   PLAYER_CHAT_BUBBLE_COLOR,
   PLAYER_CHAT_BUBBLE_FONT_PX,
@@ -20,6 +10,7 @@ import {
   PLAYER_CHAT_BUBBLE_STROKE_WIDTH,
   PlayerChatBubbleState,
   playerChatBubbleLayout,
+  playerChatBubbleOpacity,
 } from './playerChatBubbleLayout';
 
 /**
@@ -27,15 +18,11 @@ import {
  * One sprite per player. Not a persisted world hologram.
  */
 export class PlayerChatBubble {
-  readonly sprite: THREE.Sprite;
+  private readonly label = new PlayerText();
+  readonly sprite = this.label.sprite;
   readonly state = new PlayerChatBubbleState();
-  private texture: THREE.CanvasTexture | THREE.Texture;
-  private readonly material: THREE.SpriteMaterial;
-  private readonly canvas?: HTMLCanvasElement;
   private paintedKey = '';
   private paintCount = 0;
-  private uploadedWidth = 0;
-  private uploadedHeight = 0;
   private invisible = false;
   private nameplateHasStatus = false;
   private worldWidth = 0.4;
@@ -43,29 +30,9 @@ export class PlayerChatBubble {
   private readonly tmp = new THREE.Vector3();
 
   constructor() {
-    const canPaint = typeof document !== 'undefined';
-    this.canvas = canPaint ? createHologramTextCanvas(hologramDevicePixelRatio(), 64, 64) : undefined;
-    this.texture = this.canvas ? new THREE.CanvasTexture(this.canvas) : new THREE.Texture();
-    if (this.texture instanceof THREE.CanvasTexture) configureHologramTextTexture(this.texture);
-    this.material = new THREE.SpriteMaterial({
-      map: this.texture,
-      transparent: true,
-      depthWrite: false,
-      depthTest: true,
-    });
-    this.sprite = new THREE.Sprite(this.material);
     this.sprite.name = 'player-chat-bubble';
     this.sprite.visible = false;
     this.sprite.renderOrder = 10;
-    loadHologramCanvasFonts(() => {
-      this.paintedKey = '';
-      this.paint();
-    });
-  }
-
-  /** Current map. Replaced when the canvas pixel size changes. */
-  get map(): THREE.Texture {
-    return this.texture;
   }
 
   get text(): string {
@@ -83,13 +50,19 @@ export class PlayerChatBubble {
   show(text: string, now: number): void {
     this.state.show(text, now);
     this.layout();
-    this.paint();
+    loadHologramCanvasFonts();
+  }
+
+  private hide(): void {
+    this.sprite.visible = false;
+    this.label.material.opacity = 0;
+    if (this.paintedKey) this.label.clear();
+    this.paintedKey = '';
   }
 
   clear(): void {
     this.state.clear();
-    this.sprite.visible = false;
-    this.material.opacity = 0;
+    this.hide();
   }
 
   setInvisible(invisible: boolean): void {
@@ -106,54 +79,33 @@ export class PlayerChatBubble {
     return this.state.visibleAt(now);
   }
 
-  update(camera: THREE.Camera, now: number): void {
+  update(camera: THREE.Camera, now: number, outsideCamera = false): void {
     const active = this.state.visibleAt(now) && !this.invisible;
     if (!active) {
-      this.sprite.visible = false;
-      this.material.opacity = 0;
+      this.hide();
       return;
     }
     this.sprite.getWorldPosition(this.tmp);
+    if (outsideCamera && this.label.behindCamera(this.tmp, camera)) {
+      this.sprite.visible = false;
+      return;
+    }
     const distance = Math.hypot(
       this.tmp.x - camera.position.x,
       this.tmp.y - camera.position.y,
       this.tmp.z - camera.position.z,
     );
-    const opacity = nameplateOpacity(distance);
+    const opacity = playerChatBubbleOpacity(distance);
     this.sprite.visible = opacity > 0.02;
-    this.material.opacity = opacity;
-    this.layout();
+    this.label.material.opacity = opacity;
+    if (!this.sprite.visible) return;
+    if (this.paintedKey !== this.state.text || this.label.stale) this.paint();
     const scale = THREE.MathUtils.clamp(0.72 + distance * 0.008, 0.72, 1.15);
     this.sprite.scale.set(this.worldWidth * scale, this.worldHeight * scale, 1);
   }
 
   dispose(): void {
-    this.sprite.removeFromParent();
-    this.texture.dispose();
-    this.material.dispose();
-  }
-
-  /**
-   * Three.js allocates immutable GPU storage on the first canvas upload
-   * (`texStorage2D`). A later `needsUpdate` only calls `texSubImage2D` into
-   * that storage. A larger message would keep the previous pixels, so a
-   * size change gets a new CanvasTexture and the old GPU texture is disposed.
-   */
-  private commitTexture(pixelWidth: number, pixelHeight: number): void {
-    const resized = pixelWidth !== this.uploadedWidth || pixelHeight !== this.uploadedHeight;
-    if (resized && this.canvas) {
-      const previous = this.texture;
-      const next = new THREE.CanvasTexture(this.canvas);
-      configureHologramTextTexture(next);
-      this.material.map = next;
-      this.material.needsUpdate = true;
-      this.texture = next;
-      if (previous !== next) previous.dispose();
-    } else {
-      this.texture.needsUpdate = true;
-    }
-    this.uploadedWidth = pixelWidth;
-    this.uploadedHeight = pixelHeight;
+    this.label.dispose();
   }
 
   private layout(): void {
@@ -165,36 +117,13 @@ export class PlayerChatBubble {
   }
 
   private paint(): void {
-    if (this.state.lines.length === 0) return;
-    const scale = hologramTextCanvasScale(hologramDevicePixelRatio());
-    const layout = playerChatBubbleLayout(this.state.lines, this.nameplateHasStatus);
-    const key = `${this.state.text}|${scale}|${layout.logicalWidth}|${layout.logicalHeight}`;
-    if (this.paintedKey === key) return;
-    this.paintedKey = key;
-    this.paintCount += 1;
-    this.layout();
-    const canvas = this.canvas;
-    const context = canvas?.getContext?.('2d') ?? null;
-    if (!canvas || !context) return;
-    ensureHologramTextCanvasResolution(canvas, scale, layout.logicalWidth, layout.logicalHeight);
-    context.setTransform(scale, 0, 0, scale, 0, 0);
-    context.clearRect(0, 0, layout.logicalWidth, layout.logicalHeight);
-    context.globalAlpha = 1;
-    context.fillStyle = `rgba(0, 0, 0, ${HOLOGRAM_BACKGROUND_OPACITY})`;
-    context.fillRect(0, 0, layout.logicalWidth, layout.logicalHeight);
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.lineJoin = 'round';
-    const font = hologramCanvasFont('display', 'bold', PLAYER_CHAT_BUBBLE_FONT_PX);
-    context.font = font;
-    context.lineWidth = PLAYER_CHAT_BUBBLE_STROKE_WIDTH;
-    context.strokeStyle = '#000';
-    context.fillStyle = PLAYER_CHAT_BUBBLE_COLOR;
-    this.state.lines.forEach((line, index) => {
-      const y = PLAYER_CHAT_BUBBLE_PAD_Y + (index + 0.5) * PLAYER_CHAT_BUBBLE_LINE_LOGICAL_HEIGHT;
-      context.strokeText(line, layout.logicalWidth / 2, y);
-      context.fillText(line, layout.logicalWidth / 2, y);
-    });
-    this.commitTexture(layout.logicalWidth * scale, layout.logicalHeight * scale);
+    this.paintedKey = this.state.text;
+    this.paintCount++;
+    const { logicalWidth, logicalHeight } = playerChatBubbleLayout(this.state.lines, this.nameplateHasStatus);
+    const runs = this.state.lines.map((text, index) => ({
+      text, size: PLAYER_CHAT_BUBBLE_FONT_PX, color: PLAYER_CHAT_BUBBLE_COLOR,
+      x: logicalWidth / 2, y: PLAYER_CHAT_BUBBLE_PAD_Y + (index + 0.5) * PLAYER_CHAT_BUBBLE_LINE_LOGICAL_HEIGHT,
+    }));
+    this.label.paint(logicalWidth, logicalHeight, runs, PLAYER_CHAT_BUBBLE_STROKE_WIDTH, HOLOGRAM_BACKGROUND_OPACITY);
   }
 }

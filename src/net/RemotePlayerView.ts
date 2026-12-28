@@ -8,6 +8,7 @@ import {
   presentationHurtSeq,
   type PlayerPresentationState,
 } from '../../shared/playerPresentation';
+import type { EntityBatches } from '../rendering/EntityBatches';
 import type { PlayerVisual } from '../rendering/player/PlayerVisual';
 import { applySeatVisualRoot } from '../rendering/player/seatVisual';
 import { EMPTY_PLAYER_EQUIPMENT } from '../inventory';
@@ -30,7 +31,7 @@ import { AFK_LABEL, CONNECTION_LOST_LABEL } from '../../shared/playerLifecycle';
 import { DONATION_COLORS, sanitizePlayerNameStyle } from '../../shared/donationRanks';
 import {
   DEFAULT_PLAYER_APPEARANCE,
-  createPlayerAppearance,
+  appearancesEqual,
   type PlayerAppearance,
 } from '../player/appearance/PlayerAppearance';
 import {
@@ -62,6 +63,7 @@ export interface RemoteHurtFlashEvent {
 export interface RemotePlayerViewOptions {
   readonly visual: PlayerVisual;
   readonly world: VoxelWorld;
+  readonly batches?: EntityBatches;
   readonly onMining?: (id: string, mining: PlayerPresentationState['mining'], now: number) => void;
   readonly onRemove?: (id: string) => void;
   readonly onHurtFlash?: (id: string, event: RemoteHurtFlashEvent) => void;
@@ -98,6 +100,9 @@ function remoteArmorEquipment(snapshot: {
 
 export class RemotePlayerView {
   readonly group = new THREE.Group();
+  // Feet-centred envelope includes the seated/resting rig, both extended
+  // hands, tools, armour and fire. Labels and chat are independent siblings.
+  private readonly modelBounds = new THREE.Sphere(new THREE.Vector3(), 6);
   readonly visual: PlayerVisual;
   readonly buffer = new RemoteInterpolationBuffer();
   readonly nameplate: PlayerNameplate;
@@ -143,9 +148,7 @@ export class RemotePlayerView {
   private seated = false;
   private readonly whOutline: THREE.LineSegments[] = [];
   private readonly whOutlineGeometries: THREE.EdgesGeometry[] = [];
-  private readonly whOutlineMaterial = new THREE.LineBasicMaterial({
-    color: 0xfff49a, depthTest: false, depthWrite: false, transparent: true, opacity: 0.95,
-  });
+  private whOutlineMaterial?: THREE.LineBasicMaterial;
   private whMarked = false;
   /** -1 = living. Accumulates only after the dead edge so snapshots cannot restart the pose. */
   private deathSeconds = -1;
@@ -164,14 +167,15 @@ export class RemotePlayerView {
     this.group.add(this.visual.root);
     this.visual.root.position.set(0, 0, 0);
     this.nameplate = new PlayerNameplate(info.name, info.health ?? 20);
-    this.applySnapshotPresence(info);
     this.group.add(this.nameplate.sprite);
     this.chatBubble = new PlayerChatBubble();
     this.group.add(this.chatBubble.sprite);
     this.reset(info, now);
+    options.batches?.trackPlayer(this.visual);
   }
 
   reset(info: RemotePlayerInfo, _now = 0): void {
+    this.setOutsideCamera(false);
     this.buffer.reset();
     this.lastRenderedPose = undefined;
     this.spawnYaw = info.yaw;
@@ -211,7 +215,10 @@ export class RemotePlayerView {
     this.nameplate.setIdentity(info.name, info.health ?? this.nameplate.health, nameplateStyleFrom(info.nameStyle));
     this.applySnapshotPresence(info);
     this.chatBubble.clear();
-    if (info.appearance) this.setAppearance(info.appearance);
+    // New network views are constructed with the resolved skin already acquired.
+    if (info.appearance && !appearancesEqual(info.appearance, this.visual.appearance)) {
+      this.setAppearance(info.appearance);
+    }
     this.options.onMining?.(this.id, this.presentation.mining, _now);
   }
 
@@ -233,7 +240,7 @@ export class RemotePlayerView {
 
   setAppearance(appearance: PlayerAppearance): void {
     const previousModel = this.visual.appearance.model;
-    this.visual.setAppearance(createPlayerAppearance(appearance ?? DEFAULT_PLAYER_APPEARANCE));
+    this.visual.setAppearance(appearance ?? DEFAULT_PLAYER_APPEARANCE);
     if (this.whOutline.length && this.visual.appearance.model !== previousModel) this.rebuildWhOutline();
   }
 
@@ -251,10 +258,13 @@ export class RemotePlayerView {
     for (const geometry of this.whOutlineGeometries) geometry.dispose();
     this.whOutline.length = 0;
     this.whOutlineGeometries.length = 0;
+    const material = this.whOutlineMaterial ??= new THREE.LineBasicMaterial({
+      color: 0xfff49a, depthTest: false, depthWrite: false, transparent: true, opacity: 0.95,
+    });
     this.visual.root.traverse((part) => {
       if (!(part instanceof THREE.Mesh) || !part.name.startsWith('player:') || !part.name.endsWith(':base')) return;
       const geometry = new THREE.EdgesGeometry(part.geometry, 30);
-      const lines = new THREE.LineSegments(geometry, this.whOutlineMaterial);
+      const lines = new THREE.LineSegments(geometry, material);
       lines.position.copy(part.position);
       lines.rotation.copy(part.rotation);
       lines.scale.copy(part.scale).multiplyScalar(1.035);
@@ -431,7 +441,14 @@ export class RemotePlayerView {
     this.options.onMining?.(this.id, this.presentation.mining, now);
   }
 
-  interpolate(now = 0, deltaSeconds = 0, daylight = 1): RemoteSampledPose | undefined {
+  private setOutsideCamera(outside: boolean): void {
+    const root = this.visual.root;
+    if (root.outsideCamera === outside) return;
+    root.outsideCamera = outside;
+    root.visible = !outside;
+  }
+
+  interpolate(now = 0, deltaSeconds = 0, daylight = 1, frustum?: THREE.Frustum): RemoteSampledPose | undefined {
     const active = now - this.presentationReceivedAt <= REMOTE_ACTION_STALE_MS;
     const actions = active ? this.presentation : IDLE_PLAYER_PRESENTATION;
     const mining = actions.mining;
@@ -476,6 +493,7 @@ export class RemotePlayerView {
       gamemode: this.spectator ? 'spectator' : undefined,
     });
     if (!pose) {
+      this.setOutsideCamera(false);
       const seated = this.seated && !dying;
       const visualPose = this.visual.update(deltaSeconds, {
         viewYaw: this.spawnYaw,
@@ -514,6 +532,11 @@ export class RemotePlayerView {
     this.applyDuePresentation(pose.renderTick);
     this.group.position.set(pose.x, pose.y, pose.z);
     this.lastRenderedPose = pose;
+    // Invisibility swirls can remain at their previous world position.
+    // Always advance their normal path, including the transition frame.
+    this.modelBounds.center.copy(this.group.position);
+    this.setOutsideCamera(Boolean(frustum && !this.lastInvisible && !presence.hideModel && !this.forcePrivate
+      && !frustum.intersectsSphere(this.modelBounds)));
     const seated = this.seated && !dying;
     const visualPose = this.visual.update(deltaSeconds, {
       viewYaw: pose.yaw,
@@ -540,7 +563,7 @@ export class RemotePlayerView {
     this.visual.updateWorldParticles(deltaSeconds);
     this.lastInvisible = presence.hideNameplate || this.forcePrivate;
     this.nameplate.setInvisible(this.lastInvisible);
-    this.visual.applyWorldLight(this.options.world, pose.x, pose.y, pose.z, daylight);
+    if (!this.visual.root.outsideCamera) this.visual.applyWorldLight(this.options.world, pose.x, pose.y, pose.z, daylight);
     if (this.logTimeline) maybeLogRemoteTimeline(this.id.slice(0, 8), this.buffer.snapshots(), this.buffer.diagnostics(now), now);
     return pose;
   }
@@ -565,10 +588,10 @@ export class RemotePlayerView {
 
   updateNameplate(camera: THREE.Camera, now = performance.now()): void {
     this.nameplate.setInvisible(this.lastInvisible);
-    this.nameplate.update(camera);
+    this.nameplate.update(camera, this.visual.root.outsideCamera);
     this.chatBubble.setInvisible(this.lastInvisible);
     this.chatBubble.setNameplateHasStatus(this.nameplate.status.length > 0);
-    this.chatBubble.update(camera, now);
+    this.chatBubble.update(camera, now, this.visual.root.outsideCamera);
   }
 
   diagnostics(now = 0): RemoteInterpDiagnostics {
@@ -585,7 +608,8 @@ export class RemotePlayerView {
     this.nameplate.dispose();
     for (const line of this.whOutline) line.removeFromParent();
     for (const geometry of this.whOutlineGeometries) geometry.dispose();
-    this.whOutlineMaterial.dispose();
+    this.whOutlineMaterial?.dispose();
+    this.options.batches?.removePlayer(this.visual);
     this.visual.dispose();
     this.group.removeFromParent();
   }

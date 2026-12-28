@@ -284,53 +284,48 @@ export function applyNetworkEntityEvents(
 }
 
 /**
- * Render-time: sample buffered snapshots onto existing meshes. No clones or allocations
- * beyond the sampled pose object.
+ * Sample during the visual pass. Snapshot reconciliation still iterates
+ * copies where it can spawn or remove entities.
  */
 export function applyInterpolatedEntityVisuals(
   session: EntitySnapshotTarget,
   interpolator: EntityInterpolationBuffer,
   now: number,
 ): void {
-  for (const mob of session.mobs.entities) {
+  session.mobs.interpolateVisuals(1, undefined, mob => {
     const pose = interpolator.sample(mob.id, now);
     if (pose) session.mobs.setNetworkRenderPose(mob.id, pose.x, pose.y, pose.z, pose.yaw, pose.resolvedTick);
     else if (!session.mobs.shouldKeepRemoteDeath(mob.id)) {
       session.mobs.setNetworkRenderPose(mob.id, undefined);
     }
-  }
-  session.mobs.interpolateVisuals(1);
+  });
 
-  for (const item of session.drops.entities) {
+  session.drops.interpolateVisuals(1, undefined, item => {
     const pose = interpolator.sample(item.id, now);
-    if (!pose) continue;
+    if (!pose) return;
     item.previousPosition.set(pose.x, pose.y, pose.z);
     item.position.set(pose.x, pose.y, pose.z);
-  }
-  session.drops.interpolateVisuals(1);
+  });
 
-  for (const cart of session.minecarts.entities) {
+  session.minecarts.interpolateVisuals(1, cart => {
     const pose = interpolator.sample(cart.id, now);
-    if (!pose) continue;
+    if (!pose) return;
     session.minecarts.applyInterpolatedRenderPose(cart, pose);
-  }
-  session.minecarts.interpolateVisuals(1);
+  });
 
-  for (const falling of session.falling.list) {
+  session.falling.interpolate(1, falling => {
     const pose = interpolator.sample(falling.id, now);
-    if (!pose) continue;
+    if (!pose) return;
     falling.previousPosition.set(pose.x, pose.y, pose.z);
     falling.position.set(pose.x, pose.y, pose.z);
-  }
-  session.falling.interpolate(1);
+  });
 
-  for (const tnt of session.redstone.primedTnt) {
+  session.redstone.interpolatePrimedTnt(1, tnt => {
     const pose = interpolator.sample(tnt.id, now);
-    if (!pose) continue;
+    if (!pose) return;
     tnt.previousPosition.set(pose.x, pose.y, pose.z);
     tnt.position.set(pose.x, pose.y, pose.z);
-  }
-  session.redstone.interpolatePrimedTnt(1);
+  });
 
   for (const arrow of session.arrows.entities) {
     const pose = interpolator.sample(arrow.id, now);

@@ -41,7 +41,6 @@ interface MeshJob {
   maxSection: number;
   nextSection: number;
   partial: boolean;
-  revision: string;
   startedAt: number;
   cpuMs: number;
   contentVersion: number;
@@ -60,6 +59,8 @@ export class WorldRenderer {
   readonly announcements: AnnouncementBoardRenderer;
   readonly banners: ClanBannerRenderer;
   private readonly chunks = new Map<string, ChunkVisual>();
+  private readonly withChests = new Set<ChunkVisual>();
+  private chestRevision = -1;
   private readonly mesher: ChunkMesher;
   private readonly resolveState: BlockRenderStateResolver;
   private readonly opaqueMaterial: THREE.MeshBasicMaterial;
@@ -242,6 +243,10 @@ export class WorldRenderer {
       while (job.nextSection <= job.maxSection) {
         if (sectionsThisFrame > 0 && nowFn() - start >= timeBudgetMs) break;
         if (options.maxSections !== undefined && sectionsThisFrame >= options.maxSections) break;
+        if (job.partial && !((chunk.dirtyGeometrySections | chunk.dirtyLightSections) & (1 << job.nextSection))) {
+          job.nextSection += 1;
+          continue;
+        }
         options.onSectionWork?.();
         const sectionStart = performance.now();
         this.rebuildSection(chunk, visual, job.nextSection);
@@ -254,7 +259,7 @@ export class WorldRenderer {
         sectionsThisFrame += 1;
         this.lastRebuildSections += 1;
         if (counters && counters.sections !== undefined) counters.sections += 1;
-        this.refreshVisualMeta(visual);
+        if (job.nextSection <= job.maxSection && (!job.partial || chunk.dirtyGeometrySections)) this.refreshVisualMeta(visual);
       }
       if (job.nextSection <= job.maxSection) break;
       this.finalizeMeshJob(chunk, visual, job);
@@ -274,6 +279,10 @@ export class WorldRenderer {
     const visual = this.ensureVisual(chunk);
     const job = this.ensureMeshJob(chunk, visual);
     while (job.nextSection <= job.maxSection) {
+      if (job.partial && !((chunk.dirtyGeometrySections | chunk.dirtyLightSections) & (1 << job.nextSection))) {
+        job.nextSection += 1;
+        continue;
+      }
       const sectionStart = performance.now();
       this.rebuildSection(chunk, visual, job.nextSection);
       job.cpuMs += performance.now() - sectionStart;
@@ -316,7 +325,7 @@ export class WorldRenderer {
 
   cancelObsoleteMeshJobs(centerChunkX: number, centerChunkZ: number, meshRadius: number): number {
     let removed = 0;
-    for (const [key, job] of [...this.meshJobs]) {
+    for (const [key, job] of this.meshJobs) {
       const comma = key.indexOf(',');
       const cx = Number(key.slice(0, comma));
       const cz = Number(key.slice(comma + 1));
@@ -327,19 +336,6 @@ export class WorldRenderer {
       void job;
     }
     return removed;
-  }
-
-  private meshRevision(chunk: Chunk, minSection: number, maxSection: number, partial: boolean): string {
-    return [
-      chunk.lightVersion,
-      chunk.dirty ? 1 : 0,
-      chunk.meshDirtyAllY ? 1 : 0,
-      chunk.meshDirtyMinY,
-      chunk.meshDirtyMaxY,
-      minSection,
-      maxSection,
-      partial ? 1 : 0,
-    ].join(':');
   }
 
   private ensureVisual(chunk: Chunk): ChunkVisual {
@@ -365,7 +361,6 @@ export class WorldRenderer {
     const range = lightRebake || !visual.sections.size
       ? { minSection: 0, maxSection: Math.floor(Math.max(0, maxY) / MESH_SECTION_HEIGHT), partial: false }
       : chunk.meshSectionRange(maxY);
-    const revision = this.meshRevision(chunk, range.minSection, range.maxSection, range.partial);
     const existing = this.meshJobs.get(key);
     if (existing && existing.nextSection <= existing.maxSection) {
       if (range.maxSection > existing.maxSection) existing.maxSection = range.maxSection;
@@ -373,7 +368,6 @@ export class WorldRenderer {
       if (chunk.meshContentVersion !== existing.contentVersion) existing.stale = true;
       if (chunk.lightVersion !== existing.lightVersion) existing.stale = true;
       existing.partial = existing.partial && range.partial;
-      existing.revision = revision;
       return existing;
     }
     const job: MeshJob = {
@@ -382,7 +376,6 @@ export class WorldRenderer {
       maxSection: range.maxSection,
       nextSection: range.minSection,
       partial: range.partial,
-      revision,
       startedAt: performance.now(),
       cpuMs: 0,
       contentVersion: chunk.meshContentVersion,
@@ -395,15 +388,17 @@ export class WorldRenderer {
 
   private finalizeMeshJob(chunk: Chunk, visual: ChunkVisual, job: MeshJob): void {
     if (!job.partial) {
-      for (const [section, group] of [...visual.sections.entries()]) {
+      for (const [section, group] of visual.sections) {
         if (section < job.minSection || section > job.maxSection) {
           this.disposeSection(visual, section, group);
         }
       }
     }
-    this.refreshVisualMeta(visual);
-    this.signs.invalidateVisibility();
-    this.paintings.invalidateVisibility();
+    if (!job.partial || chunk.dirtyGeometrySections) {
+      this.refreshVisualMeta(visual);
+      this.signs.invalidateVisibility();
+      this.paintings.invalidateVisibility();
+    }
     const stale = job.stale
       || chunk.meshContentVersion !== job.contentVersion
       || chunk.lightVersion !== job.lightVersion;
@@ -424,11 +419,16 @@ export class WorldRenderer {
 
   private refreshVisualMeta(visual: ChunkVisual): void {
     visual.faces = 0;
-    visual.chests = [];
+    if (this.withChests.delete(visual)) this.chestRevision = -1;
+    visual.chests.length = 0;
     for (const group of visual.sections.values()) {
       visual.faces += (group.userData.faces as number) ?? 0;
       const chests = group.userData.chests as Array<{ x: number; y: number; z: number }> | undefined;
       if (chests) visual.chests.push(...chests);
+    }
+    if (visual.chests.length) {
+      this.withChests.add(visual);
+      this.chestRevision = -1;
     }
   }
 
@@ -508,8 +508,14 @@ export class WorldRenderer {
     this.signs.sync();
     this.paintings.sync();
     this.announcements.sync();
+    // State writes mark the chunk immediately, even before a budgeted rebuild.
+    if (this.chestRevision === this.world.meshDirtyMarks) {
+      this.chests.animate(dtSeconds, this.world);
+      return;
+    }
+    this.chestRevision = this.world.meshDirtyMarks;
     const cells: ChestRenderCell[] = [];
-    for (const visual of this.chunks.values()) {
+    for (const visual of this.withChests) {
       for (const chest of visual.chests) {
         cells.push({
           ...chest,
@@ -576,9 +582,9 @@ export class WorldRenderer {
     const existing = this.chunks.get(key);
     if (!existing) return;
     this.group.remove(existing.group);
-    for (const section of existing.sections.values()) this.disposeObject3D(section);
     this.disposeObject3D(existing.group);
     this.chunks.delete(key);
+    if (this.withChests.delete(existing)) this.chestRevision = -1;
     this.signs.invalidateVisibility();
     this.paintings.invalidateVisibility();
   }
@@ -586,7 +592,12 @@ export class WorldRenderer {
   private rebuildSection(chunk: Chunk, visual: ChunkVisual, section: number): void {
     const minY = section * MESH_SECTION_HEIGHT;
     const maxY = minY + MESH_SECTION_HEIGHT - 1;
-    const meshed = this.mesher.build(chunk, this.world, { minY, maxY });
+    const existing = visual.sections.get(section);
+    const lightOnly = !chunk.meshDirtyAllY && (chunk.dirtyLightSections & (1 << section))
+      && !(chunk.dirtyGeometrySections & (1 << section));
+    const previous = lightOnly ? existing?.userData.layers : undefined;
+    const meshed = this.mesher.build(chunk, this.world, { minY, maxY }, true, previous);
+    if (meshed === previous) return;
     const group = new THREE.Group();
     group.name = `chunk-section-${chunk.x},${chunk.z}:${section}`;
     this.attachLayer(group, meshed.opaque, this.opaqueMaterial, 0);
@@ -594,11 +605,11 @@ export class WorldRenderer {
     this.attachLayer(group, meshed.vegetation, this.vegetationMaterial, 1);
     this.attachLayer(group, meshed.translucent, this.glassMaterial, 2);
     this.attachLayer(group, meshed.water, this.waterMaterial, 3);
-    this.attachLayer(group, meshed.fire, SharedFireTexture.instance().material, 4);
+    if (meshed.fire) this.attachLayer(group, meshed.fire, SharedFireTexture.instance().material, 4);
     this.attachLayer(group, meshed.portal, this.portalMaterial, 4);
     group.userData.faces = meshed.faces;
     group.userData.chests = meshed.chests;
-    const existing = visual.sections.get(section);
+    group.userData.layers = meshed;
     visual.group.add(group);
     visual.sections.set(section, group);
     if (existing) this.disposeSection(visual, section, existing, false);
@@ -606,17 +617,14 @@ export class WorldRenderer {
 
   private attachLayer(
     group: THREE.Group,
-    geometry: THREE.BufferGeometry,
+    geometry: THREE.BufferGeometry | undefined,
     material: THREE.Material,
     renderOrder: number,
   ): void {
-    if (geometry.getAttribute('position').count > 0) {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.renderOrder = renderOrder;
-      group.add(mesh);
-      return;
-    }
-    geometry.dispose();
+    if (!geometry) return;
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.renderOrder = renderOrder;
+    group.add(mesh);
   }
 
   private disposeSection(visual: ChunkVisual, section: number, group: THREE.Group, removeFromMap = true): void {

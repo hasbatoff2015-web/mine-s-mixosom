@@ -1,3 +1,4 @@
+import { randomUuid } from '../core/randomUuid';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import { embedArrow, arrowSupportIntact, releaseEmbeddedArrow, type EmbeddedArrowState } from '../combat/ArrowPhysics';
 import { BlockId, getBlockDefinition } from '../blocks';
@@ -875,7 +876,7 @@ export class MobManager {
     }
     mob.economyInstanceId = isEconomyInstanceId(spawnOptions.economyInstanceId)
       ? spawnOptions.economyInstanceId
-      : globalThis.crypto.randomUUID();
+      : randomUuid();
     if (kind === 'mega_zombie') {
       mob.boss = createMegaZombieRuntime(spawnOptions.bossArena ?? null, spawnOptions.bossSpawn ?? null);
       if (mob.boss.arena) {
@@ -984,9 +985,14 @@ export class MobManager {
    * Render-only interpolation. Gameplay/AI/physics keep using simulation transforms.
    * Interaction raycasts may opt into `networkRenderPose` so the hitbox matches the model.
    */
-  interpolateVisuals(alpha: number, nowMs = typeof performance === 'undefined' ? 0 : performance.now()): void {
+  interpolateVisuals(
+    alpha: number,
+    nowMs = typeof performance === 'undefined' ? 0 : performance.now(),
+    beforeSync?: (mob: MobEntity) => void,
+  ): void {
     const t = Math.max(0, Math.min(1, alpha));
     for (const mob of this.mobsById.values()) {
+      beforeSync?.(mob);
       if (mob.kind === 'pet_bee') this.advanceBeeClock(mob, nowMs);
       this.syncVisual(mob, 0, t);
     }

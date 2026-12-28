@@ -11,6 +11,7 @@ import { tryGetItemDefinition, type ArmorSlot } from '../../items';
 import { useCentroidUVs } from '../TexturedCuboid';
 import { PlayerArmorGeometryCache } from './PlayerArmorGeometry';
 import {
+  bindEntityLightReceiver,
   cloneOwnedEntityMaterial,
   createEntityMaterial,
 } from '../worldLighting';
@@ -197,19 +198,18 @@ export interface PlayerArmorResources {
   readonly geometries: PlayerArmorGeometryCache;
 }
 
-function equipmentSignature(equipment: PlayerEquipmentState): string {
-  const enchanted = equipment.enchanted;
-  const glint = `${enchanted?.head ? 1 : 0}${enchanted?.chest ? 1 : 0}${enchanted?.legs ? 1 : 0}${enchanted?.feet ? 1 : 0}`;
-  return `${equipment.head ?? ''}|${equipment.chest ?? ''}|${equipment.legs ?? ''}|${equipment.feet ?? ''}|${glint}`;
+function sameEquipment(a: PlayerEquipmentState, b: PlayerEquipmentState): boolean {
+  return a.head === b.head && a.chest === b.chest && a.legs === b.legs && a.feet === b.feet
+    && !!a.enchanted?.head === !!b.enchanted?.head && !!a.enchanted?.chest === !!b.enchanted?.chest
+    && !!a.enchanted?.legs === !!b.enchanted?.legs && !!a.enchanted?.feet === !!b.enchanted?.feet;
 }
 
 /** Slot-independent cuboid shells parented to the canonical animated player pivots. */
 export class PlayerArmorVisual {
   private readonly pieces = new Map<ArmorSlot, readonly ArmorMeshPart[]>();
   private readonly ownedMaterials = new Map<string, THREE.MeshBasicMaterial>();
-  private readonly placeholder = new THREE.MeshBasicMaterial({ color: 0xffffff });
   private equipmentValue: PlayerEquipmentState = EMPTY_EQUIPMENT;
-  private signature = '';
+  private initialized = false;
   private hidden = false;
   private disposed = false;
 
@@ -217,13 +217,7 @@ export class PlayerArmorVisual {
     private readonly rig: PlayerArmorRig,
     private readonly resources: PlayerArmorResources,
     private model: PlayerModelVariant,
-  ) {
-    for (const slot of Object.keys(SLOT_PARTS) as ArmorSlot[]) {
-      const pieces = SLOT_PARTS[slot].map((part) => this.createPiece(slot, part));
-      this.pieces.set(slot, Object.freeze(pieces));
-    }
-    this.setModel(model);
-  }
+  ) {}
 
   get equipment(): PlayerEquipmentState {
     return { ...this.equipmentValue };
@@ -233,10 +227,10 @@ export class PlayerArmorVisual {
     equipment: PlayerEquipmentState = EMPTY_EQUIPMENT,
   ): boolean {
     if (this.disposed) return false;
-    const signature = equipmentSignature(equipment);
-    if (signature === this.signature) return false;
-    this.signature = signature;
-    this.equipmentValue = { ...equipment };
+    if (this.initialized && sameEquipment(this.equipmentValue, equipment)) return false;
+    this.initialized = true;
+    this.equipmentValue = equipment.enchanted
+      ? { ...equipment, enchanted: { ...equipment.enchanted } } : { ...equipment };
     this.syncVisibilityAndMaterials();
     return true;
   }
@@ -268,7 +262,6 @@ export class PlayerArmorVisual {
     }
     for (const material of this.ownedMaterials.values()) material.dispose();
     this.ownedMaterials.clear();
-    this.placeholder.dispose();
     this.pieces.clear();
     this.disposed = true;
   }
@@ -293,15 +286,19 @@ export class PlayerArmorVisual {
     return glint;
   }
 
-  private createPiece(slot: ArmorSlot, part: ArmorVisualPart): ArmorMeshPart {
-    const geometry = this.resources.geometries.get(slot, part, false, this.model);
-    const base = new THREE.Mesh(geometry, this.placeholder);
+  private createPiece(descriptor: ArmorVisualDescriptor, part: ArmorVisualPart): ArmorMeshPart {
+    const { slot } = descriptor;
+    const geometry = this.resources.geometries.get(slot, part, descriptor.material === 'titanium', this.model);
+    const base = new THREE.Mesh(geometry, this.ownedMaterial(descriptor, part));
     base.name = `player-armor:${slot}:${part}:shell-base`;
     const priority = ARMOR_PART_RENDER_PRIORITY[part];
     base.renderOrder = ARMOR_BASE_RENDER_ORDER + priority;
     base.visible = false;
     this.rig[part].add(base);
-    return { part, base };
+    bindEntityLightReceiver(base);
+    const piece = { part, base };
+    this.positionPiece(piece);
+    return piece;
   }
 
   private positionPiece(piece: ArmorMeshPart): void {
@@ -341,7 +338,14 @@ export class PlayerArmorVisual {
     for (const slot of Object.keys(SLOT_PARTS) as ArmorSlot[]) {
       const descriptor = resolveArmorVisual(this.equipmentValue[slot]);
       const visible = !this.hidden && descriptor?.slot === slot;
-      for (const piece of this.pieces.get(slot) ?? []) {
+      // Build each slot on its first visible equip. Keep mesh identity for swaps.
+      let pieces = this.pieces.get(slot);
+      if (!pieces) {
+        if (!visible || !descriptor) continue;
+        pieces = SLOT_PARTS[slot].map(part => this.createPiece(descriptor, part));
+        this.pieces.set(slot, pieces);
+      }
+      for (const piece of pieces) {
         piece.base.visible = visible;
         if (visible && descriptor) {
           piece.base.geometry = this.resources.geometries.get(slot, piece.part, descriptor.material === 'titanium', this.model);

@@ -110,9 +110,10 @@ export class FallingBlockManager {
     }
   }
 
-  interpolate(alpha: number): void {
+  interpolate(alpha: number, beforeSync?: (entity: FallingBlockEntity) => void): void {
     const t = Math.max(0, Math.min(1, alpha));
     for (const entity of this.entities.values()) {
+      beforeSync?.(entity);
       if (!entity.visual) continue;
       const x = lerp(entity.previousPosition.x, entity.position.x, t);
       const y = lerp(entity.previousPosition.y, entity.position.y, t);

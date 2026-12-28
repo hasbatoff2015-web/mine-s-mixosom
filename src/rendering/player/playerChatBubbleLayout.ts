@@ -1,9 +1,6 @@
 import {
-  NAMEPLATE_FADE_START,
   NAMEPLATE_HEIGHT,
-  NAMEPLATE_MAX_DISTANCE,
   nameplateNicknameVisualTop,
-  nameplateOpacity,
   nameplateVerticalLayout,
 } from './PlayerNameplate';
 
@@ -30,7 +27,10 @@ export const PLAYER_CHAT_BUBBLE_COLOR = '#fff7c2';
  */
 export const PLAYER_CHAT_BUBBLE_WORLD_PER_PX = 0.0045;
 
-export { NAMEPLATE_FADE_START, NAMEPLATE_MAX_DISTANCE, nameplateOpacity };
+// The shorter player identity range does not apply to delivered chat.
+export function playerChatBubbleOpacity(distance: number): number {
+  return Math.min(1, Math.max(0, (48 - distance) / 16));
+}
 
 export function wrapPlayerChatBubbleText(
   text: string,

@@ -121,9 +121,20 @@ const LAYER_KEY: Readonly<Record<PlayerSkinPart, keyof PlayerSkinLayers>> = Obje
   leftLeg: 'leftPants',
 });
 
+// Object3D.updateMatrixWorld normally descends even through hidden groups.
+// Only suspend this subtree for an explicit, current-camera rejection.
+class PlayerRoot extends THREE.Group {
+  outsideCamera = false;
+  override updateMatrixWorld(force?: boolean): void {
+    if (!this.outsideCamera) super.updateMatrixWorld(force);
+  }
+}
+
 /** Canonical 64x64 player rig shared by local third person and future remote players. */
 export class PlayerVisual {
-  readonly root = new THREE.Group();
+  readonly root = new PlayerRoot();
+  batchRevision = 0;
+  handRevision = 0;
   readonly rig: PlayerVisualRig;
   readonly animator = new PlayerVisualAnimator();
   readonly armor: PlayerArmorVisual;
@@ -150,7 +161,7 @@ export class PlayerVisual {
   private hurtFlashStartedAt = -1;
   private disposed = false;
   private fireOverlay?: THREE.Mesh;
-  private readonly worldParticles = new InvisibilityWorldParticles();
+  private worldParticles?: InvisibilityWorldParticles;
   private readonly ownedArmorResources?: PlayerArmorResources;
 
   constructor(
@@ -213,10 +224,13 @@ export class PlayerVisual {
     this.rebuildMeshes();
     bindEntityLightReceiver(this.root);
     setEntityLight(this.root, [1, 1, 1]);
-    this.root.add(this.worldParticles.group);
   }
 
   get invisibilityParticles(): InvisibilityWorldParticles {
+    if (!this.worldParticles) {
+      this.worldParticles = new InvisibilityWorldParticles();
+      this.root.add(this.worldParticles.group);
+    }
     return this.worldParticles;
   }
 
@@ -243,6 +257,7 @@ export class PlayerVisual {
     const modelChanged = next.model !== this.appearanceValue.model;
     const previous = this.skinHandle;
     this.skinHandle = nextHandle;
+    this.batchRevision++;
     this.appearanceValue = next;
     this.syncSkinMaterials(nextHandle);
     if (modelChanged) {
@@ -267,6 +282,7 @@ export class PlayerVisual {
   setHeldItem(itemId?: string, enchanted = false): void {
     this.assertActive();
     if (itemId === this.heldItemId && enchanted === this.heldEnchanted) return;
+    this.handRevision++;
     this.heldEnchanted = enchanted;
     const keepBlocking = isSwordItem(this.heldItemId) && isSwordItem(itemId);
     if (!keepBlocking) this.animator.snapBlockingProgress(0);
@@ -304,6 +320,7 @@ export class PlayerVisual {
     const visibleItem = itemId === ItemId.TotemOfUndying ? itemId : undefined;
     if (visibleItem === this.offhandItemId) return;
     this.offhandModel?.removeFromParent();
+    this.handRevision++;
     this.offhandItemId = visibleItem;
     this.offhandModel = visibleItem ? this.itemVisuals.createItemModel(visibleItem) : undefined;
     if (!this.offhandModel) return;
@@ -316,6 +333,7 @@ export class PlayerVisual {
   setArmor(equipment: PlayerEquipmentState): void {
     this.assertActive();
     if (!this.armor.setEquipment(equipment)) return;
+    this.batchRevision++;
     // At grazing angles a slope bias can pull the top of a sleeve or trousers
     // through opaque armour. The fixed depth units still separate skin seams.
     const covered = equipment.chest || equipment.legs || equipment.feet;
@@ -338,7 +356,9 @@ export class PlayerVisual {
 
   update(deltaSeconds: number, state: Readonly<PlayerVisualFrameState>): PlayerVisualPose {
     this.assertActive();
-    this.invisible = state.invisible || state.spectator === true;
+    const hidden = state.invisible || state.spectator === true;
+    if (this.invisible !== hidden) this.batchRevision++;
+    this.invisible = hidden;
     this.spectator = state.spectator === true;
     this.armor.setHidden(this.invisible);
     const nowMs = typeof performance !== 'undefined' ? performance.now() : 0;
@@ -362,6 +382,8 @@ export class PlayerVisual {
         emote: null,
       }
       : { ...state, swordBlocking: blocking });
+    this.lastBlockingProgress = blocking ? pose.blockingProgress : 0;
+    if (this.root.outsideCamera) return pose;
     this.applyPose(resting ? {
       ...pose, bodyYaw: 0, headYaw: 0, headPitch: 0, bodyPitch: 0, bodyYOffset: 0, bodyZOffset: 0,
       rightArmX: 0, rightArmY: 0, rightArmZ: 0, leftArmX: 0, leftArmY: 0, leftArmZ: 0,
@@ -388,9 +410,9 @@ export class PlayerVisual {
       if (texturePath !== this.bowTexturePath) {
         this.itemVisuals.setGeneratedTextureVariant(this.heldModel, texturePath);
         this.bowTexturePath = texturePath;
+        this.handRevision++;
       }
     }
-    this.lastBlockingProgress = blocking ? pose.blockingProgress : 0;
     return pose;
   }
 
@@ -400,8 +422,11 @@ export class PlayerVisual {
    */
   updateWorldParticles(deltaSeconds: number): void {
     this.assertActive();
-    this.worldParticles.setActive(this.invisible && !this.spectator);
-    this.worldParticles.update(deltaSeconds);
+    const active = this.invisible && !this.spectator;
+    if (!active && !this.worldParticles) return;
+    const particles = this.invisibilityParticles;
+    particles.setActive(active);
+    particles.update(deltaSeconds);
   }
 
   applyWorldLight(world: VoxelWorld, x: number, y: number, z: number, daylight = 1): void {
@@ -424,7 +449,7 @@ export class PlayerVisual {
 
   dispose(): void {
     if (this.disposed) return;
-    this.worldParticles.dispose();
+    this.worldParticles?.dispose();
     this.root.removeFromParent();
     this.heldModel?.removeFromParent();
     this.offhandModel?.removeFromParent();

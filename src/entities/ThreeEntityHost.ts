@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { EntityBatches } from '../rendering/EntityBatches';
 import { useCentroidUVs } from '../rendering/TexturedCuboid';
 import { ArrowVisualFactory, ARROW_FORWARD } from '../rendering/ArrowVisualFactory';
 import { SharedFireTexture } from '../rendering/fireTexture';
@@ -91,6 +92,9 @@ export { creeperFuseVisualScale } from './creeperVisual';
 
 export class ThreeEntityHost implements EntityHost {
   readonly hasVisuals = true;
+  readonly batches: EntityBatches;
+  private readonly batchableMobs = new WeakSet<THREE.Object3D>();
+  private readonly drops = new WeakSet<THREE.Object3D>();
   private itemVisuals?: ItemVisualFactory;
   private readonly providedItemVisuals?: ItemVisualFactory;
   private readonly ownsItemVisuals: boolean;
@@ -110,6 +114,7 @@ export class ThreeEntityHost implements EntityHost {
     private readonly scene: THREE.Object3D,
     options: ThreeEntityHostOptions = {},
   ) {
+    this.batches = new EntityBatches(scene);
     this.onBossSound = options.onBossSound;
     this.providedItemVisuals = options.itemVisuals;
     this.ownsItemVisuals = options.ownsItemVisuals ?? options.itemVisuals === undefined;
@@ -134,11 +139,16 @@ export class ThreeEntityHost implements EntityHost {
   }
 
   createDroppedItem(itemId: string, count: number, enchanted = false): EntityVisual {
-    return this.items().createDroppedItemVisual(itemId, count, enchanted);
+    const root = this.items().createDroppedItemVisual(itemId, count, enchanted);
+    this.drops.add(root);
+    return root;
   }
 
   updateDroppedItem(visual: EntityVisual, itemId: string, count: number, enchanted = false): void {
-    this.items().updateDroppedItemVisual(asObject3D(visual) as THREE.Group, itemId, count, enchanted);
+    const root = asObject3D(visual) as THREE.Group;
+    const first = root.children[0];
+    this.items().updateDroppedItemVisual(root, itemId, count, enchanted);
+    if (root.parent === this.scene && root.children[0] !== first) this.batches.track(root);
   }
 
   createFallingBlock(itemKey: string): EntityVisual {
@@ -190,6 +200,12 @@ export class ThreeEntityHost implements EntityHost {
       bowArm.add(anchor);
       model = { ...model, heldItemAnchor: anchor, heldItem: bow };
     }
+    // Only rigs with stable skin materials. Equipment and fire have no
+    // voxel template key and stay on their individual render paths.
+    if (kind === 'cow' || kind === 'pig' || kind === 'sheep' || kind === 'chicken'
+      || kind === 'zombie' || kind === 'skeleton' || kind === 'nether_skeleton') {
+      this.batchableMobs.add(asObject3D(model.root));
+    }
     return { visual: model.root, model };
   }
 
@@ -226,10 +242,14 @@ export class ThreeEntityHost implements EntityHost {
   }
 
   attach(visual: EntityVisual): void {
-    this.scene.add(asObject3D(visual));
+    const root = asObject3D(visual);
+    this.scene.add(root);
+    if (this.drops.has(root)) this.batches.track(root);
+    else if (this.batchableMobs.has(root)) this.batches.track(root, true);
   }
 
   detach(visual: EntityVisual): void {
+    this.batches.remove(asObject3D(visual));
     asObject3D(visual).removeFromParent();
   }
 
@@ -311,9 +331,9 @@ export class ThreeEntityHost implements EntityHost {
     if (state.kind === 'mega_zombie') return this.syncMegaZombie(state, visual);
     if (state.kind === 'pet_bee') return this.syncBee(state, visual);
     const model = state.model;
-    const legs = model.legs.map(asObject3D);
-    const arms = model.arms.map(asObject3D);
-    const wings = model.wings.map(asObject3D);
+    const legs = model.legs as readonly THREE.Object3D[];
+    const arms = model.arms as readonly THREE.Object3D[];
+    const wings = model.wings as readonly THREE.Object3D[];
     const speed = state.sitting ? 0 : state.locomotionSpeed;
     const walkPhase = state.sitting ? 0 : state.walkPhase;
     const gait = state.kind === 'sheep' ? 0.78 : state.kind === 'cow' ? 0.62 : state.kind === 'pig' ? 0.94 : 1;
@@ -419,6 +439,7 @@ export class ThreeEntityHost implements EntityHost {
 
   disposeVisual(visual: EntityVisual, options?: { readonly materials?: boolean }): void {
     const object = asObject3D(visual);
+    this.batches.remove(object);
     object.traverse((child) => {
       if (child instanceof THREE.Mesh && (child.name === 'fire-overlay' || child.name === 'fire-overlay-plane')) {
         child.geometry.dispose();
@@ -433,6 +454,7 @@ export class ThreeEntityHost implements EntityHost {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.batches.dispose();
     if (this.ownsItemVisuals) this.itemVisuals?.dispose();
     if (this.ownsArrowVisuals) this.arrowVisuals?.dispose();
     this.voxelVisuals?.dispose();

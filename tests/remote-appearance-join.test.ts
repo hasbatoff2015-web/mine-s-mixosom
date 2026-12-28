@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_PLAYER_APPEARANCE,
   createPlayerAppearance,
@@ -43,11 +43,13 @@ describe('remote appearance join without reconnect', () => {
     const items = new ItemVisualFactory();
     const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
     const world = new VoxelWorld('remote-skin');
+    const acquire = vi.spyOn(skins, 'acquire');
     const view = new RemotePlayerView({
       id: 'bob', name: 'Bob', x: 0, y: 70, z: 0, yaw: 0, pitch: 0, health: 20,
       appearance: DEFAULT_PLAYER_APPEARANCE,
     }, { visual, world }, 0);
     expect(view.visual.appearance.skinId).toBe(DEFAULT_PLAYER_APPEARANCE.skinId);
+    expect(acquire).not.toHaveBeenCalled();
     for (const id of ['astra_01', 'astra_03', 'astra_04', 'astra_05', 'astra_06', 'astra_07',
       'astra_08', 'astra_09', 'astra_10', 'astra_11', 'astra_12']) {
       const appearance = appearanceFromSkinId(id);

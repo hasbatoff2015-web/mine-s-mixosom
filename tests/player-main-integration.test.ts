@@ -18,11 +18,11 @@ describe('player visuals on the server-authoritative main integration', () => {
     expect(online).toContain('this.syncLocalCreativeFlight(session)');
     expect(online.indexOf('this.syncLocalCreativeFlight(session)')).toBeLessThan(online.indexOf('predictLocalMove'));
     expect(online).toContain('flushPendingLocalSnapshot');
-    expect(online).toContain('session.playerVisual.setHeldItem(selected?.itemId)');
+    expect(online).toContain('session.playerVisual.setHeldItem(selected?.itemId, getItemEnchantment(selected) !== undefined)');
     expect(online).toContain('const handsAllowed = gameplayAllowed && this.emotes?.blocksPrimaryHand !== true');
     expect(online).toContain('this.syncLocalCombatUse(session, selected?.itemId, handsAllowed)');
     expect(online.indexOf('this.syncLocalCombatUse(session, selected?.itemId, handsAllowed)'))
-      .toBeLessThan(online.indexOf('this.firstPerson?.setHeldItems(selected?.itemId)'));
+      .toBeLessThan(online.indexOf('this.firstPerson?.setHeldItems(selected?.itemId, getItemEnchantment(selected) !== undefined)'));
     const players = section('tickPlayers: () => {', 'tickPlayerActions: () => {');
     expect(players).toContain('this.syncLocalCombatUse(session, selected?.itemId, handsAllowed)');
     const helper = section('private syncLocalCombatUse(', 'private tickOnline(');

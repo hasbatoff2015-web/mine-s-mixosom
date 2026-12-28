@@ -1,5 +1,16 @@
 import { CHUNK_SIZE, MESH_SECTION_HEIGHT, WORLD_HEIGHT } from '../core/constants';
 
+// Sixteen vertical sections fit in a bitset. Surface lighting also reads
+// one cell across a section boundary (including diagonal corner samples).
+export function sectionsReadingY(y: number): number {
+  const section = Math.floor(y / MESH_SECTION_HEIGHT);
+  const local = y % MESH_SECTION_HEIGHT;
+  let mask = 1 << section;
+  if (local === 0 && y > 0) mask |= 1 << (section - 1);
+  if (local === MESH_SECTION_HEIGHT - 1 && y + 1 < WORLD_HEIGHT) mask |= 1 << (section + 1);
+  return mask;
+}
+
 export class Chunk {
   // Optional derived bounds for synchronous server lighting. Never serialized.
   lightSpans?: {
@@ -37,6 +48,10 @@ export class Chunk {
   lightPending = false;
   /** Boundary readers affected by the last committed light change (eight neighbor bits). */
   changedLightBorders = 0;
+  changedLightSections = 0;
+  readonly borderLightSections = new Uint16Array(8);
+  dirtyLightSections = 0;
+  dirtyGeometrySections = 0;
   /** Incremented once per lighting job that changes this chunk's light arrays. */
   lightVersion = 0;
   /** Light version baked into the current mesh. `-1` = never meshed. */
@@ -125,6 +140,7 @@ export class Chunk {
   noteMeshDirtyY(y: number): void {
     if (this.meshDirtyAllY) return;
     const clamped = Math.min(WORLD_HEIGHT - 1, Math.max(0, y | 0));
+    this.dirtyGeometrySections |= sectionsReadingY(clamped);
     if (this.meshDirtyMaxY < this.meshDirtyMinY) {
       this.meshDirtyMinY = clamped;
       this.meshDirtyMaxY = clamped;
@@ -141,24 +157,24 @@ export class Chunk {
   }
 
   clearMeshDirtyRange(): void {
+    this.dirtyLightSections = 0;
+    this.dirtyGeometrySections = 0;
     this.meshDirtyAllY = false;
     this.meshDirtyMinY = WORLD_HEIGHT;
     this.meshDirtyMaxY = -1;
   }
 
   meshSectionRange(maxY = this.scanMaxY()): { minSection: number; maxSection: number; partial: boolean } {
-    if (this.meshDirtyAllY || this.meshDirtyMaxY < this.meshDirtyMinY) {
-      return {
-        minSection: 0,
-        maxSection: Math.floor(Math.max(0, maxY) / MESH_SECTION_HEIGHT),
-        partial: false,
-      };
+    const maxSection = Math.floor(Math.max(0, maxY) / MESH_SECTION_HEIGHT);
+    const mask = (this.dirtyGeometrySections | this.dirtyLightSections) & ((2 << maxSection) - 1);
+    if (!mask && !this.meshDirtyAllY && this.dirtyLightSections && !this.dirtyGeometrySections) {
+      // Only air above the occupied column changed.
+      return { minSection: 0, maxSection: -1, partial: true };
     }
-    const minY = Math.max(0, this.meshDirtyMinY - 1);
-    const maxDirty = Math.min(maxY, this.meshDirtyMaxY + 1);
+    if (this.meshDirtyAllY || !mask) return { minSection: 0, maxSection, partial: false };
     return {
-      minSection: Math.floor(minY / MESH_SECTION_HEIGHT),
-      maxSection: Math.floor(Math.max(minY, maxDirty) / MESH_SECTION_HEIGHT),
+      minSection: 31 - Math.clz32(mask & -mask),
+      maxSection: 31 - Math.clz32(mask),
       partial: true,
     };
   }
