@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as textCanvas from '../src/rendering/hologramTextCanvas';
 import type { PlayerSnapshot, RemotePlayerInfo } from '../shared/protocol';
 import { IDLE_PLAYER_PRESENTATION } from '../shared/playerPresentation';
 import { RemotePlayerView } from '../src/net/RemotePlayerView';
@@ -518,4 +519,39 @@ it('fades only identity from 15 to 20 blocks and shows new data on the first fra
   expect(plate.lines).toEqual(['[VIP] Новый', '❤ 4']);
   expect(plate.status).toBe(AFK_LABEL);
   plate.dispose();
+});
+
+it('repaints shared fallback glyphs in place when the webfont arrives mid-join', () => {
+  const fonts = vi.spyOn(textCanvas, 'hologramFontsReady').mockReturnValue(false);
+  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  const ctx = {
+    canvas, setTransform() {}, fillText() {}, strokeText() {}, clearRect() {},
+    getImageData() { return { data: new Uint8ClampedArray(canvas.width * canvas.height * 4) }; },
+    measureText(text: string) { return { width: text.length * 22 }; },
+  };
+  vi.stubGlobal('document', { createElement: () => canvas });
+  const a = new PlayerNameplate('ABCDEFGHIJKLM', 18);
+  const b = new PlayerNameplate('ABCDEFGHIJKLM', 18);
+  const camera = new THREE.PerspectiveCamera();
+  try {
+    for (const plate of [a, b]) {
+      plate.setStatus(CONNECTION_LOST_LABEL);
+      plate.update(camera);
+    }
+    const map = a.sprite.material.map as THREE.DataArrayTexture;
+    const pixels = map.image.data;
+    const version = map.version;
+    fonts.mockReturnValue(true);
+    a.update(camera);
+    expect(map.version).toBeGreaterThan(version);
+    expect(map.image.data).toBe(pixels);
+    const updated = map.version;
+    b.update(camera);
+    expect(map.version).toBe(updated);
+  } finally {
+    a.dispose();
+    b.dispose();
+    fonts.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });

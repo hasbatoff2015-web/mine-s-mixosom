@@ -79,13 +79,17 @@ export class PlayerChatBubble {
     return this.state.visibleAt(now);
   }
 
-  update(camera: THREE.Camera, now: number): void {
+  update(camera: THREE.Camera, now: number, outsideCamera = false): void {
     const active = this.state.visibleAt(now) && !this.invisible;
     if (!active) {
       this.hide();
       return;
     }
     this.sprite.getWorldPosition(this.tmp);
+    if (outsideCamera && this.label.behindCamera(this.tmp, camera)) {
+      this.sprite.visible = false;
+      return;
+    }
     const distance = Math.hypot(
       this.tmp.x - camera.position.x,
       this.tmp.y - camera.position.y,

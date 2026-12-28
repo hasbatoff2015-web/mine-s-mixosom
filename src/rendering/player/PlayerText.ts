@@ -23,6 +23,7 @@ interface Glyph {
   key: string;
   index: number;
   advance: number;
+  ready: boolean;
   users: number;
 }
 
@@ -33,7 +34,7 @@ class GlyphAtlas {
   readonly texture: THREE.DataArrayTexture;
   users = 0;
 
-  constructor(readonly scale: number, ctx: CanvasRenderingContext2D) {
+  constructor(readonly scale: number, ctx: CanvasRenderingContext2D, capacity: number) {
     this.ctx = ctx;
     const side = this.side = CELL * scale;
     ctx.canvas.width = ctx.canvas.height = side;
@@ -42,7 +43,7 @@ class GlyphAtlas {
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#000';
-    const texture = this.texture = new THREE.DataArrayTexture(new Uint8Array(side * side * 4 * 32), side, side, 32);
+    const texture = this.texture = new THREE.DataArrayTexture(new Uint8Array(side * side * 4 * capacity), side, side, capacity);
     texture.name = 'player-text-glyphs';
     texture.minFilter = THREE.LinearMipmapLinearFilter;
     texture.magFilter = THREE.LinearFilter;
@@ -63,9 +64,9 @@ class GlyphAtlas {
   take(char: string, size: number, stroke: number, ready: boolean, color: string): Glyph | undefined {
     // System emoji may contain multiple colours. Preserve their original RGB.
     const fill = char === '❤' ? color : '#fff';
-    const key = `${ready}/${size}/${stroke}/${fill}/${char}`;
+    const key = `${size}/${stroke}/${fill}/${char}`;
     const existing = this.glyphs.get(key);
-    if (existing) {
+    if (existing?.ready === ready) {
       existing.users++;
       return existing;
     }
@@ -75,7 +76,9 @@ class GlyphAtlas {
     const limit = (CELL - stroke) / 2;
     if (metrics.actualBoundingBoxLeft > limit || metrics.actualBoundingBoxRight > limit
       || metrics.actualBoundingBoxAscent > limit || metrics.actualBoundingBoxDescent > limit) return;
-    let index = this.glyphs.size;
+    // When the webfont arrives, repaint the fallback in its own layer.
+    // Other labels still refer to that slot until their next visible frame.
+    let index = existing?.index ?? this.glyphs.size;
     if (index === this.texture.image.depth) {
       // Reuse inactive slots before growing. Never evict a glyph still in a sprite.
       for (const old of this.glyphs.values()) {
@@ -96,7 +99,10 @@ class GlyphAtlas {
     (this.texture.image.data as Uint8Array).set(pixels, index * pixels.length);
     this.texture.addLayerUpdate(index);
     this.texture.needsUpdate = true;
-    const glyph = { key, index, advance: metrics.width, users: 1 };
+    const glyph = existing ?? { key, index, ready, advance: 0, users: 0 };
+    glyph.ready = ready;
+    glyph.advance = metrics.width;
+    glyph.users++;
     this.glyphs.set(key, glyph);
     return glyph;
   }
@@ -136,11 +142,18 @@ export class PlayerText {
   private ready = false;
   private scale = 0;
 
+  // The model's frustum decision alone cannot exclude a wide billboard.
+  // All sprite vertices have the centre's camera-space depth, even at the edge.
+  behindCamera(center: THREE.Vector3, camera: THREE.Camera): boolean {
+    const m = camera.matrixWorldInverse.elements;
+    return m[2] * center.x + m[6] * center.y + m[10] * center.z + m[14] >= 0;
+  }
+
   get stale(): boolean {
     return this.ready !== hologramFontsReady() || this.scale !== hologramTextCanvasScale(hologramDevicePixelRatio());
   }
 
-  paint(width: number, height: number, runs: TextRun[], stroke: number, background = 0): void {
+  paint(width: number, height: number, runs: TextRun[], stroke: number, background = 0, crowded = false): void {
     this.scale = hologramTextCanvasScale(hologramDevicePixelRatio());
     this.ready = hologramFontsReady();
     if (typeof document === 'undefined') return;
@@ -148,7 +161,7 @@ export class PlayerText {
     // Keep a shaped Canvas line for bidi, combining marks, emoji sequences
     // and other scripts where independently positioned characters are wrong.
     if (runs.every(r => /^[ -~\u0400-\u045f❤]*$/u.test(r.text))
-      && this.compose(width, height, runs, stroke, background)) return;
+      && this.compose(width, height, runs, stroke, background, 0, crowded)) return;
     this.clear();
     const canvas = this.canvas = document.createElement('canvas');
     canvas.width = width * this.scale;
@@ -185,14 +198,15 @@ export class PlayerText {
     return this.compose(width, height, [run], stroke, 0, this.tailOffset);
   }
 
-  private compose(width: number, height: number, runs: TextRun[], stroke: number, background: number, offset = 0): boolean {
+  private compose(width: number, height: number, runs: TextRun[], stroke: number, background: number, offset = 0, crowded = false): boolean {
     if (!this.atlas || this.atlas.scale !== this.scale) {
       this.clear();
       let atlas = atlases.get(this.scale);
       if (!atlas) {
         const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
         if (!ctx?.getImageData) return false;
-        atlas = new GlyphAtlas(this.scale, ctx);
+        // Avoid allocating both the 32- and 64-layer arrays on one crowd join.
+        atlas = new GlyphAtlas(this.scale, ctx, crowded ? 64 : 32);
         atlases.set(this.scale, atlas);
       }
       this.atlas = atlas;
@@ -294,12 +308,14 @@ export class PlayerText {
       this.canvas.width = this.canvas.height = 0;
       this.canvas = undefined;
     }
+    // Three caches the last map in the program uniforms even for hidden
+    // sprites. Release that reference as soon as the chat line expires.
+    if (this.material.map) this.material.dispose();
     this.material.map = null;
   }
 
   dispose(): void {
     this.clear();
     this.sprite.removeFromParent();
-    this.material.dispose();
   }
 }

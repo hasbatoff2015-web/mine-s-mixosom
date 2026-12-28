@@ -31,7 +31,7 @@ import { AFK_LABEL, CONNECTION_LOST_LABEL } from '../../shared/playerLifecycle';
 import { DONATION_COLORS, sanitizePlayerNameStyle } from '../../shared/donationRanks';
 import {
   DEFAULT_PLAYER_APPEARANCE,
-  createPlayerAppearance,
+  appearancesEqual,
   type PlayerAppearance,
 } from '../player/appearance/PlayerAppearance';
 import {
@@ -167,7 +167,6 @@ export class RemotePlayerView {
     this.group.add(this.visual.root);
     this.visual.root.position.set(0, 0, 0);
     this.nameplate = new PlayerNameplate(info.name, info.health ?? 20);
-    this.applySnapshotPresence(info);
     this.group.add(this.nameplate.sprite);
     this.chatBubble = new PlayerChatBubble();
     this.group.add(this.chatBubble.sprite);
@@ -216,7 +215,10 @@ export class RemotePlayerView {
     this.nameplate.setIdentity(info.name, info.health ?? this.nameplate.health, nameplateStyleFrom(info.nameStyle));
     this.applySnapshotPresence(info);
     this.chatBubble.clear();
-    if (info.appearance) this.setAppearance(info.appearance);
+    // New network views are constructed with the resolved skin already acquired.
+    if (info.appearance && !appearancesEqual(info.appearance, this.visual.appearance)) {
+      this.setAppearance(info.appearance);
+    }
     this.options.onMining?.(this.id, this.presentation.mining, _now);
   }
 
@@ -238,7 +240,7 @@ export class RemotePlayerView {
 
   setAppearance(appearance: PlayerAppearance): void {
     const previousModel = this.visual.appearance.model;
-    this.visual.setAppearance(createPlayerAppearance(appearance ?? DEFAULT_PLAYER_APPEARANCE));
+    this.visual.setAppearance(appearance ?? DEFAULT_PLAYER_APPEARANCE);
     if (this.whOutline.length && this.visual.appearance.model !== previousModel) this.rebuildWhOutline();
   }
 
@@ -586,10 +588,10 @@ export class RemotePlayerView {
 
   updateNameplate(camera: THREE.Camera, now = performance.now()): void {
     this.nameplate.setInvisible(this.lastInvisible);
-    this.nameplate.update(camera);
+    this.nameplate.update(camera, this.visual.root.outsideCamera);
     this.chatBubble.setInvisible(this.lastInvisible);
     this.chatBubble.setNameplateHasStatus(this.nameplate.status.length > 0);
-    this.chatBubble.update(camera, now);
+    this.chatBubble.update(camera, now, this.visual.root.outsideCamera);
   }
 
   diagnostics(now = 0): RemoteInterpDiagnostics {

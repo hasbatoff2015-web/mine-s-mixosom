@@ -201,6 +201,7 @@ function measuredLineWidth(
   return Number.isFinite(measured) ? Math.max(measured, estimate) : estimate;
 }
 
+let livePlates = 0;
 let measureContext: CanvasRenderingContext2D | null = null;
 
 export class PlayerNameplate {
@@ -221,6 +222,7 @@ export class PlayerNameplate {
   private readonly tmp = new THREE.Vector3();
 
   constructor(name: string, health = 20) {
+    livePlates++;
     this.nameValue = name;
     this.healthValue = health;
     const layout = nameplateTextLayout(name, health);
@@ -287,7 +289,7 @@ export class PlayerNameplate {
     this.dirty = this.layoutDirty = true;
   }
 
-  update(camera: THREE.Camera): void {
+  update(camera: THREE.Camera, outsideCamera = false): void {
     const distanceSq = this.invisible ? Infinity :
       this.sprite.getWorldPosition(this.tmp).distanceToSquared(camera.position);
     if (distanceSq >= NAMEPLATE_MAX_DISTANCE * NAMEPLATE_MAX_DISTANCE) {
@@ -301,6 +303,10 @@ export class PlayerNameplate {
       }
       return;
     }
+    if (outsideCamera && this.label.behindCamera(this.tmp, camera)) {
+      this.sprite.visible = false;
+      return;
+    }
     const distance = Math.sqrt(distanceSq);
     this.sprite.visible = true;
     this.label.material.opacity = nameplateOpacity(distance);
@@ -312,6 +318,7 @@ export class PlayerNameplate {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    livePlates--;
     this.label.dispose();
   }
 
@@ -354,7 +361,7 @@ export class PlayerNameplate {
     }
     hp.x = center;
     runs.push(hp);
-    this.label.paint(this.layoutWidth, NAMEPLATE_TEXT_LOGICAL_HEIGHT, runs, NAMEPLATE_STROKE_WIDTH);
+    this.label.paint(this.layoutWidth, NAMEPLATE_TEXT_LOGICAL_HEIGHT, runs, NAMEPLATE_STROKE_WIDTH, 0, livePlates >= 16);
     this.dirty = this.layoutDirty = false;
   }
 }
