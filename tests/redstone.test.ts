@@ -234,7 +234,8 @@ describe('RedstoneSystem', () => {
         for (const powered of [false, true]) {
           const meshed = new ChunkMesher(atlasStub, () => ({ attachment, facing, powered })).build(chunk, world);
           const positions = meshed.cutout.getAttribute('position');
-          expect(positions.count, `${attachment}/${facing}/${powered}`).toBe(48);
+          // Six base faces, four shaft sides and the metal grip.
+          expect(positions.count, `${attachment}/${facing}/${powered}`).toBe(16 * 4);
           const bounds = new THREE.Box3().setFromBufferAttribute(positions as THREE.BufferAttribute);
           expect(bounds.min.x).toBeGreaterThanOrEqual(7.95);
           expect(bounds.max.x).toBeLessThanOrEqual(9.05);

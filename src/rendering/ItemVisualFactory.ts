@@ -16,7 +16,7 @@ import {
 import {
   slabLocalBoxes,
   stairLocalBoxes,
-  fenceLocalBoxes,
+  type LanternMeshCuboid,
   railRenderQuads,
   lanternMeshCuboids,
   lanternHangerPlanes,
@@ -34,6 +34,7 @@ import {
 import { TextureAtlas, type AtlasTile, BED_SHEET_KEY } from './TextureAtlas';
 import { bindEntityLightReceiver, createEntityMaterial } from './worldLighting';
 import { vegetationTextureTint, WHITE_TINT } from './vegetationTint';
+import { buttonVisualBoxes, fenceVisualBoxes, plateVisualBoxes, type FixtureBox } from './fixtureGeometry';
 import { CHEST_TEXTURE_KEY, chestTextureKeyForBlock, createClosedChestGeometry } from './chestModel';
 import { ENCHANTING_TABLE_HEIGHT } from '../world/blockGeometry';
 
@@ -285,14 +286,11 @@ export class ItemVisualFactory {
     const texture = block.textures.all ?? block.textures.side ?? `block/${block.key}`;
     switch (block.renderShape) {
       case 'button':
-        geometry = this.atlasCuboidGeometry([6 / 16, 4 / 16, 4 / 16], [0, 0, 0], texture);
+        geometry = this.geometryFromLocalBoxes(buttonVisualBoxes(2 / 16), 'block/stone');
+        geometry.translate(0, 0.5 - 1 / 16, 0);
         break;
       case 'pressure_plate':
-        geometry = this.atlasCuboidGeometry(
-          [14 / 16, 1 / 16, 14 / 16],
-          [0, -0.5 + 1 / 32, 0],
-          texture,
-        );
+        geometry = this.geometryFromLocalBoxes(plateVisualBoxes(false), texture);
         break;
       case 'stairs':
         geometry = this.geometryFromLocalBoxes(stairLocalBoxes('east', 'bottom', 'straight'), texture);
@@ -301,16 +299,17 @@ export class ItemVisualFactory {
         geometry = this.geometryFromLocalBoxes(slabLocalBoxes('bottom'), texture);
         break;
       case 'chest':
-        geometry = createClosedChestGeometry();
+        geometry = createClosedChestGeometry(chestTextureKeyForBlock(block.id));
         break;
       case 'fence':
         geometry = this.geometryFromLocalBoxes(
-          fenceLocalBoxes({ north: true, south: true, east: false, west: false }, 1),
+          fenceVisualBoxes({ north: false, south: false, east: true, west: true }, true),
           texture,
         );
         break;
       case 'rail':
-        geometry = this.geometryFromAtlasParts([], railRenderQuads('north_south'), texture);
+        // Only the sleeper sheet needs a reverse face; steel has its own sides.
+        geometry = this.geometryFromAtlasParts([], railRenderQuads('north_south'), texture, 1);
         break;
       case 'lantern':
         geometry = this.geometryFromAtlasParts(
@@ -338,14 +337,16 @@ export class ItemVisualFactory {
     return geometry;
   }
 
-  private geometryFromLocalBoxes(boxes: readonly LocalBox[], textureKey: string): THREE.BufferGeometry {
+  private geometryFromLocalBoxes(boxes: readonly FixtureBox[], textureKey: string): THREE.BufferGeometry {
     const positions: number[] = [];
     const normals: number[] = [];
     const uvs: number[] = [];
     const indices: number[] = [];
     const tile = this.atlas?.tile(textureKey) ?? FULL_TILE;
     for (const box of boxes) {
-      for (const face of CUBE_FACES) {
+      for (let i = 0; i < CUBE_FACES.length; i++) {
+        if (box.omit?.includes(BED_FACE_DIRECTIONS[i]!)) continue;
+        const face = CUBE_FACES[i]!;
         this.appendHeldQuad(
           positions, normals, uvs, indices,
           face.corners.map((corner) => [
@@ -417,9 +418,10 @@ export class ItemVisualFactory {
    * rectangles as ChunkMesher instead of stretching the full PNG across each cuboid.
    */
   private geometryFromAtlasParts(
-    cuboids: readonly { readonly box: LocalBox; readonly uvDown: TextureUvRect; readonly uvUp: TextureUvRect; readonly uvSide: TextureUvRect }[],
+    cuboids: readonly LanternMeshCuboid[],
     planes: readonly { readonly corners: readonly (readonly [number, number, number])[]; readonly uv: TextureUvRect }[],
     textureKey: string,
+    twoSidedPlaneCount = planes.length,
   ): THREE.BufferGeometry {
     const positions: number[] = [];
     const normals: number[] = [];
@@ -430,6 +432,7 @@ export class ItemVisualFactory {
       for (const face of CUBE_FACES) {
         const ny = face.normal[1];
         const uv = ny > 0.5 ? part.uvUp : ny < -0.5 ? part.uvDown : part.uvSide;
+        if (!uv) continue;
         this.appendHeldQuad(
           positions, normals, uvs, indices,
           face.corners.map((corner) => [
@@ -443,7 +446,7 @@ export class ItemVisualFactory {
         );
       }
     }
-    for (const plane of planes) {
+    for (const [index, plane] of planes.entries()) {
       const corners = plane.corners.map((corner) => [
         corner[0] - 0.5,
         corner[1] - 0.5,
@@ -461,6 +464,7 @@ export class ItemVisualFactory {
       const len = Math.hypot(nx, ny, nz) || 1;
       const normal: [number, number, number] = [nx / len, ny / len, nz / len];
       this.appendHeldQuad(positions, normals, uvs, indices, corners, normal, plane.uv, tile);
+      if (index >= twoSidedPlaneCount) continue;
       this.appendHeldQuad(
         positions, normals, uvs, indices,
         [corners[0]!, corners[3]!, corners[2]!, corners[1]!],
@@ -522,39 +526,6 @@ export class ItemVisualFactory {
     geometry.computeBoundingSphere();
     geometry.userData.specialHeldModel = true;
     geometry.userData.specialHeldBoxes = partCount;
-    return geometry;
-  }
-
-  private atlasCuboidGeometry(
-    size: readonly [number, number, number],
-    center: readonly [number, number, number],
-    textureKey: string,
-  ): THREE.BufferGeometry {
-    const positions: number[] = [];
-    const normals: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-    const tile = this.atlas?.tile(textureKey) ?? FULL_TILE;
-    for (const face of CUBE_FACES) {
-      const base = positions.length / 3;
-      for (const corner of face.corners) {
-        positions.push(
-          (corner[0] - 0.5) * size[0] + center[0],
-          (corner[1] - 0.5) * size[1] + center[1],
-          (corner[2] - 0.5) * size[2] + center[2],
-        );
-        normals.push(...face.normal);
-      }
-      uvs.push(tile.u0, tile.v0, tile.u1, tile.v0, tile.u1, tile.v1, tile.u0, tile.v1);
-      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geometry.setIndex(indices);
-    geometry.computeBoundingSphere();
-    geometry.userData.specialHeldModel = true;
     return geometry;
   }
 

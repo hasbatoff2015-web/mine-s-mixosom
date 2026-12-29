@@ -14,7 +14,7 @@ function tile(sheet, output, paint) {
 // UV islands in the current 2× model sheets. Only used for flat fallback views.
 tile('entity/bed/white', 'block/bed_pillow', copy => copy(12, 12, 32, 32, 0, 0));
 tile('entity/chest/normal', 'block/chest_front', copy => {
-  copy(28, 28, 28, 10, 2, 1);
-  copy(28, 66, 28, 20, 2, 11);
-  copy(2, 2, 4, 8, 14, 7);
+  copy(0, 28, 28, 2, 2, 2);
+  copy(28, 38, 28, 26, 2, 4);
+  copy(84, 28, 8, 8, 12, 2);
 });

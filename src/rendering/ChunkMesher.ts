@@ -6,7 +6,6 @@ import {
   furnaceCubeFaceSlot,
   furnaceFaceTextureKey,
   getBlockDefinition,
-  occupiedDoorFacing,
   type BlockDefinition,
   type BlockRenderState,
   type HorizontalFacing,
@@ -24,13 +23,9 @@ import {
   defaultSlabType,
   defaultStairFacing,
   defaultStairHalf,
-  DOOR_THICKNESS,
-  doorFaceTextureUv,
   doorHalfTexture,
   facingVector as facingVectorFrom,
   fenceConnections,
-  fenceLocalBoxes,
-  ladderPlaneLocal,
   buttonSelectionBox,
   leverSelectionBoxes,
   railRenderQuads,
@@ -47,7 +42,6 @@ import {
   lanternHangerPlanes,
   lanternMeshCuboids,
   chainMeshPlanes,
-  type DoorFaceRole,
   type LocalBox,
   type TextureUvRect,
   bedVisualParts,
@@ -56,6 +50,9 @@ import {
   type BedFaceDirection,
   type SignVisualPart,
 } from './specialBlockGeometry';
+import { doorRenderQuads } from './doorGeometry';
+import { ladderRenderQuads, ladderCapHidden, railCapHidden } from './trackGeometry';
+import { buttonVisualBoxes, fenceVisualBoxes, plateVisualBoxes, type FixtureBox } from './fixtureGeometry';
 import { fluidCellGeometry } from '../world/fluidSurface';
 import { fireBlockPlanes, FIRE_PLANE_COUNT } from './fireGeometry';
 import { sampleSurfaceVertexLight, type SurfaceLight } from '../world/lightSampling';
@@ -117,10 +114,6 @@ interface VertexLighting {
   readonly origin?: readonly [number, number, number];
 }
 
-// The legacy lever tile is a transparent 16x16 sprite; the handle occupies
-// logical x=7..9 and y=6..16. Crop that opaque strip before wrapping the cuboid.
-const LEVER_HANDLE_UV: TextureUvRect = [7 / 16, 0, 9 / 16, 10 / 16];
-
 interface LayerBuffers {
   opaque: GeometryBuffers;
   cutout: GeometryBuffers;
@@ -156,108 +149,6 @@ const CANE_PLANES = [
   { x0: 1 / 32, z0: 5 / 32, x1: 30 / 32, z1: 21 / 32, tip: 1 },
   { x0: 7 / 32, z0: 30 / 32, x1: 29 / 32, z1: 6 / 32, tip: 28 / 32 },
 ] as const;
-
-interface DoorMeshFace {
-  readonly role: DoorFaceRole;
-  readonly corners: readonly (readonly [number, number, number])[];
-  readonly normal: readonly [number, number, number];
-}
-
-function doorCuboidFaces(
-  x: number,
-  y: number,
-  z: number,
-  occupied: HorizontalFacing,
-  thickness: number,
-): readonly DoorMeshFace[] {
-  let minX = x;
-  let maxX = x + 1;
-  let minZ = z;
-  let maxZ = z + 1;
-  if (occupied === 'west') maxX = x + thickness;
-  else if (occupied === 'east') minX = x + 1 - thickness;
-  else if (occupied === 'north') maxZ = z + thickness;
-  else minZ = z + 1 - thickness;
-  const minY = y;
-  const maxY = y + 1;
-  const role = (
-    face: HorizontalFacing | 'up' | 'down',
-  ): DoorFaceRole => {
-    if (face === occupied) return 'outer';
-    if (
-      (occupied === 'west' && face === 'east')
-      || (occupied === 'east' && face === 'west')
-      || (occupied === 'north' && face === 'south')
-      || (occupied === 'south' && face === 'north')
-    ) return 'inner';
-    return 'edge';
-  };
-  return [
-    {
-      role: role('west'),
-      normal: [-1, 0, 0],
-      corners: [[minX, minY, maxZ], [minX, minY, minZ], [minX, maxY, minZ], [minX, maxY, maxZ]],
-    },
-    {
-      role: role('east'),
-      normal: [1, 0, 0],
-      corners: [[maxX, minY, minZ], [maxX, minY, maxZ], [maxX, maxY, maxZ], [maxX, maxY, minZ]],
-    },
-    {
-      role: role('north'),
-      normal: [0, 0, -1],
-      corners: [[maxX, minY, minZ], [minX, minY, minZ], [minX, maxY, minZ], [maxX, maxY, minZ]],
-    },
-    {
-      role: role('south'),
-      normal: [0, 0, 1],
-      corners: [[minX, minY, maxZ], [maxX, minY, maxZ], [maxX, maxY, maxZ], [minX, maxY, maxZ]],
-    },
-    {
-      role: 'edge',
-      normal: [0, 1, 0],
-      corners: [[minX, maxY, maxZ], [maxX, maxY, maxZ], [maxX, maxY, minZ], [minX, maxY, minZ]],
-    },
-    {
-      role: 'edge',
-      normal: [0, -1, 0],
-      corners: [[minX, minY, minZ], [maxX, minY, minZ], [maxX, minY, maxZ], [minX, minY, maxZ]],
-    },
-  ];
-}
-
-function ladderFrontCorners(
-  x: number,
-  y: number,
-  z: number,
-  facing: HorizontalFacing,
-): { corners: Array<[number, number, number]>; normal: [number, number, number] } {
-  const plane = ladderPlaneLocal(facing);
-  const px = x + (plane.axis === 'x' ? plane.plane : 0);
-  const pz = z + (plane.axis === 'z' ? plane.plane : 0);
-  switch (facing) {
-    case 'east':
-      return {
-        normal: [1, 0, 0],
-        corners: [[px, y, z + 1], [px, y, z], [px, y + 1, z], [px, y + 1, z + 1]],
-      };
-    case 'west':
-      return {
-        normal: [-1, 0, 0],
-        corners: [[px, y, z], [px, y, z + 1], [px, y + 1, z + 1], [px, y + 1, z]],
-      };
-    case 'south':
-      return {
-        normal: [0, 0, 1],
-        corners: [[x, y, pz], [x + 1, y, pz], [x + 1, y + 1, pz], [x, y + 1, pz]],
-      };
-    case 'north':
-      return {
-        normal: [0, 0, -1],
-        corners: [[x + 1, y, pz], [x, y, pz], [x, y + 1, pz], [x + 1, y + 1, pz]],
-      };
-  }
-}
 
 export interface MeshedChunk {
   opaque: THREE.BufferGeometry;
@@ -859,13 +750,24 @@ export class ChunkMesher {
     const texture = definition.textures.all ?? `block/${definition.key}`;
     const attachment = state?.attachment ?? 'floor';
     const facing = state?.facing ?? 'north';
-    const matrix = torchLocalMatrix(x, y, z, attachment, facing)
-      .multiply(new THREE.Matrix4().makeTranslation(0, TORCH_HEIGHT * 0.5, 0));
-    return this.addCuboid(
-      buffers, texture, [TORCH_WIDTH, TORCH_HEIGHT, TORCH_WIDTH], matrix,
-      world, definition, x, y, z, undefined,
-      { side: TORCH_SIDE_UV, top: TORCH_TOP_UV, bottom: TORCH_BOTTOM_UV },
-    );
+    const matrix = torchLocalMatrix(x, y, z, attachment, facing);
+    const shaft = 2.75 / 16;
+    if (attachment === 'wall') {
+      // Sink the heel a fraction into its support, keeping the flame tilt.
+      const normal = facingVectorFrom(facing);
+      matrix.setPosition(x + 0.5 + normal.x * (-0.5 + shaft * 0.42), y + 0.2,
+        z + 0.5 + normal.z * (-0.5 + shaft * 0.42));
+    }
+    const joint = TORCH_HEIGHT * 0.8;
+    const signal = definition.id === BlockId.RedstoneTorch;
+    const head = signal ? 4 / 16 : TORCH_WIDTH;
+    const glow: TextureUvRect = signal ? [13 / 32, 16 / 32, 19 / 32, 20 / 32] : TORCH_TOP_UV;
+    const stick = this.addCuboid(buffers, texture, [shaft, joint, shaft],
+      matrix.clone().multiply(new THREE.Matrix4().makeTranslation(0, joint / 2, 0)),
+      world, definition, x, y, z, { side: TORCH_SIDE_UV, bottom: TORCH_BOTTOM_UV });
+    return stick + this.addCuboid(buffers, texture, [head, TORCH_HEIGHT - joint, head],
+      matrix.multiply(new THREE.Matrix4().makeTranslation(0, (joint + TORCH_HEIGHT) / 2, 0)),
+      world, definition, x, y, z, { side: glow, top: TORCH_TOP_UV, bottom: TORCH_BOTTOM_UV });
   }
 
   private addLantern(
@@ -886,6 +788,7 @@ export class ChunkMesher {
           : face.normal[1] < -0.5
             ? part.uvDown
             : part.uvSide;
+        if (!uv) continue;
         const corners = face.corners.map((corner) => [
           x + part.box.minX + corner[0] * (part.box.maxX - part.box.minX),
           y + part.box.minY + corner[1] * (part.box.maxY - part.box.minY),
@@ -903,22 +806,8 @@ export class ChunkMesher {
       }
     }
     for (const plane of lanternHangerPlanes(state)) {
-      const corners = plane.corners.map((corner) => [
-        x + corner[0], y + corner[1], z + corner[2],
-      ] as [number, number, number]);
-      const normal = this.quadNormal(corners);
-      const lighting = this.lightingFor(world, definition, texture, x, y, z, normal, 1);
-      this.addQuad(buffers, texture, corners, normal, lighting, plane.uv);
-      this.addQuad(
-        buffers,
-        texture,
-        [corners[0]!, corners[3]!, corners[2]!, corners[1]!],
-        [-normal[0], -normal[1], -normal[2]],
-        lighting,
-        plane.uv,
-        true,
-      );
-      faces += 2;
+      this.addFixtureQuad(buffers, texture, plane, world, definition, x, y, z);
+      faces++;
     }
     return faces;
   }
@@ -932,26 +821,22 @@ export class ChunkMesher {
     z: number,
   ): number {
     const texture = definition.textures.all ?? 'block/chain';
-    let faces = 0;
-    for (const plane of chainMeshPlanes()) {
-      const corners = plane.corners.map((corner) => [
-        x + corner[0], y + corner[1], z + corner[2],
-      ] as [number, number, number]);
-      const normal = this.quadNormal(corners);
-      const lighting = this.lightingFor(world, definition, texture, x, y, z, normal, 1);
-      this.addQuad(buffers, texture, corners, normal, lighting, plane.uv);
-      this.addQuad(
-        buffers,
-        texture,
-        [corners[0]!, corners[3]!, corners[2]!, corners[1]!],
-        [-normal[0], -normal[1], -normal[2]],
-        lighting,
-        plane.uv,
-        true,
-      );
-      faces += 2;
-    }
-    return faces;
+    const planes = chainMeshPlanes();
+    for (const plane of planes) this.addFixtureQuad(buffers, texture, plane, world, definition, x, y, z);
+    return planes.length;
+  }
+
+  // All of these fixtures are in the DoubleSide cutout layer. Emit each surface once.
+  private addFixtureQuad(
+    buffers: GeometryBuffers, texture: string,
+    plane: { corners: readonly (readonly [number, number, number])[]; uv: TextureUvRect },
+    world: VoxelWorld, definition: BlockDefinition, x: number, y: number, z: number,
+  ): void {
+    const corners = plane.corners.map(([u, v, w]) => [x + u, y + v, z + w] as const);
+    const normal = this.quadNormal(corners);
+    const shade = normal[1] > 0 ? 1 : normal[1] < 0 ? 0.65 : Math.abs(normal[0]) > 0.5 ? 0.8 : 0.91;
+    this.addQuad(buffers, texture, corners, normal,
+      this.lightingFor(world, definition, texture, x, y, z, normal, shade), plane.uv);
   }
 
   private addWire(
@@ -992,19 +877,25 @@ export class ChunkMesher {
     y: number,
     z: number,
   ): number {
-    const parts = leverSelectionBoxes(x, y, z, state);
-    let faces = 0;
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i]!;
-      const matrix = part.matrix.clone().scale(new THREE.Vector3(
-        1 / part.size[0], 1 / part.size[1], 1 / part.size[2],
-      ));
-      faces += this.addCuboid(
-        buffers, i === 0 ? 'block/stone' : definition.textures.all ?? 'block/lever',
-        part.size, matrix, world, definition, x, y, z, i === 0 ? undefined : LEVER_HANDLE_UV,
-      );
-    }
-    return faces;
+    const [base, handle] = leverSelectionBoxes(x, y, z, state);
+    const baseMatrix = this.unscaledFrame(base!);
+    const gripMatrix = this.unscaledFrame(handle!);
+    const wood = definition.textures.all ?? 'block/lever';
+    // Crop the wooden shaft and the metal ferrule separately from the same tile.
+    const faces = this.addCuboid(buffers, 'block/stone', [7 / 16, 2 / 16, 6 / 16], baseMatrix,
+      world, definition, x, y, z);
+    // End the shaft at +7/16 so two adjacent grips cannot meet when flipped.
+    const stick = this.addCuboid(buffers, wood, [2 / 16, 8 / 16, 2 / 16],
+      gripMatrix.clone().multiply(new THREE.Matrix4().makeTranslation(0, -2 / 16, 0)),
+      world, definition, x, y, z, { side: [7 / 16, 0, 9 / 16, 8 / 16] });
+    const metal: TextureUvRect = [7 / 16, 8 / 16, 9 / 16, 10 / 16];
+    return faces + stick + this.addCuboid(buffers, wood, [3 / 16, 2 / 16, 3 / 16],
+      gripMatrix.multiply(new THREE.Matrix4().makeTranslation(0, 3 / 16, 0)),
+      world, definition, x, y, z, { side: metal, top: metal, bottom: metal });
+  }
+
+  private unscaledFrame(part: ReturnType<typeof buttonSelectionBox>): THREE.Matrix4 {
+    return part.matrix.clone().scale(new THREE.Vector3(1 / part.size[0], 1 / part.size[1], 1 / part.size[2]));
   }
 
   private addButton(
@@ -1012,10 +903,16 @@ export class ChunkMesher {
     world: VoxelWorld, x: number, y: number, z: number,
   ): number {
     const part = buttonSelectionBox(x, y, z, state);
-    const matrix = part.matrix.clone().scale(new THREE.Vector3(
-      1 / part.size[0], 1 / part.size[1], 1 / part.size[2],
-    ));
-    return this.addCuboid(buffers, 'block/stone', part.size, matrix, world, definition, x, y, z);
+    const frame = this.unscaledFrame(part);
+    let faces = 0;
+    for (const box of buttonVisualBoxes(part.size[1])) {
+      const matrix = frame.clone().multiply(new THREE.Matrix4().makeTranslation(0,
+        (box.minY + box.maxY - part.size[1]) / 2, 0));
+      faces += this.addCuboid(buffers, 'block/stone',
+        [box.maxX - box.minX, box.maxY - box.minY, box.maxZ - box.minZ], matrix,
+        world, definition, x, y, z, undefined, box);
+    }
+    return faces;
   }
 
   private addDoor(
@@ -1027,23 +924,9 @@ export class ChunkMesher {
     y: number,
     z: number,
   ): number {
-    const occupied = occupiedDoorFacing(
-      state?.facing ?? 'north',
-      state?.open === true,
-      state?.hinge ?? 'left',
-    ); // closed = outward edge; open = doorHingeEdge(facing, hinge)
-    const hinge = state?.hinge ?? 'left';
     const texture = doorHalfTexture(state?.half, definition.textures);
-    const t = DOOR_THICKNESS;
-    const lighting = this.lightingFor(world, definition, texture, x, y, z, [0, 1, 0], 1);
-    const outerUv = doorFaceTextureUv('outer', hinge);
-    const innerUv = doorFaceTextureUv('inner', hinge);
-    const edgeUv = doorFaceTextureUv('edge', hinge);
-    const faces = doorCuboidFaces(x, y, z, occupied, t);
-    for (const face of faces) {
-      const uv = face.role === 'outer' ? outerUv : face.role === 'inner' ? innerUv : edgeUv;
-      this.addQuad(buffers, texture, face.corners, face.normal, lighting, uv);
-    }
+    const faces = doorRenderQuads(state);
+    for (const face of faces) this.addFixtureQuad(buffers, texture, face, world, definition, x, y, z);
     return faces.length;
   }
 
@@ -1135,18 +1018,13 @@ export class ChunkMesher {
   ): number {
     const texture = definition.textures.all ?? 'block/ladder';
     const facing = state?.facing ?? 'north';
-    const { corners, normal } = ladderFrontCorners(x, y, z, facing);
-    const lighting = this.lightingFor(world, definition, texture, x, y, z, normal, 1);
-    this.addQuad(buffers, texture, corners, normal, lighting);
-    this.addQuad(
-      buffers,
-      texture,
-      [corners[1]!, corners[0]!, corners[3]!, corners[2]!],
-      [-normal[0], 0, -normal[2]] as [number, number, number],
-      lighting,
-      [1, 0, 0, 1],
-    );
-    return 2;
+    let faces = 0;
+    for (const plane of ladderRenderQuads(facing)) {
+      if (ladderCapHidden(world, x, y, z, plane, facing)) continue;
+      this.addFixtureQuad(buffers, texture, plane, world, definition, x, y, z);
+      faces++;
+    }
+    return faces;
   }
 
   private addPressurePlate(
@@ -1158,12 +1036,12 @@ export class ChunkMesher {
     y: number,
     z: number,
   ): number {
-    const height = state?.powered ? 0.03125 : 0.0625;
-    const matrix = new THREE.Matrix4().makeTranslation(x + 0.5, y + height / 2, z + 0.5);
-    return this.addCuboid(
-      buffers, definition.textures.all ?? 'block/oak_planks', [0.875, height, 0.875], matrix,
-      world, definition, x, y, z,
-    );
+    const texture = definition.textures.all ?? 'block/oak_planks';
+    let faces = 0;
+    for (const box of plateVisualBoxes(!!state?.powered)) {
+      faces += this.addLocalCuboid(buffers, texture, box, world, definition, x, y, z);
+    }
+    return faces;
   }
 
   private addStairs(
@@ -1208,7 +1086,7 @@ export class ChunkMesher {
     z: number,
   ): number {
     const texture = definition.textures.all ?? `block/${definition.key}`;
-    const boxes = fenceLocalBoxes(fenceConnections(world, x, y, z), 1);
+    const boxes = fenceVisualBoxes(fenceConnections(world, x, y, z));
     let faces = 0;
     for (const box of boxes) faces += this.addLocalCuboid(buffers, texture, box, world, definition, x, y, z);
     return faces;
@@ -1226,21 +1104,12 @@ export class ChunkMesher {
     const shape = world ? resolveRailShape(world, x, y, z) : defaultRailShape(state);
     let faces = 0;
     for (const plane of railRenderQuads(shape)) {
+      if (railCapHidden(world, x, y, z, plane)) continue;
       const texture = plane.texture === 'corner'
         ? definition.textures.corner ?? 'block/rail_corner'
         : definition.textures.all ?? 'block/rail';
-      const corners = plane.corners.map((corner) => [
-        x + corner[0], y + corner[1], z + corner[2],
-      ] as [number, number, number]);
-      const normal = this.quadNormal(corners);
-      const lighting = this.lightingFor(world, definition, texture, x, y, z, normal, 1);
-      this.addQuad(buffers, texture, corners, normal, lighting, plane.uv);
-      this.addQuad(
-        buffers, texture,
-        [corners[0]!, corners[3]!, corners[2]!, corners[1]!],
-        [-normal[0], -normal[1], -normal[2]], lighting, plane.uv, true,
-      );
-      faces += 2;
+      this.addFixtureQuad(buffers, texture, plane, world, definition, x, y, z);
+      faces++;
     }
     return faces;
   }
@@ -1383,7 +1252,7 @@ export class ChunkMesher {
   private addLocalCuboid(
     buffers: GeometryBuffers,
     texture: string,
-    box: LocalBox,
+    box: FixtureBox,
     world: VoxelWorld,
     definition: BlockDefinition,
     x: number,
@@ -1391,7 +1260,9 @@ export class ChunkMesher {
     z: number,
   ): number {
     let faces = 0;
-    for (const face of FACES) {
+    for (let i = 0; i < FACES.length; i++) {
+      if (box.omit?.includes(ENTITY_FACE_DIRECTIONS[i]!)) continue;
+      const face = FACES[i]!;
       const draw = this.faceBoxBesideEnchantingTable(box, face, world, x, y, z);
       if (!draw) continue;
       const corners = face.corners.map((corner) => [
@@ -1473,11 +1344,20 @@ export class ChunkMesher {
     x: number,
     y: number,
     z: number,
-    textureUv?: TextureUvRect,
-    faceTextureUvs?: Readonly<{ side: TextureUvRect; top: TextureUvRect; bottom: TextureUvRect }>,
+    regions?: { side: TextureUvRect; top?: TextureUvRect; bottom?: TextureUvRect },
+    box: FixtureBox = {
+      minX: (1 - size[0]) / 2, minY: (1 - size[1]) / 2, minZ: (1 - size[2]) / 2,
+      maxX: (1 + size[0]) / 2, maxY: (1 + size[1]) / 2, maxZ: (1 + size[2]) / 2,
+    },
   ): number {
     const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
-    for (const face of FACES) {
+    let faces = 0;
+    for (let i = 0; i < FACES.length; i++) {
+      if (box.omit?.includes(ENTITY_FACE_DIRECTIONS[i]!)) continue;
+      const face = FACES[i]!;
+      const uv = !regions ? localFaceUv(face, box)
+        : face.normal[1] > 0 ? regions.top : face.normal[1] < 0 ? regions.bottom : regions.side;
+      if (!uv) continue;
       const corners = face.corners.map((corner) => new THREE.Vector3(
         (corner[0] - 0.5) * size[0],
         (corner[1] - 0.5) * size[1],
@@ -1491,12 +1371,11 @@ export class ChunkMesher {
         corners,
         normalTuple,
         this.lightingFor(world, definition, texture, x, y, z, normalTuple, face.shade),
-        faceTextureUvs
-          ? (face.normal[1] > 0.5 ? faceTextureUvs.top : face.normal[1] < -0.5 ? faceTextureUvs.bottom : faceTextureUvs.side)
-          : textureUv,
+        uv,
       );
+      faces++;
     }
-    return 6;
+    return faces;
   }
 
   private addQuad(
