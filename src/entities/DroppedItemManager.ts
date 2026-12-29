@@ -68,6 +68,8 @@ export interface SerializedDroppedItem {
   readonly environmentHealth?: number;
   /** Boss piles stay separate across saves. Absent on ordinary drops. */
   readonly lockMerge?: boolean;
+  /** Server provenance. `false` means pickup must not credit clan resource quests. */
+  readonly questCredit?: boolean;
 }
 
 export interface DroppedItemSpawnOptions {
@@ -83,6 +85,8 @@ export interface DroppedItemSpawnOptions {
   readonly lockMerge?: boolean;
   /** Client copy of a server item. Pickup and merging stay on the server. */
   readonly replica?: boolean;
+  /** Server-owned. Administrative leftovers set this to false. */
+  readonly questCredit?: boolean;
 }
 
 export interface DroppedItemUpdateContext {
@@ -136,6 +140,8 @@ export class DroppedItemEntity {
   lockMerge: boolean;
   /** Not persisted. Set on items spawned from a network snapshot. */
   replica: boolean;
+  /** Server provenance for clan resource quests. Default true. */
+  questCredit: boolean;
 
   constructor(
     readonly id: string,
@@ -149,6 +155,7 @@ export class DroppedItemEntity {
     bobPhase: number,
     lockMerge = false,
     replica = false,
+    questCredit = true,
   ) {
     this.stack = stack;
     this.position = new Vec3(position.x, position.y, position.z);
@@ -163,6 +170,7 @@ export class DroppedItemEntity {
     this.bobPhase = bobPhase;
     this.lockMerge = lockMerge;
     this.replica = replica;
+    this.questCredit = questCredit;
   }
 }
 
@@ -236,7 +244,7 @@ export class DroppedItemManager {
     const clonedStack = cloneStack(stack as ItemStack) as ItemStack;
     const merged = spawnOptions.merge === false
       ? undefined
-      : this.mergeSpawnIntoNearby(clonedStack, position);
+      : this.mergeSpawnIntoNearby(clonedStack, position, spawnOptions.questCredit !== false);
     if (merged) return merged;
 
     if (this.itemsById.size >= this.maxItems) this.evictOldest();
@@ -254,6 +262,7 @@ export class DroppedItemManager {
       this.idCounter * 1.618,
       spawnOptions.lockMerge === true,
       spawnOptions.replica === true,
+      spawnOptions.questCredit !== false,
     );
     this.itemsById.set(id, entity);
     this.enqueueOrAttachVisual(entity);
@@ -268,10 +277,12 @@ export class DroppedItemManager {
     direction: Vec3Like,
     speed = PLAYER_DROP_HORIZONTAL_SPEED,
     pickupDelaySeconds = 1.25,
+    questCredit = true,
   ): DroppedItemEntity {
     return this.spawn(stack, origin, {
       velocity: playerDropVelocity(direction, speed),
       pickupDelaySeconds,
+      questCredit,
     });
   }
 
@@ -368,6 +379,7 @@ export class DroppedItemManager {
       pickupDelaySeconds: entity.pickupDelaySeconds,
       environmentHealth: entity.environmentHealth,
       ...(entity.lockMerge ? { lockMerge: true } : {}),
+      ...(entity.questCredit ? {} : { questCredit: false }),
     }));
   }
 
@@ -391,6 +403,7 @@ export class DroppedItemManager {
             pickupDelaySeconds: entry.pickupDelaySeconds,
             environmentHealth: entry.environmentHealth,
             lockMerge: entry.lockMerge === true,
+            questCredit: entry.questCredit !== false,
           },
         );
         restored += 1;
@@ -537,11 +550,13 @@ export class DroppedItemManager {
   private mergeSpawnIntoNearby(
     incoming: ItemStack,
     position: Vec3Like,
+    spawnQuestCredit = true,
   ): DroppedItemEntity | undefined {
     const maximum = getItemDefinition(incoming.itemId).maxStack;
     for (const entity of this.itemsById.values()) {
       if (entity.lockMerge || entity.replica) continue;
       if (!canStacksMerge(entity.stack, incoming)) continue;
+      if (entity.questCredit !== (spawnQuestCredit ?? true)) continue;
       if (entity.position.distanceToSquared(position) > this.mergeRadiusSquared) continue;
       const space = maximum - entity.stack.count;
       if (space < incoming.count) continue;
@@ -564,6 +579,7 @@ export class DroppedItemManager {
         const incoming = entities[incomingIndex];
         if (!incoming || !this.itemsById.has(incoming.id) || incoming.lockMerge || incoming.replica) continue;
         if (!canStacksMerge(target.stack, incoming.stack)) continue;
+        if (target.questCredit !== incoming.questCredit) continue;
         if (target.position.distanceToSquared(incoming.position) > this.mergeRadiusSquared) continue;
         const moved = Math.min(maximum - target.stack.count, incoming.stack.count);
         if (moved <= 0) break;

@@ -1,5 +1,5 @@
 import { BLOCKS, BlockId, type BlockDefinition } from '../blocks';
-import { requiredDisplayName, itemDescriptionFor } from '../i18n';
+import { requiredDisplayName, itemDescriptionFor, itemSpecialHintFor } from '../i18n';
 import { blockItemIconTexture } from '../blocks/placement';
 import {
   COLLECTIBLE_PAINTING_IDS,
@@ -33,6 +33,15 @@ type ResourceOptions = Partial<Pick<BaseItemDefinition, 'maxStack' | 'tags' | 'p
   readonly durability?: number;
 };
 
+function itemTooltipFields(id: string): Pick<BaseItemDefinition, 'description' | 'specialHint'> {
+  const description = itemDescriptionFor(id);
+  const specialHint = itemSpecialHintFor(id);
+  return {
+    ...(description === undefined ? {} : { description }),
+    ...(specialHint === undefined ? {} : { specialHint }),
+  };
+}
+
 function blockTags(definition: BlockDefinition): readonly string[] {
   const tags = ['block'];
   if (definition.key.endsWith('_log')) tags.push('log');
@@ -56,6 +65,7 @@ const blockItems: ItemDefinition[] = BLOCKS
     placesBlockId: definition.id,
     tags: blockTags(definition),
     ...(definition.hiddenFromGameplay === true ? { hiddenFromGameplay: true } : {}),
+    ...itemTooltipFields(definition.key),
   }));
 
 function resource(id: string, options: ResourceOptions = {}): ResourceItemDefinition {
@@ -68,6 +78,7 @@ function resource(id: string, options: ResourceOptions = {}): ResourceItemDefini
     ...(options.tags === undefined ? {} : { tags: Object.freeze([...options.tags]) }),
     ...(options.placesBlockId === undefined ? {} : { placesBlockId: options.placesBlockId }),
     ...(options.durability === undefined ? {} : { durability: options.durability }),
+    ...itemTooltipFields(id),
   });
 }
 
@@ -84,14 +95,13 @@ function food(
     repairLostDurabilityFraction?: number;
   } = {},
 ): FoodItemDefinition {
-  const description = itemDescriptionFor(id);
   return Object.freeze({
     id,
     name: requiredDisplayName(id),
     kind: 'food',
     maxStack: extra.maxStack ?? 64,
     texture: `item/${id}`,
-    ...(description === undefined ? {} : { description }),
+    ...itemTooltipFields(id),
     food: Object.freeze({
       nutrition,
       saturation,
@@ -146,6 +156,7 @@ const tools: ItemDefinition[] = tiers.flatMap((stats) =>
       durability: stats.durability,
       miningSpeed: stats.miningSpeed,
       attackDamage: toolDamage[tool] + stats.damageBonus,
+      ...itemTooltipFields(id),
     });
   }),
 );
@@ -156,6 +167,7 @@ const hoes: ItemDefinition[] = tiers.map((stats): ToolItemDefinition => Object.f
   tags: Object.freeze(['tool', 'hoe', `tier:${stats.tier}`]),
   tool: 'hoe', tier: stats.tier, durability: stats.durability,
   miningSpeed: stats.miningSpeed, attackDamage: 1 + stats.damageBonus,
+  ...itemTooltipFields(`${stats.prefix}_hoe`),
 }));
 
 const swords: ItemDefinition[] = tiers.map((stats): WeaponItemDefinition => {
@@ -171,10 +183,10 @@ const swords: ItemDefinition[] = tiers.map((stats): WeaponItemDefinition => {
     tier: stats.tier,
     durability: stats.durability,
     attackDamage: 5 + stats.damageBonus,
+    ...itemTooltipFields(id),
   });
 });
 
-const godSwordDescription = itemDescriptionFor(ItemId.GodSword);
 const godSword: WeaponItemDefinition = Object.freeze({
   id: ItemId.GodSword,
   name: requiredDisplayName(ItemId.GodSword),
@@ -187,7 +199,7 @@ const godSword: WeaponItemDefinition = Object.freeze({
   attackDamage: 10,
   hiddenFromGameplay: true,
   creativeCatalog: true,
-  ...(godSwordDescription === undefined ? {} : { description: godSwordDescription }),
+  ...itemTooltipFields(ItemId.GodSword),
 });
 
 const armorStats = {
@@ -241,6 +253,7 @@ const armor: ItemDefinition[] = (Object.keys(armorStats) as Array<keyof typeof a
       durability: stats.durability[slot],
       defense: stats.defense[slot],
       toughness: stats.toughness,
+      ...itemTooltipFields(id),
     });
   }),
 );
@@ -324,12 +337,12 @@ const equipment: readonly ItemDefinition[] = [
   Object.freeze({
     id: ItemId.Bow, name: requiredDisplayName(ItemId.Bow), kind: 'weapon', maxStack: 1, texture: 'item/bow',
     tags: Object.freeze(['weapon', 'bow']), weapon: 'bow', durability: 384, attackDamage: 0,
+    ...itemTooltipFields(ItemId.Bow),
   } satisfies WeaponItemDefinition),
   ...armor,
 ];
 
 const collectiblePaintings: readonly ResourceItemDefinition[] = COLLECTIBLE_PAINTING_IDS.map((id) => {
-  const description = itemDescriptionFor(id);
   const texture = collectiblePaintingTexture(id);
   if (!texture) throw new Error(`Missing collectible painting texture for ${id}`);
   return Object.freeze({
@@ -342,7 +355,7 @@ const collectiblePaintings: readonly ResourceItemDefinition[] = COLLECTIBLE_PAIN
     placesBlockId: BlockId.CollectiblePainting,
     hiddenFromGameplay: true,
     creativeCatalog: true,
-    ...(description === undefined ? {} : { description }),
+    ...itemTooltipFields(id),
   });
 });
 
@@ -355,9 +368,7 @@ const announcementBoard = Object.freeze({
   tags: Object.freeze(['announcement_board']),
   placesBlockId: BlockId.AnnouncementBoard,
   hiddenFromGameplay: true,
-  ...(itemDescriptionFor(ItemId.AnnouncementBoard) === undefined
-    ? {}
-    : { description: itemDescriptionFor(ItemId.AnnouncementBoard) }),
+  ...itemTooltipFields(ItemId.AnnouncementBoard),
 });
 
 export const ITEMS: readonly ItemDefinition[] = Object.freeze([

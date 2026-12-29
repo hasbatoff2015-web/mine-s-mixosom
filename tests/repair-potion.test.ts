@@ -158,12 +158,18 @@ describe('repair potion', () => {
     expect(BUYER_EXAMPLE_REPAIR_POTION_PRICE).toBeLessThanOrEqual(999_999_999);
   });
 
-  it('emits the effect text through the existing tooltip hint attribute', () => {
+  it('emits the effect text through the neutral tooltip description attribute', () => {
     const item = getItemDefinition(ItemId.PotionRepair);
     if (item.kind !== 'food') throw new Error('expected food item');
-    const markup = itemHoverAttributeString(item.name, item.id, (value) => value, item.description);
+    const markup = itemHoverAttributeString({
+      name: item.name,
+      itemId: item.id,
+      escapeHtml: (value) => value,
+      description: item.description,
+    });
     expect(markup).toContain('data-item-tooltip="Зелье починки"');
-    expect(markup).toContain('data-item-tooltip-hint="Восстанавливает 50% максимальной прочности всех повреждённых предметов"');
+    expect(markup).toContain('data-item-tooltip-description="Восстанавливает 50% максимальной прочности всех повреждённых предметов"');
+    expect(markup).not.toContain('data-item-tooltip-hint=');
   });
 });
 

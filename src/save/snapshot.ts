@@ -111,6 +111,23 @@ function parsePersistedPlayer(id: string, value: unknown): SerializedPersistedPl
     ...(Array.isArray(value.settlementReceipts)
       ? { settlementReceipts: value.settlementReceipts.filter((receipt): receipt is string => typeof receipt === 'string') }
       : {}),
+    ...(Array.isArray(value.rewardedToolReceipts)
+      ? { rewardedToolReceipts: value.rewardedToolReceipts.filter((receipt): receipt is string => typeof receipt === 'string') }
+      : {}),
+    ...(value.rewardedToolGrantItems && typeof value.rewardedToolGrantItems === 'object' && !Array.isArray(value.rewardedToolGrantItems)
+      ? {
+        rewardedToolGrantItems: Object.fromEntries(
+          Object.entries(value.rewardedToolGrantItems as Record<string, unknown>)
+            .filter((entry): entry is [string, string] => typeof entry[0] === 'string' && typeof entry[1] === 'string'),
+        ),
+      }
+      : {}),
+    ...(Array.isArray(value.rewardedPickaxeReceipts)
+      ? { rewardedPickaxeReceipts: value.rewardedPickaxeReceipts.filter((receipt): receipt is string => typeof receipt === 'string') }
+      : {}),
+    ...(typeof value.rewardedToolOfferActiveMs === 'number' && Number.isFinite(value.rewardedToolOfferActiveMs)
+      ? { rewardedToolOfferActiveMs: Math.max(0, Math.floor(value.rewardedToolOfferActiveMs)) }
+      : {}),
     ...(Array.isArray(value.referralKitReceipts)
       ? {
         referralKitReceipts: value.referralKitReceipts.filter((receipt): receipt is string => (

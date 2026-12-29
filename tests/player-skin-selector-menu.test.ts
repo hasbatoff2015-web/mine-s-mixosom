@@ -36,7 +36,6 @@ describe('skin selector menu', () => {
     expect(previews).toEqual(['14fcedd090af47a4']);
     expect(slim?.classList.contains('selected')).toBe(true);
     root.querySelector<HTMLButtonElement>('[data-action="cancel"]')?.click();
-    root.querySelector<HTMLButtonElement>('[data-action="confirm"]')?.click();
     expect(cancelled).toBe(1);
     expect(confirmed).toBe(0);
     const grid = root.querySelector('.skin-card-grid');
@@ -144,9 +143,10 @@ describe('skin store selector', () => {
     const view = mountSelector();
     view.card(COMMON_ID).click();
     let button = view.confirmButton();
-    expect(button.textContent).toBe('Реклама скоро');
-    expect(button.disabled).toBe(true);
+    expect(button.textContent).toBe('Смотреть рекламу');
+    expect(button.disabled).toBe(false);
     button.click();
+    expect(view.confirmed).toBe(1);
     view.card(RARE_ID).click();
     button = view.confirmButton();
     expect(button.textContent).toBe('Покупки скоро');
@@ -159,10 +159,10 @@ describe('skin store selector', () => {
     expect(button.textContent).toBe('Покупки скоро');
     expect(view.root.querySelector('[data-skin-action-note]')?.textContent).toContain('149 ₽');
     for (let time = 0; time < 5; time += 1) button.click();
-    expect(view.confirmed).toBe(0);
+    expect(view.confirmed).toBe(1);
     view.root.querySelector<HTMLButtonElement>('[data-pack-action="skin_pack_all_rare"]')?.click();
     view.root.querySelector<HTMLButtonElement>('[data-pack-action="skin_pack_all_epic"]')?.click();
-    expect(view.confirmed).toBe(0);
+    expect(view.confirmed).toBe(1);
     view.close();
   });
 
@@ -262,8 +262,8 @@ describe('skin store selector', () => {
     next.click();
     expect(view.previews).toEqual([EPIC_ID, COMMON_ID]);
     expect(next.classList.contains('selected')).toBe(true);
-    expect(view.confirmButton().textContent).toBe('Реклама скоро');
-    expect(view.confirmButton().disabled).toBe(true);
+    expect(view.confirmButton().textContent).toBe('Смотреть рекламу');
+    expect(view.confirmButton().disabled).toBe(false);
     expect(view.confirmed).toBe(0);
 
     const cancel = view.root.querySelector<HTMLButtonElement>('[data-action="cancel"]')!;

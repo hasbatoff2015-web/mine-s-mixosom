@@ -1,12 +1,10 @@
 import {
   NAMEPLATE_FADE_START,
   NAMEPLATE_HEIGHT,
-  NAMEPLATE_HEIGHT_OFFSET,
   NAMEPLATE_MAX_DISTANCE,
-  NAMEPLATE_NAME_FONT_PX,
-  NAMEPLATE_STROKE_WIDTH,
-  NAMEPLATE_TEXT_LOGICAL_HEIGHT,
+  nameplateNicknameVisualTop,
   nameplateOpacity,
+  nameplateVerticalLayout,
 } from './PlayerNameplate';
 
 /** Overhead player chat stays up for five seconds, then the next render hides it. */
@@ -81,22 +79,22 @@ export function playerChatBubbleGlyphWorld(): number {
 
 /**
  * World Y of the painted top of the nickname glyphs.
- * The nameplate sprite is taller than the ink: the nick sits in the first third.
+ * Two-line plates keep the nick in the first third. A status plate uses the
+ * shared three-line layout, so the bubble follows the raised nick.
  */
-export function playerChatBubbleNicknameVisualTop(): number {
-  const spriteTop = playerChatBubbleNameplateTop();
-  const glyphTop = NAMEPLATE_TEXT_LOGICAL_HEIGHT / 3
-    - NAMEPLATE_NAME_FONT_PX / 2
-    - NAMEPLATE_STROKE_WIDTH / 2;
-  return spriteTop - (glyphTop / NAMEPLATE_TEXT_LOGICAL_HEIGHT) * NAMEPLATE_HEIGHT;
+export function playerChatBubbleNicknameVisualTop(hasStatus = false): number {
+  return nameplateNicknameVisualTop(hasStatus);
 }
 
-export function playerChatBubbleNameplateTop(): number {
-  return NAMEPLATE_HEIGHT_OFFSET + NAMEPLATE_HEIGHT / 2;
+export function playerChatBubbleNameplateTop(hasStatus = false): number {
+  return nameplateVerticalLayout(hasStatus).spriteOffsetY + NAMEPLATE_HEIGHT / 2;
 }
 
 /** Bottom stays on the nickname gap. Extra lines grow upward. */
-export function playerChatBubbleLayout(lines: readonly string[]): PlayerChatBubbleLayout {
+export function playerChatBubbleLayout(
+  lines: readonly string[],
+  hasStatus = false,
+): PlayerChatBubbleLayout {
   const longest = lines.reduce((max, line) => Math.max(max, line.length), 1);
   const lineCount = Math.max(1, lines.length);
   const logicalWidth = Math.max(
@@ -106,7 +104,7 @@ export function playerChatBubbleLayout(lines: readonly string[]): PlayerChatBubb
   const logicalHeight = lineCount * PLAYER_CHAT_BUBBLE_LINE_LOGICAL_HEIGHT + PLAYER_CHAT_BUBBLE_PAD_Y * 2;
   const worldWidth = logicalWidth * PLAYER_CHAT_BUBBLE_WORLD_PER_PX;
   const worldHeight = logicalHeight * PLAYER_CHAT_BUBBLE_WORLD_PER_PX;
-  const bottom = playerChatBubbleNicknameVisualTop() + PLAYER_CHAT_BUBBLE_GAP;
+  const bottom = playerChatBubbleNicknameVisualTop(hasStatus) + PLAYER_CHAT_BUBBLE_GAP;
   const centerY = bottom + worldHeight / 2;
   return { logicalWidth, logicalHeight, worldWidth, worldHeight, centerY };
 }

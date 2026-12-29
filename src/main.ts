@@ -31,12 +31,13 @@ if (import.meta.env.DEV) {
   const qaLighting = search.get('qaLighting');
   const qaUi = search.get('qaUi');
   const hudEditor = search.get('hudEditor') === '1';
-  const uiScenes = new Set(['loading', 'hud-full', 'hud-low', 'hud-absorption', 'creative', 'main-menu', 'online-servers', 'settings', 'world-list', 'menu-root', 'menu-homes', 'menu-friends', 'menu-friend-chat', 'menu-trade', 'menu-trade-full', 'menu-rating', 'clan-ranking', 'trade-session', 'chat-open', 'pause', 'auction', 'auction-sell', 'auction-sell-confirm', 'event-chest-warning', 'event-chest-locked', 'event-chest-boss']);
+  const uiScenes = new Set(['loading', 'hud-full', 'hud-low', 'hud-absorption', 'creative', 'main-menu', 'online-servers', 'settings', 'wiki', 'world-list', 'menu-root', 'menu-homes', 'menu-friends', 'menu-friend-chat', 'menu-trade', 'menu-trade-full', 'menu-rating', 'clan-ranking', 'clan-progress', 'trade-session', 'chat-open', 'pause', 'auction', 'auction-sell', 'auction-sell-confirm', 'event-chest-warning', 'event-chest-locked', 'event-chest-boss']);
   const qaBreaking = search.get('qaBreaking') === '1' || search.get('qaBreaking') === 'true';
   const lightingScenes = ['room', 'closed', 'hole', 'cave', 'forest', 'sources', 'high'];
   const qaTime = search.get('qaTime') === 'night' ? 'night' : 'day';
   const qaArrow = search.has('qaArrow');
   const qaPlayer = search.get('qaPlayer') === '1';
+  const qaNameplate = search.get('qaNameplate') === '1';
   const qaSpecial = search.get('qaSpecial');
   const qaFarming = search.get('qaFarming') === '1' || search.get('qaFarming') === 'true';
   const qaBed = search.get('qaBed') === '1';
@@ -117,6 +118,11 @@ if (import.meta.env.DEV) {
     runningDevHarness = true;
     void import('./dev/PlayerQaHarness').then(async ({ startPlayerQaHarness }) => {
       disposeApplication = await startPlayerQaHarness(canvas, uiRoot);
+    });
+  } else if (qaNameplate) {
+    runningDevHarness = true;
+    void import('./dev/NameplateQaHarness').then(async ({ startNameplateQaHarness }) => {
+      disposeApplication = await startNameplateQaHarness(canvas, uiRoot);
     });
   } else if (qaArrow) {
     runningDevHarness = true;

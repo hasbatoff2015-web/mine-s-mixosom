@@ -44,6 +44,8 @@ export function publicPose(s: PlayerSnapshot): PlayerSnapshot {
     movementEpoch: s.movementEpoch,
     presentation: s.presentation,
     equipment: s.equipment,
+    afk: s.afk === true,
+    connectionLost: s.connectionLost === true,
   };
 }
 

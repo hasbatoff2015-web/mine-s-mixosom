@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { PlayerSnapshot, RemotePlayerInfo } from '../shared/protocol';
 import { IDLE_PLAYER_PRESENTATION } from '../shared/playerPresentation';
+import { AFK_LABEL, CONNECTION_LOST_LABEL } from '../shared/playerLifecycle';
 import { RemotePlayerView } from '../src/net/RemotePlayerView';
 import { REMOTE_TICK_MS } from '../src/net/remotePlayerInterpolation';
 import { DEFAULT_PLAYER_APPEARANCE } from '../src/player/appearance/PlayerAppearance';
@@ -258,6 +259,48 @@ describe('remote player view presentation', () => {
     view.interpolate(10_000, 0.05);
     expect(visual.invisibilityParticles.active).toBe(false);
     expect(visual.invisibilityParticles.activeCount).toBe(0);
+
+    view.dispose();
+    geometries.dispose();
+    items.dispose();
+    skins.dispose();
+  });
+
+  it('shows and clears AFK and Connection Lost from authoritative presence', () => {
+    const skins = new PlayerSkinRegistry();
+    const geometries = new PlayerSkinGeometryCache();
+    const items = new ItemVisualFactory();
+    const visual = new PlayerVisual(skins, geometries, items, DEFAULT_PLAYER_APPEARANCE);
+    const view = new RemotePlayerView(
+      { ...remoteInfo, connectionLost: true },
+      { visual, world: new VoxelWorld('remote-presence') },
+    );
+    expect(view.nameplate.status).toBe(CONNECTION_LOST_LABEL);
+
+    view.applyPresence(false, false);
+    expect(view.nameplate.status).toBe('');
+
+    view.applyPresence(false, true);
+    expect(view.nameplate.status).toBe(CONNECTION_LOST_LABEL);
+
+    view.applyPresence(true, false);
+    expect(view.nameplate.status).toBe(AFK_LABEL);
+
+    view.applyPresence(true, true);
+    expect(view.nameplate.status).toBe(CONNECTION_LOST_LABEL);
+
+    view.applySnapshot(snapshot({ afk: false, connectionLost: false }), 10, 1);
+    expect(view.nameplate.status).toBe('');
+
+    view.applyPresence(false, true);
+    view.applySnapshot(snapshot({ x: 3 }), 20, 2);
+    expect(view.nameplate.status).toBe(CONNECTION_LOST_LABEL);
+
+    view.reset({ ...remoteInfo, x: 4 });
+    expect(view.nameplate.status).toBe(CONNECTION_LOST_LABEL);
+
+    view.reset({ ...remoteInfo, afk: false, connectionLost: false });
+    expect(view.nameplate.status).toBe('');
 
     view.dispose();
     geometries.dispose();

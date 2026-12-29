@@ -130,22 +130,23 @@ export function readLiveInterfaceField(): InterfaceField {
   return interfaceField(css.width, css.height, readBrowserZoom(readLiveZoomSample()), isCoarsePointerMedia());
 }
 
-/** Writes the shared variables. A coarse pointer at 100% zoom keeps the touch stylesheet. */
-export function applyInterfaceScale(hud: HTMLElement | null = null, field = readLiveInterfaceField()): number {
-  const { browserZoom: zoom, cssComp: comp, coarse } = field;
-  const scale = resolveHudScale(field.fieldWidth, field.fieldHeight, coarse) * comp;
+/** HUD controls can be overridden; window sizing still uses the physical pointer. */
+export function applyInterfaceScale(hud: HTMLElement | null = null, field = readLiveInterfaceField(), touchControls = field.coarse): number {
+  const { browserZoom: zoom, cssComp: comp } = field;
+  const scale = resolveHudScale(field.fieldWidth, field.fieldHeight, touchControls) * comp;
   if (typeof document !== 'undefined') {
     const root = document.documentElement;
+    root.toggleAttribute('data-touch-controls', touchControls);
     root.toggleAttribute('data-touch-windows', field.touchWindows);
     root.style.setProperty('--ui-browser-zoom', String(zoom));
     root.style.setProperty('--ui-css-comp', comp.toFixed(4));
     root.style.setProperty('--ui-base-scale', String(UI_BASE_SCALE));
     root.style.setProperty('--ui-scale', scale.toFixed(4));
-    root.style.setProperty('--hud-cluster', coarse ? '1' : String(HUD_CLUSTER_SCALE));
-    root.style.setProperty('--hud-play-info', coarse ? '1' : String(HUD_PLAY_INFO_SCALE));
+    root.style.setProperty('--hud-cluster', touchControls ? '1' : String(HUD_CLUSTER_SCALE));
+    root.style.setProperty('--hud-play-info', touchControls ? '1' : String(HUD_PLAY_INFO_SCALE));
   }
   if (!hud) return scale;
-  if (coarse && zoom === 1) hud.style.removeProperty('--hud-scale');
+  if (touchControls && zoom === 1) hud.style.removeProperty('--hud-scale');
   else hud.style.setProperty('--hud-scale', scale.toFixed(4));
   return scale;
 }

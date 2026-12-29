@@ -159,6 +159,8 @@ export interface PlayerSnapshot {
    * do not reconcile or interpolate across it.
    */
   readonly movementEpoch?: number;
+  readonly afk?: boolean;
+  readonly connectionLost?: boolean;
   /**
    * One contiguous skipped span. Set only when `queueSkippedRanges` has a
    * single entry, so an older client is not told to drop commands the server kept.
@@ -242,6 +244,8 @@ export interface RemotePlayerInfo {
   readonly health?: number;
   readonly dead?: boolean;
   readonly onFire?: boolean;
+  readonly afk?: boolean;
+  readonly connectionLost?: boolean;
   readonly id: string;
   readonly name: string;
   readonly gamemode?: GameMode;
@@ -389,6 +393,21 @@ export interface ClientAuthLinkMessage {
   readonly proof: string;
   /** Correlates this request with auth_result. Not a credential. */
   readonly requestId?: string;
+}
+
+export interface ClientRewardedToolMessage {
+  readonly type: 'rewarded_tool';
+  readonly action: 'accept' | 'claim' | 'cancel';
+  readonly requestId: string;
+}
+
+export const SUBSCRIPTION_BONUS_ACTIONS = ['status', 'open', 'claim'] as const;
+export type SubscriptionBonusAction = (typeof SUBSCRIPTION_BONUS_ACTIONS)[number];
+
+export interface ClientSubscriptionBonusMessage {
+  readonly type: 'subscription_bonus';
+  readonly action: SubscriptionBonusAction;
+  readonly requestId: string;
 }
 
 export interface ClientAppearanceMessage {
@@ -566,6 +585,11 @@ export interface ClientActionMessage {
   readonly pitch?: number;
   readonly targetId?: string;
   readonly targetRenderTick?: number;
+  /**
+   * Untrusted client press timestamp (`performance.now()`). Optional telemetry
+   * for AutoClicker observation. Ignored by combat resolution.
+   */
+  readonly clientClickAtMs?: number;
   readonly renderTick?: number;
   readonly x?: number;
   readonly y?: number;
@@ -723,7 +747,13 @@ export type ClanActionKind =
   | 'set_base'
   | 'confirm_set_base'
   | 'cancel_set_base'
-  | 'teleport_to_base';
+  | 'teleport_to_base'
+  | 'open_tab'
+  | 'deposit_treasury'
+  | 'confirm_restore'
+  | 'select_crest'
+  | 'select_banner'
+  | 'refresh_tasks';
 
 export interface ClientClanActionMessage {
   readonly type: 'clan_action';
@@ -739,6 +769,13 @@ export interface ClientClanActionMessage {
   readonly text?: string;
   readonly sort?: 'money' | 'kills';
   readonly clientRequestId?: string;
+  readonly tab?: 'overview' | 'tasks' | 'treasury' | 'appearance';
+  readonly amount?: number;
+  readonly backgroundId?: string;
+  readonly frameId?: string;
+  readonly emblemStyleId?: string;
+  readonly emblemIcon?: string;
+  readonly bannerDesignId?: string;
 }
 
 export type BuyerActionKind =
@@ -959,7 +996,9 @@ export type ClientMessage =
   | ClientTradeActionMessage
   | ClientDirectMessageActionMessage
   | ClientEmoteMessage
-  | ClientAuthLinkMessage;
+  | ClientAuthLinkMessage
+  | ClientRewardedToolMessage
+  | ClientSubscriptionBonusMessage;
 
 export const YANDEX_SYNC_STATES = ['linked', 'restored', 'unavailable', 'guest'] as const;
 export type YandexSyncState = (typeof YANDEX_SYNC_STATES)[number];
@@ -1046,6 +1085,51 @@ export interface ServerPlayerAppearanceMessage {
 export interface ServerPlayerLeftMessage {
   readonly type: 'player_left';
   readonly playerId: string;
+}
+
+export interface ServerPlayerPresenceMessage {
+  readonly type: 'player_presence';
+  readonly playerId: string;
+  readonly afk: boolean;
+  readonly connectionLost: boolean;
+  /** Server tick of this presence change. Older ticks cannot replace a newer state. */
+  readonly tick?: number;
+}
+
+export interface ServerRewardedToolOfferMessage {
+  readonly type: 'rewarded_tool_offer';
+  readonly requestId: string;
+  readonly itemId: string;
+  readonly expiresAt: number;
+  readonly serverNow: number;
+}
+
+export interface ServerRewardedToolMessage {
+  readonly type: 'rewarded_tool';
+  readonly requestId: string;
+  readonly action: 'accept' | 'claim' | 'cancel' | 'expire';
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly itemId?: string;
+}
+
+export const SUBSCRIPTION_BONUS_STATUSES = ['locked', 'waiting', 'available', 'claimed', 'unavailable'] as const;
+export type SubscriptionBonusStatus = (typeof SUBSCRIPTION_BONUS_STATUSES)[number];
+
+export const SUBSCRIPTION_BONUS_RESULTS = ['claimed', 'already_claimed', 'unavailable', 'error'] as const;
+export type SubscriptionBonusResult = (typeof SUBSCRIPTION_BONUS_RESULTS)[number];
+
+export interface ServerSubscriptionBonusMessage {
+  readonly type: 'subscription_bonus';
+  readonly requestId: string;
+  readonly status: SubscriptionBonusStatus;
+  readonly result?: SubscriptionBonusResult;
+  readonly amount: number;
+  readonly balance?: number;
+  readonly serverNow: number;
+  readonly remainingMs: number;
+  readonly waitStartedAt?: number;
+  readonly claimAvailableAt?: number;
 }
 
 export interface ServerTickClock {
@@ -1392,6 +1476,21 @@ export interface ServerHologramsMessage {
   readonly holograms: readonly NetworkHologram[];
 }
 
+export interface NetworkClanBanner {
+  readonly clanId: string;
+  readonly designId: string;
+  readonly worldId: string;
+  readonly dimension?: 'nether';
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+}
+
+export interface ServerClanBannersMessage {
+  readonly type: 'clan_banners';
+  readonly banners: readonly NetworkClanBanner[];
+}
+
 export interface ServerEventChestBarMessage {
   readonly type: 'event_chest_bar';
   readonly bar: EventChestBarSnapshot | null;
@@ -1516,6 +1615,13 @@ export interface NetworkClanRow {
   readonly memberCount: number;
   readonly createdAt: number;
   readonly sort?: 'money' | 'kills';
+  readonly level?: number;
+  readonly appearance?: {
+    readonly backgroundId: string;
+    readonly frameId: string;
+    readonly emblemStyleId: string;
+    readonly emblemIcon: string;
+  };
 }
 
 export interface NetworkClanMember {
@@ -1529,6 +1635,7 @@ export interface NetworkClanMember {
   readonly online: boolean;
   readonly kills: number;
   readonly killsLabel: string;
+  readonly weeklyActive?: boolean;
 }
 
 export interface NetworkClanPlayerRow {
@@ -1598,6 +1705,78 @@ export interface ServerClanMessage {
     readonly baseCooldownUntil?: number;
     readonly baseCooldownLabel?: string;
     readonly canTeleportToBase?: boolean;
+    readonly maxMembers?: number;
+    readonly tab?: 'overview' | 'tasks' | 'treasury' | 'appearance';
+    readonly progression?: {
+      readonly level: number;
+      readonly totalXp: number;
+      readonly xpFloor: number;
+      readonly xpNext: number;
+      readonly maxLevel: boolean;
+      readonly dailyXp: number;
+      readonly weeklyXp: number;
+      readonly totalWeekXp: number;
+      readonly status: 'active' | 'inactive';
+      readonly delinquencyWeeks: number;
+      readonly privilegesEnabled: boolean;
+      readonly timeZone: string;
+    };
+    readonly dailyTasks?: readonly {
+      readonly id: string;
+      readonly title: string;
+      readonly description: string;
+      readonly category: string;
+      readonly difficulty: string;
+      readonly progress: number;
+      readonly target: number;
+      readonly xp: number;
+      readonly status: string;
+      readonly creditedXp: number;
+    }[];
+    readonly weeklyTasks?: readonly {
+      readonly id: string;
+      readonly title: string;
+      readonly description: string;
+      readonly category: string;
+      readonly progress: number;
+      readonly target: number;
+      readonly xp: number;
+      readonly status: string;
+      readonly creditedXp: number;
+      readonly slot: number;
+    }[];
+    readonly treasury?: {
+      readonly balance: number;
+      readonly activeMembers: number;
+      readonly rosterCount: number;
+      readonly maintenance: number;
+      readonly shortfall: number;
+      readonly restorationFee: number;
+      readonly canRestore: boolean;
+      readonly statusLabel: string;
+      readonly ledger: readonly {
+        readonly transactionId: string;
+        readonly type: string;
+        readonly amount: number;
+        readonly actorName?: string;
+        readonly timestamp: number;
+        readonly resultingBalance: number;
+      }[];
+    };
+    readonly appearance?: {
+      readonly backgroundId: string;
+      readonly frameId: string;
+      readonly emblemStyleId: string;
+      readonly emblemIcon: string;
+      readonly bannerDesignId?: string;
+      readonly canEdit: boolean;
+      readonly bannerChangeCost: number;
+      readonly firstBannerFree: boolean;
+      readonly backgrounds: readonly { readonly id: string; readonly unlocked: boolean; readonly level: number }[];
+      readonly frames: readonly { readonly id: string; readonly unlocked: boolean; readonly level: number }[];
+      readonly emblems: readonly { readonly id: string; readonly unlocked: boolean; readonly level: number }[];
+      readonly banners: readonly { readonly id: string; readonly unlocked: boolean; readonly level: number }[];
+    };
   };
   readonly playerCard?: {
     readonly playerId: string;
@@ -2028,6 +2207,7 @@ export type ServerMessage =
   | ServerCommandResultMessage
   | ServerTimeMessage
   | ServerHologramsMessage
+  | ServerClanBannersMessage
   | ServerEventChestBarMessage
   | ServerHologramEditorMessage
   | ServerClaimBoundaryMessage
@@ -2040,7 +2220,11 @@ export type ServerMessage =
   | ServerDirectMessage
   | ServerDuelEffectMessage
   | ServerPlayerLookMessage
-  | ServerAuthResultMessage;
+  | ServerAuthResultMessage
+  | ServerPlayerPresenceMessage
+  | ServerRewardedToolOfferMessage
+  | ServerRewardedToolMessage
+  | ServerSubscriptionBonusMessage;
 
 export const CLIENT_MESSAGE_TYPES = [
   'join',
@@ -2074,6 +2258,8 @@ export const CLIENT_MESSAGE_TYPES = [
   'direct_message_action',
   'emote',
   'auth_link',
+  'rewarded_tool',
+  'subscription_bonus',
 ] as const satisfies readonly ClientMessage['type'][];
 
 export const SERVER_MESSAGE_TYPES = [
@@ -2112,6 +2298,7 @@ export const SERVER_MESSAGE_TYPES = [
   'dimension',
   'time',
   'holograms',
+  'clan_banners',
   'event_chest_bar',
   'hologram_editor',
   'claim_boundary',
@@ -2125,6 +2312,10 @@ export const SERVER_MESSAGE_TYPES = [
   'duel_effect',
   'player_look',
   'auth_result',
+  'player_presence',
+  'rewarded_tool_offer',
+  'rewarded_tool',
+  'subscription_bonus',
 ] as const satisfies readonly ServerMessage['type'][];
 
 const INVENTORY_ACTIONS: readonly InventoryActionKind[] = [
@@ -2140,6 +2331,14 @@ const MUTATING_INVENTORY_ACTIONS = new Set<InventoryActionKind>([
 ]);
 
 const INVENTORY_REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SUBSCRIPTION_BONUS_REQUEST_ID = INVENTORY_REQUEST_ID;
+
+function parseSubscriptionBonusRequestId(value: unknown): string | { readonly error: string } {
+  if (typeof value !== 'string' || !SUBSCRIPTION_BONUS_REQUEST_ID.test(value)) {
+    return { error: 'subscription_bonus.requestId invalid' };
+  }
+  return value.toLowerCase();
+}
 
 function parseInventoryRequestId(value: unknown): string | { readonly error: string } | undefined {
   if (value === undefined) return undefined;
@@ -2203,6 +2402,7 @@ export const CLAN_ACTIONS: readonly ClanActionKind[] = [
   'friends_request', 'friends_cancel',
   'reject_invitation', 'open_announce', 'set_announce_text', 'send_announcement',
   'set_base', 'confirm_set_base', 'cancel_set_base', 'teleport_to_base',
+  'open_tab', 'deposit_treasury', 'confirm_restore', 'select_crest', 'select_banner', 'refresh_tasks',
 ];
 
 export const MENU_ACTIONS: readonly MenuActionKind[] = [
@@ -2940,6 +3140,14 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (raw.renderTick !== undefined && !finite(raw.renderTick)) {
         return { error: 'action.renderTick invalid' };
       }
+      // Invalid click telemetry is dropped. Combat must still accept the attack.
+      const clientClickAtMs = kind === 'attack'
+        && typeof raw.clientClickAtMs === 'number'
+        && Number.isFinite(raw.clientClickAtMs)
+        && raw.clientClickAtMs >= 0
+        && raw.clientClickAtMs <= 1e15
+        ? raw.clientClickAtMs
+        : undefined;
       return {
         type: 'action',
         actionSeq,
@@ -2956,6 +3164,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         ...(finite(raw.pitch) ? { pitch: clampNumber(raw.pitch, -Math.PI / 2, Math.PI / 2) } : {}),
         ...(targetId ? { targetId } : {}),
         ...(finite(raw.targetRenderTick) ? { targetRenderTick: raw.targetRenderTick } : {}),
+        ...(clientClickAtMs !== undefined ? { clientClickAtMs } : {}),
         ...(finite(raw.renderTick) ? { renderTick: raw.renderTick } : {}),
       };
     }
@@ -3099,6 +3308,17 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       const text = typeof raw.text === 'string' ? raw.text : undefined;
       const clientRequestId = parseEconomyRequestId(raw.clientRequestId, 'clan_action.clientRequestId invalid');
       if (clientRequestId && typeof clientRequestId === 'object') return clientRequestId;
+      const tab = raw.tab === 'overview' || raw.tab === 'tasks' || raw.tab === 'treasury' || raw.tab === 'appearance'
+        ? raw.tab
+        : undefined;
+      if (raw.tab !== undefined && tab === undefined) return { error: 'clan_action.tab invalid' };
+      const amount = raw.amount === undefined ? undefined : finite(raw.amount) ? Math.floor(raw.amount) : undefined;
+      if (raw.amount !== undefined && (amount === undefined || amount <= 0)) return { error: 'clan_action.amount invalid' };
+      const backgroundId = typeof raw.backgroundId === 'string' ? raw.backgroundId.slice(0, 32) : undefined;
+      const frameId = typeof raw.frameId === 'string' ? raw.frameId.slice(0, 32) : undefined;
+      const emblemStyleId = typeof raw.emblemStyleId === 'string' ? raw.emblemStyleId.slice(0, 32) : undefined;
+      const emblemIcon = typeof raw.emblemIcon === 'string' ? raw.emblemIcon.slice(0, 32) : undefined;
+      const bannerDesignId = typeof raw.bannerDesignId === 'string' ? raw.bannerDesignId.slice(0, 32) : undefined;
       return {
         type: 'clan_action',
         action: raw.action as ClanActionKind,
@@ -3113,6 +3333,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
         ...(text !== undefined ? { text } : {}),
         ...(sort ? { sort } : {}),
         ...(clientRequestId ? { clientRequestId } : {}),
+        ...(tab ? { tab } : {}),
+        ...(amount !== undefined ? { amount } : {}),
+        ...(backgroundId ? { backgroundId } : {}),
+        ...(frameId ? { frameId } : {}),
+        ...(emblemStyleId ? { emblemStyleId } : {}),
+        ...(emblemIcon ? { emblemIcon } : {}),
+        ...(bannerDesignId ? { bannerDesignId } : {}),
       };
     }
     case 'buyer_interact': {
@@ -3259,6 +3486,23 @@ export function parseClientMessage(raw: unknown): ClientMessage | { readonly err
       if (!isEmoteId(raw.id)) return { error: 'emote.id invalid' };
       return { type: 'emote', action: 'start', id: raw.id };
     }
+    case 'rewarded_tool': {
+      if (raw.action !== 'accept' && raw.action !== 'claim' && raw.action !== 'cancel') {
+        return { error: 'rewarded_tool.action invalid' };
+      }
+      if (typeof raw.requestId !== 'string' || raw.requestId.length < 8 || raw.requestId.length > 80) {
+        return { error: 'rewarded_tool.requestId invalid' };
+      }
+      return { type: 'rewarded_tool', action: raw.action, requestId: raw.requestId };
+    }
+    case 'subscription_bonus': {
+      if (raw.action !== 'status' && raw.action !== 'open' && raw.action !== 'claim') {
+        return { error: 'subscription_bonus.action invalid' };
+      }
+      const requestId = parseSubscriptionBonusRequestId(raw.requestId);
+      if (typeof requestId !== 'string') return requestId;
+      return { type: 'subscription_bonus', action: raw.action, requestId };
+    }
     default:
       return { error: `unknown message type ${raw.type}` };
   }
@@ -3398,6 +3642,102 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
       }
       return { type: 'world_sound', sounds };
     }
+    case 'player_presence': {
+      if (typeof raw.playerId !== 'string' || raw.playerId.length === 0 || raw.playerId.length > 128) {
+        return { error: 'player_presence invalid' };
+      }
+      return {
+        type: 'player_presence',
+        playerId: raw.playerId,
+        afk: raw.afk === true,
+        connectionLost: raw.connectionLost === true,
+        ...(typeof raw.tick === 'number' && Number.isInteger(raw.tick) && raw.tick >= 0 ? { tick: raw.tick } : {}),
+      };
+    }
+    case 'rewarded_tool_offer': {
+      if (typeof raw.requestId !== 'string' || raw.requestId.length < 8 || raw.requestId.length > 80) {
+        return { error: 'rewarded_tool_offer.requestId invalid' };
+      }
+      if (typeof raw.itemId !== 'string' || raw.itemId.length === 0 || raw.itemId.length > 64) {
+        return { error: 'rewarded_tool_offer.itemId invalid' };
+      }
+      if (typeof raw.expiresAt !== 'number' || !Number.isFinite(raw.expiresAt)) {
+        return { error: 'rewarded_tool_offer.expiresAt invalid' };
+      }
+      if (typeof raw.serverNow !== 'number' || !Number.isFinite(raw.serverNow)) {
+        return { error: 'rewarded_tool_offer.serverNow invalid' };
+      }
+      return {
+        type: 'rewarded_tool_offer',
+        requestId: raw.requestId,
+        itemId: raw.itemId,
+        expiresAt: raw.expiresAt,
+        serverNow: raw.serverNow,
+      };
+    }
+    case 'rewarded_tool': {
+      if (typeof raw.requestId !== 'string' || typeof raw.ok !== 'boolean') {
+        return { error: 'rewarded_tool invalid' };
+      }
+      if (raw.action !== 'accept' && raw.action !== 'claim' && raw.action !== 'cancel' && raw.action !== 'expire') {
+        return { error: 'rewarded_tool.action invalid' };
+      }
+      return {
+        type: 'rewarded_tool',
+        requestId: raw.requestId,
+        action: raw.action,
+        ok: raw.ok,
+        ...(typeof raw.reason === 'string' ? { reason: raw.reason.slice(0, 80) } : {}),
+        ...(typeof raw.itemId === 'string' ? { itemId: raw.itemId.slice(0, 64) } : {}),
+      };
+    }
+    case 'subscription_bonus': {
+      const requestId = parseSubscriptionBonusRequestId(raw.requestId);
+      if (typeof requestId !== 'string') return requestId;
+      if (raw.status !== 'locked' && raw.status !== 'waiting' && raw.status !== 'available'
+        && raw.status !== 'claimed' && raw.status !== 'unavailable') {
+        return { error: 'subscription_bonus.status invalid' };
+      }
+      if (typeof raw.amount !== 'number' || !Number.isInteger(raw.amount) || raw.amount < 1) {
+        return { error: 'subscription_bonus.amount invalid' };
+      }
+      if (raw.result !== undefined
+        && raw.result !== 'claimed'
+        && raw.result !== 'already_claimed'
+        && raw.result !== 'unavailable'
+        && raw.result !== 'error') {
+        return { error: 'subscription_bonus.result invalid' };
+      }
+      if (raw.balance !== undefined && (typeof raw.balance !== 'number' || !Number.isInteger(raw.balance) || raw.balance < 0)) {
+        return { error: 'subscription_bonus.balance invalid' };
+      }
+      if (typeof raw.serverNow !== 'number' || !Number.isInteger(raw.serverNow) || raw.serverNow < 0) {
+        return { error: 'subscription_bonus.serverNow invalid' };
+      }
+      if (typeof raw.remainingMs !== 'number' || !Number.isInteger(raw.remainingMs) || raw.remainingMs < 0) {
+        return { error: 'subscription_bonus.remainingMs invalid' };
+      }
+      if (raw.waitStartedAt !== undefined
+        && (typeof raw.waitStartedAt !== 'number' || !Number.isInteger(raw.waitStartedAt) || raw.waitStartedAt < 0)) {
+        return { error: 'subscription_bonus.waitStartedAt invalid' };
+      }
+      if (raw.claimAvailableAt !== undefined
+        && (typeof raw.claimAvailableAt !== 'number' || !Number.isInteger(raw.claimAvailableAt) || raw.claimAvailableAt < 0)) {
+        return { error: 'subscription_bonus.claimAvailableAt invalid' };
+      }
+      return {
+        type: 'subscription_bonus',
+        requestId,
+        status: raw.status,
+        amount: raw.amount,
+        serverNow: raw.serverNow,
+        remainingMs: raw.remainingMs,
+        ...(raw.result !== undefined ? { result: raw.result } : {}),
+        ...(raw.balance !== undefined ? { balance: raw.balance } : {}),
+        ...(raw.waitStartedAt !== undefined ? { waitStartedAt: raw.waitStartedAt } : {}),
+        ...(raw.claimAvailableAt !== undefined ? { claimAvailableAt: raw.claimAvailableAt } : {}),
+      };
+    }
     case 'pvp_timer': {
       if (typeof raw.until !== 'number' || !Number.isFinite(raw.until)) return { error: 'pvp_timer.until invalid' };
       if (typeof raw.serverNow !== 'number' || !Number.isFinite(raw.serverNow)) return { error: 'pvp_timer.serverNow invalid' };
@@ -3452,6 +3792,26 @@ export function parseServerMessage(raw: unknown): ServerMessage | { readonly err
         return { error: 'command_result invalid' };
       }
       return raw as unknown as ServerCommandResultMessage;
+    }
+    case 'clan_banners': {
+      if (!Array.isArray(raw.banners)) return { error: 'clan_banners invalid' };
+      const banners: NetworkClanBanner[] = [];
+      for (const entry of raw.banners.slice(0, 256)) {
+        if (!entry || typeof entry !== 'object') continue;
+        const row = entry as Record<string, unknown>;
+        if (typeof row.clanId !== 'string' || typeof row.designId !== 'string' || typeof row.worldId !== 'string') continue;
+        if (!finite(row.x) || !finite(row.y) || !finite(row.z)) continue;
+        banners.push({
+          clanId: row.clanId,
+          designId: row.designId,
+          worldId: row.worldId,
+          ...(row.dimension === 'nether' ? { dimension: 'nether' as const } : {}),
+          x: Math.floor(row.x),
+          y: Math.floor(row.y),
+          z: Math.floor(row.z),
+        });
+      }
+      return { type: 'clan_banners', banners };
     }
     case 'event_chest_bar': {
       if (raw.bar === null) return { type: 'event_chest_bar', bar: null };

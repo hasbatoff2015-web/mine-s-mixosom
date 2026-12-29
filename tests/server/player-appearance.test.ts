@@ -91,6 +91,28 @@ class TestClient {
     this.socket?.send(JSON.stringify(payload));
   }
 
+  async waitForMatch<T extends ServerMessage['type']>(
+    type: T,
+    match: (message: Extract<ServerMessage, { type: T }>) => boolean,
+    timeoutMs = 5000,
+  ): Promise<Extract<ServerMessage, { type: T }>> {
+    const found = (): Extract<ServerMessage, { type: T }> | undefined => this.messages.find((message) => (
+      message.type === type && match(message as Extract<ServerMessage, { type: T }>)
+    )) as Extract<ServerMessage, { type: T }> | undefined;
+    const existing = found();
+    if (existing) return existing;
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error(`timed out waiting for ${type}`)), timeoutMs);
+      const timer = setInterval(() => {
+        const message = found();
+        if (!message) return;
+        clearInterval(timer);
+        clearTimeout(timeout);
+        resolve(message);
+      }, 10);
+    });
+  }
+
   async waitFor<T extends ServerMessage['type']>(type: T, timeoutMs = 5000): Promise<Extract<ServerMessage, { type: T }>> {
     const existing = this.messages.find((message) => message.type === type);
     if (existing) return existing as Extract<ServerMessage, { type: T }>;
@@ -255,7 +277,7 @@ describe('authoritative player appearance', () => {
     const welcomeB = await bob.connect(url, { name: 'Bob', appearance: slim });
     await alice.waitFor('player_joined');
     bob.close();
-    await alice.waitFor('player_left');
+    await alice.waitForMatch('player_presence', (message) => message.connectionLost === true);
     const before = alice.messages.length;
     const bob2 = new TestClient();
     clients.push(bob2);
@@ -332,7 +354,7 @@ describe('authoritative player appearance', () => {
     expect(joinedRemote.player.appearance).toEqual(discovered);
     expect(JSON.stringify(joinedRemote)).not.toMatch(/png|base64|data:image/i);
     bob.close();
-    await alice.waitFor('player_left');
+    await alice.waitForMatch('player_presence', (message) => message.connectionLost === true);
     const before = alice.messages.length;
     const bob2 = new TestClient();
     clients.push(bob2);
@@ -392,5 +414,27 @@ describe('authoritative player appearance', () => {
     });
     expect(rejected.ok).toBe(false);
     expect(resumed.player.appearance.skinId).toBe('astra_06');
+  });
+
+  it('accepts registered rewarded and paid skins without a server entitlement check', async () => {
+    const dir = await tempDir();
+    dirs.push(dir);
+    const world = new WorldInstance(testConfig(dir));
+    worlds.push(world);
+    await world.initialize();
+    const joined = world.join({
+      sink: new MemorySink(),
+      name: 'Misha',
+      appearance: slim,
+    });
+    if ('error' in joined) throw new Error(joined.error);
+
+    const rewarded = world.setAppearance(joined.player, appearanceFromSkinId('0f15ad5e5c148f40'));
+    expect(rewarded.ok).toBe(true);
+    expect(joined.player.appearance.skinId).toBe('0f15ad5e5c148f40');
+
+    const paid = world.setAppearance(joined.player, appearanceFromSkinId('00f6338deb336a6e'));
+    expect(paid.ok).toBe(true);
+    expect(joined.player.appearance.skinId).toBe('00f6338deb336a6e');
   });
 });

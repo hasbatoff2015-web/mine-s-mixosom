@@ -475,6 +475,69 @@ const ADMIN_PLAYER_BANS_ACTIVE_INDEX_SQL = `CREATE INDEX admin_player_bans_activ
   ON admin_player_bans (deployment_id, world_id, player_id)
   WHERE banned`;
 
+/**
+ * Observe-only AutoClicker cases. One row per player in a deployment/mode/world.
+ * Click telemetry stays in memory; this table stores aggregated episodes only.
+ */
+const AUTOCLICKER_CASES_SQL = `CREATE TABLE autoclicker_cases (
+  case_id UUID PRIMARY KEY,
+  deployment_id TEXT NOT NULL,
+  server_mode TEXT NOT NULL,
+  world_id TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  player_name TEXT NOT NULL,
+  status TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  first_seen_at TIMESTAMPTZ NOT NULL,
+  last_seen_at TIMESTAMPTZ NOT NULL,
+  sample_count INTEGER NOT NULL,
+  evidence JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT autoclicker_cases_deployment_nonempty CHECK (length(btrim(deployment_id)) > 0),
+  CONSTRAINT autoclicker_cases_mode_nonempty CHECK (length(btrim(server_mode)) > 0),
+  CONSTRAINT autoclicker_cases_world_nonempty CHECK (length(btrim(world_id)) > 0),
+  CONSTRAINT autoclicker_cases_player_nonempty CHECK (length(btrim(player_id)) > 0),
+  CONSTRAINT autoclicker_cases_name_nonempty CHECK (length(btrim(player_name)) > 0),
+  CONSTRAINT autoclicker_cases_status_check CHECK (status IN ('observing', 'watch', 'suspicious', 'reviewed')),
+  CONSTRAINT autoclicker_cases_score_range CHECK (score >= 0 AND score <= 100),
+  CONSTRAINT autoclicker_cases_sample_nonnegative CHECK (sample_count >= 0),
+  CONSTRAINT autoclicker_cases_deployment_len CHECK (char_length(deployment_id) <= 64),
+  CONSTRAINT autoclicker_cases_mode_len CHECK (char_length(server_mode) <= 32),
+  CONSTRAINT autoclicker_cases_world_len CHECK (char_length(world_id) <= 128),
+  CONSTRAINT autoclicker_cases_player_len CHECK (char_length(player_id) <= 64),
+  CONSTRAINT autoclicker_cases_name_len CHECK (char_length(player_name) <= 64)
+)`;
+
+const AUTOCLICKER_CASES_SCOPE_UIDX_SQL = `CREATE UNIQUE INDEX autoclicker_cases_scope_player_uidx
+  ON autoclicker_cases (deployment_id, server_mode, world_id, player_id)`;
+
+const AUTOCLICKER_CASES_SEEN_IDX_SQL = `CREATE INDEX autoclicker_cases_scope_seen_idx
+  ON autoclicker_cases (deployment_id, server_mode, world_id, last_seen_at DESC)`;
+
+/**
+ * First Open MAX wait for a one-time campaign. The primary key keeps the
+ * original start, so a later open cannot shorten or restart the delay.
+ */
+const ONE_TIME_REWARD_WAITS_SQL = `CREATE TABLE one_time_reward_waits (
+  deployment_id TEXT NOT NULL,
+  economy_scope TEXT NOT NULL,
+  campaign_id TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  started_at_ms BIGINT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (deployment_id, economy_scope, campaign_id, player_id),
+  CONSTRAINT one_time_reward_waits_deployment_nonempty CHECK (length(btrim(deployment_id)) > 0),
+  CONSTRAINT one_time_reward_waits_scope_nonempty CHECK (length(btrim(economy_scope)) > 0),
+  CONSTRAINT one_time_reward_waits_campaign_nonempty CHECK (length(btrim(campaign_id)) > 0),
+  CONSTRAINT one_time_reward_waits_player_nonempty CHECK (length(btrim(player_id)) > 0),
+  CONSTRAINT one_time_reward_waits_started_nonnegative CHECK (started_at_ms >= 0),
+  CONSTRAINT one_time_reward_waits_deployment_len CHECK (char_length(deployment_id) <= 64),
+  CONSTRAINT one_time_reward_waits_scope_len CHECK (char_length(economy_scope) <= 32),
+  CONSTRAINT one_time_reward_waits_campaign_len CHECK (char_length(campaign_id) <= 64),
+  CONSTRAINT one_time_reward_waits_player_len CHECK (char_length(player_id) <= 64)
+)`;
+
 export const MIGRATIONS: readonly Migration[] = [
   {
     version: '0001',
@@ -606,6 +669,22 @@ export const MIGRATIONS: readonly Migration[] = [
     version: '0012',
     name: 'referral_reward_revision',
     statements: REFERRAL_REWARDS_REVISION_STATEMENTS,
+  },
+  {
+    version: '0013',
+    name: 'autoclicker_cases',
+    statements: [
+      AUTOCLICKER_CASES_SQL,
+      AUTOCLICKER_CASES_SCOPE_UIDX_SQL,
+      AUTOCLICKER_CASES_SEEN_IDX_SQL,
+    ],
+  },
+  {
+    version: '0014',
+    name: 'one_time_reward_waits',
+    statements: [
+      ONE_TIME_REWARD_WAITS_SQL,
+    ],
   },
 ];
 

@@ -91,7 +91,7 @@ describe.skipIf(databaseUrl === '')('postgres megacoin ledger', () => {
   }, 30_000);
 
   it('applies migration 0003 once and keeps checksum protection', async () => {
-    expect(database.appliedMigrations).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012']);
+    expect(database.appliedMigrations).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014']);
     const again = open(schema);
     await again.start();
     expect(again.appliedMigrations).toEqual([]);
@@ -111,6 +111,8 @@ describe.skipIf(databaseUrl === '')('postgres megacoin ledger', () => {
       '0010:yandex_proof_receipt_scope',
       '0011:referral_program',
       '0012:referral_reward_revision',
+      '0013:autoclicker_cases',
+      '0014:one_time_reward_waits',
     ]);
     const fresh = await makeSchema();
     const first = open(fresh);

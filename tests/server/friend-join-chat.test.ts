@@ -100,8 +100,19 @@ describe('friend join system chat', () => {
     for (const player of [ada, cara, bob]) player.sink.payloads.length = 0;
 
     world.disconnect(bob.player.id);
+    expect(bob.player.connectionLost).toBe(true);
     const returned = joinPlayer(world, 'Bob', bob.player.sessionToken);
 
+    expect(friendNotices(ada.sink, 'Bob')).toHaveLength(0);
+    expect(friendNotices(cara.sink, 'Bob')).toHaveLength(0);
+    expect(friendNotices(returned.sink, 'Bob')).toHaveLength(0);
+    expect(friendNotices(bob.sink, 'Bob')).toHaveLength(0);
+
+    bob.player.connected && world.disconnect(bob.player.id);
+    returned.player.disconnectedAt = Date.now() - 5 * 60_000 - 1;
+    world.tick();
+    for (const player of [ada, cara]) player.sink.payloads.length = 0;
+    const rejoined = joinPlayer(world, 'Bob', bob.player.sessionToken);
     const notice = friendNotices(ada.sink, 'Bob');
     expect(notice).toHaveLength(1);
     expect(notice[0]).toEqual({
@@ -116,8 +127,7 @@ describe('friend join system chat', () => {
     expect(JSON.stringify(ada.sink.payloads)).not.toContain('Друг Bob');
     expect(notice[0]?.messageId).toMatch(/^[0-9a-f-]{36}$/i);
     expect(friendNotices(cara.sink, 'Bob')).toHaveLength(0);
-    expect(friendNotices(returned.sink, 'Bob')).toHaveLength(0);
-    expect(friendNotices(bob.sink, 'Bob')).toHaveLength(0);
+    expect(friendNotices(rejoined.sink, 'Bob')).toHaveLength(0);
 
     const log = new ChatLog();
     const entry = log.push('system', notice[0]!.text, 0, { id: notice[0]!.messageId });
@@ -164,12 +174,12 @@ describe('friend join system chat', () => {
 
     world.disconnect(bob.player.id);
     expect(bob.player.connected).toBe(false);
+    expect(bob.player.connectionLost).toBe(true);
     const returned = joinPlayer(world, 'Bob', bob.player.sessionToken);
     const adaNotice = friendNotices(ada.sink, 'Bob');
     const danaNotice = friendNotices(dana.sink, 'Bob');
-    expect(adaNotice).toHaveLength(1);
-    expect(danaNotice).toHaveLength(1);
-    expect(adaNotice[0]?.messageId).toBe(danaNotice[0]?.messageId);
+    expect(adaNotice).toHaveLength(0);
+    expect(danaNotice).toHaveLength(0);
     expect(friendNotices(cara.sink, 'Bob')).toHaveLength(0);
     expect(friendNotices(returned.sink, 'Bob')).toHaveLength(0);
 
@@ -180,8 +190,8 @@ describe('friend join system chat', () => {
     world.disconnect(bob.player.id);
     for (const player of [ada, dana]) player.sink.payloads.length = 0;
     joinPlayer(world, 'Bob', bob.player.sessionToken);
-    expect(friendNotices(ada.sink, 'Bob')).toHaveLength(1);
-    expect(friendNotices(dana.sink, 'Bob')).toHaveLength(1);
+    expect(friendNotices(ada.sink, 'Bob')).toHaveLength(0);
+    expect(friendNotices(dana.sink, 'Bob')).toHaveLength(0);
   });
 
   it('tells only online friends when a player actually leaves', async () => {
@@ -194,6 +204,10 @@ describe('friend join system chat', () => {
 
     world.disconnect(bob.player.id);
     expect(bob.player.connected).toBe(false);
+    expect(bob.player.connectionLost).toBe(true);
+    expect(leaveNotices(ada.sink, 'Bob')).toHaveLength(0);
+    bob.player.disconnectedAt = Date.now() - 5 * 60_000 - 1;
+    world.tick();
     const notice = leaveNotices(ada.sink, 'Bob');
     expect(notice).toHaveLength(1);
     expect(notice[0]).toEqual({
@@ -243,6 +257,9 @@ describe('friend join system chat', () => {
 
     world.disconnect(bob.player.id, true, bob.player.connectionId);
     expect(bob.player.connected).toBe(false);
+    expect(leaveNotices(ada.sink, 'Bob')).toHaveLength(0);
+    bob.player.disconnectedAt = Date.now() - 5 * 60_000 - 1;
+    world.tick();
     expect(leaveNotices(ada.sink, 'Bob')).toHaveLength(1);
     expect(friendNotices(ada.sink, 'Bob')).toHaveLength(0);
   });
@@ -257,6 +274,9 @@ describe('friend join system chat', () => {
     for (const player of [ada, dana]) player.sink.payloads.length = 0;
 
     world.disconnect(bob.player.id);
+    expect(leaveNotices(ada.sink, 'Bob')).toHaveLength(0);
+    bob.player.disconnectedAt = Date.now() - 5 * 60_000 - 1;
+    world.tick();
     const adaLeave = leaveNotices(ada.sink, 'Bob');
     const danaLeave = leaveNotices(dana.sink, 'Bob');
     expect(adaLeave).toHaveLength(1);

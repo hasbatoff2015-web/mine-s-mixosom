@@ -1592,6 +1592,11 @@ export class VoxelWorld {
     return this.generator.columnAt(x, z).biome;
   }
 
+  questBiomeAt(x: number, z: number): string {
+    if (this.kind === 'nether') return (this.generator as unknown as NetherGenerator).biomeAt(x, z);
+    return this.biomeAt(x, z);
+  }
+
   isSolid(x: number, y: number, z: number): boolean {
     return getBlockDefinition(this.getBlock(x, y, z)).solid;
   }

@@ -5,7 +5,9 @@ export const TELEPORT_COOLDOWN_MS = 5_000;
 export const TELEPORT_COOLDOWN_MESSAGE = 'Нельзя телепортироваться чаще 5 секунд.';
 export const TELEPORT_PVP_MESSAGE = 'Нельзя телепортироваться во время PvP.';
 
-export const PVP_DURATION_MS = 10_000;
+import { COMBAT_TAG_MS } from './playerLifecycle';
+
+export const PVP_DURATION_MS = COMBAT_TAG_MS;
 export const TELEPORT_PROTECTION_MS = 20_000;
 
 /**

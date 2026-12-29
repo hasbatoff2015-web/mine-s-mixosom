@@ -2,6 +2,17 @@ import { unlinkSync } from 'node:fs';
 import { type BlockId, getBlockDefinition } from '../../src/blocks';
 import type { MobKind } from '../../src/entities/mobDefinitions';
 import { formatMegacoinAmount } from '../../shared/megacoins';
+import {
+  MAX_SUBSCRIPTION_CAMPAIGN_ID,
+  MAX_SUBSCRIPTION_REASON,
+  MAX_SUBSCRIPTION_REWARD_AMOUNT,
+  isMaxSubscriptionCampaignId,
+} from '../../shared/maxSubscriptionBonus';
+import type {
+  OneTimeRewardClaimInput,
+  OneTimeRewardClaimResult,
+  OneTimeRewardStatus,
+} from '../economy/oneTimeReward';
 import { TransactionHistory } from './transactionHistory';
 import type { JsonFileStore } from './jsonStore';
 
@@ -125,6 +136,7 @@ const REASON_LABELS: Readonly<Record<string, string>> = {
   CLAN_CREATE: 'создание клана',
   TRADE: 'обмен',
   OTHER: 'другое',
+  MAX_SUBSCRIPTION_BONUS: 'бонус за подписку MAX',
 };
 
 interface BalanceFile {
@@ -140,9 +152,29 @@ interface PlacedFile {
   cells: string[];
 }
 
+interface RewardClaimRecord {
+  campaignId: string;
+  playerId: string;
+  amount: number;
+  claimedAt: number;
+}
+
+interface RewardWaitRecord {
+  campaignId: string;
+  playerId: string;
+  startedAt: number;
+}
+
+interface RewardClaimsFile {
+  claims: RewardClaimRecord[];
+  waits?: RewardWaitRecord[];
+}
+
 interface PairJournalFile {
   balances: BalanceFile;
   transactions: TransactionFile;
+  /** Present on journals written after one-time rewards. Older journals omit it. */
+  rewardClaims?: RewardClaimsFile;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -189,6 +221,8 @@ function parseIntegerAmount(amount: number): number | undefined {
 export class EconomyService {
   private players = new Map<string, EconomyBalanceRecord>();
   private history = new TransactionHistory();
+  private rewardClaims = new Map<string, RewardClaimRecord>();
+  private rewardWaits = new Map<string, RewardWaitRecord>();
   private readonly placed = new Set<string>();
   private placedDirty = false;
   private readonly rewardedDeaths = new Set<string>();
@@ -230,11 +264,15 @@ export class EconomyService {
       if (typeof cell === 'string' && cell.length > 0) this.placed.add(cell);
     }
     this.placedDirty = false;
+    const rewardFile = this.store.load<RewardClaimsFile>('economy/reward-claims', { claims: [] });
+    this.rewardClaims = parseRewardClaims(rewardFile);
+    this.rewardWaits = parseRewardWaits(rewardFile);
   }
 
   persist(): void {
     this.persistBalances();
     this.persistTransactions();
+    this.persistRewardClaims();
     this.persistPlaced(true);
   }
 
@@ -264,6 +302,90 @@ export class EconomyService {
     return this.apply(player, 'deposit', value, reason, relatedPlayerId, pairId);
   }
 
+  getOneTimeRewardStatus(playerId: string, campaignId: string): OneTimeRewardStatus {
+    if (!isMaxSubscriptionCampaignId(campaignId) || typeof playerId !== 'string' || playerId.length === 0) {
+      return 'unavailable';
+    }
+    return this.rewardClaims.has(rewardClaimKey(campaignId, playerId)) ? 'claimed' : 'available';
+  }
+
+  getOneTimeRewardWait(playerId: string, campaignId: string): number | null {
+    if (!isMaxSubscriptionCampaignId(campaignId) || typeof playerId !== 'string' || playerId.length === 0) {
+      return null;
+    }
+    return this.rewardWaits.get(rewardClaimKey(campaignId, playerId))?.startedAt ?? null;
+  }
+
+  startOneTimeRewardWait(playerId: string, campaignId: string, startedAt: number): number {
+    if (!isMaxSubscriptionCampaignId(campaignId) || typeof playerId !== 'string' || playerId.length === 0) {
+      throw new Error('campaign wait is invalid');
+    }
+    if (!Number.isSafeInteger(startedAt) || startedAt < 0) throw new Error('wait start is invalid');
+    const key = rewardClaimKey(campaignId, playerId);
+    const existing = this.rewardWaits.get(key);
+    if (existing) return existing.startedAt;
+    const record = { campaignId, playerId, startedAt };
+    this.rewardWaits.set(key, record);
+    try {
+      this.persistRewardClaims();
+    } catch (error) {
+      this.rewardWaits.delete(key);
+      throw error;
+    }
+    return startedAt;
+  }
+
+  /**
+   * Credit once and persist the claim marker in the same journal as the balance
+   * and the ledger row. History rotation cannot reopen the reward.
+   */
+  claimOneTimeReward(input: OneTimeRewardClaimInput): OneTimeRewardClaimResult {
+    if (!isMaxSubscriptionCampaignId(input.campaignId) || input.campaignId !== MAX_SUBSCRIPTION_CAMPAIGN_ID) {
+      return { ok: false, reason: 'rejected' };
+    }
+    if (typeof input.playerId !== 'string' || input.playerId.length === 0) {
+      return { ok: false, reason: 'rejected' };
+    }
+    const amount = parseIntegerAmount(input.amount);
+    if (amount === undefined || amount !== MAX_SUBSCRIPTION_REWARD_AMOUNT) return { ok: false, reason: 'rejected' };
+    const key = rewardClaimKey(input.campaignId, input.playerId);
+    const existing = this.rewardClaims.get(key);
+    const player = this.ensurePlayer(input.playerId);
+    if (existing) {
+      return { ok: true, outcome: 'already_claimed', amount: existing.amount, balance: player.balance };
+    }
+    if (player.balance + amount > ECONOMY_MAX_BALANCE) {
+      return { ok: false, reason: 'balance_limit' };
+    }
+    try {
+      return this.commitRewardClaim(() => {
+        const deposited = this.apply(
+          player,
+          'deposit',
+          amount,
+          input.reason || MAX_SUBSCRIPTION_REASON,
+          undefined,
+          undefined,
+          false,
+        );
+        this.rewardClaims.set(key, {
+          campaignId: input.campaignId,
+          playerId: input.playerId,
+          amount,
+          claimedAt: this.now(),
+        });
+        return {
+          ok: true as const,
+          outcome: 'claimed' as const,
+          amount,
+          balance: deposited.balance ?? player.balance,
+        };
+      });
+    } catch {
+      return { ok: false, reason: 'unavailable' };
+    }
+  }
+
   withdraw(
     playerId: string,
     amount: number,
@@ -274,10 +396,19 @@ export class EconomyService {
     const value = parseIntegerAmount(amount);
     if (value === undefined || value <= 0) return failAmount();
     const player = this.ensurePlayer(playerId);
+    const pairId = typeof pairOrRequest === 'string' ? pairOrRequest : undefined;
+    if (pairId) {
+      const existing = this.findPairedTransaction(pairId, reason, playerId);
+      if (existing) {
+        if (existing.amount !== value || existing.type !== 'withdraw') {
+          return { ok: false, error: 'Этот идентификатор запроса уже использован другой операцией.', balance: player.balance };
+        }
+        return { ok: true, amount: existing.amount, balance: player.balance };
+      }
+    }
     if (player.balance < value) {
       return { ok: false, error: 'Недостаточно Мегакоинов.', balance: player.balance };
     }
-    const pairId = typeof pairOrRequest === 'string' ? pairOrRequest : undefined;
     return this.apply(player, 'withdraw', value, reason, relatedPlayerId, pairId);
   }
 
@@ -316,6 +447,7 @@ export class EconomyService {
       this.store.save('economy/pair-journal', {
         balances: nextBalances,
         transactions: nextTransactions,
+        rewardClaims: this.rewardClaimSnapshot(),
       } satisfies PairJournalFile);
       this.store.save('economy/balances', nextBalances);
       this.store.save('economy/transactions', nextTransactions);
@@ -334,11 +466,52 @@ export class EconomyService {
     }
   }
 
+  private commitRewardClaim(applyClaim: () => OneTimeRewardClaimResult): OneTimeRewardClaimResult {
+    const previousBalances = this.balanceSnapshot();
+    const previousTransactions = this.transactionSnapshot();
+    const previousClaims = this.rewardClaimSnapshot();
+    const balances = [...this.players.values()].map((entry) => ({ playerId: entry.playerId, balance: entry.balance }));
+    const nextId = this.history.nextId;
+    const rows = [...this.history.transactions];
+    const claimRows = [...this.rewardClaims.values()];
+    try {
+      const result = applyClaim();
+      const nextBalances = this.balanceSnapshot();
+      const nextTransactions = this.transactionSnapshot();
+      const nextClaims = this.rewardClaimSnapshot();
+      this.store.save('economy/pair-journal', {
+        balances: nextBalances,
+        transactions: nextTransactions,
+        rewardClaims: nextClaims,
+      } satisfies PairJournalFile);
+      this.store.save('economy/balances', nextBalances);
+      this.store.save('economy/transactions', nextTransactions);
+      this.store.save('economy/reward-claims', nextClaims);
+      this.clearPairJournal();
+      return result;
+    } catch (error) {
+      for (const snap of balances) {
+        const player = this.players.get(snap.playerId);
+        if (player) player.balance = snap.balance;
+      }
+      this.history = new TransactionHistory(nextId, rows);
+      this.rewardClaims = new Map(claimRows.map((entry) => [rewardClaimKey(entry.campaignId, entry.playerId), entry]));
+      this.store.save('economy/balances', previousBalances);
+      this.store.save('economy/transactions', previousTransactions);
+      this.store.save('economy/reward-claims', previousClaims);
+      this.clearPairJournal();
+      throw error;
+    }
+  }
+
   private recoverPairJournal(): void {
     const journal = this.store.load<PairJournalFile | null>('economy/pair-journal', null);
     if (!journal || !isRecord(journal) || !isRecord(journal.balances) || !isRecord(journal.transactions)) return;
     this.store.save('economy/balances', journal.balances);
     this.store.save('economy/transactions', journal.transactions);
+    if (journal.rewardClaims && isRecord(journal.rewardClaims)) {
+      this.store.save('economy/reward-claims', journal.rewardClaims);
+    }
     this.clearPairJournal();
   }
 
@@ -812,6 +985,57 @@ export class EconomyService {
   private persistTransactions(): void {
     this.store.save('economy/transactions', this.history);
   }
+
+  private persistRewardClaims(): void {
+    this.store.save('economy/reward-claims', this.rewardClaimSnapshot());
+  }
+
+  private rewardClaimSnapshot(): RewardClaimsFile {
+    return {
+      claims: [...this.rewardClaims.values()],
+      waits: [...this.rewardWaits.values()],
+    };
+  }
+}
+
+function rewardClaimKey(campaignId: string, playerId: string): string {
+  return `${campaignId}:${playerId}`;
+}
+
+function parseRewardWaits(file: RewardClaimsFile | unknown): Map<string, RewardWaitRecord> {
+  const waits = new Map<string, RewardWaitRecord>();
+  const rows = isRecord(file) && Array.isArray(file.waits) ? file.waits : [];
+  for (const entry of rows) {
+    if (!isRecord(entry)) continue;
+    if (typeof entry.campaignId !== 'string' || typeof entry.playerId !== 'string') continue;
+    if (!Number.isSafeInteger(entry.startedAt) || Number(entry.startedAt) < 0) continue;
+    const key = rewardClaimKey(entry.campaignId, entry.playerId);
+    if (waits.has(key)) continue;
+    waits.set(key, {
+      campaignId: entry.campaignId,
+      playerId: entry.playerId,
+      startedAt: Number(entry.startedAt),
+    });
+  }
+  return waits;
+}
+
+function parseRewardClaims(file: RewardClaimsFile | unknown): Map<string, RewardClaimRecord> {
+  const claims = new Map<string, RewardClaimRecord>();
+  const rows = isRecord(file) && Array.isArray(file.claims) ? file.claims : [];
+  for (const entry of rows) {
+    if (!isRecord(entry)) continue;
+    if (typeof entry.campaignId !== 'string' || typeof entry.playerId !== 'string') continue;
+    if (!Number.isInteger(entry.amount) || Number(entry.amount) <= 0) continue;
+    const claimedAt = Number.isFinite(entry.claimedAt) ? Number(entry.claimedAt) : 0;
+    claims.set(rewardClaimKey(entry.campaignId, entry.playerId), {
+      campaignId: entry.campaignId,
+      playerId: entry.playerId,
+      amount: Math.trunc(Number(entry.amount)),
+      claimedAt,
+    });
+  }
+  return claims;
 }
 
 function failAmount(): EconomyResult {

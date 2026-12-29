@@ -17,7 +17,14 @@ import { parseSlotKey, slotCapability, isDroppableSlot, isMutableSwapSlot, isPla
 import { cloneStack } from '../inventory/stack';
 import { initialStackAmount, splitAmountAllowed } from '../inventory/stackAmount';
 import type { GameMode, WorldSummary } from '../save/types';
-import type { ClientSettings } from './clientSettings';
+import { defaultClientSettings, readControlMode, type ClientSettings } from './clientSettings';
+import {
+  GAME_WIKI_DOCUMENT,
+  filterGameWikiSections,
+  gameWikiArticleHtml,
+  gameWikiSelectHtml,
+  gameWikiTocHtml,
+} from './gameWiki';
 import type { ChestState, FurnaceState } from '../world/World';
 import { EMPTY_SIGN_LINES, sanitizeSignLines, type SignLines } from '../world/sign';
 import { TextureAtlas } from '../rendering/TextureAtlas';
@@ -29,6 +36,7 @@ import {
 import { auctionBackButtonHtml, auctionClaimableClass, auctionFeePreviewHtml, auctionFormContext, auctionIconStack, auctionLogicalHeight, auctionLogicalWidth, auctionShowsBack, auctionSlotHint, clampAuctionAmount } from './auctionGui';
 import { applyInterfaceScale, readLiveInterfaceField } from './interfaceScale';
 import {
+  CLAN_COIN_HTML,
   clanBalanceHtml,
   clanIconHtml,
   clanIconIds,
@@ -36,11 +44,27 @@ import {
   clanJoinDisabled,
   clanKillsHtml,
   clanMembersHtml,
+  clanCrestHtml,
+  clanProgressBarHtml,
+  clanAppearanceLabel,
+  clanBannerHtml,
+  clanCategoryIcon,
+  clanCategoryLabel,
+  clanDifficultyLabel,
+  clanLedgerGlyph,
+  clanLedgerTimeLabel,
+  clanLedgerTypeLabel,
+  clanTaskStatusLabel,
+  clanTipAttr,
+  clanTipButtonHtml,
   clanRankHtml,
   clanSortButtonsHtml,
   clanScreenContext,
   showsClanBack,
 } from './clanGui';
+import {
+  CLAN_DAILY_XP_WEEK_CAP, CLAN_WEEKLY_XP_WEEK_CAP, CLAN_TOTAL_XP_WEEK_CAP, CLAN_TABS,
+} from '../../shared/clanProgression';
 import {
   containerStageSize,
   containerUiScaleWithClose,
@@ -52,8 +76,7 @@ import {
   touchMenuUiScale,
   touchPanelLogicalWidth,
 } from './containerTheme';
-import { TOUCH_LAYOUT_QUERY } from '../input/touchLayout';
-import { isCoarsePointerMedia } from '../input/pointerLock';
+import { readControlCapabilities, resolveTouchLayout, TOUCH_LAYOUT_QUERY } from '../input/touchLayout';
 import { inventoryKeyDecision } from './inventoryKeys';
 import {
   INVENTORY_DOUBLE_CLICK_MS,
@@ -191,6 +214,7 @@ import { readCloudSetting } from '../input/mobileTouch';
 import {
   attachItemTooltip,
   itemHoverAttributeString,
+  joinTooltipHints,
   type ItemTooltipHandle,
 } from './itemTooltip';
 import {
@@ -331,11 +355,39 @@ export interface OnlineConnectErrorActions {
   back(): void;
 }
 
+export type SubscriptionBonusCardState =
+  | 'checking'
+  | 'locked'
+  | 'waiting'
+  | 'available'
+  | 'claiming'
+  | 'claimed'
+  | 'unavailable'
+  | 'error';
+
+export interface PauseSubscriptionBonusActions {
+  readonly maxChannelUrl: string | null;
+  open(): void;
+  claim(): void;
+  retry(): void;
+}
+
 export interface PauseActions {
   resume(): void;
   settings(): void;
   saveAndQuit(): void;
   spawn?(): void;
+  subscriptionBonus?: PauseSubscriptionBonusActions;
+}
+
+function subscriptionBonusStatusText(state: SubscriptionBonusCardState): string {
+  if (state === 'checking') return 'Проверяем награду…';
+  if (state === 'locked' || state === 'waiting') return '';
+  if (state === 'available') return 'Награда доступна.';
+  if (state === 'claiming') return 'Начисляем 25 Мегакоинов…';
+  if (state === 'claimed') return 'Бонус получен! 25 Мегакоинов уже начислены';
+  if (state === 'unavailable') return 'Экономика временно недоступна. Можно повторить.';
+  return 'Не удалось проверить награду. Можно повторить.';
 }
 
 export type YandexPanelMode = 'pending' | 'unavailable' | 'anonymous' | 'authorized' | 'error';
@@ -455,7 +507,6 @@ export class GameUI {
   private dragPreview: ItemStack | null = null;
   private longPressTimer?: number;
   private hoveredSlotKey: string | null = null;
-  private coarsePointer = false;
   private amountDialog: {
     key: string;
     count: number;
@@ -492,6 +543,7 @@ export class GameUI {
   private auctionSearchTimer?: number;
   private auctionViewSeq = 0;
   private clanState?: ServerClanMessage;
+  private publicRosterPosition?: { clanId: string; top: number };
   private clanActions?: ClanGuiActions;
   private clanSearchTimer?: number;
   private buyerState?: ServerBuyerMessage;
@@ -554,7 +606,9 @@ export class GameUI {
   private effectsHtml = '';
   private playInfoText = '';
   private playInfo: HTMLElement;
-  private settings = { volume: 0.7, sensitivity: 0.0022, renderDistance: 4, fov: 85, clouds: true };
+  private touchControls = resolveTouchLayout('auto', readControlCapabilities());
+  private settings = defaultClientSettings();
+  private settingsDraft?: ClientSettings;
   private itemIconResolver?: (itemId: string) => string;
   private onScreenEscape?: () => void;
   private onlineActions?: OnlineServersActions;
@@ -655,6 +709,7 @@ export class GameUI {
           </button>
         </div>
         ${emoteWheelHtml()}
+        <div id="rewarded-tool-offer" class="hidden" hidden></div>
         <div id="debug-panel" class="hidden"></div>
       </div>
       <button type="button" id="pointer-lock-fallback" class="hidden">
@@ -711,7 +766,7 @@ export class GameUI {
       if (!shouldFollowCarriedPointer({
         inventoryOpen: this.isInventoryOpen(),
         carried: this.cursorStack !== null || this.dragPreview !== null,
-        pointerClass: this.coarsePointer ? 'coarse' : 'fine',
+        pointerClass: this.touchControls ? 'coarse' : 'fine',
         dragging: false,
         amountOpen: this.amountDialog !== null,
       })) return;
@@ -1321,12 +1376,66 @@ export class GameUI {
             ${actions.spawn ? '<button class="game-button" data-action="spawn">Телепорт на спавн</button>' : ''}
             <button class="game-button danger" data-action="quit">Сохранить и выйти</button>
           </div>
+          ${actions.subscriptionBonus ? this.pauseMaxBonusHtml(actions.subscriptionBonus.maxChannelUrl) : ''}
         </div>
       </section>`);
     this.bindAction('resume', actions.resume);
     this.bindAction('settings', actions.settings);
     if (actions.spawn) this.bindAction('spawn', actions.spawn);
     this.bindAction('quit', actions.saveAndQuit);
+    if (actions.subscriptionBonus) {
+      this.bindAction('max-bonus-open', actions.subscriptionBonus.open);
+      this.bindAction('max-bonus-claim', actions.subscriptionBonus.claim);
+      this.bindAction('max-bonus-retry', actions.subscriptionBonus.retry);
+      this.setSubscriptionBonusState('checking');
+    }
+  }
+
+  setSubscriptionBonusState(state: SubscriptionBonusCardState): void {
+    const card = this.screen?.querySelector<HTMLElement>('[data-pause-max-bonus]');
+    if (!card) return;
+    card.dataset.state = state;
+    const status = card.querySelector<HTMLElement>('[data-max-bonus-status]');
+    const claim = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-claim"]');
+    const retry = card.querySelector<HTMLButtonElement>('[data-action="max-bonus-retry"]');
+    if (status) {
+      const text = subscriptionBonusStatusText(state);
+      status.textContent = text;
+      status.hidden = text.length === 0;
+    }
+    if (claim) {
+      claim.hidden = state === 'claimed';
+      claim.disabled = state !== 'available';
+      claim.textContent = state === 'claiming' ? 'Начисляем…' : 'Забрать 25 монет';
+    }
+    if (retry) retry.hidden = state !== 'error' && state !== 'unavailable';
+  }
+
+  private pauseMaxBonusHtml(maxChannelUrl: string | null): string {
+    const open = maxChannelUrl
+      ? `<a class="game-button pause-max-bonus__open" data-max-bonus-open data-action="max-bonus-open" href="${this.escape(maxChannelUrl)}" target="_blank" rel="noopener noreferrer">Открыть MAX</a>`
+      : '<button class="game-button pause-max-bonus__open" type="button" data-max-bonus-open disabled>Канал недоступен</button>';
+    const hint = maxChannelUrl
+      ? ''
+      : '<p class="pause-max-bonus__hint">Ссылка на канал MAX не настроена.</p>';
+    return `
+      <aside class="pause-max-bonus" data-pause-max-bonus data-state="checking">
+        <div class="pause-max-bonus__header">
+          <img class="pause-max-bonus__icon" src="${menuAssetUrl('icon_coin.png')}" alt="" draggable="false" />
+          <div>
+            <strong>Бонус за подписку</strong>
+            <span class="pause-max-bonus__reward">+25</span>
+          </div>
+        </div>
+        <p class="pause-max-bonus__description">Подпишись на канал MegaCraft в MAX и получи 25 Мегакоинов!</p>
+        <p class="pause-max-bonus__status" data-max-bonus-status>Проверяем награду…</p>
+        ${hint}
+        <div class="pause-max-bonus__actions">
+          ${open}
+          <button class="game-button pause-max-bonus__claim" type="button" data-action="max-bonus-claim" disabled>Забрать 25 монет</button>
+          <button class="game-button pause-max-bonus__retry" type="button" data-action="max-bonus-retry" hidden>Повторить</button>
+        </div>
+      </aside>`;
   }
 
   setYandexPanel(mode: YandexPanelMode, detail = ''): void {
@@ -1433,32 +1542,53 @@ export class GameUI {
 
   /** UI copy of the canonical client settings. Game owns load, clamp, and persist. */
   adoptClientSettings(settings: ClientSettings): void {
-    this.settings = {
-      volume: settings.volume,
-      sensitivity: settings.sensitivity,
-      renderDistance: settings.renderDistance,
-      fov: settings.fov,
-      clouds: settings.clouds,
-    };
+    this.settings = { ...settings };
   }
 
-  showSettings(onApply: (settings: typeof this.settings) => void, onControls: () => void, onBack: () => void, overlayWorld = false): void {
-    const shell = overlayWorld ? 'screen pause-overlay' : 'screen menu-screen submenu-screen';
+  showSettings(
+    onApply: (settings: typeof this.settings) => void,
+    onControls: () => void,
+    onBack: () => void,
+    onWiki: (() => void) | boolean = () => undefined,
+    overlayWorld = false,
+  ): void {
+    const wiki = typeof onWiki === 'function' ? onWiki : () => undefined;
+    const overlay = typeof onWiki === 'boolean' ? onWiki : overlayWorld;
+    const values = this.settingsDraft ?? this.settings;
+    const leave = (): void => {
+      this.settingsDraft = undefined;
+      onBack();
+    };
+    const shell = overlay ? 'screen pause-overlay' : 'screen menu-screen submenu-screen';
     this.setScreen(`
-      <section class="${shell}"${overlayWorld ? ' data-pause-overlay="world"' : ''}><form class="menu-card menu-window settings-window" id="settings-form">
+      <section class="${shell}"${overlay ? ' data-pause-overlay="world"' : ''}><form class="menu-card menu-window settings-window" id="settings-form">
         <header class="menu-heading"><div><span class="eyebrow">Параметры игры</span><h1>Настройки</h1></div></header>
         <div class="settings-grid">
-          ${this.settingRange('Громкость', 'volume', 0, 1, 0.05, this.settings.volume)}
-          ${this.settingRange('Чувствительность мыши', 'sensitivity', 0.0007, 0.005, 0.0001, this.settings.sensitivity)}
-          ${this.settingRange('Дальность чанков', 'renderDistance', 2, 6, 1, this.settings.renderDistance)}
-          ${this.settingRange('Поле зрения', 'fov', 60, 100, 1, this.settings.fov)}
-          <label class="setting-row setting-check"><span><strong>Облака</strong><small>Далёкий слой на небе</small></span><input type="checkbox" name="clouds"${this.settings.clouds ? ' checked' : ''} /></label>
+          ${this.settingRange('Громкость', 'volume', 0, 1, 0.05, values.volume)}
+          ${this.settingRange('Чувствительность мыши', 'sensitivity', 0.0007, 0.005, 0.0001, values.sensitivity)}
+          ${this.settingRange('Дальность чанков', 'renderDistance', 2, 6, 1, values.renderDistance)}
+          ${this.settingRange('Поле зрения', 'fov', 60, 100, 1, values.fov)}
+          <label class="setting-row setting-check"><span><strong>Облака</strong><small>Далёкий слой на небе</small></span><input type="checkbox" name="clouds"${values.clouds ? ' checked' : ''} /></label>
+          <label class="setting-row"><span><strong>Режим управления</strong></span>
+            <select name="controlMode">
+              <option value="auto"${values.controlMode === 'auto' ? ' selected' : ''}>Авто</option>
+              <option value="desktop"${values.controlMode === 'desktop' ? ' selected' : ''}>Мышь и клавиатура</option>
+              <option value="touch"${values.controlMode === 'touch' ? ' selected' : ''}>Сенсорное</option>
+            </select>
+          </label>
         </div>
-        <button class="game-button settings-controls-button" type="button" data-action="controls"><span>Управление</span><small>Посмотреть клавиши и действия</small></button>
+        <div class="settings-actions">
+          <button class="game-button settings-controls-button" type="button" data-action="controls"><span>Управление</span><small>Посмотреть клавиши и действия</small></button>
+          <button class="game-button settings-wiki-button" type="button" data-action="wiki"><span>Вики об игре</span><small>Правила, режимы и игровые возможности</small></button>
+        </div>
         <footer class="menu-footer"><button class="game-button" type="submit">Применить</button><button type="button" class="game-button" data-action="back">Назад</button></footer>
-      </form></section>`, onBack);
-    this.bindAction('back', onBack);
+      </form></section>`, leave);
+    this.bindAction('back', leave);
     this.bindAction('controls', onControls);
+    this.bindAction('wiki', () => {
+      this.captureSettingsDraft();
+      wiki();
+    });
     for (const input of this.screen!.querySelectorAll<HTMLInputElement>('input[type="range"]')) {
       input.addEventListener('input', () => {
         const output = this.screen?.querySelector<HTMLElement>(`[data-setting-output="${input.name}"]`);
@@ -1467,14 +1597,8 @@ export class GameUI {
     }
     this.screen!.querySelector<HTMLFormElement>('#settings-form')!.addEventListener('submit', (event) => {
       event.preventDefault();
-      const data = new FormData(event.currentTarget as HTMLFormElement);
-      this.settings = {
-        volume: Number(data.get('volume')),
-        sensitivity: Number(data.get('sensitivity')),
-        renderDistance: Number(data.get('renderDistance')),
-        fov: Number(data.get('fov')),
-        clouds: readCloudSetting(data.get('clouds')),
-      };
+      this.settings = this.readSettingsForm(event.currentTarget as HTMLFormElement);
+      this.settingsDraft = undefined;
       onApply({ ...this.settings });
       onBack();
     });
@@ -1496,6 +1620,27 @@ export class GameUI {
       </div></section>`, onBack);
     this.bindAction('back', onBack);
   }
+
+  showWiki(onBack: () => void, overlayWorld = false): void {
+    const wiki = GAME_WIKI_DOCUMENT;
+    const shell = overlayWorld ? 'screen pause-overlay' : 'screen menu-screen submenu-screen';
+    this.setScreen(`
+      <section class="${shell}"${overlayWorld ? ' data-pause-overlay="world"' : ''}><div class="menu-card menu-window wiki-window">
+        <header class="menu-heading"><div><span class="eyebrow">Справка</span><h1>Вики MegaCraft</h1></div></header>
+        <div class="wiki-layout">
+          <aside class="wiki-toc">
+            <label class="wiki-search"><span>Поиск</span><input type="search" data-wiki-search placeholder="Найти раздел" autocomplete="off" /></label>
+            ${gameWikiSelectHtml(wiki.sections)}
+            <nav class="wiki-toc-list" aria-label="Содержание вики">${gameWikiTocHtml(wiki.sections)}</nav>
+          </aside>
+          <article class="wiki-article">${gameWikiArticleHtml(wiki)}</article>
+        </div>
+        <footer class="menu-footer"><button class="game-button" type="button" data-action="back">Назад к настройкам</button></footer>
+      </div></section>`, onBack);
+    this.bindAction('back', onBack);
+    this.bindWikiScreen();
+  }
+
   showDeath(onRespawn: () => void, onQuit: () => void): void {
     this.setScreen(`
       <section class="screen"><div class="menu-card">
@@ -1673,6 +1818,49 @@ export class GameUI {
     if (Math.abs(next - this.hurtFlashAlpha) < 0.004) return;
     this.hurtFlashAlpha = next;
     this.hurtFlash.style.opacity = next <= 0.01 ? '0' : next.toFixed(3);
+  }
+
+  showRewardedToolOffer(
+    html: string,
+    handlers: { onAccept: () => void; onDismiss: () => void },
+  ): void {
+    const card = this.root.querySelector<HTMLElement>('#rewarded-tool-offer');
+    if (!card) return;
+    card.innerHTML = html;
+    card.hidden = false;
+    card.classList.remove('hidden');
+    card.querySelector('[data-rewarded-tool-accept]')?.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      handlers.onAccept();
+    });
+    card.querySelector('[data-rewarded-tool-dismiss]')?.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      handlers.onDismiss();
+    });
+  }
+
+  updateRewardedToolOfferCountdown(countdown: string): void {
+    const timer = this.root.querySelector('[data-rewarded-tool-timer]');
+    if (timer) timer.textContent = countdown;
+  }
+
+  hideRewardedToolOffer(): void {
+    const card = this.root.querySelector<HTMLElement>('#rewarded-tool-offer');
+    if (!card) return;
+    card.hidden = true;
+    card.classList.add('hidden');
+    card.innerHTML = '';
+  }
+
+  isRewardedToolOfferVisible(): boolean {
+    const card = this.root.querySelector<HTMLElement>('#rewarded-tool-offer');
+    return Boolean(card && !card.hidden && !card.classList.contains('hidden'));
+  }
+
+  rewardedToolIcon(itemId: string): string {
+    return this.itemIcon(itemId);
   }
 
   toast(message: string, timeout = 1900): void {
@@ -2187,7 +2375,6 @@ export class GameUI {
     this.closeTrade();
     this.closeInventory(false);
     this.inventoryContext = context;
-    this.syncCoarsePointer();
     this.cursorStack = null;
     this.cursorAnchor = null;
     this.cancelInventoryGesture();
@@ -2537,23 +2724,42 @@ export class GameUI {
     this.announcementImageListener?.(boardId, imageUrl);
   }
 
+  setTouchControls(touch: boolean): void {
+    if (touch === this.touchControls) return;
+    this.touchControls = touch;
+    if (touch) this.hidePointerLockFallback();
+    if (this.isInventoryOpen()) {
+      this.cancelInventoryGesture();
+      this.finishInventoryChrome();
+    }
+    const field = readLiveInterfaceField();
+    applyInterfaceScale(this.hud, field, touch);
+    const root = this.menuState?.screen === 'root' && this.modal?.querySelector<HTMLElement>('.mc-menu-stage');
+    if (root) {
+      const presented = this.presentMenu('root', menuLogicalHeight('root'), field);
+      this.applyStageScale(root, presented.scale, presented.logicalWidth);
+    }
+    this.placePlayInfo();
+  }
+
+  /** Keep the bottom corner whenever the actual text fits beside the slots. */
+  private placePlayInfo(): void {
+    const firstSlot = this.offhandHud.childElementCount ? this.offhandHud : this.hotbar;
+    const crowded = this.touchControls && this.playInfo.getBoundingClientRect().right + 4 > firstSlot.getBoundingClientRect().left;
+    this.playInfo.toggleAttribute('data-above-stick', crowded);
+  }
+
   /** The game and UI previews use the same resize path, including a change of primary pointer. */
   bindInterfaceResize(): () => void {
     const pointer = window.matchMedia(TOUCH_LAYOUT_QUERY);
-    // Keep the original bottom corner whenever the actual text fits beside the slots.
-    const placeInfo = (): void => {
-      const firstSlot = this.offhandHud.childElementCount ? this.offhandHud : this.hotbar;
-      const crowded = pointer.matches && this.playInfo.getBoundingClientRect().right + 4 > firstSlot.getBoundingClientRect().left;
-      this.playInfo.toggleAttribute('data-above-stick', crowded);
-    };
-    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(placeInfo);
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => this.placePlayInfo());
     for (const element of [this.playInfo, this.hotbar, this.offhandHud]) observer?.observe(element);
     let frame = 0;
     const resize = (): void => {
       this.relayoutOpenOverlays();
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        placeInfo();
+        this.placePlayInfo();
         const active = document.activeElement;
         if (pointer.matches && active instanceof HTMLElement && this.modal?.contains(active) && active.matches('input, textarea')) {
           active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -2637,7 +2843,9 @@ export class GameUI {
       this.clanSearchTimer = undefined;
     }
     if (!this.clanState) return;
+    this.hideClanTip();
     this.clanState = undefined;
+    this.publicRosterPosition = undefined;
     this.releaseOverlay(options);
   }
 
@@ -2749,7 +2957,7 @@ export class GameUI {
     if (key === this.overlayViewportKey) return;
     const resized = this.overlayViewportKey !== '';
     this.overlayViewportKey = key;
-    applyInterfaceScale(this.hud, field);
+    applyInterfaceScale(this.hud, field, this.touchControls);
     if (resized) this.cancelInventoryGesture();
     const stage = this.modal?.querySelector<HTMLElement>('.mc-stage');
     if (!stage) return;
@@ -2771,9 +2979,15 @@ export class GameUI {
       return;
     }
     if (this.isClanOpen()) {
-      const logicalHeight = Number(stage.dataset.logicalHeight) || 248;
-      const presented = this.presentWindow(220, logicalHeight, field);
+      const layout = this.clanWindowLayout(this.clanState, field);
+      this.hideClanTip();
+      const presented = this.presentClanWindow(this.clanState, layout, field);
+      stage.classList.toggle('is-clan-narrow', layout.narrow);
+      stage.dataset.logicalWidth = String(layout.logicalWidth);
+      stage.dataset.logicalHeight = String(layout.logicalHeight);
+      stage.style.setProperty('--mc-logical-height', String(layout.logicalHeight));
       this.applyStageScale(stage, presented.scale, presented.logicalWidth);
+      stage.querySelector('.mc-clan-tab.is-on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
       return;
     }
     if (this.isBuyerOpen()) {
@@ -3339,7 +3553,9 @@ export class GameUI {
 
   private presentMenu(screen: string, authoredHeight: number, field = readLiveInterfaceField()): { scale: number; logicalWidth: number } {
     const authoredWidth = menuLogicalWidth(screen, field.fieldWidth);
-    const fitted = field.touchWindows
+    // Only the root tile grid follows the effective controls, not the physical pointer.
+    const compact = screen === 'root' ? this.touchControls && field.fieldWidth > field.fieldHeight : field.touchWindows;
+    const fitted = compact
       ? touchMenuUiScale(field.fieldWidth, field.fieldHeight, authoredWidth, authoredHeight)
       : menuUiScale(field.fieldWidth, field.fieldHeight, authoredWidth, authoredHeight);
     return { scale: fitted * field.cssComp, logicalWidth: authoredWidth };
@@ -3367,7 +3583,7 @@ export class GameUI {
         pointerType: this.pointerGesture.pointerClass === 'coarse' ? 'touch' : 'mouse',
       };
     }
-    if (this.coarsePointer) return this.cursorAnchor;
+    if (this.touchControls) return this.cursorAnchor;
     return this.cursorPointer ?? this.cursorAnchor;
   }
 
@@ -3478,11 +3694,6 @@ export class GameUI {
     </div>`;
   }
 
-  private syncCoarsePointer(): void {
-    this.coarsePointer = isCoarsePointerMedia();
-    this.modal?.classList.toggle('is-coarse', this.coarsePointer);
-  }
-
   private inventorySideRailHtml(): string {
     return `<div class="mc-container-side-rail">${this.closeButtonHtml()}`
       + `<div class="mc-mobile-drop-target" data-mobile-drop role="img" aria-label="Выбросить">`
@@ -3493,7 +3704,7 @@ export class GameUI {
   }
 
   private finishInventoryChrome(): void {
-    this.syncCoarsePointer();
+    this.modal?.classList.toggle('is-coarse', this.touchControls);
     if (this.amountDialog) {
       const live = this.stackAt(this.amountDialog.key);
       if (!live || itemStackSignature(live) !== this.amountDialog.signature) {
@@ -3541,7 +3752,7 @@ export class GameUI {
   }
 
   private pointInMobileDrop(x: number, y: number): boolean {
-    if (!this.coarsePointer) return false;
+    if (!this.touchControls) return false;
     const visual = this.modal?.querySelector<HTMLElement>('.mc-mobile-drop-target');
     if (!visual || visual.getClientRects().length === 0) return false;
     const rect = visual.getBoundingClientRect();
@@ -3572,7 +3783,7 @@ export class GameUI {
     const { zone, slotKey } = this.pointerZone(event, coordinateHitTest);
     return {
       pointerId: event.pointerId,
-      pointerClass: this.coarsePointer ? 'coarse' : 'fine',
+      pointerClass: this.touchControls ? 'coarse' : 'fine',
       x: event.clientX,
       y: event.clientY,
       button: event.button === 2 ? 'right' : 'left',
@@ -3635,7 +3846,7 @@ export class GameUI {
     if (target?.closest('[data-craft-menu], [data-craft-screen]')) return;
     const sample = this.pointerSample(event, false);
     const catalogHost = target?.closest<HTMLElement>('[data-creative-catalog]') ?? null;
-    const catalogScroll = this.coarsePointer && catalogHost !== null;
+    const catalogScroll = this.touchControls && catalogHost !== null;
     if (catalogScroll && catalogHost) this.catalogScrollBase = catalogHost.scrollTop;
     if (!catalogScroll && (sample.zone === 'slot' || sample.zone === 'drop')) event.preventDefault();
     const sourceKey = sample.slotKey;
@@ -3648,7 +3859,7 @@ export class GameUI {
         cursorOccupied: this.cursorStack !== null,
         sourceOccupied: sourceClass === 'real' && stack !== null,
         sourceClass,
-        allowLongPress: this.coarsePointer && sourceKey !== null && isPlayerAmountSlot(sourceKey) && stack !== null,
+        allowLongPress: this.touchControls && sourceKey !== null && isPlayerAmountSlot(sourceKey) && stack !== null,
         catalogScroll,
       },
     });
@@ -3788,9 +3999,9 @@ export class GameUI {
       const point = {
         x: sample.x,
         y: sample.y,
-        pointerType: this.coarsePointer ? 'touch' : 'mouse',
+        pointerType: this.touchControls ? 'touch' : 'mouse',
       };
-      if (this.coarsePointer) this.cursorAnchor = point;
+      if (this.touchControls) this.cursorAnchor = point;
       else this.cursorPointer = point;
       this.resolveSlotClick(effect.key, effect.button, effect.shift);
       return;
@@ -4303,7 +4514,18 @@ export class GameUI {
       return `<button class="slot mc-slot${selected ? ' selected' : ''}" data-slot="${key}" data-sig="${sig}"${armorAttr}${offhandAttr} data-index="${key.startsWith('hotbar-') ? key.slice(7) : ''}"></button>`;
     }
     const hover = tooltip
-      ? itemHoverAttributeString(tooltip, stack.itemId, (value) => this.escape(value), hint, layout)
+      ? itemHoverAttributeString({
+        name: tooltip,
+        itemId: stack.itemId,
+        escapeHtml: (value) => this.escape(value),
+        description: definition?.description,
+        hint: joinTooltipHints(
+          hint,
+          enchantment ? enchantmentTooltipHint(enchantment) : undefined,
+          definition?.specialHint,
+        ),
+        layout,
+      })
       : this.itemHoverAttrs(
         stack.itemId,
         definition!.name,
@@ -4321,12 +4543,13 @@ export class GameUI {
 
   private itemHoverAttrs(itemId: string, name?: string, hint?: string): string {
     const definition = getItemDefinition(itemId);
-    return itemHoverAttributeString(
-      name ?? definition.name,
+    return itemHoverAttributeString({
+      name: name ?? definition.name,
       itemId,
-      (value) => this.escape(value),
-      hint ?? definition.description,
-    );
+      escapeHtml: (value) => this.escape(value),
+      description: definition.description,
+      hint: joinTooltipHints(hint, definition.specialHint),
+    });
   }
 
   private itemIcon(itemId: string): string {
@@ -4504,8 +4727,7 @@ export class GameUI {
       if (!listing) return `<div class="mc-ah-cell">${this.slotHtml(null, `ah-${index}`)}</div>`;
       const stack = this.auctionStack(listing.item);
       const extra = auctionClaimableClass(listing.status);
-      const ownHint = listing.own ? 'Ваш лот' : undefined;
-      const hint = ownHint ?? auctionSlotHint(listing.status, stack ? tryGetItemDefinition(stack.itemId)?.description : undefined);
+      const hint = auctionSlotHint(listing.status, listing.own === true);
       const classes = ['mc-ah-cell', extra, listing.own ? 'mc-ah-own' : ''].filter(Boolean).join(' ');
       return `<div class="${classes}" data-ah-listing="${this.escape(listing.listingId)}" data-ah-detail="${this.escape(listing.tooltip)}">${this.slotHtml(stack, `ah-${index}`, false, listing.tooltip, hint, 'auction')}</div>`;
     }).join('');
@@ -5027,6 +5249,12 @@ export class GameUI {
 
   private patchClan(state: ServerClanMessage): void {
     const prev = this.clanState;
+    if (prev?.screen === 'card' && prev.card && !prev.card.isMember && state.screen === 'member-card') {
+      this.publicRosterPosition = {
+        clanId: prev.card.clanId,
+        top: this.modal?.querySelector('.mc-clan-main')?.scrollTop ?? 0,
+      };
+    }
     const actions = this.clanActions;
     if (!actions || !this.modal || !prev || prev.screen !== state.screen) {
       this.clanState = state;
@@ -5115,12 +5343,22 @@ export class GameUI {
     const live = this.modal?.querySelector<HTMLElement>('[data-clan-screen]');
     if (!live || live.getAttribute('data-clan-screen') !== state.screen) return false;
     if ((live.dataset.clanContext ?? '') !== clanScreenContext(state)) return false;
+    if (live.classList.contains('mc-clan-manage') !== (state.screen === 'card' && !!state.card?.isMember)) return false;
     const hasBack = Boolean(this.modal?.querySelector('[data-clan-action="back"]'));
     if (hasBack !== showsClanBack(state.screen, state.source)) return false;
     const fresh = parseMarkup(this.presentClanBody(state));
-    patchPreservingFocus(live, fresh, document.activeElement, (current, incoming) => {
+    // The patcher reuses rows by position. Keep focus by player id, but allow departed rows to disappear.
+    const focusedRow = live.querySelector<HTMLElement>('.clan-roster [data-clan-member]:focus');
+    const focusedMember = focusedRow?.dataset.clanMember;
+    patchPreservingFocus(live, fresh, focusedRow ? null : document.activeElement, (current, incoming) => {
       this.syncEchoField(current, incoming, false);
     });
+    if (focusedMember) {
+      const rows = live.querySelectorAll<HTMLElement>('.clan-roster [data-clan-member]');
+      const match = Array.from(rows).find(row => row.dataset.clanMember === focusedMember);
+      if (match) match.focus({ preventScroll: true });
+      else focusedRow.blur();
+    }
     return true;
   }
 
@@ -5129,14 +5367,17 @@ export class GameUI {
     const actions = this.clanActions;
     if (!state || !actions || state.screen === 'closed') return;
     if (this.tryPatchClanBody(state)) return;
+    this.hideClanTip();
     const liveClan = this.modal?.querySelector<HTMLElement>('[data-clan-screen]');
     const sameClan = liveClan?.getAttribute('data-clan-screen') === state.screen
       && (liveClan.dataset.clanContext ?? '') === clanScreenContext(state);
     const keep = sameClan ? this.captureClanInputFocus() : undefined;
-    const logicalHeight = state.screen === 'create' || state.screen === 'card' || state.screen === 'member-card' || state.screen === 'announce' ? 268
-      : state.screen === 'ranking' || state.screen === 'requests' || state.screen === 'accept' ? 252
-        : 220;
-    const presented = this.presentWindow(220, logicalHeight);
+    const depositDraft = sameClan ? this.modal?.querySelector<HTMLInputElement>('[data-clan-deposit]')?.value : undefined;
+    const field = readLiveInterfaceField();
+    const layout = this.clanWindowLayout(state, field);
+    const logicalWidth = layout.logicalWidth;
+    const logicalHeight = layout.logicalHeight;
+    const presented = this.presentClanWindow(state, layout, field);
     this.itemTooltip?.dispose();
     this.itemTooltip = undefined;
     const modal = this.resetOverlayModal();
@@ -5144,7 +5385,7 @@ export class GameUI {
       ? `<button type="button" class="mc-close mc-back" data-clan-action="back" aria-label="Назад">←</button>`
       : '';
     modal.innerHTML = `
-      <div class="mc-stage mc-clan-stage" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}">
+      <div class="mc-stage mc-clan-stage${layout.narrow ? ' is-clan-narrow' : ''}" style="${overlayStageStyle(presented.scale, presented.logicalWidth)}; --mc-logical-height:${logicalHeight}">
         ${back}
         <div class="mc-panel mc-clan-panel" data-container-kind="clan">
           ${this.presentClanBody(state)}
@@ -5153,12 +5394,61 @@ export class GameUI {
         <div class="mc-item-tooltip"></div>
       </div>`;
     this.bindClanChrome();
+    if (state.screen !== 'member-card' && this.publicRosterPosition) {
+      const main = modal.querySelector<HTMLElement>('.mc-clan-public .mc-clan-main');
+      if (main && this.publicRosterPosition.clanId === state.card?.clanId) main.scrollTop = this.publicRosterPosition.top;
+      this.publicRosterPosition = undefined;
+    }
     this.modal?.querySelector<HTMLElement>('.mc-stage')?.setAttribute('data-logical-height', String(logicalHeight));
+    this.modal?.querySelector<HTMLElement>('.mc-stage')?.setAttribute('data-logical-width', String(logicalWidth));
+    this.modal?.querySelector<HTMLElement>('.mc-clan-tab.is-on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     this.resetFieldEcho(this.modal!);
     this.restoreClanInputFocus(keep);
+    const deposit = this.modal?.querySelector<HTMLInputElement>('[data-clan-deposit]');
+    if (deposit && depositDraft && !deposit.value) deposit.value = depositDraft;
   }
 
-  private captureClanInputFocus(): { kind: 'search' | 'name' | 'invite' | 'announce'; value: string; start: number; end: number } | undefined {
+  /** Two content columns need room for actions as well as quest titles. */
+  private clanWindowLayout(state: ServerClanMessage | undefined, field: ReturnType<typeof readLiveInterfaceField>): {
+    narrow: boolean;
+    logicalWidth: number;
+    logicalHeight: number;
+  } {
+    const card = state?.screen === 'card';
+    const narrow = card && field.fieldWidth < 760;
+    const logicalWidth = card && !narrow ? 480 : 220;
+    const logicalHeight = card ? (narrow ? 340 : 308)
+      : state?.screen === 'create' || state?.screen === 'member-card' || state?.screen === 'announce' ? 268
+      : state?.screen === 'ranking' || state?.screen === 'requests' || state?.screen === 'accept' ? 252
+        : 220;
+    return { narrow, logicalWidth, logicalHeight };
+  }
+
+  /** Both clan views have their chrome inside the hero. Other screens need outside controls. */
+  private presentClanWindow(
+    state: ServerClanMessage | undefined,
+    layout: { logicalWidth: number; logicalHeight: number },
+    field: ReturnType<typeof readLiveInterfaceField>,
+  ): { scale: number; logicalWidth: number } {
+    if (state?.screen === 'card') {
+      // No inventory slots to fit: use the same window geometry for every pointer.
+      return this.presentWindow(layout.logicalWidth, layout.logicalHeight, { ...field, touchWindows: false });
+    }
+    const presented = this.presentWindow(layout.logicalWidth, layout.logicalHeight, field);
+    if (!state || !showsClanBack(state.screen, state.source)) return presented;
+    let scale = presented.scale;
+    const available = Math.max(160, field.fieldWidth - 16);
+    while (scale > 0.5) {
+      const chrome = Math.max(44, 22 * scale);
+      const gap = 4 * scale;
+      const occupied = presented.logicalWidth * scale + 2 * (gap + chrome);
+      if (occupied <= available) break;
+      scale = Math.max(0.5, scale - 0.5);
+    }
+    return { scale, logicalWidth: presented.logicalWidth };
+  }
+
+  private captureClanInputFocus(): { kind: 'search' | 'name' | 'invite' | 'announce' | 'deposit'; value: string; start: number; end: number } | undefined {
     const el = document.activeElement;
     if (!(el instanceof HTMLInputElement) || !this.modal?.contains(el)) return undefined;
     if (el.hasAttribute('data-clan-search')) {
@@ -5173,6 +5463,9 @@ export class GameUI {
     if (el.hasAttribute('data-clan-announce-text')) {
       return { kind: 'announce', value: el.value, start: el.selectionStart ?? el.value.length, end: el.selectionEnd ?? el.value.length };
     }
+    if (el.hasAttribute('data-clan-deposit')) {
+      return { kind: 'deposit', value: el.value, start: el.selectionStart ?? el.value.length, end: el.selectionEnd ?? el.value.length };
+    }
     return undefined;
   }
 
@@ -5181,7 +5474,8 @@ export class GameUI {
     const selector = keep.kind === 'search' ? '[data-clan-search]'
       : keep.kind === 'invite' ? '[data-clan-invite-name]'
         : keep.kind === 'announce' ? '[data-clan-announce-text]'
-          : '[data-clan-name]';
+          : keep.kind === 'deposit' ? '[data-clan-deposit]'
+            : '[data-clan-name]';
     const input = this.modal.querySelector<HTMLInputElement>(selector);
     if (!input) return;
     input.value = keep.value;
@@ -5301,44 +5595,41 @@ export class GameUI {
       </div>`;
     }
     const card = state.card;
-    const joinDisabled = clanJoinDisabled(card);
-    const joinCaption = clanJoinCaption(card);
-    const showJoin = card && !card.isMember;
-    const requests = card?.canInvite || card?.isOwner
-      ? `<button type="button" class="mc-ah-btn" data-clan-action="open_requests">Запросы</button>`
-      : '';
-    const announce = card?.canAnnounce
-      ? `<button type="button" class="mc-ah-btn" data-clan-action="open_announce">Объявление соклановцам</button>`
-      : '';
-    const baseStatus = card?.isMember && card.baseLabel
-      ? `<div class="mc-clan-base-status">${this.escape(card.baseLabel)}</div>`
-      : '';
-    const setBaseDisabled = card?.setBaseDisabled ? ' disabled' : '';
-    const setBase = card?.canSetBase
-      ? `<button type="button" class="mc-ah-btn" data-clan-action="set_base"${setBaseDisabled}>${this.escape(card.setBaseLabel ?? 'Добавить точку базы клана')}</button>`
-      : '';
-    const setBaseCooldown = card?.canSetBase && card.baseCooldownLabel
-      ? `<div class="mc-clan-cooldown">${this.escape(card.baseCooldownLabel)}</div>`
-      : '';
-    const teleportBase = card?.canTeleportToBase
-      ? `<button type="button" class="mc-ah-btn" data-clan-action="teleport_to_base">Телепорт на базу клана</button>`
-      : '';
-    return `<div class="mc-ah-body mc-clan-body" data-clan-screen="card">
-      <div class="mc-label mc-clan-card-title">${clanIconHtml(card?.icon)} ${this.escape(card?.name ?? state.title)}</div>
-      <div class="mc-clan-card-meta">${clanBalanceHtml(card?.totalLabel ?? '0')} ${card?.killsLabel ? clanKillsHtml(card.killsLabel) : ''} ${clanMembersHtml(card?.memberCount ?? 0)}</div>
-      <div class="mc-clan-owner">Глава: ${this.escape(card?.ownerName ?? '')}</div>
-      ${baseStatus}
-      ${clanSortButtonsHtml(state.memberSort ?? card?.memberSort, 'data-clan-member-sort')}
-      <div class="mc-clan-list" data-clan-list>${this.clanMemberHtml(state)}</div>
-      <div class="mc-ah-actions">
-        ${showJoin ? `<button type="button" class="mc-ah-btn"${joinDisabled ? ' disabled' : ''} data-clan-action="join">${this.escape(joinCaption)}</button>` : ''}
-        ${requests}
-        ${announce}
-        ${setBase}
-        ${teleportBase}
+    if (!card?.isMember) return this.clanPublicCardHtml(state, message);
+    const tabs = this.clanTabsHtml(card.tab ?? 'overview');
+    if (card.tab === 'tasks') return this.clanTasksHtml(state, tabs, message);
+    if (card.tab === 'treasury') return this.clanTreasuryHtml(state, tabs, message);
+    if (card.tab === 'appearance') return this.clanAppearanceHtml(state, tabs, message);
+    return this.clanOverviewHtml(state, tabs, message);
+  }
+
+  private clanPublicCardHtml(state: ServerClanMessage, message: string): string {
+    const card = state.card;
+    if (!card) return `<div class="mc-ah-body mc-clan-body" data-clan-screen="card">${message}</div>`;
+    const disabled = clanJoinDisabled(card);
+    const owner = state.members?.some(row => row.playerId === card.ownerId)
+      ? `<button type="button" class="mc-ah-btn" data-clan-member="${this.escape(card.ownerId)}">${this.escape(card.ownerName)} →</button>`
+      : `<b>${this.escape(card.ownerName)}</b>`;
+    return `<div class="mc-ah-body mc-clan-body mc-clan-screen mc-clan-public" data-clan-screen="card">
+      ${this.clanHeroHtml(state)}
+      <div class="mc-clan-main mc-ah-body">
+        <div class="clan-public-summary">
+          <div class="mc-clan-stats">
+            <div class="mc-clan-stat">${CLAN_COIN_HTML}<div>Баланс участников<b>${this.escape(card.totalLabel)} МК</b></div></div>
+            ${card.killsLabel ? `<div class="mc-clan-stat"><span class="clan-art duels"></span><div>Убийства<b>${clanKillsHtml(this.escape(card.killsLabel))}</b></div></div>` : ''}
+            <div class="mc-clan-stat"><span class="clan-art people"></span><div>Участники<b>${clanMembersHtml(card.memberCount, card.maxMembers)}</b></div></div>
+            ${card.progression ? `<div class="mc-clan-stat"><span class="clan-art overview"></span><div>Уровень клана<b>${card.progression.level}</b></div></div>` : ''}
+          </div>
+          <section class="mc-clan-block mc-clan-owner">
+            <span class="clan-art crown"></span>Глава клана ${owner}
+          </section>
+        </div>
+        ${this.clanRosterHtml(state)}
       </div>
-      ${setBaseCooldown}
-      ${message}
+      <footer class="clan-join">
+        ${message}
+        <button type="button" class="mc-ah-btn${disabled ? '' : ' mc-btn-positive'}" data-clan-action="join"${disabled ? ' disabled' : ''}>${this.escape(clanJoinCaption(card))}</button>
+      </footer>
     </div>`;
   }
 
@@ -5346,7 +5637,7 @@ export class GameUI {
     if (state.screen === 'ranking') {
       return (state.clans ?? []).map((row) => `<button type="button" class="mc-clan-row" data-clan-id="${this.escape(row.clanId)}">
         ${clanRankHtml(row.rank)}
-        <span class="mc-clan-row-name">${clanIconHtml(row.icon)}<span>${this.escape(row.name)}</span></span>
+        <span class="mc-clan-row-name">${clanCrestHtml(row.appearance, row.icon)}<span>${this.escape(row.name)}</span></span>
         ${(state.rankingSort ?? row.sort) === 'kills'
           ? clanKillsHtml(row.killsLabel ?? '🗡️ 0 Уб.')
           : clanBalanceHtml(row.totalLabel)}
@@ -5386,10 +5677,10 @@ export class GameUI {
   private clanMemberHtml(state: ServerClanMessage): string {
     const sort = state.memberSort ?? state.card?.memberSort ?? 'money';
     return (state.members ?? []).map((row) => {
-      const metric = sort === 'kills' ? clanKillsHtml(row.killsLabel) : clanBalanceHtml(row.balanceLabel);
+      const metric = sort === 'kills' ? clanKillsHtml(this.escape(row.killsLabel)) : clanBalanceHtml(this.escape(row.balanceLabel));
       return `<button type="button" class="mc-clan-row${row.isOwner ? ' is-owner' : ''}${state.card?.selectedMemberId === row.playerId ? ' is-selected' : ''}" data-clan-member="${this.escape(row.playerId)}">
-      <span class="mc-status-dot ${row.online ? 'is-online' : 'is-offline'}" aria-hidden="true"></span>
-      <span class="mc-clan-row-name">${this.escape(row.name)}</span>
+      <span class="mc-status-dot ${row.online ? 'is-online' : 'is-offline'}" role="img" aria-label="${row.online ? 'В сети' : 'Не в сети'}"></span>
+      <span class="mc-clan-row-name">${this.escape(row.name)}${state.card?.isMember && row.weeklyActive ? ' · активен' : ''}</span>
       <span class="mc-clan-role">${this.escape(row.roleLabel)}</span>
       ${metric}
     </button>`;
@@ -5435,6 +5726,273 @@ export class GameUI {
       </div>
       ${message}
     </div>`;
+  }
+
+  private clanTabsHtml(current: 'overview' | 'tasks' | 'treasury' | 'appearance'): string {
+    const labels = { overview: 'Обзор', tasks: 'Задания', treasury: 'Казна', appearance: 'Внешний вид' };
+    return `<nav class="mc-clan-tabs" aria-label="Клан">${CLAN_TABS.map((tab) =>
+      `<button type="button" class="mc-clan-tab${current === tab ? ' is-on' : ''}" data-clan-tab="${tab}" aria-pressed="${current === tab}">
+        <span class="clan-art ${tab}" aria-hidden="true"></span>${labels[tab]}
+      </button>`).join('')}</nav>`;
+  }
+
+  private clanHeroHtml(state: ServerClanMessage): string {
+    const card = state.card;
+    const progression = card?.progression;
+    const xpTip = progression
+      ? (progression.maxLevel
+        ? `Уровень ${progression.level}. Максимальный уровень.`
+        : `Уровень ${progression.level}. Опыт ${progression.totalXp} / ${progression.xpNext}.`)
+      : '';
+    return `<header class="mc-clan-hero">
+        ${clanCrestHtml(card?.appearance, card?.icon)}
+        <div class="mc-clan-hero-copy">
+          <div class="mc-clan-hero-name">${this.escape(card?.name ?? state.title)}</div>
+          <div class="mc-clan-hero-meta"><span class="clan-art people" aria-hidden="true"></span>
+            ${clanMembersHtml(card?.memberCount ?? 0, card?.maxMembers)} участников</div>
+        </div>
+        ${progression ? `<div class="mc-clan-hero-level" ${clanTipAttr(xpTip)}>
+          <span class="mc-clan-level-badge">${progression.level}</span>
+          <div class="mc-clan-hero-xp">
+            ${progression.maxLevel ? '<b class="clan-max-level">Максимальный уровень</b>' : `
+            <div><strong>Уровень клана</strong>
+              <span>${progression.totalXp} / ${progression.xpNext} XP</span></div>
+            ${clanProgressBarHtml('', progression.totalXp, progression.xpNext)}`}
+          </div>
+          ${clanTipButtonHtml(xpTip)}
+        </div>` : ''}
+      </header>`;
+  }
+
+  private clanManageShell(state: ServerClanMessage, tabs: string, body: string, message: string): string {
+    return `<div class="mc-ah-body mc-clan-body mc-clan-screen mc-clan-manage" data-clan-screen="card">
+      ${this.clanHeroHtml(state)}
+      ${tabs}
+      <div class="mc-clan-main mc-ah-body">${message}${body}</div>
+    </div>`;
+  }
+
+  private clanQuestCardHtml(task: {
+    title: string;
+    description: string;
+    category: string;
+    difficulty?: string;
+    progress: number;
+    target: number;
+    xp: number;
+    creditedXp: number;
+    status: string;
+  }, personal: boolean, preview = false): string {
+    const done = task.status === 'complete' || task.status === 'xp_cap';
+    const kind = personal ? 'Личное' : 'Недельное';
+    const tip = [
+      task.title,
+      [kind, clanCategoryLabel(task.category), task.difficulty && clanDifficultyLabel(task.difficulty)].filter(Boolean).join(' · '),
+      preview ? task.description : '',
+      `${task.progress} / ${task.target} · ${clanTaskStatusLabel(task.status)}`,
+      done ? `Начислено ${task.creditedXp} из ${task.xp} XP` : `Награда: +${task.xp} XP`,
+    ].filter(Boolean).join('\n');
+    return `<div class="mc-clan-task${done ? ' is-done' : ''}" ${clanTipAttr(tip)}>
+      <span class="clan-art ${clanCategoryIcon(task.category)}" aria-hidden="true"></span>
+      <div class="mc-clan-task-copy">
+        <div class="mc-clan-task-title"><b>${this.escape(task.title)}</b>
+          <span class="mc-clan-task-xp">${done ? '✓ ' : ''}+${done ? task.creditedXp : task.xp} XP</span></div>
+        ${preview || !task.description ? '' : `<div class="clan-detail">${this.escape(task.description)}</div>`}
+        <div class="clan-task-progress">
+          ${preview ? '' : `<span>${this.escape(clanTaskStatusLabel(task.status))}</span>`}
+          <span>${task.progress} / ${task.target}</span>
+        </div>
+        ${clanProgressBarHtml('', task.progress, task.target)}
+      </div>
+      ${clanTipButtonHtml(tip)}
+    </div>`;
+  }
+
+  private clanOverviewHtml(state: ServerClanMessage, tabs: string, message: string): string {
+    const card = state.card;
+    const treasury = card?.treasury;
+    const progression = card?.progression;
+    const paid = (treasury?.shortfall ?? 0) <= 0 && progression?.status !== 'inactive';
+    const balanceTip = `Баланс клана: ${card?.totalBalance ?? 0} Мегакоинов`;
+    const activeTip = `Активные участники: ${treasury?.activeMembers ?? 0} из ${treasury?.rosterCount ?? card?.memberCount ?? 0}. Активность считается за прошлую неделю.`;
+    const upkeepTip = `${treasury?.statusLabel ?? 'Содержание'}. Сумма ${treasury?.maintenance ?? 0} МК. Недостача ${treasury?.shortfall ?? 0} МК. Снятие из казны недоступно.`;
+    const quests = card?.dailyTasks ?? [];
+    const done = quests.filter((task) => task.status === 'complete' || task.status === 'xp_cap').length;
+    const preview = quests.slice(0, 3).map((task) => this.clanQuestCardHtml(task, true, true)).join('');
+    const requests = card?.canInvite || card?.isOwner
+      ? `<button type="button" class="mc-ah-btn" data-clan-action="open_requests">Запросы</button>`
+      : '';
+    const announce = card?.canAnnounce
+      ? `<button type="button" class="mc-ah-btn" data-clan-action="open_announce" aria-label="Объявление соклановцам">Объявление</button>`
+      : '';
+    const setBaseDisabled = card?.setBaseDisabled ? ' disabled' : '';
+    const setBase = card?.canSetBase
+      ? `<button type="button" class="mc-ah-btn" data-clan-action="set_base"${setBaseDisabled}>${this.escape(card.setBaseLabel ?? 'Добавить точку базы клана')}</button>`
+      : '';
+    const teleportBase = card?.canTeleportToBase
+      ? `<button type="button" class="mc-ah-btn" data-clan-action="teleport_to_base" aria-label="Телепорт на базу клана">Телепорт на базу</button>`
+      : '';
+    const controls = requests + announce + setBase + teleportBase;
+    const body = `
+      <div class="mc-clan-stats">
+        <div class="mc-clan-stat" ${clanTipAttr(balanceTip)}>${CLAN_COIN_HTML}<div>Баланс клана<b>${this.escape(card?.totalLabel ?? '0')} МК</b></div>${clanTipButtonHtml(balanceTip)}</div>
+        <div class="mc-clan-stat" ${clanTipAttr(activeTip)}><span class="clan-art people"></span><div>Активны<b>${treasury?.activeMembers ?? 0} из ${treasury?.rosterCount ?? card?.memberCount ?? 0}</b></div>${clanTipButtonHtml(activeTip)}</div>
+        <div class="mc-clan-stat${paid ? ' is-ok' : ' is-warn'}" ${clanTipAttr(upkeepTip)}><span class="clan-art treasury"></span>
+          <div>Содержание<b>${treasury?.maintenance ?? 0} МК ${paid ? '✓' : '!'}</b></div>${clanTipButtonHtml(upkeepTip)}</div>
+        ${card?.killsLabel ? `<div class="mc-clan-stat"><span class="clan-art duels"></span><div>Убийства<b>${clanKillsHtml(card.killsLabel)}</b></div></div>` : ''}
+      </div>
+      <div class="clan-columns clan-overview">
+        <section class="mc-clan-block">
+          <div class="mc-clan-block-head"><span class="clan-art tasks"></span>Личные задания <small>${done} / ${quests.length}</small>
+            <button type="button" class="clan-link" data-clan-tab="tasks">Все →</button>
+          </div>
+          ${preview || '<div class="mc-ah-empty">Заданий пока нет.</div>'}
+        </section>
+        <div class="clan-tools">
+          <section class="mc-clan-block">
+            <div class="mc-clan-block-head"><span class="clan-art crown"></span>Глава: ${this.escape(card?.ownerName ?? '')}</div>
+            ${controls ? `<div class="clan-actions">${controls}</div>` : ''}
+            ${card?.baseLabel ? `<div class="clan-detail">${this.escape(card.baseLabel)}</div>` : ''}
+            ${card?.canSetBase && card.baseCooldownLabel ? `<div class="clan-detail">${this.escape(card.baseCooldownLabel)}</div>` : ''}
+          </section>
+          ${treasury ? `<section class="mc-clan-block clan-vault">
+            <span class="clan-art treasury"></span><div>Казна<b>${treasury.balance} МК</b></div>
+            <button type="button" class="mc-ah-btn mc-btn-positive" data-clan-tab="treasury">Внести</button>
+          </section>` : ''}
+        </div>
+      </div>
+      ${this.clanRosterHtml(state)}
+    `;
+    return this.clanManageShell(state, tabs, body, message);
+  }
+
+  private clanRosterHtml(state: ServerClanMessage): string {
+    return `<section class="mc-clan-block clan-roster">
+        <div class="mc-clan-block-head"><span class="clan-art people"></span>Участники
+          ${clanSortButtonsHtml(state.memberSort ?? state.card?.memberSort, 'data-clan-member-sort')}</div>
+        <div class="mc-clan-list" data-clan-list>${this.clanMemberHtml(state)}</div>
+      </section>`;
+  }
+
+  private clanTasksHtml(state: ServerClanMessage, tabs: string, message: string): string {
+    const card = state.card;
+    const progression = card?.progression;
+    const meter = (label: string, value: number, cap: number) => {
+      const tip = `${label}. За неделю начислено ${value} из ${cap} XP.`;
+      return `<div class="mc-clan-meter" ${clanTipAttr(tip)}>
+        <div>${label}${clanTipButtonHtml(tip)}</div><b>${value} / ${cap} XP</b>
+        ${clanProgressBarHtml('', value, cap)}</div>`;
+    };
+    const meters = progression ? `<div class="mc-clan-meters">
+      ${meter('Всего за неделю', progression.totalWeekXp, CLAN_TOTAL_XP_WEEK_CAP)}
+      ${meter('Личные', progression.dailyXp, CLAN_DAILY_XP_WEEK_CAP)}
+      ${meter('Недельные', progression.weeklyXp, CLAN_WEEKLY_XP_WEEK_CAP)}
+    </div>` : '';
+    const daily = (card?.dailyTasks ?? []).map((task) => this.clanQuestCardHtml(task, true)).join('');
+    const weekly = (card?.weeklyTasks ?? []).map((task) => this.clanQuestCardHtml(task, false)).join('');
+    const empty = '<div class="mc-ah-empty">Заданий пока нет.</div>';
+    return this.clanManageShell(state, tabs, `${meters}<div class="clan-columns">
+      <section class="mc-clan-block"><div class="mc-clan-block-head"><span class="clan-art tasks"></span>Личные задания</div>${daily || empty}</section>
+      <section class="mc-clan-block"><div class="mc-clan-block-head"><span class="clan-art appearance"></span>Задания недели</div>${weekly || empty}</section>
+    </div>`, message);
+  }
+
+  private clanTreasuryHtml(state: ServerClanMessage, tabs: string, message: string): string {
+    const treasury = state.card?.treasury;
+    const paid = (treasury?.shortfall ?? 0) <= 0;
+    const upkeepTip = `${treasury?.statusLabel ?? ''}. Активные участники ${treasury?.activeMembers ?? 0} / ${treasury?.rosterCount ?? 0}. Содержание ${treasury?.maintenance ?? 0} МК. Недостача ${treasury?.shortfall ?? 0} МК.`;
+    const ledger = (treasury?.ledger ?? []).map((row) => {
+      const tip = `${clanLedgerTypeLabel(row.type)}. ${row.amount} МК. ${row.actorName ?? 'Система'}. Остаток ${row.resultingBalance} МК.`;
+      const when = clanLedgerTimeLabel(row.timestamp);
+      return `<div class="mc-clan-ledger" ${clanTipAttr(tip)}>
+        <span aria-hidden="true">${clanLedgerGlyph(row.type)}</span>
+        <span>${this.escape(clanLedgerTypeLabel(row.type))}</span>
+        <b>${row.amount} МК</b>
+        <span>${this.escape(row.actorName ?? 'Система')}</span>
+        <span>${this.escape(when)}</span>
+        ${clanTipButtonHtml(tip)}
+      </div>`;
+    }).join('');
+    const body = `
+      <div class="clan-columns">
+      <section class="mc-clan-block">
+      <div class="mc-clan-block-head"><span class="clan-art treasury"></span>Баланс казны</div>
+      <div class="mc-clan-treasury-balance" ${clanTipAttr(`Баланс казны: ${treasury?.balance ?? 0} Мегакоинов`)}>
+        ${CLAN_COIN_HTML}<b>${treasury?.balance ?? 0} МК</b>${clanTipButtonHtml(`Баланс казны: ${treasury?.balance ?? 0} Мегакоинов. Снять деньги нельзя.`)}
+      </div>
+      <div class="mc-clan-upkeep${paid ? ' is-ok' : ' is-warn'}" ${clanTipAttr(upkeepTip)}>
+        <div>${paid ? '✓' : '!'} ${this.escape(treasury?.statusLabel ?? 'Содержание')}
+          <div class="clan-detail">За неделю: ${treasury?.maintenance ?? 0} МК · Активны: ${treasury?.activeMembers ?? 0}/${treasury?.rosterCount ?? 0}</div>
+          ${(treasury?.shortfall ?? 0) > 0 ? `<span>Не хватает: ${treasury?.shortfall} МК</span>` : ''}</div>
+        ${clanTipButtonHtml(upkeepTip)}
+      </div>
+      ${treasury?.canRestore ? `<button type="button" class="mc-ah-btn" data-clan-action="confirm_restore" data-clan-request-id="${crypto.randomUUID()}" ${clanTipAttr(`Восстановление: ${treasury.restorationFee} МК`)}>Восстановить · ${treasury.restorationFee}</button>` : ''}
+      </section>
+      <section class="mc-clan-block">
+      <div class="mc-clan-block-head">${CLAN_COIN_HTML}Пополнение</div>
+      <label class="mc-ah-search"><input data-clan-deposit type="number" min="1" step="1" inputmode="numeric" aria-label="Сумма в МК" placeholder="Сумма в МК" /></label>
+      <div class="mc-clan-deposit-row">
+        <button type="button" class="mc-ah-btn" data-clan-deposit-quick="100">100</button>
+        <button type="button" class="mc-ah-btn" data-clan-deposit-quick="500">500</button>
+        <button type="button" class="mc-ah-btn" data-clan-deposit-quick="1000">1000</button>
+        <button type="button" class="mc-ah-btn mc-btn-positive" data-clan-action="deposit_treasury">Внести</button>
+      </div>
+      </section>
+      </div>
+      <section class="mc-clan-block">
+      <div class="mc-clan-block-head"><span class="clan-art tasks"></span>История операций</div>
+      ${ledger || '<div class="mc-ah-empty">Операций пока нет.</div>'}
+      </section>
+    `;
+    return this.clanManageShell(state, tabs, body, message);
+  }
+
+  private clanAppearanceHtml(state: ServerClanMessage, tabs: string, message: string): string {
+    const appearance = state.card?.appearance;
+    const canEdit = appearance?.canEdit === true;
+    const option = (kind: string, id: string, unlocked: boolean, level: number, selected: boolean, preview: string) => {
+      const tip = `${clanAppearanceLabel(id)}${unlocked ? '' : `. Откроется на уровне ${level}`}${canEdit ? '' : '. Менять оформление может только глава'}`;
+      return `<span class="mc-clan-swatch-wrap">
+        <button type="button" class="mc-clan-swatch${selected ? ' is-on' : ''}${unlocked ? '' : ' is-locked'}" aria-pressed="${selected}" aria-label="${this.escape(tip)}" data-clan-${kind}="${this.escape(id)}" ${!canEdit || !unlocked ? 'disabled' : ''} ${clanTipAttr(tip)}>
+          ${preview}
+          ${unlocked ? '' : `<small>УР. ${level}</small>`}
+        </button>
+        ${clanTipButtonHtml(tip)}
+      </span>`;
+    };
+    const crest = (patch: { backgroundId?: string; frameId?: string; emblemStyleId?: string }) => clanCrestHtml({
+      backgroundId: patch.backgroundId ?? appearance?.backgroundId,
+      frameId: patch.frameId ?? appearance?.frameId,
+      emblemStyleId: patch.emblemStyleId ?? appearance?.emblemStyleId,
+      emblemIcon: appearance?.emblemIcon,
+    }, appearance?.emblemIcon);
+    const bannerTip = appearance?.firstBannerFree
+      ? 'Первый выбор знамени бесплатный'
+      : `Смена знамени: ${appearance?.bannerChangeCost ?? 500} МК из казны`;
+    const body = `<div class="clan-columns clan-look">
+      <section class="mc-clan-block mc-clan-look-preview">
+        <div class="mc-clan-block-head">Герб и знамя</div>
+        <div class="clan-preview-art">${clanCrestHtml(appearance, state.card?.icon)}
+          ${appearance?.bannerDesignId ? clanBannerHtml(appearance.bannerDesignId) : ''}</div>
+        <b>${this.escape(appearance?.bannerDesignId ? clanAppearanceLabel(appearance.bannerDesignId) : 'Знамя не выбрано')}</b>
+        <div class="clan-detail">${this.escape(clanAppearanceLabel(appearance?.backgroundId ?? 'bg_plain'))} · ${this.escape(clanAppearanceLabel(appearance?.frameId ?? 'frame_plain'))}</div>
+        <div class="clan-detail">${this.escape(clanAppearanceLabel(appearance?.emblemStyleId ?? 'emblem_plain'))}</div>
+        <div class="clan-price">${bannerTip} ${clanTipButtonHtml(bannerTip)}</div>
+        ${canEdit ? '' : '<div class="clan-detail">Менять оформление может только глава.</div>'}
+      </section>
+      <section class="mc-clan-block">
+      <div class="mc-clan-block-head">Фоны</div>
+      <div class="mc-clan-choice">${(appearance?.backgrounds ?? []).map((row) => option('background', row.id, row.unlocked, row.level, row.id === appearance?.backgroundId, crest({ backgroundId: row.id }))).join('')}</div>
+      <div class="mc-clan-block-head"><span>Рамки</span></div>
+      <div class="mc-clan-choice">${(appearance?.frames ?? []).map((row) => option('frame', row.id, row.unlocked, row.level, row.id === appearance?.frameId, crest({ frameId: row.id }))).join('')}</div>
+      <div class="mc-clan-block-head"><span>Эмблемы</span></div>
+      <div class="mc-clan-choice">${(appearance?.emblems ?? []).map((row) => option('emblem', row.id, row.unlocked, row.level, row.id === appearance?.emblemStyleId, crest({ emblemStyleId: row.id }))).join('')}</div>
+      </section></div>
+      <section class="mc-clan-block"><div class="mc-clan-block-head"><span class="clan-art appearance"></span>Знамёна</div>
+      <div class="mc-clan-choice">${(appearance?.banners ?? []).map((row) => option('banner', row.id, row.unlocked, row.level, row.id === appearance?.bannerDesignId, clanBannerHtml(row.id))).join('')}</div>
+      </section>
+    `;
+    return this.clanManageShell(state, tabs, body, message);
   }
 
   private clanNavHtml(state: ServerClanMessage): string {
@@ -5544,12 +6102,21 @@ export class GameUI {
         this.clanActions?.send({ type: 'clan_action', action: 'set_announce_text', text: announce.value });
       }, 160);
     });
+    this.bindClanTips();
     this.modal!.addEventListener('click', (event) => {
       event.stopPropagation();
       const current = this.clanState;
       const actions = this.clanActions;
       if (!current || !actions) return;
       const target = event.target as HTMLElement;
+      const tipButton = target.closest<HTMLElement>('.mc-clan-tip');
+      if (tipButton) {
+        event.preventDefault();
+        const host = tipButton.closest<HTMLElement>('[data-clan-tip]') ?? tipButton;
+        if (this.clanTipOpen === host && this.modal?.querySelector('.mc-clan-tip-pop.is-pinned')) this.hideClanTip();
+        else this.showClanTip(host);
+        return;
+      }
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target.closest('input, textarea, label')) {
         return;
       }
@@ -5590,6 +6157,40 @@ export class GameUI {
         actions.send({ type: 'clan_action', action: 'select_member', playerId: member.dataset.clanMember });
         return;
       }
+      const tab = target.closest<HTMLElement>('[data-clan-tab]');
+      if (tab?.dataset.clanTab) {
+        actions.send({ type: 'clan_action', action: 'open_tab', tab: tab.dataset.clanTab as 'overview' | 'tasks' | 'treasury' | 'appearance' });
+        return;
+      }
+      const quick = target.closest<HTMLElement>('[data-clan-deposit-quick]');
+      if (quick?.dataset.clanDepositQuick) {
+        const input = this.modal?.querySelector<HTMLInputElement>('[data-clan-deposit]');
+        if (input) input.value = quick.dataset.clanDepositQuick;
+        for (const button of this.modal?.querySelectorAll<HTMLElement>('[data-clan-deposit-quick]') ?? []) {
+          button.classList.toggle('is-on', button.dataset.clanDepositQuick === quick.dataset.clanDepositQuick);
+        }
+        return;
+      }
+      const background = target.closest<HTMLElement>('[data-clan-background]');
+      if (background?.dataset.clanBackground) {
+        actions.send({ type: 'clan_action', action: 'select_crest', backgroundId: background.dataset.clanBackground });
+        return;
+      }
+      const frame = target.closest<HTMLElement>('[data-clan-frame]');
+      if (frame?.dataset.clanFrame) {
+        actions.send({ type: 'clan_action', action: 'select_crest', frameId: frame.dataset.clanFrame });
+        return;
+      }
+      const emblem = target.closest<HTMLElement>('[data-clan-emblem]');
+      if (emblem?.dataset.clanEmblem) {
+        actions.send({ type: 'clan_action', action: 'select_crest', emblemStyleId: emblem.dataset.clanEmblem });
+        return;
+      }
+      const banner = target.closest<HTMLElement>('[data-clan-banner]');
+      if (banner?.dataset.clanBanner) {
+        actions.send({ type: 'clan_action', action: 'select_banner', bannerDesignId: banner.dataset.clanBanner, clientRequestId: crypto.randomUUID() });
+        return;
+      }
       const rankingSort = target.closest<HTMLElement>('[data-clan-ranking-sort]');
       if (rankingSort?.dataset.clanRankingSort === 'money' || rankingSort?.dataset.clanRankingSort === 'kills') {
         event.preventDefault();
@@ -5620,9 +6221,15 @@ export class GameUI {
       const kind = button?.dataset.clanAction;
       if (!kind || kind === 'back' || !isClanActionKind(kind)) return;
       if (button instanceof HTMLButtonElement && button.disabled) return;
+      if (kind === 'join') {
+        if (clanJoinDisabled(current.card)) return;
+        // Suppress a second tap until the server replaces or patches this button.
+        if (button instanceof HTMLButtonElement) button.disabled = true;
+      }
       event.preventDefault();
       const inviteName = this.modal?.querySelector<HTMLInputElement>('[data-clan-invite-name]')?.value;
       const announceText = this.modal?.querySelector<HTMLInputElement>('[data-clan-announce-text]')?.value;
+      const depositAmount = Number(this.modal?.querySelector<HTMLInputElement>('[data-clan-deposit]')?.value ?? '');
       actions.send({
         type: 'clan_action',
         action: kind,
@@ -5636,8 +6243,99 @@ export class GameUI {
         ...(current.selected?.requestId ? { requestId: current.selected.requestId } : {}),
         ...(kind === 'invite_by_name' && inviteName !== undefined ? { name: inviteName } : {}),
         ...(kind === 'send_announcement' && announceText !== undefined ? { text: announceText } : {}),
+        ...(kind === 'deposit_treasury' || kind === 'confirm_restore' ? { clientRequestId: crypto.randomUUID() } : {}),
+        ...(kind === 'deposit_treasury' && Number.isFinite(depositAmount) ? { amount: Math.floor(depositAmount) } : {}),
       });
     });
+  }
+
+  private clanTipTimer = 0;
+  private clanTipOpen: HTMLElement | undefined;
+
+  private bindClanTips(): void {
+    const modal = this.modal;
+    if (!modal) return;
+    modal.addEventListener('pointerover', (event) => {
+      if (event.pointerType !== 'mouse' || modal.querySelector('.mc-clan-tip-pop.is-pinned:not([hidden])')) return;
+      const tip = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-clan-tip]');
+      window.clearTimeout(this.clanTipTimer);
+      if (!tip) return;
+      this.clanTipTimer = window.setTimeout(() => this.showClanTip(tip, false), 280);
+    });
+    modal.addEventListener('pointerout', (event) => {
+      if (event.pointerType !== 'mouse' || modal.querySelector('.mc-clan-tip-pop.is-pinned:not([hidden])')) return;
+      const next = (event.relatedTarget as HTMLElement | null)?.closest?.('[data-clan-tip]');
+      if (next && next === this.clanTipOpen) return;
+      this.hideClanTip();
+    });
+    modal.addEventListener('pointerdown', (event) => {
+      const tip = (event.target as HTMLElement | null)?.closest('.mc-clan-tip, .mc-clan-tip-pop');
+      if (!tip) this.hideClanTip();
+    });
+    for (const el of modal.querySelectorAll('.mc-clan-main, .mc-clan-tabs')) {
+      el.addEventListener('scroll', () => this.hideClanTip(), { passive: true });
+    }
+  }
+
+  private showClanTip(anchor: HTMLElement, pinned = true): void {
+    window.clearTimeout(this.clanTipTimer);
+    const text = anchor.getAttribute('data-clan-tip');
+    const stage = this.modal?.querySelector<HTMLElement>('.mc-clan-stage');
+    if (!text || !stage?.contains(anchor)) return;
+    let pop = stage.querySelector<HTMLElement>('.mc-clan-tip-pop');
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.className = 'mc-clan-tip-pop';
+      pop.innerHTML = '<button type="button" class="mc-clan-tip-close" aria-label="Закрыть">×</button><div class="mc-clan-tip-text"></div>';
+      stage.appendChild(pop);
+      pop.querySelector('.mc-clan-tip-close')?.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.hideClanTip();
+      });
+    }
+    const body = pop.querySelector('.mc-clan-tip-text');
+    if (body) body.textContent = text;
+    pop.classList.toggle('is-pinned', pinned);
+    pop.hidden = false;
+    // The clan stage is not CSS-transformed. Scale only multiplies lengths through
+    // --mc-ui-scale, so getBoundingClientRect deltas and absolute left/top share CSS pixels.
+    const scale = Number.parseFloat(stage.style.getPropertyValue('--mc-ui-scale')) || 1;
+    const rect = anchor.getBoundingClientRect();
+    const stageRect = stage.getBoundingClientRect();
+    const anchorLeft = rect.left - stageRect.left;
+    const anchorRight = rect.right - stageRect.left;
+    const anchorTop = rect.top - stageRect.top;
+    const anchorBottom = rect.bottom - stageRect.top;
+    const gap = 8;
+    // A narrow but readable side placement keeps the XP meters above a task visible.
+    const sideSpace = Math.max(anchorLeft, stageRect.width - anchorRight) - 2 * gap;
+    const popWidth = Math.min(Math.max(286, 132 * scale), stageRect.width - 2 * gap,
+      sideSpace >= 240 ? sideSpace : Infinity);
+    pop.style.width = `${popWidth}px`;
+    let left = anchorRight + gap;
+    if (left + popWidth > stageRect.width - gap) left = anchorLeft - popWidth - gap;
+    if (left < gap) left = Math.min(Math.max(gap, anchorLeft), Math.max(gap, stageRect.width - popWidth - gap));
+    pop.style.left = `${left}px`;
+    pop.style.top = `${Math.max(gap, anchorTop)}px`;
+    const popHeight = pop.offsetHeight;
+    const beside = left >= anchorRight || left + popWidth <= anchorLeft;
+    let top = anchorTop;
+    if (!beside) {
+      const below = anchorBottom + gap;
+      const above = anchorTop - popHeight - gap;
+      top = below + popHeight <= stageRect.height - gap ? below : Math.max(gap, above);
+    }
+    if (top + popHeight > stageRect.height - gap) top = Math.max(gap, stageRect.height - popHeight - gap);
+    pop.style.top = `${top}px`;
+    this.clanTipOpen = anchor;
+  }
+
+  private hideClanTip(): void {
+    window.clearTimeout(this.clanTipTimer);
+    const pop = this.modal?.querySelector<HTMLElement>('.mc-clan-tip-pop');
+    if (pop) pop.hidden = true;
+    this.clanTipOpen = undefined;
   }
 
   private buyerStack(value: unknown): ItemStack | null {
@@ -6761,7 +7459,7 @@ export class GameUI {
       return true;
     };
     modal.addEventListener('contextmenu', event => {
-      if (!isCoarsePointerMedia()) clickCell(event, 'right');
+      if (!this.touchControls) clickCell(event, 'right');
     });
     modal.addEventListener('click', (event) => {
       const actions = this.tradeActions;
@@ -6877,6 +7575,105 @@ export class GameUI {
 
   private settingRange(label: string, name: string, min: number, max: number, step: number, value: number): string {
     return `<label class="setting-row"><span><strong>${label}</strong><output data-setting-output="${name}">${formatSettingValue(name, value)}</output></span><input type="range" name="${name}" min="${min}" max="${max}" step="${step}" value="${value}" /></label>`;
+  }
+
+  private readSettingsForm(form: HTMLFormElement): ClientSettings {
+    const data = new FormData(form);
+    return {
+      volume: Number(data.get('volume')),
+      sensitivity: Number(data.get('sensitivity')),
+      renderDistance: Number(data.get('renderDistance')),
+      fov: Number(data.get('fov')),
+      clouds: readCloudSetting(data.get('clouds')),
+      controlMode: readControlMode(data.get('controlMode')),
+    };
+  }
+
+  private captureSettingsDraft(): void {
+    const form = this.screen?.querySelector<HTMLFormElement>('#settings-form');
+    if (!form) return;
+    this.settingsDraft = this.readSettingsForm(form);
+  }
+
+  private bindWikiScreen(): void {
+    const article = this.screen?.querySelector<HTMLElement>('.wiki-article');
+    const search = this.screen?.querySelector<HTMLInputElement>('[data-wiki-search]');
+    const select = this.screen?.querySelector<HTMLSelectElement>('[data-wiki-select]');
+    if (!article) return;
+
+    const visibleSections = (): HTMLElement[] =>
+      [...article.querySelectorAll<HTMLElement>('[data-wiki-section]')].filter((section) => !section.hidden);
+
+    const setActive = (id: string): void => {
+      for (const item of this.screen?.querySelectorAll<HTMLElement>('[data-wiki-target]') ?? []) {
+        const active = Boolean(id) && item.dataset.wikiTarget === id && !item.hidden;
+        item.classList.toggle('is-active', active);
+        if (active) item.scrollIntoView({ block: 'nearest' });
+      }
+      if (select && id && select.value !== id) select.value = id;
+    };
+
+    const scrollToSection = (id: string): void => {
+      const section = article.querySelector<HTMLElement>(`#${CSS.escape(id)}`);
+      if (!section || section.hidden) return;
+      const articleBox = article.getBoundingClientRect();
+      const sectionBox = section.getBoundingClientRect();
+      article.scrollTop += sectionBox.top - articleBox.top;
+      setActive(id);
+    };
+
+    const updateActiveFromScroll = (): void => {
+      const sections = visibleSections();
+      if (!sections.length) {
+        setActive('');
+        return;
+      }
+      const articleTop = article.getBoundingClientRect().top;
+      let current = sections[0]!.id;
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top - articleTop <= 24) current = section.id;
+      }
+      setActive(current);
+    };
+
+    const applySearch = (query: string): void => {
+      const needle = query.trim().toLocaleLowerCase('ru');
+      const matches = filterGameWikiSections(GAME_WIKI_DOCUMENT.sections, query);
+      const visible = new Set(matches.map((section) => section.id));
+      const intro = article.querySelector<HTMLElement>('[data-wiki-intro]');
+      const empty = article.querySelector<HTMLElement>('[data-wiki-empty]');
+      if (intro) intro.hidden = needle.length > 0 && !GAME_WIKI_DOCUMENT.introSearchText.includes(needle);
+      for (const section of article.querySelectorAll<HTMLElement>('[data-wiki-section]')) {
+        section.hidden = !visible.has(section.dataset.wikiSection ?? '');
+      }
+      for (const item of this.screen?.querySelectorAll<HTMLElement>('[data-wiki-target]') ?? []) {
+        item.hidden = !visible.has(item.dataset.wikiTarget ?? '');
+      }
+      if (select) {
+        for (const option of select.options) option.hidden = !visible.has(option.value);
+      }
+      if (empty) empty.hidden = matches.length > 0;
+      if (!needle) {
+        updateActiveFromScroll();
+        return;
+      }
+      if (matches[0]) {
+        scrollToSection(matches[0].id);
+        return;
+      }
+      article.scrollTop = 0;
+      setActive('');
+    };
+
+    for (const item of this.screen?.querySelectorAll<HTMLButtonElement>('[data-wiki-target]') ?? []) {
+      item.addEventListener('click', () => scrollToSection(item.dataset.wikiTarget ?? ''));
+    }
+    select?.addEventListener('change', () => scrollToSection(select.value));
+    search?.addEventListener('input', () => applySearch(search.value));
+    search?.addEventListener('keydown', (event) => event.stopPropagation());
+    article.addEventListener('scroll', () => updateActiveFromScroll());
+    const first = GAME_WIKI_DOCUMENT.sections[0]?.id;
+    if (first) setActive(first);
   }
 
   private setScreen(html: string, onEscape?: () => void): void {

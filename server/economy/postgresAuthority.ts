@@ -22,6 +22,7 @@ import {
 } from './errors';
 import type { DailyRewardPortResult } from './dailyReward';
 import type { EconomyCommandRequest, CurrencyPort } from './currencyPort';
+import type { OneTimeRewardClaimInput, OneTimeRewardClaimResult, OneTimeRewardStatus } from './oneTimeReward';
 import type { MegacoinService } from './service';
 import type { EconomyAccount, EconomyLedgerEntry, EconomyMutation } from './types';
 
@@ -108,6 +109,55 @@ export class PostgresGameplayEconomy implements CurrencyPort {
       if (error instanceof EconomyLimitError) return { ok: false, reason: 'balance_limit' };
       if (error instanceof EconomyValidationError) return { ok: false, reason: 'rejected' };
       serverLog('daily reward claim failed', 'error');
+      return { ok: false, reason: 'unavailable' };
+    }
+  }
+
+  async getOneTimeRewardStatus(playerId: string, campaignId: string): Promise<OneTimeRewardStatus> {
+    try {
+      return await this.megacoin.getOneTimeRewardStatus(playerId, campaignId);
+    } catch (error) {
+      if (error instanceof EconomyValidationError) return 'unavailable';
+      serverLog('one-time reward status failed', 'error');
+      return 'unavailable';
+    }
+  }
+
+  async getOneTimeRewardWait(playerId: string, campaignId: string): Promise<number | null> {
+    try {
+      return await this.megacoin.getOneTimeRewardWait(playerId, campaignId);
+    } catch (error) {
+      if (error instanceof EconomyValidationError) return null;
+      serverLog('one-time reward wait read failed', 'error');
+      throw error;
+    }
+  }
+
+  async startOneTimeRewardWait(playerId: string, campaignId: string, startedAt: number): Promise<number> {
+    return this.megacoin.startOneTimeRewardWait(playerId, campaignId, startedAt);
+  }
+
+  async claimOneTimeReward(input: OneTimeRewardClaimInput): Promise<OneTimeRewardClaimResult> {
+    try {
+      const displayName = input.displayName ?? this.names.get(input.playerId);
+      const result = await this.megacoin.claimOneTimeReward({
+        playerId: input.playerId,
+        campaignId: input.campaignId,
+        amount: input.amount,
+        reason: input.reason,
+        ...(displayName !== undefined ? { displayName } : {}),
+      });
+      this.balances.set(result.playerId, result.balance);
+      return {
+        ok: true,
+        outcome: result.outcome,
+        amount: result.amount,
+        balance: result.balance,
+      };
+    } catch (error) {
+      if (error instanceof EconomyLimitError) return { ok: false, reason: 'balance_limit' };
+      if (error instanceof EconomyValidationError) return { ok: false, reason: 'rejected' };
+      serverLog('one-time reward claim failed', 'error');
       return { ok: false, reason: 'unavailable' };
     }
   }

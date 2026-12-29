@@ -2,6 +2,7 @@
  * Versioned client-only preferences. Gameplay authority (gamemode, inventory,
  * position, health) is never stored here.
  */
+import type { ControlMode } from '../input/touchLayout';
 
 export const CLIENT_SETTINGS_STORAGE_KEY = 'megacraft.settings.v1';
 export const CLIENT_SETTINGS_VERSION = 1;
@@ -12,6 +13,7 @@ export interface ClientSettings {
   renderDistance: number;
   fov: number;
   clouds: boolean;
+  controlMode: ControlMode;
 }
 
 export const CLIENT_SETTINGS_LIMITS = {
@@ -33,6 +35,7 @@ export function defaultClientSettings(coarsePointer = false): ClientSettings {
     renderDistance: coarsePointer ? 2 : 4,
     fov: 85,
     clouds: true,
+    controlMode: 'auto',
   };
 }
 
@@ -79,6 +82,10 @@ function pickClouds(raw: unknown, fallback: boolean): boolean {
   return fallback;
 }
 
+export function readControlMode(raw: unknown, fallback: ControlMode = 'auto'): ControlMode {
+  return raw === 'auto' || raw === 'desktop' || raw === 'touch' ? raw : fallback;
+}
+
 /** Merge a stored object onto defaults. Bad fields fall back one at a time. */
 export function sanitizeClientSettings(
   raw: unknown,
@@ -101,6 +108,7 @@ export function sanitizeClientSettings(
     )),
     fov: Math.round(pickNumber(source.fov, fallback.fov, CLIENT_SETTINGS_LIMITS.fov.min, CLIENT_SETTINGS_LIMITS.fov.max)),
     clouds: pickClouds(source.clouds, fallback.clouds),
+    controlMode: readControlMode(source.controlMode, fallback.controlMode),
   };
 }
 
@@ -135,6 +143,7 @@ export function saveClientSettings(
       renderDistance: next.renderDistance,
       fov: next.fov,
       clouds: next.clouds,
+      controlMode: next.controlMode,
     }));
   } catch {
     return next;

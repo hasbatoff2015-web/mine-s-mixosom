@@ -749,14 +749,14 @@ describe('Anarchy builtin plugins', () => {
     expect(reloaded.ok).toBe(true);
     expect(world.events.listenerCount('blockBreak')).toBe(before);
     expect(world.events.listenerCount('blockPlace')).toBe(3);
-    // Claims and economy plus referrals. Removal also notifies the announcement board host.
-    expect(world.events.listenerCount('blockPlaced')).toBe(3);
-    expect(world.events.listenerCount('blockBroken')).toBe(4);
+    // Claims, economy, referrals, and clan progression.
+    expect(world.events.listenerCount('blockPlaced')).toBe(4);
+    expect(world.events.listenerCount('blockBroken')).toBe(5);
     await world.plugins.enableAll();
     expect(world.events.listenerCount('blockBreak')).toBe(before);
     expect(world.events.listenerCount('blockPlace')).toBe(3);
-    expect(world.events.listenerCount('blockPlaced')).toBe(3);
-    expect(world.events.listenerCount('blockBroken')).toBe(4);
+    expect(world.events.listenerCount('blockPlaced')).toBe(4);
+    expect(world.events.listenerCount('blockBroken')).toBe(5);
   });
 
   it('does not leak cancel from one blockBreak event onto the next', async () => {

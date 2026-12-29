@@ -169,6 +169,7 @@ export interface GameplayPlayer {
   readonly dimension?: DimensionId;
   readonly name?: string;
   connected: boolean;
+  connectionLost?: boolean;
   readonly controller: PlayerController;
   readonly inventory: Inventory;
   readonly portalChest: PortalChestInventory;
@@ -307,7 +308,9 @@ export class ServerGameplay {
   lastTickMs = 0;
   onPersistentStateChanged?: () => void;
   /** Accepted survival harvest drop. Scanning must not call this again. */
-  onAcceptedBlockDrop?: (itemId: string, count: number, sourceId: string) => void;
+  onAcceptedBlockDrop?: (itemId: string, count: number, sourceId: string, playerId?: string) => void;
+  /** Fired only after the inventory actually accepted items. */
+  onInventoryItemAccepted?: (playerId: string, itemId: string, count: number, sourceId: string) => void;
   /** A new monitored stack from boss loot or a detached block. Not a moved stack. */
   onProducedResource?: (itemId: string, count: number) => void;
   onCraftedResource?: (commit: CommittedCraft) => void;
@@ -576,7 +579,8 @@ export class ServerGameplay {
         }
         for (const event of this.mobs.consumePlayerDamage()) {
           const victim = connected.find((player) => player.id === event.targetPlayerId);
-          if (!victim || victim.gamemode !== 'survival' || victim.survival.dead) continue;
+          if (!victim || victim.gamemode !== 'survival' || victim.survival.dead || victim.connectionLost) continue;
+          if (this.suppressIncomingDamage?.(victim.id)) continue;
           const damageEvent = this.events.createPlayerDamage(
             victim.id,
             event.amount,
@@ -588,7 +592,15 @@ export class ServerGameplay {
           const result = victim.survival.damage(event.amount, event.source === 'arrow' ? 'projectile' : 'melee', {
             armor: victim.inventory,
           });
-          this.events.emit('playerDamaged', { playerId: victim.id, amount: event.amount, cause: event.source });
+          this.events.emit('playerDamaged', {
+            playerId: victim.id,
+            amount: event.amount,
+            cause: event.source,
+            ...(event.attackerPlayerId ? { attackerId: event.attackerPlayerId } : {}),
+          });
+          if (result.accepted && event.attackerPlayerId && event.attackerPlayerId !== victim.id) {
+            this.notePlayerStrike?.(event.attackerPlayerId, victim.id);
+          }
           if (victim.survival.dead) {
             this.events.emit('entityDeath', {
               entityId: victim.id,
@@ -641,9 +653,9 @@ export class ServerGameplay {
     };
   }
 
-  collectFor(player: GameplayPlayer): void {
-    if (player.survival.dead || player.gamemode === 'spectator') return;
-    this.drops.collectNearby(player.controller.position, (stack, entity) => {
+  collectFor(player: GameplayPlayer): number {
+    if (player.survival.dead || player.gamemode === 'spectator') return 0;
+    return this.drops.collectNearby(player.controller.position, (stack, entity) => {
       const event = this.events.createItemPickup(player.id, entity.id, stack.itemId, stack.count);
       this.events.emit('itemPickup', event);
       if (event.cancelled) return 0;
@@ -654,18 +666,22 @@ export class ServerGameplay {
       if (accepted > 0) {
         player.inventoryDirty = true;
         this.emitWorldSound('item.pickup', entity.position.x, entity.position.y, entity.position.z);
+        const left = remainder?.count ?? 0;
+        if (entity.questCredit !== false) {
+          this.onInventoryItemAccepted?.(player.id, stamped.itemId, accepted, `pickup:${entity.id}:${player.id}:${left}:${accepted}`);
+        }
       }
       return accepted;
     });
   }
 
-  dropFromPlayer(player: GameplayPlayer, stack: ItemStack): void {
+  dropFromPlayer(player: GameplayPlayer, stack: ItemStack, options?: { readonly questCredit?: boolean }): void {
     const stamped = ensureItemInstanceId(stack, () => globalThis.crypto.randomUUID());
     const origin = player.controller.eyePosition();
     const event = this.events.createItemDrop(stamped.itemId, stamped.count, origin.x, origin.y, origin.z, player.id);
     this.events.emit('itemDrop', event);
     if (event.cancelled) return;
-    this.drops.drop(stamped, origin, player.controller.viewDirection());
+    this.drops.drop(stamped, origin, player.controller.viewDirection(), undefined, undefined, options?.questCredit !== false);
   }
 
   spawnDroppedStack(
@@ -1050,12 +1066,18 @@ export class ServerGameplay {
       }
       const origin = new Vec3(x + 0.5, y + 0.3, z + 0.5);
       const tool = player.inventory.getSlot(player.selectedSlot);
+      let magnetInsert = 0;
       const produced = deliverHarvestStacks(stacks, {
         magnetism: toolHasMagnetism(tool),
         authorize: (stack) => this.authorizeBlockDrop(stack, origin, player.id),
         insert: (stack) => {
           const remainder = player.inventory.add(stack);
-          if ((remainder?.count ?? 0) !== stack.count) player.inventoryDirty = true;
+          const inserted = stack.count - (remainder?.count ?? 0);
+          if (inserted > 0) {
+            player.inventoryDirty = true;
+            magnetInsert += 1;
+            this.onInventoryItemAccepted?.(player.id, stack.itemId, inserted, `magnet:${rewardEventId}:${stack.itemId}:${magnetInsert}`);
+          }
           return remainder;
         },
         spawn: (stack) => {
@@ -1064,7 +1086,7 @@ export class ServerGameplay {
           });
         },
       });
-      for (const [itemId, count] of produced) this.onAcceptedBlockDrop?.(itemId, count, rewardEventId);
+      for (const [itemId, count] of produced) this.onAcceptedBlockDrop?.(itemId, count, rewardEventId, player.id);
     }
     if (player.gamemode === 'survival') {
       const tool = player.inventory.getSlot(player.selectedSlot);
@@ -2190,7 +2212,7 @@ export class ServerGameplay {
     originX: number, originY: number, originZ: number, radius: number, power: number,
   ): void {
     for (const player of players) {
-      if (player.gamemode !== 'survival') continue;
+      if (player.gamemode !== 'survival' || player.connectionLost) continue;
       if (this.suppressIncomingDamage?.(player.id)) continue;
       const dx = player.controller.position.x - originX;
       const dy = player.controller.position.y + player.controller.height * 0.5 - originY;
@@ -2414,7 +2436,7 @@ export class ServerGameplay {
     readonly fullHurt: boolean;
     readonly killed: boolean;
   } {
-    if (victim.gamemode !== 'survival' || victim.survival.dead) {
+    if (victim.gamemode !== 'survival' || victim.survival.dead || victim.connectionLost) {
       return { outcome: 'immune', damageDealt: 0, fullHurt: false, killed: false };
     }
     const playerStrike = Boolean(

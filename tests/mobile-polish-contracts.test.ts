@@ -411,7 +411,8 @@ describe('inventory scale and cursor position', () => {
       expect(slot).toBeGreaterThanOrEqual(32);
       expect(panel).toBeLessThan(width - 24);
     }
-    expect(gameUi).toContain('viewportMetrics()');
+    expect(gameUi).toContain('readLiveInterfaceField()');
+    expect(readFileSync('src/ui/interfaceScale.ts', 'utf8')).toContain('viewportMetrics()');
     expect(gameUi).not.toContain('containerUiScaleWithClose(window.innerWidth');
     expect(gameUi).not.toContain('menuUiScale(window.innerWidth');
   });
@@ -432,7 +433,8 @@ describe('inventory scale and cursor position', () => {
 
 describe('browser zoom lock', () => {
   it('blocks pinch and gesture zoom without swallowing a one-finger tap', () => {
-    expect(html).toContain('width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+    expect(html).toContain('width=device-width, initial-scale=1, viewport-fit=cover');
+    expect(readFileSync('src/main.ts', 'utf8')).toContain('bindBrowserZoomLock()');
     expect(shouldBlockTouchZoom(1)).toBe(false);
     expect(shouldBlockTouchZoom(2)).toBe(true);
     expect(shouldBlockGestureZoom('gesturestart')).toBe(true);

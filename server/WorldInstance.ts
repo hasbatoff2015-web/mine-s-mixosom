@@ -21,7 +21,31 @@ import type { AuthLinkStatus, YandexSyncState } from '../shared/protocol';
 import { BlockId, getBlockDefinition, isKnownBlockId } from '../src/blocks';
 import { CombatSystem } from '../src/combat';
 import { TIME_PRESETS, resolveItemId } from '../src/chat/commands';
-import { TICK_RATE, PLAYER_NET_REACH, WORLDGEN_VERSION, blockKey, chunkKey, floorDiv, isValidWorldY } from '../src/core/constants';
+import { TICK_RATE, PLAYER_NET_REACH, WORLDGEN_VERSION, CHUNK_SIZE, blockKey, chunkKey, floorDiv, isValidWorldY } from '../src/core/constants';
+import { ActivePlaytimeTracker } from './services/activePlaytime';
+import { inputShowsActivity } from './services/playerActivity';
+import {
+  acceptRewardedToolOffer,
+  accrueRewardedToolOfferTime,
+  cancelRewardedToolOffer,
+  claimRewardedToolOffer,
+  createRewardedToolOffer,
+  expirePendingOffer,
+  loadRewardedToolReceipts,
+  rememberRewardedToolGrant,
+  type PendingRewardedToolOffer,
+} from './services/rewardedToolOffer';
+import {
+  AFK_KICK_MESSAGE,
+  DISCONNECT_GRACE_MS,
+  isAfk,
+  isGoldenToolItemId,
+  shouldAfkKick,
+  type DisconnectReason,
+  type GoldenToolItemId,
+} from '../shared/playerLifecycle';
+import { pvpAllowed } from './config';
+import { AutoclickerStore, AutoclickerTracker } from './anticheat/autoclicker';
 import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld, relocateStandingPoseInsidePlayableWorld } from '../src/world/worldBorder';
 import { inputSeqAfterReconnect } from '../src/core/onlineSession';
 import {
@@ -211,6 +235,14 @@ import { BuyerService, type BuyerRecord } from './services/buyer';
 import { EconomyService, formatMegacoinAmount, formatMegacoins } from './services/economy';
 import { createGameplayEconomy } from './economy/createGameplayEconomy';
 import { isPromise } from './economy/currencyPort';
+import {
+  MAX_SUBSCRIPTION_CAMPAIGN_ID,
+  MAX_SUBSCRIPTION_REASON,
+  MAX_SUBSCRIPTION_REWARD_AMOUNT,
+  MAX_SUBSCRIPTION_WAIT_MS,
+} from '../shared/maxSubscriptionBonus';
+import type { OneTimeRewardClaimResult } from './economy/oneTimeReward';
+import type { SubscriptionBonusAction, SubscriptionBonusResult, SubscriptionBonusStatus } from '../shared/protocol';
 import { clientMoneyRequest } from './economy/moneyRequest';
 import type { ItemDurability } from './settlements/durability';
 import { BlockRewardBarrier } from './settlements/blockRewardBarrier';
@@ -247,6 +279,7 @@ import { PlayerRules } from './services/playerRules';
 import { censorChatText } from './services/chatCensor';
 import {
   CHAT_COOLDOWN_MESSAGE,
+  TELEPORT_PVP_MESSAGE,
   isTeleportRestrictionMessage,
 } from '../shared/playerRules';
 import { HologramNetwork, createHologramRecord, toNetworkHologram } from './services/holograms';
@@ -420,7 +453,17 @@ function skippedCommandFields(queue: PlayerCommandQueue): {
 export class ServerPlayer implements GameplayPlayer {
   connected = true;
   disconnectedAt = 0;
+  connectionLost = false;
+  afk = false;
+  lastActivityAt = 0;
+  lastLookYaw = 0;
+  lastLookPitch = 0;
   readonly settlementReceipts = new Set<string>();
+  readonly rewardedToolReceipts = new Set<string>();
+  readonly rewardedToolGrantItems = new Map<string, GoldenToolItemId>();
+  rewardedToolOfferActiveMs = 0;
+  rewardedToolOfferClockAt = 0;
+  pendingRewardedToolOffer?: PendingRewardedToolOffer;
   /** One referral starter-kit receipt per accepted invite. Saved with the inventory. */
   readonly referralKitReceipts = new Set<string>();
   /** Monitored items saved with the referral kit receipt. One record per referral. */
@@ -640,6 +683,8 @@ export class ServerPlayer implements GameplayPlayer {
       meleeKnockback: this.controller.inMeleeKnockback,
       meleeKnockbackSeq: this.controller.meleeKnockbackSeq,
       movementEpoch: this.movementEpoch,
+      ...(this.afk ? { afk: true } : {}),
+      ...(this.connectionLost ? { connectionLost: true } : {}),
       appliedTicks: this.appliedInputTrace.slice(),
       appliedSteps: this.appliedStepsThisLoop.slice(),
       ...skippedCommandFields(this.commandQueue),
@@ -718,6 +763,8 @@ export class ServerPlayer implements GameplayPlayer {
       ...(snap.nameStyle ? { nameStyle: snap.nameStyle } : {}),
       onFire: snap.onFire === true,
       ...(snap.dead ? { dead: true } : {}),
+      afk: this.afk === true,
+      connectionLost: this.connectionLost === true,
     };
   }
 
@@ -779,6 +826,9 @@ export interface WorldInstanceOptions {
   readonly database?: Database;
   /** Tests inject the referral store. Production uses PostgreSQL when it is enabled. */
   readonly referralRepository?: ReferralRepository;
+  readonly nowMs?: () => number;
+  /** Tests inject a deterministic RNG for golden-tool offers. */
+  readonly random?: () => number;
 }
 
 export class WorldInstance {
@@ -813,6 +863,11 @@ export class WorldInstance {
   readonly money: import('./economy/currencyPort').CurrencyPort;
   readonly auction: AuctionService;
   readonly clan: ClanService;
+  readonly clanPlaytime: ActivePlaytimeTracker;
+  private readonly clanExplore = new Map<string, { x: number; z: number; epoch: number; chunk: string }>();
+  private readonly clanPlayAttr = new Map<string, { clanId?: string; dayKey: string; weekKey: string }>();
+  private readonly clanPlayRemainderMs = new Map<string, number>();
+  private lastClanPlayFlushAt = 0;
   readonly buyer: BuyerService;
   readonly homes: HomeService;
   readonly friends: FriendsService;
@@ -857,6 +912,7 @@ export class WorldInstance {
   readonly gameplay: ServerGameplay;
   readonly netherGameplay: ServerGameplay;
   readonly database: Database;
+  readonly autoclicker: AutoclickerTracker;
   readonly adminIdentity: AdminIdentityPolicy;
   private readonly adminInspection: AdminInspectionService;
   private worldLock?: WorldDirectoryLock;
@@ -890,6 +946,9 @@ export class WorldInstance {
   private storedPlayers: Record<string, SerializedPersistedPlayer> = {};
   private cosmeticEnsureTicks = 0;
   private createdAt = Date.now();
+  nowMs: () => number = () => Date.now();
+  private random: () => number = () => Math.random();
+  closePlayerConnection?: (playerId: string, connectionId: string) => void;
   private loadedWorldgenVersion?: number;
   private readonly generatedChunks = new Set<string>();
   private readonly netherGeneratedChunks = new Set<string>();
@@ -945,6 +1004,14 @@ export class WorldInstance {
 
   constructor(readonly config: ServerConfig, options?: WorldInstanceOptions) {
     this.database = options?.database ?? createDatabase(config);
+    const autoclickerDeploymentId = config.database.enabled
+      ? config.database.deploymentId
+      : (this.database.deploymentId ?? 'memory');
+    this.autoclicker = new AutoclickerTracker(
+      new AutoclickerStore(this.database, autoclickerDeploymentId, config.serverMode, config.worldId),
+    );
+    if (options?.nowMs) this.nowMs = options.nowMs;
+    if (options?.random) this.random = options.random;
     this.adminIdentity = new AdminIdentityPolicy(config.adminIdentity);
     this.adminInspection = new AdminInspectionService(this.adminIdentity, {
       worldId: config.worldId,
@@ -1004,8 +1071,14 @@ export class WorldInstance {
       maxTamedPets: resolveMaxTamedPets(config.maxPlayers),
     });
     this.gameplay.serverMode = config.serverMode;
+    if (!options?.random) this.random = () => this.gameplay.random();
     this.gameplay.onPersistentStateChanged = () => { this.dirty = true; };
-    this.gameplay.onAcceptedBlockDrop = (itemId, count, sourceId) => this.resources.noteMine(itemId, count, sourceId);
+    this.gameplay.onAcceptedBlockDrop = (itemId, count, sourceId) => {
+      this.resources.noteMine(itemId, count, sourceId);
+    };
+    this.gameplay.onInventoryItemAccepted = (playerId, itemId, count, sourceId) => {
+      this.clan.noteQuestEvent({ eventId: sourceId, playerId, metric: 'resource_items_acquired', itemId, amount: count });
+    };
     this.gameplay.onProducedResource = (itemId, count) => this.resources.noteReward(itemId, count);
     this.gameplay.onCraftedResource = (commit) => this.resources.noteCraft(commit);
     this.gameplay.onCreativeResource = (previous, next) => this.resources.noteCreative(previous, next);
@@ -1014,7 +1087,9 @@ export class WorldInstance {
     };
     this.gameplay.listPlayers = () => {
       const players: ServerPlayer[] = [];
-      for (const player of this.players.values()) if (player.dimension !== 'nether') players.push(player);
+      for (const player of this.players.values()) {
+        if (player.connected && player.dimension !== 'nether') players.push(player);
+      }
       return players;
     };
     this.netherWorld = new VoxelWorld(config.worldSeed, 'nether');
@@ -1036,13 +1111,20 @@ export class WorldInstance {
     });
     this.netherGameplay.serverMode = config.serverMode;
     this.netherGameplay.onPersistentStateChanged = () => { this.dirty = true; };
-    this.netherGameplay.onAcceptedBlockDrop = (itemId, count, sourceId) => this.resources.noteMine(itemId, count, sourceId);
+    this.netherGameplay.onAcceptedBlockDrop = (itemId, count, sourceId) => {
+      this.resources.noteMine(itemId, count, sourceId);
+    };
+    this.netherGameplay.onInventoryItemAccepted = (playerId, itemId, count, sourceId) => {
+      this.clan.noteQuestEvent({ eventId: sourceId, playerId, metric: 'resource_items_acquired', itemId, amount: count });
+    };
     this.netherGameplay.onProducedResource = (itemId, count) => this.resources.noteReward(itemId, count);
     this.netherGameplay.onCraftedResource = (commit) => this.resources.noteCraft(commit);
     this.netherGameplay.onCreativeResource = (previous, next) => this.resources.noteCreative(previous, next);
     this.netherGameplay.listPlayers = () => {
       const players: ServerPlayer[] = [];
-      for (const player of this.players.values()) if (player.dimension === 'nether') players.push(player);
+      for (const player of this.players.values()) {
+        if (player.connected && player.dimension === 'nether') players.push(player);
+      }
       return players;
     };
     this.watchPortals(this.world);
@@ -1055,6 +1137,8 @@ export class WorldInstance {
     this.money = createGameplayEconomy(config, this.database, this.pluginStore, this.economy);
     this.auction = new AuctionService(this.pluginStore, this.money);
     this.clan = new ClanService(this.pluginStore, this.money);
+    this.clan.configureProgression({ pvpAllowed: pvpAllowed(config.serverMode) });
+    this.clanPlaytime = new ActivePlaytimeTracker();
     this.homes = new HomeService(this.pluginStore);
     this.friends = new FriendsService(this.pluginStore);
     this.directMessages = new DirectMessageService(this.pluginStore, (a, b) => this.friends.isFriend(a, b));
@@ -1195,6 +1279,7 @@ export class WorldInstance {
       void this.referral.reconcilePaid(playerId);
     });
     this.bindReferralActivity();
+    this.bindClanProgression();
     this.bindAnnouncementBoards();
     this.clan.setCreateCost((playerId) => (
       this.donation.effectiveRank(playerId) === 'default' ? CLAN_CREATE_COST : CLAN_DONATE_CREATE_COST
@@ -1394,37 +1479,21 @@ export class WorldInstance {
           const player = this.players.get(id);
           return player ? this.toDuelActor(player) : undefined;
         },
-        list: () => [...this.players.values()]
+        list: () => this.connectedPlayers()
           .filter((player) => player.connected)
           .map((player) => this.toDuelActor(player)),
       },
       runtime: this.createDuelRuntime(),
     });
     this.gameplay.blocksManualItemDrop = (playerId) => this.duels.blocksManualDrop(playerId);
-    this.gameplay.suppressIncomingDamage = (playerId) => this.duels.suppressesIncomingDamage(playerId);
-    this.gameplay.blocksPlayerStrike = (attackerId, victimId) => (
-      this.playerRules.blocksPvp(attackerId, victimId, Date.now())
-    );
-    this.gameplay.notePlayerStrike = (attackerId, victimId) => {
-      if (!this.players.has(attackerId) || !this.players.has(victimId)) return;
-      const until = this.playerRules.acceptPvp(attackerId, victimId, Date.now());
-      this.syncPvpTimer(attackerId, until);
-      this.syncPvpTimer(victimId, until);
-    };
-    this.gameplay.onDeathLoot = (player, ids) => {
-      this.duels.finalizeDeath(player.id, ids);
-      this.teleportHistory.recordDeath(player.id, {
-        worldId: this.worldId,
-        x: player.controller.position.x,
-        y: player.controller.position.y,
-        z: player.controller.position.z,
-      });
-    };
+    this.netherGameplay.blocksManualItemDrop = (playerId) => this.duels.blocksManualDrop(playerId);
+    this.bindCombatHooks(this.gameplay);
+    this.bindCombatHooks(this.netherGameplay);
     this.teleports.setExternalDeny((playerId, reason) => (
       reason === 'duel' ? undefined : this.duels.externalTeleportError(playerId)
     ));
     this.rtpSessions.setExternalDeny((playerId) => (
-      this.duels.externalTeleportError(playerId) ?? this.playerRules.teleportBlockReason(playerId, Date.now())
+      this.duels.externalTeleportError(playerId) ?? this.playerRules.teleportBlockReason(playerId, this.nowMs())
     ));
     this.events.on('playerDamage', (event) => {
       if (this.duels.shouldCancelPlayerDamage(event.playerId, event.attackerId, event.cause)) event.cancel();
@@ -1875,6 +1944,7 @@ export class WorldInstance {
     await this.acquireWorldLock();
     try {
       await this.database.start();
+      await this.autoclicker.load();
       await this.loadOrCreateWorld();
     } catch (error) {
       try {
@@ -2104,6 +2174,7 @@ export class WorldInstance {
     if (this.persistTimer) clearInterval(this.persistTimer);
     this.eventLoopDelay?.disable();
     this.eventLoopDelay = undefined;
+    this.autoclicker.beginShutdown();
     // A failed save must not skip these. The next process needs the directory,
     // and a configured pool must not stay open after shutdown.
     let failure: unknown;
@@ -2121,6 +2192,11 @@ export class WorldInstance {
     }
     try {
       await this.money.shutdown?.();
+    } catch (error) {
+      if (!failure) failure = error;
+    }
+    try {
+      await this.autoclicker.flush();
     } catch (error) {
       if (!failure) failure = error;
     }
@@ -2211,6 +2287,11 @@ export class WorldInstance {
 
   connectedPlayers(): ServerPlayer[] {
     return [...this.players.values()].filter((player) => player.connected);
+  }
+
+  /** Connected players plus connection-lost ghosts that stay visible in the world. */
+  visiblePlayers(): ServerPlayer[] {
+    return [...this.players.values()].filter((player) => player.connected || player.connectionLost);
   }
 
   private listTradeNearby(player: ServerPlayer): Array<{ playerId: string; name: string; distance: number }> {
@@ -3016,8 +3097,13 @@ export class WorldInstance {
               }
             }
             const connectionId = crypto.randomUUID();
+            const wasGhost = existing.connectionLost;
             existing.connected = true;
             existing.disconnectedAt = 0;
+            existing.connectionLost = false;
+            existing.afk = false;
+            existing.lastActivityAt = this.nowMs();
+            existing.rewardedToolOfferClockAt = this.nowMs();
             existing.sink = options.sink;
             existing.connectionId = connectionId;
             existing.joinCount += 1;
@@ -3036,8 +3122,10 @@ export class WorldInstance {
             );
             this.events.emit('playerJoin', { playerId: existing.id, name: existing.name, firstJoin: false });
             this.buyer.restoreOverflow(existing.id, existing.inventory);
-            if (!wasConnected) this.notifyFriendsOfPresence(existing, 'joined');
+            if (!wasConnected && !wasGhost) this.notifyFriendsOfPresence(existing, 'joined');
+            if (wasGhost) this.broadcastPresence(existing);
             this.ensureCosmeticPet(existing);
+            this.syncRewardedToolOffer(existing);
             return { player: existing, resumed: true, previousConnectionId, connectionId };
           },
         };
@@ -3072,6 +3160,7 @@ export class WorldInstance {
             this.buyer.restoreOverflow(restored.id, restored.inventory);
             this.notifyFriendsOfPresence(restored, 'joined');
             this.ensureCosmeticPet(restored);
+            this.syncRewardedToolOffer(restored);
             return { player: restored, resumed: true, connectionId };
           },
         };
@@ -3129,6 +3218,8 @@ export class WorldInstance {
         this.dirty = true;
         this.notifyFriendsOfPresence(player, 'joined');
         this.ensureCosmeticPet(player);
+        player.lastActivityAt = this.nowMs();
+        player.rewardedToolOfferClockAt = this.nowMs();
         return { player, resumed: false, connectionId };
       },
     };
@@ -3231,6 +3322,7 @@ export class WorldInstance {
       });
       return;
     }
+    if (source?.connectionId && source.connectionId !== player.connectionId) return;
     this.auction.expireDue();
     this.auction.noteViewSeq(player.id, message.viewSeq);
     const catalogAction = message.action === 'search'
@@ -3246,31 +3338,37 @@ export class WorldInstance {
     if (action === 'close') {
       this.auction.closeSession(player.id);
       this.menuReturn.delete(player.id);
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'search') {
       this.auction.setSearch(player.id, message.search ?? '');
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'page') {
       this.auction.setPage(player.id, message.page ?? session.page);
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'category') {
       this.auction.setCategory(player.id, message.category ?? 'all');
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'sort') {
       this.auction.setSort(player.id, message.sort ?? 'newest');
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'history_filter') {
       this.auction.setHistoryFilter(player.id, message.historyFilter ?? 'all');
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3280,11 +3378,13 @@ export class WorldInstance {
       else if (view === 'history') this.auction.openHistory(player.id);
       else if (view === 'sell') this.auction.openSell(player.id);
       else this.auction.openBrowse(player.id, session.search);
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
     if (action === 'refresh') {
       session.message = undefined;
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3298,8 +3398,12 @@ export class WorldInstance {
       }
       if (this.auction.session(player.id).screen === 'closed') {
         this.tryRestoreMenu(player);
-        if (this.menuSessions.has(player.id)) return;
+        if (this.menuSessions.has(player.id)) {
+          this.notePlayerActivity(player);
+          return;
+        }
       }
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3328,6 +3432,7 @@ export class WorldInstance {
         session.listingId = listing.listingId;
         session.screen = 'buy';
       }
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3372,7 +3477,17 @@ export class WorldInstance {
             kind: 'system',
           });
         }
+        this.notePlayerActivity(player);
         this.flushAuction(player);
+        if (bought.listing) {
+          const price = bought.listing.price;
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:buyer`, playerId: player.id, metric: 'completed_auction_transactions', amount: 1 });
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:buy`, playerId: player.id, metric: 'successful_auction_purchases', amount: 1 });
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:volb`, playerId: player.id, metric: 'auction_currency_volume', amount: price });
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:seller`, playerId: bought.listing.sellerPlayerId, metric: 'completed_auction_transactions', amount: 1 });
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:sale`, playerId: bought.listing.sellerPlayerId, metric: 'successful_auction_sales', amount: 1 });
+          this.clan.noteQuestEvent({ eventId: `ah:${listingId}:vols`, playerId: bought.listing.sellerPlayerId, metric: 'auction_currency_volume', amount: price });
+        }
       };
       if (isPromise(result)) {
         this.money.track?.(result.then(finishBuy, () => finishBuy({ ok: false, error: 'Экономика временно недоступна.' })));
@@ -3384,6 +3499,7 @@ export class WorldInstance {
     if (action === 'select_slot' && message.slot !== undefined) {
       const result = this.auction.selectSellSlot(player.id, player.inventory, message.slot);
       if (!result.ok) this.auction.session(player.id).message = result.error;
+      else this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3391,6 +3507,7 @@ export class WorldInstance {
       const current = session.slot !== undefined ? player.inventory.getSlot(session.slot) : undefined;
       const max = current?.count ?? session.expectedItem?.count ?? 1;
       session.amount = Math.max(1, Math.min(message.amount, max));
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3398,6 +3515,7 @@ export class WorldInstance {
       session.priceText = typeof message.price === 'string' || typeof message.price === 'number'
         ? String(message.price)
         : '';
+      this.notePlayerActivity(player);
       return;
     }
     if (action === 'create') {
@@ -3450,6 +3568,7 @@ export class WorldInstance {
       this.auction.session(player.id).message = result.ok
         ? 'Товар снят с продажи. Заберите его в списке лотов.'
         : result.error;
+      if (result.ok) this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3466,6 +3585,7 @@ export class WorldInstance {
         session.listingId = listingId;
         session.screen = 'relist';
         session.priceText = String(listing.price);
+        this.notePlayerActivity(player);
         this.flushAuction(player);
         return;
       }
@@ -3488,6 +3608,7 @@ export class WorldInstance {
       }
       this.auction.openMine(player.id);
       this.auction.session(player.id).message = 'Товар выставлен заново.';
+      this.notePlayerActivity(player);
       this.flushAuction(player);
       return;
     }
@@ -3554,6 +3675,7 @@ export class WorldInstance {
       this.noteAuction(player, failure);
       return;
     }
+    this.notePlayerActivity(player);
     present();
   }
 
@@ -3646,24 +3768,31 @@ export class WorldInstance {
     this.money.rememberName(player.id, player.name);
     const beforeIds = new Set(this.clan.playerClan(player.id)?.memberIds ?? []);
     const isClose = message.action === 'close';
+    const bannersBefore = JSON.stringify(this.clan.bannerSnapshot());
     const clanOutcome = this.clan.handleAction(player.id, message);
-    const finishClan = (): void => {
-    if (isClose) this.menuReturn.delete(player.id);
-    const afterIds = new Set(this.clan.playerClan(player.id)?.memberIds ?? []);
-    const notify = new Set<string>([...beforeIds, ...afterIds, player.id]);
-    const restoring = !isClose && this.clan.session(player.id).screen === 'closed' && this.menuReturn.has(player.id);
-    for (const playerId of notify) {
-      if (restoring && playerId === player.id) continue;
-      const other = this.players.get(playerId);
-      if (other?.connected) this.flushClan(other);
-    }
-    if (restoring) this.tryRestoreMenu(player);
+    const finishClan = (ok: boolean): void => {
+      if (ok) this.notePlayerActivity(player);
+      if (isClose) this.menuReturn.delete(player.id);
+      const afterIds = new Set(this.clan.playerClan(player.id)?.memberIds ?? []);
+      const notify = new Set<string>([...beforeIds, ...afterIds, player.id]);
+      const restoring = !isClose && this.clan.session(player.id).screen === 'closed' && this.menuReturn.has(player.id);
+      for (const playerId of notify) {
+        if (restoring && playerId === player.id) continue;
+        const other = this.players.get(playerId);
+        if (other?.connected) {
+          this.syncClanPlayAttribution(other);
+          this.flushClan(other);
+        }
+      }
+      if (restoring) this.tryRestoreMenu(player);
+      if (JSON.stringify(this.clan.bannerSnapshot()) !== bannersBefore) this.broadcastClanBanners();
     };
     if (isPromise(clanOutcome)) {
-      this.money.track?.(clanOutcome.then(finishClan, finishClan));
+      const work = clanOutcome.then((ok) => finishClan(ok === true), () => finishClan(false));
+      this.money.track?.(work);
       return;
     }
-    finishClan();
+    finishClan(clanOutcome === true);
   }
 
   private hasClanPermission(player: ServerPlayer, action: ClientClanActionMessage['action']): boolean {
@@ -3727,6 +3856,7 @@ export class WorldInstance {
     const canUse = this.hasBuyerPermission(player, 'buyer.use');
     if (canEdit) {
       this.buyer.openAdmin(player.id, buyer.id, player.inventory);
+      this.notePlayerActivity(player);
       this.flushBuyer(player);
       return;
     }
@@ -3741,6 +3871,7 @@ export class WorldInstance {
       return;
     }
     this.buyer.openTrade(player.id, buyer.id, player.inventory);
+    this.notePlayerActivity(player);
     this.flushBuyer(player);
   }
 
@@ -3777,6 +3908,7 @@ export class WorldInstance {
     const sold = message.action === 'sell' ? this.buyer.unsavedTradeSlot(player.id) : null;
     const result = this.buyer.handleAction(player.id, player.inventory, message, can);
     const finishBuyer = (done: Awaited<typeof result>): void => {
+    if (done.ok) this.notePlayerActivity(player);
     if (sold && done.ok !== false && !this.buyer.unsavedTradeSlot(player.id)) {
       this.resources.noteSink(sold.itemId, sold.count, 'buyer-sale', done.consumedSettlementId);
     }
@@ -3842,6 +3974,7 @@ export class WorldInstance {
     if (message.action === 'close') {
       this.menuSessions.delete(player.id);
       this.menuReturn.delete(player.id);
+      this.notePlayerActivity(player);
       this.sendTo(player, closedMenuMessage());
       return;
     }
@@ -3852,7 +3985,9 @@ export class WorldInstance {
       void this.handleReferralMenu(player, session, message);
       return;
     }
-    this.applyMenuOutcome(player, session, applyGameMenuAction(this.menuHost(), this.menuPlayer(player), session, message));
+    if (this.applyMenuOutcome(player, session, applyGameMenuAction(this.menuHost(), this.menuPlayer(player), session, message))) {
+      this.notePlayerActivity(player);
+    }
   }
 
   handleTradeAction(player: ServerPlayer, message: ClientTradeActionMessage): void {
@@ -3860,12 +3995,15 @@ export class WorldInstance {
     if (message.action === 'click_slot') {
       if (!message.tradeId || !message.button) return;
       const result = this.trade.clickSlot(player.id, message.tradeId, message.slot, message.tradeSlot, message.button);
-      if (result.ok) this.flushTradeResult(result);
-      else this.flushTrade(player, { message: result.error });
+      if (result.ok) {
+        this.notePlayerActivity(player);
+        this.flushTradeResult(result);
+      } else this.flushTrade(player, { message: result.error });
       return;
     }
     if (message.action === 'close' || message.action === 'cancel') {
       const result = this.trade.cancel(player.id);
+      if (result.ok) this.notePlayerActivity(player);
       this.flushTradeResult(result);
       return;
     }
@@ -3887,6 +4025,7 @@ export class WorldInstance {
             ? this.trade.ready(player.id)
             : this.trade.accept(player.id, message.clientRequestId);
     const finishTrade = (done: Awaited<typeof result>): void => {
+      if (done.ok) this.notePlayerActivity(player);
       if (!done.ok && !done.affected?.length) this.flushTrade(player, { message: done.error });
       else this.flushTradeResult(done, done.ok ? undefined : done.error);
     };
@@ -3947,15 +4086,15 @@ export class WorldInstance {
     player: ServerPlayer,
     session: GameMenuSession,
     outcome: ReturnType<typeof applyGameMenuAction>,
-  ): void {
+  ): boolean {
     if (outcome.kind === 'flush') {
       this.flushMenu(player);
-      return;
+      return !session.message;
     }
     if (outcome.kind === 'close') {
       this.menuSessions.delete(player.id);
       this.sendTo(player, closedMenuMessage());
-      return;
+      return true;
     }
     if (outcome.kind === 'spawn') {
       const spawn = this.worldView.spawn();
@@ -3970,18 +4109,18 @@ export class WorldInstance {
       if (!result.ok) {
         session.message = result.error ?? 'Teleport failed.';
         this.flushMenu(player);
-        return;
+        return false;
       }
       this.menuSessions.delete(player.id);
       this.sendTo(player, closedMenuMessage());
-      return;
+      return true;
     }
     if (outcome.kind === 'home-teleport') {
       const dest = this.homes.get(player.id, outcome.name);
       if (!dest) {
         session.message = HOME_MISSING_ERROR;
         this.flushMenu(player);
-        return;
+        return false;
       }
       const result = this.teleports.schedule(player.id, {
         x: dest.x, y: dest.y, z: dest.z, yaw: dest.yaw, pitch: dest.pitch,
@@ -3995,18 +4134,18 @@ export class WorldInstance {
       if (!result.ok) {
         session.message = result.error ?? 'Teleport failed.';
         this.flushMenu(player);
-        return;
+        return false;
       }
       this.menuSessions.delete(player.id);
       this.sendTo(player, closedMenuMessage());
-      return;
+      return true;
     }
     if (outcome.kind === 'friend-teleport') {
       const target = this.players.get(outcome.playerId);
       if (!target?.connected) {
         session.message = 'Игрок не в сети.';
         this.flushMenu(player);
-        return;
+        return false;
       }
       const result = this.teleports.schedule(player.id, {
         x: target.controller.position.x,
@@ -4019,11 +4158,11 @@ export class WorldInstance {
       if (!result.ok) {
         session.message = result.error ?? 'Teleport failed.';
         this.flushMenu(player);
-        return;
+        return false;
       }
       this.menuSessions.delete(player.id);
       this.sendTo(player, closedMenuMessage());
-      return;
+      return true;
     }
     if (outcome.kind === 'open-friend-chat') {
       if (!this.friends.isFriend(player.id, outcome.friendId)) {
@@ -4031,14 +4170,14 @@ export class WorldInstance {
         session.activeFriendId = undefined;
         session.message = DIRECT_MESSAGE_NOT_FRIEND_ERROR;
         this.flushMenu(player);
-        return;
+        return false;
       }
       session.screen = 'friend-chat';
       session.activeFriendId = outcome.friendId;
       this.directMessages.markReadThroughLatest(player.id, outcome.friendId);
       this.flushMenu(player);
       this.sendFriendHistory(player, outcome.friendId);
-      return;
+      return true;
     }
     if (outcome.kind === 'open-clan') {
       this.clan.markOpenedFromMenu(player.id, outcome.view);
@@ -4049,27 +4188,27 @@ export class WorldInstance {
         clanSession.menuEntry = undefined;
         session.message = result && 'error' in result ? (result.error ?? 'Не удалось открыть клан.') : 'Не удалось открыть клан.';
         this.flushMenu(player);
-        return;
+        return false;
       }
       this.menuReturn.set(player.id, 'clans');
       this.menuSessions.delete(player.id);
-      return;
+      return true;
     }
     if (outcome.kind === 'open-auction') {
       this.menuReturn.set(player.id, 'auction');
       this.menuSessions.delete(player.id);
       this.auction.markOpenedFromMenu(player.id);
       this.openAuction(player.id, outcome.view);
-      return;
+      return true;
     }
     if (outcome.kind === 'trade-session') {
       this.menuSessions.delete(player.id);
       this.flushActiveTrades(outcome.affected);
-      return;
+      return true;
     }
     if (outcome.kind === 'refresh-players') {
       this.flushMenuPlayers([...new Set([player.id, ...outcome.affected])]);
-      return;
+      return true;
     }
     if (outcome.kind === 'donate-command') {
       session.screen = outcome.screen;
@@ -4078,13 +4217,14 @@ export class WorldInstance {
       if (result.ok && outcome.closeOnSuccess) {
         this.menuSessions.delete(player.id);
         this.sendTo(player, closedMenuMessage());
-        return;
+        return true;
       }
       this.flushMenu(player);
-      return;
+      return result.ok;
     }
     this.flushMenuPlayers(outcome.affected);
     this.flushActiveTrades(outcome.affected);
+    return true;
   }
 
   private tryRestoreMenu(player: ServerPlayer): void {
@@ -4152,6 +4292,12 @@ export class WorldInstance {
   }
 
   private flushTradeResult(result: { affected?: readonly string[]; closed?: boolean }, error?: string): void {
+    if (result.closed && (result.affected?.length ?? 0) >= 2) {
+      const stamp = result.affected!.slice().sort().join(':');
+      for (const id of result.affected ?? []) {
+        this.clan.noteQuestEvent({ eventId: `trade:${stamp}:${id}`, playerId: id, metric: 'completed_player_trades', amount: 1 });
+      }
+    }
     for (const id of result.affected ?? []) {
       const other = this.players.get(id);
       if (!other?.connected) continue;
@@ -4406,7 +4552,7 @@ export class WorldInstance {
     if (!player.connected) return;
     if (source && source.connectionId !== player.connectionId) return;
     if (message.action === 'history') {
-      this.sendFriendHistory(player, message.friendId, message.beforeSeq);
+      if (this.sendFriendHistory(player, message.friendId, message.beforeSeq)) this.notePlayerActivity(player);
       return;
     }
     const text = message.text ?? '';
@@ -4449,6 +4595,7 @@ export class WorldInstance {
       });
       return;
     }
+    this.notePlayerActivity(player);
     this.sendTo(player, {
       type: 'direct_message',
       event: 'append',
@@ -4470,7 +4617,7 @@ export class WorldInstance {
     this.flushFriendMenuBadge(recipient);
   }
 
-  private sendFriendHistory(player: ServerPlayer, friendId: string, beforeSeq?: number): void {
+  private sendFriendHistory(player: ServerPlayer, friendId: string, beforeSeq?: number): boolean {
     const page = this.directMessages.history(player.id, friendId, beforeSeq);
     if (!page.ok) {
       this.sendTo(player, {
@@ -4479,7 +4626,7 @@ export class WorldInstance {
         friendId,
         error: page.error,
       });
-      return;
+      return false;
     }
     this.sendTo(player, {
       type: 'direct_message',
@@ -4488,6 +4635,7 @@ export class WorldInstance {
       messages: page.messages,
       hasMore: page.hasMore,
     });
+    return true;
   }
 
   private isViewingFriendChat(playerId: string, friendId: string): boolean {
@@ -4510,21 +4658,35 @@ export class WorldInstance {
     if (player?.connected && this.menuSessions.has(playerId)) this.flushMenu(player);
   }
 
-  disconnect(playerId: string, persist = true, connectionId?: string): void {
+  disconnect(
+    playerId: string,
+    persist = true,
+    connectionId?: string,
+    reason: DisconnectReason = 'connection_lost',
+  ): void {
     const player = this.players.get(playerId);
     if (!player || !player.connected) return;
     if (connectionId && player.connectionId !== connectionId) {
       netDebug('disconnect ignored', `stale conn ${connectionId.slice(0, 8)} live=${player.connectionId.slice(0, 8)}`);
       return;
     }
+    const combatTagged = this.playerRules.pvpUntil(player.id, this.nowMs()) > 0;
+    const combatLogout = reason !== 'shutdown' && reason !== 'replaced' && combatTagged && pvpAllowed(this.config.serverMode);
+    if (combatLogout && this.config.serverMode === 'anarchy') {
+      this.applyCombatLogoutDeath(player);
+    }
+    const ghost = reason === 'connection_lost' && !combatLogout;
+    this.autoclicker.disconnect(player.id, player.connectionId);
     player.connected = false;
+    player.connectionLost = ghost;
     this.noteReconnectReservation(player.id);
     this.removeCosmeticPetRuntime(player.id);
     this.clearPlayerEmote(player);
     this.gp(player).forceReleaseVehicle(player, false);
     player.restingBed = undefined;
     this.gp(player).whMarks.clearPlayer(player.id);
-    player.disconnectedAt = Date.now();
+    player.disconnectedAt = this.nowMs();
+    player.rewardedToolOfferClockAt = this.nowMs();
     player.sink = null;
     player.activeSocketCount = 0;
     this.auction.closeSession(player.id);
@@ -4548,9 +4710,13 @@ export class WorldInstance {
     this.duels.onPlayerQuit(player.id);
     this.closeInvseeInvolving(player.id);
     this.events.emit('playerQuit', { playerId: player.id, name: player.name });
-    this.broadcast({ type: 'player_left', playerId: player.id }, playerId);
+    if (ghost) {
+      this.broadcastPresence(player);
+    } else {
+      this.broadcast({ type: 'player_left', playerId: player.id }, playerId);
+      this.notifyFriendsOfPresence(player, 'left');
+    }
     this.broadcast({ type: 'status', online: this.onlineCount(), maxPlayers: this.config.maxPlayers });
-    this.notifyFriendsOfPresence(player, 'left');
     this.settleEnchantingInput(player);
     if (persist) {
       this.storedPlayers[player.id] = this.durablePlayerRecord(player);
@@ -4563,6 +4729,7 @@ export class WorldInstance {
     input: ClientInputMessage,
     source?: { readonly connectionId: string },
   ): boolean {
+    if (!player.connected) return false;
     if (source && source.connectionId !== player.connectionId) {
       netDebug(
         'player input',
@@ -4635,6 +4802,25 @@ export class WorldInstance {
       }
     }
     player.lastInput = input;
+    if (inputShowsActivity({
+      forward: 0,
+      right: 0,
+      jump: false,
+      sneak: false,
+      sprint: false,
+      descend: false,
+      flySprint: false,
+      mining: false,
+      use: false,
+      selectedSlot: player.selectedSlot,
+      vehicleForward: 0,
+      yaw: player.lastLookYaw,
+      pitch: player.lastLookPitch,
+    }, input)) {
+      this.notePlayerActivity(player);
+    }
+    player.lastLookYaw = input.yaw;
+    player.lastLookPitch = input.pitch;
     return true;
   }
 
@@ -4685,6 +4871,7 @@ export class WorldInstance {
       mutated: result.ok,
     });
     if (result.ok) {
+      this.notePlayerActivity(player);
       this.dirty = true;
       this.flushBlockChanges();
       for (const viewer of this.connectedPlayers()) {
@@ -4737,6 +4924,7 @@ export class WorldInstance {
   ): { ok: true } | { ok: false; reason: string } {
     const result = this.gp(player).placeBlock(player, x, y, z, requestedBlock, intent, commandSeq);
     if (result.ok) {
+      this.notePlayerActivity(player);
       this.dirty = true;
       this.flushBlockChanges();
       this.flushPlayerInventory(player);
@@ -4760,6 +4948,7 @@ export class WorldInstance {
       return { ok: false, reason: 'duplicate' };
     }
     const result = this.gp(player).beginMining(player, intent, commandSeq);
+    if (result.ok) this.notePlayerActivity(player);
     this.noteBreakAttempt(
       player, intent.targetX, intent.targetY, intent.targetZ, commandSeq,
       'beginMining', result, before, { mutated: false },
@@ -4830,7 +5019,11 @@ export class WorldInstance {
       pending = { ...base, validatedRenderTick: action.renderTick, receiveRewindTicks: rewind };
     }
     const pose = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
-    if (pose) return { status: 'resolved', result: this.resolveSequencedBowRelease(player, pending, pose) };
+    if (pose) {
+      const result = this.resolveSequencedBowRelease(player, pending, pose);
+      if (result.ok) this.notePlayerActivity(player);
+      return { status: 'resolved', result };
+    }
     const boundary = this.commandBoundaryState(player, action.commandSeq);
     if (boundary === 'overload') {
       return { status: 'resolved', result: this.bowFailure(pending, 'stale', 'command_overload') };
@@ -4874,7 +5067,7 @@ export class WorldInstance {
       },
       action.yaw,
       action.pitch,
-      [...this.players.values()],
+      this.connectedPlayers(),
       pending.validatedRenderTick,
       pendingTicks,
       pose.bowRelease === undefined && pending.receivedBowState !== undefined,
@@ -5037,7 +5230,7 @@ export class WorldInstance {
       return;
     }
     if (player.window.kind === 'invsee' || player.window.kind === 'invsee-op') {
-      this.applyInvseeAction(player, action);
+      if (this.applyInvseeAction(player, action)) this.notePlayerActivity(player);
       return;
     }
     const portalBefore = this.slotSignature(player.portalChest.slots);
@@ -5045,7 +5238,8 @@ export class WorldInstance {
     const furnace = this.openFurnace(player);
     const chestBefore = chest ? this.slotSignature(chest.slots) : '';
     const furnaceBefore = furnace ? this.slotSignature(furnace.slots) : '';
-    this.gp(player).applyInventory(player, action);
+    const applied = this.gp(player).applyInventory(player, action);
+    if (applied.ok) this.notePlayerActivity(player);
     if (this.slotSignature(player.portalChest.slots) !== portalBefore) player.portalChestRevision += 1;
     const window = player.window;
     if (chest && window.x !== undefined && window.y !== undefined && window.z !== undefined
@@ -5252,34 +5446,34 @@ export class WorldInstance {
     }
   }
 
-  private applyInvseeAction(player: ServerPlayer, action: ClientInventoryActionMessage): void {
+  private applyInvseeAction(player: ServerPlayer, action: ClientInventoryActionMessage): boolean {
     const targetId = player.window.viewPlayerId;
     const target = targetId ? this.players.get(targetId) : undefined;
     if (!target?.connected) {
       player.window = { kind: 'inventory' };
       this.flushPlayerInventory(player, true);
-      return;
+      return false;
     }
     const editing = player.window.kind === 'invsee-op';
     if (!editing || action.action === 'close' || action.action === 'select') {
       if (!editing && action.action !== 'close' && action.action !== 'select') {
         this.flushPlayerInventory(player, true);
-        return;
+        return false;
       }
-      this.gp(player).applyInventory(player, action);
+      const applied = this.gp(player).applyInventory(player, action);
       if (action.action === 'close') player.window = { kind: 'inventory' };
       this.flushPlayerInventory(player, true);
-      return;
+      return applied.ok;
     }
     if (!this.isOperator(player)) {
       player.window = { kind: 'inventory' };
       this.flushPlayerInventory(player, true);
-      return;
+      return false;
     }
     if (this.inventoryEditLocks.has(target.id) || this.inventoryEditLocks.has(player.id)) {
       this.flushPlayerInventory(player, true);
       this.flushPlayerInventory(target, true);
-      return;
+      return false;
     }
     this.inventoryEditLocks.add(target.id);
     this.inventoryEditLocks.add(player.id);
@@ -5288,6 +5482,7 @@ export class WorldInstance {
     const craftBackup = player.craftSlots.map((stack) => cloneStack(stack));
     const targetBackup = target.inventory.serialize();
     const chest = { slots: readInvseeSlots(target.inventory) };
+    let applied = false;
     try {
       const state = {
         inventory: player.inventory,
@@ -5308,6 +5503,7 @@ export class WorldInstance {
         writeInvseeSlots(target.inventory, chest.slots);
         for (const dropped of result.dropped) this.gp(player).dropFromPlayer(player, dropped);
         serverLog(`invseeop ${player.name} ${action.action} ${target.name}`);
+        applied = true;
       }
     } catch (error) {
       player.inventory.restore(viewerBackup);
@@ -5325,11 +5521,12 @@ export class WorldInstance {
     this.dirty = true;
     this.flushPlayerInventory(player, true);
     this.flushPlayerInventory(target, true);
+    return applied;
   }
 
   attack(player: ServerPlayer): void {
     if (this.duels.blocksCombatIntent(player.id, 'melee')) return;
-    this.gp(player).attack(player, [...this.players.values()]);
+    this.gp(player).attack(player, this.connectedPlayers());
     this.flushBlockChanges();
     this.flushPlayerInventory(player);
   }
@@ -5343,6 +5540,7 @@ export class WorldInstance {
     player: ServerPlayer,
     action: AttackAction,
   ): { status: 'pending' } | { status: 'resolved'; result: ActionResult } {
+    const receivedAtMonotonicMs = performance.now();
     if (this.duels.blocksCombatIntent(player.id, 'melee')) {
       return { status: 'resolved', result: { ok: false, actionSeq: action.actionSeq, kind: 'attack', reason: 'duel' } };
     }
@@ -5390,8 +5588,13 @@ export class WorldInstance {
     }
     const pending = this.capturePendingMeleeAttack(player, action);
     if ('ok' in pending) return { status: 'resolved', result: pending };
+    this.noteAutoclickerPvpAttempt(player, action, pending, receivedAtMonotonicMs);
     const pose = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
-    if (pose) return { status: 'resolved', result: this.resolveSequencedAttack(player, pending, pose) };
+    if (pose) {
+      const result = this.resolveSequencedAttack(player, pending, pose);
+      if (result.ok) this.notePlayerActivity(player);
+      return { status: 'resolved', result };
+    }
     if (player.commandQueue.wasOverloadSkipped(action.commandSeq)) {
       return {
         status: 'resolved',
@@ -5430,6 +5633,44 @@ export class WorldInstance {
         combat: this.combatStatus(pending, 'stale', 'command_boundary_missing'),
       },
     };
+  }
+
+  /**
+   * Observe-only PvP click telemetry. Records a confirmed player target once
+   * per actionSeq, before hit resolution. Never changes combat outcomes.
+   */
+  private noteAutoclickerPvpAttempt(
+    player: ServerPlayer,
+    action: AttackAction,
+    pending: PendingMeleeAttack,
+    receivedAtMonotonicMs: number,
+  ): void {
+    if (!pvpAllowed(this.config.serverMode)) return;
+    if (!player.connected || player.survival.dead || player.gamemode === 'spectator') return;
+    if (pending.target?.kind !== 'player') return;
+    this.autoclicker.record({
+      playerId: player.id,
+      playerName: player.name,
+      serverMode: this.config.serverMode,
+      worldId: this.config.worldId,
+      connectionId: player.connectionId,
+      actionSeq: action.actionSeq,
+      commandSeq: action.commandSeq,
+      selectedSlot: action.selectedSlot,
+      ...(pending.heldItemId ? { heldItemId: pending.heldItemId } : {}),
+      ...(action.clientClickAtMs !== undefined ? { clientClickAtMs: action.clientClickAtMs } : {}),
+      receivedAtMonotonicMs,
+      receivedServerTick: pending.receivedServerTick,
+      targetId: pending.target.playerId,
+    });
+  }
+
+  adminAutoclickerIncidents() {
+    return this.autoclicker.listIncidents();
+  }
+
+  adminAutoclickerIncident(caseId: string) {
+    return this.autoclicker.getIncident(caseId);
   }
 
   /** Validate and freeze the server-owned target pose at packet receive time. */
@@ -5675,7 +5916,7 @@ export class WorldInstance {
           combat: this.combatStatus(pending, 'stale', staleReason ?? 'target_disconnected'),
         };
       }
-      const combat = this.gp(player).attack(player, [...this.players.values()], {
+      const combat = this.gp(player).attack(player, this.connectedPlayers(), {
         attackerPose,
         presentedEye: action.eyeAlpha !== undefined,
         clickLook: clickLookFromAction(action, attackerPose),
@@ -5707,7 +5948,7 @@ export class WorldInstance {
           combat: this.combatStatus(pending, 'stale', 'target_mob_unavailable'),
         };
       }
-      const combat = this.gp(player).attack(player, [...this.players.values()], {
+      const combat = this.gp(player).attack(player, this.connectedPlayers(), {
         attackerPose,
         presentedEye: action.eyeAlpha !== undefined,
         clickLook: clickLookFromAction(action, attackerPose),
@@ -5729,7 +5970,7 @@ export class WorldInstance {
         combat: { ...combat, ...this.combatTiming(pending) },
       };
     }
-    const combat = this.gp(player).attack(player, [...this.players.values()], {
+    const combat = this.gp(player).attack(player, this.connectedPlayers(), {
       attackerPose,
       clickLook: clickLookFromAction(action, attackerPose),
       itemSlot: slot.value,
@@ -6038,6 +6279,7 @@ export class WorldInstance {
       slot.value,
       slot.boundaryCommandConfirmsUse,
     );
+    if (result.ok) this.notePlayerActivity(player);
     if (!result.ok && result.reason === 'nether-bed') {
       this.sendPlayerNotice(player, NETHER_BED_MESSAGE, 'error');
     }
@@ -6082,6 +6324,7 @@ export class WorldInstance {
     player.inventoryDirty = true;
     this.dirty = true;
     this.flushPlayerInventory(player);
+    this.notePlayerActivity(player);
   }
 
   updateSign(player: ServerPlayer, message: ClientSignUpdateMessage): void {
@@ -6098,6 +6341,7 @@ export class WorldInstance {
     const use = this.events.createPlayerInteract(player.id, x, y, z, BlockId.OakSign);
     this.events.emit('playerInteract', use);
     if (use.cancelled || !this.worldFor(player).setSignText(x, y, z, lines)) return;
+    this.notePlayerActivity(player);
     this.dirty = true;
     const key = chunkKey(floorDiv(x, 16), floorDiv(z, 16));
     for (const viewer of this.connectedPlayers()) if (viewer.knownChunks.has(key)) {
@@ -6107,14 +6351,24 @@ export class WorldInstance {
   }
 
   pickup(player: ServerPlayer): void {
-    this.gp(player).collectFor(player);
+    if (!player.connected || player.survival.dead) return;
+    const accepted = this.gp(player).collectFor(player);
+    if (accepted > 0) this.notePlayerActivity(player);
     this.flushPlayerInventory(player);
   }
 
   vehicleInput(player: ServerPlayer, message: ClientVehicleInputMessage): void {
-    if (message.action === 'exit') this.gp(player).exitVehicle(player);
-    else if (message.action === 'enter' && message.entityId) {
-      if (this.gp(player).enterVehicle(player, message.entityId)) return;
+    if (message.action === 'exit') {
+      if (!player.ridingCartId) return;
+      this.gp(player).exitVehicle(player);
+      if (!player.ridingCartId) this.notePlayerActivity(player);
+      return;
+    }
+    if (message.action === 'enter' && message.entityId) {
+      if (this.gp(player).enterVehicle(player, message.entityId)) {
+        this.notePlayerActivity(player);
+        return;
+      }
       const reason = this.gp(player).consumeVehicleEnterReject();
       const text = reason === 'already_riding'
         ? 'Сначала выйдите из текущей вагонетки.'
@@ -6130,8 +6384,11 @@ export class WorldInstance {
           kind: 'system',
         });
       }
+      return;
     } else if (message.action === 'steer' && message.forward !== undefined) {
+      if (!player.ridingCartId) return;
       player.vehicleForward = Math.max(-1, Math.min(1, message.forward));
+      this.notePlayerActivity(player);
     }
   }
 
@@ -6149,6 +6406,7 @@ export class WorldInstance {
       this.sendHologramPermissionDenied(player);
       return;
     }
+    this.notePlayerActivity(player);
     this.sendTo(player, { type: 'hologram_editor', hologram: toNetworkHologram(hologram) });
   }
 
@@ -6181,6 +6439,7 @@ export class WorldInstance {
       this.sendHologramPermissionDenied(player);
       return;
     }
+    this.notePlayerActivity(player);
     this.holograms.updateAppearance(message.name, message, {
       playerYaw: player.controller.yaw,
       nowMs: Date.now(),
@@ -6207,6 +6466,7 @@ export class WorldInstance {
     }
     const eye = player.controller.eyePosition();
     if (!playerCanReachBuyer(eye, owner, PLAYER_NET_REACH)) return;
+    this.notePlayerActivity(player);
     this.holograms.updateAppearance(owner.hologramName, message, {
       playerYaw: player.controller.yaw,
       nowMs: Date.now(),
@@ -6317,6 +6577,7 @@ export class WorldInstance {
         ...(clientRequestId ? { clientRequestId } : {}),
       });
       const publish = (result: { ok: boolean; lines: readonly string[] } | undefined): void => {
+        if (result?.ok) this.notePlayerActivity(player);
         this.events.emit('playerCommandExecuted', {
           playerId: player.id,
           command: text,
@@ -6364,6 +6625,7 @@ export class WorldInstance {
     const censored = censorChatText(trimmed);
     this.playerRules.acceptChat(player.id, now);
     this.deliverPlayerChat(player, censored, channel, recipients);
+    this.notePlayerActivity(player);
   }
 
   /** Yellow for rate-limit and PvP teleport notices. Other server lines keep their kind. */
@@ -6685,8 +6947,8 @@ export class WorldInstance {
       player.bowReleaseBoundaryThisTick = undefined;
     }
     if (this.debugTickOrder) this.kernelTrace.length = 0;
-    const overworldPlayers = [...this.players.values()].filter((player) => player.dimension !== 'nether');
-    const netherPlayers = [...this.players.values()].filter((player) => player.dimension === 'nether');
+    const overworldPlayers = this.connectedPlayers().filter((player) => player.dimension !== 'nether');
+    const netherPlayers = this.connectedPlayers().filter((player) => player.dimension === 'nether');
     const metrics = this.gameplay.tick(overworldPlayers, dt, {
       tickPlayers: () => this.tickConnectedPlayers(dt, overworldPlayers),
       trace: this.debugTickOrder ? this.kernelTrace : undefined,
@@ -6730,6 +6992,7 @@ export class WorldInstance {
     }
     this.lastTickMetrics = metrics;
     this.sampleReferralActivity();
+    this.sampleClanPlaytime();
     this.finishRtpSearches();
     this.teleports.tick(dt * 1000);
     if (this.tickNumber % 20 === 0) this.refreshOpenDonateMenus();
@@ -6807,7 +7070,7 @@ export class WorldInstance {
           inputPackets: this.maxInputPacketsThisLoop(),
         };
     for (const dimension of ['overworld', 'nether'] as const) {
-      const group = this.connectedPlayers().filter((player) => player.dimension === dimension);
+      const group = this.visiblePlayers().filter((player) => player.dimension === dimension);
       if (group.length === 0) continue;
       replicatePlayers(group, {
         type: 'player_state',
@@ -6919,6 +7182,8 @@ export class WorldInstance {
         + `snapSent=${this.lastMeasuredSnapSent.toFixed(1)}${kernel}`,
       );
     }
+    this.sweepAfk();
+    this.sweepRewardedToolOffers();
     this.sweepDisconnected();
   }
 
@@ -7137,7 +7402,8 @@ export class WorldInstance {
           flySprint: movement.flySprint,
         }),
       }, dt, (amount, cause) => {
-        if (player.gamemode !== 'survival') return;
+        if (player.gamemode !== 'survival' || player.connectionLost) return;
+        if (this.duels.suppressesIncomingDamage(player.id)) return;
         const event = this.events.createPlayerDamage(player.id, amount, cause);
         this.events.emit('playerDamage', event);
         if (event.cancelled) return;
@@ -7164,7 +7430,7 @@ export class WorldInstance {
           inFire: player.controller.inFire,
           sprinting: player.controller.sprinting,
           swimming: player.controller.inWater,
-          preventDamage: this.duels.suppressesIncomingDamage(player.id),
+          preventDamage: this.duels.suppressesIncomingDamage(player.id) || player.connectionLost,
         });
         this.flushHealthIfDeadThenRespawn(player);
       }
@@ -7299,7 +7565,9 @@ export class WorldInstance {
         }
         const pose = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
         if (pose) {
-          this.sendBowActionResult(player, action, this.resolveSequencedBowRelease(player, pending, pose));
+          const result = this.resolveSequencedBowRelease(player, pending, pose);
+          if (result.ok) this.notePlayerActivity(player);
+          this.sendBowActionResult(player, action, result);
           continue;
         }
         const boundary = this.commandBoundaryState(player, action.commandSeq);
@@ -7407,7 +7675,9 @@ export class WorldInstance {
         }
         const pose = combatPoseForCommand(player.combatPoseHistory, action.commandSeq);
         if (pose) {
-          this.sendAttackActionResult(player, action, this.resolveSequencedAttack(player, pending, pose));
+          const result = this.resolveSequencedAttack(player, pending, pose);
+          if (result.ok) this.notePlayerActivity(player);
+          this.sendAttackActionResult(player, action, result);
           continue;
         }
         if (player.commandQueue.wasOverloadSkipped(action.commandSeq)) {
@@ -7443,10 +7713,15 @@ export class WorldInstance {
   }
 
   private sweepDisconnected(): void {
-    const now = Date.now();
+    const now = this.nowMs();
     for (const player of [...this.players.values()]) {
       if (player.connected) continue;
-      if (now - player.disconnectedAt < 5 * 60_000) continue;
+      if (now - player.disconnectedAt < DISCONNECT_GRACE_MS) continue;
+      if (player.connectionLost) {
+        player.connectionLost = false;
+        this.broadcast({ type: 'player_left', playerId: player.id }, player.id);
+        this.notifyFriendsOfPresence(player, 'left');
+      }
       this.tokens.delete(player.sessionToken);
       this.settleEnchantingInput(player);
       this.storedPlayers[player.id] = this.durablePlayerRecord(player);
@@ -7687,6 +7962,18 @@ export class WorldInstance {
       type: 'holograms',
       holograms: this.hologramsForDimension(player.dimension),
     });
+    this.sendClanBanners(player);
+  }
+
+  private sendClanBanners(player: ServerPlayer): void {
+    this.sendTo(player, {
+      type: 'clan_banners',
+      banners: this.clan.bannerSnapshot().filter((banner) => (banner.dimension ?? 'overworld') === player.dimension),
+    });
+  }
+
+  broadcastClanBanners(): void {
+    for (const player of this.connectedPlayers()) this.sendClanBanners(player);
   }
 
   private broadcastDimension(dimension: DimensionId, message: Parameters<WorldInstance['sendTo']>[1], exceptId?: string): void {
@@ -7723,7 +8010,7 @@ export class WorldInstance {
   }
 
   private tickPortalChannels(): void {
-    const now = Date.now();
+    const now = this.nowMs();
     for (const player of this.connectedPlayers()) {
       const inside = !player.survival.dead
         && player.dimension === 'overworld'
@@ -7733,21 +8020,35 @@ export class WorldInstance {
       player.portalChannelStartedAt = step.startedAt;
       player.portalCountdown = step.seconds;
       if (!step.commit) continue;
+      const blocked = this.playerRules.teleportBlockReason(player.id, now)
+        ?? this.duels.externalTeleportError(player.id);
+      if (blocked) {
+        player.portalChannelStartedAt = undefined;
+        player.portalCountdown = null;
+        this.sendPlayerNotice(player, blocked, 'error');
+        continue;
+      }
       const position = player.controller.position;
       const safe = findSafeTeleport(this.netherWorld, position.x, position.y, position.z, 10);
       if (!safe) {
         this.sendPlayerNotice(player, NETHER_UNSAFE_MESSAGE, 'error');
         continue;
       }
-      this.enterDimension(player, 'nether', safe.x, safe.y, safe.z, {
-        yaw: player.controller.yaw,
-        pitch: player.controller.pitch,
-      });
+      const moved = this.teleports.now(player.id, {
+        x: safe.x,
+        y: safe.y,
+        z: safe.z,
+        dimension: 'nether',
+      }, 'portal', { silent: true });
+      if (!moved.ok) {
+        this.sendPlayerNotice(player, moved.error ?? TELEPORT_PVP_MESSAGE, 'error');
+      }
     }
   }
 
   respawn(player: ServerPlayer): boolean {
     if (!player.survival.dead) return false;
+    this.notePlayerActivity(player);
     this.gp(player).respawnIfDead(player);
     player.restingBed = undefined;
     this.clearPlayerEmote(player);
@@ -7765,10 +8066,13 @@ export class WorldInstance {
   setPlayerEmote(player: ServerPlayer, message: ClientEmoteMessage): void {
     if (!player.connected) return;
     if (message.action === 'stop') {
+      if (!player.emoteId) return;
       this.clearPlayerEmote(player);
+      this.notePlayerActivity(player);
       return;
     }
     if (player.survival.dead || player.emoteId || !message.id) return;
+    this.notePlayerActivity(player);
     player.emoteId = message.id;
     player.emoteSeq += 1;
     player.emoteTicksRemaining = emoteDurationTicks(message.id);
@@ -8242,7 +8546,7 @@ export class WorldInstance {
       armor: getArmorPoints(player.inventory),
       fire: player.survival.isOnFire,
       dead: player.survival.dead,
-      pvpUntil: this.playerRules.pvpUntil(player.id, Date.now()),
+      pvpUntil: this.playerRules.pvpUntil(player.id, this.nowMs()),
       hurtSeq: player.survival.hurtSeq,
     };
     const signature = JSON.stringify(health);
@@ -8461,7 +8765,11 @@ export class WorldInstance {
       }),
       dimension: () => player.dimension,
       snapshot: () => player.snapshot(),
-      teleport: (x: number, y: number, z: number) => this.hardRelocatePlayer(player, x, y, z),
+      teleport: (x: number, y: number, z: number) => {
+        const blocked = this.playerRules.teleportBlockReason(player.id, this.nowMs());
+        if (blocked) return false;
+        return this.hardRelocatePlayer(player, x, y, z);
+      },
       sendMessage: (text: string, kind: 'system' | 'command' | 'error' = 'system') => {
         instance.sendTo(player, {
           type: 'chat',
@@ -8620,6 +8928,20 @@ export class WorldInstance {
         player.settlementReceipts.add(receipt);
       }
     }
+    for (const receipt of loadRewardedToolReceipts(stored.rewardedToolReceipts, stored.rewardedPickaxeReceipts)) {
+      player.rewardedToolReceipts.add(receipt);
+    }
+    if (stored.rewardedToolGrantItems && typeof stored.rewardedToolGrantItems === 'object') {
+      for (const [requestId, itemId] of Object.entries(stored.rewardedToolGrantItems)) {
+        if (typeof requestId !== 'string' || requestId.length < 8 || requestId.length > 80) continue;
+        if (!isGoldenToolItemId(itemId)) continue;
+        player.rewardedToolGrantItems.set(requestId, itemId);
+        player.rewardedToolReceipts.add(requestId);
+      }
+    }
+    if (typeof stored.rewardedToolOfferActiveMs === 'number' && Number.isFinite(stored.rewardedToolOfferActiveMs)) {
+      player.rewardedToolOfferActiveMs = Math.max(0, Math.floor(stored.rewardedToolOfferActiveMs));
+    }
     for (const receipt of stored.referralKitReceipts ?? []) {
       const parsed = typeof receipt === 'string' ? parseUuid(receipt) : undefined;
       if (parsed) player.referralKitReceipts.add(parsed);
@@ -8639,6 +8961,8 @@ export class WorldInstance {
     player.viewCx = floorDiv(Math.floor(player.controller.position.x), 16);
     player.viewCz = floorDiv(Math.floor(player.controller.position.z), 16);
     player.viewRadius = this.config.chunkViewRadius;
+    player.lastActivityAt = this.nowMs();
+    player.rewardedToolOfferClockAt = this.nowMs();
     if (commitOnline) {
       this.players.set(player.id, player);
       this.tokens.set(token, player.id);
@@ -8679,6 +9003,11 @@ export class WorldInstance {
       ...(player.cosmeticPet ? { cosmeticPet: player.cosmeticPet } : {}),
       ...(player.dimension === 'nether' ? { dimension: 'nether' as const } : {}),
       ...(player.settlementReceipts.size > 0 ? { settlementReceipts: [...player.settlementReceipts] } : {}),
+      ...(player.rewardedToolReceipts.size > 0 ? { rewardedToolReceipts: [...player.rewardedToolReceipts] } : {}),
+      ...(player.rewardedToolGrantItems.size > 0
+        ? { rewardedToolGrantItems: Object.fromEntries(player.rewardedToolGrantItems) }
+        : {}),
+      ...(player.rewardedToolOfferActiveMs > 0 ? { rewardedToolOfferActiveMs: player.rewardedToolOfferActiveMs } : {}),
       ...(player.referralKitReceipts.size > 0 ? { referralKitReceipts: [...player.referralKitReceipts] } : {}),
       ...(player.referralKitGrants.length > 0 ? { referralKitGrants: player.referralKitGrants.map((grant) => ({
         referralId: grant.referralId,
@@ -9020,14 +9349,14 @@ export class WorldInstance {
     if (!minted) {
       leftover = player.inventory.addItem(itemId, count, stackOptions);
       given = count - leftover;
-      if (leftover > 0) this.gp(player).dropFromPlayer(player, createItemStack(itemId, leftover, stackOptions));
+      if (leftover > 0) this.gp(player).dropFromPlayer(player, createItemStack(itemId, leftover, stackOptions), { questCredit: false });
     } else {
       for (const stack of minted) {
         const next = options?.durability !== undefined ? { ...stack, durability: options.durability } : stack;
         const rest = player.inventory.add(next);
         if (!rest) continue;
         leftover += rest.count;
-        this.gp(player).dropFromPlayer(player, rest);
+        this.gp(player).dropFromPlayer(player, rest, { questCredit: false });
       }
       given = count - leftover;
     }
@@ -9303,6 +9632,7 @@ export class WorldInstance {
       });
       return { ok: false, reason: 'invalid' };
     }
+    this.notePlayerActivity(player);
     if (!appearancesEqual(player.appearance, allowed)) {
       player.appearance = allowed;
       this.storedPlayers[player.id] = this.toStored(player);
@@ -9727,6 +10057,173 @@ export class WorldInstance {
     });
   }
 
+  private bindClanProgression(): void {
+    this.events.on('blockPlaced', (event) => {
+      this.clan.noteQuestEvent({
+        eventId: `place:${event.playerId}:${event.x}:${event.y}:${event.z}:${event.blockId}:${this.tickNumber}`,
+        playerId: event.playerId,
+        metric: 'blocks_placed',
+        blockId: event.blockId,
+      });
+      this.clanPlaytime.mark(event.playerId, this.players.get(event.playerId)?.connectionId ?? '', Date.now());
+    });
+    this.events.on('blockBroken', (event) => {
+      if (event.playerId) this.clanPlaytime.mark(event.playerId, this.players.get(event.playerId)?.connectionId ?? '', Date.now());
+    });
+    this.events.on('entityDeath', (event) => {
+      const killer = event.attackerId;
+      if (!killer) return;
+      this.clanPlaytime.mark(killer, this.players.get(killer)?.connectionId ?? '', Date.now());
+      if (event.mobKind) {
+        this.clan.noteQuestEvent({
+          eventId: `mob:${event.economyInstanceId ?? event.entityId}`,
+          playerId: killer,
+          metric: 'mob_kills',
+          mobKind: event.mobKind,
+        });
+        return;
+      }
+      if (event.playerId && event.playerId !== killer) {
+        this.clan.noteQuestEvent({
+          eventId: `pvp:${event.deathEventId ?? event.entityId}`,
+          playerId: killer,
+          metric: 'pvp_kills',
+          victimId: event.playerId,
+        });
+        this.clan.noteQuestEvent({
+          eventId: `pvp-distinct:${event.deathEventId ?? event.entityId}`,
+          playerId: killer,
+          metric: 'pvp_distinct_victims',
+          victimId: event.playerId,
+        });
+      }
+    });
+    this.events.on('playerMove', (event) => {
+      const player = this.players.get(event.playerId);
+      if (!player) return;
+      const chunk = `${player.dimension}:${floorDiv(event.x, CHUNK_SIZE)}:${floorDiv(event.z, CHUNK_SIZE)}`;
+      const previous = this.clanExplore.get(event.playerId);
+      const teleported = !previous || previous.epoch !== player.movementEpoch;
+      const distance = previous && !teleported ? Math.hypot(event.x - previous.x, event.z - previous.z) : 0;
+      this.clanExplore.set(event.playerId, { x: event.x, z: event.z, epoch: player.movementEpoch, chunk });
+      const world = player.dimension === 'nether' ? this.netherWorld : this.world;
+      this.clan.noteExplore(event.playerId, {
+        chunkKey: chunk,
+        biome: world.questBiomeAt(event.x, event.z),
+        dimension: player.dimension,
+        distance,
+        teleported,
+      });
+    });
+    this.events.on('playerJoin', (event) => {
+      const player = this.players.get(event.playerId);
+      if (!player) return;
+      this.clanPlaytime.own(player.id, player.connectionId, Date.now());
+      const attr = this.currentClanPlayAttr(player.id);
+      this.clanPlayAttr.set(player.id, attr);
+      this.restoreClanPlayRemainder(player.id, player.connectionId, attr);
+      this.sendClanBanners(player);
+    });
+    this.events.on('playerQuit', (event) => {
+      const player = this.players.get(event.playerId);
+      this.flushClanPlayInterval(event.playerId, player?.connectionId, true);
+      this.clan.progression.persistIfDirty();
+      this.clanExplore.delete(event.playerId);
+      this.clanPlayAttr.delete(event.playerId);
+    });
+  }
+
+  private currentClanPlayAttr(playerId: string): { clanId?: string; dayKey: string; weekKey: string } {
+    return {
+      clanId: this.clan.playerClan(playerId)?.clanId,
+      dayKey: this.clan.progression.currentDayKey(),
+      weekKey: this.clan.progression.currentWeekKey(),
+    };
+  }
+
+  private clanPlayRemainderKey(playerId: string, attr: { clanId?: string; dayKey: string; weekKey: string }): string {
+    return `${playerId}:${attr.clanId ?? ''}:${attr.dayKey}:${attr.weekKey}`;
+  }
+
+  clanPlayRemainderMsFor(playerId: string, clanId: string, dayKey: string, weekKey: string): number {
+    return this.clanPlayRemainderMs.get(this.clanPlayRemainderKey(playerId, { clanId, dayKey, weekKey })) ?? 0;
+  }
+
+  private stashClanPlayRemainder(playerId: string, connectionId: string | undefined, attr: { clanId?: string; dayKey: string; weekKey: string }): void {
+    if (!connectionId) return;
+    const remainder = this.clanPlaytime.takeRemainderMs(playerId, connectionId);
+    if (remainder <= 0) return;
+    const key = this.clanPlayRemainderKey(playerId, attr);
+    this.clanPlayRemainderMs.set(key, (this.clanPlayRemainderMs.get(key) ?? 0) + remainder);
+  }
+
+  private restoreClanPlayRemainder(playerId: string, connectionId: string, attr: { clanId?: string; dayKey: string; weekKey: string }): void {
+    const key = this.clanPlayRemainderKey(playerId, attr);
+    const remainder = this.clanPlayRemainderMs.get(key) ?? 0;
+    if (remainder <= 0) return;
+    this.clanPlayRemainderMs.delete(key);
+    this.clanPlaytime.addPendingMs(playerId, connectionId, remainder);
+  }
+
+  private flushClanPlayInterval(playerId: string, connectionId: string | undefined, release: boolean): void {
+    const attr = this.clanPlayAttr.get(playerId) ?? this.currentClanPlayAttr(playerId);
+    const seconds = connectionId ? this.clanPlaytime.flush(playerId, connectionId) : 0;
+    if (seconds > 0 && attr.clanId) {
+      this.clan.notePlaySeconds(playerId, seconds, attr.clanId, attr.dayKey, attr.weekKey);
+    }
+    if (release) {
+      this.stashClanPlayRemainder(playerId, connectionId, attr);
+      this.clanPlaytime.release(playerId, connectionId);
+    }
+  }
+
+  private syncClanPlayAttribution(player: ServerPlayer): void {
+    const next = this.currentClanPlayAttr(player.id);
+    const prev = this.clanPlayAttr.get(player.id);
+    if (prev && (prev.clanId !== next.clanId || prev.dayKey !== next.dayKey || prev.weekKey !== next.weekKey)) {
+      this.flushClanPlayInterval(player.id, player.connectionId, false);
+      this.stashClanPlayRemainder(player.id, player.connectionId, prev);
+      this.restoreClanPlayRemainder(player.id, player.connectionId, next);
+    } else if (!prev) {
+      this.restoreClanPlayRemainder(player.id, player.connectionId, next);
+    }
+    this.clanPlayAttr.set(player.id, next);
+  }
+
+  private sampleClanPlaytime(): void {
+    const now = Date.now();
+    for (const player of this.players.values()) {
+      if (!player.connected || player.afk) continue;
+      this.clanPlaytime.own(player.id, player.connectionId, now);
+      this.syncClanPlayAttribution(player);
+      const input = player.lastInput;
+      this.clanPlaytime.observe(player.id, player.connectionId, {
+        now,
+        x: player.controller.position.x,
+        y: player.controller.position.y,
+        z: player.controller.position.z,
+        onGround: player.controller.onGround,
+        steered: Math.abs(input.forward) > 0.05
+          || Math.abs(input.right) > 0.05
+          || Math.abs(player.vehicleForward) > 0.05
+          || Math.abs(input.vehicleForward ?? 0) > 0.05,
+        dead: player.survival.dead,
+        connected: true,
+        epoch: player.movementEpoch,
+        miningProgress: player.miningProgress,
+        spectator: player.gamemode === 'spectator',
+        creative: player.gamemode === 'creative',
+      });
+      if (now - this.lastClanPlayFlushAt >= 15_000) {
+        this.flushClanPlayInterval(player.id, player.connectionId, false);
+      }
+    }
+    if (now - this.lastClanPlayFlushAt >= 15_000) {
+      this.lastClanPlayFlushAt = now;
+      this.clan.progression.persistIfDirty();
+    }
+  }
+
   private sampleReferralActivity(): void {
     if (!this.referral.tracking()) return;
     const now = Date.now();
@@ -9767,17 +10264,21 @@ export class WorldInstance {
   ): Promise<void> {
     const connectionId = player.connectionId;
     session.screen = 'friends-invites';
+    let accepted = message.action === 'open' || message.action === 'referral_refresh';
     if (message.action === 'referral_refresh') {
       if (!this.referral.allowRefresh(player.id)) {
         session.message = 'Подождите немного перед обновлением.';
+        accepted = false;
       } else if (message.page) session.referralPage = message.page;
     }
     if (message.action === 'referral_accept') {
       session.message = await this.referral.accept(player.id, message.name);
+      accepted = session.message.startsWith('Приглашение от ');
       this.referral.bindConnection(player.id, connectionId);
     }
     if (message.action === 'referral_claim') {
       session.message = await this.referral.claim(player.id);
+      accepted = session.message === 'Стартовый набор получен.' || session.message === 'Стартовый набор уже получен.';
     }
     if (message.action === 'open') {
       session.referralPage = 1;
@@ -9791,7 +10292,11 @@ export class WorldInstance {
     );
     if (!player.connected || player.connectionId !== connectionId) return;
     session.referral = state;
-    if (!state.available && state.unavailableReason) session.message = state.unavailableReason;
+    if (!state.available && state.unavailableReason) {
+      session.message = state.unavailableReason;
+      accepted = false;
+    }
+    if (accepted) this.notePlayerActivity(player);
     this.flushMenu(player);
     if (message.action === 'referral_claim') this.flushPlayerInventory(player);
   }
@@ -9869,7 +10374,7 @@ export class WorldInstance {
     const parsed = parseUuid(token);
     if (parsed) return parsed;
     const lowered = token.toLowerCase();
-    const online = [...this.players.values()].find((player) => player.name.toLowerCase() === lowered);
+    const online = this.connectedPlayers().find((player) => player.name.toLowerCase() === lowered);
     if (online) return online.id;
     const stored = Object.values(this.storedPlayers).find((player) => player.name.toLowerCase() === lowered);
     return stored ? parseUuid(stored.id) : undefined;
@@ -10144,11 +10649,341 @@ export class WorldInstance {
       execute: (_args, sender) => {
         const player = this.players.get(sender.playerId);
         if (!player) return fail('Player not found.');
+        if (player.connectionLost) return fail('Player is disconnected.');
         player.survival.damage(1000, 'generic', { ignoreInvulnerability: true, bypassArmor: true });
         this.flushHealthIfDeadThenRespawn(player);
         return { ok: true, lines: [] };
       },
     });
+  }
+
+  private bindCombatHooks(gameplay: WorldInstance['gameplay']): void {
+    gameplay.suppressIncomingDamage = (playerId) => (
+      this.duels.suppressesIncomingDamage(playerId) || this.players.get(playerId)?.connectionLost === true
+    );
+    gameplay.blocksPlayerStrike = (attackerId, victimId) => (
+      this.playerRules.blocksPvp(attackerId, victimId, this.nowMs())
+    );
+    gameplay.notePlayerStrike = (attackerId, victimId) => {
+      if (!this.players.has(attackerId) || !this.players.has(victimId)) return;
+      const until = this.playerRules.acceptPvp(attackerId, victimId, this.nowMs());
+      this.syncPvpTimer(attackerId, until);
+      this.syncPvpTimer(victimId, until);
+    };
+    gameplay.onDeathLoot = (player, ids) => {
+      this.duels.finalizeDeath(player.id, ids);
+      this.teleportHistory.recordDeath(player.id, {
+        worldId: this.worldId,
+        x: player.controller.position.x,
+        y: player.controller.position.y,
+        z: player.controller.position.z,
+      });
+    };
+  }
+
+  notePlayerActivity(player: ServerPlayer): void {
+    if (!player.connected) return;
+    player.lastActivityAt = this.nowMs();
+    if (!player.afk) return;
+    player.afk = false;
+    this.broadcastPresence(player);
+  }
+
+  broadcastPresence(player: ServerPlayer): void {
+    const message = {
+      type: 'player_presence' as const,
+      playerId: player.id,
+      afk: player.afk,
+      connectionLost: player.connectionLost,
+      tick: this.tickNumber,
+    };
+    for (const viewer of this.connectedPlayers()) {
+      if (viewer.dimension !== player.dimension) continue;
+      this.sendTo(viewer, message);
+    }
+  }
+
+  private sweepAfk(): void {
+    const now = this.nowMs();
+    for (const player of this.connectedPlayers()) {
+      if (!player.connected) continue;
+      if (shouldAfkKick(player.lastActivityAt, now)) {
+        this.sendTo(player, {
+          type: 'chat',
+          from: 'server',
+          playerId: 'server',
+          text: AFK_KICK_MESSAGE,
+          kind: 'system',
+        });
+        this.sendTo(player, { type: 'error', code: 'afk_kick', message: AFK_KICK_MESSAGE });
+        const connectionId = player.connectionId;
+        this.disconnect(player.id, true, connectionId, 'afk');
+        this.closePlayerConnection?.(player.id, connectionId);
+        continue;
+      }
+      const afk = isAfk(player.lastActivityAt, now);
+      if (afk === player.afk) continue;
+      player.afk = afk;
+      this.broadcastPresence(player);
+    }
+  }
+
+  private applyCombatLogoutDeath(player: ServerPlayer): void {
+    if (player.survival.dead || player.gamemode !== 'survival') return;
+    player.survival.damage(Math.max(1, player.survival.health + player.survival.absorption), 'generic', {
+      ignoreInvulnerability: true,
+      bypassArmor: true,
+    });
+    if (!player.survival.dead) return;
+    this.events.emit('entityDeath', {
+      entityId: player.id,
+      cause: 'generic',
+      playerId: player.id,
+      deathEventId: player.survival.deathEventId,
+    });
+    this.gp(player).respawnIfDead(player);
+  }
+
+  private sweepRewardedToolOffers(): void {
+    const now = this.nowMs();
+    for (const player of this.connectedPlayers()) {
+      const expired = expirePendingOffer(player, now);
+      if (expired) {
+        this.sendTo(player, {
+          type: 'rewarded_tool',
+          requestId: expired.requestId,
+          action: 'expire',
+          ok: true,
+          reason: 'expired',
+        });
+      }
+      accrueRewardedToolOfferTime(player, now);
+      const created = createRewardedToolOffer(player, now, this.random, crypto.randomUUID());
+      if (created) this.sendRewardedToolOffer(player, created, now);
+    }
+  }
+
+  private sendRewardedToolOffer(player: ServerPlayer, offer: PendingRewardedToolOffer, now: number): void {
+    this.sendTo(player, {
+      type: 'rewarded_tool_offer',
+      requestId: offer.requestId,
+      itemId: offer.itemId,
+      expiresAt: offer.expiresAt,
+      serverNow: now,
+    });
+  }
+
+  private syncRewardedToolOffer(player: ServerPlayer): void {
+    const now = this.nowMs();
+    const expired = expirePendingOffer(player, now);
+    if (expired) {
+      this.sendTo(player, {
+        type: 'rewarded_tool',
+        requestId: expired.requestId,
+        action: 'expire',
+        ok: true,
+        reason: 'expired',
+      });
+      return;
+    }
+    const pending = player.pendingRewardedToolOffer;
+    if (pending?.state === 'offered') this.sendRewardedToolOffer(player, pending, now);
+    if (pending?.state === 'accepted') {
+      this.sendRewardedToolOffer(player, pending, now);
+      this.sendTo(player, {
+        type: 'rewarded_tool',
+        requestId: pending.requestId,
+        action: 'accept',
+        ok: true,
+        itemId: pending.itemId,
+      });
+    }
+  }
+
+  handleSubscriptionBonus(
+    player: ServerPlayer,
+    action: SubscriptionBonusAction,
+    requestId: string,
+  ): void | Promise<void> {
+    if (!player.connected) return;
+    const connectionId = player.connectionId;
+    const live = (): boolean => player.connected && player.connectionId === connectionId;
+    const reply = (
+      status: SubscriptionBonusStatus,
+      view: { remainingMs: number; waitStartedAt?: number; claimAvailableAt?: number },
+      result?: SubscriptionBonusResult,
+      balance?: number,
+    ): void => {
+      if (!live()) return;
+      this.sendTo(player, {
+        type: 'subscription_bonus',
+        requestId,
+        status,
+        amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
+        serverNow: this.nowMs(),
+        remainingMs: view.remainingMs,
+        ...(result ? { result } : {}),
+        ...(balance !== undefined ? { balance } : {}),
+        ...(view.waitStartedAt !== undefined ? { waitStartedAt: view.waitStartedAt } : {}),
+        ...(view.claimAvailableAt !== undefined ? { claimAvailableAt: view.claimAvailableAt } : {}),
+      });
+    };
+    const fail = (): void => {
+      if (live()) reply('unavailable', { remainingMs: 0 }, 'error');
+    };
+    return this.resolveSubscriptionBonus(player, action, live, reply).catch(fail);
+  }
+
+  private async resolveSubscriptionBonus(
+    player: ServerPlayer,
+    action: SubscriptionBonusAction,
+    live: () => boolean,
+    reply: (
+      status: SubscriptionBonusStatus,
+      view: { remainingMs: number; waitStartedAt?: number; claimAvailableAt?: number },
+      result?: SubscriptionBonusResult,
+      balance?: number,
+    ) => void,
+  ): Promise<void> {
+    const now = this.nowMs();
+    if (action === 'open') this.notePlayerActivity(player);
+    if (action === 'open') {
+      const claimed = await Promise.resolve(this.money.getOneTimeRewardStatus(player.id, MAX_SUBSCRIPTION_CAMPAIGN_ID));
+      if (claimed !== 'claimed' && claimed !== 'unavailable') {
+        await Promise.resolve(this.money.startOneTimeRewardWait(player.id, MAX_SUBSCRIPTION_CAMPAIGN_ID, now));
+      }
+    }
+    const view = await this.subscriptionBonusView(player, this.nowMs());
+    if (action !== 'claim') {
+      if (live()) reply(view.status, view);
+      return;
+    }
+    this.notePlayerActivity(player);
+    if (view.status === 'claimed') {
+      const claimed = await Promise.resolve(this.money.claimOneTimeReward({
+        playerId: player.id,
+        campaignId: MAX_SUBSCRIPTION_CAMPAIGN_ID,
+        amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
+        reason: MAX_SUBSCRIPTION_REASON,
+        displayName: player.name,
+      }));
+      if (!claimed.ok) {
+        reply(claimed.reason === 'rejected' ? 'unavailable' : view.status, view, claimed.reason === 'unavailable' ? 'unavailable' : 'error');
+        return;
+      }
+      reply('claimed', { remainingMs: 0 }, claimed.outcome, claimed.balance);
+      return;
+    }
+    if (view.status !== 'available') {
+      reply(view.status, view, 'error');
+      return;
+    }
+    const claimed = await Promise.resolve(this.money.claimOneTimeReward({
+      playerId: player.id,
+      campaignId: MAX_SUBSCRIPTION_CAMPAIGN_ID,
+      amount: MAX_SUBSCRIPTION_REWARD_AMOUNT,
+      reason: MAX_SUBSCRIPTION_REASON,
+      displayName: player.name,
+    }));
+    const finish = (result: OneTimeRewardClaimResult): void => {
+      if (!result.ok) {
+        if (result.reason === 'balance_limit') reply('available', view, 'error');
+        else if (result.reason === 'rejected') reply('unavailable', { remainingMs: 0 }, 'error');
+        else reply('unavailable', { remainingMs: 0 }, 'unavailable');
+        return;
+      }
+      reply('claimed', { remainingMs: 0 }, result.outcome, result.balance);
+    };
+    finish(claimed);
+  }
+
+  private async subscriptionBonusView(
+    player: ServerPlayer,
+    now: number,
+  ): Promise<{
+    status: SubscriptionBonusStatus;
+    remainingMs: number;
+    waitStartedAt?: number;
+    claimAvailableAt?: number;
+  }> {
+    const claimed = await Promise.resolve(this.money.getOneTimeRewardStatus(player.id, MAX_SUBSCRIPTION_CAMPAIGN_ID));
+    if (claimed === 'claimed') return { status: 'claimed', remainingMs: 0 };
+    if (claimed === 'unavailable') return { status: 'unavailable', remainingMs: 0 };
+    const started = await Promise.resolve(this.money.getOneTimeRewardWait(player.id, MAX_SUBSCRIPTION_CAMPAIGN_ID));
+    if (started === null) return { status: 'locked', remainingMs: MAX_SUBSCRIPTION_WAIT_MS };
+    const claimAvailableAt = started + MAX_SUBSCRIPTION_WAIT_MS;
+    const remainingMs = Math.max(0, claimAvailableAt - now);
+    if (remainingMs > 0) {
+      return { status: 'waiting', remainingMs, waitStartedAt: started, claimAvailableAt };
+    }
+    return { status: 'available', remainingMs: 0, waitStartedAt: started, claimAvailableAt };
+  }
+
+  handleRewardedTool(
+    player: ServerPlayer,
+    action: 'accept' | 'claim' | 'cancel',
+    requestId: string,
+  ): void {
+    const now = this.nowMs();
+    const reply = (ok: boolean, reason?: string, itemId?: string): void => {
+      this.sendTo(player, {
+        type: 'rewarded_tool',
+        requestId,
+        action,
+        ok,
+        ...(reason ? { reason } : {}),
+        ...(itemId ? { itemId } : {}),
+      });
+    };
+    const expired = expirePendingOffer(player, now);
+    if (expired && expired.requestId === requestId && action !== 'cancel') {
+      reply(false, 'expired');
+      return;
+    }
+    if (action === 'cancel') {
+      reply(cancelRewardedToolOffer(player, requestId, now));
+      return;
+    }
+    if (!player.connected) {
+      reply(false, 'disconnected');
+      return;
+    }
+    if (action === 'accept') {
+      const accepted = acceptRewardedToolOffer(player, requestId, now);
+      if (accepted.ok) {
+        this.sendTo(player, {
+          type: 'rewarded_tool',
+          requestId,
+          action,
+          ok: true,
+          itemId: accepted.offer.itemId,
+        });
+        return;
+      }
+      reply(false, accepted.reason);
+      return;
+    }
+    const claimed = claimRewardedToolOffer(player, requestId, now);
+    if (!claimed.ok) {
+      reply(false, claimed.reason);
+      return;
+    }
+    if (!claimed.alreadyGranted) {
+      this.grantRewardedTool(player, claimed.itemId);
+      rememberRewardedToolGrant(player, requestId, claimed.itemId);
+      player.pendingRewardedToolOffer = undefined;
+      this.dirty = true;
+      this.storedPlayers[player.id] = this.durablePlayerRecord(player);
+      this.flushPlayerInventory(player);
+    }
+    reply(true, claimed.alreadyGranted ? 'already_claimed' : undefined, claimed.itemId);
+  }
+
+  private grantRewardedTool(player: ServerPlayer, itemId: string): void {
+    const stack = createItemStack(itemId, 1);
+    const leftover = player.inventory.add(stack);
+    player.inventoryDirty = true;
+    if (leftover) player.heldReturns.push(leftover);
   }
 }
 

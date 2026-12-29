@@ -206,7 +206,7 @@ import {
   type PlayerAppearance,
 } from '../player/appearance/PlayerAppearance';
 import { PlayerSkinSelectorSession } from '../player/appearance/PlayerSkinSelector';
-import { STAGE1_MONETIZATION, commitSelectedSkinAppearance } from '../player/appearance/skinActionState';
+import { STAGE1_MONETIZATION, commitSelectedSkinAppearance, resolveSkinActionState } from '../player/appearance/skinActionState';
 import { PlayerSkinRegistry } from '../rendering/player/PlayerSkin';
 import { PlayerAppearancePreview, PREVIEW_DRAG_RADIANS_PER_PIXEL } from '../rendering/player/PlayerAppearancePreview';
 import { RedstoneSystem, type SerializedRedstoneState } from '../redstone';
@@ -281,7 +281,13 @@ import { isQuietWorldQueryEnabled, quietWorldRenderDistance } from '../debug/qui
 import { IdbWorldStore } from '../save/IdbWorldStore';
 import { WORLD_SCHEMA_VERSION, type DimensionPocket, type GameMode, type SerializedServerWorld, type SerializedWorldState, type WorldSummary } from '../save/types';
 import { SurvivalSystem, getArmorPoints, type DamageResult, type DamageSource } from '../survival';
-import { GameUI } from '../ui/GameUI';
+import { GameUI, type PauseActions } from '../ui/GameUI';
+import { configuredMaxChannelUrl } from '../ui/maxChannelUrl';
+import type { ServerSubscriptionBonusMessage } from '../../shared/protocol';
+import {
+  SUBSCRIPTION_BONUS_TIMEOUT_MS,
+  SubscriptionBonusClientSession,
+} from './subscriptionBonusClient';
 import {
   loadClientSettings,
   saveClientSettings,
@@ -451,6 +457,7 @@ import {
   lifecycleAfterWorldSessionEnter,
   shouldHandleOnlineClientEvent,
 } from './onlineSession';
+import { RemotePresenceCache, seedRemotePresence } from '../net/remotePresence';
 import {
   applesForBrokenLeaves,
   clearDoorBlocks,
@@ -506,6 +513,21 @@ import {
 import { ExplosionQueue } from '../world/ExplosionQueue';
 import { getTntProfile } from '../world/tnt';
 import { YandexGamesService } from '../yandex/YandexGamesService';
+import { showFullscreenAdv, showRewardedVideo } from '../yandex/ads';
+import { InterstitialScheduler } from '../yandex/interstitialScheduler';
+import { RewardedSession, rewardedSkinStillBound } from '../yandex/rewardedSession';
+import {
+  AD_CALLBACK_TIMEOUT_MS,
+  AFK_AFTER_MS,
+  REWARDED_TOOL_ACCEPT_WAIT_MS,
+  REWARDED_TOOL_CLAIM_TTL_MS,
+  REWARDED_TOOL_CLAIM_WAIT_MS,
+  REWARDED_TOOL_RECOVERY_ATTEMPTS,
+} from '../../shared/playerLifecycle';
+import { displayNameFor } from '../i18n/displayNames';
+import { RewardedToolOfferClient } from '../yandex/rewardedToolOfferClient';
+import { rewardedToolOfferHudHtml, rewardedToolOfferModel } from '../ui/rewardedToolOfferHud';
+import { PlayingIntervalClock } from '../yandex/interstitialScheduler';
 import { captureReferralLaunch } from '../yandex/referralIntent';
 
 export interface GameSession {
@@ -576,6 +598,7 @@ export interface OnlineAnarchySession {
   population?: number;
   playerId: string;
   remotes: Map<string, RemotePlayerView>;
+  presence: RemotePresenceCache;
   buyers: Map<string, BuyerNpcView>;
   interpolator: EntityInterpolationBuffer;
   inputSeq: number;
@@ -752,6 +775,19 @@ export class Game {
   private readonly audio = new AudioManager();
   private readonly worldStore = new IdbWorldStore();
   private readonly yandex = new YandexGamesService();
+  private readonly interstitial = new InterstitialScheduler();
+  private readonly playingClock = new PlayingIntervalClock();
+  private adOpen = false;
+  private rewardedSession?: RewardedSession;
+  private readonly rewardedToolOffer = new RewardedToolOfferClient();
+  private rewardedToolAcceptWait?: { requestId: string; resolve: (ok: boolean) => void };
+  private rewardedToolClaimWait?: { requestId: string; resolve: (ok: boolean) => void };
+  private rewardedToolClaimDeadline = 0;
+  private rewardedToolClaimRetryAt = 0;
+  private interstitialHoldUntil = 0;
+  private localLastActivityAt = Date.now();
+  private serverAfk = false;
+  private localPvpDeadlineMs: number | null = null;
   private yandexBusy = false;
   private yandexOp = 0;
   private linkWaitOp = 0;
@@ -846,6 +882,10 @@ export class Game {
   private readonly debugTickOrder: boolean;
   private readonly kernelTrace: string[] = [];
   private screenBeforeSettings: 'main' | 'pause' = 'main';
+  private readonly subscriptionBonus = new SubscriptionBonusClientSession();
+  private subscriptionBonusTimer: ReturnType<typeof setTimeout> | undefined;
+  private subscriptionBonusWaitTimer: ReturnType<typeof setInterval> | undefined;
+  private subscriptionBonusWaitRefreshSent = false;
   private lastSavePromise: Promise<void> = Promise.resolve();
   private deathShown = false;
   private localPortalStartedAt?: number;
@@ -854,6 +894,7 @@ export class Game {
   private onlineRespawnPending = false;
   private readonly chat = new ChatLog();
   private holograms?: HologramRenderer;
+  private clanBanners: readonly import('../../shared/protocol').NetworkClanBanner[] = [];
   private serverTimeOffsetMs = 0;
   private eventChestBar: EventChestBarSnapshot | null = null;
   /** Last online chat line, restored if the server rejects it for the rate limit. */
@@ -968,6 +1009,7 @@ export class Game {
     this.chunkGrid.setVisible(this.chunkGridVisible);
 
     this.input = new InputManager(this.canvas, {
+      onTouchLayoutChange: (touch) => this.ui.setTouchControls(touch),
       onReleaseActions: () => {
         this.meleeClicks.clear();
         this.offlineVisualSwingsConsumed = 0;
@@ -1107,7 +1149,7 @@ export class Game {
   dispose(): void {
     cancelAnimationFrame(this.frameHandle);
     this.unbindInterfaceResize();
-    this.input.disposeDebug();
+    this.input.dispose();
     this.disposeAudioDebug();
     this.disposeSession();
     this.firstPerson?.dispose();
@@ -1166,9 +1208,20 @@ export class Game {
       },
       confirm: () => {
         const session = this.skinSelector;
-        const next = session?.confirm();
+        if (!session) return;
+        const selected = session.preview;
+        const action = resolveSkinActionState({
+          selectedSkinId: selected.skinId,
+          equippedSkinId: session.committed.skinId,
+          monetizationAvailability: STAGE1_MONETIZATION,
+        });
+        if (action.kind === 'watch_rewarded') {
+          void this.watchRewardedSkin(selected.skinId);
+          return;
+        }
+        const next = session.confirm();
         this.skinSelector = undefined;
-        if (next && session) {
+        if (next) {
           const committed = commitSelectedSkinAppearance(
             next,
             session.committed.skinId,
@@ -1546,6 +1599,7 @@ export class Game {
         playerId: welcome.playerId,
         population: welcome.online,
         remotes,
+        presence: new RemotePresenceCache(),
         buyers,
         interpolator: new EntityInterpolationBuffer(),
         inputSeq: 0,
@@ -1599,7 +1653,9 @@ export class Game {
     if (typeof welcome.serverNow === 'number' && Number.isFinite(welcome.serverNow)) {
       this.serverTimeOffsetMs = welcome.serverNow - Date.now();
     }
-    this.ui.setPvpDeadline(clientPvpDeadline(welcome.pvpUntil, this.serverTimeOffsetMs));
+    this.localPvpDeadlineMs = clientPvpDeadline(welcome.pvpUntil, this.serverTimeOffsetMs);
+    this.ui.setPvpDeadline(this.localPvpDeadlineMs);
+    this.serverAfk = welcome.you.afk === true;
     this.holograms?.dispose();
     this.holograms = new HologramRenderer(this.scene, this.camera, () => Date.now() + this.serverTimeOffsetMs);
     this.holograms.sync(welcome.holograms ?? []);
@@ -1627,6 +1683,7 @@ export class Game {
     const existing = session.online.remotes.get(info.id);
     if (existing) {
       existing.reset({ ...info, appearance }, performance.now());
+      this.applyCachedRemotePresence(session, info.id, info);
       return;
     }
     const view = new RemotePlayerView({ ...info, appearance }, {
@@ -1651,6 +1708,19 @@ export class Game {
     }, performance.now());
     session.online.remotes.set(info.id, view);
     this.scene.add(view.group);
+    this.applyCachedRemotePresence(session, info.id, info);
+  }
+
+  private applyCachedRemotePresence(
+    session: GameSession,
+    playerId: string,
+    info?: { readonly afk?: boolean; readonly connectionLost?: boolean },
+  ): void {
+    const online = session.online;
+    if (!online) return;
+    const cached = seedRemotePresence(online.presence, playerId, info);
+    if (!cached) return;
+    online.remotes.get(playerId)?.applyPresence(cached.afk, cached.connectionLost);
   }
 
   private removeRemotePlayer(session: GameSession, playerId: string): void {
@@ -1705,10 +1775,34 @@ export class Game {
         this.spawnRemotePlayer(session, message.player);
         return;
       case 'player_left':
+        session.online?.presence.delete(message.playerId);
         this.removeRemotePlayer(session, message.playerId);
         return;
       case 'player_appearance':
         this.applyOnlineAppearance(session, message.playerId, message.appearance);
+        return;
+      case 'player_presence': {
+        if (message.playerId === session.online?.playerId) {
+          this.serverAfk = message.afk;
+          return;
+        }
+        const online = session.online;
+        if (!online) return;
+        const next = online.presence.remember(message.playerId, message.afk, message.connectionLost, message.tick);
+        if (!next) return;
+        online.remotes.get(message.playerId)?.applyPresence(next.afk, next.connectionLost);
+        return;
+      }
+      case 'rewarded_tool_offer':
+        this.serverTimeOffsetMs = message.serverNow - Date.now();
+        this.rewardedToolOffer.receiveOffer(message);
+        this.syncRewardedToolOfferHud();
+        return;
+      case 'rewarded_tool':
+        this.handleRewardedToolResult(message);
+        return;
+      case 'subscription_bonus':
+        this.handleSubscriptionBonusMessage(message);
         return;
       case 'player_state':
         this.applyOnlinePlayerState(session, message);
@@ -1809,7 +1903,8 @@ export class Game {
           session.online.victimHurtSeq = message.hurtSeq;
         }
         if (typeof message.pvpUntil === 'number') {
-          this.ui.setPvpDeadline(clientPvpDeadline(message.pvpUntil, this.serverTimeOffsetMs));
+          this.localPvpDeadlineMs = clientPvpDeadline(message.pvpUntil, this.serverTimeOffsetMs);
+          this.ui.setPvpDeadline(this.localPvpDeadlineMs);
         }
         this.refreshHud();
         return;
@@ -1927,7 +2022,8 @@ export class Game {
         if (typeof message.serverNow === 'number' && Number.isFinite(message.serverNow)) {
           this.serverTimeOffsetMs = message.serverNow - Date.now();
         }
-        this.ui.setPvpDeadline(clientPvpDeadline(message.until, this.serverTimeOffsetMs));
+        this.localPvpDeadlineMs = clientPvpDeadline(message.until, this.serverTimeOffsetMs);
+        this.ui.setPvpDeadline(this.localPvpDeadlineMs);
         return;
       case 'inventory':
         try {
@@ -2003,6 +2099,10 @@ export class Game {
         return;
       case 'holograms':
         this.holograms?.sync(message.holograms);
+        return;
+      case 'clan_banners':
+        this.clanBanners = message.banners;
+        this.session?.worldRenderer.syncClanBanners(message.banners);
         return;
       case 'duel_effect':
         if (message.effect === 'fight_start_burst') {
@@ -2109,6 +2209,7 @@ export class Game {
       blockStates: message.blockStates,
     });
     const worldRenderer = new WorldRenderer(world, atlas, (x, y, z) => world.getBlockState(x, y, z));
+    worldRenderer.syncClanBanners(this.clanBanners);
     this.scene.add(worldRenderer.group);
     session.world = world;
     session.worldRenderer = worldRenderer;
@@ -2182,6 +2283,7 @@ export class Game {
     this.ui.setPortalCountdown(local?.portalCountdown ?? null);
     const seen = new Set<string>();
     if (local) {
+      this.serverAfk = local.afk === true;
       motionProbe.notePlayerState(local.inputSeq);
       const recvAt = performance.now();
       this.noteLocalSnapshotTiming(local, recvAt);
@@ -2223,6 +2325,8 @@ export class Game {
         remote = online.remotes.get(snap.id);
       }
       remote?.applySnapshot(snap, performance.now(), message.tick);
+      const presence = online.presence.rememberSnapshot(snap.id, snap, message.tick);
+      if (presence) remote?.applyPresence(presence.afk, presence.connectionLost);
     }
     for (const id of [...online.remotes.keys()]) {
       if (!seen.has(id)) this.removeRemotePlayer(session, id);
@@ -4102,6 +4206,7 @@ export class Game {
         return { ...worldState, ...redstoneState };
       },
     );
+    worldRenderer.syncClanBanners(this.clanBanners);
     this.scene.add(worldRenderer.group);
     this.worldBorderRenderer?.dispose();
     this.worldBorderRenderer = new WorldBorderRenderer(this.scene);
@@ -5024,7 +5129,13 @@ export class Game {
       resetOnlineMiningGate(session.online);
       this.sendOnlineIdle(session);
     } else void this.saveSession();
-    this.ui.showPause({
+    this.presentPauseMenu();
+  }
+
+  /** Shared pause actions for the first open and for returns from Settings or Wiki. */
+  private pauseMenuActions(): PauseActions {
+    const session = this.session;
+    return {
       resume: () => this.resumeFromPause(),
       settings: () => {
         this.screenBeforeSettings = 'pause';
@@ -5037,8 +5148,107 @@ export class Game {
           const loading = this.returnLocalToSpawn(this.session, false);
           if (!loading) this.resumeFromPause();
         },
-      } : {}),
-    });
+      } : {
+        subscriptionBonus: {
+          maxChannelUrl: configuredMaxChannelUrl(),
+          open: () => this.openSubscriptionBonusChannel(),
+          claim: () => this.claimSubscriptionBonus(),
+          retry: () => this.requestSubscriptionBonusStatus(),
+        },
+      }),
+    };
+  }
+
+  private presentPauseMenu(): void {
+    this.ui.showPause(this.pauseMenuActions());
+    if (this.session?.online) this.requestSubscriptionBonusStatus();
+  }
+
+  private requestSubscriptionBonusStatus(): void {
+    this.sendSubscriptionBonusRequest('status');
+  }
+
+  private openSubscriptionBonusChannel(): void {
+    this.sendSubscriptionBonusRequest('open');
+  }
+
+  private claimSubscriptionBonus(): void {
+    if (this.subscriptionBonus.card !== 'available') return;
+    this.sendSubscriptionBonusRequest('claim');
+  }
+
+  private sendSubscriptionBonusRequest(action: 'status' | 'open' | 'claim'): void {
+    const online = this.session?.online;
+    if (!online) return;
+    const requestId = this.subscriptionBonus.begin(action);
+    this.paintSubscriptionBonusCard();
+    if (!online.client.send({ type: 'subscription_bonus', action, requestId })) {
+      this.clearSubscriptionBonusTimeout();
+      this.subscriptionBonus.failSend();
+      this.paintSubscriptionBonusCard();
+      return;
+    }
+    this.armSubscriptionBonusTimeout(requestId);
+  }
+
+  private paintSubscriptionBonusCard(): void {
+    this.ui.setSubscriptionBonusState(this.subscriptionBonus.card);
+    this.syncSubscriptionBonusWaitTimer();
+  }
+
+  private syncSubscriptionBonusWaitTimer(): void {
+    if (this.subscriptionBonus.card !== 'waiting') {
+      this.clearSubscriptionBonusWaitTimer();
+      this.subscriptionBonusWaitRefreshSent = false;
+      return;
+    }
+    if (this.subscriptionBonusWaitTimer !== undefined) return;
+    this.subscriptionBonusWaitTimer = setInterval(() => {
+      if (this.subscriptionBonus.card !== 'waiting') {
+        this.clearSubscriptionBonusWaitTimer();
+        return;
+      }
+      const remaining = this.subscriptionBonus.displayRemainingMs();
+      if (remaining > 0 || this.subscriptionBonusWaitRefreshSent || this.subscriptionBonus.pendingRequestId) return;
+      this.subscriptionBonusWaitRefreshSent = true;
+      this.requestSubscriptionBonusStatus();
+    }, 250);
+  }
+
+  private clearSubscriptionBonusWaitTimer(): void {
+    if (this.subscriptionBonusWaitTimer === undefined) return;
+    clearInterval(this.subscriptionBonusWaitTimer);
+    this.subscriptionBonusWaitTimer = undefined;
+  }
+
+  private armSubscriptionBonusTimeout(requestId: string): void {
+    this.clearSubscriptionBonusTimeout();
+    this.subscriptionBonusTimer = setTimeout(() => {
+      this.subscriptionBonusTimer = undefined;
+      if (!this.subscriptionBonus.timeout(requestId)) return;
+      this.paintSubscriptionBonusCard();
+    }, SUBSCRIPTION_BONUS_TIMEOUT_MS);
+  }
+
+  private clearSubscriptionBonusTimeout(): void {
+    if (this.subscriptionBonusTimer === undefined) return;
+    clearTimeout(this.subscriptionBonusTimer);
+    this.subscriptionBonusTimer = undefined;
+  }
+
+  private resetSubscriptionBonusSession(): void {
+    this.clearSubscriptionBonusTimeout();
+    this.clearSubscriptionBonusWaitTimer();
+    this.subscriptionBonusWaitRefreshSent = false;
+    this.subscriptionBonus.dispose();
+  }
+
+  private handleSubscriptionBonusMessage(message: ServerSubscriptionBonusMessage): void {
+    if (!this.session?.online) return;
+    if (!this.subscriptionBonus.accept(message)) return;
+    this.clearSubscriptionBonusTimeout();
+    this.subscriptionBonusWaitRefreshSent = false;
+    this.paintSubscriptionBonusCard();
   }
 
   private handlePointerUnlock(reason: PointerUnlockReason): void {
@@ -5054,7 +5264,7 @@ export class Game {
     if (!shouldShowPointerLockFallback({
       playing: this.lifecycle.state === 'PLAYING',
       inventoryOpen: this.ui.isBlockingOverlay(),
-      coarsePointer: isCoarsePointer(),
+      coarsePointer: this.input.isTouchLayout(),
       lockedToCanvas: this.input.isPointerLocked(),
       lastRequestFailed: true,
     })) return;
@@ -5255,6 +5465,7 @@ export class Game {
   private applyRuntimeSettings(settings: RuntimeSettings): void {
     this.settings = settings;
     this.audio.setVolume(settings.volume);
+    this.input.setControlMode(settings.controlMode);
     this.input.setSensitivity(settings.sensitivity);
     this.camera.fov = settings.fov;
     this.camera.updateProjectionMatrix();
@@ -5270,13 +5481,9 @@ export class Game {
       this.applyRuntimeSettings(saved);
     }, () => this.ui.showControls(() => this.showSettings(), this.screenBeforeSettings === 'pause'), () => {
       if (this.screenBeforeSettings === 'pause' && this.session) {
-        this.ui.showPause({
-          resume: () => this.resumeFromPause(),
-          settings: () => this.showSettings(),
-          saveAndQuit: () => void this.saveAndQuit(),
-        });
+        this.presentPauseMenu();
       } else this.showMainMenu();
-    }, this.screenBeforeSettings === 'pause');
+    }, () => this.ui.showWiki(() => this.showSettings(), this.screenBeforeSettings === 'pause'), this.screenBeforeSettings === 'pause');
   }
 
   private async saveAndQuit(): Promise<void> {
@@ -5458,6 +5665,7 @@ export class Game {
       if (!worldState && !redstoneState) return undefined;
       return { ...worldState, ...redstoneState };
     });
+    worldRenderer.syncClanBanners(this.clanBanners);
     this.scene.add(worldRenderer.group);
     session.worldRenderer = worldRenderer;
     session.cameraCollision = worldCameraCollisionSource(world);
@@ -5762,6 +5970,8 @@ export class Game {
       if (snapshot) this.profiler.paint(this.ui.overlayRoot(), snapshot);
     }
     this.ui.syncPvpBadge(Date.now());
+    this.tickRewardedToolOffer();
+    this.tickAds();
     this.frameHandle = requestAnimationFrame((time) => this.frame(time));
   }
 
@@ -5813,6 +6023,10 @@ export class Game {
     const using = handsAllowed && this.input.using;
     const selected = this.selectedStack();
     const movement = movementDuringItemUse(movementBeforeUse, selected?.itemId, using);
+    if (gameplayAllowed && (
+      Math.abs(movement.forward) > 0.01 || Math.abs(movement.right) > 0.01
+      || movement.jump || this.input.mining || this.input.using
+    )) this.noteLocalActivity();
     if (this.bowDiag && using !== this.lastOnlineUsing) {
       console.info(
         `[bowDiag] client_${using ? 'press' : 'release'} t=${performance.now().toFixed(1)} seq=${online.inputSeq + 1}`,
@@ -6441,6 +6655,7 @@ export class Game {
         const action = captureAttack(source, click, pick.target, {
           ...(beforeInput ? { beforeInput: true as const } : {}),
           eyeAlpha: view.fraction, movementEpoch: view.epoch, cartId: pick.cartId,
+          clientClickAtMs: click.at,
         });
         this.commitOnlineActionSeq(session, source);
         online.lastCombatDiag = {
@@ -8273,6 +8488,7 @@ export class Game {
   }
 
   private disposeSession(): void {
+    this.resetSubscriptionBonusSession();
     this.audio.stopWaterLoop();
     this.meleeClicks.clear();
     this.attackFeedback.reset();
@@ -8295,6 +8511,7 @@ export class Game {
         view.dispose();
       }
       this.session.online.remotes.clear();
+      this.session.online.presence.clear();
       for (const view of this.session.online.buyers.values()) {
         this.scene.remove(view.group);
         view.dispose();
@@ -8339,6 +8556,13 @@ export class Game {
     this.ui.closeBuyer();
     this.ui.closeGameMenu();
     this.ui.closeTrade();
+    this.rewardedToolOffer.close();
+    this.rewardedToolAcceptWait = undefined;
+    this.rewardedToolClaimWait = undefined;
+    this.rewardedToolClaimRecovery = false;
+    this.rewardedToolClaimDeadline = 0;
+    this.rewardedToolClaimRetryAt = 0;
+    this.ui.hideRewardedToolOffer();
     this.inspectFreeze = null;
     this.inspectorHud = '';
     this.overlayCategories.clear();
@@ -8559,7 +8783,9 @@ export class Game {
       if (state === 'PLAYING') {
         this.audio.resume();
         this.yandex.gameplayStart();
+        this.playingClock.sample(Date.now(), true);
       } else {
+        this.playingClock.sample(Date.now(), false);
         this.session?.combat.updateUse(false, false, false);
         // The local death cue starts on entry to DEAD. Avoid a suspend/resume race on mobile.
         this.audio.pause(state === 'DEAD');
@@ -8574,13 +8800,340 @@ export class Game {
   private pauseForPlatform(): void {
     if (this.lifecycle.state === 'PLAYING') {
       this.lifecycle.setState('AD');
-      this.input.releaseActions();
+      this.releaseAdInput();
       void this.saveSession();
     }
   }
 
   private resumeFromPlatform(): void {
+    if (this.adOpen) return;
     if (this.lifecycle.state === 'AD' && this.session) this.enterPlaying();
+  }
+
+  private releaseAdInput(): void {
+    this.input.releaseActions();
+    this.input.mining = false;
+    this.input.using = false;
+    const session = this.session;
+    if (session?.online) this.sendOnlineIdle(session);
+  }
+
+  private noteLocalActivity(): void {
+    this.localLastActivityAt = Date.now();
+  }
+
+  private localAfk(): boolean {
+    if (this.session?.online) return this.serverAfk;
+    return Date.now() - this.localLastActivityAt >= AFK_AFTER_MS;
+  }
+
+  private combatTagged(): boolean {
+    return this.localPvpDeadlineMs !== null && this.localPvpDeadlineMs > Date.now();
+  }
+
+  private tickAds(): void {
+    const now = Date.now();
+    const playing = this.lifecycle.state === 'PLAYING' && Boolean(this.session);
+    this.interstitial.noteActive(this.playingClock.sample(now, playing), playing);
+    if (!this.interstitial.canShow(now, {
+      playing,
+      combatTagged: this.combatTagged(),
+      dead: this.lifecycle.state === 'DEAD',
+      respawning: false,
+      loading: this.lifecycle.state === 'LOADING' || this.lifecycle.state === 'LOADING_WORLD',
+      adOpen: this.adOpen,
+      critical: this.ui.isBlockingOverlay(),
+      afk: this.localAfk(),
+      offerOpen: this.ui.isRewardedToolOfferVisible() || this.rewardedToolOffer.holdsInterstitial(),
+    })) return;
+    if (now < this.interstitialHoldUntil) return;
+    void this.showInterstitial();
+  }
+
+  private async showInterstitial(): Promise<void> {
+    if (this.adOpen) return;
+    this.adOpen = true;
+    this.pauseForPlatform();
+    const result = await showFullscreenAdv(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
+    this.adOpen = false;
+    if (result.status === 'shown') this.interstitial.markShown(Date.now());
+    else this.interstitial.markFailed(Date.now());
+    this.resumeFromPlatform();
+  }
+
+  private serverNow(): number {
+    return Date.now() + this.serverTimeOffsetMs;
+  }
+
+  private rewardedToolEligibility() {
+    return {
+      playing: this.lifecycle.state === 'PLAYING' && Boolean(this.session),
+      loading: this.lifecycle.state === 'LOADING' || this.lifecycle.state === 'LOADING_WORLD',
+      dead: this.lifecycle.state === 'DEAD',
+      blocking: this.ui.isBlockingOverlay(),
+      adOpen: this.adOpen,
+    };
+  }
+
+  private syncRewardedToolOfferHud(): void {
+    const offer = this.rewardedToolOffer.offer;
+    const serverNow = this.serverNow();
+    if (!offer || !this.rewardedToolOffer.canPresent(this.rewardedToolEligibility(), serverNow)) {
+      if (this.ui.isRewardedToolOfferVisible()) {
+        this.ui.hideRewardedToolOffer();
+        this.interstitialHoldUntil = Date.now() + 1_500;
+      }
+      return;
+    }
+    const countdown = this.rewardedToolOffer.countdownLabel(serverNow);
+    if (!this.ui.isRewardedToolOfferVisible()) {
+      this.ui.showRewardedToolOffer(
+        rewardedToolOfferHudHtml(rewardedToolOfferModel(offer.itemId, this.ui.rewardedToolIcon(offer.itemId), countdown)),
+        {
+          onAccept: () => { void this.acceptRewardedToolOffer(); },
+          onDismiss: () => { this.dismissRewardedToolOffer(); },
+        },
+      );
+      return;
+    }
+    this.ui.updateRewardedToolOfferCountdown(countdown);
+  }
+
+  private tickRewardedToolOffer(): void {
+    const offer = this.rewardedToolOffer.offer;
+    if (!offer) return;
+    if (this.rewardedToolOffer.claimingRequestId === offer.requestId) {
+      if (this.rewardedToolClaimDeadline > 0 && this.serverNow() >= this.rewardedToolClaimDeadline) {
+        this.finishRewardedToolSession(offer.requestId);
+        return;
+      }
+      if (!this.rewardedToolClaimWait && !this.rewardedToolClaimRecovery && Date.now() >= this.rewardedToolClaimRetryAt) {
+        void this.claimRewardedToolWithRecovery(offer.requestId);
+      }
+      return;
+    }
+    if (this.rewardedToolOffer.acceptingRequestId === offer.requestId) {
+      this.syncRewardedToolOfferHud();
+      return;
+    }
+    if (this.rewardedToolOffer.expired(this.serverNow())) {
+      this.session?.online?.client.send({ type: 'rewarded_tool', action: 'cancel', requestId: offer.requestId });
+      this.rewardedToolOffer.close(offer.requestId);
+      this.ui.hideRewardedToolOffer();
+      this.interstitialHoldUntil = Date.now() + 1_500;
+      return;
+    }
+    this.syncRewardedToolOfferHud();
+  }
+
+  private dismissRewardedToolOffer(): void {
+    const requestId = this.rewardedToolOffer.offer?.requestId;
+    if (!requestId || this.rewardedToolOffer.acceptingRequestId === requestId) return;
+    this.session?.online?.client.send({ type: 'rewarded_tool', action: 'cancel', requestId });
+    this.rewardedToolOffer.close(requestId);
+    this.ui.hideRewardedToolOffer();
+    this.interstitialHoldUntil = Date.now() + 1_500;
+  }
+
+  private finishRewardedToolSession(requestId: string): void {
+    if (!this.rewardedToolOffer.owns(requestId) && this.rewardedToolOffer.offer?.requestId !== requestId) return;
+    this.rewardedToolOffer.close(requestId);
+    this.rewardedToolClaimDeadline = 0;
+    this.rewardedToolClaimRetryAt = 0;
+    this.ui.hideRewardedToolOffer();
+    this.interstitialHoldUntil = Date.now() + 1_500;
+  }
+
+  private handleRewardedToolResult(message: Extract<ServerMessage, { type: 'rewarded_tool' }>): void {
+    if (this.rewardedToolAcceptWait?.requestId === message.requestId && message.action === 'accept') {
+      this.rewardedToolAcceptWait.resolve(message.ok);
+      this.rewardedToolAcceptWait = undefined;
+    }
+    if (this.rewardedToolClaimWait?.requestId === message.requestId && message.action === 'claim') {
+      this.rewardedToolClaimWait.resolve(true);
+      this.rewardedToolClaimWait = undefined;
+    }
+    if (message.action === 'accept' && message.ok) {
+      if (this.rewardedToolOffer.acceptingRequestId === message.requestId) {
+        this.rewardedToolOffer.confirmAccept(message.requestId);
+      } else if (this.rewardedToolOffer.offer?.requestId === message.requestId
+        && !this.rewardedToolOffer.acceptedRequestId
+        && !this.rewardedToolOffer.claimingRequestId) {
+        this.rewardedToolOffer.resumeAccepted(message.requestId);
+        this.ui.hideRewardedToolOffer();
+        void this.watchRewardedTool(message.requestId);
+      }
+    }
+    if (message.action === 'accept' && !message.ok) {
+      this.rewardedToolOffer.rejectAccept(message.requestId, message.reason === 'expired' || message.reason === 'missing_offer');
+      if (!this.rewardedToolOffer.offer) {
+        this.ui.hideRewardedToolOffer();
+        this.interstitialHoldUntil = Date.now() + 1_500;
+      }
+    }
+    if (message.action === 'expire' || (message.action === 'cancel' && message.ok)) {
+      this.finishRewardedToolSession(message.requestId);
+    }
+    if (message.action === 'claim') {
+      const finished = this.rewardedToolOffer.finishClaim(message.requestId);
+      if (finished) {
+        this.rewardedToolClaimDeadline = 0;
+        this.rewardedToolClaimRetryAt = 0;
+        this.ui.hideRewardedToolOffer();
+        this.interstitialHoldUntil = Date.now() + 1_500;
+        if (message.ok && message.itemId) this.ui.toast(`Получено: ${displayNameFor(message.itemId)}`);
+        else if (!message.ok) this.ui.toast('Награда не выдана');
+      }
+    }
+  }
+
+  private waitForRewardedToolReply(
+    kind: 'accept' | 'claim',
+    requestId: string,
+    timeoutMs: number,
+  ): Promise<boolean> {
+    return new Promise((resolve) => {
+      const slot = kind === 'accept' ? 'rewardedToolAcceptWait' : 'rewardedToolClaimWait';
+      this[slot] = { requestId, resolve };
+      window.setTimeout(() => {
+        if (this[slot]?.requestId !== requestId) return;
+        this[slot] = undefined;
+        resolve(false);
+      }, timeoutMs);
+    });
+  }
+
+  private waitForRewardedToolAccept(requestId: string): Promise<boolean> {
+    return this.waitForRewardedToolReply('accept', requestId, REWARDED_TOOL_ACCEPT_WAIT_MS);
+  }
+
+  private async recoverRewardedToolAccept(requestId: string): Promise<boolean> {
+    const client = this.session?.online?.client;
+    if (!client || !this.rewardedToolOffer.owns(requestId)) return false;
+    if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    for (let attempt = 0; attempt < REWARDED_TOOL_RECOVERY_ATTEMPTS; attempt += 1) {
+      if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+      if (!this.rewardedToolOffer.owns(requestId)) return false;
+      client.send({ type: 'rewarded_tool', action: 'accept', requestId });
+      const accepted = await this.waitForRewardedToolAccept(requestId);
+      if (accepted || this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    }
+    if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    client.send({ type: 'rewarded_tool', action: 'cancel', requestId });
+    await new Promise((resolve) => window.setTimeout(resolve, REWARDED_TOOL_ACCEPT_WAIT_MS));
+    if (this.rewardedToolOffer.acceptedRequestId === requestId) return true;
+    if (this.rewardedToolOffer.owns(requestId)) {
+      client.send({ type: 'rewarded_tool', action: 'cancel', requestId });
+      this.finishRewardedToolSession(requestId);
+    }
+    return false;
+  }
+
+  private async acceptRewardedToolOffer(): Promise<void> {
+    const requestId = this.rewardedToolOffer.beginAccept();
+    const client = this.session?.online?.client;
+    if (!requestId || !client || this.adOpen) {
+      if (requestId) this.rewardedToolOffer.rejectAccept(requestId);
+      return;
+    }
+    client.send({ type: 'rewarded_tool', action: 'accept', requestId });
+    const accepted = await this.waitForRewardedToolAccept(requestId);
+    const confirmed = accepted || this.rewardedToolOffer.acceptedRequestId === requestId
+      ? this.rewardedToolOffer.confirmAccept(requestId) || this.rewardedToolOffer.acceptedRequestId === requestId
+      : await this.recoverRewardedToolAccept(requestId);
+    if (!confirmed) {
+      if (this.rewardedToolOffer.acceptingRequestId === requestId) {
+        this.rewardedToolOffer.rejectAccept(requestId, this.rewardedToolOffer.remainingMs(this.serverNow()) <= 0);
+      }
+      return;
+    }
+    if (!this.rewardedToolOffer.confirmAccept(requestId) && this.rewardedToolOffer.acceptedRequestId !== requestId) return;
+    this.ui.hideRewardedToolOffer();
+    await this.watchRewardedTool(requestId);
+  }
+
+  private rewardedToolClaimRecovery = false;
+
+  private async claimRewardedToolWithRecovery(requestId: string): Promise<void> {
+    const client = this.session?.online?.client;
+    if (!client || this.rewardedToolClaimRecovery) return;
+    this.rewardedToolClaimRecovery = true;
+    this.rewardedToolOffer.beginClaimRecovery(requestId);
+    if (this.rewardedToolClaimDeadline <= 0) {
+      this.rewardedToolClaimDeadline = this.serverNow() + REWARDED_TOOL_CLAIM_TTL_MS;
+    }
+    for (let attempt = 0; attempt <= REWARDED_TOOL_RECOVERY_ATTEMPTS; attempt += 1) {
+      if (!this.rewardedToolOffer.owns(requestId) && this.rewardedToolOffer.claimedRequestId !== requestId) {
+        this.rewardedToolClaimRecovery = false;
+        return;
+      }
+      client.send({ type: 'rewarded_tool', action: 'claim', requestId });
+      const settled = await this.waitForRewardedToolReply('claim', requestId, REWARDED_TOOL_CLAIM_WAIT_MS);
+      if (settled || !this.rewardedToolOffer.owns(requestId)) {
+        this.rewardedToolClaimRecovery = false;
+        return;
+      }
+    }
+    this.rewardedToolOffer.releaseClaimHold(requestId);
+    this.rewardedToolClaimRetryAt = Date.now() + REWARDED_TOOL_CLAIM_WAIT_MS;
+    this.rewardedToolClaimRecovery = false;
+  }
+
+  private async watchRewardedTool(requestId: string): Promise<void> {
+    if (this.adOpen) {
+      this.finishRewardedToolSession(requestId);
+      return;
+    }
+    const rewarded = new RewardedSession(requestId, 'tool');
+    this.rewardedSession = rewarded;
+    this.adOpen = true;
+    this.pauseForPlatform();
+    const result = await showRewardedVideo(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
+    this.adOpen = false;
+    this.resumeFromPlatform();
+    if (this.rewardedSession !== rewarded) return;
+    if (result.status === 'rewarded') rewarded.noteRewarded();
+    rewarded.noteClosed();
+    if (rewarded.takeGrant() && this.rewardedToolOffer.takeClaim(requestId)) {
+      this.interstitial.markRewardedClosed(Date.now());
+      this.rewardedToolClaimDeadline = this.serverNow() + REWARDED_TOOL_CLAIM_TTL_MS;
+      await this.claimRewardedToolWithRecovery(requestId);
+      return;
+    }
+    this.session?.online?.client.send({ type: 'rewarded_tool', action: 'cancel', requestId });
+    this.finishRewardedToolSession(requestId);
+    this.ui.toast('Награда не выдана');
+  }
+
+  private async watchRewardedSkin(skinId: string): Promise<void> {
+    if (this.adOpen) return;
+    if (this.ui.isRewardedToolOfferVisible()) return;
+    const selector = this.skinSelector;
+    if (!selector || selector.preview.skinId !== skinId) return;
+    const requestId = crypto.randomUUID();
+    const rewarded = new RewardedSession(requestId, 'skin', skinId);
+    this.rewardedSession = rewarded;
+    this.adOpen = true;
+    const result = await showRewardedVideo(this.yandex.adv(), { timeoutMs: AD_CALLBACK_TIMEOUT_MS });
+    this.adOpen = false;
+    if (this.rewardedSession !== rewarded) return;
+    if (result.status === 'rewarded') rewarded.noteRewarded();
+    rewarded.noteClosed();
+    if (rewarded.takeGrant() && rewardedSkinStillBound({
+      rewarded: true,
+      selectorOpen: Boolean(this.skinSelector),
+      sameSession: this.skinSelector === selector,
+      selectedSkinId: selector.preview.skinId,
+      requestSkinId: skinId,
+    })) {
+      const next = selector.confirm();
+      this.skinSelector = undefined;
+      if (next) this.setPlayerAppearance(next);
+      this.interstitial.markRewardedClosed(Date.now());
+      this.showMainMenu();
+      return;
+    }
+    this.ui.toast('Скин не изменён');
   }
 
   private mountAudioDebug(): void {
@@ -8751,3 +9304,4 @@ function yandexLinkMessage(status: string): string {
       return 'Не удалось подтвердить Яндекс ID.';
   }
 }
+

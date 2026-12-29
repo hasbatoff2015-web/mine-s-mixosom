@@ -18,19 +18,29 @@ import {
   NAMEPLATE_HEALTH_FONT_PX,
   NAMEPLATE_HEIGHT,
   NAMEPLATE_HEIGHT_OFFSET,
+  NAMEPLATE_HELMET_CLEARANCE,
+  NAMEPLATE_HEAVY_HELMET_TOP,
   NAMEPLATE_MAX_DISTANCE,
   NAMEPLATE_NAME_COLOR,
   NAMEPLATE_NAME_FONT_PX,
   NAMEPLATE_SIZE_SCALE,
+  NAMEPLATE_STATUS_GAP_PX,
+  NAMEPLATE_STATUS_HEIGHT_OFFSET,
+  NAMEPLATE_STROKE_WIDTH,
   NAMEPLATE_TEXT_LOGICAL_HEIGHT,
   NAMEPLATE_TEXT_LOGICAL_WIDTH,
   NAMEPLATE_TEXT_PAD_X,
   NAMEPLATE_WIDTH,
   PlayerNameplate,
+  nameplateCanvasYToWorldY,
+  nameplateDistanceScale,
   nameplateLines,
   nameplateOpacity,
+  nameplateStatusBottomWorldY,
   nameplateTextLayout,
+  nameplateVerticalLayout,
 } from '../src/rendering/player/PlayerNameplate';
+import { AFK_LABEL, CONNECTION_LOST_LABEL } from '../shared/playerLifecycle';
 import { VoxelWorld } from '../src/world/World';
 import gameSource from '../src/core/Game.ts?raw';
 import nameplateSource from '../src/rendering/player/PlayerNameplate.ts?raw';
@@ -274,6 +284,87 @@ describe('player nameplate', () => {
     }
     plate.dispose();
   });
+
+  it('keeps the ordinary two-line nick and HP layout and sprite offset', () => {
+    const layout = nameplateVerticalLayout(false);
+    expect(layout.hasStatus).toBe(false);
+    expect(layout.spriteOffsetY).toBe(NAMEPLATE_HEIGHT_OFFSET);
+    expect(layout.nameY).toBeCloseTo(NAMEPLATE_TEXT_LOGICAL_HEIGHT / 3);
+    expect(layout.healthY).toBeCloseTo((NAMEPLATE_TEXT_LOGICAL_HEIGHT / 3) * 2);
+    expect(layout.statusY).toBeUndefined();
+    expect(layout.nameY - layout.nameHalf).toBeGreaterThan(0);
+    expect(layout.healthY + layout.healthHalf).toBeLessThan(NAMEPLATE_TEXT_LOGICAL_HEIGHT);
+
+    const plate = new PlayerNameplate('Misha', 20);
+    expect(plate.sprite.position.y).toBe(NAMEPLATE_HEIGHT_OFFSET);
+    plate.dispose();
+  });
+
+  it('spaces three status lines with equal gaps and keeps every stroke inside the canvas', () => {
+    const layout = nameplateVerticalLayout(true);
+    expect(layout.hasStatus).toBe(true);
+    expect(layout.spriteOffsetY).toBe(NAMEPLATE_STATUS_HEIGHT_OFFSET);
+    expect(layout.nameY).toBeCloseTo(48.5);
+    expect(layout.healthY).toBeCloseTo(106.5);
+    expect(layout.statusY).toBeCloseTo(160.5);
+    expect(layout.nameGap).toBe(NAMEPLATE_STATUS_GAP_PX);
+    expect(layout.statusGap).toBe(NAMEPLATE_STATUS_GAP_PX);
+    expect(layout.healthY - layout.nameY).toBeCloseTo(layout.nameHalf + layout.healthHalf + NAMEPLATE_STATUS_GAP_PX);
+    expect((layout.statusY ?? 0) - layout.healthY).toBeCloseTo(
+      layout.healthHalf + layout.statusHalf + NAMEPLATE_STATUS_GAP_PX,
+    );
+    expect(layout.nameY - layout.nameHalf).toBeGreaterThanOrEqual(0);
+    expect((layout.statusY ?? 0) + layout.statusHalf).toBeLessThanOrEqual(NAMEPLATE_TEXT_LOGICAL_HEIGHT);
+    expect(layout.healthY - layout.healthHalf - (layout.nameY + layout.nameHalf)).toBeGreaterThanOrEqual(
+      NAMEPLATE_STROKE_WIDTH,
+    );
+    expect((layout.statusY ?? 0) - layout.statusHalf - (layout.healthY + layout.healthHalf)).toBeGreaterThanOrEqual(
+      NAMEPLATE_STROKE_WIDTH,
+    );
+
+    const longNick = nameplateTextLayout('[ADMIN] VeryLongNick', 20);
+    const statusWidth = CONNECTION_LOST_LABEL.length * NAMEPLATE_HEALTH_FONT_PX;
+    expect(longNick.logicalWidth).toBeGreaterThanOrEqual(NAMEPLATE_TEXT_LOGICAL_WIDTH);
+    expect(statusWidth + NAMEPLATE_STROKE_WIDTH + 2 * NAMEPLATE_TEXT_PAD_X).toBeGreaterThan(0);
+    expect((layout.statusY ?? 0) + layout.statusHalf).toBeLessThan(NAMEPLATE_TEXT_LOGICAL_HEIGHT);
+  });
+
+  it('keeps the status line above a heavy helmet at near, mid, and far distances', () => {
+    for (const distance of [0, 6, 20, 48]) {
+      const bottom = nameplateStatusBottomWorldY(distance);
+      expect(bottom).toBeGreaterThanOrEqual(NAMEPLATE_HEAVY_HELMET_TOP + NAMEPLATE_HELMET_CLEARANCE);
+    }
+    expect(nameplateDistanceScale(48)).toBeCloseTo(1.104);
+    const far = nameplateVerticalLayout(true);
+    expect(nameplateCanvasYToWorldY(
+      (far.statusY ?? 0) + far.statusHalf,
+      far.spriteOffsetY,
+      nameplateDistanceScale(48),
+    )).toBeCloseTo(nameplateStatusBottomWorldY(48));
+  });
+
+  it('switches between two-line and three-line plates without leaving a stale offset', () => {
+    const plate = new PlayerNameplate('Misha', 20);
+    expect(plate.sprite.position.y).toBe(NAMEPLATE_HEIGHT_OFFSET);
+
+    plate.setStatus(CONNECTION_LOST_LABEL);
+    expect(plate.status).toBe(CONNECTION_LOST_LABEL);
+    expect(plate.sprite.position.y).toBe(NAMEPLATE_STATUS_HEIGHT_OFFSET);
+
+    plate.setIdentity('Misha', 11);
+    expect(plate.lines).toEqual(['Misha', '❤ 11']);
+    expect(plate.status).toBe(CONNECTION_LOST_LABEL);
+    expect(plate.sprite.position.y).toBe(NAMEPLATE_STATUS_HEIGHT_OFFSET);
+
+    plate.setStatus(AFK_LABEL);
+    expect(plate.status).toBe(AFK_LABEL);
+    expect(plate.sprite.position.y).toBe(NAMEPLATE_STATUS_HEIGHT_OFFSET);
+
+    plate.setStatus('');
+    expect(plate.status).toBe('');
+    expect(plate.sprite.position.y).toBe(NAMEPLATE_HEIGHT_OFFSET);
+    plate.dispose();
+  });
 });
 
 describe('remote player chat bubble', () => {
@@ -306,6 +397,18 @@ describe('remote player chat bubble', () => {
       playerChatBubbleNicknameVisualTop() - 1e-6,
     );
     expect(view.group.children.filter((child) => child.name === 'player-chat-bubble')).toHaveLength(1);
+
+    view.applyPresence(false, true);
+    view.updateNameplate(new THREE.PerspectiveCamera(), 1_000);
+    const statusBubble = playerChatBubbleLayout(view.chatBubble.lines, true);
+    expect(view.chatBubble.sprite.position.y).toBeCloseTo(statusBubble.centerY);
+    expect(statusBubble.centerY - statusBubble.worldHeight / 2).toBeCloseTo(
+      playerChatBubbleNicknameVisualTop(true) + PLAYER_CHAT_BUBBLE_GAP,
+    );
+    expect(playerChatBubbleNicknameVisualTop(true)).toBeGreaterThan(playerChatBubbleNicknameVisualTop());
+    view.applyPresence(false, false);
+    view.updateNameplate(new THREE.PerspectiveCamera(), 1_100);
+    expect(view.chatBubble.sprite.position.y).toBeCloseTo(tall.centerY);
 
     view.group.position.set(4, 8, -2);
     const world = new THREE.Vector3();

@@ -16,6 +16,8 @@ import type {
   EnsureAccountInput,
   DailyRewardClaimInput,
   DailyRewardClaimResult,
+  OneTimeRewardClaimInput,
+  OneTimeRewardClaimRecord,
 } from './types';
 
 /**
@@ -33,6 +35,13 @@ export interface EconomyRepository {
    * A repeated source returns the original ledger amount and does not compare a new series.
    */
   claimDailyReward(tx: Queryable, input: DailyRewardClaimInput): Promise<DailyRewardClaimResult>;
+  /**
+   * Posts at most one campaign source for `campaignId:playerId` in this scope.
+   * Account lock, source insert, balance, and ledger leg commit together.
+   */
+  claimOneTimeReward(tx: Queryable, input: OneTimeRewardClaimInput): Promise<OneTimeRewardClaimRecord>;
+  getOneTimeRewardWait(tx: Queryable, campaignId: string, playerId: string): Promise<number | null>;
+  startOneTimeRewardWait(tx: Queryable, campaignId: string, playerId: string, startedAt: number): Promise<number>;
   transfer(tx: Queryable, input: EconomyTransferInput): Promise<EconomyMutation>;
   transferWithFee(tx: Queryable, input: EconomyTransferWithFeeInput): Promise<EconomyMutation>;
   refundWithFee(tx: Queryable, input: EconomyRefundWithFeeInput): Promise<EconomyMutation>;
