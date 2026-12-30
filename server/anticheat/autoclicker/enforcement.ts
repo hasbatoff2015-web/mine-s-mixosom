@@ -543,7 +543,7 @@ function buildDiagnostics(
       threshold: gate.threshold,
       result: gate.result,
     })),
-    diagnosticWouldConfirm: diagnostic.wouldConfirm,
+    diagnosticMetricsWouldPass: diagnostic.wouldConfirm,
     diagnosticReason: diagnostic.reason,
   };
 }

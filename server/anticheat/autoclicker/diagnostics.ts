@@ -56,7 +56,7 @@ export interface AutoclickerEnforcementDiagnostic {
     readonly threshold: number;
     readonly result: string;
   }[];
-  readonly diagnosticWouldConfirm: boolean;
+  readonly diagnosticMetricsWouldPass: boolean;
   readonly diagnosticReason: string;
 }
 
@@ -179,7 +179,7 @@ export function formatEnforcementLog(entry: AutoclickerEnforcementDiagnostic): s
     `dbWrite=${entry.databaseWrite}`,
     `sanction=${entry.sanctionState}`,
     `failedGates=${entry.failedGates.join(',') || 'none'}`,
-    `diagWouldConfirm=${entry.diagnosticWouldConfirm}`,
+    `diagMetricsWouldPass=${entry.diagnosticMetricsWouldPass}`,
     `diagReason=${entry.diagnosticReason}`,
   ].join(' ');
 }
@@ -198,7 +198,7 @@ export function formatEvaluationLog(entry: AutoclickerEnforcementDiagnostic): st
   lines.push(`  decision=${entry.action}`);
   lines.push(`  reason=${entry.reason}`);
   lines.push(`  sanction=${entry.sanctionState}`);
-  lines.push(`  diagnosticWouldConfirm=${entry.diagnosticWouldConfirm}`);
+  lines.push(`  diagnosticMetricsWouldPass=${entry.diagnosticMetricsWouldPass}`);
   return lines.join('\n');
 }
 

@@ -5,7 +5,14 @@ export { computeIntervalStats } from './intervalStats';
 export { evaluateWindow, extractIntervalSeries } from './detector';
 export { AutoclickerEnforcementPolicy } from './enforcement';
 export { AutoclickerDiagnosticStore, formatEnforcementLog, formatEvaluationLog } from './diagnostics';
-export { AutoclickerIntervalTraceStore, autoclickerIntervalTraceEnabled, replayTraceIntervals } from './intervalTrace';
+export {
+  AUTOCLICKER_TRACE_FORMAT,
+  AUTOCLICKER_TRACE_MARKS,
+  AutoclickerIntervalTraceStore,
+  autoclickerIntervalTraceEnabled,
+  isAutoclickerTraceMark,
+  replayTraceIntervals,
+} from './intervalTrace';
 export { diagnosticRobustDecision, robustRhythmSnapshot } from './robustRhythm';
 export {
   AUTOCLICKER_BAN_REASON,

@@ -1,5 +1,9 @@
 # Архитектура
 
+## AutoClicker DEV interval trace export · 2026-12-30
+
+`GET /admin/api/autoclicker/trace` и `POST /admin/api/autoclicker/trace/mark` живут на loopback admin listener и требуют существующую admin session. Trace доступен только при `FC_DEPLOYMENT_ID=dev` и `FC_AUTOCLICKER_INTERVAL_TRACE=1`. Экспорт содержит относительные интервалы, причины исключения, evaluation flags и маркеры, без playerId/connectionId/ника. Marker evaluation берётся из `lastEvaluationRecordedEventCount`. Подробности: `docs/reports/2026-12-30_autoclicker-trace-export.md`.
+
 ## AutoClicker DEV miss diagnostics · 2026-12-30
 
 High-confidence бан по-прежнему требует старые строгие ворота, включая CV ≤ 0.035 и repeated ratio ≥ 0.90. `metrics_not_strict` теперь сопровождается отдельными pass/fail проверками клиента и сервера. Robust-признаки IQR, trimmed stdev и near-mode share считаются только для диагностики и не выдают санкцию. Подтверждение эпизода увеличивается только после `windowStepIntervals` новых записанных событий; `recordedEventCount` не уменьшается при сдвиге кольцевого буфера. Захват относительных интервалов включается только при `FC_DEPLOYMENT_ID=dev` и `FC_AUTOCLICKER_INTERVAL_TRACE=1`. Подробности: `docs/reports/2026-12-30_autoclicker-dev-miss.md`.

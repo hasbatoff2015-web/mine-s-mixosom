@@ -101,7 +101,8 @@ describe('autoclicker DEV miss reproduction', () => {
       config: AUTOCLICKER_ENFORCEMENT_DEFAULTS,
     });
     expect(last.action).not.toBe('high_confidence');
-    expect(typeof last.diagnostics.diagnosticWouldConfirm).toBe('boolean');
+    expect(typeof last.diagnostics.diagnosticMetricsWouldPass).toBe('boolean');
+    expect('diagnosticWouldConfirm' in last.diagnostics).toBe(false);
     expect(last.diagnostics.diagnosticReason.length).toBeGreaterThan(0);
     expect(typeof diagnostic.wouldConfirm).toBe('boolean');
     expect(AUTOCLICKER_ENFORCEMENT_DEFAULTS.highConfidenceCv).toBe(0.035);
@@ -189,7 +190,7 @@ describe('autoclicker evaluation diagnostics and DEV trace', () => {
     const store = new AutoclickerIntervalTraceStore(false);
     store.record('s', {
       seq: 1, clientIntervalMs: 50, serverIntervalMs: 50, clientAccepted: true, serverAccepted: true,
-      clientReason: 'accepted', serverReason: 'accepted', batch: false, segmentStart: false, evaluation: false, mark: '',
+      clientReason: 'accepted', serverReason: 'accepted', batch: false, segmentStart: false, evaluation: false,
     }, 1);
     expect(store.snapshot('s', 1)).toHaveLength(0);
   });
@@ -198,11 +199,11 @@ describe('autoclicker evaluation diagnostics and DEV trace', () => {
     const store = new AutoclickerIntervalTraceStore(true);
     store.record('s', {
       seq: 1, clientIntervalMs: null, serverIntervalMs: null, clientAccepted: false, serverAccepted: false,
-      clientReason: 'segment_start', serverReason: 'segment_start', batch: false, segmentStart: true, evaluation: false, mark: '',
+      clientReason: 'segment_start', serverReason: 'segment_start', batch: false, segmentStart: true, evaluation: false,
     }, 10);
     store.record('s', {
       seq: 2, clientIntervalMs: 47, serverIntervalMs: 47, clientAccepted: true, serverAccepted: true,
-      clientReason: 'accepted', serverReason: 'accepted', batch: false, segmentStart: false, evaluation: true, mark: 'auto',
+      clientReason: 'accepted', serverReason: 'accepted', batch: false, segmentStart: false, evaluation: true,
     }, 20);
     const replay = replayTraceIntervals(store.snapshot('s', 20));
     expect(replay.clientIntervals).toEqual([47]);

@@ -12,8 +12,9 @@ export interface RobustRhythmSnapshot {
   readonly sampleCount: number;
   readonly iqrMs: number;
   readonly iqrOverMedian: number;
+  /** Descriptive only. Not used by diagnosticRobustDecision or ban gates. */
   readonly trimmedStdevMs: number;
-  readonly nearModeShare: number;
+  readonly nearMedianShare: number;
   readonly longestNearMedianRun: number;
   readonly longestNearMedianRunRatio: number;
 }
@@ -74,7 +75,7 @@ export function robustRhythmSnapshot(
     iqrMs,
     iqrOverMedian: mid > 0 ? iqrMs / mid : 0,
     trimmedStdevMs,
-    nearModeShare: near / usable.length,
+    nearMedianShare: near / usable.length,
     longestNearMedianRun: longest,
     longestNearMedianRunRatio: longest / usable.length,
   };
@@ -87,7 +88,7 @@ function robustTight(snapshot: RobustRhythmSnapshot | undefined, stats: Interval
     && stats.modeNeighborhoodRatio >= config.highConfidenceModeRatio
     && stats.standardDeviationMs <= config.highConfidenceStdevMs
     && snapshot.iqrOverMedian <= config.rhythmMedianTolerance
-    && snapshot.nearModeShare >= config.highConfidenceModeRatio;
+    && snapshot.nearMedianShare >= config.highConfidenceModeRatio;
 }
 
 /**

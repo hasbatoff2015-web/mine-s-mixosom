@@ -1,5 +1,9 @@
 # Состояние проекта
 
+## AutoClicker DEV interval trace export · 2026-12-30
+
+Администратор может выгрузить выбранный DEV interval trace и поставить фиксированные маркеры `manual_start` / `automation_start` / `automation_end`. Evaluation marker ставится только на событии, где tracker реально создал окно. Поле `diagnosticMetricsWouldPass` означает только прохождение альтернативных метрик. `nearMedianShare` считается от медианы. `trimmedStdevMs` остаётся описательной величиной. Пороги автобана не менялись. [Отчёт](reports/2026-12-30_autoclicker-trace-export.md).
+
 ## AutoClicker DEV miss diagnostics · 2026-12-30
 
 DEV-эпизод с медианой около 45 мс не был отказом записи бана: high-confidence кандидат не прошёл CV и repeated ratio, поэтому episode не начинался и `strictWindows` оставался 0. Пороги санкции не ослаблялись. Добавлены пошаговая диагностика ворот, observe-only robust-модель без права на бан, идентичность подтверждений по новым записанным событиям и DEV-only захват относительных интервалов. [Отчёт](reports/2026-12-30_autoclicker-dev-miss.md).

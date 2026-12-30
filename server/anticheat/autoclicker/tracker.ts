@@ -22,6 +22,7 @@ interface SessionState {
   missingClientTelemetry: number;
   invalidClientTelemetry: number;
   recordedEventCount: number;
+  lastEvaluationRecordedEventCount: number;
 }
 
 export interface RecordPvpAttemptInput {
@@ -134,6 +135,7 @@ export class AutoclickerTracker {
     readonly missingClientTelemetry: number;
     readonly invalidClientTelemetry: number;
     readonly recordedEventCount: number;
+    readonly lastEvaluationRecordedEventCount: number;
   } | undefined {
     const session = this.sessions.get(this.sessionKey(playerId, connectionId));
     if (!session) return undefined;
@@ -143,6 +145,7 @@ export class AutoclickerTracker {
       missingClientTelemetry: session.missingClientTelemetry,
       invalidClientTelemetry: session.invalidClientTelemetry,
       recordedEventCount: session.recordedEventCount,
+      lastEvaluationRecordedEventCount: session.lastEvaluationRecordedEventCount,
     };
   }
 
@@ -187,6 +190,7 @@ export class AutoclickerTracker {
       missingClientTelemetry: 0,
       invalidClientTelemetry: 0,
       recordedEventCount: 0,
+      lastEvaluationRecordedEventCount: 0,
     };
     this.sessions.set(key, created);
     return created;
@@ -224,6 +228,7 @@ export class AutoclickerTracker {
     const series = extractIntervalSeries(analyzed, this.config);
     const evaluation = evaluateWindow(series, session.windows, nowMonotonicMs, this.config);
     session.windows.push(evaluation);
+    session.lastEvaluationRecordedEventCount = session.recordedEventCount;
     if (session.windows.length > this.config.maxWindowHistory) session.windows.shift();
     const nowIso = this.nowIso();
     const existing = this.store.getByPlayer(session.playerId);

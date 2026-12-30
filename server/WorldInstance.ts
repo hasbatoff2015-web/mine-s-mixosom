@@ -46,7 +46,12 @@ import {
 } from '../shared/playerLifecycle';
 import { pvpAllowed } from './config';
 import { AutoclickerStore, AutoclickerTracker } from './anticheat/autoclicker';
-import { AutoclickerIntervalTraceStore } from './anticheat/autoclicker/intervalTrace';
+import {
+  AutoclickerIntervalTraceStore,
+  isAutoclickerTraceMark,
+  type AutoclickerTraceMark,
+  type IntervalTraceExport,
+} from './anticheat/autoclicker/intervalTrace';
 import { AUTOCLICKER_CONFIG } from './anticheat/autoclicker/config';
 import { AutoclickerEnforcementPolicy, type EnforcementDecision, type HighConfidenceEvidence } from './anticheat/autoclicker/enforcement';
 import { AutoclickerDiagnosticStore, formatEnforcementLog, formatEvaluationLog, type AutoclickerEnforcementDiagnostic } from './anticheat/autoclicker/diagnostics';
@@ -924,6 +929,7 @@ export class WorldInstance {
   readonly autoclickerEnforcement: AutoclickerEnforcementPolicy;
   readonly autoclickerDiagnostics = new AutoclickerDiagnosticStore();
   readonly autoclickerIntervalTrace: AutoclickerIntervalTraceStore;
+  private readonly autoclickerTraceConnection = new Map<string, string>();
   private readonly autoclickerLogAt = new Map<string, { at: number; reason: string }>();
   readonly adminIdentity: AdminIdentityPolicy;
   private readonly adminInspection: AdminInspectionService;
@@ -5822,6 +5828,7 @@ export class WorldInstance {
       },
       activeTemporaryBans: bans,
       lastDecisions: this.autoclickerDiagnostics.list(this.nowMonotonicMs()),
+      intervalTraceEnabled: this.config.autoclickerIntervalTrace,
     };
   }
 
@@ -5919,8 +5926,10 @@ export class WorldInstance {
       && serverIntervalMs <= AUTOCLICKER_CONFIG.maxIntervalMs
       && event.batch !== true
       && previous?.batch !== true;
+    const view = this.autoclicker.sessionView(playerId, connectionId);
+    this.autoclickerTraceConnection.set(playerId, connectionId);
     this.autoclickerIntervalTrace.record(`${playerId}\0${connectionId}`, {
-      seq: this.autoclicker.sessionView(playerId, connectionId)?.recordedEventCount ?? events.length,
+      seq: view?.recordedEventCount ?? events.length,
       clientIntervalMs,
       serverIntervalMs,
       clientAccepted,
@@ -5937,14 +5946,44 @@ export class WorldInstance {
               : 'accepted',
       batch: event.batch,
       segmentStart: !previous,
-      evaluation: (this.autoclicker.sessionView(playerId, connectionId)?.windows.length ?? 0) > 0
-        && (this.autoclicker.sessionView(playerId, connectionId)?.recordedEventCount ?? 0) % AUTOCLICKER_CONFIG.windowStepIntervals === 0,
-      mark: '',
+      evaluation: view != null && view.lastEvaluationRecordedEventCount === view.recordedEventCount,
     }, this.nowMonotonicMs());
   }
 
-  markAutoclickerTrace(playerId: string, connectionId: string, mark: string): void {
-    this.autoclickerIntervalTrace.mark(`${playerId}\0${connectionId}`, mark, this.nowMonotonicMs());
+  private autoclickerTraceSessionKey(playerId: string): string | undefined {
+    const live = this.players.get(playerId);
+    const connectionId = live?.connectionId ?? this.autoclickerTraceConnection.get(playerId);
+    return connectionId ? `${playerId}\0${connectionId}` : undefined;
+  }
+
+  adminExportAutoclickerTrace(playerId: string): IntervalTraceExport {
+    if (!this.config.autoclickerIntervalTrace) throw new Error('not found');
+    const key = this.autoclickerTraceSessionKey(playerId);
+    if (!key) throw new Error('not found');
+    const exported = this.autoclickerIntervalTrace.exportSession(key, this.nowMonotonicMs(), {
+      mode: this.config.serverMode,
+      world: this.config.worldId,
+    });
+    if (!exported) throw new Error('not found');
+    return exported;
+  }
+
+  adminMarkAutoclickerTrace(playerId: string, label: unknown): { readonly ok: true; readonly duplicate: boolean } {
+    if (!this.config.autoclickerIntervalTrace) throw new Error('not found');
+    if (!isAutoclickerTraceMark(label)) throw new Error('invalid request');
+    const live = this.players.get(playerId);
+    const connectionId = live?.connectionId ?? this.autoclickerTraceConnection.get(playerId);
+    if (!connectionId) throw new Error('not found');
+    const view = this.autoclicker.sessionView(playerId, connectionId);
+    const seq = view?.recordedEventCount ?? this.autoclickerIntervalTrace.snapshot(`${playerId}\0${connectionId}`, this.nowMonotonicMs()).at(-1)?.seq ?? 0;
+    this.autoclickerTraceConnection.set(playerId, connectionId);
+    const stored = this.autoclickerIntervalTrace.mark(
+      `${playerId}\0${connectionId}`,
+      label as AutoclickerTraceMark,
+      seq,
+      this.nowMonotonicMs(),
+    );
+    return { ok: true, duplicate: !stored };
   }
 
   private considerAutoclickerEnforcement(player: ServerPlayer, targetId: string): void {

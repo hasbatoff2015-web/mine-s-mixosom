@@ -1,9 +1,13 @@
 export const AUTOCLICKER_TRACE_LIMIT = 256;
 export const AUTOCLICKER_TRACE_TTL_MS = 15 * 60 * 1000;
 export const AUTOCLICKER_TRACE_MAX_SESSIONS = 8;
+export const AUTOCLICKER_TRACE_FORMAT = 'autoclicker-interval-trace-v1';
+export const AUTOCLICKER_TRACE_MARKS = ['manual_start', 'automation_start', 'automation_end'] as const;
+export type AutoclickerTraceMark = typeof AUTOCLICKER_TRACE_MARKS[number];
 
 export interface IntervalTraceRow {
   readonly seq: number;
+  readonly elapsedMs: number;
   readonly clientIntervalMs: number | null;
   readonly serverIntervalMs: number | null;
   readonly clientAccepted: boolean;
@@ -13,12 +17,30 @@ export interface IntervalTraceRow {
   readonly batch: boolean;
   readonly segmentStart: boolean;
   readonly evaluation: boolean;
-  readonly mark: string;
+}
+
+export interface IntervalTraceMarker {
+  readonly label: AutoclickerTraceMark;
+  readonly seq: number;
+  readonly elapsedMs: number;
+}
+
+export interface IntervalTraceExport {
+  readonly format: typeof AUTOCLICKER_TRACE_FORMAT;
+  readonly deployment: 'dev';
+  readonly mode: string;
+  readonly world: string;
+  readonly capturedAt: 'relative-session-metadata';
+  readonly sampleCount: number;
+  readonly markers: readonly IntervalTraceMarker[];
+  readonly rows: readonly IntervalTraceRow[];
 }
 
 interface TraceSession {
   updatedAtMonotonicMs: number;
+  startedAtMonotonicMs: number;
   rows: IntervalTraceRow[];
+  markers: IntervalTraceMarker[];
 }
 
 /**
@@ -34,6 +56,10 @@ export function autoclickerIntervalTraceEnabled(
   return flag === '1' || flag === 'true';
 }
 
+export function isAutoclickerTraceMark(value: unknown): value is AutoclickerTraceMark {
+  return typeof value === 'string' && (AUTOCLICKER_TRACE_MARKS as readonly string[]).includes(value);
+}
+
 export class AutoclickerIntervalTraceStore {
   private readonly sessions = new Map<string, TraceSession>();
 
@@ -43,27 +69,28 @@ export class AutoclickerIntervalTraceStore {
     private readonly ttlMs = AUTOCLICKER_TRACE_TTL_MS,
   ) {}
 
-  record(sessionKey: string, row: IntervalTraceRow, nowMonotonicMs: number): void {
+  record(sessionKey: string, row: Omit<IntervalTraceRow, 'elapsedMs'> & { elapsedMs?: number }, nowMonotonicMs: number): void {
     if (!this.enabled) return;
     this.expire(nowMonotonicMs);
-    const existing = this.sessions.get(sessionKey);
-    if (!existing) {
-      this.sessions.set(sessionKey, { updatedAtMonotonicMs: nowMonotonicMs, rows: [row] });
-      this.trim();
-      return;
-    }
-    existing.updatedAtMonotonicMs = nowMonotonicMs;
-    existing.rows.push(row);
-    if (existing.rows.length > this.limit) existing.rows.splice(0, existing.rows.length - this.limit);
+    const session = this.sessionFor(sessionKey, nowMonotonicMs);
+    const elapsedMs = Math.max(0, nowMonotonicMs - session.startedAtMonotonicMs);
+    session.updatedAtMonotonicMs = nowMonotonicMs;
+    session.rows.push({ ...row, elapsedMs });
+    if (session.rows.length > this.limit) session.rows.splice(0, session.rows.length - this.limit);
   }
 
-  mark(sessionKey: string, mark: string, nowMonotonicMs: number): void {
-    if (!this.enabled) return;
-    const existing = this.sessions.get(sessionKey);
-    const last = existing?.rows[existing.rows.length - 1];
-    if (!existing || !last) return;
-    existing.updatedAtMonotonicMs = nowMonotonicMs;
-    existing.rows[existing.rows.length - 1] = { ...last, mark };
+  mark(sessionKey: string, label: AutoclickerTraceMark, seq: number, nowMonotonicMs: number): boolean {
+    if (!this.enabled) return false;
+    this.expire(nowMonotonicMs);
+    const session = this.sessionFor(sessionKey, nowMonotonicMs);
+    if (session.markers.some((marker) => marker.label === label)) return false;
+    session.updatedAtMonotonicMs = nowMonotonicMs;
+    session.markers.push({
+      label,
+      seq,
+      elapsedMs: Math.max(0, nowMonotonicMs - session.startedAtMonotonicMs),
+    });
+    return true;
   }
 
   snapshot(sessionKey: string, nowMonotonicMs: number): readonly IntervalTraceRow[] {
@@ -71,8 +98,51 @@ export class AutoclickerIntervalTraceStore {
     return this.sessions.get(sessionKey)?.rows ?? [];
   }
 
+  markers(sessionKey: string, nowMonotonicMs: number): readonly IntervalTraceMarker[] {
+    this.expire(nowMonotonicMs);
+    return this.sessions.get(sessionKey)?.markers ?? [];
+  }
+
+  exportSession(
+    sessionKey: string,
+    nowMonotonicMs: number,
+    meta: { mode: string; world: string },
+  ): IntervalTraceExport | undefined {
+    this.expire(nowMonotonicMs);
+    const session = this.sessions.get(sessionKey);
+    if (!session) return undefined;
+    return {
+      format: AUTOCLICKER_TRACE_FORMAT,
+      deployment: 'dev',
+      mode: meta.mode,
+      world: meta.world,
+      capturedAt: 'relative-session-metadata',
+      sampleCount: session.rows.length,
+      markers: session.markers.map((marker) => ({ ...marker })),
+      rows: session.rows.map((row) => ({ ...row })),
+    };
+  }
+
   clearSession(sessionKey: string): void {
     this.sessions.delete(sessionKey);
+  }
+
+  sessionCount(): number {
+    return this.sessions.size;
+  }
+
+  private sessionFor(sessionKey: string, nowMonotonicMs: number): TraceSession {
+    const existing = this.sessions.get(sessionKey);
+    if (existing) return existing;
+    const created: TraceSession = {
+      updatedAtMonotonicMs: nowMonotonicMs,
+      startedAtMonotonicMs: nowMonotonicMs,
+      rows: [],
+      markers: [],
+    };
+    this.sessions.set(sessionKey, created);
+    this.trim();
+    return created;
   }
 
   private expire(nowMonotonicMs: number): void {

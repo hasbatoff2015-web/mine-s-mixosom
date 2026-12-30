@@ -417,6 +417,7 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
         thresholds?: Record<string, unknown>;
         activeTemporaryBans?: Array<Record<string, unknown>>;
         lastDecisions?: Array<Record<string, unknown>>;
+        intervalTraceEnabled?: boolean;
       };
     }>('/admin/api/autoclicker/incidents');
     if (screen !== 'autoclicker') return;
@@ -450,7 +451,7 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
         for (const decision of decisions) {
           const client = (decision.client ?? {}) as Record<string, unknown>;
           const server = (decision.server ?? {}) as Record<string, unknown>;
-          body.append(el('div', 'meta', `Решение ${String(decision.decidedAt ?? '')} · игрок ${String(decision.playerId ?? '')} · соединение ${String(decision.connectionId ?? '')} · enforcement ${decision.enforcementEnabled === true ? 'включён' : 'выключен'} · PostgreSQL ${decision.postgresConfigured === true || decision.postgresAvailable === true ? 'сконфигурирован' : 'не сконфигурирован'} · кэш ${decision.banCacheSynced === true ? 'синхронизирован' : 'не синхронизирован'} · детектор ${String(decision.detectorStatus ?? '')} · действие ${String(decision.action ?? '')} · санкция ${String(decision.sanctionState ?? 'нет данных')} · причина ${String(decision.reason ?? '')} · отказ ${String(decision.refusalReason ?? 'нет')} · проваленные проверки ${Array.isArray(decision.failedGates) && decision.failedGates.length > 0 ? decision.failedGates.join(', ') : 'нет'} · diagnosticWouldConfirm ${decision.diagnosticWouldConfirm === true ? 'да' : 'нет'} · события ${String(decision.analyzedEventCount ?? '')} · клиентские интервалы ${String(decision.validClientIntervals ?? '')} · серверные интервалы ${String(decision.validServerIntervals ?? '')}/${String(decision.consideredServerIntervals ?? 'нет данных')} · полнота сервера ${String(decision.validServerIntervalCoverage ?? 'нет данных')} · burst ${String(decision.ingressBurstCount ?? '')} · исключено серверных ${String(decision.excludedServerIntervals ?? '')} · сегмент ${String(decision.cleanSegmentDurationMs ?? '')} мс · качество клиента ${String(decision.clientEvidenceQuality ?? '')} · качество сервера ${String(decision.serverEvidenceQuality ?? '')} · клиент CV ${String(client.cv ?? 'нет данных')} MAD ${String(client.mad ?? 'нет данных')} медиана ${String(client.median ?? 'нет данных')} stdev ${String(client.stdev ?? 'нет данных')} повтор ${String(client.repeatedRatio ?? 'нет данных')} · сервер CV ${String(server.cv ?? 'нет данных')} MAD ${String(server.mad ?? 'нет данных')} медиана ${String(server.median ?? 'нет данных')} stdev ${String(server.stdev ?? 'нет данных')} повтор ${String(server.repeatedRatio ?? 'нет данных')} · batch ${String(decision.batchGroupsInSegment ?? '')} · missing/invalid сегмента ${String(decision.missingInSegment ?? '')}/${String(decision.invalidInSegment ?? '')} · lifetime missing/invalid ${String(decision.lifetimeMissingClientTelemetry ?? '')}/${String(decision.lifetimeInvalidClientTelemetry ?? '')} · окна ${String(decision.consecutiveWindows ?? '')} · эпизод ${String(decision.episodeDurationMs ?? '')} мс`));
+          body.append(el('div', 'meta', `Решение ${String(decision.decidedAt ?? '')} · игрок ${String(decision.playerId ?? '')} · соединение ${String(decision.connectionId ?? '')} · enforcement ${decision.enforcementEnabled === true ? 'включён' : 'выключен'} · PostgreSQL ${decision.postgresConfigured === true || decision.postgresAvailable === true ? 'сконфигурирован' : 'не сконфигурирован'} · кэш ${decision.banCacheSynced === true ? 'синхронизирован' : 'не синхронизирован'} · детектор ${String(decision.detectorStatus ?? '')} · действие ${String(decision.action ?? '')} · санкция ${String(decision.sanctionState ?? 'нет данных')} · причина ${String(decision.reason ?? '')} · отказ ${String(decision.refusalReason ?? 'нет')} · проваленные проверки ${Array.isArray(decision.failedGates) && decision.failedGates.length > 0 ? decision.failedGates.join(', ') : 'нет'} · Альтернативные диагностические метрики прошли: ${decision.diagnosticMetricsWouldPass === true ? 'да' : 'нет'} · события ${String(decision.analyzedEventCount ?? '')} · клиентские интервалы ${String(decision.validClientIntervals ?? '')} · серверные интервалы ${String(decision.validServerIntervals ?? '')}/${String(decision.consideredServerIntervals ?? 'нет данных')} · полнота сервера ${String(decision.validServerIntervalCoverage ?? 'нет данных')} · burst ${String(decision.ingressBurstCount ?? '')} · исключено серверных ${String(decision.excludedServerIntervals ?? '')} · сегмент ${String(decision.cleanSegmentDurationMs ?? '')} мс · качество клиента ${String(decision.clientEvidenceQuality ?? '')} · качество сервера ${String(decision.serverEvidenceQuality ?? '')} · клиент CV ${String(client.cv ?? 'нет данных')} MAD ${String(client.mad ?? 'нет данных')} медиана ${String(client.median ?? 'нет данных')} stdev ${String(client.stdev ?? 'нет данных')} повтор ${String(client.repeatedRatio ?? 'нет данных')} · сервер CV ${String(server.cv ?? 'нет данных')} MAD ${String(server.mad ?? 'нет данных')} медиана ${String(server.median ?? 'нет данных')} stdev ${String(server.stdev ?? 'нет данных')} повтор ${String(server.repeatedRatio ?? 'нет данных')} · batch ${String(decision.batchGroupsInSegment ?? '')} · missing/invalid сегмента ${String(decision.missingInSegment ?? '')}/${String(decision.invalidInSegment ?? '')} · lifetime missing/invalid ${String(decision.lifetimeMissingClientTelemetry ?? '')}/${String(decision.lifetimeInvalidClientTelemetry ?? '')} · окна ${String(decision.consecutiveWindows ?? '')} · эпизод ${String(decision.episodeDurationMs ?? '')} мс`));
         }
       } else {
         body.append(el('p', 'muted', 'Решений enforcement пока нет.'));
@@ -475,6 +476,59 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
         }
         body.append(el('p', 'muted', 'Снять временный бан можно во вкладке «Игроки» через существующее действие «Снять бан».'));
       }
+    }
+    if (enforcement?.intervalTraceEnabled === true) {
+      const traceBox = el('div', 'meta');
+      traceBox.append(el('p', undefined, 'DEV interval trace'));
+      traceBox.append(el('p', 'muted', 'Сбор относительных интервалов включён только на DEV. Экспорт не содержит идентификаторов игрока.'));
+      const playerField = document.createElement('input');
+      playerField.placeholder = 'playerId тестовой сессии';
+      const status = el('p', 'muted', '');
+      const mark = async (label: string) => {
+        try {
+          await api('/admin/api/autoclicker/trace/mark', {
+            method: 'POST',
+            body: JSON.stringify({ playerId: playerField.value.trim(), label }),
+          });
+          status.textContent = `Маркер ${label} записан.`;
+        } catch (error) {
+          status.textContent = actionMessage(error);
+        }
+      };
+      const exportTrace = async () => {
+        try {
+          const data = await api<Record<string, unknown>>(`/admin/api/autoclicker/trace?playerId=${encodeURIComponent(playerField.value.trim())}`);
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = 'autoclicker-interval-trace.json';
+          link.click();
+          URL.revokeObjectURL(link.href);
+          status.textContent = 'Trace сохранён локально.';
+        } catch (error) {
+          status.textContent = actionMessage(error);
+        }
+      };
+      const manual = document.createElement('button');
+      manual.type = 'button';
+      manual.textContent = 'manual_start';
+      manual.addEventListener('click', () => { void mark('manual_start'); });
+      const autoStart = document.createElement('button');
+      autoStart.type = 'button';
+      autoStart.textContent = 'automation_start';
+      autoStart.addEventListener('click', () => { void mark('automation_start'); });
+      const autoEnd = document.createElement('button');
+      autoEnd.type = 'button';
+      autoEnd.textContent = 'automation_end';
+      autoEnd.addEventListener('click', () => { void mark('automation_end'); });
+      const download = document.createElement('button');
+      download.type = 'button';
+      download.textContent = 'Скачать trace JSON';
+      download.addEventListener('click', () => { void exportTrace(); });
+      traceBox.append(playerField, manual, autoStart, autoEnd, download, status);
+      body.append(traceBox);
+    } else if (enforcement) {
+      body.append(el('p', 'muted', 'DEV interval trace выключен.'));
     }
     if (!page.data.persistent) {
       body.append(el('p', 'muted', 'PostgreSQL отключён: записи хранятся только в памяти этого процесса и не переживают перезапуск.'));
