@@ -1,5 +1,9 @@
 # Архитектура
 
+## AutoClicker ingress integrity и evidence · 2026-12-30
+
+`extractIntervalSeries()` считает все соседние пары анализируемого сегмента: `consideredServerIntervals`, пригодные интервалы, ingress bursts и прочие исключения. Coverage = valid / considered. High-confidence candidate отказывает с `server_ingress_quality_insufficient`, если coverage ниже `0.90`. Порог не настраивается через ENV. Потерянные интервалы не реконструируются, клиентские timestamps не подменяют серверные. `HighConfidenceEvidence` v2 хранит отдельные client/server метрики, coverage, результаты строгих ворот и `detectorObservation`. Поля `score`/`triggeredFeatures` остаются только у legacy audit JSON. Подробности: `docs/reports/2026-12-30_autoclicker-ingress-evidence.md`.
+
 ## AutoClicker click measurement · 2026-12-30
 
 `commandSeq` связывает атаку с input command и не является идентификатором batch. `actionSeq` дедуплицирует действия. Один WebSocket `type=action` несёт один `AttackAction`. Tracker ставит `batch` только если ingress явно передал `transportBatch`. Detector больше не группирует события по `commandSeq`. Клиентские и серверные интервалы независимы. Server interval короче `minIntervalMs` считается ingress burst: он исключается из server evidence, клиентский сегмент из-за одного burst не обрывается. High-confidence candidate смотрит строгие метрики rolling-сегмента. Три последовательных окна — три разных evaluation, каждый из которых сам прошёл строгий candidate. Повтор того же evaluation счётчик не увеличивает. Серверный лог пишет cooldown-срезы и финальный `ban_committed` / `database_write_failed`. Поле диагностики называется `postgresConfigured`, потому что `database.enabled` означает конфигурацию, а не мгновенную доступность. Подробности: `docs/reports/2026-12-30_autoclicker-click-measurement.md`.

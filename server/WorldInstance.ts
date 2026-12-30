@@ -48,7 +48,7 @@ import { pvpAllowed } from './config';
 import { AutoclickerStore, AutoclickerTracker } from './anticheat/autoclicker';
 import { AutoclickerEnforcementPolicy, type EnforcementDecision, type HighConfidenceEvidence } from './anticheat/autoclicker/enforcement';
 import { AutoclickerDiagnosticStore, formatEnforcementLog, type AutoclickerEnforcementDiagnostic } from './anticheat/autoclicker/diagnostics';
-import { assertAutoclickerEnforcementConfig, AUTOCLICKER_SYSTEM_ACTOR } from './anticheat/autoclicker/enforcementConfig';
+import { assertAutoclickerEnforcementConfig, AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE, AUTOCLICKER_SYSTEM_ACTOR } from './anticheat/autoclicker/enforcementConfig';
 import { TemporaryBanService } from './anticheat/autoclicker/temporaryBan';
 import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld, relocateStandingPoseInsidePlayableWorld } from '../src/world/worldBorder';
 import { inputSeqAfterReconnect } from '../src/core/onlineSession';
@@ -5813,6 +5813,7 @@ export class WorldInstance {
         consecutiveHighConfidenceWindows: policy.consecutiveHighConfidenceWindows,
         maxEvaluationAgeMs: policy.maxEvaluationAgeMs,
         maxSequenceGapMs: policy.maxSequenceGapMs,
+        highConfidenceServerCoverage: AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE,
       },
       activeTemporaryBans: bans,
       lastDecisions: this.autoclickerDiagnostics.list(this.nowMonotonicMs()),
@@ -5885,6 +5886,7 @@ export class WorldInstance {
       `strictWindows=${policy.consecutiveHighConfidenceWindows}`,
       `maxEvalAgeMs=${policy.maxEvaluationAgeMs}`,
       `maxGapMs=${policy.maxSequenceGapMs}`,
+      `serverCoverage=${AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE}`,
     ].join(' '));
   }
 

@@ -1,5 +1,9 @@
 # Состояние проекта
 
+## AutoClicker ingress integrity и audit evidence · 2026-12-30
+
+High-confidence санкция требует, чтобы пригодными оставались не менее 90% серверных интервалов анализируемого сегмента. Повторяющиеся ingress bursts вроде `1/49 ms` больше не дают бан из оставшихся регулярных интервалов. Одиночный редкий burst сам по себе санкцию не запрещает, если полнота evidence сохраняется. Интервалы длиннее `maxIntervalMs` входят в статистику полноты и не восстанавливаются. Audit evidence автоматического бана теперь формата `autoclicker-high-confidence-v2`: строгие метрики enforcement отдельно от detector observation. Старые JSON evidence читаются как legacy. Пороги и default `enabled: false` не менялись. [Отчёт](reports/2026-12-30_autoclicker-ingress-evidence.md).
+
 ## AutoClicker click measurement · 2026-12-30
 
 Одинаковый `commandSeq` больше не считается транспортным batch. Отдельные WebSocket `action` с разными `actionSeq` остаются отдельными кликами, даже если относятся к одному input command. Настоящий batch возможен только при доказанной общей транспортной группе; текущий протокол передаёт один `AttackAction` в одном сообщении. Клиентские интервалы считаются по `clientClickAtMs`, серверные — по `receivedAtMonotonicMs`. Слишком близкие server arrivals исключаются как ingress burst и не восстанавливаются. Enforcement требует три различных строгих high-confidence evaluation, а не обычные detector `suspicious` окна. Серверный журнал пишет ограниченные срезы решений без админ-панели. Пороги и default `enabled: false` не менялись. [Отчёт](reports/2026-12-30_autoclicker-click-measurement.md).

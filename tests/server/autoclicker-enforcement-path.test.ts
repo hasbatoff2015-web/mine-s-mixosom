@@ -321,6 +321,11 @@ describe('autoclicker enforcement path', { timeout: 30_000 }, () => {
     expect(view.activeTemporaryBans[0]?.automatic).toBe(true);
     expect(view.activeTemporaryBans[0]?.appliedAt).toBeTruthy();
     expect(view.activeTemporaryBans[0]?.durationMs).toBe(1_800_000);
+    const evidence = view.activeTemporaryBans[0]?.evidence as Record<string, unknown> | undefined;
+    expect(evidence?.evidenceFormat).toBe('autoclicker-high-confidence-v2');
+    expect(evidence?.score).toBeUndefined();
+    expect(evidence?.detectorObservation).toMatchObject({ note: expect.stringContaining('не основание') });
+    expect(evidence?.validServerIntervalCoverage).toBeGreaterThanOrEqual(0.9);
   });
 
   it('records separate same-commandSeq PvP clicks without treating them as a batch', async () => {

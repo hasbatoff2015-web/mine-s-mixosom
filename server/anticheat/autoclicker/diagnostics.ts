@@ -28,6 +28,8 @@ export interface AutoclickerEnforcementDiagnostic {
   readonly analyzedEventCount: number;
   readonly validClientIntervals: number;
   readonly validServerIntervals: number;
+  readonly consideredServerIntervals: number;
+  readonly validServerIntervalCoverage: number;
   readonly excludedClientIntervals: number;
   readonly excludedServerIntervals: number;
   readonly cleanSegmentDurationMs: number;
@@ -146,6 +148,8 @@ export function formatEnforcementLog(entry: AutoclickerEnforcementDiagnostic): s
     `segment=${entry.analyzedEventCount}`,
     `clientInt=${entry.validClientIntervals}/${entry.excludedClientIntervals}`,
     `serverInt=${entry.validServerIntervals}/${entry.excludedServerIntervals}`,
+    `consideredServer=${entry.consideredServerIntervals}`,
+    `serverCoverage=${fmt(entry.validServerIntervalCoverage)}`,
     `batch=${entry.batchGroupsInSegment}`,
     `bursts=${entry.ingressBurstCount}`,
     `durationMs=${Math.round(entry.cleanSegmentDurationMs)}`,

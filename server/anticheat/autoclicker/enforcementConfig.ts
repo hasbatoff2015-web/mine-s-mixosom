@@ -13,6 +13,11 @@
  */
 export const AUTOCLICKER_ENFORCEMENT_POLICY_VERSION = 'autoclicker-enforcement-v1';
 
+/** High-confidence sanctions require this share of usable server intervals. Not ENV-tunable. */
+export const AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE = 0.90;
+
+export const AUTOCLICKER_EVIDENCE_FORMAT = 'autoclicker-high-confidence-v2';
+
 export const AUTOCLICKER_BAN_REASON = 'AutoClicker — deterministic PvP click pattern';
 
 export const AUTOCLICKER_SYSTEM_ACTOR = 'system:autoclicker';

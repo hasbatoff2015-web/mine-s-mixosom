@@ -12,6 +12,8 @@ import { computeIntervalStats, usableInterval } from './intervalStats';
 import {
   AUTOCLICKER_ENFORCEMENT_DEFAULTS,
   AUTOCLICKER_ENFORCEMENT_POLICY_VERSION,
+  AUTOCLICKER_EVIDENCE_FORMAT,
+  AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE,
   type AutoclickerEnforcementConfig,
 } from './enforcementConfig';
 import type { AutoclickerClickEvent, IntervalStats, WindowEvaluation } from './types';
@@ -37,10 +39,41 @@ export interface EnforcementInput {
   readonly targetIsPlayer: boolean;
 }
 
+export interface HighConfidenceMetricBlock {
+  readonly sampleCount: number;
+  readonly coefficientOfVariation: number;
+  readonly madOverMedian: number;
+  readonly repeatedIntervalRatio: number;
+  readonly modeNeighborhoodRatio: number;
+  readonly standardDeviationMs: number;
+  readonly medianIntervalMs: number;
+}
+
+export interface HighConfidenceGateResult {
+  readonly name: string;
+  readonly passed: boolean;
+  readonly value: number | string | boolean;
+  readonly threshold: number | string | boolean;
+}
+
+export interface DetectorObservation {
+  readonly status: string;
+  readonly score: number;
+  readonly triggeredFeatures: readonly string[];
+  readonly note: string;
+}
+
 export interface HighConfidenceEvidence {
+  readonly evidenceFormat?: string;
   readonly policyVersion: string;
   readonly observationDurationMs: number;
   readonly validIntervalCount: number;
+  readonly validClientIntervals?: number;
+  readonly validServerIntervals?: number;
+  readonly consideredServerIntervals?: number;
+  readonly validServerIntervalCoverage?: number;
+  readonly ingressBurstCount?: number;
+  readonly excludedServerIntervals?: number;
   readonly coefficientOfVariation: number;
   readonly madOverMedian: number;
   readonly repeatedIntervalRatio: number;
@@ -48,8 +81,15 @@ export interface HighConfidenceEvidence {
   readonly standardDeviationMs: number;
   readonly clientEvidenceQuality: string;
   readonly serverEvidenceQuality: string;
-  readonly score: number;
-  readonly triggeredFeatures: readonly string[];
+  readonly clientMetrics?: HighConfidenceMetricBlock;
+  readonly serverMetrics?: HighConfidenceMetricBlock;
+  readonly rhythmAgreement?: number;
+  readonly gates?: readonly HighConfidenceGateResult[];
+  readonly consecutiveHighConfidenceEvaluations?: number;
+  readonly detectorObservation?: DetectorObservation;
+  /** Legacy detector score. New evidence stores detector data in detectorObservation. */
+  readonly score?: number;
+  readonly triggeredFeatures?: readonly string[];
   readonly episodeStartedAtMonotonicMs: number;
   readonly decisionAtMonotonicMs: number;
 }
@@ -247,7 +287,7 @@ export class AutoclickerEnforcementPolicy {
       return finish(observed, 'insufficient_consecutive_windows', episodeKey(input, episode), undefined, consecutive, durationMs);
     }
 
-    const evidence = buildEvidence(evaluation, sample, input, durationMs, episode.startedAtMonotonicMs);
+    const evidence = buildEvidence(evaluation, sample, input, durationMs, episode.startedAtMonotonicMs, consecutive, this.config);
     return finish('high_confidence', 'high_confidence_pvp_rhythm', episodeKey(input, episode), evidence, consecutive, durationMs);
   }
 
@@ -273,6 +313,9 @@ export function highConfidenceCandidate(
       ok: false,
       reason: sample.series.ingressBurstCount > 0 ? 'ingress_burst' : 'insufficient_server_intervals',
     };
+  }
+  if (sample.series.validServerIntervalCoverage < AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE) {
+    return { ok: false, reason: 'server_ingress_quality_insufficient' };
   }
   if (sample.clientQuality !== 'good' || sample.serverQuality !== 'good') {
     return { ok: false, reason: 'metrics_not_strict' };
@@ -429,6 +472,8 @@ function buildDiagnostics(
     analyzedEventCount: sample.segment.length,
     validClientIntervals: sample.client?.sampleCount ?? 0,
     validServerIntervals: sample.server?.sampleCount ?? 0,
+    consideredServerIntervals: sample.series.consideredServerIntervals,
+    validServerIntervalCoverage: sample.series.validServerIntervalCoverage,
     excludedClientIntervals: sample.series.excludedClientIntervals,
     excludedServerIntervals: sample.series.excludedServerIntervals,
     cleanSegmentDurationMs: first && last ? Math.max(0, last.receivedAtMonotonicMs - first.receivedAtMonotonicMs) : 0,
@@ -449,19 +494,43 @@ function buildDiagnostics(
   };
 }
 
+function metricBlock(stats: IntervalStats): HighConfidenceMetricBlock {
+  return {
+    sampleCount: stats.sampleCount,
+    coefficientOfVariation: stats.coefficientOfVariation,
+    madOverMedian: stats.madOverMedian,
+    repeatedIntervalRatio: stats.repeatedIntervalRatio,
+    modeNeighborhoodRatio: stats.modeNeighborhoodRatio,
+    standardDeviationMs: stats.standardDeviationMs,
+    medianIntervalMs: stats.medianIntervalMs,
+  };
+}
+
 function buildEvidence(
   evaluation: WindowEvaluation,
   sample: AnalyzedSample,
   input: EnforcementInput,
   durationMs: number,
   episodeStartedAtMonotonicMs: number,
+  consecutive: number,
+  config: AutoclickerEnforcementConfig,
 ): HighConfidenceEvidence {
   const client = sample.client ?? evaluation.client!;
   const server = sample.server ?? evaluation.server!;
+  const rhythm = client.medianIntervalMs > 0
+    ? Math.abs(client.medianIntervalMs - server.medianIntervalMs) / client.medianIntervalMs
+    : 1;
   return {
+    evidenceFormat: AUTOCLICKER_EVIDENCE_FORMAT,
     policyVersion: AUTOCLICKER_ENFORCEMENT_POLICY_VERSION,
     observationDurationMs: durationMs,
     validIntervalCount: Math.min(client.sampleCount, server.sampleCount),
+    validClientIntervals: client.sampleCount,
+    validServerIntervals: server.sampleCount,
+    consideredServerIntervals: sample.series.consideredServerIntervals,
+    validServerIntervalCoverage: sample.series.validServerIntervalCoverage,
+    ingressBurstCount: sample.series.ingressBurstCount,
+    excludedServerIntervals: sample.series.excludedServerIntervals,
     coefficientOfVariation: Math.max(client.coefficientOfVariation, server.coefficientOfVariation),
     madOverMedian: Math.max(client.madOverMedian, server.madOverMedian),
     repeatedIntervalRatio: Math.min(client.repeatedIntervalRatio, server.repeatedIntervalRatio),
@@ -469,8 +538,34 @@ function buildEvidence(
     standardDeviationMs: Math.max(client.standardDeviationMs, server.standardDeviationMs),
     clientEvidenceQuality: sample.clientQuality,
     serverEvidenceQuality: sample.serverQuality,
-    score: evaluation.score,
-    triggeredFeatures: evaluation.triggeredFeatures,
+    clientMetrics: metricBlock(client),
+    serverMetrics: metricBlock(server),
+    rhythmAgreement: rhythm,
+    consecutiveHighConfidenceEvaluations: consecutive,
+    gates: [
+      { name: 'duration', passed: durationMs >= config.minSuspiciousDurationMs, value: durationMs, threshold: config.minSuspiciousDurationMs },
+      { name: 'client_intervals', passed: client.sampleCount >= config.minIntervals, value: client.sampleCount, threshold: config.minIntervals },
+      { name: 'server_intervals', passed: server.sampleCount >= config.minIntervals, value: server.sampleCount, threshold: config.minIntervals },
+      { name: 'server_coverage', passed: sample.series.validServerIntervalCoverage >= AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE, value: sample.series.validServerIntervalCoverage, threshold: AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE },
+      { name: 'client_cv', passed: client.coefficientOfVariation <= config.highConfidenceCv, value: client.coefficientOfVariation, threshold: config.highConfidenceCv },
+      { name: 'server_cv', passed: server.coefficientOfVariation <= config.highConfidenceCv, value: server.coefficientOfVariation, threshold: config.highConfidenceCv },
+      { name: 'client_mad', passed: client.madOverMedian <= config.highConfidenceMadRatio, value: client.madOverMedian, threshold: config.highConfidenceMadRatio },
+      { name: 'server_mad', passed: server.madOverMedian <= config.highConfidenceMadRatio, value: server.madOverMedian, threshold: config.highConfidenceMadRatio },
+      { name: 'client_repeated', passed: client.repeatedIntervalRatio >= config.highConfidenceRepeatedRatio, value: client.repeatedIntervalRatio, threshold: config.highConfidenceRepeatedRatio },
+      { name: 'server_repeated', passed: server.repeatedIntervalRatio >= config.highConfidenceRepeatedRatio, value: server.repeatedIntervalRatio, threshold: config.highConfidenceRepeatedRatio },
+      { name: 'client_mode', passed: client.modeNeighborhoodRatio >= config.highConfidenceModeRatio, value: client.modeNeighborhoodRatio, threshold: config.highConfidenceModeRatio },
+      { name: 'server_mode', passed: server.modeNeighborhoodRatio >= config.highConfidenceModeRatio, value: server.modeNeighborhoodRatio, threshold: config.highConfidenceModeRatio },
+      { name: 'client_stdev', passed: client.standardDeviationMs <= config.highConfidenceStdevMs, value: client.standardDeviationMs, threshold: config.highConfidenceStdevMs },
+      { name: 'server_stdev', passed: server.standardDeviationMs <= config.highConfidenceStdevMs, value: server.standardDeviationMs, threshold: config.highConfidenceStdevMs },
+      { name: 'rhythm', passed: rhythm <= config.rhythmMedianTolerance, value: rhythm, threshold: config.rhythmMedianTolerance },
+      { name: 'strict_windows', passed: consecutive >= config.consecutiveHighConfidenceWindows, value: consecutive, threshold: config.consecutiveHighConfidenceWindows },
+    ],
+    detectorObservation: {
+      status: evaluation.status,
+      score: evaluation.score,
+      triggeredFeatures: evaluation.triggeredFeatures,
+      note: 'Дополнительное наблюдение detector. Это не основание автоматической санкции.',
+    },
     episodeStartedAtMonotonicMs,
     decisionAtMonotonicMs: input.nowMonotonicMs,
   };

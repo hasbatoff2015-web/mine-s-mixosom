@@ -373,6 +373,65 @@ describe('temporary bans and cache expiry', () => {
       highConfidenceCv: 0.035,
       minIntervals: 48,
     });
+    expect(db.audits[0]?.metadata.score).toBe(90);
+    expect(db.audits[0]?.metadata.triggeredFeatures).toEqual(['client:low_cv']);
+  });
+
+  it('stores v2 high-confidence evidence without using detector score as the sanction basis', async () => {
+    const db = new FakeBanDatabase();
+    const service = new TemporaryBanService(db, 'dep');
+    const result = await service.apply({
+      playerId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      serverMode: 'anarchy',
+      worldId: 'anarchy',
+      caseId: 'case',
+      episodeKey: 'p:c:v2',
+      durationMs: 1_800_000,
+      evidence: {
+        ...evidence,
+        evidenceFormat: 'autoclicker-high-confidence-v2',
+        validClientIntervals: 80,
+        validServerIntervals: 80,
+        consideredServerIntervals: 80,
+        validServerIntervalCoverage: 1,
+        ingressBurstCount: 0,
+        excludedServerIntervals: 0,
+        clientMetrics: {
+          sampleCount: 80,
+          coefficientOfVariation: 0,
+          madOverMedian: 0,
+          repeatedIntervalRatio: 1,
+          modeNeighborhoodRatio: 1,
+          standardDeviationMs: 0,
+          medianIntervalMs: 50,
+        },
+        serverMetrics: {
+          sampleCount: 80,
+          coefficientOfVariation: 0,
+          madOverMedian: 0,
+          repeatedIntervalRatio: 1,
+          modeNeighborhoodRatio: 1,
+          standardDeviationMs: 0,
+          medianIntervalMs: 50,
+        },
+        rhythmAgreement: 0,
+        consecutiveHighConfidenceEvaluations: 3,
+        detectorObservation: {
+          status: 'observing',
+          score: 0,
+          triggeredFeatures: ['insufficient_samples'],
+          note: 'Дополнительное наблюдение detector. Это не основание автоматической санкции.',
+        },
+        score: undefined,
+        triggeredFeatures: undefined,
+      },
+      policy,
+    });
+    expect(result.outcome).toBe('committed');
+    expect(db.audits[0]?.metadata.evidenceFormat).toBe('autoclicker-high-confidence-v2');
+    expect(db.audits[0]?.metadata.score).toBeUndefined();
+    expect(db.audits[0]?.metadata.detectorObservation).toMatchObject({ status: 'observing', score: 0 });
+    expect(db.audits[0]?.metadata.validServerIntervalCoverage).toBe(1);
   });
 
   it('returns the committed row even if a later ban read would fail', async () => {

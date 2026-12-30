@@ -8,6 +8,8 @@ export { AutoclickerDiagnosticStore, formatEnforcementLog } from './diagnostics'
 export {
   AUTOCLICKER_BAN_REASON,
   AUTOCLICKER_ENFORCEMENT_DEFAULTS,
+  AUTOCLICKER_EVIDENCE_FORMAT,
+  AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE,
   AUTOCLICKER_SYSTEM_ACTOR,
   loadAutoclickerEnforcementConfig,
 } from './enforcementConfig';

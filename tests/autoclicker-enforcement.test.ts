@@ -205,6 +205,11 @@ describe('autoclicker enforcement policy', () => {
     expect(last.action).toBe('high_confidence');
     expect(last.evidence?.clientEvidenceQuality).toBe('good');
     expect(last.evidence?.serverEvidenceQuality).toBe('good');
+    expect(last.evidence?.evidenceFormat).toBe('autoclicker-high-confidence-v2');
+    expect(last.evidence?.score).toBeUndefined();
+    expect(last.evidence?.detectorObservation?.note).toContain('не основание');
+    expect(last.evidence?.validServerIntervalCoverage).toBeGreaterThanOrEqual(0.9);
+    expect(last.evidence?.gates?.every((gate) => gate.passed)).toBe(true);
   });
 
   it('returns one result when the same event is processed again', () => {

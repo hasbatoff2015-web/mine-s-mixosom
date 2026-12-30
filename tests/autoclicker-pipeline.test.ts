@@ -210,7 +210,7 @@ describe('autoclicker ingress bursts and jitter', () => {
     expect(series.clientIntervals.length).toBeGreaterThan(48);
     expect(series.ingressBurstCount).toBeGreaterThan(0);
     expect(last.action).not.toBe('high_confidence');
-    expect(['ingress_burst', 'insufficient_server_intervals', 'metrics_not_strict', 'windows_not_suspicious']).toContain(last.reason);
+    expect(['ingress_burst', 'insufficient_server_intervals', 'server_ingress_quality_insufficient', 'metrics_not_strict', 'windows_not_suspicious']).toContain(last.reason);
   });
 
   it('does not reconstruct delayed server arrivals into a regular rhythm', () => {

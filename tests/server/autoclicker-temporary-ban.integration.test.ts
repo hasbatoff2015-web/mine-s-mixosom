@@ -261,13 +261,51 @@ describe.skipIf(databaseUrl === '')('autoclicker temporary ban postgres integrat
     expect(restarted.isPlayerBanned(joined.player.id)).toBe(true);
     const after = restarted.adminAutoclickerEnforcementView();
     expect(after.activeTemporaryBans[0]?.appliedAt).toBe(appliedAt);
-    expect(after.activeTemporaryBans[0]?.evidence).toMatchObject({ validIntervalCount: 80 });
+    expect(after.activeTemporaryBans[0]?.evidence).toMatchObject({ validIntervalCount: 80, score: 90 });
     const blocked = restarted.join({
       sink: new MemorySink(),
       name: 'Ada',
       sessionToken: joined.player.sessionToken,
     });
     expect(blocked).toEqual({ error: 'banned' });
+  });
+
+  it('restores v2 high-confidence evidence after world restart', async () => {
+    const schema = await makeSchema();
+    const database = open(schema);
+    const dir = await mkdtemp(join(tmpdir(), 'fc-ac-pg-'));
+    const world = await boot(database, dir);
+    const joined = world.join({ sink: new MemorySink(), name: 'Ada' });
+    if ('error' in joined) throw new Error(joined.error);
+    await world.applyAutoclickerBan(joined.player.id, joined.player.connectionId, `${joined.player.id}:c:v2`, {
+      ...evidence,
+      evidenceFormat: 'autoclicker-high-confidence-v2',
+      validClientIntervals: 80,
+      validServerIntervals: 80,
+      consideredServerIntervals: 80,
+      validServerIntervalCoverage: 1,
+      ingressBurstCount: 0,
+      excludedServerIntervals: 0,
+      detectorObservation: {
+        status: 'observing',
+        score: 0,
+        triggeredFeatures: ['insufficient_samples'],
+        note: 'Дополнительное наблюдение detector. Это не основание автоматической санкции.',
+      },
+      score: undefined,
+      triggeredFeatures: undefined,
+    });
+    await world.stop();
+    worlds.splice(worlds.indexOf(world), 1);
+
+    const restarted = await boot(open(schema), dir);
+    expect(restarted.isPlayerBanned(joined.player.id)).toBe(true);
+    const after = restarted.adminAutoclickerEnforcementView();
+    expect(after.activeTemporaryBans[0]?.evidence).toMatchObject({
+      evidenceFormat: 'autoclicker-high-confidence-v2',
+      validServerIntervalCoverage: 1,
+      detectorObservation: { status: 'observing', score: 0 },
+    });
   });
 
   it('writes a real PostgreSQL temporary ban from a live PvP click stream and blocks reconnect', async () => {
@@ -311,6 +349,10 @@ describe.skipIf(databaseUrl === '')('autoclicker temporary ban postgres integrat
     expect(row?.expiresAt).toBeTruthy();
     const view = world.adminAutoclickerEnforcementView();
     expect(view.lastDecisions[0]?.reason).toBe('ban_committed');
+    expect(view.activeTemporaryBans[0]?.evidence).toMatchObject({
+      evidenceFormat: 'autoclicker-high-confidence-v2',
+    });
+    expect((view.activeTemporaryBans[0]?.evidence as { score?: number } | undefined)?.score).toBeUndefined();
     const blocked = world.join({
       sink: new MemorySink(),
       name: 'Attacker',

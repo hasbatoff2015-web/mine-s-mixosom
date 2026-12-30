@@ -20,6 +20,9 @@ export interface SeriesBundle {
   readonly excludedClientIntervals: number;
   readonly excludedServerIntervals: number;
   readonly ingressBurstCount: number;
+  readonly consideredServerIntervals: number;
+  readonly validServerIntervals: number;
+  readonly validServerIntervalCoverage: number;
 }
 
 export type ClientTelemetryState = 'ok' | 'missing' | 'invalid';
@@ -118,6 +121,8 @@ export function rollingAnalyzedSegment(
  * drops only the intervals that touch that group. Server ingress bursts
  * shorter than minIntervalMs are recorded and excluded from server evidence
  * without rewriting client intervals or inventing missing timestamps.
+ * Intervals longer than maxIntervalMs stay in completeness counts and are
+ * not silently dropped from coverage.
  */
 export function extractIntervalSeries(
   events: readonly AutoclickerClickEvent[],
@@ -131,6 +136,8 @@ export function extractIntervalSeries(
   let excludedClientIntervals = 0;
   let excludedServerIntervals = 0;
   let ingressBurstCount = 0;
+  let consideredServerIntervals = 0;
+  let validServerIntervals = 0;
 
   const batchFlags = batchFlagsOf(events);
   const batchGroupsCount = countTransportBatches(batchFlags);
@@ -166,6 +173,7 @@ export function extractIntervalSeries(
     }
 
     if (i === 0) continue;
+    consideredServerIntervals += 1;
     if (batchFlags[i - 1] || batchFlags[i]) {
       excludedServerIntervals += 1;
       continue;
@@ -180,7 +188,12 @@ export function extractIntervalSeries(
       excludedServerIntervals += 1;
       continue;
     }
+    if (serverDelta > config.maxIntervalMs) {
+      excludedServerIntervals += 1;
+      continue;
+    }
     serverIntervals.push(serverDelta);
+    validServerIntervals += 1;
   }
 
   const first = events[0];
@@ -205,6 +218,11 @@ export function extractIntervalSeries(
     excludedClientIntervals,
     excludedServerIntervals,
     ingressBurstCount,
+    consideredServerIntervals,
+    validServerIntervals,
+    validServerIntervalCoverage: consideredServerIntervals > 0
+      ? validServerIntervals / consideredServerIntervals
+      : 0,
   };
 }
 
