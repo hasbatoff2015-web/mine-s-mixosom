@@ -180,7 +180,19 @@ describe('autoclicker detector', () => {
     expect(ac.sessionEventCount('p1', 'c1')).toBe(AUTOCLICKER_CONFIG.maxEventsPerSession);
   });
 
-  it('groups identical commandSeq values as a batch and drops distorted server intervals', () => {
+  it('keeps intervals when separate clicks share a commandSeq', () => {
+    const events = [
+      event({ actionSeq: 1, commandSeq: 1, receivedAtMonotonicMs: 0, clientClickAtMs: 0 }),
+      event({ actionSeq: 2, commandSeq: 1, receivedAtMonotonicMs: 50, clientClickAtMs: 50 }),
+      event({ actionSeq: 3, commandSeq: 2, receivedAtMonotonicMs: 100, clientClickAtMs: 100 }),
+    ];
+    const series = extractIntervalSeries(events);
+    expect(series.batchGroupsCount).toBe(0);
+    expect(series.serverIntervals).toEqual([50, 50]);
+    expect(series.clientIntervals).toEqual([50, 50]);
+  });
+
+  it('drops intervals that touch a proven transport batch', () => {
     const events = [
       event({ actionSeq: 1, commandSeq: 1, receivedAtMonotonicMs: 0, clientClickAtMs: 0 }),
       event({ actionSeq: 2, commandSeq: 2, receivedAtMonotonicMs: 50, clientClickAtMs: 50 }),

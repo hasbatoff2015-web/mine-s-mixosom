@@ -319,6 +319,67 @@ describe.skipIf(databaseUrl === '')('autoclicker temporary ban postgres integrat
     expect(blocked).toEqual({ error: 'banned' });
   }, 30_000);
 
+  it('writes a PostgreSQL ban from 30 ms clicks that reuse commandSeq', async () => {
+    const schema = await makeSchema();
+    const database = open(schema);
+    let mono = 10_000;
+    const world = await boot(database, undefined, () => mono);
+    const attackerJoin = world.join({ sink: new MemorySink(), name: 'Attacker' });
+    const victimJoin = world.join({ sink: new MemorySink(), name: 'Victim' });
+    if ('error' in attackerJoin || 'error' in victimJoin) throw new Error('join failed');
+    const attacker = attackerJoin.player;
+    const victim = victimJoin.player;
+    attacker.controller.teleport([20.5, 100, 20.5]);
+    victim.controller.teleport([20.5, 100, 18.5]);
+    world.world.setBlock(20, 99, 20, BlockId.Stone);
+    world.world.setBlock(20, 99, 18, BlockId.Stone);
+    attacker.inventory.clear();
+    attacker.inventory.setSlot(0, createItemStack(ItemId.DiamondSword));
+    const look = lookAt(attacker, victim);
+    for (let seq = 1; seq <= 3; seq += 1) {
+      world.applyInput(attacker, input(seq, look.yaw, look.pitch));
+      world.applyInput(victim, input(seq));
+      world.tick();
+    }
+    let actionSeq = 4;
+    let commandSeq = 3;
+    let sinceTick = 50;
+    for (let step = 0; step < 280; step += 1) {
+      if (sinceTick >= 50) {
+        commandSeq += 1;
+        world.applyInput(attacker, input(commandSeq, look.yaw, look.pitch));
+        world.applyInput(victim, input(commandSeq));
+        world.tick();
+        sinceTick = 0;
+      }
+      world.attackSequenced(attacker, {
+        ...attack(actionSeq, commandSeq, victim, look, attacker.movementEpoch),
+        clientClickAtMs: 1_000 + step * 30,
+      });
+      actionSeq += 1;
+      mono += 30;
+      sinceTick += 30;
+      if (world.storedBan(attacker.id)) break;
+    }
+    const events = world.autoclicker.sessionEvents(attacker.id, attacker.connectionId);
+    expect(events.some((event, index) => index > 0 && event.commandSeq === events[index - 1]!.commandSeq)).toBe(true);
+    expect(events.every((event) => event.batch === false)).toBe(true);
+    const started = Date.now();
+    while (!world.storedBan(attacker.id) && Date.now() - started < 3_000) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(world.storedBan(attacker.id)).toBe(true);
+    const row = await readBan(database, 'ac-temp-ban', 'anarchy', attacker.id);
+    expect(row?.banned).toBe(true);
+    expect(row?.adminId).toBe('system:autoclicker');
+    const blocked = world.join({
+      sink: new MemorySink(),
+      name: 'Attacker',
+      sessionToken: attacker.sessionToken,
+    });
+    expect(blocked).toEqual({ error: 'banned' });
+  }, 30_000);
+
   it('lets the existing unban action clear an automatic temporary ban', async () => {
     const schema = await makeSchema();
     const database = open(schema);

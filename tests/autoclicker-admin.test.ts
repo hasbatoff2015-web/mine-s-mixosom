@@ -290,7 +290,7 @@ describe('autoclicker admin ui', () => {
               playerId: 'p1',
               connectionId: 'c1',
               enforcementEnabled: false,
-              postgresAvailable: true,
+              postgresConfigured: true,
               banCacheSynced: true,
               detectorStatus: 'suspicious',
               action: 'suspicious',

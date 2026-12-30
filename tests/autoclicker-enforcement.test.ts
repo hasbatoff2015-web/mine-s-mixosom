@@ -22,6 +22,7 @@ function feed(
     jitter?: (index: number) => number;
     client?: boolean | ((index: number) => number | undefined);
     commandSeq?: (index: number) => number;
+    transportBatch?: (index: number) => boolean;
     connectionId?: string;
     start?: number;
     startSeq?: number;
@@ -51,6 +52,7 @@ function feed(
       receivedAtMonotonicMs: t + (options.serverJitter?.(i) ?? 0),
       receivedServerTick: startSeq + i,
       targetId: 'p2',
+      ...(options.transportBatch?.(i) ? { transportBatch: true } : {}),
     });
   }
   return t;
@@ -120,6 +122,7 @@ function feedAndDecide(
       receivedAtMonotonicMs: t + (options.serverJitter?.(i) ?? 0),
       receivedServerTick: startSeq + i,
       targetId: 'p2',
+      ...(options.transportBatch?.(i) ? { transportBatch: true } : {}),
     });
     last = decide(ac, enforce, extras);
   }
@@ -158,8 +161,14 @@ describe('autoclicker enforcement policy', () => {
     expect(['missing_client_telemetry', 'windows_not_suspicious', 'metrics_not_strict', 'insufficient_client_intervals']).toContain(last.reason);
   });
 
-  it('excludes batch groups from a high-confidence decision', () => {
-    const { last } = feedAndDecide(141, 50, { commandSeq: (index) => Math.floor(index / 2) + 1 });
+  it('does not treat shared commandSeq as a transport batch', () => {
+    const { last } = feedAndDecide(161, 50, { commandSeq: (index) => Math.floor(index / 2) + 1 });
+    expect(last.action).toBe('high_confidence');
+    expect(last.diagnostics.batchGroupsInSegment).toBe(0);
+  });
+
+  it('excludes proven transport batches from a high-confidence decision', () => {
+    const { last } = feedAndDecide(141, 50, { transportBatch: () => true });
     expect(last.action).not.toBe('high_confidence');
     expect(['ambiguous_batch', 'windows_not_suspicious', 'metrics_not_strict', 'insufficient_server_intervals', 'insufficient_client_intervals']).toContain(last.reason);
   });
@@ -199,26 +208,20 @@ describe('autoclicker enforcement policy', () => {
   });
 
   it('returns one result when the same event is processed again', () => {
-    const ac = tracker();
-    const enforce = policy();
-    feed(ac, 141, 50);
-    const first = decide(ac, enforce);
-    expect(first.action).toBe('high_confidence');
-    enforce.markApplied('p1', 'c1');
-    const second = decide(ac, enforce);
+    const first = feedAndDecide(141, 50);
+    expect(first.last.action).toBe('high_confidence');
+    first.enforce.markApplied('p1', 'c1');
+    const second = decide(first.ac, first.enforce);
     expect(second.action).toBe('none');
     expect(second.reason).toBe('episode_already_decided');
   });
 
   it('emits one sanction across later windows of the same episode', () => {
-    const ac = tracker();
-    const enforce = policy();
-    feed(ac, 141, 50);
-    const first = decide(ac, enforce);
-    expect(first.action).toBe('high_confidence');
-    enforce.markApplied('p1', 'c1');
-    feed(ac, 16, 50, { start: 1_000 + 141 * 50, startSeq: 142 });
-    const later = decide(ac, enforce);
+    const first = feedAndDecide(141, 50);
+    expect(first.last.action).toBe('high_confidence');
+    first.enforce.markApplied('p1', 'c1');
+    feed(first.ac, 16, 50, { start: 1_000 + 141 * 50, startSeq: 142 });
+    const later = decide(first.ac, first.enforce);
     expect(later.action).not.toBe('high_confidence');
   });
 

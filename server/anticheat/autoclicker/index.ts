@@ -4,7 +4,7 @@ export { AutoclickerStore } from './store';
 export { computeIntervalStats } from './intervalStats';
 export { evaluateWindow, extractIntervalSeries } from './detector';
 export { AutoclickerEnforcementPolicy } from './enforcement';
-export { AutoclickerDiagnosticStore } from './diagnostics';
+export { AutoclickerDiagnosticStore, formatEnforcementLog } from './diagnostics';
 export {
   AUTOCLICKER_BAN_REASON,
   AUTOCLICKER_ENFORCEMENT_DEFAULTS,

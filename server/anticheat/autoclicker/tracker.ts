@@ -17,8 +17,6 @@ interface SessionState {
   events: AutoclickerClickEvent[];
   seenActionSeq: number[];
   lastClientClickAtMs?: number;
-  lastCommandSeq?: number;
-  commandGroupSize: number;
   windows: WindowEvaluation[];
   intervalsSinceEval: number;
   missingClientTelemetry: number;
@@ -39,6 +37,12 @@ export interface RecordPvpAttemptInput {
   readonly receivedAtMonotonicMs: number;
   readonly receivedServerTick: number;
   readonly targetId: string;
+  /**
+   * Set only when ingress proved that several attacks arrived in one
+   * transport payload. The current protocol sends one AttackAction per
+   * WebSocket message, so this stays unset in production.
+   */
+  readonly transportBatch?: boolean;
 }
 
 export class AutoclickerTracker {
@@ -74,18 +78,7 @@ export class AutoclickerTracker {
     if (session.seenActionSeq.length > this.config.maxSeenActionSeq) session.seenActionSeq.shift();
 
     const client = this.acceptClientTime(session, input.clientClickAtMs);
-    if (session.lastCommandSeq === input.commandSeq) session.commandGroupSize += 1;
-    else {
-      session.lastCommandSeq = input.commandSeq;
-      session.commandGroupSize = 1;
-    }
-    const batch = session.commandGroupSize > 1;
-    if (batch && session.events.length > 0) {
-      const previous = session.events[session.events.length - 1]!;
-      if (previous.commandSeq === input.commandSeq && !previous.batch) {
-        session.events[session.events.length - 1] = { ...previous, batch: true };
-      }
-    }
+    const batch = input.transportBatch === true;
 
     const event: AutoclickerClickEvent = {
       playerId: input.playerId,
@@ -185,7 +178,6 @@ export class AutoclickerTracker {
       playerName: input.playerName,
       events: [],
       seenActionSeq: [],
-      commandGroupSize: 0,
       windows: [],
       intervalsSinceEval: 0,
       missingClientTelemetry: 0,

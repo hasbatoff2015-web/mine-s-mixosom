@@ -19,6 +19,10 @@ export interface AutoclickerClickEvent {
   readonly receivedAtMonotonicMs: number;
   readonly receivedServerTick: number;
   readonly targetId: string;
+  /**
+   * True only when this event is known to share a transport payload with
+   * another attack. Same `commandSeq` is not a transport batch.
+   */
   readonly batch: boolean;
 }
 

@@ -47,7 +47,7 @@ import {
 import { pvpAllowed } from './config';
 import { AutoclickerStore, AutoclickerTracker } from './anticheat/autoclicker';
 import { AutoclickerEnforcementPolicy, type EnforcementDecision, type HighConfidenceEvidence } from './anticheat/autoclicker/enforcement';
-import { AutoclickerDiagnosticStore, type AutoclickerEnforcementDiagnostic } from './anticheat/autoclicker/diagnostics';
+import { AutoclickerDiagnosticStore, formatEnforcementLog, type AutoclickerEnforcementDiagnostic } from './anticheat/autoclicker/diagnostics';
 import { assertAutoclickerEnforcementConfig, AUTOCLICKER_SYSTEM_ACTOR } from './anticheat/autoclicker/enforcementConfig';
 import { TemporaryBanService } from './anticheat/autoclicker/temporaryBan';
 import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld, relocateStandingPoseInsidePlayableWorld } from '../src/world/worldBorder';
@@ -921,6 +921,7 @@ export class WorldInstance {
   readonly autoclicker: AutoclickerTracker;
   readonly autoclickerEnforcement: AutoclickerEnforcementPolicy;
   readonly autoclickerDiagnostics = new AutoclickerDiagnosticStore();
+  private readonly autoclickerLogAt = new Map<string, { at: number; reason: string }>();
   readonly adminIdentity: AdminIdentityPolicy;
   private readonly adminInspection: AdminInspectionService;
   private worldLock?: WorldDirectoryLock;
@@ -2096,6 +2097,7 @@ export class WorldInstance {
       this.observeIdentity('startup');
       this.observeResources('startup');
       await this.loadBanAuthority();
+      this.logAutoclickerStartup();
       this.preloadSpawnChunks();
       this.readyState = 'READY';
       serverLog(`world loaded: ${this.worldId} from ${this.worldStore.directoryFor(this.worldId)}`);
@@ -2117,6 +2119,7 @@ export class WorldInstance {
     this.notifications.load();
     this.buyer.load();
     await this.loadBanAuthority();
+    this.logAutoclickerStartup();
     this.preloadSpawnChunks();
     this.dirty = true;
     // The in-memory create is complete. This write commits it. The flag stays
@@ -5797,6 +5800,7 @@ export class WorldInstance {
       banDurationMs: policy.banDurationMs,
       minSuspiciousDurationMs: policy.minSuspiciousDurationMs,
       postgres: this.database.enabled,
+      postgresConfigured: this.database.enabled,
       banCacheSynced: this.banCacheSynced(),
       thresholds: {
         minIntervals: policy.minIntervals,
@@ -5830,13 +5834,58 @@ export class WorldInstance {
       ...decision.diagnostics,
       decidedAt: new Date().toISOString(),
       enforcementEnabled: this.config.autoclickerEnforcement.enabled,
-      postgresAvailable: this.database.enabled,
+      postgresConfigured: this.database.enabled,
       banCacheSynced: this.banCacheSynced(),
+      serverMode: this.config.serverMode,
+      worldId: this.config.worldId,
       action,
       reason,
-      refusalReason: action === 'high_confidence' && reason === 'ban_committed' ? '' : reason,
+      refusalReason: reason === 'ban_committed' || reason === 'high_confidence_pvp_rhythm' ? '' : reason,
+      databaseWrite: reason === 'ban_committed'
+        ? 'committed'
+        : reason === 'database_write_failed'
+          ? 'failed'
+          : decision.diagnostics.databaseWrite,
     };
     this.autoclickerDiagnostics.record(diagnostic);
+    this.logAutoclickerDecision(diagnostic);
+  }
+
+  private logAutoclickerDecision(entry: AutoclickerEnforcementDiagnostic): void {
+    const now = this.nowMonotonicMs();
+    const key = `${entry.playerId}\0${entry.connectionId}`;
+    const previous = this.autoclickerLogAt.get(key);
+    const terminal = entry.reason === 'ban_committed'
+      || entry.reason === 'database_write_failed';
+    const reasonChanged = previous?.reason !== entry.reason;
+    if (!terminal && previous && !reasonChanged && now - previous.at < 2_000) return;
+    this.autoclickerLogAt.set(key, { at: now, reason: entry.reason });
+    if (this.autoclickerLogAt.size > 256) {
+      const first = this.autoclickerLogAt.keys().next().value;
+      if (first) this.autoclickerLogAt.delete(first);
+    }
+    serverLog(formatEnforcementLog(entry));
+  }
+
+  private logAutoclickerStartup(): void {
+    const policy = this.config.autoclickerEnforcement;
+    serverLog([
+      'autoclicker enforcement startup',
+      `enabled=${policy.enabled}`,
+      `databaseConfigured=${this.database.enabled}`,
+      `banCacheReady=${this.banCacheSynced()}`,
+      `minDurationMs=${policy.minSuspiciousDurationMs}`,
+      `minIntervals=${policy.minIntervals}`,
+      `cv=${policy.highConfidenceCv}`,
+      `madRatio=${policy.highConfidenceMadRatio}`,
+      `repeated=${policy.highConfidenceRepeatedRatio}`,
+      `mode=${policy.highConfidenceModeRatio}`,
+      `stdevMs=${policy.highConfidenceStdevMs}`,
+      `rhythm=${policy.rhythmMedianTolerance}`,
+      `strictWindows=${policy.consecutiveHighConfidenceWindows}`,
+      `maxEvalAgeMs=${policy.maxEvaluationAgeMs}`,
+      `maxGapMs=${policy.maxSequenceGapMs}`,
+    ].join(' '));
   }
 
   private considerAutoclickerEnforcement(player: ServerPlayer, targetId: string): void {

@@ -22,6 +22,7 @@ function record(
     commandSeq?: number;
     connectionId?: string;
     serverAt?: number;
+    transportBatch?: boolean;
   } = {},
 ): void {
   const client = options.client === null ? undefined : (options.client ?? at);
@@ -38,6 +39,7 @@ function record(
     receivedAtMonotonicMs: options.serverAt ?? at,
     receivedServerTick: seq,
     targetId: 'p2',
+    ...(options.transportBatch ? { transportBatch: true } : {}),
   });
 }
 
@@ -120,11 +122,11 @@ describe('autoclicker enforcement audit recovery', () => {
     expect(last.reason).toBe('missing_client_telemetry');
   });
 
-  it('recovers after one batch group and a clean segment', () => {
+  it('recovers after one transport batch group and a clean segment', () => {
     const ac = tracker();
     const enforce = new AutoclickerEnforcementPolicy(enabled);
-    record(ac, 1, 1_000, { commandSeq: 1 });
-    record(ac, 2, 1_001, { commandSeq: 1, client: 1_050 });
+    record(ac, 1, 1_000, { transportBatch: true });
+    record(ac, 2, 1_001, { client: 1_050, transportBatch: true });
     const { last } = feedStable(ac, enforce, 160, 3, 1_100);
     expect(last.action).toBe('high_confidence');
     expect(last.diagnostics.batchGroupsInSegment).toBe(0);
@@ -135,24 +137,36 @@ describe('autoclicker enforcement audit recovery', () => {
     const enforce = new AutoclickerEnforcementPolicy(enabled);
     let last = decide(ac, enforce);
     for (let i = 0; i < 141; i += 1) {
-      record(ac, i + 1, 1_000 + i * 50, { commandSeq: Math.floor(i / 2) + 1 });
+      record(ac, i + 1, 1_000 + i * 50, { transportBatch: true });
       last = decide(ac, enforce);
     }
     expect(last.action).not.toBe('high_confidence');
     expect(['ambiguous_batch', 'insufficient_server_intervals', 'windows_not_suspicious']).toContain(last.reason);
   });
 
-  it('excludes client intervals that touch a batch boundary', () => {
+  it('excludes client intervals that touch a transport batch boundary', () => {
     const ac = tracker();
     record(ac, 1, 1_000);
     record(ac, 2, 1_050);
-    record(ac, 3, 1_100, { commandSeq: 3 });
-    record(ac, 4, 1_101, { commandSeq: 3, client: 1_150 });
+    record(ac, 3, 1_100, { transportBatch: true });
+    record(ac, 4, 1_101, { client: 1_150, transportBatch: true });
     record(ac, 5, 1_200);
     const series = extractIntervalSeries(ac.sessionEvents('p1', 'c1'));
     expect(series.clientIntervals).toEqual([50]);
     expect(series.serverIntervals).toEqual([50]);
     expect(trailingCleanEvents(ac.sessionEvents('p1', 'c1'), 1_500).map((event) => event.actionSeq)).toEqual([5]);
+  });
+
+  it('keeps a clean segment when later clicks share a commandSeq', () => {
+    const ac = tracker();
+    const enforce = new AutoclickerEnforcementPolicy(enabled);
+    let last = decide(ac, enforce);
+    for (let i = 0; i < 161; i += 1) {
+      record(ac, i + 1, 1_000 + i * 50, { commandSeq: Math.floor(i / 2) + 1 });
+      last = decide(ac, enforce);
+    }
+    expect(last.action).toBe('high_confidence');
+    expect(last.diagnostics.batchGroupsInSegment).toBe(0);
   });
 
   it('scores human clicks then autoclicker from the latest clean rolling segment', () => {
@@ -242,6 +256,7 @@ describe('autoclicker enforcement profiles', () => {
     serverJitter?: (index: number) => number;
     client?: (index: number) => number | undefined | null;
     commandSeq?: (index: number) => number;
+    transportBatch?: (index: number) => boolean;
   }> = [
     { name: 'stable_50', interval: 50 },
     { name: 'stable_80', interval: 80 },
@@ -249,7 +264,8 @@ describe('autoclicker enforcement profiles', () => {
     { name: 'alternating_small', interval: 50, jitter: (index) => (index % 2 === 0 ? 1.5 : -1.5) },
     { name: 'moderate_jitter', interval: 50, serverJitter: (index) => (index % 2 === 0 ? 2 : -2) },
     { name: 'strong_jitter', interval: 50, serverJitter: (index) => ((index * 19) % 29) - 14 },
-    { name: 'batch_groups', interval: 50, commandSeq: (index) => Math.floor(index / 2) + 1 },
+    { name: 'shared_command_seq', interval: 50, commandSeq: (index) => Math.floor(index / 2) + 1 },
+    { name: 'batch_groups', interval: 50, transportBatch: () => true },
     { name: 'lost_client_timestamps', interval: 50, client: () => null },
     { name: 'human_high_cps', interval: 50, jitter: (index) => ((index * 17) % 23) - 11 },
   ];
@@ -267,6 +283,7 @@ describe('autoclicker enforcement profiles', () => {
         record(ac, i + 1, t, {
           client,
           commandSeq: profile.commandSeq?.(i),
+          transportBatch: profile.transportBatch?.(i),
           serverAt: t + (profile.serverJitter?.(i) ?? 0),
         });
         last = decide(ac, enforce);
@@ -296,6 +313,7 @@ describe('autoclicker enforcement profiles', () => {
     expect(byName.stable_80?.action).toBe('high_confidence');
     expect(byName.stable_100?.action).toBe('high_confidence');
     expect(byName.alternating_small?.action).toBe('high_confidence');
+    expect(byName.shared_command_seq?.action).toBe('high_confidence');
     expect(byName.strong_jitter?.action).not.toBe('high_confidence');
     expect(byName.batch_groups?.action).not.toBe('high_confidence');
     expect(byName.lost_client_timestamps?.action).not.toBe('high_confidence');

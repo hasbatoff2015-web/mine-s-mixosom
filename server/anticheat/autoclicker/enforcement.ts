@@ -70,6 +70,7 @@ interface EpisodeState {
   medianIntervalMs: number;
   consecutiveWindows: number;
   lastEvaluationAtMonotonicMs: number;
+  lastEvaluationIndex: number;
   decided: boolean;
 }
 
@@ -167,6 +168,7 @@ export class AutoclickerEnforcementPolicy {
     const key = episodeMapKey(input.playerId, connectionId);
     const previous = this.episodes.get(key);
     const cleanStart = sample.clean[0]!.receivedAtMonotonicMs;
+    const evaluationIndex = input.windows.length;
 
     if (!candidate.ok) {
       this.episodes.delete(key);
@@ -176,20 +178,50 @@ export class AutoclickerEnforcementPolicy {
       return finish(observed, reason);
     }
 
-    const startedAt = previous && previous.connectionId === connectionId && previous.startedAtMonotonicMs >= cleanStart
-      ? previous.startedAtMonotonicMs
-      : cleanStart;
-    const durationMs = last.receivedAtMonotonicMs - startedAt;
     const median = sample.server?.medianIntervalMs ?? sample.client?.medianIntervalMs ?? 0;
-    if (previous && previous.medianIntervalMs > 0 && median > 0 && previous.startedAtMonotonicMs >= cleanStart) {
+    const segmentStart = sample.segment[0]!.receivedAtMonotonicMs;
+    const cleanStartsAtBufferHead = sample.clean[0] === input.events[0];
+    const continuousWithPrevious = !!previous
+      && previous.connectionId === connectionId
+      && last.receivedAtMonotonicMs - previous.lastEventAtMonotonicMs <= this.config.maxSequenceGapMs
+      && last.receivedAtMonotonicMs >= previous.lastEventAtMonotonicMs;
+    const keepEpisode = !!previous && previous.connectionId === connectionId && (
+      previous.startedAtMonotonicMs >= cleanStart
+      || (cleanStartsAtBufferHead && continuousWithPrevious)
+    );
+    if (keepEpisode && previous && previous.medianIntervalMs > 0 && median > 0) {
       const drift = Math.abs(median - previous.medianIntervalMs) / previous.medianIntervalMs;
       if (drift > this.config.rhythmMedianTolerance) {
-        this.episodes.set(key, freshEpisode(connectionId, last.receivedAtMonotonicMs, median, evaluation.atMonotonicMs));
-        return finish(observed, this.config.enabled ? 'client_server_rhythm_mismatch' : 'enforcement_disabled');
+        this.episodes.set(key, freshEpisode(
+          connectionId,
+          segmentStart,
+          last.receivedAtMonotonicMs,
+          median,
+          evaluation.atMonotonicMs,
+          evaluationIndex,
+        ));
+        return finish(
+          observed,
+          this.config.enabled ? 'client_server_rhythm_mismatch' : 'enforcement_disabled',
+          '',
+          undefined,
+          1,
+          Math.max(0, last.receivedAtMonotonicMs - segmentStart),
+        );
       }
     }
 
-    const consecutive = trailingSegmentWindows(input.windows, cleanStart, input.nowMonotonicMs, this.config);
+    const sameEvaluation = keepEpisode
+      && previous
+      && previous.lastEvaluationAtMonotonicMs === evaluation.atMonotonicMs
+      && previous.lastEvaluationIndex === evaluationIndex;
+    const startedAt = keepEpisode && previous ? previous.startedAtMonotonicMs : segmentStart;
+    const consecutive = !keepEpisode
+      ? 1
+      : sameEvaluation
+        ? previous!.consecutiveWindows
+        : previous!.consecutiveWindows + 1;
+    const durationMs = last.receivedAtMonotonicMs - startedAt;
     const episode: EpisodeState = {
       connectionId,
       startedAtMonotonicMs: startedAt,
@@ -197,7 +229,8 @@ export class AutoclickerEnforcementPolicy {
       medianIntervalMs: median,
       consecutiveWindows: consecutive,
       lastEvaluationAtMonotonicMs: evaluation.atMonotonicMs,
-      decided: previous?.decided === true && previous.startedAtMonotonicMs >= cleanStart,
+      lastEvaluationIndex: evaluationIndex,
+      decided: previous?.decided === true && keepEpisode,
     };
     this.episodes.set(key, episode);
 
@@ -229,7 +262,6 @@ export function highConfidenceCandidate(
   config: AutoclickerEnforcementConfig = AUTOCLICKER_ENFORCEMENT_DEFAULTS,
   detector: AutoclickerConfig = AUTOCLICKER_CONFIG,
 ): { readonly ok: true } | { readonly ok: false; readonly reason: string } {
-  if (evaluation.status !== 'suspicious') return { ok: false, reason: 'windows_not_suspicious' };
   if (sample.series.missingClientTelemetry > 0) return { ok: false, reason: 'missing_client_telemetry' };
   if (sample.series.invalidClientTelemetry > 0) return { ok: false, reason: 'invalid_client_telemetry' };
   if (sample.series.batchGroupsCount > 0) return { ok: false, reason: 'ambiguous_batch' };
@@ -237,7 +269,10 @@ export function highConfidenceCandidate(
     return { ok: false, reason: 'insufficient_client_intervals' };
   }
   if (!sample.server || sample.server.sampleCount < config.minIntervals) {
-    return { ok: false, reason: 'insufficient_server_intervals' };
+    return {
+      ok: false,
+      reason: sample.series.ingressBurstCount > 0 ? 'ingress_burst' : 'insufficient_server_intervals',
+    };
   }
   if (sample.clientQuality !== 'good' || sample.serverQuality !== 'good') {
     return { ok: false, reason: 'metrics_not_strict' };
@@ -249,6 +284,7 @@ export function highConfidenceCandidate(
     return { ok: false, reason: 'client_server_rhythm_mismatch' };
   }
   void detector;
+  void evaluation;
   return { ok: true };
 }
 
@@ -317,23 +353,6 @@ function evaluationIsStale(
   return lastEventAtMonotonicMs - evaluation.atMonotonicMs > allowedLagMs;
 }
 
-function trailingSegmentWindows(
-  windows: readonly WindowEvaluation[],
-  segmentStartMonotonicMs: number,
-  nowMonotonicMs: number,
-  config: AutoclickerEnforcementConfig,
-): number {
-  let count = 0;
-  for (let i = windows.length - 1; i >= 0; i -= 1) {
-    const window = windows[i];
-    if (!window || window.status !== 'suspicious') break;
-    if (window.atMonotonicMs < segmentStartMonotonicMs) break;
-    if (nowMonotonicMs - window.atMonotonicMs > config.maxEvaluationAgeMs + config.minSuspiciousDurationMs) break;
-    count += 1;
-  }
-  return count;
-}
-
 function observeStatus(evaluation: WindowEvaluation | undefined): EnforcementAction {
   if (evaluation?.status === 'suspicious') return 'suspicious';
   if (evaluation?.status === 'watch') return 'watch';
@@ -343,16 +362,19 @@ function observeStatus(evaluation: WindowEvaluation | undefined): EnforcementAct
 function freshEpisode(
   connectionId: string,
   startedAtMonotonicMs: number,
+  lastEventAtMonotonicMs: number,
   medianIntervalMs: number,
   evaluationAtMonotonicMs: number,
+  evaluationIndex: number,
 ): EpisodeState {
   return {
     connectionId,
     startedAtMonotonicMs,
-    lastEventAtMonotonicMs: startedAtMonotonicMs,
+    lastEventAtMonotonicMs,
     medianIntervalMs,
     consecutiveWindows: 1,
     lastEvaluationAtMonotonicMs: evaluationAtMonotonicMs,
+    lastEvaluationIndex: evaluationIndex,
     decided: false,
   };
 }
@@ -370,9 +392,11 @@ function metricSnapshot(stats: IntervalStats | undefined): IntervalMetricSnapsho
   return {
     cv: stats.coefficientOfVariation,
     mad: stats.madMs,
+    madOverMedian: stats.madOverMedian,
     median: stats.medianIntervalMs,
     stdev: stats.standardDeviationMs,
     repeatedRatio: stats.repeatedIntervalRatio,
+    modeNeighborhoodRatio: stats.modeNeighborhoodRatio,
   };
 }
 
@@ -392,22 +416,28 @@ function buildDiagnostics(
     decidedAt: new Date().toISOString(),
     decidedAtMonotonicMs: input.nowMonotonicMs,
     enforcementEnabled,
-    postgresAvailable: false,
+    postgresConfigured: false,
     banCacheSynced: false,
     detectorStatus: evaluation?.status ?? 'observing',
     action,
     reason,
     playerId: input.playerId,
     connectionId: input.connectionId,
+    serverMode: last?.serverMode ?? first?.serverMode ?? '',
+    worldId: last?.worldId ?? first?.worldId ?? '',
+    pvpEventCount: input.events.length,
     analyzedEventCount: sample.segment.length,
     validClientIntervals: sample.client?.sampleCount ?? 0,
     validServerIntervals: sample.server?.sampleCount ?? 0,
+    excludedClientIntervals: sample.series.excludedClientIntervals,
+    excludedServerIntervals: sample.series.excludedServerIntervals,
     cleanSegmentDurationMs: first && last ? Math.max(0, last.receivedAtMonotonicMs - first.receivedAtMonotonicMs) : 0,
     clientEvidenceQuality: sample.clientQuality,
     serverEvidenceQuality: sample.serverQuality,
     client: metricSnapshot(sample.client),
     server: metricSnapshot(sample.server),
     batchGroupsInSegment: sample.series.batchGroupsCount,
+    ingressBurstCount: sample.series.ingressBurstCount,
     missingInSegment: sample.series.missingClientTelemetry,
     invalidInSegment: sample.series.invalidClientTelemetry,
     lifetimeMissingClientTelemetry: input.missingClientTelemetry,
@@ -415,6 +445,7 @@ function buildDiagnostics(
     consecutiveWindows,
     episodeDurationMs,
     refusalReason: action === 'high_confidence' ? '' : reason,
+    databaseWrite: 'not_attempted',
   };
 }
 

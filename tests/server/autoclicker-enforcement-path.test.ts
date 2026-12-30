@@ -323,6 +323,38 @@ describe('autoclicker enforcement path', { timeout: 30_000 }, () => {
     expect(view.activeTemporaryBans[0]?.durationMs).toBe(1_800_000);
   });
 
+  it('records separate same-commandSeq PvP clicks without treating them as a batch', async () => {
+    const db = new PathBanDatabase();
+    let mono = 10_000;
+    const { world, attacker, victim, look } = await boot(db, () => mono);
+    let actionSeq = 4;
+    let commandSeq = 3;
+    let sinceTick = 50;
+    for (let step = 0; step < 280; step += 1) {
+      if (sinceTick >= 50) {
+        commandSeq += 1;
+        world.applyInput(attacker, input(commandSeq, look.yaw, look.pitch));
+        world.applyInput(victim, input(commandSeq));
+        world.tick();
+        sinceTick = 0;
+      }
+      world.attackSequenced(attacker, attack(actionSeq, commandSeq, victim, look, {
+        movementEpoch: attacker.movementEpoch,
+        clientClickAtMs: 1_000 + step * 30,
+      }));
+      actionSeq += 1;
+      mono += 30;
+      sinceTick += 30;
+      if (db.bans.get(attacker.id)?.banned) break;
+    }
+    const events = world.autoclicker.sessionEvents(attacker.id, attacker.connectionId);
+    expect(events.length).toBeGreaterThanOrEqual(49);
+    expect(events.some((event, index) => index > 0 && event.commandSeq === events[index - 1]!.commandSeq)).toBe(true);
+    expect(events.every((event) => event.batch === false)).toBe(true);
+    await waitFor(() => db.bans.get(attacker.id)?.banned === true);
+    expect(world.adminAutoclickerEnforcementView().lastDecisions[0]?.reason).toBe('ban_committed');
+  });
+
   it('does not ban irregular PvP clicks from the same combat path', async () => {
     const db = new PathBanDatabase();
     let mono = 10_000;
@@ -359,6 +391,35 @@ describe('autoclicker enforcement path', { timeout: 30_000 }, () => {
       clientClickAtMs: 1_000,
     }));
     expect(world.autoclicker.sessionEventCount(attacker.id, attacker.connectionId)).toBe(1);
+  });
+
+  it('does not sanction a dead attacker or a disconnected target', async () => {
+    const db = new PathBanDatabase();
+    let mono = 10_000;
+    const live = await boot(db, () => mono);
+    live.attacker.survival.dead = true;
+    live.world.applyInput(live.attacker, input(4, live.look.yaw, live.look.pitch));
+    live.world.applyInput(live.victim, input(4));
+    live.world.tick();
+    live.world.attackSequenced(live.attacker, attack(4, 4, live.victim, live.look, {
+      movementEpoch: live.attacker.movementEpoch,
+      clientClickAtMs: 1_000,
+    }));
+    expect(live.world.autoclicker.sessionEventCount(live.attacker.id, live.attacker.connectionId)).toBe(0);
+    expect(db.bans.size).toBe(0);
+
+    const goneDb = new PathBanDatabase();
+    mono = 10_000;
+    const gone = await boot(goneDb, () => mono);
+    gone.world.disconnect(gone.victim.id);
+    gone.world.applyInput(gone.attacker, input(4, gone.look.yaw, gone.look.pitch));
+    gone.world.tick();
+    gone.world.attackSequenced(gone.attacker, attack(4, 4, gone.victim, gone.look, {
+      movementEpoch: gone.attacker.movementEpoch,
+      clientClickAtMs: 1_000,
+    }));
+    expect(gone.world.autoclicker.sessionEventCount(gone.attacker.id, gone.attacker.connectionId)).toBe(0);
+    expect(goneDb.bans.size).toBe(0);
   });
 
   it('does not record air, spoofed, spectator, or peaceful attacks as PvP evidence', async () => {

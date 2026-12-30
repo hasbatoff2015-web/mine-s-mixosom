@@ -19,6 +19,7 @@ export interface SeriesBundle {
   readonly eventCount: number;
   readonly excludedClientIntervals: number;
   readonly excludedServerIntervals: number;
+  readonly ingressBurstCount: number;
 }
 
 export type ClientTelemetryState = 'ok' | 'missing' | 'invalid';
@@ -32,22 +33,23 @@ export function clientTelemetryOf(event: AutoclickerClickEvent): ClientTelemetry
   return 'ok';
 }
 
+/** Transport-batch flags only. Shared `commandSeq` never marks a batch. */
 export function batchFlagsOf(events: readonly AutoclickerClickEvent[]): boolean[] {
-  const batchFlags = events.map((event) => event.batch);
-  const groups: AutoclickerClickEvent[][] = [];
-  for (const event of events) {
-    const group = groups[groups.length - 1];
-    if (group && group[0]!.commandSeq === event.commandSeq) group.push(event);
-    else groups.push([event]);
-  }
-  let cursor = 0;
-  for (const group of groups) {
-    if (group.length > 1) {
-      for (let offset = 0; offset < group.length; offset += 1) batchFlags[cursor + offset] = true;
+  return events.map((event) => event.batch === true);
+}
+
+export function countTransportBatches(flags: readonly boolean[]): number {
+  let count = 0;
+  let inGroup = false;
+  for (const flag of flags) {
+    if (flag && !inGroup) {
+      count += 1;
+      inGroup = true;
+    } else if (!flag) {
+      inGroup = false;
     }
-    cursor += group.length;
   }
-  return batchFlags;
+  return count;
 }
 
 export function contiguousSuffix(
@@ -66,7 +68,8 @@ export function contiguousSuffix(
 
 /**
  * Trailing clean events after the last gap, missing/invalid client stamp, or
- * batch group. Older clean runs are not stitched across untrusted data.
+ * proven transport batch. Shared commandSeq and ingress bursts do not break
+ * the client segment. Older clean runs are not stitched across untrusted data.
  */
 export function trailingCleanEvents(
   events: readonly AutoclickerClickEvent[],
@@ -109,10 +112,12 @@ export function rollingAnalyzedSegment(
 }
 
 /**
- * Group events by commandSeq. Multi-attack groups are batches: their server
- * ingress gaps are not physical click intervals. Neighbour intervals that
- * touch a batch are also dropped so packet edges cannot invent a short/long gap.
- * Client intervals that touch a batch are dropped for the same reason.
+ * Client intervals come from consecutive valid clientClickAtMs values.
+ * Server intervals come from consecutive receivedAtMonotonicMs values.
+ * Shared commandSeq does not drop either series. A proven transport batch
+ * drops only the intervals that touch that group. Server ingress bursts
+ * shorter than minIntervalMs are recorded and excluded from server evidence
+ * without rewriting client intervals or inventing missing timestamps.
  */
 export function extractIntervalSeries(
   events: readonly AutoclickerClickEvent[],
@@ -123,20 +128,12 @@ export function extractIntervalSeries(
   let missingClientTelemetry = 0;
   let invalidClientTelemetry = 0;
   let lastClient: number | undefined;
-  let batchGroupsCount = 0;
   let excludedClientIntervals = 0;
   let excludedServerIntervals = 0;
+  let ingressBurstCount = 0;
 
-  const groups: AutoclickerClickEvent[][] = [];
   const batchFlags = batchFlagsOf(events);
-  for (const event of events) {
-    const group = groups[groups.length - 1];
-    if (group && group[0]!.commandSeq === event.commandSeq) group.push(event);
-    else groups.push([event]);
-  }
-  for (const group of groups) {
-    if (group.length > 1) batchGroupsCount += 1;
-  }
+  const batchGroupsCount = countTransportBatches(batchFlags);
 
   for (let i = 0; i < events.length; i += 1) {
     const event = events[i]!;
@@ -173,7 +170,17 @@ export function extractIntervalSeries(
       excludedServerIntervals += 1;
       continue;
     }
-    serverIntervals.push(event.receivedAtMonotonicMs - events[i - 1]!.receivedAtMonotonicMs);
+    const serverDelta = event.receivedAtMonotonicMs - events[i - 1]!.receivedAtMonotonicMs;
+    if (!Number.isFinite(serverDelta) || serverDelta < 0) {
+      excludedServerIntervals += 1;
+      continue;
+    }
+    if (serverDelta < config.minIntervalMs) {
+      ingressBurstCount += 1;
+      excludedServerIntervals += 1;
+      continue;
+    }
+    serverIntervals.push(serverDelta);
   }
 
   const first = events[0];
@@ -197,6 +204,7 @@ export function extractIntervalSeries(
     eventCount: events.length,
     excludedClientIntervals,
     excludedServerIntervals,
+    ingressBurstCount,
   };
 }
 

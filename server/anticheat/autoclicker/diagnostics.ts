@@ -4,31 +4,39 @@ export const AUTOCLICKER_DIAGNOSTIC_TTL_MS = 30 * 60 * 1000;
 export interface IntervalMetricSnapshot {
   readonly cv: number | null;
   readonly mad: number | null;
+  readonly madOverMedian: number | null;
   readonly median: number | null;
   readonly stdev: number | null;
   readonly repeatedRatio: number | null;
+  readonly modeNeighborhoodRatio: number | null;
 }
 
 export interface AutoclickerEnforcementDiagnostic {
   readonly decidedAt: string;
   readonly decidedAtMonotonicMs: number;
   readonly enforcementEnabled: boolean;
-  readonly postgresAvailable: boolean;
+  readonly postgresConfigured: boolean;
   readonly banCacheSynced: boolean;
   readonly detectorStatus: string;
   readonly action: string;
   readonly reason: string;
   readonly playerId: string;
   readonly connectionId: string;
+  readonly serverMode: string;
+  readonly worldId: string;
+  readonly pvpEventCount: number;
   readonly analyzedEventCount: number;
   readonly validClientIntervals: number;
   readonly validServerIntervals: number;
+  readonly excludedClientIntervals: number;
+  readonly excludedServerIntervals: number;
   readonly cleanSegmentDurationMs: number;
   readonly clientEvidenceQuality: string;
   readonly serverEvidenceQuality: string;
   readonly client: IntervalMetricSnapshot;
   readonly server: IntervalMetricSnapshot;
   readonly batchGroupsInSegment: number;
+  readonly ingressBurstCount: number;
   readonly missingInSegment: number;
   readonly invalidInSegment: number;
   readonly lifetimeMissingClientTelemetry: number;
@@ -36,6 +44,7 @@ export interface AutoclickerEnforcementDiagnostic {
   readonly consecutiveWindows: number;
   readonly episodeDurationMs: number;
   readonly refusalReason: string;
+  readonly databaseWrite: string;
 }
 
 interface DiagnosticBucket {
@@ -107,5 +116,55 @@ export class AutoclickerDiagnosticStore {
 }
 
 export function emptyMetricSnapshot(): IntervalMetricSnapshot {
-  return { cv: null, mad: null, median: null, stdev: null, repeatedRatio: null };
+  return {
+    cv: null,
+    mad: null,
+    madOverMedian: null,
+    median: null,
+    stdev: null,
+    repeatedRatio: null,
+    modeNeighborhoodRatio: null,
+  };
+}
+
+export function shortenId(value: string): string {
+  if (value.length <= 10) return value;
+  return `${value.slice(0, 6)}…${value.slice(-4)}`;
+}
+
+export function formatEnforcementLog(entry: AutoclickerEnforcementDiagnostic): string {
+  const metric = (label: string, snap: IntervalMetricSnapshot): string => (
+    `${label} cv=${fmt(snap.cv)} mad=${fmt(snap.mad)} madRatio=${fmt(snap.madOverMedian)} median=${fmt(snap.median)} stdev=${fmt(snap.stdev)} repeated=${fmt(snap.repeatedRatio)} mode=${fmt(snap.modeNeighborhoodRatio)}`
+  );
+  return [
+    'autoclicker enforcement',
+    `player=${shortenId(entry.playerId)}`,
+    `conn=${shortenId(entry.connectionId)}`,
+    `mode=${entry.serverMode}`,
+    `world=${entry.worldId}`,
+    `pvp=${entry.pvpEventCount}`,
+    `segment=${entry.analyzedEventCount}`,
+    `clientInt=${entry.validClientIntervals}/${entry.excludedClientIntervals}`,
+    `serverInt=${entry.validServerIntervals}/${entry.excludedServerIntervals}`,
+    `batch=${entry.batchGroupsInSegment}`,
+    `bursts=${entry.ingressBurstCount}`,
+    `durationMs=${Math.round(entry.cleanSegmentDurationMs)}`,
+    metric('client', entry.client),
+    metric('server', entry.server),
+    `quality=${entry.clientEvidenceQuality}/${entry.serverEvidenceQuality}`,
+    `detector=${entry.detectorStatus}`,
+    `strictWindows=${entry.consecutiveWindows}`,
+    `episodeMs=${Math.round(entry.episodeDurationMs)}`,
+    `enabled=${entry.enforcementEnabled}`,
+    `dbConfigured=${entry.postgresConfigured}`,
+    `banCache=${entry.banCacheSynced}`,
+    `decision=${entry.action}`,
+    `reason=${entry.reason}`,
+    `refusal=${entry.refusalReason || 'none'}`,
+    `dbWrite=${entry.databaseWrite}`,
+  ].join(' ');
+}
+
+function fmt(value: number | null): string {
+  return value == null ? 'na' : String(Math.round(value * 1000) / 1000);
 }
