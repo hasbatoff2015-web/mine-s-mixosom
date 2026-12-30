@@ -47,6 +47,17 @@ export interface AutoclickerEnforcementDiagnostic {
   readonly episodeDurationMs: number;
   readonly refusalReason: string;
   readonly databaseWrite: string;
+  readonly sanctionState: 'none' | 'watch' | 'confirmed' | 'banned';
+  readonly failedGates: readonly string[];
+  readonly gates: readonly {
+    readonly name: string;
+    readonly source: string;
+    readonly value: number | null;
+    readonly threshold: number;
+    readonly result: string;
+  }[];
+  readonly diagnosticWouldConfirm: boolean;
+  readonly diagnosticReason: string;
 }
 
 interface DiagnosticBucket {
@@ -166,7 +177,29 @@ export function formatEnforcementLog(entry: AutoclickerEnforcementDiagnostic): s
     `reason=${entry.reason}`,
     `refusal=${entry.refusalReason || 'none'}`,
     `dbWrite=${entry.databaseWrite}`,
+    `sanction=${entry.sanctionState}`,
+    `failedGates=${entry.failedGates.join(',') || 'none'}`,
+    `diagWouldConfirm=${entry.diagnosticWouldConfirm}`,
+    `diagReason=${entry.diagnosticReason}`,
   ].join(' ');
+}
+
+export function formatEvaluationLog(entry: AutoclickerEnforcementDiagnostic): string {
+  const lines = ['autoclicker evaluation:'];
+  for (const source of ['client', 'server'] as const) {
+    lines.push(`  source=${source}`);
+    for (const gate of entry.gates.filter((item) => item.source === source)) {
+      lines.push(`    ${gate.name}=${fmt(gate.value)} threshold=${fmt(gate.threshold)} result=${gate.result}`);
+    }
+  }
+  for (const gate of entry.gates.filter((item) => item.source === 'segment')) {
+    lines.push(`  ${gate.name}=${fmt(gate.value)} threshold=${fmt(gate.threshold)} result=${gate.result}`);
+  }
+  lines.push(`  decision=${entry.action}`);
+  lines.push(`  reason=${entry.reason}`);
+  lines.push(`  sanction=${entry.sanctionState}`);
+  lines.push(`  diagnosticWouldConfirm=${entry.diagnosticWouldConfirm}`);
+  return lines.join('\n');
 }
 
 function fmt(value: number | null): string {

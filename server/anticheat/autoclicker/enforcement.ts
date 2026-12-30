@@ -8,7 +8,9 @@ import {
   type SeriesBundle,
 } from './detector';
 import { emptyMetricSnapshot, type AutoclickerEnforcementDiagnostic, type IntervalMetricSnapshot } from './diagnostics';
+import { failedGateNames, segmentGates, type GateCheck } from './gateDiagnostics';
 import { computeIntervalStats, usableInterval } from './intervalStats';
+import { diagnosticRobustDecision } from './robustRhythm';
 import {
   AUTOCLICKER_ENFORCEMENT_DEFAULTS,
   AUTOCLICKER_ENFORCEMENT_POLICY_VERSION,
@@ -37,6 +39,7 @@ export interface EnforcementInput {
   readonly nowMonotonicMs: number;
   readonly player: EnforcementPlayerState;
   readonly targetIsPlayer: boolean;
+  readonly recordedEventCount?: number;
 }
 
 export interface HighConfidenceMetricBlock {
@@ -111,6 +114,8 @@ interface EpisodeState {
   consecutiveWindows: number;
   lastEvaluationAtMonotonicMs: number;
   lastEvaluationIndex: number;
+  lastCountedActionSeq: number;
+  lastCountedRecordedEvents: number;
   decided: boolean;
 }
 
@@ -170,7 +175,7 @@ export class AutoclickerEnforcementPolicy {
       connectionId,
       episodeKey,
       ...(evidence ? { evidence } : {}),
-      diagnostics: buildDiagnostics(input, sample, evaluation, action, reason, consecutiveWindows, episodeDurationMs, this.config.enabled),
+      diagnostics: buildDiagnostics(input, sample, evaluation, action, reason, consecutiveWindows, episodeDurationMs, this.config),
     });
 
     if (!input.player.connected || input.player.connectionId !== connectionId) {
@@ -251,14 +256,19 @@ export class AutoclickerEnforcementPolicy {
       }
     }
 
+    const recordedEventCount = input.recordedEventCount ?? input.events.length;
     const sameEvaluation = keepEpisode
       && previous
       && previous.lastEvaluationAtMonotonicMs === evaluation.atMonotonicMs
       && previous.lastEvaluationIndex === evaluationIndex;
+    const newRecordedEvents = keepEpisode && previous
+      ? recordedEventCount - previous.lastCountedRecordedEvents
+      : recordedEventCount;
+    const enoughNewEvents = newRecordedEvents >= this.detector.windowStepIntervals;
     const startedAt = keepEpisode && previous ? previous.startedAtMonotonicMs : segmentStart;
     const consecutive = !keepEpisode
       ? 1
-      : sameEvaluation
+      : sameEvaluation || !enoughNewEvents
         ? previous!.consecutiveWindows
         : previous!.consecutiveWindows + 1;
     const durationMs = last.receivedAtMonotonicMs - startedAt;
@@ -270,6 +280,12 @@ export class AutoclickerEnforcementPolicy {
       consecutiveWindows: consecutive,
       lastEvaluationAtMonotonicMs: evaluation.atMonotonicMs,
       lastEvaluationIndex: evaluationIndex,
+      lastCountedActionSeq: consecutive === previous?.consecutiveWindows && keepEpisode
+        ? previous.lastCountedActionSeq
+        : last.actionSeq,
+      lastCountedRecordedEvents: consecutive === previous?.consecutiveWindows && keepEpisode
+        ? previous.lastCountedRecordedEvents
+        : recordedEventCount,
       decided: previous?.decided === true && keepEpisode,
     };
     this.episodes.set(key, episode);
@@ -418,6 +434,8 @@ function freshEpisode(
     consecutiveWindows: 1,
     lastEvaluationAtMonotonicMs: evaluationAtMonotonicMs,
     lastEvaluationIndex: evaluationIndex,
+    lastCountedActionSeq: 0,
+    lastCountedRecordedEvents: 0,
     decided: false,
   };
 }
@@ -451,10 +469,35 @@ function buildDiagnostics(
   reason: string,
   consecutiveWindows: number,
   episodeDurationMs: number,
-  enforcementEnabled: boolean,
+  config: AutoclickerEnforcementConfig,
 ): AutoclickerEnforcementDiagnostic {
+  const enforcementEnabled = config.enabled;
   const first = sample.segment[0];
   const last = sample.segment[sample.segment.length - 1];
+  const durationMs = first && last ? Math.max(0, last.receivedAtMonotonicMs - first.receivedAtMonotonicMs) : 0;
+  const rhythm = sample.client && sample.server && sample.client.medianIntervalMs > 0
+    ? Math.abs(sample.client.medianIntervalMs - sample.server.medianIntervalMs) / sample.client.medianIntervalMs
+    : null;
+  const gates = segmentGates({
+    durationMs: episodeDurationMs || durationMs,
+    serverCoverage: sample.series.validServerIntervalCoverage,
+    consideredServerIntervals: sample.series.consideredServerIntervals,
+    client: sample.client,
+    server: sample.server,
+    rhythmAgreement: rhythm,
+    consecutiveWindows,
+    config,
+  });
+  const diagnostic = diagnosticRobustDecision({
+    clientIntervals: sample.series.clientIntervals,
+    serverIntervals: sample.series.serverIntervals,
+    client: sample.client,
+    server: sample.server,
+    durationMs: episodeDurationMs || durationMs,
+    serverCoverage: sample.series.validServerIntervalCoverage,
+    rhythmAgreement: rhythm,
+    config,
+  });
   return {
     decidedAt: new Date().toISOString(),
     decidedAtMonotonicMs: input.nowMonotonicMs,
@@ -476,7 +519,7 @@ function buildDiagnostics(
     validServerIntervalCoverage: sample.series.validServerIntervalCoverage,
     excludedClientIntervals: sample.series.excludedClientIntervals,
     excludedServerIntervals: sample.series.excludedServerIntervals,
-    cleanSegmentDurationMs: first && last ? Math.max(0, last.receivedAtMonotonicMs - first.receivedAtMonotonicMs) : 0,
+    cleanSegmentDurationMs: durationMs,
     clientEvidenceQuality: sample.clientQuality,
     serverEvidenceQuality: sample.serverQuality,
     client: metricSnapshot(sample.client),
@@ -491,6 +534,17 @@ function buildDiagnostics(
     episodeDurationMs,
     refusalReason: action === 'high_confidence' ? '' : reason,
     databaseWrite: 'not_attempted',
+    sanctionState: action === 'high_confidence' ? 'confirmed' : (action === 'watch' || action === 'suspicious' ? 'watch' : 'none'),
+    failedGates: failedGateNames(gates),
+    gates: gates.map((gate: GateCheck) => ({
+      name: gate.name,
+      source: gate.source,
+      value: gate.value,
+      threshold: gate.threshold,
+      result: gate.result,
+    })),
+    diagnosticWouldConfirm: diagnostic.wouldConfirm,
+    diagnosticReason: diagnostic.reason,
   };
 }
 

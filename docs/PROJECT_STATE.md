@@ -1,5 +1,9 @@
 # Состояние проекта
 
+## AutoClicker DEV miss diagnostics · 2026-12-30
+
+DEV-эпизод с медианой около 45 мс не был отказом записи бана: high-confidence кандидат не прошёл CV и repeated ratio, поэтому episode не начинался и `strictWindows` оставался 0. Пороги санкции не ослаблялись. Добавлены пошаговая диагностика ворот, observe-only robust-модель без права на бан, идентичность подтверждений по новым записанным событиям и DEV-only захват относительных интервалов. [Отчёт](reports/2026-12-30_autoclicker-dev-miss.md).
+
 ## AutoClicker ingress integrity и audit evidence · 2026-12-30
 
 High-confidence санкция требует, чтобы пригодными оставались не менее 90% серверных интервалов анализируемого сегмента. Повторяющиеся ingress bursts вроде `1/49 ms` больше не дают бан из оставшихся регулярных интервалов. Одиночный редкий burst сам по себе санкцию не запрещает, если полнота evidence сохраняется. Интервалы длиннее `maxIntervalMs` входят в статистику полноты и не восстанавливаются. Audit evidence автоматического бана теперь формата `autoclicker-high-confidence-v2`: строгие метрики enforcement отдельно от detector observation. Старые JSON evidence читаются как legacy. Пороги и default `enabled: false` не менялись. [Отчёт](reports/2026-12-30_autoclicker-ingress-evidence.md).

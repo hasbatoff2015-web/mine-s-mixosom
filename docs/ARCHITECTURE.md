@@ -1,5 +1,9 @@
 # Архитектура
 
+## AutoClicker DEV miss diagnostics · 2026-12-30
+
+High-confidence бан по-прежнему требует старые строгие ворота, включая CV ≤ 0.035 и repeated ratio ≥ 0.90. `metrics_not_strict` теперь сопровождается отдельными pass/fail проверками клиента и сервера. Robust-признаки IQR, trimmed stdev и near-mode share считаются только для диагностики и не выдают санкцию. Подтверждение эпизода увеличивается только после `windowStepIntervals` новых записанных событий; `recordedEventCount` не уменьшается при сдвиге кольцевого буфера. Захват относительных интервалов включается только при `FC_DEPLOYMENT_ID=dev` и `FC_AUTOCLICKER_INTERVAL_TRACE=1`. Подробности: `docs/reports/2026-12-30_autoclicker-dev-miss.md`.
+
 ## AutoClicker ingress integrity и evidence · 2026-12-30
 
 `extractIntervalSeries()` считает все соседние пары анализируемого сегмента: `consideredServerIntervals`, пригодные интервалы, ingress bursts и прочие исключения. Coverage = valid / considered. High-confidence candidate отказывает с `server_ingress_quality_insufficient`, если coverage ниже `0.90`. Порог не настраивается через ENV. Потерянные интервалы не реконструируются, клиентские timestamps не подменяют серверные. `HighConfidenceEvidence` v2 хранит отдельные client/server метрики, coverage, результаты строгих ворот и `detectorObservation`. Поля `score`/`triggeredFeatures` остаются только у legacy audit JSON. Подробности: `docs/reports/2026-12-30_autoclicker-ingress-evidence.md`.

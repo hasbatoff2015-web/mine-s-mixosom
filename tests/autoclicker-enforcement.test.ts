@@ -79,6 +79,7 @@ function decide(
     windows: view?.windows ?? [],
     missingClientTelemetry: view?.missingClientTelemetry ?? 0,
     invalidClientTelemetry: view?.invalidClientTelemetry ?? 0,
+    recordedEventCount: view?.recordedEventCount ?? view?.events.length ?? 0,
     nowMonotonicMs: last?.receivedAtMonotonicMs ?? 0,
     player: {
       connected: extras.connected ?? true,
@@ -277,6 +278,7 @@ describe('autoclicker enforcement policy', () => {
       windows: view?.windows ?? [],
       missingClientTelemetry: view?.missingClientTelemetry ?? 0,
       invalidClientTelemetry: view?.invalidClientTelemetry ?? 0,
+    recordedEventCount: view?.recordedEventCount ?? view?.events.length ?? 0,
       nowMonotonicMs: (last?.receivedAtMonotonicMs ?? 0) + 5_000,
       player: { connected: true, dead: false, spectator: false, connectionId: 'c1' },
       targetIsPlayer: true,

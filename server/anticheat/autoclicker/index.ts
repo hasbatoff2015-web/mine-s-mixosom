@@ -4,7 +4,9 @@ export { AutoclickerStore } from './store';
 export { computeIntervalStats } from './intervalStats';
 export { evaluateWindow, extractIntervalSeries } from './detector';
 export { AutoclickerEnforcementPolicy } from './enforcement';
-export { AutoclickerDiagnosticStore, formatEnforcementLog } from './diagnostics';
+export { AutoclickerDiagnosticStore, formatEnforcementLog, formatEvaluationLog } from './diagnostics';
+export { AutoclickerIntervalTraceStore, autoclickerIntervalTraceEnabled, replayTraceIntervals } from './intervalTrace';
+export { diagnosticRobustDecision, robustRhythmSnapshot } from './robustRhythm';
 export {
   AUTOCLICKER_BAN_REASON,
   AUTOCLICKER_ENFORCEMENT_DEFAULTS,

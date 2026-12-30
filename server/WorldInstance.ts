@@ -46,8 +46,10 @@ import {
 } from '../shared/playerLifecycle';
 import { pvpAllowed } from './config';
 import { AutoclickerStore, AutoclickerTracker } from './anticheat/autoclicker';
+import { AutoclickerIntervalTraceStore } from './anticheat/autoclicker/intervalTrace';
+import { AUTOCLICKER_CONFIG } from './anticheat/autoclicker/config';
 import { AutoclickerEnforcementPolicy, type EnforcementDecision, type HighConfidenceEvidence } from './anticheat/autoclicker/enforcement';
-import { AutoclickerDiagnosticStore, formatEnforcementLog, type AutoclickerEnforcementDiagnostic } from './anticheat/autoclicker/diagnostics';
+import { AutoclickerDiagnosticStore, formatEnforcementLog, formatEvaluationLog, type AutoclickerEnforcementDiagnostic } from './anticheat/autoclicker/diagnostics';
 import { assertAutoclickerEnforcementConfig, AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE, AUTOCLICKER_SYSTEM_ACTOR } from './anticheat/autoclicker/enforcementConfig';
 import { TemporaryBanService } from './anticheat/autoclicker/temporaryBan';
 import { gameplayMayMutateBlock, isPlayerCenterInsidePlayableWorld, relocateStandingPoseInsidePlayableWorld } from '../src/world/worldBorder';
@@ -921,6 +923,7 @@ export class WorldInstance {
   readonly autoclicker: AutoclickerTracker;
   readonly autoclickerEnforcement: AutoclickerEnforcementPolicy;
   readonly autoclickerDiagnostics = new AutoclickerDiagnosticStore();
+  readonly autoclickerIntervalTrace: AutoclickerIntervalTraceStore;
   private readonly autoclickerLogAt = new Map<string, { at: number; reason: string }>();
   readonly adminIdentity: AdminIdentityPolicy;
   private readonly adminInspection: AdminInspectionService;
@@ -1034,6 +1037,7 @@ export class WorldInstance {
     );
     assertAutoclickerEnforcementConfig(config.autoclickerEnforcement);
     this.autoclickerEnforcement = new AutoclickerEnforcementPolicy(config.autoclickerEnforcement);
+    this.autoclickerIntervalTrace = new AutoclickerIntervalTraceStore(config.autoclickerIntervalTrace);
     this.temporaryBans = new TemporaryBanService(this.database, autoclickerDeploymentId);
     if (options?.nowMs) this.nowMs = options.nowMs;
     if (options?.nowMonotonicMs) this.nowMonotonicMs = options.nowMonotonicMs;
@@ -5746,7 +5750,7 @@ export class WorldInstance {
     if (!pvpAllowed(this.config.serverMode)) return;
     if (!player.connected || player.survival.dead || player.gamemode === 'spectator') return;
     if (pending.target?.kind !== 'player') return;
-    this.autoclicker.record({
+    const recorded = this.autoclicker.record({
       playerId: player.id,
       playerName: player.name,
       serverMode: this.config.serverMode,
@@ -5761,6 +5765,7 @@ export class WorldInstance {
       receivedServerTick: pending.receivedServerTick,
       targetId: pending.target.playerId,
     });
+    if (recorded) this.recordAutoclickerIntervalTrace(player.id, player.connectionId, recorded);
     this.considerAutoclickerEnforcement(player, pending.target.playerId);
   }
 
@@ -5847,6 +5852,11 @@ export class WorldInstance {
         : reason === 'database_write_failed'
           ? 'failed'
           : decision.diagnostics.databaseWrite,
+      sanctionState: reason === 'ban_committed'
+        ? 'banned'
+        : action === 'high_confidence' || reason === 'high_confidence_pvp_rhythm'
+          ? 'confirmed'
+          : decision.diagnostics.sanctionState,
     };
     this.autoclickerDiagnostics.record(diagnostic);
     this.logAutoclickerDecision(diagnostic);
@@ -5866,6 +5876,7 @@ export class WorldInstance {
       if (first) this.autoclickerLogAt.delete(first);
     }
     serverLog(formatEnforcementLog(entry));
+    serverLog(formatEvaluationLog(entry));
   }
 
   private logAutoclickerStartup(): void {
@@ -5890,6 +5901,52 @@ export class WorldInstance {
     ].join(' '));
   }
 
+  private recordAutoclickerIntervalTrace(
+    playerId: string,
+    connectionId: string,
+    event: { actionSeq: number; clientClickAtMs?: number; receivedAtMonotonicMs: number; batch: boolean; clientTelemetry?: string },
+  ): void {
+    if (!this.autoclickerIntervalTrace.enabled) return;
+    const events = this.autoclicker.sessionEvents(playerId, connectionId);
+    const previous = events.length >= 2 ? events[events.length - 2] : undefined;
+    const clientIntervalMs = previous?.clientClickAtMs != null && event.clientClickAtMs != null
+      ? event.clientClickAtMs - previous.clientClickAtMs
+      : null;
+    const serverIntervalMs = previous ? event.receivedAtMonotonicMs - previous.receivedAtMonotonicMs : null;
+    const clientAccepted = clientIntervalMs != null && clientIntervalMs >= AUTOCLICKER_CONFIG.minIntervalMs && clientIntervalMs <= AUTOCLICKER_CONFIG.maxClientJumpMs;
+    const serverAccepted = serverIntervalMs != null
+      && serverIntervalMs >= AUTOCLICKER_CONFIG.minIntervalMs
+      && serverIntervalMs <= AUTOCLICKER_CONFIG.maxIntervalMs
+      && event.batch !== true
+      && previous?.batch !== true;
+    this.autoclickerIntervalTrace.record(`${playerId}\0${connectionId}`, {
+      seq: this.autoclicker.sessionView(playerId, connectionId)?.recordedEventCount ?? events.length,
+      clientIntervalMs,
+      serverIntervalMs,
+      clientAccepted,
+      serverAccepted,
+      clientReason: clientIntervalMs == null ? (event.clientTelemetry ?? 'missing') : clientAccepted ? 'accepted' : 'excluded',
+      serverReason: serverIntervalMs == null
+        ? 'segment_start'
+        : event.batch || previous?.batch
+          ? 'batch'
+          : serverIntervalMs < AUTOCLICKER_CONFIG.minIntervalMs
+            ? 'ingress_burst'
+            : serverIntervalMs > AUTOCLICKER_CONFIG.maxIntervalMs
+              ? 'above_max_interval'
+              : 'accepted',
+      batch: event.batch,
+      segmentStart: !previous,
+      evaluation: (this.autoclicker.sessionView(playerId, connectionId)?.windows.length ?? 0) > 0
+        && (this.autoclicker.sessionView(playerId, connectionId)?.recordedEventCount ?? 0) % AUTOCLICKER_CONFIG.windowStepIntervals === 0,
+      mark: '',
+    }, this.nowMonotonicMs());
+  }
+
+  markAutoclickerTrace(playerId: string, connectionId: string, mark: string): void {
+    this.autoclickerIntervalTrace.mark(`${playerId}\0${connectionId}`, mark, this.nowMonotonicMs());
+  }
+
   private considerAutoclickerEnforcement(player: ServerPlayer, targetId: string): void {
     const view = this.autoclicker.sessionView(player.id, player.connectionId);
     if (!view) return;
@@ -5900,6 +5957,7 @@ export class WorldInstance {
       windows: view.windows,
       missingClientTelemetry: view.missingClientTelemetry,
       invalidClientTelemetry: view.invalidClientTelemetry,
+      recordedEventCount: view.recordedEventCount,
       nowMonotonicMs: this.nowMonotonicMs(),
       player: {
         connected: player.connected,

@@ -65,6 +65,7 @@ function decide(
     windows: view?.windows ?? [],
     missingClientTelemetry: view?.missingClientTelemetry ?? 0,
     invalidClientTelemetry: view?.invalidClientTelemetry ?? 0,
+    recordedEventCount: view?.recordedEventCount ?? view?.events.length ?? 0,
     nowMonotonicMs: extras.nowMonotonicMs ?? last?.receivedAtMonotonicMs ?? 0,
     player: {
       connected: extras.connected ?? true,
