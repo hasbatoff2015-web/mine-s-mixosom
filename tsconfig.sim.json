@@ -33,6 +33,7 @@
     "src/chat/**/*.ts",
     "src/farming/**/*.ts",
     "src/entities/**/*.ts",
+    "src/spawners/**/*.ts",
     "src/save/WorldStore.ts",
     "src/save/snapshot.ts",
     "src/save/types.ts",

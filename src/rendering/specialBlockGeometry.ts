@@ -626,6 +626,7 @@ export function selectionBoxesForBlock(
         state?.boardU ?? 0,
         state?.boardV ?? 0,
       )]);
+    case 'mob_spawner':
     case 'cube': return [cubeSelectionBox(x, y, z)];
   }
 }

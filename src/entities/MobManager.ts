@@ -784,6 +784,38 @@ export class MobManager {
     return count;
   }
 
+  /** Shared spawn-space test used by natural spawning and placed spawners. */
+  canSpawnAt(kind: MobKind, position: Readonly<Vec3>, reason: 'natural' | 'spawner' = 'natural'): boolean {
+    const definition = getMobDefinition(kind);
+    if (!isInsidePlayableBlock(Math.floor(position.x), Math.floor(position.z))) return false;
+    return this.spawnPositionIsValid(position, definition, definition.disposition, kind, reason);
+  }
+
+  hasSpawnRoom(kind: MobKind): boolean {
+    const definition = getMobDefinition(kind);
+    if (isCosmeticPetKind(kind)) return false;
+    if (!this.hasPopulationRoom(definition.disposition)) return false;
+    return this.countWildMobs() < this.maxMobs;
+  }
+
+  countKindNear(kind: MobKind, x: number, y: number, z: number, inflate: number): number {
+    const minX = x - inflate;
+    const maxX = x + inflate;
+    const minY = y - inflate;
+    const maxY = y + inflate;
+    const minZ = z - inflate;
+    const maxZ = z + inflate;
+    let count = 0;
+    for (const mob of this.mobsById.values()) {
+      if (!mob.alive || mob.kind !== kind) continue;
+      if (mob.position.x < minX || mob.position.x > maxX) continue;
+      if (mob.position.y < minY || mob.position.y > maxY) continue;
+      if (mob.position.z < minZ || mob.position.z > maxZ) continue;
+      count += 1;
+    }
+    return count;
+  }
+
   spawn(
     kind: MobKind,
     position: Vec3Like,
@@ -2671,6 +2703,7 @@ export class MobManager {
     definition: MobDefinition,
     disposition: MobDisposition,
     kind?: MobKind,
+    reason: 'natural' | 'spawner' = 'natural',
   ): boolean {
     if (!isSpaceClear(this.world, position, definition)) return false;
     if (this.bodyTouchesLiquid(position.x, position.y, position.z, definition.height)) return false;
@@ -2681,7 +2714,7 @@ export class MobManager {
     );
     const belowDefinition = getBlockDefinition(below);
     if (!belowDefinition.solid || belowDefinition.liquid) return false;
-    if (disposition === 'passive') {
+    if (reason === 'natural' && disposition === 'passive') {
       if (kind === 'wolf') {
         if (below !== BlockId.GrassBlock && below !== BlockId.SnowBlock) return false;
       } else if (below !== BlockId.GrassBlock) return false;

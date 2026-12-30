@@ -180,6 +180,36 @@ export class VoxelVisualFactory {
     return this.entityTexture(texturePath);
   }
 
+  async preload(paths: readonly string[]): Promise<void> {
+    if (typeof document === 'undefined') return;
+    await Promise.all(paths.map((path) => this.decodeTexture(path)));
+  }
+
+  private decodeTexture(texturePath: string): Promise<void> {
+    const existing = this.entityTextures.get(texturePath);
+    if (existing?.image) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.decoding = 'async';
+      image.onload = () => {
+        const texture = new THREE.Texture(image);
+        texture.name = texturePath;
+        texture.needsUpdate = true;
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.magFilter = THREE.NearestFilter;
+        texture.minFilter = THREE.NearestFilter;
+        texture.generateMipmaps = false;
+        texture.wrapS = THREE.ClampToEdgeWrapping;
+        texture.wrapT = THREE.ClampToEdgeWrapping;
+        this.entityTextures.get(texturePath)?.dispose();
+        this.entityTextures.set(texturePath, texture);
+        resolve();
+      };
+      image.onerror = () => reject(new Error(`Unable to load ${texturePath}`));
+      image.src = TextureAtlas.url(texturePath);
+    });
+  }
+
   private entityTexture(texturePath: string): THREE.Texture {
     let texture = this.entityTextures.get(texturePath);
     if (!texture) {

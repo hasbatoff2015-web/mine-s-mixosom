@@ -81,11 +81,13 @@ describe('economy rebalance: mining, mobs, auction fee', () => {
     expect(MOB_DEFINITIONS.nether_skeleton.loot).toEqual([
       { itemId: 'fire_arrow', min: 1, max: 1, chance: 0.2 },
       { itemId: 'enchantment_shard', min: 1, max: 1, chance: 1 },
+      { itemId: 'nether_skeleton_spawner', min: 1, max: 1, chance: 0.001 },
     ]);
     expect(MOB_DEFINITIONS.mega_zombie.loot).toEqual([]);
     expect(MOB_DEFINITIONS.chicken.loot).toEqual([
       { itemId: 'chicken', min: 1, max: 1 },
       { itemId: 'feather', min: 0, max: 2 },
+      { itemId: 'chicken_spawner', min: 1, max: 1, chance: 0.001 },
     ]);
   });
 

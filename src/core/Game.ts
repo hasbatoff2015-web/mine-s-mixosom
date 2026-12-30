@@ -179,6 +179,8 @@ import {
   type PortalChestInventory,
 } from '../inventory';
 import { FarmingSystem, farmingDropsForBlock } from '../farming';
+import { MobSpawnerSystem } from '../spawners';
+import { seededRandomFn } from '../gameplay/random';
 import { enchantmentFlowerDrops } from '../world/enchantmentFlower';
 import { ItemId, getItemDefinition, losesDurabilityWhenBreakingBlocks, shouldOpenBookOnUse, tryGetItemDefinition, writeBookInSlot } from '../items';
 import { megaZombieHealthBarVisible } from '../entities/megaZombie';
@@ -558,6 +560,7 @@ export interface GameSession {
   restingBed?: BedRestState;
   redstone: RedstoneSystem;
   farming: FarmingSystem;
+  spawners: MobSpawnerSystem;
   activePressurePlates: Set<string>;
   selectedSlot: number;
   target?: VoxelHit;
@@ -2248,6 +2251,7 @@ export class Game {
     session.arrows.bindWorld(world);
     session.fireworks.bindWorld(world);
     session.farming.bindWorld(world);
+    session.spawners.bindWorld(world, session.mobs);
     session.redstone.bindWorld(world);
   }
 
@@ -4256,6 +4260,7 @@ export class Game {
     });
     if (world.kind === 'nether') mobs.setSpawnProfile('nether');
     if (spatial?.mobs) mobs.restore(spatial.mobs as SerializedMob[]);
+    const spawners = new MobSpawnerSystem(world, mobs, { random: seededRandomFn(`spawner:${world.seed}`) });
     const combat = new CombatSystem({
       heldItemId: inventory.getSlot(selectedSlot)?.itemId,
       offhandItemId: inventory.offhand?.itemId,
@@ -4331,6 +4336,7 @@ export class Game {
       entityHost,
       redstone,
       farming,
+      spawners,
       activePressurePlates,
       selectedSlot,
       miningProgress: 0,
@@ -5874,7 +5880,7 @@ export class Game {
         eye.z,
         this.settings.renderDistance,
       );
-      this.session.worldRenderer.updateChests(rawElapsed);
+      this.session.worldRenderer.updateChests(rawElapsed, (x, y, z) => this.session?.spawners.visualState(x, y, z));
       const inspectClock = performance.now();
       if (
         (this.profiler.enabled || this.chunkGridVisible)
@@ -6138,6 +6144,13 @@ export class Game {
       session.worldRenderer.removeChunks(removed);
     }
     session.mobs.tickRemoteVisuals(FIXED_DT);
+    session.spawners.tick([{
+      x: session.player.position.x,
+      y: session.player.position.y,
+      z: session.player.position.z,
+      alive: !session.survival.dead,
+      spectator: session.summary.mode === 'spectator',
+    }], { spawn: false });
     const holdingBow = gameplayAllowed
       && this.input.using
       && this.selectedStack()?.itemId === ItemId.Bow;
@@ -6351,6 +6364,13 @@ export class Game {
           heldItemId: session.inventory.getSlot(session.selectedSlot)?.itemId,
           daylight: daylightFactor(session.world.timeOfDay),
         });
+        session.spawners.tick([{
+          x: session.player.position.x,
+          y: session.player.position.y,
+          z: session.player.position.z,
+          alive: !session.survival.dead,
+          spectator: session.summary.mode === 'spectator',
+        }]);
       },
       handleMobEvents: () => {
         this.processMobEvents();
@@ -8537,6 +8557,7 @@ export class Game {
     this.session.mobs.dispose();
     this.session.redstone.dispose();
     this.session.farming.dispose();
+    this.session.spawners.dispose();
     this.session.drops.dispose();
     this.session.falling.dispose();
     this.session.entityHost.dispose();

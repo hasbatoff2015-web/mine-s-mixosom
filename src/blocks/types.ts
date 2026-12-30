@@ -34,7 +34,8 @@ export type BlockRenderShape =
   | 'sign'
   | 'painting'
   | 'announcement'
-  | 'portal';
+  | 'portal'
+  | 'mob_spawner';
 
 export type RailShape =
   | 'north_south'
@@ -361,4 +362,15 @@ export enum BlockId {
   /** Operator wall for server announcements. Occupancy only; the image is not a block texture. */
   AnnouncementBoard = 188,
   EnchantingTable = 189,
+  ZombieSpawner = 190,
+  SkeletonSpawner = 191,
+  NetherSkeletonSpawner = 192,
+  CreeperSpawner = 193,
+  SpiderSpawner = 194,
+  CowSpawner = 195,
+  PigSpawner = 196,
+  ChickenSpawner = 197,
+  SheepSpawner = 198,
+  WolfSpawner = 199,
+  CatSpawner = 200,
 }

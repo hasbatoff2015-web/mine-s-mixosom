@@ -99,7 +99,9 @@ export function blockItemIconTexture(
   fallbackKey: string,
   renderShape?: BlockRenderShape,
 ): string {
-  if (renderShape === 'lantern' || renderShape === 'chain') return `item/${fallbackKey}`;
+  if (renderShape === 'lantern' || renderShape === 'chain' || renderShape === 'mob_spawner') {
+    return `item/${fallbackKey}`;
+  }
   if (renderShape === 'bed') return textures.all ?? `block/${fallbackKey}`;
   if (renderShape === 'sign') return `item/${fallbackKey}`;
   if (renderShape === 'door') return `item/${fallbackKey}`;

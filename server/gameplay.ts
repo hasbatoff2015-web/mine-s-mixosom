@@ -62,6 +62,7 @@ import {
   performUseHeld,
   placeBlockAt,
   rollBrokenBlockDrops,
+  seededRandomFn,
   systemRandomFn,
   tickGameplayKernel,
   type UseSimulationContext,
@@ -94,6 +95,7 @@ import { WhMarks } from '../src/combat/WhMarks';
 import { FireworkManager, fireworkFlight } from '../src/entities/FireworkManager';
 import type { ArrowKind } from '../src/combat/PlayerArrowManager';
 import { FarmingSystem, farmingDropsForBlock } from '../src/farming';
+import { MobSpawnerSystem } from '../src/spawners';
 import { enchantmentFlowerDrops } from '../src/world/enchantmentFlower';
 import { PlayerController } from '../src/player';
 import { RedstoneSystem } from '../src/redstone';
@@ -286,6 +288,7 @@ export class ServerGameplay {
   readonly whMarks = new WhMarks();
   readonly redstone: RedstoneSystem;
   readonly farming: FarmingSystem;
+  readonly spawners: MobSpawnerSystem;
   readonly explosions = new ExplosionQueue();
   readonly random = systemRandomFn;
   /** Authoritative rules for this process. Default keeps existing Anarchy behavior. */
@@ -422,6 +425,7 @@ export class ServerGameplay {
       onTntPrimed: ({ position: p }) => this.emitWorldSound('tnt.prime', p.x, p.y + 0.5, p.z),
     });
     this.farming = new FarmingSystem(world, { random: this.random });
+    this.spawners = new MobSpawnerSystem(world, this.mobs, { random: seededRandomFn(`spawner:${world.seed}`) });
   }
 
   consumeBlockChanges(): Array<{ x: number; y: number; z: number; blockId: number; state?: BlockRenderState }> {
@@ -572,6 +576,13 @@ export class ServerGameplay {
           })),
           daylight: daylightFactor(this.world.timeOfDay),
         });
+        this.spawners.tick(connected.map((player) => ({
+          x: player.controller.position.x,
+          y: player.controller.position.y,
+          z: player.controller.position.z,
+          alive: !player.survival.dead,
+          spectator: player.gamemode === 'spectator',
+        })));
       },
       handleMobEvents: () => {
         for (const drop of this.mobs.consumeDrops()) {
