@@ -31,38 +31,46 @@ function fill(image, x0, y0, x1, y1, color) {
   }
 }
 
-function noise(x, y, salt) {
-  return ((x * 17 + y * 31 + salt * 13) ^ (x * y + salt * 7)) & 7;
-}
-
 function write(rel, image) {
   const path = join(ROOT, rel);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, PNG.sync.write(image));
 }
 
-function paintDarkMetal(salt, lift = 0) {
+/** Clean dark graphite. Five tones, no noise, dirt or random flecks. */
+const METAL = {
+  dark: [36, 40, 46],
+  main: [53, 57, 64],
+  mid: [65, 70, 80],
+  hi: [85, 93, 104],
+  accent: [104, 113, 125],
+};
+
+function paintDarkMetal(kind) {
   const image = png();
+  const topHi = kind === 'top' ? METAL.accent : METAL.hi;
+  const sideHi = kind === 'base' ? METAL.mid : METAL.hi;
+  const fill = kind === 'base' ? METAL.dark : METAL.main;
   for (let y = 0; y < SIZE; y += 1) {
     for (let x = 0; x < SIZE; x += 1) {
-      const n = noise(x, y, salt);
-      const pit = ((x * 11 + y * 19 + salt) & 15) === 0;
-      const glint = ((x * 5 + y * 3 + salt) & 15) === 0;
-      const fleck = ((x * 7 + y * 13 + salt) & 23) === 0;
-      if (pit) set(image, x, y, 16 + n, 18 + n, 22 + n);
-      else if (glint) set(image, x, y, 68 + n + lift, 74 + n + lift, 82 + n + lift);
-      else if (fleck) set(image, x, y, 48 + n + lift, 52 + n + lift, 58 + n + lift);
-      else set(image, x, y, 30 + n + lift, 33 + n + lift, 38 + n + lift);
+      set(image, x, y, fill[0], fill[1], fill[2]);
     }
   }
   for (let i = 0; i < SIZE; i += 1) {
-    set(image, i, 0, 62, 68, 76);
-    set(image, 0, i, 56, 62, 70);
-    set(image, i, 31, 14, 16, 20);
-    set(image, 31, i, 16, 18, 22);
-    if (i > 0 && i < SIZE - 1) {
-      set(image, i, 1, 40, 44, 50);
-      set(image, 1, i, 38, 42, 48);
+    set(image, i, 0, topHi[0], topHi[1], topHi[2]);
+    set(image, 0, i, sideHi[0], sideHi[1], sideHi[2]);
+    set(image, i, SIZE - 1, METAL.dark[0], METAL.dark[1], METAL.dark[2]);
+    set(image, SIZE - 1, i, METAL.dark[0], METAL.dark[1], METAL.dark[2]);
+  }
+  for (let i = 1; i < SIZE - 1; i += 1) {
+    set(image, i, 1, METAL.mid[0], METAL.mid[1], METAL.mid[2]);
+    set(image, 1, i, METAL.mid[0], METAL.mid[1], METAL.mid[2]);
+    set(image, i, SIZE - 2, METAL.dark[0], METAL.dark[1], METAL.dark[2]);
+    set(image, SIZE - 2, i, METAL.dark[0], METAL.dark[1], METAL.dark[2]);
+  }
+  if (kind === 'top') {
+    for (let i = 2; i < SIZE - 2; i += 2) {
+      set(image, i, 1, METAL.hi[0], METAL.hi[1], METAL.hi[2]);
     }
   }
   return image;
@@ -227,9 +235,9 @@ function paintIcon(itemId) {
   return image;
 }
 
-write('public/textures/block/mob_spawner_base.png', paintDarkMetal(3, 0));
-write('public/textures/block/mob_spawner_metal.png', paintDarkMetal(9, 2));
-write('public/textures/block/mob_spawner_top.png', paintDarkMetal(5, 1));
+write('public/textures/block/mob_spawner_base.png', paintDarkMetal('base'));
+write('public/textures/block/mob_spawner_metal.png', paintDarkMetal('metal'));
+write('public/textures/block/mob_spawner_top.png', paintDarkMetal('top'));
 for (const itemId of SPAWNER_ICONS) {
   write(`public/textures/item/${itemId}.png`, paintIcon(itemId));
 }
