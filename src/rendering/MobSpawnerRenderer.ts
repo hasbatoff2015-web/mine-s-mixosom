@@ -43,9 +43,15 @@ interface SpawnerInstance {
 }
 
 const SPIN = 1.15;
-const PARTICLE_CAP = 96;
+export const SPAWNER_PARTICLE_CAP = 96;
+export const SPAWNER_PARTICLES_PER_CAGE = 7;
+const PARTICLE_ORBIT_MIN = 0.27;
+const PARTICLE_ORBIT_MAX = 0.34;
+const PARTICLE_INNER = 0.38;
+const FLAME_SIZE = 8;
 
 interface FlameSpeck {
+  key: string;
   x: number;
   y: number;
   z: number;
@@ -54,11 +60,47 @@ interface FlameSpeck {
   rise: number;
   spin: number;
   life: number;
-  smoke: boolean;
+  maxLife: number;
+  size: number;
 }
 
 function visualRandom(): number {
   return Math.random();
+}
+
+function createFlameTexture(): THREE.DataTexture {
+  const pixels = new Uint8Array(FLAME_SIZE * FLAME_SIZE * 4);
+  const paint = (x: number, y: number, r: number, g: number, b: number, a: number): void => {
+    const i = (y * FLAME_SIZE + x) * 4;
+    pixels[i] = r;
+    pixels[i + 1] = g;
+    pixels[i + 2] = b;
+    pixels[i + 3] = a;
+  };
+  // Original 8×8 pixel flame: yellow core, amber body, orange rim.
+  const rows: Array<Array<[number, number, number, number] | null>> = [
+    [null, null, null, [255, 214, 72, 180], [255, 196, 48, 210], null, null, null],
+    [null, null, [255, 176, 36, 220], [255, 232, 96, 255], [255, 220, 80, 255], [255, 160, 28, 210], null, null],
+    [null, [255, 148, 24, 230], [255, 196, 40, 255], [255, 244, 140, 255], [255, 236, 110, 255], [255, 176, 32, 255], [240, 120, 18, 210], null],
+    [null, [236, 112, 16, 240], [255, 168, 28, 255], [255, 220, 64, 255], [255, 208, 48, 255], [255, 148, 22, 255], [220, 96, 14, 220], null],
+    [null, [210, 84, 12, 220], [244, 128, 18, 255], [255, 168, 32, 255], [255, 152, 24, 255], [232, 108, 16, 255], [196, 72, 10, 200], null],
+    [null, null, [196, 72, 10, 210], [228, 96, 14, 240], [220, 88, 12, 230], [188, 64, 8, 200], null, null],
+    [null, null, null, [176, 56, 8, 180], [168, 48, 6, 160], null, null, null],
+    [null, null, null, null, [140, 36, 4, 90], null, null, null],
+  ];
+  for (let y = 0; y < FLAME_SIZE; y += 1) {
+    for (let x = 0; x < FLAME_SIZE; x += 1) {
+      const color = rows[y]![x];
+      if (color) paint(x, y, color[0], color[1], color[2], color[3]);
+    }
+  }
+  const texture = new THREE.DataTexture(pixels, FLAME_SIZE, FLAME_SIZE);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 export class MobSpawnerRenderer {
@@ -69,10 +111,9 @@ export class MobSpawnerRenderer {
   private readonly topGeometry: THREE.BufferGeometry;
   private readonly materials = new Map<string, THREE.MeshBasicMaterial>();
   private readonly instances = new Map<string, SpawnerInstance>();
-  private readonly particleGeometry = new THREE.BufferGeometry();
-  private readonly particlePositions = new Float32Array(PARTICLE_CAP * 3);
-  private readonly particleColors = new Float32Array(PARTICLE_CAP * 3);
-  private readonly particleMaterial: THREE.PointsMaterial;
+  private readonly flameTexture: THREE.DataTexture;
+  private readonly flameMaterials: THREE.SpriteMaterial[] = [];
+  private readonly sprites: THREE.Sprite[] = [];
   private readonly specks: FlameSpeck[] = [];
 
   constructor() {
@@ -84,20 +125,24 @@ export class MobSpawnerRenderer {
     this.materialFor('block/mob_spawner_metal');
     this.materialFor('block/mob_spawner_top');
     void this.visuals.preload(spawnerPreviewMobTexturePaths());
-    this.particleGeometry.setAttribute('position', new THREE.BufferAttribute(this.particlePositions, 3));
-    this.particleGeometry.setAttribute('color', new THREE.BufferAttribute(this.particleColors, 3));
-    this.particleMaterial = new THREE.PointsMaterial({
-      vertexColors: true,
-      size: 0.058,
-      transparent: true,
-      opacity: 0.94,
-      depthWrite: false,
-      sizeAttenuation: true,
-    });
-    const points = new THREE.Points(this.particleGeometry, this.particleMaterial);
-    points.frustumCulled = false;
-    points.renderOrder = 2;
-    this.group.add(points);
+    this.flameTexture = createFlameTexture();
+    for (let i = 0; i < SPAWNER_PARTICLE_CAP; i += 1) {
+      const material = new THREE.SpriteMaterial({
+        map: this.flameTexture,
+        transparent: true,
+        depthWrite: false,
+        alphaTest: 0.08,
+        opacity: 1,
+        fog: false,
+      });
+      const sprite = new THREE.Sprite(material);
+      sprite.visible = false;
+      sprite.frustumCulled = false;
+      sprite.renderOrder = 3;
+      this.flameMaterials.push(material);
+      this.sprites.push(sprite);
+      this.group.add(sprite);
+    }
   }
 
   get instanceCount(): number {
@@ -108,12 +153,20 @@ export class MobSpawnerRenderer {
     return this.specks.length;
   }
 
+  particleCountFor(key: string): number {
+    return this.specks.filter((speck) => speck.key === key).length;
+  }
+
   particleWorldPositions(): Array<{ x: number; y: number; z: number }> {
-    return this.specks.map((speck) => ({
-      x: speck.x + Math.cos(speck.angle) * speck.radius,
-      y: speck.y,
-      z: speck.z + Math.sin(speck.angle) * speck.radius,
-    }));
+    return this.specks.map((speck) => {
+      const px = speck.x + Math.cos(speck.angle) * speck.radius;
+      const pz = speck.z + Math.sin(speck.angle) * speck.radius;
+      return {
+        x: Math.min(speck.x + PARTICLE_INNER, Math.max(speck.x - PARTICLE_INNER, px)),
+        y: speck.y,
+        z: Math.min(speck.z + PARTICLE_INNER, Math.max(speck.z - PARTICLE_INNER, pz)),
+      };
+    });
   }
 
   previewBounds(key: string): THREE.Box3 | undefined {
@@ -126,6 +179,7 @@ export class MobSpawnerRenderer {
   sync(cells: readonly SpawnerRenderCell[], dtSeconds: number, world?: VoxelWorld): void {
     const seen = new Set<string>();
     const dt = Math.max(0, Math.min(0.1, dtSeconds));
+    const active: Array<{ key: string; x: number; y: number; z: number; flash: number }> = [];
     for (const cell of cells) {
       const kind = spawnerMobKindForBlock(cell.block);
       if (!kind) continue;
@@ -160,14 +214,17 @@ export class MobSpawnerRenderer {
           worldDaylightUniform.value,
         );
       }
-      this.emitFlames(cell.x + 0.5, cell.y, cell.z + 0.5, dt, instance.flash);
+      active.push({ key, x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5, flash: instance.flash });
     }
     for (const [key, instance] of this.instances) {
       if (seen.has(key)) continue;
       this.disposeInstance(instance);
       this.instances.delete(key);
     }
-    this.stepParticles(dt);
+    this.stepParticles(dt, seen);
+    const perCage = this.fairParticleBudget(active.length);
+    for (const cell of active) this.emitFlames(cell.key, cell.x, cell.y, cell.z, perCage, cell.flash);
+    this.writeSprites();
   }
 
   dispose(): void {
@@ -177,8 +234,11 @@ export class MobSpawnerRenderer {
     this.baseGeometry.dispose();
     this.metalGeometry.dispose();
     this.topGeometry.dispose();
-    this.particleGeometry.dispose();
-    this.particleMaterial.dispose();
+    this.flameTexture.dispose();
+    for (const material of this.flameMaterials) material.dispose();
+    this.flameMaterials.length = 0;
+    this.sprites.length = 0;
+    this.specks.length = 0;
     for (const material of this.materials.values()) {
       material.map?.dispose();
       material.dispose();
@@ -242,56 +302,78 @@ export class MobSpawnerRenderer {
     return material;
   }
 
-  private emitFlames(x: number, y: number, z: number, dt: number, flash: number): void {
-    if (this.specks.length >= PARTICLE_CAP) return;
-    const count = flash > 0.6 ? 2 : 1;
-    for (let i = 0; i < count; i += 1) {
-      if (this.specks.length >= PARTICLE_CAP) return;
-      if (visualRandom() >= dt * (flash > 0.6 ? 22 : 14)) continue;
-      this.specks.push({
-        x,
-        y: y + 0.28 + visualRandom() * 0.36,
-        z,
-        angle: visualRandom() * Math.PI * 2,
-        radius: 0.08 + visualRandom() * 0.16,
-        rise: 0.10 + visualRandom() * 0.12,
-        spin: 1.4 + visualRandom() * 1.6,
-        life: 0.40 + visualRandom() * 0.28,
-        smoke: false,
-      });
+  private fairParticleBudget(cageCount: number): number {
+    if (cageCount <= 0) return 0;
+    const share = Math.floor(SPAWNER_PARTICLE_CAP / cageCount);
+    return Math.max(1, Math.min(SPAWNER_PARTICLES_PER_CAGE, share));
+  }
+
+  private emitFlames(key: string, x: number, y: number, z: number, perCage: number, flash: number): void {
+    const target = flash > 0.6 ? Math.min(8, perCage + 1) : perCage;
+    while (this.particleCountFor(key) < target && this.specks.length < SPAWNER_PARTICLE_CAP) {
+      this.specks.push(this.spawnSpeck(key, x, y, z));
     }
   }
 
-  private stepParticles(dt: number): void {
-    let write = 0;
+  private spawnSpeck(key: string, x: number, y: number, z: number): FlameSpeck {
+    const maxLife = 0.72 + visualRandom() * 0.48;
+    return {
+      key,
+      x,
+      y: y + 0.30 + visualRandom() * 0.20,
+      z,
+      angle: visualRandom() * Math.PI * 2,
+      radius: PARTICLE_ORBIT_MIN + visualRandom() * (PARTICLE_ORBIT_MAX - PARTICLE_ORBIT_MIN),
+      rise: 0.07 + visualRandom() * 0.08,
+      spin: 1.35 + visualRandom() * 1.55,
+      life: maxLife,
+      maxLife,
+      size: 0.070 + visualRandom() * 0.018,
+    };
+  }
+
+  private stepParticles(dt: number, liveKeys: Set<string>): void {
     for (let i = this.specks.length - 1; i >= 0; i -= 1) {
       const speck = this.specks[i]!;
-      speck.life -= dt;
-      speck.angle += speck.spin * dt;
-      speck.y += speck.rise * dt;
-      if (speck.y > Math.floor(speck.y) + 0.86) speck.y = Math.floor(speck.y) + 0.28;
-      if (speck.life <= 0) {
+      if (!liveKeys.has(speck.key)) {
         this.specks.splice(i, 1);
         continue;
       }
-      if (write >= PARTICLE_CAP) continue;
-      const fade = Math.min(1, speck.life / 0.22);
-      this.particlePositions[write * 3] = speck.x + Math.cos(speck.angle) * speck.radius;
-      this.particlePositions[write * 3 + 1] = speck.y;
-      this.particlePositions[write * 3 + 2] = speck.z + Math.sin(speck.angle) * speck.radius;
-      const color = speck.smoke
-        ? [0.28, 0.22, 0.16]
-        : speck.life > 0.35
-          ? [1.0, 0.82, 0.28]
-          : [0.98, 0.48, 0.12];
-      this.particleColors[write * 3] = color[0]! * fade;
-      this.particleColors[write * 3 + 1] = color[1]! * fade;
-      this.particleColors[write * 3 + 2] = color[2]! * fade;
-      write += 1;
+      speck.life -= dt;
+      speck.angle += speck.spin * dt;
+      speck.y += speck.rise * dt;
+      const floorY = Math.floor(speck.y);
+      const localY = speck.y - floorY;
+      if (speck.life <= 0 || localY > 0.80) this.specks.splice(i, 1);
     }
-    this.particleGeometry.setDrawRange(0, write);
-    (this.particleGeometry.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
-    (this.particleGeometry.getAttribute('color') as THREE.BufferAttribute).needsUpdate = true;
+  }
+
+  private writeSprites(): void {
+    for (let i = 0; i < this.sprites.length; i += 1) {
+      const sprite = this.sprites[i]!;
+      const speck = this.specks[i];
+      if (!speck) {
+        sprite.visible = false;
+        continue;
+      }
+      const age = 1 - speck.life / speck.maxLife;
+      const fadeIn = Math.min(1, age / 0.10);
+      const fadeOut = Math.min(1, speck.life / 0.16);
+      const fade = Math.min(fadeIn, fadeOut);
+      sprite.visible = fade > 0.04;
+      const px = speck.x + Math.cos(speck.angle) * speck.radius;
+      const pz = speck.z + Math.sin(speck.angle) * speck.radius;
+      sprite.position.set(
+        Math.min(speck.x + PARTICLE_INNER, Math.max(speck.x - PARTICLE_INNER, px)),
+        speck.y,
+        Math.min(speck.z + PARTICLE_INNER, Math.max(speck.z - PARTICLE_INNER, pz)),
+      );
+      const scale = speck.size * (0.88 + fade * 0.18);
+      sprite.scale.set(scale, scale * 1.12, 1);
+      const material = this.flameMaterials[i]!;
+      material.opacity = 0.78 + fade * 0.22;
+      material.color.setRGB(1, 0.95 + fade * 0.05, 0.80 + fade * 0.16);
+    }
   }
 }
 

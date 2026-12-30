@@ -4,11 +4,12 @@ import { BlockId } from '../src/blocks';
 import { createMobModel } from '../src/entities/mobModels';
 import { VoxelVisualFactory } from '../src/entities/voxelVisuals';
 import { ChunkMesher } from '../src/rendering/ChunkMesher';
-import { MobSpawnerRenderer } from '../src/rendering/MobSpawnerRenderer';
+import { MobSpawnerRenderer, SPAWNER_PARTICLE_CAP } from '../src/rendering/MobSpawnerRenderer';
 import {
   MOB_SPAWNER_CUBOIDS,
   SPAWNER_BAR,
   SPAWNER_HELD_PREVIEW_MAX_HEIGHT,
+  SPAWNER_HELD_PREVIEW_MAX_WIDTH,
   SPAWNER_PREVIEW_CENTER_Y,
   SPAWNER_PREVIEW_MAX_HEIGHT,
   SPAWNER_PREVIEW_MAX_WIDTH,
@@ -97,8 +98,9 @@ describe('mob spawner rendering', () => {
       const box = new THREE.Box3().setFromObject(root);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
-      expect(Math.max(size.x, size.y, size.z), kind).toBeGreaterThan(0.28);
+      expect(Math.max(size.x, size.y, size.z), kind).toBeGreaterThan(0.34);
       expect(size.y, kind).toBeLessThanOrEqual(SPAWNER_PREVIEW_MAX_HEIGHT + 1e-4);
+      expect(Math.max(size.x, size.z), kind).toBeLessThanOrEqual(SPAWNER_PREVIEW_MAX_WIDTH + 1e-4);
       expect(center.y, kind).toBeCloseTo(SPAWNER_PREVIEW_CENTER_Y, 2);
       expect(box.min.y, kind).toBeGreaterThan(0.12);
       expect(box.max.y, kind).toBeLessThan(0.88);
@@ -106,7 +108,12 @@ describe('mob spawner rendering', () => {
       expect(box.max.x, kind).toBeLessThan(0.46);
       expect(box.min.z, kind).toBeGreaterThan(-0.46);
       expect(box.max.z, kind).toBeLessThan(0.46);
-      fitSpawnerPreview(root, SPAWNER_HELD_PREVIEW_MAX_HEIGHT, 0.42);
+      fitSpawnerPreview(root, SPAWNER_HELD_PREVIEW_MAX_HEIGHT, SPAWNER_HELD_PREVIEW_MAX_WIDTH);
+      root.updateMatrixWorld(true);
+      const held = new THREE.Box3().setFromObject(root);
+      const heldSize = held.getSize(new THREE.Vector3());
+      expect(heldSize.y, kind).toBeLessThanOrEqual(SPAWNER_HELD_PREVIEW_MAX_HEIGHT + 1e-4);
+      expect(Math.max(heldSize.x, heldSize.z), kind).toBeLessThanOrEqual(SPAWNER_HELD_PREVIEW_MAX_WIDTH + 1e-4);
     }
     visuals.dispose();
   });
@@ -116,7 +123,8 @@ describe('mob spawner rendering', () => {
     for (let i = 0; i < 24; i += 1) {
       renderer.sync([{ x: 2, y: 10, z: 3, block: BlockId.ZombieSpawner }], 0.05);
     }
-    expect(renderer.particleCount).toBeGreaterThan(0);
+    expect(renderer.particleCount).toBeGreaterThanOrEqual(6);
+    expect(renderer.particleCountFor(blockKey(2, 10, 3))).toBeGreaterThanOrEqual(6);
     for (const particle of renderer.particleWorldPositions()) {
       expect(particle.x).toBeGreaterThan(2.08);
       expect(particle.x).toBeLessThan(2.92);
@@ -130,5 +138,38 @@ describe('mob spawner rendering', () => {
     expect(bounds!.min.y).toBeGreaterThan(10.12);
     expect(bounds!.max.y).toBeLessThan(10.88);
     renderer.dispose();
+    expect(renderer.particleCount).toBe(0);
+  });
+
+  it('shares the particle budget across several cages', () => {
+    const renderer = new MobSpawnerRenderer();
+    const cells = [
+      { x: 2, y: 10, z: 3, block: BlockId.ZombieSpawner },
+      { x: 4, y: 10, z: 3, block: BlockId.SkeletonSpawner },
+      { x: 6, y: 10, z: 3, block: BlockId.SpiderSpawner },
+    ];
+    renderer.sync(cells, 0.05);
+    expect(renderer.particleCount).toBeLessThanOrEqual(SPAWNER_PARTICLE_CAP);
+    for (const cell of cells) {
+      expect(renderer.particleCountFor(blockKey(cell.x, cell.y, cell.z)), blockKey(cell.x, cell.y, cell.z)).toBeGreaterThanOrEqual(4);
+    }
+    renderer.dispose();
+  });
+
+  it('keeps a fair particle share when many cages are active', () => {
+    const renderer = new MobSpawnerRenderer();
+    const cells = Array.from({ length: 16 }, (_, index) => ({
+      x: 2 + index * 2,
+      y: 10,
+      z: 3,
+      block: BlockId.ZombieSpawner,
+    }));
+    renderer.sync(cells, 0.05);
+    expect(renderer.particleCount).toBeLessThanOrEqual(SPAWNER_PARTICLE_CAP);
+    const counts = cells.map((cell) => renderer.particleCountFor(blockKey(cell.x, cell.y, cell.z)));
+    expect(Math.min(...counts)).toBeGreaterThanOrEqual(1);
+    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    renderer.dispose();
+    expect(renderer.particleCount).toBe(0);
   });
 });

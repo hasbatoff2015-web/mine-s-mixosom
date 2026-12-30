@@ -128,10 +128,10 @@ function mergeBufferGeometries(geometries: THREE.BufferGeometry[]): THREE.Buffer
   return merged;
 }
 
-export const SPAWNER_PREVIEW_MAX_HEIGHT = 0.46;
-export const SPAWNER_PREVIEW_MAX_WIDTH = 0.40;
-export const SPAWNER_HELD_PREVIEW_MAX_HEIGHT = 0.50;
-export const SPAWNER_HELD_PREVIEW_MAX_WIDTH = 0.42;
+export const SPAWNER_PREVIEW_MAX_HEIGHT = 0.55;
+export const SPAWNER_PREVIEW_MAX_WIDTH = 0.47;
+export const SPAWNER_HELD_PREVIEW_MAX_HEIGHT = 0.58;
+export const SPAWNER_HELD_PREVIEW_MAX_WIDTH = 0.49;
 export const SPAWNER_PREVIEW_CENTER_Y = 0.5;
 export const SPAWNER_PREVIEW_BOB = 0.028;
 

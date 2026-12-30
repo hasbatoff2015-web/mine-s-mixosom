@@ -47,17 +47,23 @@ function paintDarkMetal(salt, lift = 0) {
     for (let x = 0; x < SIZE; x += 1) {
       const n = noise(x, y, salt);
       const pit = ((x * 11 + y * 19 + salt) & 15) === 0;
-      const glint = ((x * 5 + y * 3 + salt) & 31) === 0;
-      if (pit) set(image, x, y, 18 + n, 20 + n, 24 + n);
-      else if (glint) set(image, x, y, 52 + n + lift, 56 + n + lift, 62 + n + lift);
-      else set(image, x, y, 28 + n + lift, 31 + n + lift, 36 + n + lift);
+      const glint = ((x * 5 + y * 3 + salt) & 15) === 0;
+      const fleck = ((x * 7 + y * 13 + salt) & 23) === 0;
+      if (pit) set(image, x, y, 16 + n, 18 + n, 22 + n);
+      else if (glint) set(image, x, y, 68 + n + lift, 74 + n + lift, 82 + n + lift);
+      else if (fleck) set(image, x, y, 48 + n + lift, 52 + n + lift, 58 + n + lift);
+      else set(image, x, y, 30 + n + lift, 33 + n + lift, 38 + n + lift);
     }
   }
   for (let i = 0; i < SIZE; i += 1) {
-    set(image, i, 0, 46, 50, 56);
-    set(image, 0, i, 42, 46, 52);
-    set(image, i, 31, 16, 18, 22);
-    set(image, 31, i, 18, 20, 24);
+    set(image, i, 0, 62, 68, 76);
+    set(image, 0, i, 56, 62, 70);
+    set(image, i, 31, 14, 16, 20);
+    set(image, 31, i, 16, 18, 22);
+    if (i > 0 && i < SIZE - 1) {
+      set(image, i, 1, 40, 44, 50);
+      set(image, 1, i, 38, 42, 48);
+    }
   }
   return image;
 }
@@ -77,8 +83,8 @@ const SPAWNER_ICONS = [
 ];
 
 function paintCage(image) {
-  const metal = [34, 38, 44];
-  const metalHi = [58, 64, 72];
+  const metal = [38, 42, 48];
+  const metalHi = [70, 76, 84];
   const metalLo = [18, 20, 24];
   fill(image, 4, 4, 27, 27, [12, 13, 16, 255]);
   for (let i = 4; i <= 27; i += 1) {
