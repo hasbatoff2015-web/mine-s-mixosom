@@ -1,3 +1,4 @@
+import {BLOCK_FAMILIES} from './blockFamilies';
 import { BlockId, type BlockSoundGroup, type ToolType } from './types';
 
 export const woods = ['oak', 'birch', 'spruce'] as const;
@@ -14,6 +15,7 @@ export interface Decor {
   kind: string;
   texture: string;
   tool: ToolType;
+  full?:BlockId;
   sound: BlockSoundGroup;
   floor?: boolean;
   seat?: boolean;
@@ -55,9 +57,9 @@ lights.forEach(([kind,name,texture,light],i)=>{
   add(id,kind,name,texture,{...props,light,toggle:id+1});
   add(id+1,kind+'_off',name+' (выкл.)',texture,{...props,toggle:id,drop:kind});
 });
-add(438,'lantern_off','Светильник (выкл.)','lantern_off',{toggle:BlockId.Lantern,drop:'lantern',interactive:true,tool:'pickaxe',sound:'glass'});
+add(BlockId.LanternOff,'lantern_off','Светильник (выкл.)','lantern_off',{toggle:BlockId.Lantern,drop:'lantern',interactive:true,tool:'pickaxe',sound:'glass'});
 export function toggleTarget(id:number) {
-  return id===BlockId.Lantern ? 438 : decorOf(id)?.toggle;
+  return id===BlockId.Lantern ? BlockId.LanternOff : decorOf(id)?.toggle;
 }
 
 colors.forEach((color,i)=>{
@@ -80,6 +82,17 @@ export function pottable(key:string) {
   return flowers.some(f=>f[0]===key)||['dandelion','poppy','oxeye_daisy','fern','oak_sapling','birch_sapling','spruce_sapling','enchantment_flower'].includes(key);
 }
 
+const masonry={tool:'pickaxe',sound:'stone'} as const;
+add(BlockId.GlassPane,'glass_pane','Стеклянная панель','glass',{...masonry,sound:'glass'});
+add(BlockId.IronBars,'iron_bars','Железная решётка','iron_block',masonry);
+add(BlockId.Chimney,'chimney','Кирпичный дымоход','bricks',masonry);
+woods.forEach((wood,i)=>add(493+i,wood+'_trapdoor','Люк · '+woodNames[i],wood+'_planks',{kind:'trapdoor',interactive:true}));
+const materials=['дуб','берёза','ель','камень','булыжник','кирпич','каменный кирпич'];
+BLOCK_FAMILIES.forEach((family,i)=>{
+  const props={tool:family.tool,sound:family.tool==='axe'?'wood':'stone'} as const;
+  add(500+i,family.key+'_vertical_slab','Вертикальная плита · '+materials[i],family.sourceItem,{...props,kind:'vertical',full:family.sourceBlockId});
+  add(510+i,family.key+'_column','Колонна · '+materials[i],family.sourceItem,{...props,kind:'column'});
+});
 const byId = new Map(decor.map(entry => [entry.id, entry]));
 export function decorOf(id:number) { return id < 400 ? undefined : byId.get(id); }
 export function interactiveDecor(id:number) {

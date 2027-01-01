@@ -1,3 +1,5 @@
+import type {VoxelWorld} from '../world/World';
+import {decorOf} from '../blocks/decor';
 import * as THREE from 'three';
 import {horizontalFacingNormal, type HorizontalFacing} from '../blocks';
 
@@ -12,6 +14,20 @@ export class DecorEffects {
   private readonly sections=new Map<THREE.Group,EffectCell[]>();
   private last=-1;
 
+  private readonly smoke=new WeakMap<EffectCell,{until:number;active:boolean}>();
+  private smoking(cell:EffectCell,world:VoxelWorld,time:number){
+    const cached=this.smoke.get(cell);
+    if(cached && cached.until>time)return cached.active;
+    let active=false;
+    for(let i=1;i<=32;i++){
+      const e=decorOf(world.getBlock(cell.x,cell.y-i,cell.z,false));
+      if(e?.kind==='chimney')continue;
+      active=Boolean(e?.light && (e.kind==='fireplace'||e.kind==='campfire'));
+      break;
+    }
+    this.smoke.set(cell,{until:time+.5,active});
+    return active;
+  }
   constructor(){
     this.mesh.count=0;
     this.mesh.frustumCulled=false;
@@ -21,7 +37,7 @@ export class DecorEffects {
     if(cells.length) this.sections.set(group,cells);
   }
   remove(group:THREE.Group){this.sections.delete(group)}
-  update(eye:{x:number;y:number;z:number},time=performance.now()/1000){
+  update(world:VoxelWorld,eye:{x:number;y:number;z:number},time=performance.now()/1000){
     if(time-this.last<1/24) return;
     this.last=time;
     const mesh=this.mesh;
@@ -30,6 +46,7 @@ export class DecorEffects {
       if(mesh.count>=capacity) break;
       const {x,y,z,kind,facing}=cell;
       if((x-eye.x)**2+(y-eye.y)**2+(z-eye.z)**2>32**2) continue;
+      if(kind==='chimney' && !this.smoking(cell,world,time))continue;
       const [dx,,dz]=horizontalFacingNormal(facing);
       const put=(u:number,v:number,w:number,a:number,b:number,c:number,color:number)=>{
         if(mesh.count>=capacity)return;

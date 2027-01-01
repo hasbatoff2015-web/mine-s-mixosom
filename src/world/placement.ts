@@ -48,7 +48,7 @@ export function isVegetationBlock(block: BlockId): boolean {
 }
 
 export function isLanternBlock(block: BlockId): boolean {
-  return block === BlockId.Lantern || block===438;
+  return block === BlockId.Lantern || block===BlockId.LanternOff;
 }
 
 export function isChainBlock(block: BlockId): boolean {

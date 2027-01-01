@@ -1,3 +1,4 @@
+import {getBlockDefinition} from '../blocks/registry';
 import { decorOf, flowers } from '../blocks/decor';
 import { type BlockRenderState, type HorizontalFacing } from '../blocks/types';
 import type { BlockNeighborView, LocalBox } from './blockGeometry';
@@ -29,6 +30,66 @@ export function decorBoxes(id:number, state?:BlockRenderState, world?:BlockNeigh
   }
   const oak='oak_planks', dark='spruce_planks', gold='gold_block', iron='iron_block';
   switch(kind) {
+    case 'glass_pane':
+    case 'iron_bars': {
+      const connected=(i:number,j:number)=>{
+        const [dx,dz]=rotate(i,j,facing);
+        const adjacent=world?.getBlock(x+dx,y,z+dz,false);
+        if(!adjacent)return false;
+        const def=getBlockDefinition(adjacent);
+        return adjacent===id || (def.solid && def.renderShape==='cube');
+      };
+      const l=connected(-1,0),r=connected(1,0),n=connected(0,-1),s=connected(0,1);
+      const isolated=!(l||r||n||s);
+      const a=l||isolated?0:7,b=r||isolated?16:9;
+      if(kind==='glass_pane'){
+        box(a,0,7,b,16,9);
+        if(n)box(7,0,0,9,16,7);
+        if(s)box(7,0,9,9,16,16);
+      }else{
+        box(7,0,7,9,16,9);
+        for(const h of [2,12]){
+          if(a===0)box(0,h,7,7,h+2,9);
+          if(b===16)box(9,h,7,16,h+2,9);
+          if(n)box(7,h,0,9,h+2,7);
+          if(s)box(7,h,9,9,h+2,16);
+        }
+        for(const i of [3,11]){
+          if(i===3?a===0:b===16)box(i,0,7.25,i+2,16,8.75);
+          if(i===3?n:s)box(7.25,0,i,8.75,16,i+2);
+        }
+      }
+      break;
+    }
+    case 'vertical':box(0,0,8,16,16,16);break;
+    case 'trapdoor': {
+      const h=state?.slabType==='top'?13:0;
+      const board=(a:number,b:number,c:number,d:number,t=texture)=>{
+        if(state?.open)box(a,c,0,b,d,3,t);else box(a,h,c,b,h+3,d,t);
+      };
+      for(const i of [0,13])board(0,16,i,i+3);
+      for(const i of [0,7,14])board(i,i+2,3,13);
+      for(const i of [2,11])board(i,i+3,3,5,iron);
+      break;
+    }
+    case 'column':
+    case 'chimney': {
+      const end=(dy:number)=>world?.getBlock(x,y+dy,z,false)!==id;
+      if(kind==='column'){
+        box(3,0,3,13,16,13);
+        if(end(-1)){box(1,0,1,15,2,15);box(2,2,2,14,4,14)}
+        if(end(1)){box(1,14,1,15,16,15);box(2,12,2,14,14,14)}
+      }else{
+        box(2,0,2,14,end(1)?13:16,14);
+        if(end(1)){
+          box(1,13,1,15,15,15,'stone');
+          box(4,15,4,12,15.2,12,'black_wool');
+          for(const i of [1,12])box(1,15,i,15,16,i+3);
+          for(const i of [1,12])box(i,15,4,i+3,16,12);
+        }
+      }
+      break;
+    }
     case 'flower_pot':
     case 'flower': {
       const pot=kind==='flower_pot';

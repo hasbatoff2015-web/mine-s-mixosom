@@ -363,4 +363,12 @@ export enum BlockId {
   /** Operator wall for server announcements. Occupancy only; the image is not a block texture. */
   AnnouncementBoard = 188,
   EnchantingTable = 189,
+  LanternOff = 438,
+  GlassPane = 490,
+  IronBars = 491,
+  Chimney = 492,
+  Barrel = 520,
+  ArmorStand = 521,
+  ToolRack = 522,
+  Aquarium = 525,
 }

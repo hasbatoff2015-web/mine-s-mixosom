@@ -329,6 +329,14 @@ export function performUseHeld(ctx: UseSimulationContext): void {
 
   if (hit && !cartCloser && worldHitInside && !(ctx.sneaking && item?.placesBlockId !== undefined)) {
     if(useDecorContents(ctx,hit))return;
+    if(decorOf(hit.block)?.kind==='trapdoor'){
+      const {x,y,z}=hit;
+      const old=ctx.world.getBlockState(x,y,z);
+      ctx.world.setBlockState(x,y,z,{...old,open:!old?.open});
+      ctx.effects?.playWorld?.(old?.open?'door.close':'door.open',x+.5,y+.5,z+.5);
+      ctx.effects?.swing?.();
+      return;
+    }
     const nextLight=toggleTarget(hit.block);
     if(nextLight!==undefined){
       const {x,y,z}=hit;
@@ -527,11 +535,30 @@ function farmingWaterNearby(world: VoxelWorld, x: number, y: number, z: number):
   return false;
 }
 
+export function decorPlacement(kind:string,yaw:number,hit?:VoxelHit):import('../blocks').BlockRenderState {
+  const facing=chestFacingFromYaw(yaw);
+  if(!hit)return {facing};
+  const {normal,point}=hit;
+  if(kind==='vertical'){
+    const dx=point.x-hit.x-.5,dz=point.z-hit.z-.5;
+    return {facing:!normal.y?horizontalFacingFromXZ(-normal.x,-normal.z):
+      Math.max(Math.abs(dx),Math.abs(dz))<.12?doorFacingFromYaw(yaw):horizontalFacingFromXZ(dx,dz)};
+  }
+  if(kind==='trapdoor')return {facing:normal.y?facing:horizontalFacingFromXZ(normal.x,normal.z),
+    slabType:slabTypeFromHit(normal.x,normal.y,normal.z,point.y-hit.y)};
+  return {facing};
+}
+
 export function placeFromHit(
   ctx: UseSimulationContext,
   hit: VoxelHit,
   blockId: number,
 ): PlaceResult {
+  if(hit.block===blockId && decorOf(blockId)?.full){
+    const facing=ctx.world.getBlockState(hit.x,hit.y,hit.z)?.facing;
+    if(facing===horizontalFacingFromXZ(-hit.normal.x,-hit.normal.z) && !hit.normal.y)
+      return placeBlockAt(ctx,hit.x,hit.y,hit.z,blockId,hit);
+  }
   const mergeHit = tryMergeSlab(ctx, hit, blockId);
   if (mergeHit !== 'skip') return mergeHit === 'merged' ? { ok: true } : { ok: false, reason: 'collision' };
   const replaceHit = getBlockDefinition(hit.block).replaceable === true;
@@ -564,6 +591,12 @@ export function placeBlockAt(
   if (mergeDest !== 'skip') return mergeDest === 'merged' ? { ok: true } : { ok: false, reason: 'collision' };
 
   const existing = ctx.world.getBlock(x, y, z);
+  const full=decorOf(blockId)?.full;
+  if(full && existing===blockId){
+    if(ctx.intersectsBlock(x,y,z))return {ok:false,reason:'collision'};
+    if(ctx.allowPlace && !ctx.allowPlace(x,y,z,full))return {ok:false,reason:'cancelled'};
+    return commitBlock(ctx,x,y,z,full,existing)?{ok:true}:{ok:false,reason:'rejected'};
+  }
   const existingDef = getBlockDefinition(existing);
   if (existing !== BlockId.Air && existingDef.replaceable !== true) return { ok: false, reason: 'occupied' };
 
@@ -583,7 +616,7 @@ export function placeBlockAt(
   const view = ctx.viewDirection();
   const entry = decorOf(blockId);
   if (entry && !isBed(blockId)) {
-    const state = { facing:chestFacingFromYaw(ctx.yaw) };
+    const state:import('../blocks').BlockRenderState = decorPlacement(entry.kind,ctx.yaw,hit);
     if(entry.kind==='flower' && ![BlockId.Dirt,BlockId.GrassBlock].includes(ctx.world.getBlock(x,y-1,z,false)))return {ok:false,reason:'no-anchor'};
     if(entry.floor && !canAttachToFace(ctx.world,x,y-1,z,UP_FACE)) return {ok:false,reason:'no-anchor'};
     if(placed.solid && playerHitsBoxes(ctx,x,y,z,decorBoxes(blockId,state,ctx.world,x,y,z))) return {ok:false,reason:'collision'};

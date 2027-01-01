@@ -310,6 +310,7 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
     category:'decoration', hardness:entry.kind==='flower'?.05:entry.sound==='wool'?0.6:1.5,
     opaque:false, renderShape:entry.kind==='bed'?'bed':entry.kind==='lantern_off'?'lantern':'decor',
     solid:entry.kind!=='flower',
+    ...(entry.id===BlockId.GlassPane?{renderLayer:'translucent',translucentMaterial:'glass'} as const:{}),
     emission:entry.light,
     ...(entry.drop?{hasItem:false,drop:{item:entry.drop,count:1}}:{}), tool:entry.tool, tier:'hand', soundGroup:entry.sound,
     textures:{all:'block/'+entry.texture},
