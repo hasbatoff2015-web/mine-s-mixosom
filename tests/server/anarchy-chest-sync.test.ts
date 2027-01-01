@@ -1,5 +1,5 @@
-import {colors} from '../../src/blocks/decor';
-import {getBlockByKey} from '../../src/blocks';
+import { colors } from '../../src/blocks/decor';
+import { getBlockByKey } from '../../src/blocks';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -244,12 +244,36 @@ describe('Anarchy online chest sync', () => {
     expect(world.world.getChest(x, y, z).slots[0]?.itemId).toBe('gold_ingot');
   });
 
-  it('concurrent take cannot duplicate the item', async () => {
+  it('grants each trophy to the operator only and consumes it on creative placement', async () => {
+    const world = await bootWorld();
+    const op = join(world, 'Awarder');
+    const guest = join(world, 'Guest');
+    if ('error' in op || 'error' in guest) throw new Error('join failed');
+    world.permissions.op(op.player.id);
+    world.setGameMode(op.player, 'creative');
+    op.player.inventory.clear();
+    op.player.controller.teleport([8.5, 110, 10.5]);
+    for (const [i, metal] of ['bronze', 'silver', 'gold'].entries()) {
+      const key = metal + '_trophy';
+      world.handleChat(guest.player, '/give ' + key + ' 1');
+      expect(guest.player.inventory.count(key)).toBe(0);
+      world.handleChat(op.player, '/give ' + key + ' 1');
+      expect(op.player.inventory.count(key)).toBe(1);
+      const x = 7 + i;
+      const block = getBlockByKey(key)!.id;
+      world.world.setBlock(x, 109, 8, BlockId.Stone);
+      expect(world.tryPlace(op.player, x, 110, 8, block).ok).toBe(true);
+      expect(op.player.inventory.count(key)).toBe(0);
+      expect(world.world.getBlock(x, 110, 8)).toBe(block);
+    }
+  });
+
+  it.each([BlockId.Chest, BlockId.Barrel])('concurrent take from %i cannot duplicate the item', async (block) => {
     const world = await bootWorld();
     const a = join(world, 'A');
     const b = join(world, 'B');
     if ('error' in a || 'error' in b) throw new Error('join failed');
-    const { x, y, z } = placeChest(world, a.player);
+    const { x, y, z } = placeChest(world, a.player, block);
     b.player.controller.teleport([a.player.controller.position.x, a.player.controller.position.y, a.player.controller.position.z]);
     world.world.getChest(x, y, z).slots[0] = createItemStack('diamond', 1);
     openChest(world, a.player, x, y, z);

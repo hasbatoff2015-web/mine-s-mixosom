@@ -1,3 +1,4 @@
+import { RedstoneSystem } from '../src/redstone';
 import { ServerGameplay } from '../server/gameplay';
 import { EventBus } from '../server/events';
 import { it, expect } from 'vitest';
@@ -209,6 +210,9 @@ it('persists real stack metadata and releases it once on batch destruction', () 
       expect(inventory.getSlot(0)).toBeNull();
       expect(parseNetworkBlockState(world.getBlockState(7, 100, 7))?.display?.[0]).toContain(itemId);
     }
+    expect(world.pruneChunks(512, 512, 1)).toContain('0,0');
+    expect(world.getBlock(7, 100, 7)).toBe(id(key));
+    expect(world.getChest(7, 100, 7).slots[0]).toEqual(stack);
     const copy = reload(world),
       drops: unknown[] = [];
     copy.onDecorDrop = (s) => drops.push(s);
@@ -267,4 +271,19 @@ it('steps onto carpets, refuses planting on rock, and targets the floating cryst
   inventory.addItem('poppy', 1);
   expect(placeBlockAt(ctx, 7, 100, 6, BlockId.Poppy)).toMatchObject({ ok: false, reason: 'no-anchor' });
   expect(decorTarget(id('crystal_lamp'), undefined, world).boxes.some((b) => b.maxY >= 14 / 16)).toBe(true);
+});
+
+it('opens and closes a top trapdoor on lever edges while retaining the hinge', () => {
+  const { world } = fixture();
+  world.setBlock(7, 100, 7, id('oak_trapdoor'));
+  world.setBlockState(7, 100, 7, { facing: 'east', slabType: 'top' });
+  world.setBlock(6, 100, 7, BlockId.Lever);
+  const redstone = new RedstoneSystem(world);
+  redstone.notifyBlockChanged(6, 100, 7);
+  for (const open of [true, false]) {
+    expect(redstone.toggleLever(6, 100, 7)).toBe(open);
+    redstone.flushPropagation();
+    expect(world.getBlockState(7, 100, 7)).toMatchObject({ facing: 'east', slabType: 'top', open });
+  }
+  redstone.dispose();
 });
