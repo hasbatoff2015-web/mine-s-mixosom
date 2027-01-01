@@ -1,3 +1,5 @@
+import { decorOf } from '../blocks/decor';
+import type { EffectCell } from './DecorEffects';
 import { decorBoxes } from '../world/decorGeometry';
 import * as THREE from 'three';
 import {
@@ -269,6 +271,7 @@ export interface MeshedChunk {
   fire: THREE.BufferGeometry;
   portal: THREE.BufferGeometry;
   faces: number;
+  effects:EffectCell[];
   chests: Array<{ x: number; y: number; z: number }>;
 }
 
@@ -352,6 +355,7 @@ export class ChunkMesher {
     this.bindCommittedLight(chunk, world);
     try {
     let faces = 0;
+    const effects:EffectCell[]=[];
     const chests: Array<{ x: number; y: number; z: number }> = [];
     const occupiedMaxY = Math.min(
       chunk.blocks.length / (CHUNK_SIZE * CHUNK_SIZE) - 1,
@@ -391,6 +395,10 @@ export class ChunkMesher {
             chests.push({ x: worldX, y, z: worldZ });
             continue;
           }
+          if(definition.renderShape==='decor'){
+            const entry=decorOf(block);
+            if(entry?.light) effects.push({x:worldX,y,z:worldZ,kind:entry.kind,facing:state?.facing??'south'});
+          }
           if (!meshAsCube) {
             faces += this.addSpecial(target, definition, state, world, worldX, y, worldZ);
             continue;
@@ -428,6 +436,7 @@ export class ChunkMesher {
       fire: this.toGeometry(layers.fire),
       portal: this.toGeometry(layers.portal),
       faces,
+      effects,
       chests,
     };
     const buildEnd = performance.now();

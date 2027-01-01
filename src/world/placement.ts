@@ -47,7 +47,7 @@ export function isVegetationBlock(block: BlockId): boolean {
 }
 
 export function isLanternBlock(block: BlockId): boolean {
-  return block === BlockId.Lantern;
+  return block === BlockId.Lantern || block===438;
 }
 
 export function isChainBlock(block: BlockId): boolean {
@@ -56,7 +56,7 @@ export function isChainBlock(block: BlockId): boolean {
 
 /** Chain and lantern can hang from / stand on each other as a vertical column. */
 export function isVerticalHangerBlock(block: BlockId): boolean {
-  return block === BlockId.Chain || block === BlockId.Lantern;
+  return block === BlockId.Chain || isLanternBlock(block);
 }
 
 export function vegetationSubstrates(block: BlockId): ReadonlySet<BlockId> | undefined {

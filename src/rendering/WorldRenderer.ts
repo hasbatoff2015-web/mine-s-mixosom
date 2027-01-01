@@ -1,3 +1,4 @@
+import {DecorEffects} from './DecorEffects';
 import { decorBoxes } from '../world/decorGeometry';
 import * as THREE from 'three';
 import { getBlockDefinition } from '../blocks';
@@ -55,6 +56,7 @@ export class WorldRenderer {
   readonly selection: THREE.LineSegments;
   readonly breaking: BlockBreakingOverlay;
   readonly remoteBreaking: RemoteBreakingOverlays;
+  readonly effects=new DecorEffects();
   readonly chests = new ChestRenderer();
   readonly signs: SignRenderer;
   readonly paintings: PaintingRenderer;
@@ -140,6 +142,7 @@ export class WorldRenderer {
     this.group.add(this.remoteBreaking.group);
     this.group.add(this.breaking.group);
     this.group.add(this.selection);
+    this.group.add(this.effects.mesh);
     this.group.add(this.chests.group);
     this.group.add(this.signs.group);
     this.group.add(this.paintings.group);
@@ -566,6 +569,7 @@ export class WorldRenderer {
     this.glassMaterial.dispose();
     this.portalMaterial.dispose();
     this.waterMaterial.dispose();
+    this.effects.dispose();
     this.chests.dispose();
     this.signs.dispose();
     this.paintings.dispose();
@@ -602,6 +606,7 @@ export class WorldRenderer {
     this.attachLayer(group, meshed.water, this.waterMaterial, 3);
     this.attachLayer(group, meshed.fire, SharedFireTexture.instance().material, 4);
     this.attachLayer(group, meshed.portal, this.portalMaterial, 4);
+    this.effects.set(group,meshed.effects);
     group.userData.faces = meshed.faces;
     group.userData.chests = meshed.chests;
     const existing = visual.sections.get(section);
@@ -632,6 +637,7 @@ export class WorldRenderer {
   }
 
   private disposeObject3D(root: THREE.Object3D): void {
+    if(root instanceof THREE.Group)this.effects.remove(root);
     root.traverse((child) => {
       if (child instanceof THREE.Mesh) child.geometry.dispose();
     });

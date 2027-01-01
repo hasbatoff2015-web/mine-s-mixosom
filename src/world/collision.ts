@@ -110,7 +110,7 @@ export function blockCollisionBoxes(
   if (block === BlockId.Chest || block === BlockId.PortalChest || block === BlockId.EventChest) {
     return offsetLocalBoxes(x, y, z, [CHEST_BOX]);
   }
-  if (block === BlockId.Lantern) {
+  if (definition.renderShape === 'lantern') {
     return offsetLocalBoxes(x, y, z, [lanternSelectionLocalBox(world.getBlockState?.(x, y, z))]);
   }
   if (block === BlockId.Chain) {

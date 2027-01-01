@@ -5874,6 +5874,7 @@ export class Game {
         eye.z,
         this.settings.renderDistance,
       );
+      this.session.worldRenderer.effects.update(eye);
       this.session.worldRenderer.updateChests(rawElapsed);
       const inspectClock = performance.now();
       if (

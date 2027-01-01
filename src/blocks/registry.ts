@@ -308,7 +308,9 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
   ...woolBlocks,
   ...decor.map(entry => block(entry.id, entry.key, {
     category:'decoration', hardness:entry.sound==='wool'?0.6:1.5,
-    opaque:false, renderShape:'decor', tool:entry.tool, tier:'hand', soundGroup:entry.sound,
+    opaque:false, renderShape:entry.kind==='lantern_off'?'lantern':'decor',
+    emission:entry.light,
+    ...(entry.drop?{hasItem:false,drop:{item:entry.drop,count:1}}:{}), tool:entry.tool, tier:'hand', soundGroup:entry.sound,
     textures:{all:'block/'+entry.texture},
   })),
 

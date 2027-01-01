@@ -29,6 +29,32 @@ export function decorBoxes(id:number, state?:BlockRenderState, world?:BlockNeigh
   }
   const oak='oak_planks', dark='spruce_planks', gold='gold_block', iron='iron_block';
   switch(kind) {
+    case 'candle':
+      box(5,0,6,11,1,12,gold); box(6.5,1,7.5,9.5,8,10.5);
+      box(7.5,8,8.5,8.5,9,9.5,'black_wool');
+      break;
+    case 'fireplace':
+      box(0,0,0,16,2,16); box(0,2,0,16,12,3,'obsidian');
+      for(const i of [0,13]) box(i,2,3,i+3,12,14,'bricks');
+      box(0,12,0,16,14,14); box(0,14,0,16,16,16,'stone');
+      box(3,2,6,13,5,9,'oak_log'); box(3,2,9,13,4,12,'spruce_log');
+      for(const i of [4,7.5,11]) box(i,2,12,i+1,5,13,iron);
+      break;
+    case 'campfire':
+      for(const i of [2,10]){
+        box(1,0,i,15,3,i+4); box(i,3,1,i+4,6,15,'spruce_log');
+      }
+      box(6,1,5,10,5,11,'black_wool');
+      break;
+    case 'crystal_lamp':
+      box(2,0,2,14,2,14,'obsidian'); box(3,2,3,13,3,13,gold);
+      box(4,3,4,12,4,12,'mythril_ore');
+      for(const i of [3,11]) for(const j of [3,11]) box(i,3,j,i+2,7,j+2,iron);
+      if(!world || !entry.light) {
+        box(6,5,6,10,10,10,entry.light?texture:'blue_wool');
+        box(7,4,7,9,11,9,entry.light?texture:'cyan_wool');
+      }
+      break;
     case 'table':
       box(0,13,0,16,16,16);
       for(const i of [-1,1]) for(const j of [-1,1]) {

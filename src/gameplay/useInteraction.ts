@@ -1,5 +1,5 @@
 import { decorBoxes } from '../world/decorGeometry';
-import { decorOf, interactiveDecor } from '../blocks/decor';
+import { decorOf, toggleTarget } from '../blocks/decor';
 /**
  * Shared simulation-level use / placement for singleplayer (`Game`) and the
  * Anarchy server (`ServerGameplay`).
@@ -325,6 +325,17 @@ export function performUseHeld(ctx: UseSimulationContext): void {
   }
 
   if (hit && !cartCloser && worldHitInside && !(ctx.sneaking && item?.placesBlockId !== undefined)) {
+    const nextLight=toggleTarget(hit.block);
+    if(nextLight!==undefined){
+      const {x,y,z}=hit;
+      const state=ctx.world.getBlockState(x,y,z);
+      if(ctx.world.setBlock(x,y,z,nextLight)){
+        if(state)ctx.world.setBlockState(x,y,z,state);
+        ctx.effects?.swing?.();
+        ctx.effects?.playWorld?.('redstone.click',x+.5,y+.5,z+.5);
+      }
+      return;
+    }
     if (hit.block === BlockId.CraftingTable) {
       ctx.effects?.openContainer?.('crafting-table', hit.x, hit.y, hit.z);
       return;

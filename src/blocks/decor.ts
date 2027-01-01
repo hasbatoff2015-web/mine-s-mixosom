@@ -18,6 +18,9 @@ export interface Decor {
   floor?: boolean;
   seat?: boolean;
   interactive?: boolean;
+  light?:number;
+  toggle?:BlockId;
+  drop?:string;
 }
 
 export const decor: Decor[] = [];
@@ -39,9 +42,26 @@ colors.forEach((color,i) => {
     {kind:'sofa',sound:'wool',seat:true,floor:true});
 });
 
+const lights = [
+  ['candle','Восковая свеча','white_wool',9],
+  ['fireplace','Камин','stone_bricks',15],
+  ['campfire','Костёр','oak_log',14],
+  ['crystal_lamp','Мифриловый светильник','diamond_block',15],
+] as const;
+lights.forEach(([kind,name,texture,light],i)=>{
+  const id=430+i*2;
+  const props:Partial<Decor>={kind,floor:true,interactive:true,tool:i===2?'axe':'pickaxe',sound:i===2?'wood':'stone'};
+  add(id,kind,name,texture,{...props,light,toggle:id+1});
+  add(id+1,kind+'_off',name+' (выкл.)',texture,{...props,toggle:id,drop:kind});
+});
+add(438,'lantern_off','Светильник (выкл.)','lantern_off',{toggle:BlockId.Lantern,drop:'lantern',interactive:true,tool:'pickaxe',sound:'glass'});
+export function toggleTarget(id:number) {
+  return id===BlockId.Lantern ? 438 : decorOf(id)?.toggle;
+}
+
 const byId = new Map(decor.map(entry => [entry.id, entry]));
 export function decorOf(id:number) { return id < 400 ? undefined : byId.get(id); }
 export function interactiveDecor(id:number) {
   const entry = decorOf(id);
-  return Boolean(entry?.seat || entry?.interactive);
+  return id===BlockId.Lantern || Boolean(entry?.seat || entry?.interactive);
 }
