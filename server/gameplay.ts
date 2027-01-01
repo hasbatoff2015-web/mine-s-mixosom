@@ -1,3 +1,4 @@
+import { isBed } from '../src/blocks/decor';
 import { entityInterest } from './entityInterest';
 import type { CommittedCraft } from '../src/crafting/types';
 import { deliverHarvestStacks } from '../src/enchanting/harvest';
@@ -1034,7 +1035,7 @@ export class ServerGameplay {
         return { ok: false, reason: 'rejected' };
       }
     } else if (block === BlockId.OakDoor) this.removeDoor(x, y, z);
-    else if (block === BlockId.WhiteBed) clearBedBlocks(this.world, x, y, z);
+    else if (isBed(block)) clearBedBlocks(this.world, x, y, z);
     else if (!this.world.setBlock(x, y, z, BlockId.Air)) return { ok: false, reason: 'rejected' };
     const rewardEventId = globalThis.crypto.randomUUID();
     this.events.emit('blockBroken', {
@@ -1370,7 +1371,7 @@ export class ServerGameplay {
           for (const doorY of [halves.lowerY, halves.upperY]) {
             if (doorY !== y) relatedCells.push({ x, y: doorY, z });
           }
-        } else if (block === BlockId.WhiteBed) {
+        } else if (isBed(block)) {
           const state = gameplay.world.getBlockState(x, y, z);
           if (state && isMatchingBedHalf(gameplay.world, x, y, z, state)) {
             const other = bedOtherCell(x, y, z, state);

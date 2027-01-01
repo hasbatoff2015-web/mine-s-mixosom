@@ -1,3 +1,4 @@
+import {decor} from '../../src/blocks/decor';
 import { BlockId, getBlockDefinition, isKnownBlockId, type BlockRenderState } from '../../src/blocks';
 import { CHUNK_SIZE, chunkKey, floorDiv, isValidWorldY, MAX_WORLD_Y, MIN_WORLD_Y, WORLDGEN_VERSION, blockKey, positiveMod } from '../../src/core/constants';
 import { cloneStack, createItemStack, isSharedWorldChestBlock, type ItemStack } from '../../src/inventory';
@@ -274,6 +275,7 @@ const PLAYERISH = new Set<number>([
   BlockId.RedWool,
   BlockId.OakDoor,
   BlockId.OakSign,
+  ...decor.map(e=>e.id),
   BlockId.WhiteBed,
   BlockId.RedstoneWire,
   BlockId.RedstoneTorch,

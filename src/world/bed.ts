@@ -1,3 +1,4 @@
+import { isBed } from '../blocks/decor';
 import { decorOf, interactiveDecor } from '../blocks/decor';
 import { BlockId, horizontalFacingNormal, type BlockRenderState, type HorizontalFacing } from '../blocks';
 import type { VoxelWorld } from './World';
@@ -16,7 +17,7 @@ export function bedOtherCell(x: number, y: number, z: number, state: BlockRender
 
 export function isMatchingBedHalf(world: VoxelWorld, x: number, y: number, z: number, state: BlockRenderState): boolean {
   const other = bedOtherCell(x, y, z, state);
-  if (!other || world.getBlock(other.x, other.y, other.z, false) !== BlockId.WhiteBed) return false;
+  if (!other || world.getBlock(other.x, other.y, other.z, false) !== world.getBlock(x,y,z,false)) return false;
   const otherState = world.getBlockState(other.x, other.y, other.z);
   return otherState?.facing === state.facing
     && otherState?.bedPart === (state.bedPart === 'foot' ? 'head' : 'foot');
@@ -45,7 +46,7 @@ export function resolveBedRest(world: VoxelWorld, x: number, y: number, z: numbe
     if(blockCollisionBoxes(world,x,y+1,z).length) return undefined;
     return {x,y,z,seat:block,facing:world.getBlockState(x,y,z)?.facing??'south'};
   }
-  if (block !== BlockId.WhiteBed) return undefined;
+  if (!isBed(block)) return undefined;
   const state = world.getBlockState(x, y, z);
   if (!state?.facing || !state.bedPart || !isMatchingBedHalf(world, x, y, z, state)) return undefined;
   const head = state.bedPart === 'head' ? { x, y, z } : bedHeadCell(x, y, z, state.facing);

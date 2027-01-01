@@ -1,3 +1,4 @@
+import { isBed } from '../blocks/decor';
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
 import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, spatialPlayerFeedbackAllowed, type CombatFeedbackDecision } from '../net/combatFeedback';
 import { planarLocalMotion } from '../rendering/player/locomotionPose';
@@ -6953,7 +6954,7 @@ export class Game {
     const item = toolStack ? tryGetItemDefinition(toolStack.itemId) : undefined;
     const harvestable = canHarvestBlock(definition, miningToolFromItemId(toolStack?.itemId));
     if (hit.block === BlockId.OakDoor) this.removeDoor(hit.x, hit.y, hit.z);
-    else if (hit.block === BlockId.WhiteBed) clearBedBlocks(session.world, hit.x, hit.y, hit.z);
+    else if (isBed(hit.block)) clearBedBlocks(session.world, hit.x, hit.y, hit.z);
     else {
       session.world.applyBlockBatch([{ x: hit.x, y: hit.y, z: hit.z, block: BlockId.Air }], {
         deferLighting: true,

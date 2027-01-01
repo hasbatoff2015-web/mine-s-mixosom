@@ -1,3 +1,4 @@
+import {bedSheetKey} from './TextureAtlas';
 import { decorBoxes } from '../world/decorGeometry';
 import * as THREE from 'three';
 import { setEnchantGlint } from './EnchantedGlint';
@@ -96,7 +97,7 @@ export function specialPreviewEntityTexturePaths(): string[] {
       paths.add(chestTextureKeyForBlock(item.blockId));
     }
     if (item.kind === 'block' && getBlockDefinition(item.blockId).renderShape === 'bed') {
-      paths.add(BED_SHEET_KEY);
+      paths.add(bedSheetKey(item.id));
     }
   }
   return [...paths];
@@ -171,7 +172,7 @@ export class ItemVisualFactory {
       const mesh = block.renderShape === 'chest'
         ? new THREE.Mesh(this.specialHeldGeometry(definition.id), this.chestMaterial(chestTextureKeyForBlock(block.id)))
         : block.renderShape === 'bed'
-          ? new THREE.Mesh(this.specialHeldGeometry(definition.id), this.chestMaterial(BED_SHEET_KEY))
+          ? new THREE.Mesh(this.specialHeldGeometry(definition.id), this.chestMaterial(bedSheetKey(block.key)))
           : new THREE.Mesh(this.specialHeldGeometry(definition.id), this.blockMaterial(block));
       mesh.name = `${root.name}:special`;
       bindEntityLightReceiver(mesh);

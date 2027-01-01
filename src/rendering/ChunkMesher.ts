@@ -1,3 +1,4 @@
+import {bedSheetKey} from './TextureAtlas';
 import { decorOf } from '../blocks/decor';
 import type { EffectCell } from './DecorEffects';
 import { decorBoxes } from '../world/decorGeometry';
@@ -1080,7 +1081,7 @@ export class ChunkMesher {
     const rotation = new THREE.Matrix4().makeRotationY(angle);
     let faces = 0;
     for (const piece of bedVisualParts(state?.bedPart === 'head' ? 'head' : 'foot')) {
-      faces += this.addEntitySheetPart(buffers, piece, rotation, world, definition, x, y, z);
+      faces += this.addEntitySheetPart(buffers, {...piece,texture:bedSheetKey(definition.key)}, rotation, world, definition, x, y, z);
     }
     return faces;
   }

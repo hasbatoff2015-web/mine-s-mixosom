@@ -59,6 +59,12 @@ export function toggleTarget(id:number) {
   return id===BlockId.Lantern ? 438 : decorOf(id)?.toggle;
 }
 
+colors.forEach((color,i)=>{
+  add(440+i,color+'_carpet','Ковёр · '+shades[i],color+'_wool',{kind:'carpet',sound:'wool',tool:'shears',floor:true});
+  if(i) add(460+i,color+'_bed','Кровать · '+shades[i]?.replace(/ый$/,'ая').replace(/ий$/,'яя'),color+'_wool',{kind:'bed',interactive:true});
+});
+export function isBed(id:number) { return id===BlockId.WhiteBed || decorOf(id)?.kind==='bed'; }
+
 const byId = new Map(decor.map(entry => [entry.id, entry]));
 export function decorOf(id:number) { return id < 400 ? undefined : byId.get(id); }
 export function interactiveDecor(id:number) {

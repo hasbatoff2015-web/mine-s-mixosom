@@ -1,3 +1,4 @@
+import { isBed } from '../blocks/decor';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import { isRetiredPainting, migrateLegacyStack } from '../inventory/legacyItems';
 import { BlockId, getBlockDefinition, normalizeStorableBlockId, torchBlockEmission, type BlockRenderState } from '../blocks';
@@ -827,7 +828,7 @@ export class VoxelWorld {
         continue;
       }
       if (!isBlockStillSupported(this, x, y, z)) {
-        if (block === BlockId.WhiteBed) {
+        if (isBed(block)) {
           const state = this.getBlockState(x, y, z);
           const other = state && isMatchingBedHalf(this, x, y, z, state)
             ? bedOtherCell(x, y, z, state)

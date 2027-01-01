@@ -55,6 +55,7 @@ export function decorBoxes(id:number, state?:BlockRenderState, world?:BlockNeigh
         box(7,4,7,9,11,9,entry.light?texture:'cyan_wool');
       }
       break;
+    case 'carpet': box(0,0,0,16,1,16); break;
     case 'table':
       box(0,13,0,16,16,16);
       for(const i of [-1,1]) for(const j of [-1,1]) {

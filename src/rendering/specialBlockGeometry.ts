@@ -16,7 +16,7 @@ export interface BedFaceTexture {
   readonly rotation: 0 | 90 | 180 | 270;
 }
 export interface BedVisualPart {
-  readonly texture: typeof BED_SHEET_KEY;
+  readonly texture: string;
   readonly center: readonly [number, number, number];
   readonly size: readonly [number, number, number];
   readonly faces: Partial<Record<BedFaceDirection, BedFaceTexture>>;

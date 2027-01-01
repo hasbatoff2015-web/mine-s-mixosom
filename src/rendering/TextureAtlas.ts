@@ -1,3 +1,4 @@
+import {colors} from '../blocks/decor';
 import * as THREE from 'three';
 import { BLOCKS } from '../blocks';
 import playerSkinContentHashes from 'virtual:player-skin-content-hashes';
@@ -40,11 +41,13 @@ export interface AtlasLayout {
 
 const nextPowerOfTwo = (value: number): number => 2 ** Math.ceil(Math.log2(Math.max(1, value)));
 
+export function bedSheetKey(key:string){return 'entity/bed/'+key.slice(0,-4)}
 const ENTITY_SHEETS = [
-  { key: BED_SHEET_KEY, width: BED_SHEET_SIZE, height: BED_SHEET_SIZE },
+  ...colors.map(color=>({key:'entity/bed/'+color,width:BED_SHEET_SIZE,height:BED_SHEET_SIZE})),
   { key: SIGN_SHEET_KEY, width: SIGN_SHEET_WIDTH, height: SIGN_SHEET_HEIGHT },
 ] as const;
 
+const SHEET_COLUMNS=Math.floor(nextPowerOfTwo(ATLAS_COLUMNS*(ATLAS_TILE_SIZE+ATLAS_GUTTER*2))/(BED_SHEET_SIZE+2*ATLAS_GUTTER));
 export function calculateAtlasLayout(tileCount: number, includeEntitySheets = false): AtlasLayout {
   const rows = Math.max(1, Math.ceil(tileCount / ATLAS_COLUMNS));
   const cellSize = ATLAS_TILE_SIZE + ATLAS_GUTTER * 2;
@@ -56,7 +59,7 @@ export function calculateAtlasLayout(tileCount: number, includeEntitySheets = fa
     rows,
     width: nextPowerOfTwo(ATLAS_COLUMNS * cellSize),
     height: nextPowerOfTwo(rows * cellSize + (includeEntitySheets
-      ? ENTITY_SHEETS.reduce((height, sheet) => height + sheet.height + ATLAS_GUTTER * 2, 0)
+      ? Math.ceil(ENTITY_SHEETS.length / SHEET_COLUMNS)*(BED_SHEET_SIZE+ATLAS_GUTTER*2)
       : 0)),
   };
 }
@@ -118,8 +121,8 @@ export class TextureAtlas {
       });
     }
     let sheetY = layout.rows * layout.cellSize + layout.gutter;
-    for (const sheet of ENTITY_SHEETS) {
-      const sheetX = layout.gutter;
+    for (const [i,sheet] of ENTITY_SHEETS.entries()) {
+      const sheetX = layout.gutter+(i%SHEET_COLUMNS)*(BED_SHEET_SIZE+2*layout.gutter);
       try {
         const image = await TextureAtlas.loadImage(TextureAtlas.url(sheet.key));
         if (image.naturalWidth !== sheet.width || image.naturalHeight !== sheet.height) {
@@ -136,7 +139,7 @@ export class TextureAtlas {
         v0: 1 - (sheetY + sheet.height) / canvas.height,
         v1: 1 - sheetY / canvas.height,
       });
-      sheetY += sheet.height + layout.gutter * 2;
+      if((i+1)%SHEET_COLUMNS===0)sheetY+=BED_SHEET_SIZE+layout.gutter*2;
     }
     atlas.texture.needsUpdate = true;
     return atlas;

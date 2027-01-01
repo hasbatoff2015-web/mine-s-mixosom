@@ -1,3 +1,4 @@
+import { isBed } from '../blocks/decor';
 import { decorBoxes } from '../world/decorGeometry';
 import { decorOf, toggleTarget } from '../blocks/decor';
 /**
@@ -258,6 +259,7 @@ export function resolveUseIntent(input: UseIntentInput): UseIntentKind {
   const cartCloser = cartIsCloser(input.hit, input.cartRay);
   if (input.itemId === ItemId.Bucket) return 'pickup-bucket';
   if (input.hit && !cartCloser && isUseTargetBlock(input.hit.block)) {
+    if(isBed(input.hit.block))return 'use-bed';
     switch (input.hit.block) {
       case BlockId.CraftingTable: return 'open-crafting-table';
       case BlockId.EnchantingTable: return 'open-enchanting-table';
@@ -381,7 +383,7 @@ export function performUseHeld(ctx: UseSimulationContext): void {
       ctx.effects?.swing?.();
       return;
     }
-    if (decorOf(hit.block)?.seat || hit.block === BlockId.WhiteBed) {
+    if (decorOf(hit.block)?.seat || isBed(hit.block)) {
       ctx.effects?.onBedUsed?.(hit.x, hit.y, hit.z);
       return;
     }
@@ -578,7 +580,7 @@ export function placeBlockAt(
   const placed = getBlockDefinition(blockId);
   const view = ctx.viewDirection();
   const entry = decorOf(blockId);
-  if (entry) {
+  if (entry && !isBed(blockId)) {
     const state = { facing:chestFacingFromYaw(ctx.yaw) };
     if(entry.floor && !canAttachToFace(ctx.world,x,y-1,z,UP_FACE)) return {ok:false,reason:'no-anchor'};
     if(placed.solid && playerHitsBoxes(ctx,x,y,z,decorBoxes(blockId,state,ctx.world,x,y,z))) return {ok:false,reason:'collision'};
@@ -587,7 +589,7 @@ export function placeBlockAt(
     ctx.world.setBlockState(x,y,z,state);
     return {ok:true};
   }
-  if (blockId === BlockId.WhiteBed) {
+  if (isBed(blockId)) {
     const facing = doorFacingFromYaw(ctx.yaw);
     const head = bedHeadCell(x, y, z, facing);
     if (!isValidWorldY(head.y)) return { ok: false, reason: 'bed-space' };
@@ -607,15 +609,15 @@ export function placeBlockAt(
     if (ctx.allowPlace && (!ctx.allowPlace(x, y, z, blockId)
       || !ctx.allowPlace(head.x, head.y, head.z, blockId))) return { ok: false, reason: 'cancelled' };
     const result = ctx.world.applyBlockBatch([
-      { x, y, z, block: BlockId.WhiteBed },
-      { ...head, block: BlockId.WhiteBed },
+      { x, y, z, block: blockId },
+      { ...head, block: blockId },
     ], { deferLighting: true });
     if (result.applied !== 2) return { ok: false, reason: 'rejected' };
     ctx.world.setBlockState(x, y, z, { bedPart: 'foot', facing });
     ctx.world.setBlockState(head.x, head.y, head.z, { bedPart: 'head', facing });
     ctx.redstone.notifyBlockChanged(x, y, z);
     ctx.redstone.notifyBlockChanged(head.x, head.y, head.z);
-    ctx.effects?.playBlock?.('place', BlockId.WhiteBed, x, y, z);
+    ctx.effects?.playBlock?.('place', blockId, x, y, z);
     ctx.effects?.swing?.();
     if (ctx.gamemode === 'survival') consumeHeld(ctx, 1);
     ctx.effects?.onPlaced?.(x, y, z, blockId);

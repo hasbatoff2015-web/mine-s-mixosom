@@ -1,3 +1,4 @@
+import { isBed } from '../blocks/decor';
 import { decorOf, interactiveDecor } from '../blocks/decor';
 import { BlockId } from '../blocks';
 
@@ -12,7 +13,7 @@ export function isUseTargetBlock(block: BlockId): boolean {
     || block === BlockId.Lever
     || block === BlockId.StoneButton
     || block === BlockId.OakDoor
-    || block === BlockId.WhiteBed
+    || isBed(block)
     || block === BlockId.OakSign
     || block === BlockId.AnnouncementBoard;
 }

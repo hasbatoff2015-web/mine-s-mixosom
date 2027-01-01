@@ -1,3 +1,4 @@
+import { isBed } from '../blocks/decor';
 import { decorOf, interactiveDecor } from '../blocks/decor';
 import { BlockId, getBlockDefinition, type BlockRenderShape, type BlockRenderState } from '../blocks';
 import { SAPLING_GROUND_BLOCKS, isSaplingBlock } from './saplings';
@@ -66,7 +67,7 @@ export function vegetationSubstrates(block: BlockId): ReadonlySet<BlockId> | und
 export function needsBlockSupport(block: BlockId): boolean {
   return decorOf(block)?.floor === true || SUPPORT_RULES[getBlockDefinition(block).renderShape] !== undefined
     || block === BlockId.SugarCane
-    || block === BlockId.WhiteBed
+    || isBed(block)
     || isVegetationBlock(block)
     || isLanternBlock(block)
     || isChainBlock(block);
@@ -92,7 +93,7 @@ export function canSupportHanger(
 
 export function supportCellForBlock(block: BlockId, state: BlockRenderState | undefined, x: number, y: number, z: number) {
   if (decorOf(block)?.floor || block === BlockId.SugarCane) return { x, y: y - 1, z, normal: UP };
-  if (block === BlockId.WhiteBed) return { x, y: y - 1, z, normal: UP };
+  if (isBed(block)) return { x, y: y - 1, z, normal: UP };
   if (isVegetationBlock(block)) return { x, y: y - 1, z, normal: UP };
   if (isLanternBlock(block) || isChainBlock(block)) {
     return state?.attachment === 'ceiling'
@@ -109,13 +110,13 @@ export function supportCellForBlock(block: BlockId, state: BlockRenderState | un
 export function isBlockStillSupported(world: BlockNeighborView, x: number, y: number, z: number): boolean {
   const block = world.getBlock(x, y, z, false);
   if (block === BlockId.SugarCane) return canSugarCaneStandAt(world, x, y, z);
-  if (block === BlockId.WhiteBed) {
+  if (isBed(block)) {
     const state = world.getBlockState?.(x, y, z);
     if (!canAttachToFace(world, x, y - 1, z, UP)) return false;
     // A legacy one-cell bed without geometry state stays valid until broken.
     if (!state?.bedPart || !state.facing) return true;
     const other = bedOtherCell(x, y, z, state);
-    if (!other || world.getBlock(other.x, other.y, other.z, false) !== BlockId.WhiteBed) return false;
+    if (!other || world.getBlock(other.x, other.y, other.z, false) !== world.getBlock(x,y,z,false)) return false;
     const otherState = world.getBlockState?.(other.x, other.y, other.z);
     return otherState?.facing === state.facing
       && otherState.bedPart === (state.bedPart === 'foot' ? 'head' : 'foot');

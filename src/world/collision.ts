@@ -1,3 +1,4 @@
+import { isBed } from '../blocks/decor';
 import { decorBoxes } from './decorGeometry';
 import {
   BlockId,
@@ -104,7 +105,7 @@ export function blockCollisionBoxes(
   if (block === BlockId.OakDoor) {
     return [doorCollisionBox(x, y, z, world.getBlockState?.(x, y, z))];
   }
-  if (block === BlockId.WhiteBed) {
+  if (isBed(block)) {
     return [{ minX: x, minY: y, minZ: z, maxX: x + 1, maxY: y + 9 / 16, maxZ: z + 1 }];
   }
   if (block === BlockId.Chest || block === BlockId.PortalChest || block === BlockId.EventChest) {
