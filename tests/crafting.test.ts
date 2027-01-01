@@ -36,7 +36,7 @@ describe('crafting matcher', () => {
     expect(findCraftingRecipe([...mirroredAxe.slice(0, 8), 'dirt'])).toBeUndefined();
   });
 
-  it('requires white wool for the survival bed recipe', () => {
+  it('matches the survival bed color to its wool', () => {
     const whiteBed = grid(
       ['white_wool', 'white_wool', null],
       ['oak_planks', 'oak_planks', null],
@@ -44,7 +44,7 @@ describe('crafting matcher', () => {
     );
     const redBed = whiteBed.map((cell) => cell === 'white_wool' ? 'red_wool' : cell);
     expect(findCraftingRecipe(whiteBed)?.id).toBe('white_bed');
-    expect(findCraftingRecipe(redBed)).toBeUndefined();
+    expect(findCraftingRecipe(redBed)?.id).toBe('red_bed');
   });
 
   it('crafts mineral blocks from a filled 3x3 of diamonds or ingots', () => {

@@ -1,3 +1,4 @@
+import {decorRecipes} from './decorRecipes';
 import { ItemId, getItemDefinition, getItemsWithTag } from '../items';
 import { craftingNeedCounts } from './needs';
 import type { Ingredient, Recipe, SmeltingRecipe } from './types';
@@ -402,6 +403,8 @@ recipes.push({
   ],
   output: { item: 'enchanting_table', count: 1 },
 });
+
+recipes.push(...decorRecipes());
 
 function ingredientsOf(recipe: Recipe): readonly Ingredient[] {
   return recipe.type === 'shapeless' ? recipe.ingredients : Object.values(recipe.key);
