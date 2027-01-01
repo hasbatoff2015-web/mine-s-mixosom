@@ -1,5 +1,5 @@
 import {bedSheetKey} from './TextureAtlas';
-import { decorBoxes } from '../world/decorGeometry';
+import { decorBoxes } from '../blocks/decorGeometry';
 import * as THREE from 'three';
 import { setEnchantGlint } from './EnchantedGlint';
 import { getBlockDefinition, type BlockDefinition } from '../blocks';
@@ -331,7 +331,7 @@ export class ItemVisualFactory {
         geometry.userData.iconSideTexture = this.textureForFace(block, 'side');
         break;
       case 'decor':
-        geometry = this.geometryFromLocalBoxes(decorBoxes(item.blockId), texture);
+        geometry = this.geometryFromLocalBoxes(decorBoxes(item.blockId,{facing:'north'}), texture);
         break;
       case 'bed':
         geometry = this.geometryFromBedParts();

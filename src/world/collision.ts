@@ -1,5 +1,5 @@
 import { isBed } from '../blocks/decor';
-import { decorBoxes } from './decorGeometry';
+import { decorBoxes } from '../blocks/decorGeometry';
 import {
   BlockId,
   getBlockDefinition,

@@ -1,6 +1,5 @@
-import {decorOf} from '../blocks/decor';
+import { decorOf, isBed } from '../blocks/decor';
 import {clearTallDecor} from '../gameplay/useInteraction';
-import { isBed } from '../blocks/decor';
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
 import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, spatialPlayerFeedbackAllowed, type CombatFeedbackDecision } from '../net/combatFeedback';
 import { planarLocalMotion } from '../rendering/player/locomotionPose';
@@ -6219,6 +6218,7 @@ export class Game {
       },
       tickPlayers: () => {
         let exitedRest = false;
+        if (session.restingBed?.seat && session.survival.dead) session.restingBed=undefined;
         if (session.restingBed && (!isBedRestValid(session.world, session.restingBed)
           || (gameplayAllowed && (movementBefore.jump || (session.restingBed.seat && movementBefore.sneak))))) {
           const rest = session.restingBed;

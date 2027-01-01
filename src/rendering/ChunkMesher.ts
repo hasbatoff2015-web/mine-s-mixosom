@@ -2,7 +2,7 @@ import type {DisplayCell} from './DecorDisplays';
 import {bedSheetKey} from './TextureAtlas';
 import { decorOf } from '../blocks/decor';
 import type { EffectCell } from './DecorEffects';
-import { decorBoxes } from '../world/decorGeometry';
+import { decorBoxes, paneSide, type DecorBox } from '../blocks/decorGeometry';
 import * as THREE from 'three';
 import {
   BlockId,
@@ -403,12 +403,13 @@ export class ChunkMesher {
             const entry=decorOf(block);
             if((block===BlockId.ToolRack||block===BlockId.ArmorStand)&&state?.display?.some(Boolean))
               displays.push({x:worldX,y,z:worldZ,block,items:state.display,facing:state.facing??'south'});
-            if(entry && (entry.light || block===BlockId.Aquarium || (block===BlockId.Chimney && blocks[blockIndex+layerSize]!==block))) effects.push({x:worldX,y,z:worldZ,kind:entry.kind,facing:state?.facing??'south'});
+            if(entry && (entry.light || block===BlockId.Aquarium || (block===BlockId.Chimney && blocks[blockIndex+layerSize]!==block))) effects.push({x:worldX,y,z:worldZ,candles:entry.candles,kind:entry.kind,facing:state?.facing??'south'});
           }
-          if(block===BlockId.Aquarium){
-            for(const box of decorBoxes(block,state,world,worldX,y,worldZ)){
-              const layer=box.texture==='block/glass'||box.texture==='block/water'?layers.translucent:target;
-              faces+=this.addLocalCuboid(layer,box.texture,box,world,definition,worldX,y,worldZ);
+          if (block === BlockId.Aquarium) {
+            for (const box of decorBoxes(block, state, world, worldX, y, worldZ)) {
+              const layer =
+                box.texture === 'block/glass' || box.texture === 'block/water' ? layers.translucent : target;
+              faces += this.addLocalCuboid(layer, box.texture, box, world, definition, worldX, y, worldZ);
             }
             continue;
           }
@@ -1423,10 +1424,15 @@ export class ChunkMesher {
   ): number {
     let faces = 0;
     for (const face of FACES) {
-      if(definition.id===BlockId.GlassPane){
-        const [i,j,k]=face.normal;
-        if((i && (i>0?box.maxX:1-box.minX)===1)||(j && (j>0?box.maxY:1-box.minY)===1)||(k && (k>0?box.maxZ:1-box.minZ)===1)){
-          if(world.getBlock(x+i,y+j,z+k,false)===definition.id)continue;
+      if (definition.id === BlockId.GlassPane) {
+        const [i, j, k] = face.normal;
+        if (((box as DecorBox).hiddenSides ?? 0) & paneSide(i, k)) continue;
+        if (
+          (i && (i > 0 ? box.maxX : 1 - box.minX) === 1) ||
+          (j && (j > 0 ? box.maxY : 1 - box.minY) === 1) ||
+          (k && (k > 0 ? box.maxZ : 1 - box.minZ) === 1)
+        ) {
+          if (world.getBlock(x + i, y + j, z + k, false) === definition.id) continue;
         }
       }
       const draw = this.faceBoxBesideEnchantingTable(box, face, world, x, y, z);

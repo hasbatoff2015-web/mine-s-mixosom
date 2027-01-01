@@ -1,3 +1,4 @@
+import {decor,interactiveDecor} from '../../src/blocks/decor';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -122,6 +123,8 @@ describe('authoritative claim interaction protection', () => {
     outsider.player.controller.teleport([10.5, 80, 10.5]);
 
     const blocks = [
+      ...decor.filter(e=>interactiveDecor(e.id)).map(e=>e.id),
+      BlockId.Lantern,
       BlockId.CraftingTable,
       BlockId.Chest,
       BlockId.EventChest,

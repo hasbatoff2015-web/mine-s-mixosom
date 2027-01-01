@@ -1,6 +1,5 @@
-import {decorOf} from '../src/blocks/decor';
+import { decorOf, isBed } from '../src/blocks/decor';
 import {clearTallDecor} from '../src/gameplay/useInteraction';
-import { isBed } from '../src/blocks/decor';
 import { entityInterest } from './entityInterest';
 import type { CommittedCraft } from '../src/crafting/types';
 import { deliverHarvestStacks } from '../src/enchanting/harvest';

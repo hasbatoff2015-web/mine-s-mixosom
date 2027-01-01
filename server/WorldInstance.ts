@@ -4684,6 +4684,7 @@ export class WorldInstance {
     this.removeCosmeticPetRuntime(player.id);
     this.clearPlayerEmote(player);
     this.gp(player).forceReleaseVehicle(player, false);
+    if(player.restingBed?.seat)player.controller.teleport(bedExitPosition(this.worldFor(player),player.restingBed));
     player.restingBed = undefined;
     this.gp(player).whMarks.clearPlayer(player.id);
     player.disconnectedAt = this.nowMs();
@@ -7360,12 +7361,13 @@ export class WorldInstance {
       let exitedRest = false;
       if (player.restingBed) {
         const rest = player.restingBed;
-        if (!isBedRestValid(this.worldFor(player), rest) || command?.jump === true || (rest.seat && input.sneak)) {
+        if (!isBedRestValid(this.worldFor(player), rest) || command?.jump === true || (rest.seat && (input.sneak||input.descend))) {
           player.restingBed = undefined;
           player.controller.teleport(bedExitPosition(this.worldFor(player), rest));
           exitedRest = true;
           player.lastInput = { ...player.lastInput, jump: false, manualJump: false };
         } else {
+          if(rest.seat){player.controller.yaw=input.yaw;player.controller.pitch=input.pitch;}
           player.controller.velocity.set(0, 0, 0);
           player.controller.clearMeleeKnockback();
         }

@@ -1,5 +1,4 @@
-import { isBed } from '../blocks/decor';
-import { decorOf, interactiveDecor } from '../blocks/decor';
+import { interactiveDecor, isBed } from '../blocks/decor';
 import { BlockId } from '../blocks';
 
 /** Blocks whose use action is interact, not place-adjacent. */

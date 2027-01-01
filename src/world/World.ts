@@ -1,5 +1,4 @@
-import { decorOf } from '../blocks/decor';
-import { isBed } from '../blocks/decor';
+import { decorOf, isBed } from '../blocks/decor';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import { isRetiredPainting, migrateLegacyStack } from '../inventory/legacyItems';
 import { BlockId, getBlockDefinition, normalizeStorableBlockId, torchBlockEmission, type BlockRenderState } from '../blocks';
@@ -1091,10 +1090,10 @@ export class VoxelWorld {
     chunk.set(localX, y, localZ, block);
     const clearedKey = blockKey(x, y, z);
     // Detach once at the voxel transition, including support loss and TNT.
-    if(decorOf(previous)?.display || previous===BlockId.Barrel) {
-      const contents=this.chests.get(clearedKey);
-      if(contents && this.removeChestState(x,y,z)){
-        for(const stack of contents.slots) if(stack)this.onDecorDrop?.(stack,x,y,z);
+    if (decorOf(previous)?.display || previous === BlockId.Barrel) {
+      const contents = this.chests.get(clearedKey);
+      if (contents && this.removeChestState(x, y, z)) {
+        for (const stack of contents.slots) if (stack) this.onDecorDrop?.(stack, x, y, z);
       }
     }
     this.blockStates.delete(clearedKey);

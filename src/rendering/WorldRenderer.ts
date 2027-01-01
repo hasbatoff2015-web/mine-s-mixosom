@@ -1,6 +1,6 @@
 import {DecorDisplays} from './DecorDisplays';
 import {DecorEffects} from './DecorEffects';
-import { decorBoxes } from '../world/decorGeometry';
+import { decorTarget } from '../blocks/decorGeometry';
 import * as THREE from 'three';
 import { getBlockDefinition } from '../blocks';
 import type { HorizontalFacing } from '../blocks';
@@ -17,6 +17,7 @@ import { RemoteBreakingOverlays } from './RemoteBreakingOverlays';
 import {
   createSelectionGeometry,
   resolveStairShape,
+  selectionBoxesFromLocal,
   selectionBoxesForBlock,
   selectionShapeKey,
 } from './specialBlockGeometry';
@@ -477,17 +478,15 @@ export class WorldRenderer {
     const stairShape = definition.renderShape === 'stairs'
       ? resolveStairShape(this.world, hit.x, hit.y, hit.z, state)
       : '';
-    const decor = definition.renderShape==='decor';
-    const key = decor ? JSON.stringify(decorBoxes(hit.block,state,this.world,hit.x,hit.y,hit.z))
-      : selectionShapeKey(definition, state, stairShape);
+    const shape = definition.renderShape === 'decor'
+      ? decorTarget(hit.block, state, this.world, hit.x, hit.y, hit.z) : undefined;
+    const boxes = shape?.boxes;
+    const key = shape?.key ?? selectionShapeKey(definition, state, stairShape);
     if (key !== this.selectionKey) {
       let geometry = this.selectionGeometries.get(key);
       if (!geometry) {
         geometry = createSelectionGeometry(
-          selectionBoxesForBlock(definition, state, 0, 0, 0, decor ? {
-            getBlock:(x,y,z)=>this.world.getBlock(hit.x+x,hit.y+y,hit.z+z,false),
-            getBlockState:(x,y,z)=>this.world.getBlockState(hit.x+x,hit.y+y,hit.z+z),
-          } : undefined, stairShape || 'straight'),
+          boxes?selectionBoxesFromLocal(0,0,0,boxes):selectionBoxesForBlock(definition, state, 0, 0, 0, undefined, stairShape || 'straight'),
         );
         this.selectionGeometries.set(key, geometry);
       }

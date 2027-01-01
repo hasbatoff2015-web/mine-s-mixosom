@@ -1,4 +1,4 @@
-import { decorBoxes } from '../world/decorGeometry';
+import { decorBoxes } from '../blocks/decorGeometry';
 /**
  * Rendering wrappers over simulation block geometry: Three.js matrices,
  * selection outlines, torch tilt, and lantern/chain mesh UVs.
@@ -376,7 +376,7 @@ function boxFromSize(
   return { center: [center.x, center.y, center.z], size, matrix };
 }
 
-function selectionBoxesFromLocal(x: number, y: number, z: number, boxes: readonly LocalBox[]): OrientedSelectionBox[] {
+export function selectionBoxesFromLocal(x: number, y: number, z: number, boxes: readonly LocalBox[]): OrientedSelectionBox[] {
   return boxes.map((box) => boxFromSize(
     new THREE.Vector3(
       x + (box.minX + box.maxX) / 2,

@@ -34,7 +34,7 @@ export function farmingDropsForBlock(
       return [{ item: 'pumpkin', count: 1 }];
     case BlockId.TallGrass:
     case BlockId.Fern: {
-      const drops: FarmingDrop[] = [];
+      const drops: FarmingDrop[] = block===BlockId.Fern?[{item:'fern',count:1}]:[];
       if (random() < 0.125) drops.push({ item: ItemId.WheatSeeds, count: 1 });
       // Save-safe initial source: no worldgen decorator, so existing chunks never gain patches.
       if (random() < 0.005) drops.push({ item: ItemId.PumpkinSeeds, count: 1 });
