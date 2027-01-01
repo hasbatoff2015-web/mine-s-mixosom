@@ -30,6 +30,33 @@ export function decorBoxes(id:number, state?:BlockRenderState, world?:BlockNeigh
   }
   const oak='oak_planks', dark='spruce_planks', gold='gold_block', iron='iron_block';
   switch(kind) {
+    case 'trophy':
+      box(3,0,3,13,2,13,'obsidian'); box(4,2,4,12,3,12,dark);
+      box(6,1,13,10,2,13.3);box(5,3,5,11,4,11);
+      box(7,4,7,9,7,9);box(5,7,5,11,9,11);box(4,9,4,12,13,12);
+      box(3.5,13,3.5,12.5,14,12.5);box(5,14,5,11,14.1,11,dark);
+      for(const i of [1,12]){
+        box(i,9,7,i+3,10,9);box(i,12,7,i+3,13,9);
+        const j=i===1?i:i+2;
+        box(j,10,7,j+1,12,9);
+      }
+      break;
+    case 'aquarium':
+      box(0,0,0,16,2,16,dark);box(1,2,1,15,3,15,'sand');
+      for(const i of [0,15]) for(const j of [0,15])box(i,2,j,i+1,14,j+1,iron);
+      for(const i of [0,15]){box(i,14,0,i+1,15,16,dark);box(1,14,i,15,15,i+1,dark)}
+      for(const i of [2,4,11]){
+        box(i,3,3,i+1,8+i%4,4,'green_wool');
+        box(i+1,5,3,i+2,7+i%3,4,'lime_wool');
+      }
+      box(3,3,10,6,5,13,'cobblestone');box(10,3,7,14,6,10,'stone');
+      if(world){
+        box(.55,3,.55,15.45,12.8,15.45,'water');
+        box(.25,2,.25,15.75,14,15.75,'glass');
+      }else{
+        box(1,3,1,15,12,2,'cyan_wool');box(5,7,10,10,10,12,'orange_wool');box(3,7,10,5,9,11,'red_wool');
+      }
+      break;
     case 'barrel':
       box(1,0,1,15,15.9,15);
       for(const h of [2,12])box(.5,h,.5,15.5,h+2,15.5,iron);

@@ -1050,7 +1050,7 @@ export class ServerGameplay {
       dimension: this.dimension,
       rewardEventId,
     });
-    if (player.gamemode === 'survival' && harvestable) {
+    if ((player.gamemode === 'survival'||decorOf(block)?.kind==='trophy') && harvestable) {
       const stacks: ItemStack[] = [];
       const paintingItemId = collectiblePaintingDropItemId(block, blockState);
       if (paintingItemId) {

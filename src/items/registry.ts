@@ -1,3 +1,4 @@
+import {isTrophy} from '../blocks/decor';
 import { BLOCKS, BlockId, type BlockDefinition } from '../blocks';
 import { requiredDisplayName, itemDescriptionFor, itemSpecialHintFor } from '../i18n';
 import { blockItemIconTexture } from '../blocks/placement';
@@ -445,5 +446,6 @@ export function obtainableItems(): readonly ItemDefinition[] {
 
 /** Creative catalog order. Hidden items stay out unless they opt in. */
 export function creativeCatalogItems(): readonly ItemDefinition[] {
-  return ITEMS.filter((item) => item.hiddenFromGameplay !== true || item.creativeCatalog === true);
+  return ITEMS.filter(item=>(item.hiddenFromGameplay !== true || item.creativeCatalog === true)
+    && !(item.kind==='block' && isTrophy(item.blockId)));
 }

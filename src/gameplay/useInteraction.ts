@@ -1,3 +1,4 @@
+import { isTrophy } from '../blocks/decor';
 import {useDecorContents} from './decorContents';
 import { isBed } from '../blocks/decor';
 import { decorBoxes } from '../world/decorGeometry';
@@ -589,6 +590,8 @@ export function placeBlockAt(
   if (blockId === undefined) return { ok: false, reason: 'inventory' };
   if (!isKnownBlockId(blockId) || blockId === BlockId.Air) return { ok: false, reason: 'block' };
 
+  if(decorOf(blockId)?.drop || (isTrophy(blockId) && ctx.inventory.getSlot(ctx.selectedSlot)?.itemId!==getBlockDefinition(blockId).key))
+    return {ok:false,reason:'inventory'};
   const mergeDest = tryMergeSlabAt(ctx, x, y, z, blockId);
   if (mergeDest !== 'skip') return mergeDest === 'merged' ? { ok: true } : { ok: false, reason: 'collision' };
 
@@ -1020,7 +1023,7 @@ function commitBlock(
   ctx.redstone.notifyBlockChanged(x, y, z);
   ctx.effects?.playBlock?.('place', blockId, x, y, z);
   ctx.effects?.swing?.();
-  if (ctx.gamemode === 'survival') {
+  if (ctx.gamemode === 'survival'||isTrophy(blockId)) {
     const stack = ctx.inventory.getSlot(ctx.selectedSlot);
     if (!stack) {
       ctx.world.setBlock(x, y, z, previous);

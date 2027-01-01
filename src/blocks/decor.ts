@@ -97,6 +97,11 @@ BLOCK_FAMILIES.forEach((family,i)=>{
 add(BlockId.Barrel,'barrel','Бочка','spruce_planks',{interactive:true});
 add(BlockId.ArmorStand,'armor_stand','Стойка для брони','oak_planks',{interactive:true,display:true,floor:true,tall:true});
 add(BlockId.ToolRack,'tool_rack','Настенное крепление','spruce_planks',{interactive:true,display:true});
+add(BlockId.Aquarium,'aquarium','Аквариум','glass',{sound:'glass',tool:'pickaxe',floor:true});
+for(const [i,[metal,name,texture]] of ([
+  ['bronze','Бронзовый','bronze'],['silver','Серебряный','iron_block'],['gold','Золотой','gold_block']
+] as const).entries())add(526+i,metal+'_trophy',name+' кубок',texture,{...masonry,kind:'trophy',floor:true});
+export function isTrophy(id:number){return decorOf(id)?.kind==='trophy'}
 const byId = new Map(decor.map(entry => [entry.id, entry]));
 export function decorOf(id:number) { return id < 400 ? undefined : byId.get(id); }
 export function interactiveDecor(id:number) {

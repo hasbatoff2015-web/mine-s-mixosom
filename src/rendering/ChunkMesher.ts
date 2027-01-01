@@ -403,7 +403,14 @@ export class ChunkMesher {
             const entry=decorOf(block);
             if((block===BlockId.ToolRack||block===BlockId.ArmorStand)&&state?.display?.some(Boolean))
               displays.push({x:worldX,y,z:worldZ,block,items:state.display,facing:state.facing??'south'});
-            if(entry && (entry.light || (block===BlockId.Chimney && blocks[blockIndex+layerSize]!==block))) effects.push({x:worldX,y,z:worldZ,kind:entry.kind,facing:state?.facing??'south'});
+            if(entry && (entry.light || block===BlockId.Aquarium || (block===BlockId.Chimney && blocks[blockIndex+layerSize]!==block))) effects.push({x:worldX,y,z:worldZ,kind:entry.kind,facing:state?.facing??'south'});
+          }
+          if(block===BlockId.Aquarium){
+            for(const box of decorBoxes(block,state,world,worldX,y,worldZ)){
+              const layer=box.texture==='block/glass'||box.texture==='block/water'?layers.translucent:target;
+              faces+=this.addLocalCuboid(layer,box.texture,box,world,definition,worldX,y,worldZ);
+            }
+            continue;
           }
           if (!meshAsCube) {
             faces += this.addSpecial(target, definition, state, world, worldX, y, worldZ);

@@ -6972,7 +6972,7 @@ export class Game {
     this.playBlockSound('break', hit.block, hit.x, hit.y, hit.z);
     this.firstPerson?.swing();
 
-    if (session.summary.mode === 'survival') {
+    if (session.summary.mode === 'survival'||decorOf(hit.block)?.kind==='trophy') {
       const origin = new THREE.Vector3(hit.x + 0.5, hit.y + 0.3, hit.z + 0.5);
       const stacks: ItemStack[] = [];
       const paintingDrop = collectiblePaintingDroppedStack(hit.block, blockState);

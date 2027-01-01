@@ -56,6 +56,20 @@ export class DecorEffects {
         mesh.setColorAt(mesh.count++,this.tint.setHex(color));
       };
       const t=time+x*2.7+z*1.1;
+      if(kind==='aquarium'){
+        for(let i=0;i<3;i++){
+          const phase=t*(1+i*.21)+i*2;
+          const u=Math.sin(phase)*4.3,v=6.5+i*2+Math.cos(phase*2)*.5,w=3-i*2;
+          const dir=Math.cos(phase)>0?1:-1;
+          const color=[0xff8837,0x68eaea,0xffcd39][i]!;
+          put(u,v,w,3,1.7,1,color);
+          put(u-dir*1.9,v,w+Math.sin(phase*7)*.4,1,2.1,.5,color);
+          put(u+dir*.85,v+.2,w+.55,.4,.4,.2,0x16172c);
+          put(u,v,w, .5,1.75,1.1,0xfff8d2);
+          put(-5.4,4+(t*3+i*3)%9,1,.4,.4,.4,0xc0ffff);
+        }
+        continue;
+      }
       if(kind==='crystal_lamp'){
         const h=10+Math.sin(t*2)*.7;
         for(let i=-2;i<=2;i++) {
