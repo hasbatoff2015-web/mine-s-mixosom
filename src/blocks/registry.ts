@@ -1,3 +1,4 @@
+import { decor } from './decor';
 import {
   BlockId,
   type BlockBiomeTint,
@@ -305,6 +306,11 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
   }),
 
   ...woolBlocks,
+  ...decor.map(entry => block(entry.id, entry.key, {
+    category:'decoration', hardness:entry.sound==='wool'?0.6:1.5,
+    opaque:false, renderShape:'decor', tool:entry.tool, tier:'hand', soundGroup:entry.sound,
+    textures:{all:'block/'+entry.texture},
+  })),
 
   block(BlockId.RedstoneWire, 'redstone_wire', {
     fluidDisplaceable: true,

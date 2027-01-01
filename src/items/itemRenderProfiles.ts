@@ -197,6 +197,7 @@ export function itemHeldMeshKind(itemOrId: string | ItemDefinition): ItemHeldMes
     case 'lantern':
     case 'chain':
     case 'farmland':
+    case 'decor':
     case 'bed':
       return 'special_model';
     case 'enchanting_table':

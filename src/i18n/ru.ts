@@ -1,8 +1,10 @@
+import { decor } from '../blocks/decor';
 /**
  * Explicit Russian display names keyed by stable internal IDs.
  * IDs, texture paths, tags, recipes and save data stay English.
  */
 export const RU_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  ...Object.fromEntries(decor.map(e => [e.key, e.name])),
   nether: 'Пекло',
   creeper: 'Хрустальный детонатор',
   zombie: 'Мертвец',

@@ -1,3 +1,5 @@
+import { decorBoxes } from '../world/decorGeometry';
+import { decorOf, interactiveDecor } from '../blocks/decor';
 /**
  * Shared simulation-level use / placement for singleplayer (`Game`) and the
  * Anarchy server (`ServerGameplay`).
@@ -159,6 +161,7 @@ export interface UseSimulationContext {
   readonly world: VoxelWorld;
   readonly inventory: Inventory;
   selectedSlot: number;
+  readonly sneaking?:boolean;
   readonly gamemode: 'survival' | 'creative' | 'spectator';
   readonly reach: number;
   /** Precomputed crosshair hit (SP `session.target`). Server omits and raycasts. */
@@ -321,7 +324,7 @@ export function performUseHeld(ctx: UseSimulationContext): void {
     if (ctx.allowInteract && !ctx.allowInteract(hit.x, hit.y, hit.z, hit.block)) return;
   }
 
-  if (hit && !cartCloser && worldHitInside) {
+  if (hit && !cartCloser && worldHitInside && !(ctx.sneaking && item?.placesBlockId !== undefined)) {
     if (hit.block === BlockId.CraftingTable) {
       ctx.effects?.openContainer?.('crafting-table', hit.x, hit.y, hit.z);
       return;
@@ -367,7 +370,7 @@ export function performUseHeld(ctx: UseSimulationContext): void {
       ctx.effects?.swing?.();
       return;
     }
-    if (hit.block === BlockId.WhiteBed) {
+    if (decorOf(hit.block)?.seat || hit.block === BlockId.WhiteBed) {
       ctx.effects?.onBedUsed?.(hit.x, hit.y, hit.z);
       return;
     }
@@ -563,6 +566,16 @@ export function placeBlockAt(
 
   const placed = getBlockDefinition(blockId);
   const view = ctx.viewDirection();
+  const entry = decorOf(blockId);
+  if (entry) {
+    const state = { facing:chestFacingFromYaw(ctx.yaw) };
+    if(entry.floor && !canAttachToFace(ctx.world,x,y-1,z,UP_FACE)) return {ok:false,reason:'no-anchor'};
+    if(placed.solid && playerHitsBoxes(ctx,x,y,z,decorBoxes(blockId,state,ctx.world,x,y,z))) return {ok:false,reason:'collision'};
+    if(ctx.allowPlace && !ctx.allowPlace(x,y,z,blockId)) return {ok:false,reason:'cancelled'};
+    if(!commitBlock(ctx,x,y,z,blockId,existing)) return {ok:false,reason:'rejected'};
+    ctx.world.setBlockState(x,y,z,state);
+    return {ok:true};
+  }
   if (blockId === BlockId.WhiteBed) {
     const facing = doorFacingFromYaw(ctx.yaw);
     const head = bedHeadCell(x, y, z, facing);

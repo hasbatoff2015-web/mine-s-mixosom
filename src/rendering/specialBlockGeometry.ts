@@ -1,3 +1,4 @@
+import { decorBoxes } from '../world/decorGeometry';
 /**
  * Rendering wrappers over simulation block geometry: Three.js matrices,
  * selection outlines, torch tilt, and lantern/chain mesh UVs.
@@ -558,7 +559,7 @@ export function chainMeshPlanes(): readonly ChainMeshPlane[] {
 }
 
 export function selectionBoxesForBlock(
-  definition: Pick<BlockDefinition, 'renderShape'>,
+  definition: Pick<BlockDefinition, 'renderShape'> & Partial<Pick<BlockDefinition,'id'>>,
   state?: BlockRenderState,
   x = 0,
   y = 0,
@@ -612,6 +613,7 @@ export function selectionBoxesForBlock(
       }]);
     case 'enchanting_table':
       return selectionBoxesFromLocal(x, y, z, [ENCHANTING_TABLE_BOX]);
+    case 'decor': return selectionBoxesFromLocal(x,y,z,decorBoxes(definition.id??0,state,world,x,y,z));
     case 'bed':
       return selectionBoxesFromLocal(x, y, z, [{
         minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 9 / 16, maxZ: 1,

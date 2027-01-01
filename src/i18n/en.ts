@@ -1,5 +1,7 @@
+import { decor } from '../blocks/decor';
 /** English names for content whose localized copy is part of the current feature scope. */
 export const EN_DISPLAY_NAMES: Readonly<Record<string, string>> = Object.freeze({
+  ...Object.fromEntries(decor.map(e => [e.key, e.key.replaceAll('_',' ')])),
   bedrock: 'Monolith',
   totem_of_undying: 'Inferno Totem',
   redstone_dust: 'Red Dust',

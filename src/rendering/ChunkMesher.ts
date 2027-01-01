@@ -1,3 +1,4 @@
+import { decorBoxes } from '../world/decorGeometry';
 import * as THREE from 'three';
 import {
   BlockId,
@@ -591,6 +592,13 @@ export class ChunkMesher {
       case 'chain': return this.addChain(buffers, definition, world, x, y, z);
       case 'farmland': return this.addFarmland(buffers, definition, state, world, x, y, z);
       case 'enchanting_table': return this.addEnchantingTable(buffers, definition, world, x, y, z);
+      case 'decor': {
+        let faces=0;
+        for(const box of decorBoxes(definition.id,state,world,x,y,z)) {
+          faces+=this.addLocalCuboid(buffers,box.texture,box,world,definition,x,y,z);
+        }
+        return faces;
+      }
       case 'bed': return this.addBed(buffers, definition, state, world, x, y, z);
       case 'sign': return this.addSign(buffers, definition, state, world, x, y, z);
       case 'painting': return 0;

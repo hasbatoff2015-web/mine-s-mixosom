@@ -1,3 +1,4 @@
+import { decorBoxes } from '../world/decorGeometry';
 import * as THREE from 'three';
 import { getBlockDefinition } from '../blocks';
 import type { HorizontalFacing } from '../blocks';
@@ -470,12 +471,17 @@ export class WorldRenderer {
     const stairShape = definition.renderShape === 'stairs'
       ? resolveStairShape(this.world, hit.x, hit.y, hit.z, state)
       : '';
-    const key = selectionShapeKey(definition, state, stairShape);
+    const decor = definition.renderShape==='decor';
+    const key = decor ? JSON.stringify(decorBoxes(hit.block,state,this.world,hit.x,hit.y,hit.z))
+      : selectionShapeKey(definition, state, stairShape);
     if (key !== this.selectionKey) {
       let geometry = this.selectionGeometries.get(key);
       if (!geometry) {
         geometry = createSelectionGeometry(
-          selectionBoxesForBlock(definition, state, 0, 0, 0, undefined, stairShape || 'straight'),
+          selectionBoxesForBlock(definition, state, 0, 0, 0, decor ? {
+            getBlock:(x,y,z)=>this.world.getBlock(hit.x+x,hit.y+y,hit.z+z,false),
+            getBlockState:(x,y,z)=>this.world.getBlockState(hit.x+x,hit.y+y,hit.z+z),
+          } : undefined, stairShape || 'straight'),
         );
         this.selectionGeometries.set(key, geometry);
       }

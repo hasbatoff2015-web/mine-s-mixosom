@@ -7359,7 +7359,7 @@ export class WorldInstance {
       let exitedRest = false;
       if (player.restingBed) {
         const rest = player.restingBed;
-        if (!isBedRestValid(this.worldFor(player), rest) || command?.jump === true) {
+        if (!isBedRestValid(this.worldFor(player), rest) || command?.jump === true || (rest.seat && input.sneak)) {
           player.restingBed = undefined;
           player.controller.teleport(bedExitPosition(this.worldFor(player), rest));
           exitedRest = true;

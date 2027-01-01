@@ -1,3 +1,4 @@
+import { decorOf, interactiveDecor } from '../blocks/decor';
 import { BlockId, getBlockDefinition, type BlockRenderShape, type BlockRenderState } from '../blocks';
 import { SAPLING_GROUND_BLOCKS, isSaplingBlock } from './saplings';
 import { attachmentNormal, type BlockNeighborView } from './blockGeometry';
@@ -63,7 +64,7 @@ export function vegetationSubstrates(block: BlockId): ReadonlySet<BlockId> | und
 }
 
 export function needsBlockSupport(block: BlockId): boolean {
-  return SUPPORT_RULES[getBlockDefinition(block).renderShape] !== undefined
+  return decorOf(block)?.floor === true || SUPPORT_RULES[getBlockDefinition(block).renderShape] !== undefined
     || block === BlockId.SugarCane
     || block === BlockId.WhiteBed
     || isVegetationBlock(block)
@@ -90,7 +91,7 @@ export function canSupportHanger(
 }
 
 export function supportCellForBlock(block: BlockId, state: BlockRenderState | undefined, x: number, y: number, z: number) {
-  if (block === BlockId.SugarCane) return { x, y: y - 1, z, normal: UP };
+  if (decorOf(block)?.floor || block === BlockId.SugarCane) return { x, y: y - 1, z, normal: UP };
   if (block === BlockId.WhiteBed) return { x, y: y - 1, z, normal: UP };
   if (isVegetationBlock(block)) return { x, y: y - 1, z, normal: UP };
   if (isLanternBlock(block) || isChainBlock(block)) {
@@ -158,6 +159,7 @@ export function canAttachToFace(
   const block = world.getBlock(x, y, z, false);
   if (!canUseAsPlacementAnchor(block)) return false;
   const shape = getBlockDefinition(block).renderShape;
+  if (decorOf(block)?.kind==='table' && normal.y===1) return true;
   if (shape !== 'cube' && shape !== 'slab' && shape !== 'stairs') return false;
   const axis = normal.x ? 'X' : normal.y ? 'Y' : 'Z';
   const sign = normal.x || normal.y || normal.z;

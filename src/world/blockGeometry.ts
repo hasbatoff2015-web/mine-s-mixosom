@@ -1,3 +1,4 @@
+import { decorBoxes } from './decorGeometry';
 /**
  * Simulation-level block geometry: local AABBs, neighbor shapes, attachment
  * normals. No Three.js, meshes, materials, or textures.
@@ -789,6 +790,7 @@ export function selectionLocalBoxes(
     case 'door': return [doorLocalBox(state)];
     case 'ladder': return [ladderLocalBox(state?.facing ?? 'north')];
     case 'cross': return [CROSS_BOX];
+    case 'decor': return decorBoxes(block,state,world,x,y,z);
     case 'bed': return [{ minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 9 / 16, maxZ: 1 }];
     case 'sign': return signLocalBoxes(state);
     case 'painting': return [paintingSelectionLocalBox(state?.facing ?? 'south')];

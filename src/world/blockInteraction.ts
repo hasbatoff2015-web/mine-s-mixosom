@@ -1,8 +1,9 @@
+import { decorOf, interactiveDecor } from '../blocks/decor';
 import { BlockId } from '../blocks';
 
 /** Blocks whose use action is interact, not place-adjacent. */
 export function isUseTargetBlock(block: BlockId): boolean {
-  return block === BlockId.CraftingTable
+  return interactiveDecor(block) || block === BlockId.CraftingTable
     || block === BlockId.EnchantingTable
     || block === BlockId.Chest
     || block === BlockId.PortalChest

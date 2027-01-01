@@ -6214,7 +6214,7 @@ export class Game {
       tickPlayers: () => {
         let exitedRest = false;
         if (session.restingBed && (!isBedRestValid(session.world, session.restingBed)
-          || (gameplayAllowed && movementBefore.jump))) {
+          || (gameplayAllowed && (movementBefore.jump || (session.restingBed.seat && movementBefore.sneak))))) {
           const rest = session.restingBed;
           session.restingBed = undefined;
           session.player.teleport(bedExitPosition(session.world, rest));
@@ -7227,6 +7227,7 @@ export class Game {
         }
         return session.player.viewDirection();
       },
+      sneaking:session.player.sneaking,
       get yaw() { return game.input?.yaw ?? session.player.yaw; },
       get position() { return session.player.position; },
       intersectsBlock: (x, y, z) => session.player.intersectsBlock(x, y, z),

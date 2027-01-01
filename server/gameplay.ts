@@ -1348,6 +1348,7 @@ export class ServerGameplay {
       ...(hit ? { hit } : {}),
       eyePosition: () => player.controller.eyePosition(gameplay.tmpEye).clone(),
       viewDirection: () => player.controller.viewDirection(gameplay.tmpDir).clone(),
+      sneaking:player.controller.sneaking,
       get yaw() { return player.controller.yaw; },
       get position() { return player.controller.position; },
       intersectsBlock: (x, y, z) => player.controller.intersectsBlock(x, y, z),
@@ -1408,7 +1409,7 @@ export class ServerGameplay {
       effects: {
         swing: () => player.presentSwing?.(),
         onBedUsed: (x, y, z) => {
-          if (player.dimension === 'nether') {
+          if (player.dimension === 'nether' && !resolveBedRest(gameplay.world,x,y,z)?.seat) {
             gameplay.pendingUseReject = 'nether-bed';
             return;
           }
