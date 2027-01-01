@@ -121,6 +121,7 @@ export function isBlockStillSupported(world: BlockNeighborView, x: number, y: nu
     return otherState?.facing === state.facing
       && otherState.bedPart === (state.bedPart === 'foot' ? 'head' : 'foot');
   }
+  if(decorOf(block)?.kind==="flower")return GRASS_PLANT_SUBSTRATES.has(world.getBlock(x,y-1,z,false));
   const substrates = vegetationSubstrates(block);
   if (substrates) return substrates.has(world.getBlock(x, y - 1, z, false));
   if (isLanternBlock(block) || isChainBlock(block)) {

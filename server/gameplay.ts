@@ -366,6 +366,7 @@ export class ServerGameplay {
       this.noteBlockDelta(change.x, change.y, change.z, change.block);
     };
     const host = this.host;
+    world.onDecorDrop=(stack,x,y,z)=>this.spawnDroppedStack(stack,new Vec3(x+.5,y+.35,z+.5));
     this.drops = new DroppedItemManager(host, world);
     this.falling = new FallingBlockManager(host, world);
     this.mobs = new MobManager(host, world, {

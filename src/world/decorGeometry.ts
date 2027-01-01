@@ -1,4 +1,4 @@
-import { decorOf } from '../blocks/decor';
+import { decorOf, flowers } from '../blocks/decor';
 import { type BlockRenderState, type HorizontalFacing } from '../blocks/types';
 import type { BlockNeighborView, LocalBox } from './blockGeometry';
 
@@ -29,6 +29,49 @@ export function decorBoxes(id:number, state?:BlockRenderState, world?:BlockNeigh
   }
   const oak='oak_planks', dark='spruce_planks', gold='gold_block', iron='iron_block';
   switch(kind) {
+    case 'flower_pot':
+    case 'flower': {
+      const pot=kind==='flower_pot';
+      if(pot){
+        box(5,0,5,11,4,11); box(4,4,4,12,6,12);
+        box(5,6,5,11,6.2,11,'dirt');
+      }
+      const key=pot?state?.display?.[0]:entry.key;
+      if(!key)break;
+      const color=flowers.find(f=>f[0]===key)?.[2]??(key==='poppy'?'red_wool':key==='dandelion'?'yellow_wool':'white_wool');
+      const scale=pot?.57:1,base=pot?6:0;
+      const leaf='green_wool';
+      const sprig=(u:number,h:number,v:number,width:number,height:number,depth:number,tex:string)=>{
+        box(8+(u-width/2)*scale,base+h*scale,8+(v-depth/2)*scale,
+          8+(u+width/2)*scale,base+(h+height)*scale,8+(v+depth/2)*scale,tex);
+      };
+      if(key.endsWith('_sapling')||key==='fern'){
+        sprig(0,0,0,1.5,8,1.5,key==='fern'?leaf:oak);
+        for(let i=0;i<3;i++)sprig(0,4+i*3,0,10-i*3,3,10-i*3,i===2?'lime_wool':leaf);
+        break;
+      }
+      const bush=key==='rose_bush'||key==='heather', spike=key==='lavender'||key==='heather';
+      if(bush){sprig(0,0,0,12,6,10,leaf); sprig(-1,5,0,8,4,8,'lime_wool')}
+      const count=bush?5:spike?3:1;
+      for(let i=0;i<count;i++){
+        const u=[0,-4,4,2,-3][i]!,v=[0,2,-1,4,-4][i]!;
+        const h=(spike?11:key==='sunflower'?12:10)+(i===0?1:-(i%3));
+        sprig(u,0,v,1,h,1,leaf);
+        if(!bush){
+          sprig(u-1.6,4,v,3,1.5,2,'lime_wool');
+          sprig(u+1.6,6,v,3,2,2,leaf);
+        }
+        if(spike){
+          sprig(u,h-3,v,2,5,2,color);sprig(u,h+2,v,1,1,1,'pink_wool');
+        }else if(key==='sunflower'){
+          sprig(0,10,0,7,5,2,color);sprig(0,9,0,5,7,2,color);sprig(0,11,1.5,3,3,1,'brown_wool');
+        }else{
+          sprig(u,h,v,4,2,2,color);sprig(u,h,v,2,2,4,color);
+          sprig(u,h+1,v,2,2,2,bush?'red_wool':'yellow_wool');
+        }
+      }
+      break;
+    }
     case 'candle':
       box(5,0,6,11,1,12,gold); box(6.5,1,7.5,9.5,8,10.5);
       box(7.5,8,8.5,8.5,9,9.5,'black_wool');

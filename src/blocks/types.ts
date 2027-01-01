@@ -84,6 +84,7 @@ export interface BlockRenderState {
   readonly hydrated?: boolean;
   readonly age?: number;
   /** Decorative two-cell bed geometry; text and spawn state never live here. */
+  readonly display?:readonly string[];
   readonly bedPart?: 'foot' | 'head';
   readonly signRotation?: number;
   /**

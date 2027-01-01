@@ -18,6 +18,7 @@ export interface Decor {
   floor?: boolean;
   seat?: boolean;
   interactive?: boolean;
+  display?:boolean;
   light?:number;
   toggle?:BlockId;
   drop?:string;
@@ -64,6 +65,20 @@ colors.forEach((color,i)=>{
   if(i) add(460+i,color+'_bed','Кровать · '+shades[i]?.replace(/ый$/,'ая').replace(/ий$/,'яя'),color+'_wool',{kind:'bed',interactive:true});
 });
 export function isBed(id:number) { return id===BlockId.WhiteBed || decorOf(id)?.kind==='bed'; }
+
+export const flowers=[
+  ['rose_bush','Розовый куст','pink_wool'],
+  ['lavender','Лаванда','purple_wool'],
+  ['sunflower','Подсолнух','yellow_wool'],
+  ['cornflower','Василёк','blue_wool'],
+  ['lily','Белая лилия','white_wool'],
+  ['heather','Вереск','magenta_wool'],
+] as const;
+flowers.forEach(([key,name,texture],i)=>add(480+i,key,name,texture,{kind:'flower',floor:true,tool:'shears',sound:'dirt'}));
+add(486,'flower_pot','Глиняный горшок','bricks',{interactive:true,display:true,floor:true,tool:'pickaxe',sound:'stone'});
+export function pottable(key:string) {
+  return flowers.some(f=>f[0]===key)||['dandelion','poppy','oxeye_daisy','fern','oak_sapling','birch_sapling','spruce_sapling','enchantment_flower'].includes(key);
+}
 
 const byId = new Map(decor.map(entry => [entry.id, entry]));
 export function decorOf(id:number) { return id < 400 ? undefined : byId.get(id); }

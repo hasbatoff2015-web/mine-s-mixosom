@@ -1,3 +1,4 @@
+import {useDecorContents} from './decorContents';
 import { isBed } from '../blocks/decor';
 import { decorBoxes } from '../world/decorGeometry';
 import { decorOf, toggleTarget } from '../blocks/decor';
@@ -327,6 +328,7 @@ export function performUseHeld(ctx: UseSimulationContext): void {
   }
 
   if (hit && !cartCloser && worldHitInside && !(ctx.sneaking && item?.placesBlockId !== undefined)) {
+    if(useDecorContents(ctx,hit))return;
     const nextLight=toggleTarget(hit.block);
     if(nextLight!==undefined){
       const {x,y,z}=hit;
@@ -582,6 +584,7 @@ export function placeBlockAt(
   const entry = decorOf(blockId);
   if (entry && !isBed(blockId)) {
     const state = { facing:chestFacingFromYaw(ctx.yaw) };
+    if(entry.kind==='flower' && ![BlockId.Dirt,BlockId.GrassBlock].includes(ctx.world.getBlock(x,y-1,z,false)))return {ok:false,reason:'no-anchor'};
     if(entry.floor && !canAttachToFace(ctx.world,x,y-1,z,UP_FACE)) return {ok:false,reason:'no-anchor'};
     if(placed.solid && playerHitsBoxes(ctx,x,y,z,decorBoxes(blockId,state,ctx.world,x,y,z))) return {ok:false,reason:'collision'};
     if(ctx.allowPlace && !ctx.allowPlace(x,y,z,blockId)) return {ok:false,reason:'cancelled'};

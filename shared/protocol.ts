@@ -343,6 +343,7 @@ export interface NetworkBlockState {
   readonly railShape?: NetworkRailShape;
   readonly hydrated?: boolean;
   readonly age?: number;
+  readonly display?:readonly string[];
   readonly bedPart?: 'foot' | 'head';
   readonly signRotation?: number;
   readonly paintingItemId?: string;
@@ -2633,6 +2634,7 @@ export function parseNetworkBlockState(raw: unknown): NetworkBlockState | undefi
     railShape?: NetworkRailShape;
     hydrated?: boolean;
     age?: number;
+    display?:string[];
     bedPart?: 'foot' | 'head';
     signRotation?: number;
     paintingItemId?: string;
@@ -2667,6 +2669,7 @@ export function parseNetworkBlockState(raw: unknown): NetworkBlockState | undefi
   }
   if (typeof raw.hydrated === 'boolean') state.hydrated = raw.hydrated;
   if (Number.isInteger(raw.age) && finite(raw.age)) state.age = clampNumber(Math.floor(raw.age), 0, 7);
+  if(Array.isArray(raw.display)&&raw.display.length<=4&&raw.display.every(v=>typeof v==='string'&&/^\*?[a-z0-9_]{0,80}$/.test(v))) state.display=raw.display;
   if (raw.bedPart === 'foot' || raw.bedPart === 'head') state.bedPart = raw.bedPart;
   if (Number.isInteger(raw.signRotation) && finite(raw.signRotation)) {
     state.signRotation = clampNumber(Math.floor(raw.signRotation), 0, 15);

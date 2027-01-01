@@ -4211,6 +4211,7 @@ export class Game {
     this.scene.add(worldRenderer.group);
     this.worldBorderRenderer?.dispose();
     this.worldBorderRenderer = new WorldBorderRenderer(this.scene);
+    world.onDecorDrop=(stack,x,y,z)=>drops.spawn(stack,{x:x+.5,y:y+.35,z:z+.5},{questCredit:false});
     const drops = new DroppedItemManager(entityHost, world, {
       onPickup: (stack) => {
         const remainder = inventory.add(stack as ItemStack);

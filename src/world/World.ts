@@ -1,3 +1,4 @@
+import { decorOf } from '../blocks/decor';
 import { isBed } from '../blocks/decor';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import { isRetiredPainting, migrateLegacyStack } from '../inventory/legacyItems';
@@ -341,6 +342,7 @@ export class VoxelWorld {
    * Authoritative servers subscribe here to batch/dedupe resulting voxel writes
    * (fluids, TNT, support, furnaces) without a second world representation.
    */
+  onDecorDrop?:(stack:ItemStack,x:number,y:number,z:number)=>void;
   onCommittedBlocks?: (changes: readonly {
     x: number;
     y: number;
@@ -1087,6 +1089,13 @@ export class VoxelWorld {
     const previousEmission = previous === BlockId.Furnace ? this.blockEmissionAt(x, y, z) : previousDefinition.emission ?? 0;
     chunk.set(localX, y, localZ, block);
     const clearedKey = blockKey(x, y, z);
+    // Detach once at the voxel transition, including support loss and TNT.
+    if(decorOf(previous)?.display) {
+      const contents=this.chests.get(clearedKey);
+      if(contents && this.removeChestState(x,y,z)){
+        for(const stack of contents.slots) if(stack)this.onDecorDrop?.(stack,x,y,z);
+      }
+    }
     this.blockStates.delete(clearedKey);
     syncSaplingClock(this.saplingPlantedAt, clearedKey, undefined);
     syncEnchantmentClock(this.enchantmentPlantedAt, clearedKey, undefined);

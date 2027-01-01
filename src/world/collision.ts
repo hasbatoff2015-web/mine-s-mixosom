@@ -80,7 +80,7 @@ export function blockCollisionBoxes(
 ): CollisionBox[] {
   const block = world.getBlock(x, y, z, false);
   const definition = getBlockDefinition(block);
-  if (definition.renderShape === 'decor') return offsetLocalBoxes(x,y,z,decorBoxes(block,world.getBlockState?.(x,y,z),world,x,y,z));
+  if (definition.solid && definition.renderShape === 'decor') return offsetLocalBoxes(x,y,z,decorBoxes(block,world.getBlockState?.(x,y,z),world,x,y,z));
   if (!definition.solid) return [];
   if (isSlabBlock(block)) {
     return offsetLocalBoxes(x, y, z, slabLocalBoxes(defaultSlabType(world.getBlockState?.(x, y, z))));
