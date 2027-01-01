@@ -357,7 +357,7 @@ export function performUseHeld(ctx: UseSimulationContext): void {
       ctx.effects?.openContainer?.('enchanting-table', hit.x, hit.y, hit.z);
       return;
     }
-    if (hit.block === BlockId.Chest || hit.block === BlockId.EventChest) {
+    if (hit.block === BlockId.Barrel || hit.block === BlockId.Chest || hit.block === BlockId.EventChest) {
       ctx.effects?.openContainer?.('chest', hit.x, hit.y, hit.z);
       return;
     }
@@ -394,7 +394,8 @@ export function performUseHeld(ctx: UseSimulationContext): void {
       return;
     }
     if (decorOf(hit.block)?.seat || isBed(hit.block)) {
-      ctx.effects?.onBedUsed?.(hit.x, hit.y, hit.z);
+      const upper=decorOf(hit.block)?.tall&&ctx.world.getBlockState(hit.x,hit.y,hit.z)?.half==='upper';
+      ctx.effects?.onBedUsed?.(hit.x, upper?hit.y-1:hit.y, hit.z);
       return;
     }
     if (hit.block === BlockId.OakSign) {
@@ -537,6 +538,7 @@ function farmingWaterNearby(world: VoxelWorld, x: number, y: number, z: number):
 
 export function decorPlacement(kind:string,yaw:number,hit?:VoxelHit):import('../blocks').BlockRenderState {
   const facing=chestFacingFromYaw(yaw);
+  if(kind==='tool_rack' && hit)return {facing:horizontalFacingFromXZ(hit.normal.x,hit.normal.z),attachment:'wall'};
   if(!hit)return {facing};
   const {normal,point}=hit;
   if(kind==='vertical'){
@@ -618,9 +620,24 @@ export function placeBlockAt(
   if (entry && !isBed(blockId)) {
     const state:import('../blocks').BlockRenderState = decorPlacement(entry.kind,ctx.yaw,hit);
     if(entry.kind==='flower' && ![BlockId.Dirt,BlockId.GrassBlock].includes(ctx.world.getBlock(x,y-1,z,false)))return {ok:false,reason:'no-anchor'};
+    if(blockId===BlockId.ToolRack && (!hit || attachmentNormal.y!==0 ||
+      !canAttachToFace(ctx.world,x-attachmentNormal.x,y,z-attachmentNormal.z,attachmentNormal)))return {ok:false,reason:'no-anchor'};
     if(entry.floor && !canAttachToFace(ctx.world,x,y-1,z,UP_FACE)) return {ok:false,reason:'no-anchor'};
     if(placed.solid && playerHitsBoxes(ctx,x,y,z,decorBoxes(blockId,state,ctx.world,x,y,z))) return {ok:false,reason:'collision'};
     if(ctx.allowPlace && !ctx.allowPlace(x,y,z,blockId)) return {ok:false,reason:'cancelled'};
+    if(entry.tall){
+      if(!isValidWorldY(y+1)||ctx.world.getBlock(x,y+1,z)!==BlockId.Air||ctx.intersectsBlock(x,y+1,z))return {ok:false,reason:'occupied'};
+      if(ctx.allowPlace && !ctx.allowPlace(x,y+1,z,blockId))return {ok:false,reason:'cancelled'};
+      const result=ctx.world.applyBlockBatch([{x,y,z,block:blockId},{x,y:y+1,z,block:blockId}],{deferLighting:true});
+      if(result.applied!==2)return {ok:false,reason:'rejected'};
+      ctx.world.setBlockState(x,y,z,{...state,half:'lower'});
+      ctx.world.setBlockState(x,y+1,z,{...state,half:'upper'});
+      if(ctx.gamemode==='survival')consumeHeld(ctx,1);
+      ctx.effects?.playBlock?.('place',blockId,x,y,z);
+      ctx.effects?.onPlaced?.(x,y,z,blockId);
+      ctx.effects?.swing?.();
+      return {ok:true};
+    }
     if(!commitBlock(ctx,x,y,z,blockId,existing)) return {ok:false,reason:'rejected'};
     ctx.world.setBlockState(x,y,z,state);
     return {ok:true};
@@ -942,6 +959,14 @@ export function toggleDoorState(world: VoxelWorld, x: number, y: number, z: numb
     world.setBlockState(x, upperY, z, { ...next, half: 'upper' });
   }
   return opening;
+}
+
+export function clearTallDecor(world:VoxelWorld,x:number,y:number,z:number){
+  const block=world.getBlock(x,y,z,false);
+  const otherY=y+(world.getBlockState(x,y,z)?.half==='upper'?-1:1);
+  const changes=[{x,y,z,block:BlockId.Air}];
+  if(world.getBlock(x,otherY,z,false)===block)changes.push({x,y:otherY,z,block:BlockId.Air});
+  world.applyBlockBatch(changes,{deferLighting:true});
 }
 
 export function clearDoorBlocks(world: VoxelWorld, x: number, y: number, z: number): { lowerY: number; upperY: number } {

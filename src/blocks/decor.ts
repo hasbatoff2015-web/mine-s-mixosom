@@ -21,6 +21,7 @@ export interface Decor {
   seat?: boolean;
   interactive?: boolean;
   display?:boolean;
+  tall?:boolean;
   light?:number;
   toggle?:BlockId;
   drop?:string;
@@ -39,7 +40,7 @@ woods.forEach((wood,i) => {
   add(403+i, wood+'_bench', title('Скамейка'), texture, {kind:'bench', seat:true, floor:true});
   add(406+i, wood+'_table', title('Обеденный стол'), texture, {kind:'table', floor:true});
 });
-add(409,'throne','Королевский трон','spruce_planks',{seat:true, floor:true});
+add(409,'throne','Королевский трон','spruce_planks',{seat:true, floor:true,tall:true});
 colors.forEach((color,i) => {
   add(410+i,color+'_sofa','Диван · '+shades[i],color+'_wool',
     {kind:'sofa',sound:'wool',seat:true,floor:true});
@@ -93,6 +94,9 @@ BLOCK_FAMILIES.forEach((family,i)=>{
   add(500+i,family.key+'_vertical_slab','Вертикальная плита · '+materials[i],family.sourceItem,{...props,kind:'vertical',full:family.sourceBlockId});
   add(510+i,family.key+'_column','Колонна · '+materials[i],family.sourceItem,{...props,kind:'column'});
 });
+add(BlockId.Barrel,'barrel','Бочка','spruce_planks',{interactive:true});
+add(BlockId.ArmorStand,'armor_stand','Стойка для брони','oak_planks',{interactive:true,display:true,floor:true,tall:true});
+add(BlockId.ToolRack,'tool_rack','Настенное крепление','spruce_planks',{interactive:true,display:true});
 const byId = new Map(decor.map(entry => [entry.id, entry]));
 export function decorOf(id:number) { return id < 400 ? undefined : byId.get(id); }
 export function interactiveDecor(id:number) {

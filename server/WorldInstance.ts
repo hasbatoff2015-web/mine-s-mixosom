@@ -1,3 +1,4 @@
+import {decorOf} from '../src/blocks/decor';
 import { encodeBlockRow } from '../shared/blockFrame';
 import { sceneEncoder } from '../shared/sceneFrame';
 import { ColumnBudget, nearColumns } from './chunkInterest';
@@ -9290,7 +9291,7 @@ export class WorldInstance {
       const cell = identityCell(key);
       if (!cell) continue;
       const block = knownBlock(cell.x, cell.y, cell.z);
-      if (block === 'unknown' || !isSharedWorldChestBlock(block)) continue;
+      if (block === 'unknown' || (!isSharedWorldChestBlock(block)&&!decorOf(block)?.display)) continue;
       chests.push({ ...cell, slots: chest.slots });
     }
     const furnaces = [];

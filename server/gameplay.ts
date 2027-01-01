@@ -1,3 +1,5 @@
+import {decorOf} from '../src/blocks/decor';
+import {clearTallDecor} from '../src/gameplay/useInteraction';
 import { isBed } from '../src/blocks/decor';
 import { entityInterest } from './entityInterest';
 import type { CommittedCraft } from '../src/crafting/types';
@@ -352,6 +354,7 @@ export class ServerGameplay {
     world.deferredLighting = false;
     world.onCommittedBlocks = (changes) => {
       for (const change of changes) {
+        if(change.previous===BlockId.Barrel)this.closeContainerViewers('chest',change.x,change.y,change.z);
         this.onBlockReplaced?.(change.x, change.y, change.z);
         this.noteBlockDelta(change.x, change.y, change.z, change.block);
         if (isFluidBlock(change.block) || isFluidBlock(change.previous)) {
@@ -1036,6 +1039,7 @@ export class ServerGameplay {
         return { ok: false, reason: 'rejected' };
       }
     } else if (block === BlockId.OakDoor) this.removeDoor(x, y, z);
+    else if(decorOf(block)?.tall)clearTallDecor(this.world,x,y,z);
     else if (isBed(block)) clearBedBlocks(this.world, x, y, z);
     else if (!this.world.setBlock(x, y, z, BlockId.Air)) return { ok: false, reason: 'rejected' };
     const rewardEventId = globalThis.crypto.randomUUID();
@@ -1367,6 +1371,7 @@ export class ServerGameplay {
       mintInstanceId: () => globalThis.crypto.randomUUID(),
       allowInteract: (x, y, z, block) => {
         const relatedCells: Array<{ x: number; y: number; z: number }> = [];
+        if(decorOf(block)?.tall)relatedCells.push({x,y:y+(gameplay.world.getBlockState(x,y,z)?.half==='upper'?-1:1),z});
         if (block === BlockId.OakDoor) {
           const halves = doorHalves(gameplay.world, x, y, z);
           for (const doorY of [halves.lowerY, halves.upperY]) {

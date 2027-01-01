@@ -43,7 +43,7 @@ export function bedHeadCell(x: number, y: number, z: number, facing: HorizontalF
 export function resolveBedRest(world: VoxelWorld, x: number, y: number, z: number): BedRestState | undefined {
   const block=world.getBlock(x,y,z,false);
   if(decorOf(block)?.seat) {
-    if(blockCollisionBoxes(world,x,y+1,z).length) return undefined;
+    if(!decorOf(block)?.tall && blockCollisionBoxes(world,x,y+1,z).length) return undefined;
     return {x,y,z,seat:block,facing:world.getBlockState(x,y,z)?.facing??'south'};
   }
   if (!isBed(block)) return undefined;

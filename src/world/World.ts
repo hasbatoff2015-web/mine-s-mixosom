@@ -843,6 +843,7 @@ export class VoxelWorld {
           removedBedKeys.add(key);
         }
         removals.push({ x, y, z, block: BlockId.Air });
+        if(decorOf(block)?.tall && this.getBlockState(x,y,z)?.half==='upper')continue;
         this.detachedBlocks.push({ x, y, z, block, state: this.getBlockState(x, y, z), reason: 'support' });
       }
     }
@@ -1090,7 +1091,7 @@ export class VoxelWorld {
     chunk.set(localX, y, localZ, block);
     const clearedKey = blockKey(x, y, z);
     // Detach once at the voxel transition, including support loss and TNT.
-    if(decorOf(previous)?.display) {
+    if(decorOf(previous)?.display || previous===BlockId.Barrel) {
       const contents=this.chests.get(clearedKey);
       if(contents && this.removeChestState(x,y,z)){
         for(const stack of contents.slots) if(stack)this.onDecorDrop?.(stack,x,y,z);

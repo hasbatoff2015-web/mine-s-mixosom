@@ -1,3 +1,4 @@
+import {DecorDisplays} from './DecorDisplays';
 import {DecorEffects} from './DecorEffects';
 import { decorBoxes } from '../world/decorGeometry';
 import * as THREE from 'three';
@@ -56,6 +57,7 @@ export class WorldRenderer {
   readonly selection: THREE.LineSegments;
   readonly breaking: BlockBreakingOverlay;
   readonly remoteBreaking: RemoteBreakingOverlays;
+  readonly displays:DecorDisplays;
   readonly effects=new DecorEffects();
   readonly chests = new ChestRenderer();
   readonly signs: SignRenderer;
@@ -94,6 +96,7 @@ export class WorldRenderer {
     this.paintings = new PaintingRenderer(world, (key) => this.chunks.has(key));
     this.announcements = new AnnouncementBoardRenderer(world, (key) => this.chunks.has(key));
     this.banners = new ClanBannerRenderer();
+    this.displays=new DecorDisplays(atlas);
     this.mesher = new ChunkMesher(atlas, resolveState);
     this.opaqueMaterial = createWorldChunkMaterial(atlas);
     this.cutoutMaterial = createWorldChunkMaterial(atlas, {
@@ -569,6 +572,7 @@ export class WorldRenderer {
     this.glassMaterial.dispose();
     this.portalMaterial.dispose();
     this.waterMaterial.dispose();
+    this.displays.dispose();
     this.effects.dispose();
     this.chests.dispose();
     this.signs.dispose();
@@ -606,6 +610,7 @@ export class WorldRenderer {
     this.attachLayer(group, meshed.water, this.waterMaterial, 3);
     this.attachLayer(group, meshed.fire, SharedFireTexture.instance().material, 4);
     this.attachLayer(group, meshed.portal, this.portalMaterial, 4);
+    this.displays.attach(group,meshed.displays);
     this.effects.set(group,meshed.effects);
     group.userData.faces = meshed.faces;
     group.userData.chests = meshed.chests;
@@ -637,6 +642,7 @@ export class WorldRenderer {
   }
 
   private disposeObject3D(root: THREE.Object3D): void {
+    if(root instanceof THREE.Group)this.displays.remove(root);
     if(root instanceof THREE.Group)this.effects.remove(root);
     root.traverse((child) => {
       if (child instanceof THREE.Mesh) child.geometry.dispose();

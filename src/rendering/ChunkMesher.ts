@@ -1,3 +1,4 @@
+import type {DisplayCell} from './DecorDisplays';
 import {bedSheetKey} from './TextureAtlas';
 import { decorOf } from '../blocks/decor';
 import type { EffectCell } from './DecorEffects';
@@ -272,6 +273,7 @@ export interface MeshedChunk {
   fire: THREE.BufferGeometry;
   portal: THREE.BufferGeometry;
   faces: number;
+  displays:DisplayCell[];
   effects:EffectCell[];
   chests: Array<{ x: number; y: number; z: number }>;
 }
@@ -356,6 +358,7 @@ export class ChunkMesher {
     this.bindCommittedLight(chunk, world);
     try {
     let faces = 0;
+    const displays:DisplayCell[]=[];
     const effects:EffectCell[]=[];
     const chests: Array<{ x: number; y: number; z: number }> = [];
     const occupiedMaxY = Math.min(
@@ -398,7 +401,9 @@ export class ChunkMesher {
           }
           if(definition.renderShape==='decor'){
             const entry=decorOf(block);
-            if(entry && (entry.light || (block===BlockId.Chimney && above!==block))) effects.push({x:worldX,y,z:worldZ,kind:entry.kind,facing:state?.facing??'south'});
+            if((block===BlockId.ToolRack||block===BlockId.ArmorStand)&&state?.display?.some(Boolean))
+              displays.push({x:worldX,y,z:worldZ,block,items:state.display,facing:state.facing??'south'});
+            if(entry && (entry.light || (block===BlockId.Chimney && blocks[blockIndex+layerSize]!==block))) effects.push({x:worldX,y,z:worldZ,kind:entry.kind,facing:state?.facing??'south'});
           }
           if (!meshAsCube) {
             faces += this.addSpecial(target, definition, state, world, worldX, y, worldZ);
@@ -437,6 +442,7 @@ export class ChunkMesher {
       fire: this.toGeometry(layers.fire),
       portal: this.toGeometry(layers.portal),
       faces,
+      displays,
       effects,
       chests,
     };

@@ -65,7 +65,7 @@ export function vegetationSubstrates(block: BlockId): ReadonlySet<BlockId> | und
 }
 
 export function needsBlockSupport(block: BlockId): boolean {
-  return decorOf(block)?.floor === true || SUPPORT_RULES[getBlockDefinition(block).renderShape] !== undefined
+  return block===BlockId.ToolRack || decorOf(block)?.floor === true || SUPPORT_RULES[getBlockDefinition(block).renderShape] !== undefined
     || block === BlockId.SugarCane
     || isBed(block)
     || isVegetationBlock(block)
@@ -92,6 +92,10 @@ export function canSupportHanger(
 }
 
 export function supportCellForBlock(block: BlockId, state: BlockRenderState | undefined, x: number, y: number, z: number) {
+  if(block===BlockId.ToolRack){
+    const normal=attachmentNormal('wall',state?.facing??'south');
+    return {x:x-normal.x,y,z:z-normal.z,normal};
+  }
   if (decorOf(block)?.floor || block === BlockId.SugarCane) return { x, y: y - 1, z, normal: UP };
   if (isBed(block)) return { x, y: y - 1, z, normal: UP };
   if (isVegetationBlock(block)) return { x, y: y - 1, z, normal: UP };
@@ -110,6 +114,11 @@ export function supportCellForBlock(block: BlockId, state: BlockRenderState | un
 export function isBlockStillSupported(world: BlockNeighborView, x: number, y: number, z: number): boolean {
   const block = world.getBlock(x, y, z, false);
   if (block === BlockId.SugarCane) return canSugarCaneStandAt(world, x, y, z);
+  if(decorOf(block)?.tall){
+    const upper=world.getBlockState?.(x,y,z)?.half==='upper';
+    if(world.getBlock(x,upper?y-1:y+1,z,false)!==block)return false;
+    if(upper)return true;
+  }
   if (isBed(block)) {
     const state = world.getBlockState?.(x, y, z);
     if (!canAttachToFace(world, x, y - 1, z, UP)) return false;

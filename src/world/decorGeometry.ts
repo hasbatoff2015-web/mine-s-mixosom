@@ -30,6 +30,29 @@ export function decorBoxes(id:number, state?:BlockRenderState, world?:BlockNeigh
   }
   const oak='oak_planks', dark='spruce_planks', gold='gold_block', iron='iron_block';
   switch(kind) {
+    case 'barrel':
+      box(1,0,1,15,15.9,15);
+      for(const h of [2,12])box(.5,h,.5,15.5,h+2,15.5,iron);
+      box(2,16-0.1,2,14,16,14,oak);
+      box(7,7,15,9,9,16,oak);
+      break;
+    case 'tool_rack':
+      box(1,3,0,15,13,1.5);
+      for(const i of [2,12]){
+        box(i,4,1.5,i+2,6,5,iron);box(i,6,4,i+2,8,5,iron);
+      }
+      break;
+    case 'armor_stand':
+      if(state?.half==='upper'){
+        box(6,0,6,10,9,10);
+        box(2,4,6,14,6,10);box(5,9,5,11,11,11,dark);
+        for(const i of [2,12])box(i,0,7,i+2,4,9);
+      }else{
+        box(1,0,2,15,2,14,'stone_bricks');box(3,2,4,13,3,12,dark);
+        for(const i of [5,9])box(i,3,7,i+2,13,9);
+        box(4,12,6,12,14,10);box(6,14,6,10,16,10);
+      }
+      break;
     case 'glass_pane':
     case 'iron_bars': {
       const connected=(i:number,j:number)=>{
@@ -197,6 +220,13 @@ export function decorBoxes(id:number, state?:BlockRenderState, world?:BlockNeigh
       break;
     }
     case 'throne':
+      if(state?.half==='upper'){
+        box(2,0,1,14,7,3); box(3,0,3,13,6,4,'red_wool');
+        box(3,6,1,13,8,4,gold);
+        for(const i of [1,13])box(i,0,1,i+2,9,4,gold);
+        box(6,8,1,10,10,4,gold);box(7,9,2,9,12,4,'diamond_block');
+        break;
+      }
       box(1,0,1,15,2,15); box(2,2,2,14,5,14);
       box(1,5,1,15,6,15,gold); box(3,6,4,13,8,14,'red_wool');
       box(2,6,1,14,15,3); box(3,8,3,13,15,4,'red_wool');
@@ -206,6 +236,11 @@ export function decorBoxes(id:number, state?:BlockRenderState, world?:BlockNeigh
         box(i,10,4,i+2,11,15,gold);
       }
       break;
+  }
+  if(entry.tall && !world && !state?.half){
+    const lower=decorBoxes(id,{half:'lower'});
+    const upper=decorBoxes(id,{half:'upper'}).map(b=>({...b,minY:b.minY+1,maxY:b.maxY+1}));
+    return [...lower,...upper].map(b=>({...b,minX:b.minX*.5+.25,maxX:b.maxX*.5+.25,minY:b.minY*.5,maxY:b.maxY*.5,minZ:b.minZ*.5+.25,maxZ:b.maxZ*.5+.25}));
   }
   return boxes;
 }

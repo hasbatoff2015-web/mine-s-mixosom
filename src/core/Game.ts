@@ -1,3 +1,5 @@
+import {decorOf} from '../blocks/decor';
+import {clearTallDecor} from '../gameplay/useInteraction';
 import { isBed } from '../blocks/decor';
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
 import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, spatialPlayerFeedbackAllowed, type CombatFeedbackDecision } from '../net/combatFeedback';
@@ -2178,7 +2180,7 @@ export class Game {
     const detached = kind === 'invsee' || kind === 'invsee-op' || (kind === 'portal-chest' && window.x === undefined);
     const worldBlock = session.world.getBlock(x, y, z);
     const block = kind === 'chest'
-      ? (worldBlock === BlockId.EventChest ? BlockId.EventChest : BlockId.Chest)
+      ? (worldBlock===BlockId.Barrel?worldBlock:worldBlock === BlockId.EventChest ? BlockId.EventChest : BlockId.Chest)
       : kind === 'portal-chest' ? BlockId.PortalChest
         : kind === 'furnace' ? BlockId.Furnace
           : kind === 'enchanting-table' ? BlockId.EnchantingTable
@@ -5373,6 +5375,7 @@ export class Game {
       ...(kind === 'portal-chest' ? { chest: session.portalChest } : {}),
       ...(kind === 'invsee' || kind === 'invsee-op' ? { chest: session.viewedInventory } : {}),
       ...(kind === 'furnace' ? { furnace: session.world.getFurnace(hit.x, hit.y, hit.z) } : {}),
+      ...(hit.block===BlockId.Barrel?{containerTitle:'Бочка'}:{}),
       ...(hit.block === BlockId.EventChest ? { containerTitle: CONTAINER_STRINGS.eventChest } : {}),
       onClose: () => {
         this.closeInventoryAndResumeLook();
@@ -6955,6 +6958,7 @@ export class Game {
     const item = toolStack ? tryGetItemDefinition(toolStack.itemId) : undefined;
     const harvestable = canHarvestBlock(definition, miningToolFromItemId(toolStack?.itemId));
     if (hit.block === BlockId.OakDoor) this.removeDoor(hit.x, hit.y, hit.z);
+    else if(decorOf(hit.block)?.tall)clearTallDecor(session.world,hit.x,hit.y,hit.z);
     else if (isBed(hit.block)) clearBedBlocks(session.world, hit.x, hit.y, hit.z);
     else {
       session.world.applyBlockBatch([{ x: hit.x, y: hit.y, z: hit.z, block: BlockId.Air }], {
