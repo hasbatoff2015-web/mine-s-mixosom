@@ -1,6 +1,6 @@
 # AutoClicker DEV interval trace audit fix · 2027-01-02
 
-Ветка `feature/autoclicker-auto-enforcement`. PR `#175`. Исходный HEAD: `72a0407fe8ce95e515e342fbf517faa32ba3cdac`. HEAD после правки: `d88cae396c7ffad643dd5b6100017a546f8fc908`. База `main`: `ffbf0c9bf8906b11c8b79ca87b012d54f484db14`.
+Ветка `feature/autoclicker-auto-enforcement`. PR `#175`. Исходный HEAD: `72a0407fe8ce95e515e342fbf517faa32ba3cdac`. Функциональный commit: `d88cae396c7ffad643dd5b6100017a546f8fc908`. База `main`: `ffbf0c9bf8906b11c8b79ca87b012d54f484db14`.
 
 ## Goal
 
