@@ -362,17 +362,18 @@ export class PlayerVisual {
         emote: null,
       }
       : { ...state, swordBlocking: blocking });
+    const seated = resting && state.bedRest?.seat !== undefined;
     this.applyPose(resting ? {
       ...pose, bodyYaw: 0, headYaw: 0, headPitch: 0, bodyPitch: 0, bodyYOffset: 0, bodyZOffset: 0,
-      rightArmX: 0, rightArmY: 0, rightArmZ: 0, leftArmX: 0, leftArmY: 0, leftArmZ: 0,
-      rightLegX: 0, leftLegX: 0, rightLegZ: 0, leftLegZ: 0, swingProgress: 0, blockingProgress: 0,
+      rightArmX: seated ? .48 : 0, rightArmY: 0, rightArmZ: 0, leftArmX: seated ? .48 : 0, leftArmY: 0, leftArmZ: 0,
+      rightLegX: seated ? 1.48 : 0, leftLegX: seated ? 1.48 : 0, rightLegZ: seated ? .1 : 0, leftLegZ: seated ? -.1 : 0, swingProgress: 0, blockingProgress: 0,
     } : pose);
     const restYaw = state.bedRest?.facing === 'east' ? -Math.PI / 2
       : state.bedRest?.facing === 'south' ? Math.PI
         : state.bedRest?.facing === 'west' ? Math.PI / 2 : 0;
     // +X puts the model's front (-Z) upward; adding PI preserves head direction.
-    this.restPoseRoot.rotation.set(resting ? Math.PI / 2 : 0, resting ? restYaw + Math.PI : 0, 0, 'YXZ');
-    this.restPoseRoot.position.set(0, resting ? BED_REST_VISUAL_Y_OFFSET : 0, 0);
+    this.restPoseRoot.rotation.set(resting && !seated ? Math.PI / 2 : 0, seated ? restYaw : resting ? restYaw + Math.PI : 0, 0, 'YXZ');
+    this.restPoseRoot.position.set(0, seated ? -.06 : resting ? BED_REST_VISUAL_Y_OFFSET : 0, 0);
     this.syncFireOverlay(state.onFire === true);
     if (dying) {
       const progress = Math.min(1, Math.max(0, state.deathProgress ?? 0));

@@ -1,3 +1,4 @@
+import {decorTarget} from '../blocks/decorGeometry';
 import * as THREE from 'three';
 import { BlockId, getBlockDefinition } from '../blocks';
 import type { BlockDefinition, BlockRenderState, HorizontalFacing, StairShape } from '../blocks';
@@ -9,6 +10,7 @@ import {
   type BlockNeighborView,
 } from '../world/blockGeometry';
 import {
+  selectionBoxesFromLocal,
   selectionBoxesForBlock,
   type OrientedSelectionBox,
 } from './specialBlockGeometry';
@@ -251,12 +253,15 @@ export class BlockBreakingOverlay {
     const fence = definition.renderShape === 'fence'
       ? fenceConnections(this.world, hit.x, hit.y, hit.z)
       : undefined;
-    const key = breakingOverlayShapeKey(definition, state, stairShape, fence);
+    const shape = definition.renderShape === 'decor'
+      ? decorTarget(hit.block, state, this.world, hit.x, hit.y, hit.z) : undefined;
+    const boxes = shape?.boxes;
+    const key = shape?.key ?? breakingOverlayShapeKey(definition, state, stairShape, fence);
     if (key !== this.shapeKey) {
       if (this.shapeKey === '') this.mesh.geometry.dispose();
       let geometry = this.geometries.get(key);
       if (!geometry) {
-        geometry = createBreakingOverlayGeometry(breakingOverlayBoxes(definition, state, stairShape, fence));
+        geometry = createBreakingOverlayGeometry(boxes?selectionBoxesFromLocal(0,0,0,boxes):breakingOverlayBoxes(definition, state, stairShape, fence));
         this.geometries.set(key, geometry);
       }
       this.mesh.geometry = geometry;

@@ -309,7 +309,7 @@ describe('vegetation support integrity', () => {
     world.processSupportIntegrity();
     expect(world.getBlock(10, 41, 8)).toBe(BlockId.Air);
     const drops = drainDetached(world);
-    expect(drops.count).toBe(0);
+    expect(drops.entities.map(drop=>drop.stack.itemId).sort()).toEqual(['fern','poppy']);
   });
 
   it('removes dead bush when sand disappears and leaves unrelated plants', () => {

@@ -1,3 +1,4 @@
+import { decorBoxes } from '../blocks/decorGeometry';
 /**
  * Rendering wrappers over simulation block geometry: Three.js matrices,
  * selection outlines, torch tilt, and lantern/chain mesh UVs.
@@ -15,7 +16,7 @@ export interface BedFaceTexture {
   readonly rotation: 0 | 90 | 180 | 270;
 }
 export interface BedVisualPart {
-  readonly texture: typeof BED_SHEET_KEY;
+  readonly texture: string;
   readonly center: readonly [number, number, number];
   readonly size: readonly [number, number, number];
   readonly faces: Partial<Record<BedFaceDirection, BedFaceTexture>>;
@@ -375,7 +376,7 @@ function boxFromSize(
   return { center: [center.x, center.y, center.z], size, matrix };
 }
 
-function selectionBoxesFromLocal(x: number, y: number, z: number, boxes: readonly LocalBox[]): OrientedSelectionBox[] {
+export function selectionBoxesFromLocal(x: number, y: number, z: number, boxes: readonly LocalBox[]): OrientedSelectionBox[] {
   return boxes.map((box) => boxFromSize(
     new THREE.Vector3(
       x + (box.minX + box.maxX) / 2,
@@ -558,7 +559,7 @@ export function chainMeshPlanes(): readonly ChainMeshPlane[] {
 }
 
 export function selectionBoxesForBlock(
-  definition: Pick<BlockDefinition, 'renderShape'>,
+  definition: Pick<BlockDefinition, 'renderShape'> & Partial<Pick<BlockDefinition,'id'>>,
   state?: BlockRenderState,
   x = 0,
   y = 0,
@@ -612,6 +613,7 @@ export function selectionBoxesForBlock(
       }]);
     case 'enchanting_table':
       return selectionBoxesFromLocal(x, y, z, [ENCHANTING_TABLE_BOX]);
+    case 'decor': return selectionBoxesFromLocal(x,y,z,decorBoxes(definition.id??0,state,world,x,y,z));
     case 'bed':
       return selectionBoxesFromLocal(x, y, z, [{
         minX: 0, minY: 0, minZ: 0, maxX: 1, maxY: 9 / 16, maxZ: 1,

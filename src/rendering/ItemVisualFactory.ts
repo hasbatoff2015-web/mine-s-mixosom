@@ -1,3 +1,5 @@
+import {bedSheetKey} from './TextureAtlas';
+import { decorBoxes } from '../blocks/decorGeometry';
 import * as THREE from 'three';
 import { setEnchantGlint } from './EnchantedGlint';
 import { getBlockDefinition, type BlockDefinition } from '../blocks';
@@ -95,7 +97,7 @@ export function specialPreviewEntityTexturePaths(): string[] {
       paths.add(chestTextureKeyForBlock(item.blockId));
     }
     if (item.kind === 'block' && getBlockDefinition(item.blockId).renderShape === 'bed') {
-      paths.add(BED_SHEET_KEY);
+      paths.add(bedSheetKey(item.id));
     }
   }
   return [...paths];
@@ -170,7 +172,7 @@ export class ItemVisualFactory {
       const mesh = block.renderShape === 'chest'
         ? new THREE.Mesh(this.specialHeldGeometry(definition.id), this.chestMaterial(chestTextureKeyForBlock(block.id)))
         : block.renderShape === 'bed'
-          ? new THREE.Mesh(this.specialHeldGeometry(definition.id), this.chestMaterial(BED_SHEET_KEY))
+          ? new THREE.Mesh(this.specialHeldGeometry(definition.id), this.chestMaterial(bedSheetKey(block.key)))
           : new THREE.Mesh(this.specialHeldGeometry(definition.id), this.blockMaterial(block));
       mesh.name = `${root.name}:special`;
       bindEntityLightReceiver(mesh);
@@ -328,6 +330,9 @@ export class ItemVisualFactory {
         geometry.userData.iconTopTexture = this.textureForFace(block, 'top');
         geometry.userData.iconSideTexture = this.textureForFace(block, 'side');
         break;
+      case 'decor':
+        geometry = this.geometryFromLocalBoxes(decorBoxes(item.blockId,{facing:'north'}), texture);
+        break;
       case 'bed':
         geometry = this.geometryFromBedParts();
         break;
@@ -343,8 +348,8 @@ export class ItemVisualFactory {
     const normals: number[] = [];
     const uvs: number[] = [];
     const indices: number[] = [];
-    const tile = this.atlas?.tile(textureKey) ?? FULL_TILE;
     for (const box of boxes) {
+      const tile = this.atlas?.tile((box as LocalBox & {texture?:string}).texture ?? textureKey) ?? FULL_TILE;
       for (const face of CUBE_FACES) {
         this.appendHeldQuad(
           positions, normals, uvs, indices,

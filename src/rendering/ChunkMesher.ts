@@ -1,3 +1,8 @@
+import type {DisplayCell} from './DecorDisplays';
+import {bedSheetKey} from './TextureAtlas';
+import { decorOf } from '../blocks/decor';
+import type { EffectCell } from './DecorEffects';
+import { decorBoxes, paneSide, type DecorBox } from '../blocks/decorGeometry';
 import * as THREE from 'three';
 import {
   BlockId,
@@ -268,6 +273,8 @@ export interface MeshedChunk {
   fire: THREE.BufferGeometry;
   portal: THREE.BufferGeometry;
   faces: number;
+  displays:DisplayCell[];
+  effects:EffectCell[];
   chests: Array<{ x: number; y: number; z: number }>;
 }
 
@@ -351,6 +358,8 @@ export class ChunkMesher {
     this.bindCommittedLight(chunk, world);
     try {
     let faces = 0;
+    const displays:DisplayCell[]=[];
+    const effects:EffectCell[]=[];
     const chests: Array<{ x: number; y: number; z: number }> = [];
     const occupiedMaxY = Math.min(
       chunk.blocks.length / (CHUNK_SIZE * CHUNK_SIZE) - 1,
@@ -390,6 +399,20 @@ export class ChunkMesher {
             chests.push({ x: worldX, y, z: worldZ });
             continue;
           }
+          if(definition.renderShape==='decor'){
+            const entry=decorOf(block);
+            if((block===BlockId.ToolRack||block===BlockId.ArmorStand)&&state?.display?.some(Boolean))
+              displays.push({x:worldX,y,z:worldZ,block,items:state.display,facing:state.facing??'south'});
+            if(entry && (entry.light || block===BlockId.Aquarium || (block===BlockId.Chimney && blocks[blockIndex+layerSize]!==block))) effects.push({x:worldX,y,z:worldZ,candles:entry.candles,kind:entry.kind,facing:state?.facing??'south'});
+          }
+          if (block === BlockId.Aquarium) {
+            for (const box of decorBoxes(block, state, world, worldX, y, worldZ)) {
+              const layer =
+                box.texture === 'block/glass' || box.texture === 'block/water' ? layers.translucent : target;
+              faces += this.addLocalCuboid(layer, box.texture, box, world, definition, worldX, y, worldZ);
+            }
+            continue;
+          }
           if (!meshAsCube) {
             faces += this.addSpecial(target, definition, state, world, worldX, y, worldZ);
             continue;
@@ -427,6 +450,8 @@ export class ChunkMesher {
       fire: this.toGeometry(layers.fire),
       portal: this.toGeometry(layers.portal),
       faces,
+      displays,
+      effects,
       chests,
     };
     const buildEnd = performance.now();
@@ -591,6 +616,13 @@ export class ChunkMesher {
       case 'chain': return this.addChain(buffers, definition, world, x, y, z);
       case 'farmland': return this.addFarmland(buffers, definition, state, world, x, y, z);
       case 'enchanting_table': return this.addEnchantingTable(buffers, definition, world, x, y, z);
+      case 'decor': {
+        let faces=0;
+        for(const box of decorBoxes(definition.id,state,world,x,y,z)) {
+          faces+=this.addLocalCuboid(buffers,box.texture,box,world,definition,x,y,z);
+        }
+        return faces;
+      }
       case 'bed': return this.addBed(buffers, definition, state, world, x, y, z);
       case 'sign': return this.addSign(buffers, definition, state, world, x, y, z);
       case 'painting': return 0;
@@ -1063,7 +1095,7 @@ export class ChunkMesher {
     const rotation = new THREE.Matrix4().makeRotationY(angle);
     let faces = 0;
     for (const piece of bedVisualParts(state?.bedPart === 'head' ? 'head' : 'foot')) {
-      faces += this.addEntitySheetPart(buffers, piece, rotation, world, definition, x, y, z);
+      faces += this.addEntitySheetPart(buffers, {...piece,texture:bedSheetKey(definition.key)}, rotation, world, definition, x, y, z);
     }
     return faces;
   }
@@ -1392,6 +1424,17 @@ export class ChunkMesher {
   ): number {
     let faces = 0;
     for (const face of FACES) {
+      if (definition.id === BlockId.GlassPane) {
+        const [i, j, k] = face.normal;
+        if (((box as DecorBox).hiddenSides ?? 0) & paneSide(i, k)) continue;
+        if (
+          (i && (i > 0 ? box.maxX : 1 - box.minX) === 1) ||
+          (j && (j > 0 ? box.maxY : 1 - box.minY) === 1) ||
+          (k && (k > 0 ? box.maxZ : 1 - box.minZ) === 1)
+        ) {
+          if (world.getBlock(x + i, y + j, z + k, false) === definition.id) continue;
+        }
+      }
       const draw = this.faceBoxBesideEnchantingTable(box, face, world, x, y, z);
       if (!draw) continue;
       const corners = face.corners.map((corner) => [

@@ -1,3 +1,5 @@
+import { decorOf, isBed } from '../src/blocks/decor';
+import {clearTallDecor} from '../src/gameplay/useInteraction';
 import { entityInterest } from './entityInterest';
 import type { CommittedCraft } from '../src/crafting/types';
 import { deliverHarvestStacks } from '../src/enchanting/harvest';
@@ -351,6 +353,7 @@ export class ServerGameplay {
     world.deferredLighting = false;
     world.onCommittedBlocks = (changes) => {
       for (const change of changes) {
+        if(change.previous===BlockId.Barrel)this.closeContainerViewers('chest',change.x,change.y,change.z);
         this.onBlockReplaced?.(change.x, change.y, change.z);
         this.noteBlockDelta(change.x, change.y, change.z, change.block);
         if (isFluidBlock(change.block) || isFluidBlock(change.previous)) {
@@ -365,6 +368,7 @@ export class ServerGameplay {
       this.noteBlockDelta(change.x, change.y, change.z, change.block);
     };
     const host = this.host;
+    world.onDecorDrop=(stack,x,y,z)=>this.spawnDroppedStack(stack,new Vec3(x+.5,y+.35,z+.5));
     this.drops = new DroppedItemManager(host, world);
     this.falling = new FallingBlockManager(host, world);
     this.mobs = new MobManager(host, world, {
@@ -1034,7 +1038,8 @@ export class ServerGameplay {
         return { ok: false, reason: 'rejected' };
       }
     } else if (block === BlockId.OakDoor) this.removeDoor(x, y, z);
-    else if (block === BlockId.WhiteBed) clearBedBlocks(this.world, x, y, z);
+    else if(decorOf(block)?.tall)clearTallDecor(this.world,x,y,z);
+    else if (isBed(block)) clearBedBlocks(this.world, x, y, z);
     else if (!this.world.setBlock(x, y, z, BlockId.Air)) return { ok: false, reason: 'rejected' };
     const rewardEventId = globalThis.crypto.randomUUID();
     this.events.emit('blockBroken', {
@@ -1044,7 +1049,7 @@ export class ServerGameplay {
       dimension: this.dimension,
       rewardEventId,
     });
-    if (player.gamemode === 'survival' && harvestable) {
+    if ((player.gamemode === 'survival'||decorOf(block)?.kind==='trophy') && harvestable) {
       const stacks: ItemStack[] = [];
       const paintingItemId = collectiblePaintingDropItemId(block, blockState);
       if (paintingItemId) {
@@ -1348,6 +1353,7 @@ export class ServerGameplay {
       ...(hit ? { hit } : {}),
       eyePosition: () => player.controller.eyePosition(gameplay.tmpEye).clone(),
       viewDirection: () => player.controller.viewDirection(gameplay.tmpDir).clone(),
+      sneaking:player.controller.sneaking,
       get yaw() { return player.controller.yaw; },
       get position() { return player.controller.position; },
       intersectsBlock: (x, y, z) => player.controller.intersectsBlock(x, y, z),
@@ -1364,12 +1370,13 @@ export class ServerGameplay {
       mintInstanceId: () => globalThis.crypto.randomUUID(),
       allowInteract: (x, y, z, block) => {
         const relatedCells: Array<{ x: number; y: number; z: number }> = [];
+        if(decorOf(block)?.tall)relatedCells.push({x,y:y+(gameplay.world.getBlockState(x,y,z)?.half==='upper'?-1:1),z});
         if (block === BlockId.OakDoor) {
           const halves = doorHalves(gameplay.world, x, y, z);
           for (const doorY of [halves.lowerY, halves.upperY]) {
             if (doorY !== y) relatedCells.push({ x, y: doorY, z });
           }
-        } else if (block === BlockId.WhiteBed) {
+        } else if (isBed(block)) {
           const state = gameplay.world.getBlockState(x, y, z);
           if (state && isMatchingBedHalf(gameplay.world, x, y, z, state)) {
             const other = bedOtherCell(x, y, z, state);
@@ -1408,7 +1415,7 @@ export class ServerGameplay {
       effects: {
         swing: () => player.presentSwing?.(),
         onBedUsed: (x, y, z) => {
-          if (player.dimension === 'nether') {
+          if (player.dimension === 'nether' && !resolveBedRest(gameplay.world,x,y,z)?.seat) {
             gameplay.pendingUseReject = 'nether-bed';
             return;
           }

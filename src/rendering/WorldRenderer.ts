@@ -1,3 +1,6 @@
+import {DecorDisplays} from './DecorDisplays';
+import {DecorEffects} from './DecorEffects';
+import { decorTarget } from '../blocks/decorGeometry';
 import * as THREE from 'three';
 import { getBlockDefinition } from '../blocks';
 import type { HorizontalFacing } from '../blocks';
@@ -14,6 +17,7 @@ import { RemoteBreakingOverlays } from './RemoteBreakingOverlays';
 import {
   createSelectionGeometry,
   resolveStairShape,
+  selectionBoxesFromLocal,
   selectionBoxesForBlock,
   selectionShapeKey,
 } from './specialBlockGeometry';
@@ -54,6 +58,8 @@ export class WorldRenderer {
   readonly selection: THREE.LineSegments;
   readonly breaking: BlockBreakingOverlay;
   readonly remoteBreaking: RemoteBreakingOverlays;
+  readonly displays:DecorDisplays;
+  readonly effects=new DecorEffects();
   readonly chests = new ChestRenderer();
   readonly signs: SignRenderer;
   readonly paintings: PaintingRenderer;
@@ -91,6 +97,7 @@ export class WorldRenderer {
     this.paintings = new PaintingRenderer(world, (key) => this.chunks.has(key));
     this.announcements = new AnnouncementBoardRenderer(world, (key) => this.chunks.has(key));
     this.banners = new ClanBannerRenderer();
+    this.displays=new DecorDisplays(atlas);
     this.mesher = new ChunkMesher(atlas, resolveState);
     this.opaqueMaterial = createWorldChunkMaterial(atlas);
     this.cutoutMaterial = createWorldChunkMaterial(atlas, {
@@ -139,6 +146,7 @@ export class WorldRenderer {
     this.group.add(this.remoteBreaking.group);
     this.group.add(this.breaking.group);
     this.group.add(this.selection);
+    this.group.add(this.effects.mesh);
     this.group.add(this.chests.group);
     this.group.add(this.signs.group);
     this.group.add(this.paintings.group);
@@ -470,12 +478,15 @@ export class WorldRenderer {
     const stairShape = definition.renderShape === 'stairs'
       ? resolveStairShape(this.world, hit.x, hit.y, hit.z, state)
       : '';
-    const key = selectionShapeKey(definition, state, stairShape);
+    const shape = definition.renderShape === 'decor'
+      ? decorTarget(hit.block, state, this.world, hit.x, hit.y, hit.z) : undefined;
+    const boxes = shape?.boxes;
+    const key = shape?.key ?? selectionShapeKey(definition, state, stairShape);
     if (key !== this.selectionKey) {
       let geometry = this.selectionGeometries.get(key);
       if (!geometry) {
         geometry = createSelectionGeometry(
-          selectionBoxesForBlock(definition, state, 0, 0, 0, undefined, stairShape || 'straight'),
+          boxes?selectionBoxesFromLocal(0,0,0,boxes):selectionBoxesForBlock(definition, state, 0, 0, 0, undefined, stairShape || 'straight'),
         );
         this.selectionGeometries.set(key, geometry);
       }
@@ -560,6 +571,8 @@ export class WorldRenderer {
     this.glassMaterial.dispose();
     this.portalMaterial.dispose();
     this.waterMaterial.dispose();
+    this.displays.dispose();
+    this.effects.dispose();
     this.chests.dispose();
     this.signs.dispose();
     this.paintings.dispose();
@@ -596,6 +609,8 @@ export class WorldRenderer {
     this.attachLayer(group, meshed.water, this.waterMaterial, 3);
     this.attachLayer(group, meshed.fire, SharedFireTexture.instance().material, 4);
     this.attachLayer(group, meshed.portal, this.portalMaterial, 4);
+    this.displays.attach(group,meshed.displays);
+    this.effects.set(group,meshed.effects);
     group.userData.faces = meshed.faces;
     group.userData.chests = meshed.chests;
     const existing = visual.sections.get(section);
@@ -626,6 +641,8 @@ export class WorldRenderer {
   }
 
   private disposeObject3D(root: THREE.Object3D): void {
+    if(root instanceof THREE.Group)this.displays.remove(root);
+    if(root instanceof THREE.Group)this.effects.remove(root);
     root.traverse((child) => {
       if (child instanceof THREE.Mesh) child.geometry.dispose();
     });

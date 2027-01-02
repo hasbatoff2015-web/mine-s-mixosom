@@ -30,6 +30,7 @@ export type BlockRenderShape =
   | 'chain'
   | 'farmland'
   | 'enchanting_table'
+  | 'decor'
   | 'bed'
   | 'sign'
   | 'painting'
@@ -83,6 +84,7 @@ export interface BlockRenderState {
   readonly hydrated?: boolean;
   readonly age?: number;
   /** Decorative two-cell bed geometry; text and spawn state never live here. */
+  readonly display?:readonly string[];
   readonly bedPart?: 'foot' | 'head';
   readonly signRotation?: number;
   /**
@@ -361,4 +363,12 @@ export enum BlockId {
   /** Operator wall for server announcements. Occupancy only; the image is not a block texture. */
   AnnouncementBoard = 188,
   EnchantingTable = 189,
+  LanternOff = 438,
+  GlassPane = 490,
+  IronBars = 491,
+  Chimney = 492,
+  Barrel = 520,
+  ArmorStand = 521,
+  ToolRack = 522,
+  Aquarium = 525,
 }

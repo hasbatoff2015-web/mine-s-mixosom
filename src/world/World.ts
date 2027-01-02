@@ -1,3 +1,4 @@
+import { decorOf, isBed } from '../blocks/decor';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import { isRetiredPainting, migrateLegacyStack } from '../inventory/legacyItems';
 import { BlockId, getBlockDefinition, normalizeStorableBlockId, torchBlockEmission, type BlockRenderState } from '../blocks';
@@ -340,6 +341,7 @@ export class VoxelWorld {
    * Authoritative servers subscribe here to batch/dedupe resulting voxel writes
    * (fluids, TNT, support, furnaces) without a second world representation.
    */
+  onDecorDrop?:(stack:ItemStack,x:number,y:number,z:number)=>void;
   onCommittedBlocks?: (changes: readonly {
     x: number;
     y: number;
@@ -827,7 +829,7 @@ export class VoxelWorld {
         continue;
       }
       if (!isBlockStillSupported(this, x, y, z)) {
-        if (block === BlockId.WhiteBed) {
+        if (isBed(block)) {
           const state = this.getBlockState(x, y, z);
           const other = state && isMatchingBedHalf(this, x, y, z, state)
             ? bedOtherCell(x, y, z, state)
@@ -840,6 +842,7 @@ export class VoxelWorld {
           removedBedKeys.add(key);
         }
         removals.push({ x, y, z, block: BlockId.Air });
+        if(decorOf(block)?.tall && this.getBlockState(x,y,z)?.half==='upper')continue;
         this.detachedBlocks.push({ x, y, z, block, state: this.getBlockState(x, y, z), reason: 'support' });
       }
     }
@@ -1086,6 +1089,13 @@ export class VoxelWorld {
     const previousEmission = previous === BlockId.Furnace ? this.blockEmissionAt(x, y, z) : previousDefinition.emission ?? 0;
     chunk.set(localX, y, localZ, block);
     const clearedKey = blockKey(x, y, z);
+    // Detach once at the voxel transition, including support loss and TNT.
+    if (decorOf(previous)?.display || previous === BlockId.Barrel) {
+      const contents = this.chests.get(clearedKey);
+      if (contents && this.removeChestState(x, y, z)) {
+        for (const stack of contents.slots) if (stack) this.onDecorDrop?.(stack, x, y, z);
+      }
+    }
     this.blockStates.delete(clearedKey);
     syncSaplingClock(this.saplingPlantedAt, clearedKey, undefined);
     syncEnchantmentClock(this.enchantmentPlantedAt, clearedKey, undefined);

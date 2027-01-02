@@ -1,3 +1,5 @@
+import { decorOf, isBed } from '../blocks/decor';
+import {clearTallDecor} from '../gameplay/useInteraction';
 import { MeleeClicks, type ClickPick, type MeleeClick } from '../net/meleeClicks';
 import { AttackFeedbackTracker, shouldPlayAuthoritativeHurt, spatialPlayerFeedbackAllowed, type CombatFeedbackDecision } from '../net/combatFeedback';
 import { planarLocalMotion } from '../rendering/player/locomotionPose';
@@ -2177,7 +2179,7 @@ export class Game {
     const detached = kind === 'invsee' || kind === 'invsee-op' || (kind === 'portal-chest' && window.x === undefined);
     const worldBlock = session.world.getBlock(x, y, z);
     const block = kind === 'chest'
-      ? (worldBlock === BlockId.EventChest ? BlockId.EventChest : BlockId.Chest)
+      ? (worldBlock===BlockId.Barrel?worldBlock:worldBlock === BlockId.EventChest ? BlockId.EventChest : BlockId.Chest)
       : kind === 'portal-chest' ? BlockId.PortalChest
         : kind === 'furnace' ? BlockId.Furnace
           : kind === 'enchanting-table' ? BlockId.EnchantingTable
@@ -4210,6 +4212,7 @@ export class Game {
     this.scene.add(worldRenderer.group);
     this.worldBorderRenderer?.dispose();
     this.worldBorderRenderer = new WorldBorderRenderer(this.scene);
+    world.onDecorDrop=(stack,x,y,z)=>drops.spawn(stack,{x:x+.5,y:y+.35,z:z+.5},{questCredit:false});
     const drops = new DroppedItemManager(entityHost, world, {
       onPickup: (stack) => {
         const remainder = inventory.add(stack as ItemStack);
@@ -5371,6 +5374,7 @@ export class Game {
       ...(kind === 'portal-chest' ? { chest: session.portalChest } : {}),
       ...(kind === 'invsee' || kind === 'invsee-op' ? { chest: session.viewedInventory } : {}),
       ...(kind === 'furnace' ? { furnace: session.world.getFurnace(hit.x, hit.y, hit.z) } : {}),
+      ...(hit.block===BlockId.Barrel?{containerTitle:'Бочка'}:{}),
       ...(hit.block === BlockId.EventChest ? { containerTitle: CONTAINER_STRINGS.eventChest } : {}),
       onClose: () => {
         this.closeInventoryAndResumeLook();
@@ -5874,6 +5878,7 @@ export class Game {
         eye.z,
         this.settings.renderDistance,
       );
+      this.session.worldRenderer.effects.update(this.session.world,eye);
       this.session.worldRenderer.updateChests(rawElapsed);
       const inspectClock = performance.now();
       if (
@@ -6213,8 +6218,9 @@ export class Game {
       },
       tickPlayers: () => {
         let exitedRest = false;
+        if (session.restingBed?.seat && session.survival.dead) session.restingBed=undefined;
         if (session.restingBed && (!isBedRestValid(session.world, session.restingBed)
-          || (gameplayAllowed && movementBefore.jump))) {
+          || (gameplayAllowed && (movementBefore.jump || (session.restingBed.seat && movementBefore.sneak))))) {
           const rest = session.restingBed;
           session.restingBed = undefined;
           session.player.teleport(bedExitPosition(session.world, rest));
@@ -6952,7 +6958,8 @@ export class Game {
     const item = toolStack ? tryGetItemDefinition(toolStack.itemId) : undefined;
     const harvestable = canHarvestBlock(definition, miningToolFromItemId(toolStack?.itemId));
     if (hit.block === BlockId.OakDoor) this.removeDoor(hit.x, hit.y, hit.z);
-    else if (hit.block === BlockId.WhiteBed) clearBedBlocks(session.world, hit.x, hit.y, hit.z);
+    else if(decorOf(hit.block)?.tall)clearTallDecor(session.world,hit.x,hit.y,hit.z);
+    else if (isBed(hit.block)) clearBedBlocks(session.world, hit.x, hit.y, hit.z);
     else {
       session.world.applyBlockBatch([{ x: hit.x, y: hit.y, z: hit.z, block: BlockId.Air }], {
         deferLighting: true,
@@ -6965,7 +6972,7 @@ export class Game {
     this.playBlockSound('break', hit.block, hit.x, hit.y, hit.z);
     this.firstPerson?.swing();
 
-    if (session.summary.mode === 'survival') {
+    if (session.summary.mode === 'survival'||decorOf(hit.block)?.kind==='trophy') {
       const origin = new THREE.Vector3(hit.x + 0.5, hit.y + 0.3, hit.z + 0.5);
       const stacks: ItemStack[] = [];
       const paintingDrop = collectiblePaintingDroppedStack(hit.block, blockState);
@@ -7227,6 +7234,7 @@ export class Game {
         }
         return session.player.viewDirection();
       },
+      sneaking:session.player.sneaking,
       get yaw() { return game.input?.yaw ?? session.player.yaw; },
       get position() { return session.player.position; },
       intersectsBlock: (x, y, z) => session.player.intersectsBlock(x, y, z),

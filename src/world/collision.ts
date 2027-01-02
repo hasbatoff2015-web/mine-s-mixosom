@@ -1,3 +1,5 @@
+import { isBed } from '../blocks/decor';
+import { decorBoxes } from '../blocks/decorGeometry';
 import {
   BlockId,
   getBlockDefinition,
@@ -78,6 +80,7 @@ export function blockCollisionBoxes(
 ): CollisionBox[] {
   const block = world.getBlock(x, y, z, false);
   const definition = getBlockDefinition(block);
+  if (definition.solid && definition.renderShape === 'decor') return offsetLocalBoxes(x,y,z,decorBoxes(block,world.getBlockState?.(x,y,z),world,x,y,z));
   if (!definition.solid) return [];
   if (isSlabBlock(block)) {
     return offsetLocalBoxes(x, y, z, slabLocalBoxes(defaultSlabType(world.getBlockState?.(x, y, z))));
@@ -102,13 +105,13 @@ export function blockCollisionBoxes(
   if (block === BlockId.OakDoor) {
     return [doorCollisionBox(x, y, z, world.getBlockState?.(x, y, z))];
   }
-  if (block === BlockId.WhiteBed) {
+  if (isBed(block)) {
     return [{ minX: x, minY: y, minZ: z, maxX: x + 1, maxY: y + 9 / 16, maxZ: z + 1 }];
   }
   if (block === BlockId.Chest || block === BlockId.PortalChest || block === BlockId.EventChest) {
     return offsetLocalBoxes(x, y, z, [CHEST_BOX]);
   }
-  if (block === BlockId.Lantern) {
+  if (definition.renderShape === 'lantern') {
     return offsetLocalBoxes(x, y, z, [lanternSelectionLocalBox(world.getBlockState?.(x, y, z))]);
   }
   if (block === BlockId.Chain) {

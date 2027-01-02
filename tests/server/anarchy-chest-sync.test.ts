@@ -1,3 +1,5 @@
+import { colors } from '../../src/blocks/decor';
+import { getBlockByKey } from '../../src/blocks';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -100,7 +102,7 @@ describe('Anarchy online chest sync', () => {
     return { ...result, sink };
   }
 
-  function placeChest(world: WorldInstance, player: ServerPlayer): { x: number; y: number; z: number } {
+  function placeChest(world: WorldInstance, player: ServerPlayer, block=BlockId.Chest): { x: number; y: number; z: number } {
     world.setGameMode(player, 'creative');
     const x = Math.floor(player.controller.position.x) + 1;
     const y = Math.floor(player.controller.position.y);
@@ -109,7 +111,7 @@ describe('Anarchy online chest sync', () => {
     const look = lookAngles(player.controller.position, x, y, z);
     player.controller.yaw = look.yaw;
     player.controller.pitch = look.pitch;
-    expect(world.tryPlace(player, x, y, z, BlockId.Chest)).toEqual({ ok: true });
+    expect(world.tryPlace(player, x, y, z, block)).toEqual({ ok: true });
     return { x, y, z };
   }
 
@@ -124,12 +126,12 @@ describe('Anarchy online chest sync', () => {
     });
   }
 
-  it('put updates open window.slots for the actor and a second viewer', async () => {
+  it.each([BlockId.Chest,BlockId.Barrel])('put syncs block %i for the actor and a second viewer', async (block) => {
     const world = await bootWorld();
     const a = join(world, 'A');
     const b = join(world, 'B');
     if ('error' in a || 'error' in b) throw new Error('join failed');
-    const { x, y, z } = placeChest(world, a.player);
+    const { x, y, z } = placeChest(world, a.player, block);
     b.player.controller.teleport([a.player.controller.position.x, a.player.controller.position.y, a.player.controller.position.z]);
     openChest(world, a.player, x, y, z);
     openChest(world, b.player, x, y, z);
@@ -151,6 +153,61 @@ describe('Anarchy online chest sync', () => {
     expect(openGuiChest.slots[0]?.itemId).toBe('diamond');
   });
 
+  it('serializes competing seat and rack actions and validates wool recipes on two clients', async () => {
+    const world = await bootWorld();
+    const a = join(world, 'First'),
+      b = join(world, 'Second');
+    if ('error' in a || 'error' in b) throw Error('join failed');
+    const x = 8,
+      y = 110,
+      z = 8;
+    const aim = (p: ServerPlayer, tx: number) => {
+      p.controller.teleport([tx + 0.5, y, z + 2.5]);
+      p.controller.yaw = 0;
+      p.controller.pitch = Math.atan2(0.45 - PLAYER_EYE_HEIGHT, 2);
+    };
+    for (const tx of [x, x + 1]) {
+      world.world.setBlock(tx, y - 1, z, BlockId.Stone);
+      world.world.setBlock(tx, y, z, getBlockByKey('oak_bench')!.id);
+      world.world.setBlockState(tx, y, z, { facing: 'south' });
+    }
+    for (const p of [a.player, b.player]) {
+      p.inventory.clear();
+      aim(p, x);
+    }
+    expect(world.interact(a.player)).toEqual({ ok: true });
+    expect(a.player.restingBed?.x).toBe(x);
+    expect(world.interact(b.player)).toMatchObject({ ok: false, reason: 'occupied' });
+    aim(b.player, x + 1);
+    expect(world.interact(b.player).ok).toBe(true);
+    expect(b.player.restingBed?.x).toBe(x + 1);
+    world.world.setBlock(x, y, z, BlockId.Air);
+    world.world.setBlock(x + 1, y, z, BlockId.Air);
+    world.tick();
+    expect(a.player.restingBed).toBeUndefined();
+    expect(b.player.restingBed).toBeUndefined();
+    world.world.setBlock(x, y, z - 1, BlockId.Stone);
+    world.world.setBlock(x, y, z, BlockId.ToolRack);
+    world.world.setBlockState(x, y, z, { facing: 'south' });
+    for (const p of [a.player, b.player]) aim(p, x);
+    a.player.inventory.setSlot(0, createItemStack('diamond_sword'));
+    expect(world.interact(a.player).ok).toBe(true);
+    expect(world.world.getChest(x, y, z).slots[0]?.itemId).toBe('diamond_sword');
+    world.interact(b.player);
+    world.interact(a.player);
+    expect(a.player.inventory.count('diamond_sword') + b.player.inventory.count('diamond_sword')).toBe(1);
+    expect(world.world.getChest(x, y, z).slots[0]).toBeNull();
+    for (const color of colors.slice(1)) {
+      const p = a.player;
+      p.inventory.clear();
+      p.inventory.addItem('white_wool', 1);
+      p.inventory.addItem('cactus', 1);
+      const recipeId = color + '_wool';
+      world.applyInventoryAction(p, { type: 'inventory_action', action: 'craft_recipe', recipeId });
+      expect(p.inventory.count(recipeId)).toBe(1);
+      expect(p.inventory.count('white_wool') + p.inventory.count('cactus')).toBe(0);
+    }
+  }, 60000);
   it('take updates open window.slots for both clients and the actor inventory', async () => {
     const world = await bootWorld();
     const a = join(world, 'A');
@@ -187,12 +244,36 @@ describe('Anarchy online chest sync', () => {
     expect(world.world.getChest(x, y, z).slots[0]?.itemId).toBe('gold_ingot');
   });
 
-  it('concurrent take cannot duplicate the item', async () => {
+  it('grants each trophy to the operator only and consumes it on creative placement', async () => {
+    const world = await bootWorld();
+    const op = join(world, 'Awarder');
+    const guest = join(world, 'Guest');
+    if ('error' in op || 'error' in guest) throw new Error('join failed');
+    world.permissions.op(op.player.id);
+    world.setGameMode(op.player, 'creative');
+    op.player.inventory.clear();
+    op.player.controller.teleport([8.5, 110, 10.5]);
+    for (const [i, metal] of ['bronze', 'silver', 'gold'].entries()) {
+      const key = metal + '_trophy';
+      world.handleChat(guest.player, '/give ' + key + ' 1');
+      expect(guest.player.inventory.count(key)).toBe(0);
+      world.handleChat(op.player, '/give ' + key + ' 1');
+      expect(op.player.inventory.count(key)).toBe(1);
+      const x = 7 + i;
+      const block = getBlockByKey(key)!.id;
+      world.world.setBlock(x, 109, 8, BlockId.Stone);
+      expect(world.tryPlace(op.player, x, 110, 8, block).ok).toBe(true);
+      expect(op.player.inventory.count(key)).toBe(0);
+      expect(world.world.getBlock(x, 110, 8)).toBe(block);
+    }
+  });
+
+  it.each([BlockId.Chest, BlockId.Barrel])('concurrent take from %i cannot duplicate the item', async (block) => {
     const world = await bootWorld();
     const a = join(world, 'A');
     const b = join(world, 'B');
     if ('error' in a || 'error' in b) throw new Error('join failed');
-    const { x, y, z } = placeChest(world, a.player);
+    const { x, y, z } = placeChest(world, a.player, block);
     b.player.controller.teleport([a.player.controller.position.x, a.player.controller.position.y, a.player.controller.position.z]);
     world.world.getChest(x, y, z).slots[0] = createItemStack('diamond', 1);
     openChest(world, a.player, x, y, z);
@@ -269,7 +350,7 @@ describe('Anarchy online chest sync', () => {
     expect(windowSlot(lastInventory(joined.sink), 0)?.itemId).toBe('diamond');
   });
 
-  it('persists chest contents across server restart', async () => {
+  it.each([BlockId.Chest,BlockId.Barrel])('persists container %i and displays across server restart', async (block) => {
     const dir = await tempDir();
     dirs.push(dir);
     const first = new WorldInstance(testConfig(dir));
@@ -277,12 +358,22 @@ describe('Anarchy online chest sync', () => {
     await first.initialize();
     const joined = first.join({ sink: new MemorySink(), name: 'Keeper' });
     if ('error' in joined) throw new Error(joined.error);
-    const { x, y, z } = placeChest(first, joined.player);
+    const { x, y, z } = placeChest(first, joined.player, block);
     openChest(first, joined.player, x, y, z);
     joined.player.inventory.clear();
     joined.player.inventory.addItem('diamond', 1);
     first.applyInventoryAction(joined.player, { type: 'inventory_action', action: 'click', key: 'inventory-0', button: 'left' });
     first.applyInventoryAction(joined.player, { type: 'inventory_action', action: 'click', key: 'container-0', button: 'left' });
+    first.world.setBlock(x - 1, y + 5, z, BlockId.Stone);
+    first.world.setBlock(x, y + 5, z, BlockId.ToolRack);
+    first.world.getChest(x, y + 5, z).slots[0] = createItemStack('iron_sword', 1, {
+      durability: 35,
+      metadata: { enchantment: 'sharpness' },
+    });
+    first.world.setBlockState(x, y + 5, z, { facing: 'east', display: ['*iron_sword'] });
+    first.world.setBlock(x, y + 7, z, BlockId.Stone);
+    first.world.setBlock(x, y + 6, z, BlockId.LanternOff);
+    first.world.setBlockState(x, y + 6, z, { attachment: 'ceiling' });
     await first.save();
     await first.stop();
     worlds.pop();
@@ -291,6 +382,12 @@ describe('Anarchy online chest sync', () => {
     worlds.push(second);
     await second.initialize();
     expect(second.world.getChest(x, y, z).slots[0]?.itemId).toBe('diamond');
+    expect(second.world.getBlock(x, y + 6, z)).toBe(BlockId.LanternOff);
+    expect(second.world.getBlockState(x, y + 5, z)?.display).toEqual(['*iron_sword']);
+    expect(second.world.getChest(x, y + 5, z).slots[0]).toMatchObject({
+      durability: 35,
+      metadata: { enchantment: 'sharpness' },
+    });
     const resumeSink = new MemorySink();
     const resumed = second.join({
       sink: resumeSink,

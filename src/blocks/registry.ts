@@ -1,3 +1,4 @@
+import { decor } from './decor';
 import {
   BlockId,
   type BlockBiomeTint,
@@ -305,6 +306,21 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
   }),
 
   ...woolBlocks,
+  ...decor.map((entry) => block(entry.id, entry.key, {
+    category: 'decoration',
+    hardness: entry.kind === 'flower' ? 0.05 : entry.kind === 'bed' ? 0.2
+      : entry.kind === 'lantern_off' ? 3.5 : entry.sound === 'wool' ? 0.6 : 1.5,
+    flammable: entry.kind === 'bed',
+    opaque: false,
+    renderShape: entry.kind === 'bed' ? 'bed' : entry.kind === 'lantern_off' ? 'lantern' : 'decor',
+    solid: entry.kind !== 'flower',
+    renderLayer: entry.kind === 'lantern_off' ? 'cutout' : entry.id === BlockId.GlassPane ? 'translucent' : 'opaque',
+    ...(entry.id === BlockId.GlassPane ? { translucentMaterial: 'glass' } as const : {}),
+    emission: entry.light,
+    ...(entry.drop ? { hasItem: false, drop: { item: entry.drop, count: entry.candles ?? 1 } } : {}),
+    tool: entry.tool, tier: 'hand', soundGroup: entry.sound,
+    textures: { all: 'block/' + entry.texture },
+  })),
 
   block(BlockId.RedstoneWire, 'redstone_wire', {
     fluidDisplaceable: true,
@@ -500,22 +516,22 @@ export const BLOCKS: readonly BlockDefinition[] = Object.freeze([
   block(BlockId.Fern, 'fern', {
     category: 'decoration', hardness: 0, solid: false, opaque: false, occludesFaces: false,
     renderLayer: 'cutout', renderShape: 'cross', lightingMode: 'vegetation', biomeTint: 'grass',
-    replaceable: true, drop: false, hasItem: false,
+    replaceable: true,
   }),
   block(BlockId.Dandelion, 'dandelion', {
     category: 'decoration', hardness: 0, solid: false, opaque: false, occludesFaces: false,
     renderLayer: 'cutout', renderShape: 'cross', lightingMode: 'vegetation',
-    replaceable: true, drop: false, hasItem: false,
+    replaceable: true,
   }),
   block(BlockId.Poppy, 'poppy', {
     category: 'decoration', hardness: 0, solid: false, opaque: false, occludesFaces: false,
     renderLayer: 'cutout', renderShape: 'cross', lightingMode: 'vegetation',
-    replaceable: true, drop: false, hasItem: false,
+    replaceable: true,
   }),
   block(BlockId.OxeyeDaisy, 'oxeye_daisy', {
     category: 'decoration', hardness: 0, solid: false, opaque: false, occludesFaces: false,
     renderLayer: 'cutout', renderShape: 'cross', lightingMode: 'vegetation',
-    replaceable: true, drop: false, hasItem: false,
+    replaceable: true,
   }),
   block(BlockId.DeadBush, 'dead_bush', {
     category: 'decoration', hardness: 0, solid: false, opaque: false, occludesFaces: false,

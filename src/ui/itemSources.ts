@@ -1,5 +1,5 @@
 // Survival sources for catalog items without a recipe. Server offers depend
-// on the configured seller and its stock. Creative includes every catalog item.
+// on the configured seller and its stock. Trophies are operator-issued only.
 const loot = 'Также в сундуке события и у титанового мутанта.';
 const seller = 'У торговца на сервере, если есть в продаже.';
 const creative = 'Можно взять в творческом режиме.';
@@ -68,6 +68,9 @@ const sources: Record<string, string> = {
   potion_regeneration: seller + ' ' + loot,
   potion_repair: seller + ' Также в сундуке события.',
 };
+
+for(const id of ['poppy','oxeye_daisy','dandelion','fern'])sources[id]='Соберите растение на лугу или в лесу.';
+for(const id of ['bronze_trophy','silver_trophy','gold_trophy'])sources[id]='Награда администрации за участие в событиях.';
 
 for (const wood of ['oak', 'birch', 'spruce']) {
   sources[wood + '_log'] = 'Срубите ствол дерева в лесу или вырастите дерево из саженца.';

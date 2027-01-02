@@ -1,3 +1,4 @@
+import {decorOf} from '../src/blocks/decor';
 import { encodeBlockRow } from '../shared/blockFrame';
 import { sceneEncoder } from '../shared/sceneFrame';
 import { ColumnBudget, nearColumns } from './chunkInterest';
@@ -4683,6 +4684,7 @@ export class WorldInstance {
     this.removeCosmeticPetRuntime(player.id);
     this.clearPlayerEmote(player);
     this.gp(player).forceReleaseVehicle(player, false);
+    if(player.restingBed?.seat)player.controller.teleport(bedExitPosition(this.worldFor(player),player.restingBed));
     player.restingBed = undefined;
     this.gp(player).whMarks.clearPlayer(player.id);
     player.disconnectedAt = this.nowMs();
@@ -7359,12 +7361,13 @@ export class WorldInstance {
       let exitedRest = false;
       if (player.restingBed) {
         const rest = player.restingBed;
-        if (!isBedRestValid(this.worldFor(player), rest) || command?.jump === true) {
+        if (!isBedRestValid(this.worldFor(player), rest) || command?.jump === true || (rest.seat && (input.sneak||input.descend))) {
           player.restingBed = undefined;
           player.controller.teleport(bedExitPosition(this.worldFor(player), rest));
           exitedRest = true;
           player.lastInput = { ...player.lastInput, jump: false, manualJump: false };
         } else {
+          if(rest.seat){player.controller.yaw=input.yaw;player.controller.pitch=input.pitch;}
           player.controller.velocity.set(0, 0, 0);
           player.controller.clearMeleeKnockback();
         }
@@ -9290,7 +9293,7 @@ export class WorldInstance {
       const cell = identityCell(key);
       if (!cell) continue;
       const block = knownBlock(cell.x, cell.y, cell.z);
-      if (block === 'unknown' || !isSharedWorldChestBlock(block)) continue;
+      if (block === 'unknown' || (!isSharedWorldChestBlock(block)&&!decorOf(block)?.display)) continue;
       chests.push({ ...cell, slots: chest.slots });
     }
     const furnaces = [];

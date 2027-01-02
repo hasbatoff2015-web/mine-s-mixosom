@@ -1,3 +1,4 @@
+import {decorOf} from '../blocks/decor';
 import { Vec3, type Vec3Like } from '../math/vec3';
 import {
   BlockId,
@@ -661,6 +662,15 @@ export class RedstoneSystem {
     const key = blockKey(x, y, z);
     const block = this.world.getBlock(x, y, z);
     this.reconcileSource(x, y, z, block);
+    if (decorOf(block)?.kind === 'trapdoor') {
+      const state = this.world.getBlockState(x, y, z);
+      const powered =
+        this.getReceivedPower(x, y, z) > 0 ||
+        NEIGHBOURS.some(([i, j, k]) => this.isStronglyPowered(x + i, y + j, z + k));
+      if (powered !== Boolean(state?.powered))
+        this.world.setBlockState(x, y, z, { ...state, powered, open: powered });
+      return;
+    }
     if (block === BlockId.OakDoor) {
       if (this.wirePower.delete(key)) this.enqueueNeighbours(x, y, z);
       this.applyDoorSignal(x, y, z);
@@ -884,6 +894,7 @@ export class RedstoneSystem {
 
   private isRelevantBlock(block: BlockId): boolean {
     return block === BlockId.RedstoneWire
+      || decorOf(block)?.kind==='trapdoor'
       || block === BlockId.OakDoor
       || isTntBlock(block)
       || this.sourceKindForBlock(block) !== undefined;
