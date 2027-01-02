@@ -6,7 +6,7 @@ import {
   databaseLogLabel,
 } from '../config';
 import { serverLog } from '../log';
-import { DatabaseClosedError, DatabaseDisabledError, DatabaseNotReadyError } from './errors';
+import { DatabaseClosedError, DatabaseDisabledError, DatabaseNotReadyError, UnknownCommitError } from './errors';
 import { MIGRATIONS } from './migrationManifest';
 import { runMigrations } from './migrations';
 import { preserveOrSanitize, sanitizeDatabaseError } from './redact';
@@ -174,6 +174,7 @@ export class PostgresDatabase implements Database {
   async query<T = Record<string, unknown>>(sql: string, params?: readonly unknown[]): Promise<DbQueryResult<T>> {
     const pool = this.requirePool();
     const client = await this.connect(pool);
+    const detach = this.holdClientErrors(client);
     try {
       await this.prepare(client);
       const result = await client.query(sql, params ? [...params] : undefined);
@@ -181,6 +182,7 @@ export class PostgresDatabase implements Database {
     } catch (error) {
       throw preserveOrSanitize(error, this.url);
     } finally {
+      detach();
       client.release();
     }
   }
@@ -193,29 +195,50 @@ export class PostgresDatabase implements Database {
   async transaction<T>(fn: (tx: Queryable) => Promise<T>): Promise<T> {
     const pool = this.requirePool();
     const client = await this.connect(pool);
+    const detach = this.holdClientErrors(client);
+    let discard = false;
     try {
       await this.prepare(client);
       const tx = asQueryable(client);
       await tx.query('BEGIN');
+      let result: T;
       try {
-        const result = await fn(tx);
-        await tx.query('COMMIT');
-        return result;
+        result = await fn(tx);
       } catch (error) {
         try {
           await tx.query('ROLLBACK');
         } catch (rollbackError) {
-          const original = sanitizeDatabaseError(error, this.url).message;
-          const rollbackText = sanitizeDatabaseError(rollbackError, this.url).message;
-          throw new Error(`rollback failed (${rollbackText}) after ${original}`);
+          discard = true;
+          throw new UnknownCommitError(rollbackError);
         }
         throw preserveOrSanitize(error, this.url);
       }
+      try {
+        await tx.query('COMMIT');
+      } catch (commitError) {
+        discard = true;
+        throw new UnknownCommitError(commitError);
+      }
+      return result;
     } catch (error) {
+      if (error instanceof UnknownCommitError) throw error;
       throw preserveOrSanitize(error, this.url);
     } finally {
-      client.release();
+      detach();
+      client.release(discard);
     }
+  }
+
+  /** Checked-out clients rethrow socket errors unless a listener is present. */
+  private holdClientErrors(client: PoolClient): () => void {
+    const onError = (error: Error) => {
+      const safe = sanitizeDatabaseError(error, this.url);
+      serverLog(`database client error: ${safe.message}`, 'error');
+    };
+    client.on('error', onError);
+    return () => {
+      client.removeListener('error', onError);
+    };
   }
 
   private async connect(pool: Pool): Promise<PoolClient> {

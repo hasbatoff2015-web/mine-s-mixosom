@@ -27,6 +27,31 @@ WHERE deployment_id = $1
 ORDER BY created_at DESC, event_id DESC
 LIMIT $4`;
 
+export const SELECT_AUTOCLICKER_BAN_AUDIT_SQL = `SELECT event_id, deployment_id, request_id, admin_id, action, target_type, target_id,
+  reason, server_mode, world_id, success, metadata, created_at
+FROM admin_audit_log
+WHERE deployment_id = $1
+  AND world_id = $2
+  AND action = 'autoclicker_temp_ban'
+  AND admin_id = 'system:autoclicker'
+  AND success = true
+  AND target_id = ANY($3::text[])
+ORDER BY created_at DESC, event_id DESC
+LIMIT $4`;
+
+export const SELECT_AUTOCLICKER_BAN_EVIDENCE_SQL = `SELECT event_id, deployment_id, request_id, admin_id, action, target_type, target_id,
+  reason, server_mode, world_id, success, metadata, created_at
+FROM admin_audit_log
+WHERE deployment_id = $1
+  AND world_id = $2
+  AND action = 'autoclicker_temp_ban'
+  AND admin_id = 'system:autoclicker'
+  AND success = true
+  AND target_id = $3
+  AND metadata->>'expiresAt' = $4
+ORDER BY created_at DESC, event_id DESC
+LIMIT 1`;
+
 export interface AdminAuditInput {
   readonly requestId: string;
   readonly adminId: string;
@@ -139,6 +164,44 @@ export class AdminAuditService {
       limit,
     ]);
     return found.rows.map(mapAuditRow);
+  }
+
+  /**
+   * Newest successful AutoClicker ban rows for the given players only.
+   * The caller matches `expiresAt` to the current ban. History is bounded.
+   */
+  async listAutoclickerBanEvidence(
+    worldId: string,
+    playerIds: readonly string[],
+    limit: number,
+  ): Promise<readonly AdminAuditRecord[]> {
+    if (playerIds.length === 0) return [];
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 400) {
+      throw new AdminAuditValidationError('autoclicker audit limit is outside 1..400');
+    }
+    const found = await this.database.query<AdminAuditRow>(SELECT_AUTOCLICKER_BAN_AUDIT_SQL, [
+      this.deploymentId,
+      worldId,
+      [...playerIds],
+      limit,
+    ]);
+    return found.rows.map(mapAuditRow);
+  }
+
+  /** Evidence for one current automatic ban, matched by player and expiry. */
+  async getAutoclickerBanEvidence(
+    worldId: string,
+    playerId: string,
+    expiresAt: string,
+  ): Promise<AdminAuditRecord | null> {
+    const found = await this.database.query<AdminAuditRow>(SELECT_AUTOCLICKER_BAN_EVIDENCE_SQL, [
+      this.deploymentId,
+      worldId,
+      playerId,
+      expiresAt,
+    ]);
+    const row = found.rows[0];
+    return row ? mapAuditRow(row) : null;
   }
 
   /** The newest attempt, or null when this request has no audit rows. */

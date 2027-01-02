@@ -18,19 +18,27 @@ export interface AdminPanelApi {
   incidents(): unknown;
   autoclickerIncidents(): unknown;
   autoclickerIncident(caseId: string): unknown;
+  autoclickerTrace?(playerId: string): unknown;
+  markAutoclickerTrace?(playerId: string, label: unknown): unknown;
   resources(): unknown;
   serverStatus(startedAt: number): unknown;
   economy(playerId: string): Promise<unknown> | unknown;
   audit(limit: number, before?: { createdAt: string; eventId: string } | null): Promise<unknown>;
   recheck(adminId: string, requestId: string, reason: string): Promise<unknown>;
   kick(adminId: string, playerId: string, reason: string, requestId: string): Promise<unknown>;
-  banView?(playerId: string): { readonly banned: boolean; readonly reason?: string };
+  banView?(playerId: string): { readonly banned: boolean; readonly reason?: string; readonly expiresAt?: number | null };
   ban(adminId: string, playerId: string, reason: string, requestId: string): Promise<unknown>;
   unban(adminId: string, playerId: string, reason: string, requestId: string): Promise<unknown>;
   adjust(adminId: string, playerId: string, balance: number, reason: string, requestId: string): Promise<unknown>;
 }
 
 const REASON_TEXT = /^[\s\S]{1,200}$/;
+
+function tracePanelError(error: unknown): PanelHttpError {
+  if (error instanceof PanelHttpError) return error;
+  if (error instanceof Error && error.message === 'invalid request') return new PanelHttpError(400, 'invalid request');
+  return new PanelHttpError(404, 'not found');
+}
 
 export class PanelHttpError extends Error {
   constructor(
@@ -99,6 +107,24 @@ export class AdminPanelHost {
     return this.world.adminAutoclickerIncidents();
   }
 
+  autoclickerTrace(playerId: string) {
+    if (!isPlayerId(playerId)) throw new PanelHttpError(400, 'invalid request');
+    try {
+      return this.world.adminExportAutoclickerTrace(playerId);
+    } catch (error) {
+      throw tracePanelError(error);
+    }
+  }
+
+  markAutoclickerTrace(playerId: string, label: unknown) {
+    if (!isPlayerId(playerId)) throw new PanelHttpError(400, 'invalid request');
+    try {
+      return this.world.adminMarkAutoclickerTrace(playerId, label);
+    } catch (error) {
+      throw tracePanelError(error);
+    }
+  }
+
   autoclickerIncident(caseId: string) {
     const incident = this.world.adminAutoclickerIncident(caseId);
     if (!incident) throw new PanelHttpError(404, 'not found');
@@ -106,6 +132,7 @@ export class AdminPanelHost {
       storage: this.world.autoclicker.store.storage,
       persistent: this.world.autoclicker.store.persistent,
       incident,
+      enforcement: this.world.adminAutoclickerEnforcementView(),
     };
   }
 
@@ -172,7 +199,7 @@ export class AdminPanelHost {
     return { incidents: result.incidents, resources: result.resources, scanned: true as const };
   }
 
-  banView(playerId: string): { readonly banned: boolean; readonly reason?: string } {
+  banView(playerId: string): { readonly banned: boolean; readonly reason?: string; readonly expiresAt?: number | null } {
     return this.world.banView(playerId);
   }
 

@@ -333,6 +333,23 @@ export class AdminHttpServer {
       sendJson(res, 200, panel.autoclickerIncidents());
       return true;
     }
+    if (path === '/admin/api/autoclicker/trace' && method === 'GET') {
+      this.requireSession(req);
+      if (!panel.autoclickerTrace) throw new HttpReply(404, 'not found');
+      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      const playerId = boundText(url.searchParams.get('playerId'), 64);
+      if (!playerId) throw new HttpReply(400, 'invalid request');
+      sendJson(res, 200, panel.autoclickerTrace(playerId));
+      return true;
+    }
+    if (path === '/admin/api/autoclicker/trace/mark' && method === 'POST') {
+      this.requireMutation(req);
+      if (!panel.markAutoclickerTrace) throw new HttpReply(404, 'not found');
+      const body = await readJson(req);
+      const playerId = typeof body.playerId === 'string' ? body.playerId : '';
+      sendJson(res, 200, panel.markAutoclickerTrace(playerId, body.label));
+      return true;
+    }
     if (path.startsWith('/admin/api/autoclicker/incidents/') && method === 'GET') {
       this.requireSession(req);
       const caseId = boundText(path.slice('/admin/api/autoclicker/incidents/'.length), 64);

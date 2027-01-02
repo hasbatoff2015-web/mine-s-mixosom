@@ -134,7 +134,7 @@ describe('autoclicker world integration', { timeout: 30_000 }, () => {
     expect(peaceful.world.autoclicker.sessionEventCount(peaceful.attacker.id, peaceful.attacker.connectionId)).toBe(0);
   });
 
-  it('marks same-commandSeq PvP attempts as a batch without changing combat', async () => {
+  it('does not mark separate same-commandSeq PvP attempts as a transport batch', async () => {
     const { world, attacker, victim } = await boot();
     world.attackSequenced(attacker, attack(1, 3, victim, {
       movementEpoch: attacker.movementEpoch, clientClickAtMs: 1000,
@@ -144,9 +144,10 @@ describe('autoclicker world integration', { timeout: 30_000 }, () => {
     }));
     const events = world.autoclicker.sessionEvents(attacker.id, attacker.connectionId);
     expect(events).toHaveLength(2);
-    expect(events[0]?.batch).toBe(true);
-    expect(events[1]?.batch).toBe(true);
+    expect(events[0]?.batch).toBe(false);
+    expect(events[1]?.batch).toBe(false);
     expect(events[0]?.commandSeq).toBe(events[1]?.commandSeq);
+    expect(events[0]?.actionSeq).not.toBe(events[1]?.actionSeq);
   });
 
   it('does not change hit resolution when telemetry is present', async () => {

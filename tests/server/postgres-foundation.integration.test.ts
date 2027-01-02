@@ -82,12 +82,12 @@ describe.skipIf(databaseUrl === '')('postgres foundation integration', () => {
   }, 30_000);
 
   it('bootstraps once and a second startup does not reapply', async () => {
-    expect(main.appliedMigrations).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014']);
+    expect(main.appliedMigrations).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015']);
     const again = open(schema);
     await again.start();
     expect(again.appliedMigrations).toEqual([]);
     const count = await again.query<{ n: string }>('SELECT count(*)::text AS n FROM schema_migrations');
-    expect(count.rows[0]?.n).toBe('14');
+    expect(count.rows[0]?.n).toBe('15');
     const tables = await again.query<{ accounts: string | null; operations: string | null; ledger: string | null }>(
       `SELECT to_regclass('economy_accounts')::text AS accounts,
               to_regclass('economy_operations')::text AS operations,
@@ -103,9 +103,9 @@ describe.skipIf(databaseUrl === '')('postgres foundation integration', () => {
     const left = open(name);
     const right = open(name);
     await Promise.all([left.start(), right.start()]);
-    expect([...left.appliedMigrations, ...right.appliedMigrations].sort()).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014']);
+    expect([...left.appliedMigrations, ...right.appliedMigrations].sort()).toEqual(['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015']);
     const count = await left.query<{ n: string }>('SELECT count(*)::text AS n FROM schema_migrations');
-    expect(count.rows[0]?.n).toBe('14');
+    expect(count.rows[0]?.n).toBe('15');
   }, 30_000);
 
   it('rejects an edited applied checksum', async () => {

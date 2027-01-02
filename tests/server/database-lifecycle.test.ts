@@ -35,6 +35,9 @@ class FakeDatabase implements Database {
 
   async query<T = Record<string, unknown>>(sql?: string): Promise<DbQueryResult<T>> {
     this.queries += 1;
+    if (sql?.includes('clock_timestamp()') && !sql.includes('admin_player_bans')) {
+      return { rows: [{ observed_at: new Date() }] as T[], rowCount: 1 };
+    }
     if (sql?.includes('admin_player_bans') || sql?.includes('autoclicker_cases')) return { rows: [], rowCount: 0 };
     throw new Error('unexpected query');
   }
@@ -44,6 +47,9 @@ class FakeDatabase implements Database {
     const tx: Queryable = {
       query: async <R = Record<string, unknown>>(sql?: string): Promise<DbQueryResult<R>> => {
         this.queries += 1;
+        if (sql?.includes('clock_timestamp()') && !sql.includes('admin_player_bans')) {
+          return { rows: [{ observed_at: new Date() }] as R[], rowCount: 1 };
+        }
         if (sql?.includes('admin_player_bans') || sql?.includes('autoclicker_cases')) return { rows: [] as R[], rowCount: 0 };
         throw new Error('unexpected transaction');
       },
@@ -149,7 +155,7 @@ describe('database lifecycle', () => {
       expect(await exists(join(dataDir, 'db-life', name))).toBe(true);
     }
     await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(fake.queries).toBe(3);
+    expect(fake.queries).toBe(4);
     const response = await fetch(`http://127.0.0.1:${server.port}/status`);
     expect(response.status).toBe(200);
     const body = await response.json() as Record<string, unknown>;

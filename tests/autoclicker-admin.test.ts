@@ -179,6 +179,7 @@ describe('autoclicker admin ui', () => {
     await flush();
     expect(root.textContent).toContain('Записей пока нет');
     expect(root.textContent).toContain('PostgreSQL отключён');
+    expect(root.textContent).not.toContain('100%');
     [...root.querySelectorAll('button')].find((button) => button.textContent === 'Антидюп')?.click();
     await flush();
     expect(root.textContent).toContain('Антидюп');
@@ -197,6 +198,14 @@ describe('autoclicker admin ui', () => {
         return json({
           storage: 'memory',
           persistent: false,
+          enforcement: {
+            enabled: false,
+            policyVersion: 'autoclicker-enforcement-v1',
+            banDurationMs: 1_800_000,
+            minSuspiciousDurationMs: 7_000,
+            postgres: false,
+            activeTemporaryBans: [],
+          },
           incidents: [{
             caseId: 'case-1',
             playerId: 'p1',
@@ -214,6 +223,7 @@ describe('autoclicker admin ui', () => {
         return json({
           storage: 'memory',
           persistent: false,
+          enforcement: { activeTemporaryBans: [] },
           incident: {
             caseId: 'case-1',
             playerName: '<img src=x>',
@@ -243,11 +253,267 @@ describe('autoclicker admin ui', () => {
     [...root.querySelectorAll('button')].find((button) => button.textContent === 'Автокликер')?.click();
     await flush();
     expect(root.textContent).toContain('<img src=x>');
+    expect(root.textContent).toContain('Автоматическое наказание выключено');
     expect(root.querySelector('img[src="x"]')).toBeNull();
     [...root.querySelectorAll('button')].find((button) => button.textContent === 'Подробнее')?.click();
     await flush();
     expect(root.textContent).toContain('client:low_cv');
     expect(root.textContent).toContain('Пакетных групп: 1');
+    expect(root.textContent).toContain('Наблюдение:');
+    expect(root.textContent).toContain('Подозрение:');
+    expect(root.textContent).toContain('Автоматическое наказание:');
+    expect(root.textContent).toContain('не является 100% доказательством');
+  });
+
+  it('shows automatic ban evidence, duration, and unsynced cache state', async () => {
+    const session = {
+      adminId: 'admin-owner',
+      csrfToken: 'csrf-token-value',
+      serverMode: 'anarchy',
+      worldId: 'anarchy',
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/admin/api/me') return json(session);
+      if (url === '/admin/api/autoclicker/incidents') {
+        return json({
+          storage: 'postgres',
+          persistent: true,
+          enforcement: {
+            enabled: true,
+            policyVersion: 'autoclicker-enforcement-v1',
+            banDurationMs: 1_800_000,
+            minSuspiciousDurationMs: 7_000,
+            postgres: true,
+            banCacheSynced: false,
+            lastDecisions: [{
+              decidedAt: '2026-12-27T10:00:00.000Z',
+              playerId: 'p1',
+              connectionId: 'c1',
+              enforcementEnabled: false,
+              postgresConfigured: true,
+              banCacheSynced: true,
+              detectorStatus: 'suspicious',
+              action: 'suspicious',
+              reason: 'enforcement_disabled',
+              refusalReason: 'enforcement_disabled',
+              analyzedEventCount: 80,
+              validClientIntervals: 79,
+              validServerIntervals: 79,
+              cleanSegmentDurationMs: 4000,
+              clientEvidenceQuality: 'good',
+              serverEvidenceQuality: 'good',
+              client: { cv: 0, mad: 0, median: 50, stdev: 0, repeatedRatio: 1 },
+              server: { cv: 0, mad: 0, median: 50, stdev: 0, repeatedRatio: 1 },
+              batchGroupsInSegment: 0,
+              missingInSegment: 0,
+              invalidInSegment: 0,
+              lifetimeMissingClientTelemetry: 1,
+              lifetimeInvalidClientTelemetry: 0,
+              consecutiveWindows: 3,
+              episodeDurationMs: 4000,
+            }],
+            activeTemporaryBans: [{
+              playerId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+              reason: 'AutoClicker — deterministic PvP click pattern',
+              appliedAt: '2026-12-27T10:00:00.000Z',
+              expiresAt: '2026-12-27T10:30:00.000Z',
+              durationMs: 1_800_000,
+              automatic: true,
+              evidence: {
+                coefficientOfVariation: 0.01,
+                madOverMedian: 0.02,
+                standardDeviationMs: 1.2,
+                repeatedIntervalRatio: 0.95,
+                modeNeighborhoodRatio: 0.91,
+                validIntervalCount: 80,
+                observationDurationMs: 7_200,
+                clientEvidenceQuality: 'good',
+                serverEvidenceQuality: 'good',
+                score: 92,
+                triggeredFeatures: ['client:low_cv'],
+              },
+            }],
+          },
+          incidents: [],
+        });
+      }
+      return json({ ok: true });
+    }));
+    const root = document.createElement('div');
+    document.body.append(root);
+    createAdminApp(root, fetch);
+    await flush();
+    [...root.querySelectorAll('button')].find((button) => button.textContent === 'Автокликер')?.click();
+    await flush();
+    expect(root.textContent).toContain('Автоматический бан');
+    expect(root.textContent).toContain('AutoClicker — deterministic PvP click pattern');
+    expect(root.textContent).toContain('2026-12-27T10:00:00.000Z');
+    expect(root.textContent).toContain('2026-12-27T10:30:00.000Z');
+    expect(root.textContent).toContain('длительность 1800000 мс');
+    expect(root.textContent).toContain('CV 0.01');
+    expect(root.textContent).toContain('stdev 1.2 мс');
+    expect(root.textContent).toContain('интервалы 80');
+    expect(root.textContent).toContain('Кэш банов ещё не синхронизирован.');
+    expect(root.textContent).toContain('enforcement_disabled');
+    expect(root.textContent).toContain('lifetime missing/invalid 1/0');
+    expect(root.textContent).toContain('Снять временный бан можно во вкладке «Игроки»');
+    expect(root.textContent).toContain('Legacy evidence');
+    expect(root.textContent).toContain('legacy detector score 92');
+  });
+
+  it('shows v2 enforcement evidence separately from detector observation', async () => {
+    const session = {
+      adminId: 'admin-owner',
+      csrfToken: 'csrf-token-value',
+      serverMode: 'anarchy',
+      worldId: 'anarchy',
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/admin/api/me') return json(session);
+      if (url === '/admin/api/autoclicker/incidents') {
+        return json({
+          storage: 'postgres',
+          persistent: true,
+          enforcement: {
+            enabled: true,
+            banCacheSynced: true,
+            thresholds: { highConfidenceServerCoverage: 0.9 },
+            lastDecisions: [{
+              decidedAt: '2026-12-30T10:00:00.000Z',
+              playerId: 'p1',
+              connectionId: 'c1',
+              enforcementEnabled: true,
+              postgresConfigured: true,
+              banCacheSynced: true,
+              detectorStatus: 'observing',
+              action: 'suspicious',
+              reason: 'server_ingress_quality_insufficient',
+              refusalReason: 'server_ingress_quality_insufficient',
+              analyzedEventCount: 200,
+              validClientIntervals: 99,
+              validServerIntervals: 99,
+              consideredServerIntervals: 198,
+              validServerIntervalCoverage: 0.5,
+              ingressBurstCount: 99,
+              excludedServerIntervals: 99,
+              cleanSegmentDurationMs: 7000,
+              clientEvidenceQuality: 'good',
+              serverEvidenceQuality: 'good',
+              client: { cv: 0, mad: 0, median: 49, stdev: 0, repeatedRatio: 1 },
+              server: { cv: 0, mad: 0, median: 49, stdev: 0, repeatedRatio: 1 },
+              batchGroupsInSegment: 0,
+              missingInSegment: 0,
+              invalidInSegment: 0,
+              lifetimeMissingClientTelemetry: 0,
+              lifetimeInvalidClientTelemetry: 0,
+              consecutiveWindows: 0,
+              episodeDurationMs: 7000,
+            }],
+            activeTemporaryBans: [{
+              playerId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+              reason: 'AutoClicker — deterministic PvP click pattern',
+              appliedAt: '2026-12-30T10:00:00.000Z',
+              expiresAt: '2026-12-30T10:30:00.000Z',
+              durationMs: 1_800_000,
+              automatic: true,
+              evidence: {
+                evidenceFormat: 'autoclicker-high-confidence-v2',
+                observationDurationMs: 7_200,
+                validClientIntervals: 80,
+                validServerIntervals: 80,
+                validServerIntervalCoverage: 1,
+                ingressBurstCount: 0,
+                rhythmAgreement: 0,
+                consecutiveHighConfidenceEvaluations: 3,
+                clientMetrics: { coefficientOfVariation: 0, madOverMedian: 0, standardDeviationMs: 0 },
+                serverMetrics: { coefficientOfVariation: 0, madOverMedian: 0, standardDeviationMs: 0 },
+                detectorObservation: {
+                  status: 'observing',
+                  score: 0,
+                  triggeredFeatures: ['insufficient_samples'],
+                  note: 'Дополнительное наблюдение detector. Это не основание автоматической санкции.',
+                },
+              },
+            }],
+          },
+          incidents: [],
+        });
+      }
+      return json({ ok: true });
+    }));
+    const root = document.createElement('div');
+    document.body.append(root);
+    createAdminApp(root, fetch);
+    await flush();
+    [...root.querySelectorAll('button')].find((button) => button.textContent === 'Автокликер')?.click();
+    await flush();
+    expect(root.textContent).toContain('server_ingress_quality_insufficient');
+    expect(root.textContent).toContain('полнота сервера 0.5');
+    expect(root.textContent).toContain('High-confidence enforcement');
+    expect(root.textContent).toContain('Detector observation');
+    expect(root.textContent).toContain('insufficient_samples');
+    expect(root.textContent).toContain('не основание автоматической санкции');
+    expect(root.textContent).toContain('полнота серверных интервалов ≥ 0.9');
+  });
+
+  it('downloads trace JSON without revoking the Blob URL immediately', async () => {
+    const session = {
+      adminId: 'admin-owner',
+      csrfToken: 'csrf-token-value',
+      serverMode: 'anarchy',
+      worldId: 'anarchy',
+    };
+    const trace = {
+      format: 'autoclicker-interval-trace-v1',
+      rows: [{ seq: 1, clientIntervalMs: null, clientReason: 'segment_start' }],
+      markers: [],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/admin/api/me') return json(session);
+      if (url === '/admin/api/autoclicker/incidents') {
+        return json({
+          storage: 'memory',
+          persistent: false,
+          enforcement: { enabled: false, intervalTraceEnabled: true },
+          incidents: [],
+        });
+      }
+      if (String(url).startsWith('/admin/api/autoclicker/trace')) return json(trace);
+      return json({ ok: true });
+    }));
+    const created: string[] = [];
+    const revoked: string[] = [];
+    const createObjectURL = vi.fn(() => {
+      const href = `blob:trace-${created.length}`;
+      created.push(href);
+      return href;
+    });
+    const revokeObjectURL = vi.fn((href: string) => { revoked.push(href); });
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: createObjectURL });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, writable: true, value: revokeObjectURL });
+    const clicks: Array<{ download: string; href: string }> = [];
+    const originalClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function click() {
+      clicks.push({ download: this.download, href: this.href });
+    };
+    const root = document.createElement('div');
+    document.body.append(root);
+    createAdminApp(root, fetch);
+    await flush();
+    [...root.querySelectorAll('button')].find((button) => button.textContent === 'Автокликер')?.click();
+    await flush();
+    const field = root.querySelector('input');
+    if (field) field.value = 'player-session';
+    [...root.querySelectorAll('button')].find((button) => button.textContent === 'Скачать trace JSON')?.click();
+    await flush();
+    expect(root.textContent).toContain('Trace сохранён локально.');
+    expect(clicks[0]?.download).toBe('autoclicker-interval-trace.json');
+    expect(created).toEqual(['blob:trace-0']);
+    expect(revoked).toEqual([]);
+    expect(document.querySelector('a[download="autoclicker-interval-trace.json"]')).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 1_050));
+    expect(revoked).toEqual(['blob:trace-0']);
+    HTMLAnchorElement.prototype.click = originalClick;
   });
 });
 

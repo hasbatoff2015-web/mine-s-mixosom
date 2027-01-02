@@ -63,3 +63,17 @@ export class IdempotencyPendingError extends Error {
     this.name = 'IdempotencyPendingError';
   }
 }
+
+/**
+ * COMMIT was sent, or ROLLBACK could not confirm the abort.
+ * The caller must reconcile by idempotency key instead of assuming failure.
+ */
+export class UnknownCommitError extends Error {
+  readonly code = 'UNKNOWN_COMMIT' as const;
+
+  constructor(cause?: unknown) {
+    super('transaction commit outcome is unknown');
+    this.name = 'UnknownCommitError';
+    if (cause !== undefined) this.cause = cause;
+  }
+}

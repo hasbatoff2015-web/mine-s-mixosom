@@ -17,12 +17,112 @@ export interface SeriesBundle {
   readonly missingClientTelemetry: number;
   readonly invalidClientTelemetry: number;
   readonly eventCount: number;
+  readonly excludedClientIntervals: number;
+  readonly excludedServerIntervals: number;
+  readonly ingressBurstCount: number;
+  readonly consideredServerIntervals: number;
+  readonly validServerIntervals: number;
+  readonly validServerIntervalCoverage: number;
+}
+
+export type ClientTelemetryState = 'ok' | 'missing' | 'invalid';
+
+export function clientTelemetryOf(event: AutoclickerClickEvent): ClientTelemetryState {
+  if (event.clientTelemetry === 'invalid') return 'invalid';
+  if (event.clientTelemetry === 'missing') return 'missing';
+  const clientAt = event.clientClickAtMs;
+  if (clientAt === undefined) return 'missing';
+  if (!Number.isFinite(clientAt) || clientAt < 0) return 'invalid';
+  return 'ok';
+}
+
+/** Transport-batch flags only. Shared `commandSeq` never marks a batch. */
+export function batchFlagsOf(events: readonly AutoclickerClickEvent[]): boolean[] {
+  return events.map((event) => event.batch === true);
+}
+
+export function countTransportBatches(flags: readonly boolean[]): number {
+  let count = 0;
+  let inGroup = false;
+  for (const flag of flags) {
+    if (flag && !inGroup) {
+      count += 1;
+      inGroup = true;
+    } else if (!flag) {
+      inGroup = false;
+    }
+  }
+  return count;
+}
+
+export function contiguousSuffix(
+  events: readonly AutoclickerClickEvent[],
+  maxGapMs: number,
+): readonly AutoclickerClickEvent[] {
+  if (events.length === 0) return events;
+  let start = events.length - 1;
+  for (let i = events.length - 1; i >= 1; i -= 1) {
+    const gap = events[i]!.receivedAtMonotonicMs - events[i - 1]!.receivedAtMonotonicMs;
+    if (!Number.isFinite(gap) || gap < 0 || gap > maxGapMs) break;
+    start = i - 1;
+  }
+  return events.slice(start);
 }
 
 /**
- * Group events by commandSeq. Multi-attack groups are batches: their server
- * ingress gaps are not physical click intervals. Neighbour intervals that
- * touch a batch are also dropped so packet edges cannot invent a short/long gap.
+ * Trailing clean events after the last gap, missing/invalid client stamp, or
+ * proven transport batch. Shared commandSeq and ingress bursts do not break
+ * the client segment. Older clean runs are not stitched across untrusted data.
+ */
+export function trailingCleanEvents(
+  events: readonly AutoclickerClickEvent[],
+  maxGapMs: number,
+): readonly AutoclickerClickEvent[] {
+  const suffix = contiguousSuffix(events, maxGapMs);
+  if (suffix.length === 0) return suffix;
+  const flags = batchFlagsOf(suffix);
+  let start = suffix.length;
+  for (let i = suffix.length - 1; i >= 0; i -= 1) {
+    if (flags[i] || clientTelemetryOf(suffix[i]!) !== 'ok') break;
+    if (i < suffix.length - 1) {
+      const gap = suffix[i + 1]!.receivedAtMonotonicMs - suffix[i]!.receivedAtMonotonicMs;
+      if (!Number.isFinite(gap) || gap < 0 || gap > maxGapMs) break;
+    }
+    start = i;
+  }
+  return suffix.slice(start);
+}
+
+/**
+ * Latest rolling slice of a clean run. Keeps enough events for the duration
+ * and interval floors without scoring the whole session history.
+ */
+export function rollingAnalyzedSegment(
+  cleanEvents: readonly AutoclickerClickEvent[],
+  minDurationMs: number,
+  minEvents: number,
+): readonly AutoclickerClickEvent[] {
+  if (cleanEvents.length === 0) return cleanEvents;
+  const lastAt = cleanEvents[cleanEvents.length - 1]!.receivedAtMonotonicMs;
+  let start = cleanEvents.length - 1;
+  while (start > 0) {
+    const durationMs = lastAt - cleanEvents[start]!.receivedAtMonotonicMs;
+    const count = cleanEvents.length - start;
+    if (durationMs >= minDurationMs && count >= minEvents) break;
+    start -= 1;
+  }
+  return cleanEvents.slice(start);
+}
+
+/**
+ * Client intervals come from consecutive valid clientClickAtMs values.
+ * Server intervals come from consecutive receivedAtMonotonicMs values.
+ * Shared commandSeq does not drop either series. A proven transport batch
+ * drops only the intervals that touch that group. Server ingress bursts
+ * shorter than minIntervalMs are recorded and excluded from server evidence
+ * without rewriting client intervals or inventing missing timestamps.
+ * Intervals longer than maxIntervalMs stay in completeness counts and are
+ * not silently dropped from coverage.
  */
 export function extractIntervalSeries(
   events: readonly AutoclickerClickEvent[],
@@ -33,39 +133,38 @@ export function extractIntervalSeries(
   let missingClientTelemetry = 0;
   let invalidClientTelemetry = 0;
   let lastClient: number | undefined;
-  let batchGroupsCount = 0;
+  let excludedClientIntervals = 0;
+  let excludedServerIntervals = 0;
+  let ingressBurstCount = 0;
+  let consideredServerIntervals = 0;
+  let validServerIntervals = 0;
 
-  const groups: AutoclickerClickEvent[][] = [];
-  const batchFlags = events.map((event) => event.batch);
-  for (const event of events) {
-    const group = groups[groups.length - 1];
-    if (group && group[0]!.commandSeq === event.commandSeq) group.push(event);
-    else groups.push([event]);
-  }
-  let cursor = 0;
-  for (const group of groups) {
-    if (group.length > 1) {
-      batchGroupsCount += 1;
-      for (let offset = 0; offset < group.length; offset += 1) batchFlags[cursor + offset] = true;
-    }
-    cursor += group.length;
-  }
+  const batchFlags = batchFlagsOf(events);
+  const batchGroupsCount = countTransportBatches(batchFlags);
 
   for (let i = 0; i < events.length; i += 1) {
     const event = events[i]!;
     const clientAt = event.clientClickAtMs;
-    if (clientAt === undefined) {
+    const telemetry = clientTelemetryOf(event);
+    const batched = batchFlags[i] === true;
+    if (telemetry === 'missing') {
       missingClientTelemetry += 1;
+      if (lastClient !== undefined) excludedClientIntervals += 1;
       lastClient = undefined;
-    } else if (!Number.isFinite(clientAt) || clientAt < 0) {
+    } else if (telemetry === 'invalid') {
       invalidClientTelemetry += 1;
+      if (lastClient !== undefined) excludedClientIntervals += 1;
+      lastClient = undefined;
+    } else if (batched) {
+      if (lastClient !== undefined) excludedClientIntervals += 1;
       lastClient = undefined;
     } else if (lastClient === undefined) {
       lastClient = clientAt;
     } else {
-      const delta = clientAt - lastClient;
+      const delta = clientAt! - lastClient;
       if (delta < 0 || delta > config.maxClientJumpMs) {
         invalidClientTelemetry += 1;
+        excludedClientIntervals += 1;
         lastClient = clientAt;
       } else {
         clientIntervals.push(delta);
@@ -74,8 +173,27 @@ export function extractIntervalSeries(
     }
 
     if (i === 0) continue;
-    if (batchFlags[i - 1] || batchFlags[i]) continue;
-    serverIntervals.push(event.receivedAtMonotonicMs - events[i - 1]!.receivedAtMonotonicMs);
+    consideredServerIntervals += 1;
+    if (batchFlags[i - 1] || batchFlags[i]) {
+      excludedServerIntervals += 1;
+      continue;
+    }
+    const serverDelta = event.receivedAtMonotonicMs - events[i - 1]!.receivedAtMonotonicMs;
+    if (!Number.isFinite(serverDelta) || serverDelta < 0) {
+      excludedServerIntervals += 1;
+      continue;
+    }
+    if (serverDelta < config.minIntervalMs) {
+      ingressBurstCount += 1;
+      excludedServerIntervals += 1;
+      continue;
+    }
+    if (serverDelta > config.maxIntervalMs) {
+      excludedServerIntervals += 1;
+      continue;
+    }
+    serverIntervals.push(serverDelta);
+    validServerIntervals += 1;
   }
 
   const first = events[0];
@@ -97,6 +215,14 @@ export function extractIntervalSeries(
     missingClientTelemetry,
     invalidClientTelemetry,
     eventCount: events.length,
+    excludedClientIntervals,
+    excludedServerIntervals,
+    ingressBurstCount,
+    consideredServerIntervals,
+    validServerIntervals,
+    validServerIntervalCoverage: consideredServerIntervals > 0
+      ? validServerIntervals / consideredServerIntervals
+      : 0,
   };
 }
 

@@ -1,5 +1,10 @@
 import { parseAdminAuthHashes, type AdminCredential } from './admin/credentials';
+import {
+  loadAutoclickerEnforcementConfig,
+  type AutoclickerEnforcementConfig,
+} from './anticheat/autoclicker/enforcementConfig';
 import { parseTrustedProxies } from './identity/authRateLimit';
+import { autoclickerIntervalTraceEnabled } from './anticheat/autoclicker/intervalTrace';
 import { ANARCHY_WORLD_SEED } from '../src/world/import/anarchy';
 import {
   DEFAULT_CHUNK_VIEW_RADIUS,
@@ -78,6 +83,10 @@ export interface ServerConfig {
   readonly referralPublicGameUrl: string | null;
   /** Active-play accrual. Default is Anarchy only. The service is not tied to that string. */
   readonly referralActivityEnabled: boolean;
+  /** Automatic AutoClicker temporary bans. Default off until thresholds are calibrated. */
+  readonly autoclickerEnforcement: AutoclickerEnforcementConfig;
+  /** DEV-only relative interval capture. Forced off unless FC_DEPLOYMENT_ID=dev. */
+  readonly autoclickerIntervalTrace: boolean;
 }
 
 export type EconomyBackendConfig =
@@ -325,6 +334,8 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env, cwd = pro
     referralDevTools: env.FC_REFERRAL_DEV === '1' || env.FC_REFERRAL_DEV === 'true',
     referralPublicGameUrl: loadReferralPublicGameUrl(env),
     referralActivityEnabled: referralActivityEnabled(env, serverMode),
+    autoclickerEnforcement: loadAutoclickerEnforcementConfig(env),
+    autoclickerIntervalTrace: autoclickerIntervalTraceEnabled(env),
   };
 }
 

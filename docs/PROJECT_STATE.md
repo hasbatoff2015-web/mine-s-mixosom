@@ -1,5 +1,29 @@
 # Состояние проекта
 
+## AutoClicker DEV interval trace audit fix · 2027-01-02
+
+DEV interval trace отделяет валидность клиентской телеметрии от пригодности интервала для детектора (`usableInterval()`, 8–1500 мс). Replay использует те же правила. `clientReason` описывает пару событий. Связь игрока с trace-сессией живёт только внутри ограниченного store. Маркеры принимаются только в порядке `manual_start` → `automation_start` → `automation_end`. Blob URL скачивания освобождается после короткой задержки. Пороги автобана не менялись. [Отчёт](reports/2027-01-02_autoclicker-trace-audit-fix.md).
+
+## AutoClicker DEV interval trace export · 2026-12-30
+
+Администратор может выгрузить выбранный DEV interval trace и поставить фиксированные маркеры `manual_start` / `automation_start` / `automation_end`. Evaluation marker ставится только на событии, где tracker реально создал окно. Поле `diagnosticMetricsWouldPass` означает только прохождение альтернативных метрик. `nearMedianShare` считается от медианы. `trimmedStdevMs` остаётся описательной величиной. Пороги автобана не менялись. [Отчёт](reports/2026-12-30_autoclicker-trace-export.md).
+
+## AutoClicker DEV miss diagnostics · 2026-12-30
+
+DEV-эпизод с медианой около 45 мс не был отказом записи бана: high-confidence кандидат не прошёл CV и repeated ratio, поэтому episode не начинался и `strictWindows` оставался 0. Пороги санкции не ослаблялись. Добавлены пошаговая диагностика ворот, observe-only robust-модель без права на бан, идентичность подтверждений по новым записанным событиям и DEV-only захват относительных интервалов. [Отчёт](reports/2026-12-30_autoclicker-dev-miss.md).
+
+## AutoClicker ingress integrity и audit evidence · 2026-12-30
+
+High-confidence санкция требует, чтобы пригодными оставались не менее 90% серверных интервалов анализируемого сегмента. Повторяющиеся ingress bursts вроде `1/49 ms` больше не дают бан из оставшихся регулярных интервалов. Одиночный редкий burst сам по себе санкцию не запрещает, если полнота evidence сохраняется. Интервалы длиннее `maxIntervalMs` входят в статистику полноты и не восстанавливаются. Audit evidence автоматического бана теперь формата `autoclicker-high-confidence-v2`: строгие метрики enforcement отдельно от detector observation. Старые JSON evidence читаются как legacy. Пороги и default `enabled: false` не менялись. [Отчёт](reports/2026-12-30_autoclicker-ingress-evidence.md).
+
+## AutoClicker click measurement · 2026-12-30
+
+Одинаковый `commandSeq` больше не считается транспортным batch. Отдельные WebSocket `action` с разными `actionSeq` остаются отдельными кликами, даже если относятся к одному input command. Настоящий batch возможен только при доказанной общей транспортной группе; текущий протокол передаёт один `AttackAction` в одном сообщении. Клиентские интервалы считаются по `clientClickAtMs`, серверные — по `receivedAtMonotonicMs`. Слишком близкие server arrivals исключаются как ingress burst и не восстанавливаются. Enforcement требует три различных строгих high-confidence evaluation, а не обычные detector `suspicious` окна. Серверный журнал пишет ограниченные срезы решений без админ-панели. Пороги и default `enabled: false` не менялись. [Отчёт](reports/2026-12-30_autoclicker-click-measurement.md).
+
+## AutoClicker automatic temporary bans · 2026-12-27
+
+Детектор по-прежнему только наблюдает ритм. Отдельная Enforcement Policy может подтвердить высокую уверенность после ≥ 7 с непрерывного PvP-ритма и строгих ворот качества. Решение смотрит последний чистый rolling-сегмент: пропущенная метка, неверная метка и доказанный transport batch рвут только затронутые интервалы, а lifetime-счётчики остаются для диагностики. Одинаковый `commandSeq` с 2026-12-30 больше не считается batch. После нового чистого участка санкция снова возможна без снижения порогов. Админ видит причину отказа. Автоматический временный бан на 30 минут по умолчанию выключен (`FC_AUTOCLICKER_ENFORCEMENT`). Миграция `expires_at` теперь `0015`, потому что `0014` на `main` занята `one_time_reward_waits`. [Отчёт](reports/2026-12-27_autoclicker-auto-enforcement.md). Исправление ложных отказов: [аудит](reports/2026-12-27_autoclicker-enforcement-audit-fix.md).
+
 ## Бонус за подписку MAX · 2026-12-27
 
 В online Escape-паузе под основными действиями есть карточка «Бонус за подписку». Её внешняя ширина совпадает с кнопками паузы через общий `--pause-inline-inset`. Игрок открывает канал MAX, сервер фиксирует начало ожидания, и через 10 секунд можно один раз забрать 25 Мегакоинов на серверный `playerId` внутри текущего экономического scope. Кнопка «Забрать 25 монет» остаётся disabled без видимого отсчёта, пока сервер не вернёт `available`. Campaign id остаётся `max-subscription-250-v1`, поэтому прежние получатели 250 не получают повторную выплату. Подписка не проверяется. Начисление идёт через `CurrencyPort.claimOneTimeReward` на PostgreSQL и legacy JSON. Каждый `subscription_bonus` несёт свой `requestId`; клиент применяет только ответ текущего запроса. Публичная ссылка — `VITE_MAX_CHANNEL_URL=https://max.ru/channel_megacraft`. [Отчёт](reports/2026-12-27_max-subscription-bonus-pause-menu.md).

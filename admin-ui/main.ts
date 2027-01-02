@@ -407,6 +407,18 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
       storage: string;
       persistent: boolean;
       incidents: Array<Record<string, unknown>>;
+      enforcement?: {
+        enabled?: boolean;
+        policyVersion?: string;
+        banDurationMs?: number;
+        minSuspiciousDurationMs?: number;
+        postgres?: boolean;
+        banCacheSynced?: boolean;
+        thresholds?: Record<string, unknown>;
+        activeTemporaryBans?: Array<Record<string, unknown>>;
+        lastDecisions?: Array<Record<string, unknown>>;
+        intervalTraceEnabled?: boolean;
+      };
     }>('/admin/api/autoclicker/incidents');
     if (screen !== 'autoclicker') return;
     body.replaceChildren();
@@ -415,7 +427,112 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
       body.append(el('p', 'bad', page.message));
       return;
     }
-    body.append(el('p', 'muted', 'Наблюдения ритма PvP-нажатий. Это не доказанный факт использования программы и не основание для автоматических санкций.'));
+    body.append(el('p', 'muted', 'Наблюдения ритма PvP-нажатий. Это не доказанный факт использования программы. Автоматический бан возможен только при высокой уверенности и не является стопроцентным доказательством.'));
+    const enforcement = page.data.enforcement;
+    if (enforcement) {
+      body.append(el('p', undefined, enforcement.enabled
+        ? `Автоматическое наказание включено · политика ${String(enforcement.policyVersion ?? '')} · бан ${String(enforcement.banDurationMs ?? '')} мс · минимум наблюдения ${String(enforcement.minSuspiciousDurationMs ?? '')} мс`
+        : 'Автоматическое наказание выключено. Детектор продолжает только наблюдение.'));
+      if (enforcement.thresholds) {
+        const t = enforcement.thresholds;
+        body.append(el('p', 'muted', `Пороги: интервалы ≥ ${String(t.minIntervals ?? '')} · CV ≤ ${String(t.highConfidenceCv ?? '')} · MAD/median ≤ ${String(t.highConfidenceMadRatio ?? '')} · повтор ≥ ${String(t.highConfidenceRepeatedRatio ?? '')} · mode ≥ ${String(t.highConfidenceModeRatio ?? '')} · stdev ≤ ${String(t.highConfidenceStdevMs ?? '')} мс · медианы ≤ ${String(t.rhythmMedianTolerance ?? '')} · окна ≥ ${String(t.consecutiveHighConfidenceWindows ?? '')} · полнота серверных интервалов ≥ ${String(t.highConfidenceServerCoverage ?? '0.9')}`));
+      }
+      if (enforcement.enabled && enforcement.postgres === false) {
+        body.append(el('p', 'muted', 'PostgreSQL недоступен: автоматический бан не применяется.'));
+      }
+      if (enforcement.postgres === true) {
+        body.append(el('p', 'muted', enforcement.banCacheSynced
+          ? 'Кэш банов синхронизирован с PostgreSQL.'
+          : 'Кэш банов ещё не синхронизирован.'));
+      }
+      const decisions = enforcement.lastDecisions ?? [];
+      if (decisions.length > 0) {
+        body.append(el('p', undefined, 'Последние решения enforcement'));
+        for (const decision of decisions) {
+          const client = (decision.client ?? {}) as Record<string, unknown>;
+          const server = (decision.server ?? {}) as Record<string, unknown>;
+          body.append(el('div', 'meta', `Решение ${String(decision.decidedAt ?? '')} · игрок ${String(decision.playerId ?? '')} · соединение ${String(decision.connectionId ?? '')} · enforcement ${decision.enforcementEnabled === true ? 'включён' : 'выключен'} · PostgreSQL ${decision.postgresConfigured === true || decision.postgresAvailable === true ? 'сконфигурирован' : 'не сконфигурирован'} · кэш ${decision.banCacheSynced === true ? 'синхронизирован' : 'не синхронизирован'} · детектор ${String(decision.detectorStatus ?? '')} · действие ${String(decision.action ?? '')} · санкция ${String(decision.sanctionState ?? 'нет данных')} · причина ${String(decision.reason ?? '')} · отказ ${String(decision.refusalReason ?? 'нет')} · проваленные проверки ${Array.isArray(decision.failedGates) && decision.failedGates.length > 0 ? decision.failedGates.join(', ') : 'нет'} · Альтернативные диагностические метрики прошли: ${decision.diagnosticMetricsWouldPass === true ? 'да' : 'нет'} · события ${String(decision.analyzedEventCount ?? '')} · клиентские интервалы ${String(decision.validClientIntervals ?? '')} · серверные интервалы ${String(decision.validServerIntervals ?? '')}/${String(decision.consideredServerIntervals ?? 'нет данных')} · полнота сервера ${String(decision.validServerIntervalCoverage ?? 'нет данных')} · burst ${String(decision.ingressBurstCount ?? '')} · исключено серверных ${String(decision.excludedServerIntervals ?? '')} · сегмент ${String(decision.cleanSegmentDurationMs ?? '')} мс · качество клиента ${String(decision.clientEvidenceQuality ?? '')} · качество сервера ${String(decision.serverEvidenceQuality ?? '')} · клиент CV ${String(client.cv ?? 'нет данных')} MAD ${String(client.mad ?? 'нет данных')} медиана ${String(client.median ?? 'нет данных')} stdev ${String(client.stdev ?? 'нет данных')} повтор ${String(client.repeatedRatio ?? 'нет данных')} · сервер CV ${String(server.cv ?? 'нет данных')} MAD ${String(server.mad ?? 'нет данных')} медиана ${String(server.median ?? 'нет данных')} stdev ${String(server.stdev ?? 'нет данных')} повтор ${String(server.repeatedRatio ?? 'нет данных')} · batch ${String(decision.batchGroupsInSegment ?? '')} · missing/invalid сегмента ${String(decision.missingInSegment ?? '')}/${String(decision.invalidInSegment ?? '')} · lifetime missing/invalid ${String(decision.lifetimeMissingClientTelemetry ?? '')}/${String(decision.lifetimeInvalidClientTelemetry ?? '')} · окна ${String(decision.consecutiveWindows ?? '')} · эпизод ${String(decision.episodeDurationMs ?? '')} мс`));
+        }
+      } else {
+        body.append(el('p', 'muted', 'Решений enforcement пока нет.'));
+      }
+      const bans = enforcement.activeTemporaryBans ?? [];
+      if (bans.length > 0) {
+        body.append(el('p', undefined, 'Активные автоматические временные баны'));
+        for (const ban of bans) {
+          const evidence = (ban.evidence ?? {}) as Record<string, unknown>;
+          const applied = ban.appliedAt == null || ban.appliedAt === '' ? 'нет данных' : String(ban.appliedAt);
+          const duration = ban.durationMs == null || ban.durationMs === '' ? 'нет данных' : `${String(ban.durationMs)} мс`;
+          const detector = (evidence.detectorObservation ?? {}) as Record<string, unknown>;
+          const clientMetrics = (evidence.clientMetrics ?? {}) as Record<string, unknown>;
+          const serverMetrics = (evidence.serverMetrics ?? {}) as Record<string, unknown>;
+          const enforcementLine = evidence.evidenceFormat === 'autoclicker-high-confidence-v2' || evidence.clientMetrics
+            ? `High-confidence enforcement · формат ${String(evidence.evidenceFormat ?? 'autoclicker-high-confidence-v2')} · клиент CV ${String(clientMetrics.coefficientOfVariation ?? evidence.coefficientOfVariation ?? 'нет данных')} MAD/median ${String(clientMetrics.madOverMedian ?? 'нет данных')} stdev ${String(clientMetrics.standardDeviationMs ?? 'нет данных')} · сервер CV ${String(serverMetrics.coefficientOfVariation ?? 'нет данных')} MAD/median ${String(serverMetrics.madOverMedian ?? 'нет данных')} stdev ${String(serverMetrics.standardDeviationMs ?? 'нет данных')} · интервалы клиент/сервер ${String(evidence.validClientIntervals ?? evidence.validIntervalCount ?? 'нет данных')}/${String(evidence.validServerIntervals ?? evidence.validIntervalCount ?? 'нет данных')} · полнота сервера ${String(evidence.validServerIntervalCoverage ?? 'нет данных')} · burst ${String(evidence.ingressBurstCount ?? 'нет данных')} · ритм ${String(evidence.rhythmAgreement ?? 'нет данных')} · строгие окна ${String(evidence.consecutiveHighConfidenceEvaluations ?? 'нет данных')} · наблюдение ${String(evidence.observationDurationMs ?? 'нет данных')} мс`
+            : `Legacy evidence · CV ${String(evidence.coefficientOfVariation ?? 'нет данных')} · MAD/median ${String(evidence.madOverMedian ?? 'нет данных')} · stdev ${String(evidence.standardDeviationMs ?? 'нет данных')} мс · повтор ${String(evidence.repeatedIntervalRatio ?? 'нет данных')} · mode ${String(evidence.modeNeighborhoodRatio ?? 'нет данных')} · интервалы ${String(evidence.validIntervalCount ?? 'нет данных')} · наблюдение ${String(evidence.observationDurationMs ?? 'нет данных')} мс · клиент ${String(evidence.clientEvidenceQuality ?? 'нет данных')} · сервер ${String(evidence.serverEvidenceQuality ?? 'нет данных')} · legacy detector score ${String(evidence.score ?? 'нет данных')} · признаки ${Array.isArray(evidence.triggeredFeatures) ? evidence.triggeredFeatures.join(', ') : 'нет данных'}`;
+          const detectorLine = evidence.detectorObservation
+            ? `Detector observation · статус ${String(detector.status ?? 'нет данных')} · score ${String(detector.score ?? 'нет данных')} · признаки ${Array.isArray(detector.triggeredFeatures) ? detector.triggeredFeatures.join(', ') : 'нет данных'} · ${String(detector.note ?? 'дополнительное наблюдение, не основание санкции')}`
+            : '';
+          body.append(el('div', 'meta', `Автоматический бан · ${String(ban.playerId ?? '')} · причина ${String(ban.reason ?? '')} · применён ${applied} · до ${String(ban.expiresAt ?? '')} · длительность ${duration} · ${enforcementLine}${detectorLine ? ` · ${detectorLine}` : ''}`));
+        }
+        body.append(el('p', 'muted', 'Снять временный бан можно во вкладке «Игроки» через существующее действие «Снять бан».'));
+      }
+    }
+    if (enforcement?.intervalTraceEnabled === true) {
+      const traceBox = el('div', 'meta');
+      traceBox.append(el('p', undefined, 'DEV interval trace'));
+      traceBox.append(el('p', 'muted', 'Сбор относительных интервалов включён только на DEV. Экспорт не содержит идентификаторов игрока.'));
+      const playerField = document.createElement('input');
+      playerField.placeholder = 'playerId тестовой сессии';
+      const status = el('p', 'muted', '');
+      const mark = async (label: string) => {
+        try {
+          await api('/admin/api/autoclicker/trace/mark', {
+            method: 'POST',
+            body: JSON.stringify({ playerId: playerField.value.trim(), label }),
+          });
+          status.textContent = `Маркер ${label} записан.`;
+        } catch (error) {
+          status.textContent = actionMessage(error);
+        }
+      };
+      const exportTrace = async () => {
+        try {
+          const data = await api<Record<string, unknown>>(`/admin/api/autoclicker/trace?playerId=${encodeURIComponent(playerField.value.trim())}`);
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = objectUrl;
+          link.download = 'autoclicker-interval-trace.json';
+          document.body.append(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
+          status.textContent = 'Trace сохранён локально.';
+        } catch (error) {
+          status.textContent = actionMessage(error);
+        }
+      };
+      const manual = document.createElement('button');
+      manual.type = 'button';
+      manual.textContent = 'manual_start';
+      manual.addEventListener('click', () => { void mark('manual_start'); });
+      const autoStart = document.createElement('button');
+      autoStart.type = 'button';
+      autoStart.textContent = 'automation_start';
+      autoStart.addEventListener('click', () => { void mark('automation_start'); });
+      const autoEnd = document.createElement('button');
+      autoEnd.type = 'button';
+      autoEnd.textContent = 'automation_end';
+      autoEnd.addEventListener('click', () => { void mark('automation_end'); });
+      const download = document.createElement('button');
+      download.type = 'button';
+      download.textContent = 'Скачать trace JSON';
+      download.addEventListener('click', () => { void exportTrace(); });
+      traceBox.append(playerField, manual, autoStart, autoEnd, download, status);
+      body.append(traceBox);
+    } else if (enforcement) {
+      body.append(el('p', 'muted', 'DEV interval trace выключен.'));
+    }
     if (!page.data.persistent) {
       body.append(el('p', 'muted', 'PostgreSQL отключён: записи хранятся только в памяти этого процесса и не переживают перезапуск.'));
     }
@@ -427,7 +544,7 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
       const card = el('div', 'meta');
       const text = el('div');
       text.append(el('div', undefined, `${String(row.playerName ?? '')} · ${String(row.playerId ?? '')}`));
-      text.append(el('div', 'muted', `${String(row.serverMode ?? '')} · ${String(row.worldId ?? '')} · ${statusLabel(String(row.status ?? ''))} · оценка ${String(row.score ?? '')}`));
+      text.append(el('div', 'muted', `${String(row.serverMode ?? '')} · ${String(row.worldId ?? '')} · ${incidentStage(String(row.status ?? ''), enforcement?.activeTemporaryBans, String(row.playerId ?? ''))} · оценка ${String(row.score ?? '')}`));
       text.append(el('div', 'muted', `интервалы ${String(evidence.sampleCount ?? '')} · CPS ${String(evidence.cps ?? '')} · медиана ${String(evidence.medianIntervalMs ?? '')} мс · CV ${String(evidence.coefficientOfVariation ?? '')} · MAD/median ${String(evidence.madOverMedian ?? '')} · повтор ${String(evidence.repeatedIntervalRatio ?? '')}`));
       text.append(el('div', 'muted', `наблюдение ${String(evidence.durationMs ?? '')} мс · последнее ${String(row.lastSeenAt ?? '')}`));
       if (evidence.lastSuspiciousAt || evidence.lastAlertAt) {
@@ -450,6 +567,7 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
       storage: string;
       persistent: boolean;
       incident: Record<string, unknown>;
+      enforcement?: { activeTemporaryBans?: Array<Record<string, unknown>> };
     }>(`/admin/api/autoclicker/incidents/${encodeURIComponent(caseId)}`);
     if (screen !== 'autoclicker') return;
     body.replaceChildren();
@@ -471,6 +589,14 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
     const incident = page.data.incident;
     const evidence = (incident.evidence ?? {}) as Record<string, unknown>;
     body.append(el('p', undefined, `${String(incident.playerName ?? '')} · ${statusLabel(String(incident.status ?? ''))} · оценка ${String(incident.score ?? '')}`));
+    body.append(el('p', undefined, 'Наблюдение: сбор ритма PvP-нажатий. Это не санкция.'));
+    body.append(el('p', undefined, incident.status === 'suspicious' || incident.status === 'watch'
+      ? `Подозрение: статус ${statusLabel(String(incident.status ?? ''))}. Это ещё не автоматическое наказание.`
+      : 'Подозрение: сейчас нет активного watch/suspicious окна.'));
+    const autoBan = page.data.enforcement?.activeTemporaryBans?.find((ban) => String(ban.playerId ?? '') === String(incident.playerId ?? ''));
+    body.append(el('p', undefined, autoBan
+      ? `Автоматическое наказание: временный бан до ${String(autoBan.expiresAt ?? '')}. Причина: ${String(autoBan.reason ?? '')}. Это высокая уверенность, не 100% доказательство.`
+      : 'Автоматическое наказание: не применено. Высокая уверенность не является 100% доказательством.'));
     if (evidence.lastSuspiciousAt || evidence.lastAlertAt) {
       body.append(el('p', 'muted', `Последнее подозрительное окно: ${String(evidence.lastSuspiciousAt ?? evidence.lastAlertAt)}. Текущий статус может быть ниже, история сохранена.`));
     }
@@ -655,6 +781,12 @@ function statusLabel(status: string): string {
   if (status === 'suspicious') return 'подозрительный ритм';
   if (status === 'reviewed') return 'проверено';
   return 'сбор данных';
+}
+
+function incidentStage(status: string, bans: Array<Record<string, unknown>> | undefined, playerId: string): string {
+  if (bans?.some((ban) => String(ban.playerId ?? '') === playerId)) return 'автоматическое наказание';
+  if (status === 'suspicious' || status === 'watch') return `подозрение · ${statusLabel(status)}`;
+  return `наблюдение · ${statusLabel(status)}`;
 }
 
 function formatList(value: unknown): string {
