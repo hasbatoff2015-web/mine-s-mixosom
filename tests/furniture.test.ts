@@ -287,3 +287,24 @@ it('opens and closes a top trapdoor on lever edges while retaining the hinge', (
   }
   redstone.dispose();
 });
+
+it('rejects seating without an exit and finds the top of a low slab under a ceiling', () => {
+  const { world } = fixture();
+  world.setBlock(7, 100, 7, id('oak_chair'));
+  world.setBlock(7, 102, 7, BlockId.Stone);
+  for (const [x, z] of [
+    [6, 7],
+    [8, 7],
+    [7, 6],
+    [7, 8],
+  ] as const) {
+    world.setBlock(x, 100, z, BlockId.Stone);
+    world.setBlock(x, 101, z, BlockId.Stone);
+  }
+  expect(resolveBedRest(world, 7, 100, 7)).toBeUndefined();
+  world.setBlock(7, 100, 8, BlockId.Air);
+  world.setBlock(7, 101, 8, BlockId.Air);
+  world.setBlock(7, 99, 8, BlockId.OakSlab);
+  world.setBlockState(7, 99, 8, { slabType: 'bottom' });
+  expect(bedExitPosition(world, resolveBedRest(world, 7, 100, 7)!)).toEqual([7.5, 99.51, 8.5]);
+});

@@ -1,3 +1,5 @@
+import { PLAYER_HEIGHT, PLAYER_WIDTH, WORLD_HEIGHT } from '../core/constants';
+import { isInsidePlayableBlock } from './worldBorder';
 import { decorOf, isBed } from '../blocks/decor';
 import { BlockId, horizontalFacingNormal, type BlockRenderState, type HorizontalFacing } from '../blocks';
 import type { VoxelWorld } from './World';
@@ -52,12 +54,31 @@ export function bedHeadCell(x: number, y: number, z: number, facing: HorizontalF
   return { x: x + dx, y, z: z + dz };
 }
 
-/** A rest is always identified by its head, regardless of the half clicked. */
+function seatAt(
+  world: VoxelWorld,
+  x: number,
+  y: number,
+  z: number,
+  block: BlockId,
+): BedRestState | undefined {
+  const state = world.getBlockState(x, y, z);
+  if (decorOf(block)?.tall) {
+    if (
+      state?.half !== 'lower' ||
+      world.getBlock(x, y + 1, z, false) !== block ||
+      world.getBlockState(x, y + 1, z)?.half !== 'upper'
+    )
+      return undefined;
+  } else if (blockCollisionBoxes(world, x, y + 1, z).length) return undefined;
+  return { x, y, z, seat: block, facing: state?.facing ?? 'south' };
+}
+
+/** A bed is identified by its head, a seat by its bottom cell. */
 export function resolveBedRest(world: VoxelWorld, x: number, y: number, z: number): BedRestState | undefined {
   const block = world.getBlock(x, y, z, false);
   if (decorOf(block)?.seat) {
-    if (!decorOf(block)?.tall && blockCollisionBoxes(world, x, y + 1, z).length) return undefined;
-    return { x, y, z, seat: block, facing: world.getBlockState(x, y, z)?.facing ?? 'south' };
+    const seat = seatAt(world, x, y, z, block);
+    return seat && findSeatExit(world, seat) ? seat : undefined;
   }
   if (!isBed(block)) return undefined;
   const state = world.getBlockState(x, y, z);
@@ -96,6 +117,11 @@ export function findBedOccupant<T extends BedOccupantCandidate>(
 }
 
 export function isBedRestValid(world: VoxelWorld, rest: BedRestState): boolean {
+  // The exit search is only needed on entry and departure, never on every tick.
+  if (rest.seat) {
+    const { x, y, z, seat } = rest;
+    return world.getBlock(x, y, z, false) === seat && seatAt(world, x, y, z, seat)?.facing === rest.facing;
+  }
   const current = resolveBedRest(world, rest.x, rest.y, rest.z);
   return current?.facing === rest.facing && current.seat === rest.seat;
 }
@@ -111,32 +137,67 @@ export function bedRestCameraPosition(rest: BedRestState): readonly [number, num
   return [rest.x + 0.5, rest.y + 0.95, rest.z + 0.5];
 }
 
+// Prefer an adjacent floor at the current level. A slab or a carpet can
+// change the actual foot height. Test the standing player's entire footprint,
+// including high obstacles in the cell below (e.g. fences).
+function findSeatExit(world: VoxelWorld, rest: BedRestState): readonly [number, number, number] | undefined {
+  const [dx, , dz] = horizontalFacingNormal(rest.facing);
+  const candidates = [
+    [dx, dz],
+    [-dz, dx],
+    [dz, -dx],
+    [-dx, -dz],
+    [0, 0],
+  ] as const;
+  const half = PLAYER_WIDTH / 2;
+  for (const dy of [0, -1, 1]) {
+    if (dy === 1 && blockCollisionBoxes(world, rest.x, rest.y + 2, rest.z).length) continue;
+    for (const [i, j] of candidates) {
+      const x = rest.x + i,
+        y = rest.y + dy,
+        z = rest.z + j;
+      if (!isInsidePlayableBlock(x, z) || y < 1 || y + PLAYER_HEIGHT > WORLD_HEIGHT) continue;
+      // A seat on a narrow pier may have no adjacent floor. Stand on the
+      // cushion, a little forward of the backrest, if there is headroom.
+      const onSeat = dy === 1 && i === 0 && j === 0;
+      if (dy === 1 && !onSeat && decorOf(world.getBlock(x, y - 1, z, false))?.seat) continue;
+      const cx = x + 0.5 + (onSeat ? dx * 0.15 : 0);
+      const cz = z + 0.5 + (onSeat ? dz * 0.15 : 0);
+      const floor = blockCollisionBoxes(world, x, y - 1, z);
+      let surface = -Infinity;
+      for (const b of floor) {
+        if (b.minX <= cx && b.maxX >= cx && b.minZ <= cz && b.maxZ >= cz && b.maxY <= y)
+          surface = Math.max(surface, b.maxY);
+      }
+      if (!Number.isFinite(surface) || surface < rest.y - 1) continue;
+      const carpet = decorOf(world.getBlock(x, y, z, false))?.kind === 'carpet';
+      const feet = (carpet ? y + 1 / 16 : surface) + 0.01;
+      const overlaps = (b: (typeof floor)[number]) =>
+        b.maxX > cx - half &&
+        b.minX < cx + half &&
+        b.maxZ > cz - half &&
+        b.minZ < cz + half &&
+        b.maxY > feet &&
+        b.minY < feet + PLAYER_HEIGHT;
+      if (
+        floor.some(overlaps) ||
+        blockCollisionBoxes(world, x, y, z).some(overlaps) ||
+        blockCollisionBoxes(world, x, y + 1, z).some(overlaps)
+      )
+        continue;
+      return [cx, feet, cz];
+    }
+  }
+}
+
 /** Side exits first; never place standing feet in either bed half. */
 export function bedExitPosition(world: VoxelWorld, rest: BedRestState): readonly [number, number, number] {
   const [dx, , dz] = horizontalFacingNormal(rest.facing);
   if (rest.seat) {
-    for (const dy of [0, 1, -1, 2])
-      for (const [i, j] of [
-        [dx, dz],
-        [-dz, dx],
-        [dz, -dx],
-        [-dx, -dz],
-        [0, 0],
-      ] as const) {
-        const x = rest.x + i,
-          y = rest.y + dy,
-          z = rest.z + j;
-        const floor = blockCollisionBoxes(world, x, y - 1, z).filter(
-          (b) => b.minX <= x + 0.3 && b.maxX >= x + 0.7 && b.minZ <= z + 0.3 && b.maxZ >= z + 0.7,
-        );
-        if (!floor.length || Math.max(...floor.map((b) => b.maxY)) > y) continue;
-        const carpet = decorOf(world.getBlock(x, y, z, false))?.kind === 'carpet';
-        if (
-          (carpet || !blockCollisionBoxes(world, x, y, z).length) &&
-          !blockCollisionBoxes(world, x, y + 1, z).length
-        )
-          return [x + 0.5, y + 0.01 + (carpet ? 1 / 16 : 0), z + 0.5];
-      }
+    const nearby = findSeatExit(world, rest);
+    if (nearby) return nearby;
+    // The player could have been walled in after sitting. Keep a last-resort
+    // evacuation for forced releases, including disconnect and support loss.
     let y = rest.y + 1;
     while (
       blockCollisionBoxes(world, rest.x, y, rest.z).length ||
