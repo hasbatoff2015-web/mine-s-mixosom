@@ -189,7 +189,7 @@ describe('autoclicker evaluation diagnostics and DEV trace', () => {
     expect(autoclickerIntervalTraceEnabled({ FC_DEPLOYMENT_ID: 'dev', FC_AUTOCLICKER_INTERVAL_TRACE: '1' })).toBe(true);
     const store = new AutoclickerIntervalTraceStore(false);
     store.record('s', {
-      seq: 1, clientIntervalMs: 50, serverIntervalMs: 50, clientAccepted: true, serverAccepted: true,
+      seq: 1, clientIntervalMs: 50, serverIntervalMs: 50, clientTelemetryValid: true, clientAccepted: true, serverAccepted: true,
       clientReason: 'accepted', serverReason: 'accepted', batch: false, segmentStart: false, evaluation: false,
     }, 1);
     expect(store.snapshot('s', 1)).toHaveLength(0);
@@ -198,11 +198,11 @@ describe('autoclicker evaluation diagnostics and DEV trace', () => {
   it('replays a bounded DEV trace without storing identities', () => {
     const store = new AutoclickerIntervalTraceStore(true);
     store.record('s', {
-      seq: 1, clientIntervalMs: null, serverIntervalMs: null, clientAccepted: false, serverAccepted: false,
+      seq: 1, clientIntervalMs: null, serverIntervalMs: null, clientTelemetryValid: true, clientAccepted: false, serverAccepted: false,
       clientReason: 'segment_start', serverReason: 'segment_start', batch: false, segmentStart: true, evaluation: false,
     }, 10);
     store.record('s', {
-      seq: 2, clientIntervalMs: 47, serverIntervalMs: 47, clientAccepted: true, serverAccepted: true,
+      seq: 2, clientIntervalMs: 47, serverIntervalMs: 47, clientTelemetryValid: true, clientAccepted: true, serverAccepted: true,
       clientReason: 'accepted', serverReason: 'accepted', batch: false, segmentStart: false, evaluation: true,
     }, 20);
     const replay = replayTraceIntervals(store.snapshot('s', 20));

@@ -48,11 +48,12 @@ import { pvpAllowed } from './config';
 import { AutoclickerStore, AutoclickerTracker } from './anticheat/autoclicker';
 import {
   AutoclickerIntervalTraceStore,
+  autoclickerTraceSessionKey,
+  buildIntervalTraceRow,
   isAutoclickerTraceMark,
   type AutoclickerTraceMark,
   type IntervalTraceExport,
 } from './anticheat/autoclicker/intervalTrace';
-import { AUTOCLICKER_CONFIG } from './anticheat/autoclicker/config';
 import { AutoclickerEnforcementPolicy, type EnforcementDecision, type HighConfidenceEvidence } from './anticheat/autoclicker/enforcement';
 import { AutoclickerDiagnosticStore, formatEnforcementLog, formatEvaluationLog, type AutoclickerEnforcementDiagnostic } from './anticheat/autoclicker/diagnostics';
 import { assertAutoclickerEnforcementConfig, AUTOCLICKER_HIGH_CONFIDENCE_SERVER_COVERAGE, AUTOCLICKER_SYSTEM_ACTOR } from './anticheat/autoclicker/enforcementConfig';
@@ -929,7 +930,6 @@ export class WorldInstance {
   readonly autoclickerEnforcement: AutoclickerEnforcementPolicy;
   readonly autoclickerDiagnostics = new AutoclickerDiagnosticStore();
   readonly autoclickerIntervalTrace: AutoclickerIntervalTraceStore;
-  private readonly autoclickerTraceConnection = new Map<string, string>();
   private readonly autoclickerLogAt = new Map<string, { at: number; reason: string }>();
   readonly adminIdentity: AdminIdentityPolicy;
   private readonly adminInspection: AdminInspectionService;
@@ -5911,49 +5911,32 @@ export class WorldInstance {
   private recordAutoclickerIntervalTrace(
     playerId: string,
     connectionId: string,
-    event: { actionSeq: number; clientClickAtMs?: number; receivedAtMonotonicMs: number; batch: boolean; clientTelemetry?: string },
+    event: {
+      actionSeq: number;
+      clientClickAtMs?: number;
+      receivedAtMonotonicMs: number;
+      batch: boolean;
+      clientTelemetry?: 'ok' | 'missing' | 'invalid';
+    },
   ): void {
     if (!this.autoclickerIntervalTrace.enabled) return;
     const events = this.autoclicker.sessionEvents(playerId, connectionId);
     const previous = events.length >= 2 ? events[events.length - 2] : undefined;
-    const clientIntervalMs = previous?.clientClickAtMs != null && event.clientClickAtMs != null
-      ? event.clientClickAtMs - previous.clientClickAtMs
-      : null;
-    const serverIntervalMs = previous ? event.receivedAtMonotonicMs - previous.receivedAtMonotonicMs : null;
-    const clientAccepted = clientIntervalMs != null && clientIntervalMs >= AUTOCLICKER_CONFIG.minIntervalMs && clientIntervalMs <= AUTOCLICKER_CONFIG.maxClientJumpMs;
-    const serverAccepted = serverIntervalMs != null
-      && serverIntervalMs >= AUTOCLICKER_CONFIG.minIntervalMs
-      && serverIntervalMs <= AUTOCLICKER_CONFIG.maxIntervalMs
-      && event.batch !== true
-      && previous?.batch !== true;
     const view = this.autoclicker.sessionView(playerId, connectionId);
-    this.autoclickerTraceConnection.set(playerId, connectionId);
-    this.autoclickerIntervalTrace.record(`${playerId}\0${connectionId}`, {
-      seq: view?.recordedEventCount ?? events.length,
-      clientIntervalMs,
-      serverIntervalMs,
-      clientAccepted,
-      serverAccepted,
-      clientReason: clientIntervalMs == null ? (event.clientTelemetry ?? 'missing') : clientAccepted ? 'accepted' : 'excluded',
-      serverReason: serverIntervalMs == null
-        ? 'segment_start'
-        : event.batch || previous?.batch
-          ? 'batch'
-          : serverIntervalMs < AUTOCLICKER_CONFIG.minIntervalMs
-            ? 'ingress_burst'
-            : serverIntervalMs > AUTOCLICKER_CONFIG.maxIntervalMs
-              ? 'above_max_interval'
-              : 'accepted',
-      batch: event.batch,
-      segmentStart: !previous,
-      evaluation: view != null && view.lastEvaluationRecordedEventCount === view.recordedEventCount,
-    }, this.nowMonotonicMs());
+    this.autoclickerIntervalTrace.record(autoclickerTraceSessionKey(playerId, connectionId), buildIntervalTraceRow(
+      previous,
+      event,
+      {
+        seq: view?.recordedEventCount ?? events.length,
+        evaluation: view != null && view.lastEvaluationRecordedEventCount === view.recordedEventCount,
+      },
+    ), this.nowMonotonicMs());
   }
 
   private autoclickerTraceSessionKey(playerId: string): string | undefined {
     const live = this.players.get(playerId);
-    const connectionId = live?.connectionId ?? this.autoclickerTraceConnection.get(playerId);
-    return connectionId ? `${playerId}\0${connectionId}` : undefined;
+    if (live?.connected) return autoclickerTraceSessionKey(playerId, live.connectionId);
+    return this.autoclickerIntervalTrace.latestSessionKeyForPlayer(playerId, this.nowMonotonicMs());
   }
 
   adminExportAutoclickerTrace(playerId: string): IntervalTraceExport {
@@ -5968,22 +5951,26 @@ export class WorldInstance {
     return exported;
   }
 
-  adminMarkAutoclickerTrace(playerId: string, label: unknown): { readonly ok: true; readonly duplicate: boolean } {
+  adminMarkAutoclickerTrace(playerId: string, label: unknown): { readonly ok: true } {
     if (!this.config.autoclickerIntervalTrace) throw new Error('not found');
     if (!isAutoclickerTraceMark(label)) throw new Error('invalid request');
     const live = this.players.get(playerId);
-    const connectionId = live?.connectionId ?? this.autoclickerTraceConnection.get(playerId);
-    if (!connectionId) throw new Error('not found');
+    const sessionKey = live?.connected
+      ? autoclickerTraceSessionKey(playerId, live.connectionId)
+      : this.autoclickerIntervalTrace.latestSessionKeyForPlayer(playerId, this.nowMonotonicMs());
+    if (!sessionKey && !live?.connected) throw new Error('not found');
+    const key = sessionKey ?? autoclickerTraceSessionKey(playerId, live!.connectionId);
+    const connectionId = key.slice(playerId.length + 1);
     const view = this.autoclicker.sessionView(playerId, connectionId);
-    const seq = view?.recordedEventCount ?? this.autoclickerIntervalTrace.snapshot(`${playerId}\0${connectionId}`, this.nowMonotonicMs()).at(-1)?.seq ?? 0;
-    this.autoclickerTraceConnection.set(playerId, connectionId);
+    const seq = view?.recordedEventCount ?? this.autoclickerIntervalTrace.snapshot(key, this.nowMonotonicMs()).at(-1)?.seq ?? 0;
     const stored = this.autoclickerIntervalTrace.mark(
-      `${playerId}\0${connectionId}`,
+      key,
       label as AutoclickerTraceMark,
       seq,
       this.nowMonotonicMs(),
     );
-    return { ok: true, duplicate: !stored };
+    if (!stored.ok) throw new Error('invalid request');
+    return { ok: true };
   }
 
   private considerAutoclickerEnforcement(player: ServerPlayer, targetId: string): void {

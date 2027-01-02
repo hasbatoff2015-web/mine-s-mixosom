@@ -1,5 +1,9 @@
 # Состояние проекта
 
+## AutoClicker DEV interval trace audit fix · 2027-01-02
+
+DEV interval trace отделяет валидность клиентской телеметрии от пригодности интервала для детектора (`usableInterval()`, 8–1500 мс). Replay использует те же правила. `clientReason` описывает пару событий. Связь игрока с trace-сессией живёт только внутри ограниченного store. Маркеры принимаются только в порядке `manual_start` → `automation_start` → `automation_end`. Blob URL скачивания освобождается после короткой задержки. Пороги автобана не менялись. [Отчёт](reports/2027-01-02_autoclicker-trace-audit-fix.md).
+
 ## AutoClicker DEV interval trace export · 2026-12-30
 
 Администратор может выгрузить выбранный DEV interval trace и поставить фиксированные маркеры `manual_start` / `automation_start` / `automation_end`. Evaluation marker ставится только на событии, где tracker реально создал окно. Поле `diagnosticMetricsWouldPass` означает только прохождение альтернативных метрик. `nearMedianShare` считается от медианы. `trimmedStdevMs` остаётся описательной величиной. Пороги автобана не менялись. [Отчёт](reports/2026-12-30_autoclicker-trace-export.md).

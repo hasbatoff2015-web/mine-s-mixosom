@@ -1,5 +1,9 @@
 # Архитектура
 
+## AutoClicker DEV interval trace audit fix · 2027-01-02
+
+`clientTelemetryValid` описывает timestamp текущего события. `clientAccepted` означает только интервал, который проходит `usableInterval()`. Сырой `clientIntervalMs` сохраняется, даже если детектор его отбросит. Replay повторно применяет `usableInterval()`. Причина пропуска считается по предыдущему и текущему событию. `WorldInstance` больше не держит бессрочную `autoclickerTraceConnection`: после disconnect экспорт берёт последнюю живую сессию из bounded store, а reconnect смотрит только новый `connectionId`. Подробности: `docs/reports/2027-01-02_autoclicker-trace-audit-fix.md`.
+
 ## AutoClicker DEV interval trace export · 2026-12-30
 
 `GET /admin/api/autoclicker/trace` и `POST /admin/api/autoclicker/trace/mark` живут на loopback admin listener и требуют существующую admin session. Trace доступен только при `FC_DEPLOYMENT_ID=dev` и `FC_AUTOCLICKER_INTERVAL_TRACE=1`. Экспорт содержит относительные интервалы, причины исключения, evaluation flags и маркеры, без playerId/connectionId/ника. Marker evaluation берётся из `lastEvaluationRecordedEventCount`. Подробности: `docs/reports/2026-12-30_autoclicker-trace-export.md`.

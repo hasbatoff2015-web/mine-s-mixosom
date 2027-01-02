@@ -455,6 +455,66 @@ describe('autoclicker admin ui', () => {
     expect(root.textContent).toContain('не основание автоматической санкции');
     expect(root.textContent).toContain('полнота серверных интервалов ≥ 0.9');
   });
+
+  it('downloads trace JSON without revoking the Blob URL immediately', async () => {
+    const session = {
+      adminId: 'admin-owner',
+      csrfToken: 'csrf-token-value',
+      serverMode: 'anarchy',
+      worldId: 'anarchy',
+    };
+    const trace = {
+      format: 'autoclicker-interval-trace-v1',
+      rows: [{ seq: 1, clientIntervalMs: null, clientReason: 'segment_start' }],
+      markers: [],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/admin/api/me') return json(session);
+      if (url === '/admin/api/autoclicker/incidents') {
+        return json({
+          storage: 'memory',
+          persistent: false,
+          enforcement: { enabled: false, intervalTraceEnabled: true },
+          incidents: [],
+        });
+      }
+      if (String(url).startsWith('/admin/api/autoclicker/trace')) return json(trace);
+      return json({ ok: true });
+    }));
+    const created: string[] = [];
+    const revoked: string[] = [];
+    const createObjectURL = vi.fn(() => {
+      const href = `blob:trace-${created.length}`;
+      created.push(href);
+      return href;
+    });
+    const revokeObjectURL = vi.fn((href: string) => { revoked.push(href); });
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: createObjectURL });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, writable: true, value: revokeObjectURL });
+    const clicks: Array<{ download: string; href: string }> = [];
+    const originalClick = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function click() {
+      clicks.push({ download: this.download, href: this.href });
+    };
+    const root = document.createElement('div');
+    document.body.append(root);
+    createAdminApp(root, fetch);
+    await flush();
+    [...root.querySelectorAll('button')].find((button) => button.textContent === 'Автокликер')?.click();
+    await flush();
+    const field = root.querySelector('input');
+    if (field) field.value = 'player-session';
+    [...root.querySelectorAll('button')].find((button) => button.textContent === 'Скачать trace JSON')?.click();
+    await flush();
+    expect(root.textContent).toContain('Trace сохранён локально.');
+    expect(clicks[0]?.download).toBe('autoclicker-interval-trace.json');
+    expect(created).toEqual(['blob:trace-0']);
+    expect(revoked).toEqual([]);
+    expect(document.querySelector('a[download="autoclicker-interval-trace.json"]')).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 1_050));
+    expect(revoked).toEqual(['blob:trace-0']);
+    HTMLAnchorElement.prototype.click = originalClick;
+  });
 });
 
 describe('autoclicker store isolation', () => {

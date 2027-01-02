@@ -10,6 +10,9 @@ export {
   AUTOCLICKER_TRACE_MARKS,
   AutoclickerIntervalTraceStore,
   autoclickerIntervalTraceEnabled,
+  autoclickerTraceSessionKey,
+  buildIntervalTraceRow,
+  classifyClientTraceInterval,
   isAutoclickerTraceMark,
   replayTraceIntervals,
 } from './intervalTrace';

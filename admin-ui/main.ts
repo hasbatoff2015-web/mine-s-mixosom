@@ -499,11 +499,14 @@ export function createAdminApp(root: HTMLElement, fetchImpl: typeof fetch = fetc
         try {
           const data = await api<Record<string, unknown>>(`/admin/api/autoclicker/trace?playerId=${encodeURIComponent(playerField.value.trim())}`);
           const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const objectUrl = URL.createObjectURL(blob);
           const link = document.createElement('a');
-          link.href = URL.createObjectURL(blob);
+          link.href = objectUrl;
           link.download = 'autoclicker-interval-trace.json';
+          document.body.append(link);
           link.click();
-          URL.revokeObjectURL(link.href);
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
           status.textContent = 'Trace сохранён локально.';
         } catch (error) {
           status.textContent = actionMessage(error);
